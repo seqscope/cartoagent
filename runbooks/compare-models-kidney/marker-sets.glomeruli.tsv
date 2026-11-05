@@ -1,0 +1,4 @@
+set	gene	match
+Podocyte	PDPN,GPRC5A,SNCA,IGF1	t12-f48:31;scres1:17;xeniumranger:12;xeniumranger-cell:12
+Glomerular endothelium	EGFL7,RAMP2,CD34,PECAM1,ECSCR,SOX18,ERG,CLEC14A,BTNL9	t12-f48:5;scres1:24;xeniumranger:19;xeniumranger-cell:19
+Mesangial (candidate)	PDGFRB,IL1RL1,TBX3,INMT,CRHBP	t12-f48:27;scres1:19;xeniumranger:22;xeniumranger-cell:22

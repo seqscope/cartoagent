@@ -1,0 +1,857 @@
+{
+ "raw": {
+  "0": {
+   "factor": "0",
+   "label": "Type 0",
+   "alias": "type 0",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "high",
+   "key_genes": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "alternatives": [
+    {
+     "label": "Alpha",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "G03"
+     ]
+    }
+   ],
+   "rationale": "because",
+   "in_candidate_set": false
+  },
+  "1": {
+   "factor": "1",
+   "label": "Unresolved",
+   "alias": "Unresolved",
+   "kind": "unresolved",
+   "compartment": "immune",
+   "confidence": "low",
+   "key_genes": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "alternatives": [
+    {
+     "label": "Alpha",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "G03"
+     ]
+    }
+   ],
+   "rationale": "because",
+   "in_candidate_set": false
+  },
+  "2": {
+   "factor": "2",
+   "label": "Same",
+   "alias": "Same",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "medium",
+   "key_genes": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "alternatives": [
+    {
+     "label": "Alpha",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "G03"
+     ]
+    }
+   ],
+   "rationale": "because",
+   "in_candidate_set": false
+  },
+  "3": {
+   "factor": "3",
+   "label": "Same",
+   "alias": "Same",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "low",
+   "key_genes": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "alternatives": [
+    {
+     "label": "Alpha",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "G03"
+     ]
+    }
+   ],
+   "rationale": "because",
+   "in_candidate_set": false
+  },
+  "4": {
+   "factor": "4",
+   "label": "Type 4",
+   "alias": "type 4",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "high",
+   "key_genes": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "alternatives": [
+    {
+     "label": "Alpha",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "G03"
+     ]
+    }
+   ],
+   "rationale": "because",
+   "in_candidate_set": false
+  },
+  "5": {
+   "factor": "5",
+   "label": "Type 5",
+   "alias": "type 5",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "low",
+   "key_genes": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "alternatives": [
+    {
+     "label": "Alpha",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "G03"
+     ]
+    }
+   ],
+   "rationale": "because",
+   "in_candidate_set": false
+  }
+ },
+ "candidate_labels": [
+  "Alpha",
+  "Beta",
+  "Gamma"
+ ],
+ "table": {
+  "__frame__": {
+   "columns": [
+    "factor",
+    "status",
+    "alias",
+    "label",
+    "kind",
+    "compartment",
+    "confidence",
+    "key_genes",
+    "alternatives",
+    "rationale",
+    "in_candidate_set",
+    "abundance",
+    "share",
+    "de_support",
+    "n_de",
+    "distribution",
+    "found_in",
+    "marker_genes"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "index_name": null,
+   "dtypes": [
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "object",
+    "str",
+    "str",
+    "str",
+    "object",
+    "str",
+    "float64",
+    "str",
+    "int64",
+    "str",
+    "str",
+    "str"
+   ],
+   "data": [
+    [
+     "0",
+     "assigned",
+     "Type0",
+     "Type 0",
+     "cell_type",
+     "immune",
+     0.9,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     false,
+     "major",
+     0.180316,
+     "weak",
+     7,
+     "",
+     "",
+     "G06,G00,G03,G01,G05,G04,G02"
+    ],
+    [
+     "1",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     0.3,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     false,
+     "major",
+     0.18365,
+     "weak",
+     7,
+     "",
+     "",
+     "G13,G08,G10,G12,G07,G11,G09"
+    ],
+    [
+     "2",
+     "assigned",
+     "Same",
+     "Same",
+     "cell_type",
+     "immune",
+     0.6,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     false,
+     "major",
+     0.175845,
+     "weak",
+     7,
+     "",
+     "",
+     "G18,G20,G16,G19,G17,G15,G14"
+    ],
+    [
+     "3",
+     "ambiguous",
+     "Same",
+     "Same",
+     "cell_type",
+     "immune",
+     0.3,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     false,
+     "major",
+     0.135737,
+     "weak",
+     9,
+     "",
+     "",
+     "G23,G26,G21,G24,G27,G25,G22,G54,G59"
+    ],
+    [
+     "4",
+     "assigned",
+     "Type4",
+     "Type 4",
+     "cell_type",
+     "immune",
+     0.9,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     false,
+     "major",
+     0.130555,
+     "weak",
+     7,
+     "",
+     "",
+     "G34,G32,G28,G31,G30,G33,G29"
+    ],
+    [
+     "5",
+     "ambiguous",
+     "Type5",
+     "Type 5",
+     "cell_type",
+     "immune",
+     0.3,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     false,
+     "major",
+     0.190282,
+     "weak",
+     7,
+     "",
+     "",
+     "G41,G35,G38,G36,G39,G37,G40"
+    ],
+    [
+     "6",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "not returned by the model",
+     "",
+     "trace",
+     0.000847,
+     "weak",
+     7,
+     "",
+     "",
+     "G43,G45,G46,G47,G44,G48,G42"
+    ],
+    [
+     "7",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "too few marker genes",
+     "",
+     "minor",
+     0.002768,
+     "weak",
+     1,
+     "",
+     "",
+     "G03"
+    ]
+   ]
+  }
+ },
+ "annotations_tsv": "factor\tstatus\talias\tlabel\tkind\tcompartment\tconfidence\tkey_genes\talternatives\trationale\tin_candidate_set\tabundance\tshare\tde_support\tn_de\tdistribution\tfound_in\tmarker_genes\n0\tassigned\tType0\tType 0\tcell_type\timmune\t0.9\tG00,G01,G02\tAlpha [program, low]\tbecause\tFalse\tmajor\t0.180316\tweak\t7\t\t\tG06,G00,G03,G01,G05,G04,G02\n1\tunfitted\tUnresolved\t\t\t\t0.3\tG00,G01,G02\tAlpha [program, low]\tbecause\tFalse\tmajor\t0.18365\tweak\t7\t\t\tG13,G08,G10,G12,G07,G11,G09\n2\tassigned\tSame\tSame\tcell_type\timmune\t0.6\tG00,G01,G02\tAlpha [program, low]\tbecause\tFalse\tmajor\t0.175845\tweak\t7\t\t\tG18,G20,G16,G19,G17,G15,G14\n3\tambiguous\tSame\tSame\tcell_type\timmune\t0.3\tG00,G01,G02\tAlpha [program, low]\tbecause\tFalse\tmajor\t0.135737\tweak\t9\t\t\tG23,G26,G21,G24,G27,G25,G22,G54,G59\n4\tassigned\tType4\tType 4\tcell_type\timmune\t0.9\tG00,G01,G02\tAlpha [program, low]\tbecause\tFalse\tmajor\t0.130555\tweak\t7\t\t\tG34,G32,G28,G31,G30,G33,G29\n5\tambiguous\tType5\tType 5\tcell_type\timmune\t0.3\tG00,G01,G02\tAlpha [program, low]\tbecause\tFalse\tmajor\t0.190282\tweak\t7\t\t\tG41,G35,G38,G36,G39,G37,G40\n6\tunfitted\tUnresolved\t\t\t\t\t\t\tnot returned by the model\t\ttrace\t0.000847\tweak\t7\t\t\tG43,G45,G46,G47,G44,G48,G42\n7\tunfitted\tUnresolved\t\t\t\t\t\t\ttoo few marker genes\t\tminor\t0.002768\tweak\t1\t\t\tG03\n",
+ "alias_pairs": [
+  [
+   "0",
+   "Type0"
+  ],
+  [
+   "1",
+   "Unresolved_1"
+  ],
+  [
+   "2",
+   "Same_1"
+  ],
+  [
+   "3",
+   "Same_2"
+  ],
+  [
+   "4",
+   "Type4"
+  ],
+  [
+   "5",
+   "Type5"
+  ],
+  [
+   "6",
+   "Unresolved_2"
+  ],
+  [
+   "7",
+   "Unresolved_3"
+  ]
+ ],
+ "alias_tsv": "index\talias\n0\tType0\n1\tUnresolved_1\n2\tSame_1\n3\tSame_2\n4\tType4\n5\tType5\n6\tUnresolved_2\n7\tUnresolved_3\n",
+ "pending_table": {
+  "__frame__": {
+   "columns": [
+    "factor",
+    "status",
+    "alias",
+    "label",
+    "kind",
+    "compartment",
+    "confidence",
+    "key_genes",
+    "alternatives",
+    "rationale",
+    "in_candidate_set",
+    "abundance",
+    "share",
+    "de_support",
+    "n_de",
+    "distribution",
+    "found_in",
+    "marker_genes"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "index_name": null,
+   "dtypes": [
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "float64",
+    "str",
+    "int64",
+    "str",
+    "str",
+    "str"
+   ],
+   "data": [
+    [
+     "0",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "major",
+     0.180316,
+     "weak",
+     7,
+     "",
+     "",
+     "G06,G00,G03,G01,G05,G04,G02"
+    ],
+    [
+     "1",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "major",
+     0.18365,
+     "weak",
+     7,
+     "",
+     "",
+     "G13,G08,G10,G12,G07,G11,G09"
+    ],
+    [
+     "2",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "major",
+     0.175845,
+     "weak",
+     7,
+     "",
+     "",
+     "G18,G20,G16,G19,G17,G15,G14"
+    ],
+    [
+     "3",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "major",
+     0.135737,
+     "weak",
+     9,
+     "",
+     "",
+     "G23,G26,G21,G24,G27,G25,G22,G54,G59"
+    ],
+    [
+     "4",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "major",
+     0.130555,
+     "weak",
+     7,
+     "",
+     "",
+     "G34,G32,G28,G31,G30,G33,G29"
+    ],
+    [
+     "5",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "major",
+     0.190282,
+     "weak",
+     7,
+     "",
+     "",
+     "G41,G35,G38,G36,G39,G37,G40"
+    ],
+    [
+     "6",
+     "pending",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "dry run: no LLM call",
+     "",
+     "trace",
+     0.000847,
+     "weak",
+     7,
+     "",
+     "",
+     "G43,G45,G46,G47,G44,G48,G42"
+    ],
+    [
+     "7",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "too few marker genes",
+     "",
+     "minor",
+     0.002768,
+     "weak",
+     1,
+     "",
+     "",
+     "G03"
+    ]
+   ]
+  }
+ },
+ "no_candidates_table": {
+  "__frame__": {
+   "columns": [
+    "factor",
+    "status",
+    "alias",
+    "label",
+    "kind",
+    "compartment",
+    "confidence",
+    "key_genes",
+    "alternatives",
+    "rationale",
+    "in_candidate_set",
+    "abundance",
+    "share",
+    "de_support",
+    "n_de",
+    "distribution",
+    "found_in",
+    "marker_genes"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "index_name": null,
+   "dtypes": [
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "object",
+    "str",
+    "str",
+    "str",
+    "str",
+    "str",
+    "float64",
+    "str",
+    "int64",
+    "str",
+    "str",
+    "str"
+   ],
+   "data": [
+    [
+     "0",
+     "assigned",
+     "Type0",
+     "Type 0",
+     "cell_type",
+     "immune",
+     0.9,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     "",
+     "major",
+     0.180316,
+     "weak",
+     7,
+     "",
+     "",
+     "G06,G00,G03,G01,G05,G04,G02"
+    ],
+    [
+     "1",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     0.3,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     "",
+     "major",
+     0.18365,
+     "weak",
+     7,
+     "",
+     "",
+     "G13,G08,G10,G12,G07,G11,G09"
+    ],
+    [
+     "2",
+     "assigned",
+     "Same",
+     "Same",
+     "cell_type",
+     "immune",
+     0.6,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     "",
+     "major",
+     0.175845,
+     "weak",
+     7,
+     "",
+     "",
+     "G18,G20,G16,G19,G17,G15,G14"
+    ],
+    [
+     "3",
+     "ambiguous",
+     "Same",
+     "Same",
+     "cell_type",
+     "immune",
+     0.3,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     "",
+     "major",
+     0.135737,
+     "weak",
+     9,
+     "",
+     "",
+     "G23,G26,G21,G24,G27,G25,G22,G54,G59"
+    ],
+    [
+     "4",
+     "assigned",
+     "Type4",
+     "Type 4",
+     "cell_type",
+     "immune",
+     0.9,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     "",
+     "major",
+     0.130555,
+     "weak",
+     7,
+     "",
+     "",
+     "G34,G32,G28,G31,G30,G33,G29"
+    ],
+    [
+     "5",
+     "ambiguous",
+     "Type5",
+     "Type 5",
+     "cell_type",
+     "immune",
+     0.3,
+     "G00,G01,G02",
+     "Alpha [program, low]",
+     "because",
+     "",
+     "major",
+     0.190282,
+     "weak",
+     7,
+     "",
+     "",
+     "G41,G35,G38,G36,G39,G37,G40"
+    ],
+    [
+     "6",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "not returned by the model",
+     "",
+     "trace",
+     0.000847,
+     "weak",
+     7,
+     "",
+     "",
+     "G43,G45,G46,G47,G44,G48,G42"
+    ],
+    [
+     "7",
+     "unfitted",
+     "Unresolved",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "too few marker genes",
+     "",
+     "minor",
+     0.002768,
+     "weak",
+     1,
+     "",
+     "",
+     "G03"
+    ]
+   ]
+  }
+ },
+ "normalize_alias": {
+  "cd8 t cell": "Cd8TCell",
+  "`Naive CD8+ T`": "NaiveCD8+T",
+  "B-cell/plasma": "B-cell/plasma",
+  "": "Unknown",
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "a\nb": "a",
+  "  'Quoted alias'  ": "QuotedAlias",
+  "Type 2": "Type2",
+  "IL7R+ memory T (CD4)": "IL7R+MemoryTCD4"
+ }
+}

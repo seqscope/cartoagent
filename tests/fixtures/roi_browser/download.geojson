@@ -1,0 +1,77 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "roi-bookmark-ctrl_2",
+    "title": null,
+    "color": "#123456",
+    "status": "Loading"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       10.0,
+       10.0
+      ],
+      [
+       60.0,
+       10.0
+      ],
+      [
+       60.0,
+       30.0
+      ],
+      [
+       10.0,
+       30.0
+      ],
+      [
+       10.0,
+       10.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "roi-bookmark-glom_A",
+    "title": "glom_A",
+    "color": "#ff0000",
+    "status": "Loaded"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       100.5,
+       200.25
+      ],
+      [
+       300.0,
+       200.25
+      ],
+      [
+       300.0,
+       400.75
+      ],
+      [
+       100.5,
+       400.75
+      ],
+      [
+       100.5,
+       200.25
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

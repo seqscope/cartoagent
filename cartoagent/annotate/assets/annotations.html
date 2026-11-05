@@ -1,0 +1,193 @@
+<!doctype html>
+<!-- cartoagent annotate apply: local factor-annotation report (template; cartoagent/annotate/report.py fills in the title and the data block). Self-contained: no external URLs. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root { color-scheme: light; --bg:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#6f6d68;
+  --grid:#e1e0d9; --border:rgba(11,11,11,.12); --row:#f3f2ee; --accent:#2a78d6; --accent-soft:#e1ecfa;
+  --good:#006300; --good-soft:#e2f0e2; --warn:#875800; --warn-soft:#faefd6; --none:#66655f; --none-soft:#ebeae5;
+  --bad:#b42318; --bad-soft:#fbe4e2;
+  --s0:#cde2fb; --s1:#9ec5f4; --s2:#6da7ec; --s3:#3987e5; --s4:#256abf; --s5:#184f95; --s6:#0d366b;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg:#0d0d0d;
+  --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#9a988f; --grid:#2c2c2a; --border:rgba(255,255,255,.12);
+  --row:#202020; --accent:#3987e5; --accent-soft:#1a2a40; --good:#0ca30c; --good-soft:#15301a; --warn:#e0ad52;
+  --warn-soft:#3a2e17; --none:#a3a198; --none-soft:#2a2a28; --bad:#f97066; --bad-soft:#3b1a17;
+  --s0:#0d366b; --s1:#104281; --s2:#184f95; --s3:#256abf; --s4:#3987e5; --s5:#6da7ec; --s6:#9ec5f4; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7;
+  --muted:#9a988f; --grid:#2c2c2a; --border:rgba(255,255,255,.12); --row:#202020; --accent:#3987e5;
+  --accent-soft:#1a2a40; --good:#0ca30c; --good-soft:#15301a; --warn:#e0ad52; --warn-soft:#3a2e17; --none:#a3a198;
+  --none-soft:#2a2a28; --bad:#f97066; --bad-soft:#3b1a17;
+  --s0:#0d366b; --s1:#104281; --s2:#184f95; --s3:#256abf; --s4:#3987e5; --s5:#6da7ec; --s6:#9ec5f4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.45; }
+.page { max-width:1440px; margin:0 auto; padding:20px 16px 60px; display:grid; gap:16px; }
+h1 { font-size:24px; margin:0; } h2 { font-size:16px; margin:0 0 8px; }
+.meta, .muted { color:var(--muted); font-size:13px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:14px; min-width:0; }
+.stats { display:flex; flex-wrap:wrap; gap:10px; }
+.stat { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:8px 14px; min-width:110px; }
+.stat b { display:block; font-size:22px; } .stat span { color:var(--ink2); font-size:12.5px; }
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+input, select, button { font:inherit; font-size:13px; color:var(--ink); background:var(--surface);
+  border:1px solid var(--border); border-radius:4px; padding:4px 8px; }
+.tablewrap { overflow-x:auto; border:1px solid var(--border); border-radius:6px; background:var(--surface); }
+table { border-collapse:collapse; width:100%; font-size:13px; min-width:1100px; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--grid); vertical-align:top; }
+thead th { position:sticky; top:0; background:var(--surface); font-size:11.5px; text-transform:uppercase;
+  letter-spacing:.04em; color:var(--muted); font-weight:500; cursor:pointer; }
+tbody tr:nth-child(even) td { background:var(--row); }
+.k { font-family:var(--mono); font-weight:600; white-space:nowrap; }
+.sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px;
+  box-shadow: inset 0 0 0 1px var(--border); }
+.pill { display:inline-block; font-size:11.5px; border-radius:3px; padding:1px 7px; white-space:nowrap; }
+.p-assigned { background:var(--good-soft); color:var(--good); } .p-ambiguous { background:var(--warn-soft); color:var(--warn); }
+.p-unfitted { background:var(--none-soft); color:var(--none); }
+.c-same { color:var(--good); } .c-similar { color:var(--warn); } .c-different { color:var(--bad); font-weight:600; }
+.g { font-family:var(--mono); font-style:italic; font-size:12px; }
+.g.exclusive { background:var(--accent-soft); font-weight:600; padding:0 2px; border-radius:2px; }
+.lab { font-weight:600; } td.ctx { min-width:260px; } summary { cursor:pointer; color:var(--muted); } .small { font-size:12px; color:var(--ink2); }
+.flags { font-size:12px; color:var(--warn); } .err { color:var(--bad); }
+#dot { overflow:auto; } #dot svg text { fill:var(--ink2); font-size:11px; font-family:var(--sans); }
+#dot svg .gl { font-family:var(--mono); font-style:italic; }
+.tip { position:fixed; pointer-events:none; background:var(--surface); border:1px solid var(--border);
+  border-radius:4px; padding:6px 8px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,.15); display:none; z-index:9; }
+.legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--ink2); margin-top:6px; align-items:center; }
+.ramp { display:inline-flex; } .ramp i { width:16px; height:10px; display:inline-block; }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <div class="meta" id="eyebrow"></div>
+  <h1 id="title"></h1>
+  <div class="meta" id="sub"></div>
+</header>
+<div class="stats" id="stats"></div>
+<div class="card"><h2>Dataset summary (annotator)</h2><div id="summary"></div></div>
+<div class="card" id="namescard" hidden><h2>Names table</h2><div id="names"></div></div>
+<div class="card">
+  <h2>Factors</h2>
+  <div class="controls">
+    <input type="search" id="q" placeholder="Filter by name, gene, compartment">
+    <select id="fstatus"><option value="">all statuses</option><option>assigned</option><option>ambiguous</option><option>unfitted</option></select>
+    <select id="fchange"><option value="">any change</option><option value="different">different from current</option><option value="similar">similar</option><option value="same">same</option></select>
+    <span class="muted" id="count"></span>
+  </div>
+</div>
+<div class="tablewrap"><table id="tbl"><thead><tr>
+  <th data-s="fnum">Factor</th><th data-s="new_name">New name</th><th data-s="compartment">Kind / compartment</th>
+  <th data-s="confidence_score">Confidence</th><th>Key genes · rationale</th><th>Alternatives</th>
+  <th data-s="current_name">Current name · AI alias</th><th data-s="share">Share</th><th>Context</th>
+</tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>Marker and key genes by factor</h2>
+  <div class="muted">Genes: marker, key, alternative and candidate genes (as cartloader's report). Dot size: the factor's share of the gene's per-factor frequency (as marker_specificity). Colour: log2 odds-ratio fold change against all other factors (as the bulk DE). Rows follow the table order.</div>
+  <div class="legend" id="dotlegend"></div>
+  <div id="dot"></div></div>
+<div class="card"><h2>Validation</h2><div id="issues"></div></div>
+<div class="card"><h2>Run</h2><pre class="small" id="run" style="white-space:pre-wrap"></pre></div>
+</div>
+<div class="tip" id="tip"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+const D = JSON.parse(document.getElementById('data').textContent);
+const M = D.meta, rows = D.rows;
+rows.forEach(r => { r.fnum = isNaN(+r.factor) ? r.factor : +r.factor; });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('eyebrow').textContent = 'Factor annotation (cartloader joint.v2 scheme) · DRAFT names until the user approves them · local report';
+document.getElementById('title').textContent = M.title;
+document.getElementById('sub').textContent = `${M.dataset} / ${M.sample} · layer ${M.layer} (${M.n_labels} labels, family ${M.family}, mode ${M.mode}) · ${M.organism}, ${M.tissue_summary} · annotator: ${M.annotator} · ${M.date}`;
+if (M.names_out) {
+  const N = M.names_out;
+  document.getElementById('namescard').hidden = false;
+  document.getElementById('names').innerHTML = `<p>Draft names merged into <span class="g">${esc(N.table)}</span>: ${esc((N.added || []).length)} added, ${esc((N.updated || []).length)} updated, ${esc((N.kept || []).length)} kept (approved or rejected rows are never overwritten; a differing proposal is in their note).` +
+    (N.store ? ` Labels store <span class="g">${esc(N.store)}</span>, pass ${esc(N.pass)}.` : '') +
+    `</p><p class="muted">The names stay DRAFT until the user approves them (<span class="g">cartoagent names approve</span>, only on the user's word).</p>`;
+}
+document.getElementById('summary').innerHTML = (D.summaries.length ? D.summaries : ['(none)']).map(s => `<p>${esc(s)}</p>`).join('');
+const cnt = (f) => rows.filter(f).length;
+const stats = [[rows.length, 'labels'], [cnt(r => r.status === 'assigned'), 'assigned'], [cnt(r => r.status === 'ambiguous'), 'low confidence'],
+  [cnt(r => r.status === 'unfitted'), 'unresolved'], [cnt(r => r.vs_current === 'different'), 'differ from current name'],
+  [D.issues.filter(i => i.severity === 'error').length, 'validation errors']];
+document.getElementById('stats').innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+const pct = v => v == null ? 'NA' : (100 * v).toFixed(v < 0.001 ? 3 : 2) + '%';
+function genes(r) {
+  const spec = (D.evidence[r.factor] || {}).spec || {};
+  return (r.key_genes || '').split(',').filter(Boolean).map(g => `<span class="g ${spec[g] === 'exclusive' ? 'exclusive' : ''}">${esc(g)}</span>`).join(' ');
+}
+function context(r) {
+  const e = D.evidence[r.factor] || {}, x = e.ext || {}; const short = [], full = [];
+  if (e.found_in && e.found_in.length) short.push(`${esc(r.distribution)}: ${esc(e.found_in.join(', '))}`);
+  if (x.roi) short.push(Object.entries(x.roi).map(([g, v]) => `${esc(g)} ${esc(v)}`).join(' · '));
+  if (x.cell_context) Object.entries(x.cell_context).forEach(([c, s]) => full.push(`<b>${esc(c)}</b>: ${esc(s)}`));
+  if (x.neighbours) full.push(`neighbours: ${esc(x.neighbours)}`);
+  if (x.decoded_markers) full.push(`decoded markers: ${esc(x.decoded_markers.join(', '))}`);
+  Object.entries(e.by_sample || {}).forEach(([s, g]) => full.push(`${esc(s)}: ${esc(g.join(', '))}`));
+  return short.map(v => `<div class="small">${v}</div>`).join('') +
+    (full.length ? `<details class="small"><summary>more</summary>${full.map(v => `<div>${v}</div>`).join('')}</details>` : '');
+}
+let sortKey = 'fnum', sortDir = 1;
+function render() {
+  const q = document.getElementById('q').value.toLowerCase();
+  const fs = document.getElementById('fstatus').value, fc = document.getElementById('fchange').value;
+  const vis = rows.filter(r => (!fs || r.status === fs) && (!fc || r.vs_current === fc) &&
+    (!q || JSON.stringify(r).toLowerCase().includes(q)));
+  vis.sort((a, b) => { const x = a[sortKey], y = b[sortKey]; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  document.getElementById('count').textContent = `${vis.length} of ${rows.length}`;
+  document.querySelector('#tbl tbody').innerHTML = vis.map(r => `<tr>
+    <td class="k"><span class="sw" style="background:${esc(r.color || '#888')}"></span>${esc(r.factor)}</td>
+    <td><div class="lab">${esc(r.new_name)}</div><div class="small g">${esc(r.alias)}</div>${r.flags ? `<div class="flags ${/error/.test(r.flags) ? 'err' : ''}">${esc(r.flags)}</div>` : ''}</td>
+    <td>${esc(r.kind || '')}<div class="small">${esc(r.compartment || '')}</div></td>
+    <td><span class="pill p-${esc(r.status)}">${esc(r.confidence || r.status)}</span></td>
+    <td>${genes(r)}<div class="small">${esc(r.rationale)}</div></td>
+    <td class="small">${esc(r.alternatives).split('; ').join('<br>')}</td>
+    <td><div>${esc(r.current_name)} <span class="c-${esc(r.vs_current)}">(${esc(r.vs_current)})</span></div><div class="small">AI alias: ${esc(r.ai_alias || '-')}</div></td>
+    <td class="small">${pct(r.share)}<br>${esc(r.abundance)}, DE ${esc(r.de_support)} (${esc(r.n_de)})</td>
+    <td class="ctx">${context(r)}</td></tr>`).join('');
+  drawDot(vis);
+}
+document.querySelectorAll('#tbl th[data-s]').forEach(th => th.addEventListener('click', () => {
+  const k = th.dataset.s; sortDir = (sortKey === k) ? -sortDir : 1; sortKey = k; render(); }));
+['q', 'fstatus', 'fchange'].forEach(id => document.getElementById(id).addEventListener('input', render));
+const ramp = ['--s0','--s1','--s2','--s3','--s4','--s5','--s6'];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const colorOf = l => css(ramp[Math.max(0, Math.min(6, Math.floor((Math.max(0, l)) / 1.2)))]);
+document.getElementById('dotlegend').innerHTML = 'log2 fold change <span class="ramp">' + ramp.map(v => `<i style="background:var(${v})"></i>`).join('') + '</span> 0 → ≥7 · dot area: 0 → 100%';
+const tip = document.getElementById('tip');
+function drawDot(vis) {
+  const dot = D.dot, host = document.getElementById('dot');
+  if (!dot.genes.length) { host.textContent = 'no profiles available for the dot plot'; return; }
+  const fi = Object.fromEntries(dot.factors.map((k, i) => [k, i]));
+  const rs = vis.filter(r => fi[r.factor] != null), cw = 15, rh = 16, left = 230, top = 70;
+  const W = left + dot.genes.length * cw + 20, H = top + rs.length * rh + 10;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="dot plot of marker and key genes by factor">`;
+  dot.genes.forEach((g, j) => { s += `<text class="gl" transform="translate(${left + j * cw + cw / 2 + 3},${top - 6}) rotate(-60)">${esc(g)}</text>`; });
+  rs.forEach((r, i) => {
+    const y = top + i * rh + rh / 2;
+    s += `<text x="${left - 8}" y="${y + 4}" text-anchor="end">${esc(r.factor)} ${esc(r.new_name).slice(0, 30)}</text>`;
+    const key = new Set((r.key_genes || '').split(','));
+    dot.genes.forEach((g, j) => {
+      const sh = dot.share[fi[r.factor]][j], l = dot.lfc[fi[r.factor]][j];
+      if (sh <= 0.005) return;
+      const rad = Math.max(1.2, Math.sqrt(sh) * 7);
+      s += `<circle cx="${left + j * cw + cw / 2}" cy="${y}" r="${rad}" fill="${colorOf(l)}" stroke="${key.has(g) ? css('--ink') : 'none'}" stroke-width="1.2" data-t="${esc(r.factor + ' ' + r.new_name + ' · ' + g + ': share ' + (100 * sh).toFixed(1) + '%, log2 FC ' + l.toFixed(2) + (key.has(g) ? ' · key gene' : ''))}"/>`;
+    });
+  });
+  host.innerHTML = s + '</svg>';
+  host.querySelectorAll('circle').forEach(c => {
+    c.addEventListener('mousemove', e => { tip.style.display = 'block'; tip.textContent = c.dataset.t; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px'; });
+    c.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  });
+}
+const iss = D.issues.filter(i => i.severity !== 'flag');
+document.getElementById('issues').innerHTML = iss.length ? '<ul>' + iss.map(i => `<li class="${i.severity === 'error' ? 'err' : ''}">${i.factor == null ? '' : 'factor ' + esc(i.factor) + ': '}${esc(i.severity)}: ${esc(i.message)}</li>`).join('') + '</ul>' : '<span class="muted">no errors or warnings</span>';
+document.getElementById('run').textContent = JSON.stringify(M.run, null, 1);
+render();
+})();
+</script>
+</body>
+</html>

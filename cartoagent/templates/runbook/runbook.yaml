@@ -1,0 +1,8 @@
+name: {{name}}
+title: {{title}}
+summary: ''
+status: draft
+created: '{{date}}'
+datasets: {}
+names: {}
+skills: []

@@ -1,0 +1,130 @@
+<svg class="ca-loop" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 892" width="1000" height="892" role="img" aria-labelledby="ca-loop-title ca-loop-desc"><title id="ca-loop-title">The naming loop: factor names and region labels refine each other, with the cartoagent command of each step</title><desc id="ca-loop-desc">Setup: Dataset and fits (info, fit prep, fit lda), label-free setup (models qc, domains partition, Parameter file), tissue regions (domains partition, tissue-domains run) and round-0 factor names from genes (annotate evidence, the agent, annotate apply). Every round: region labels are proposed (annotate packets, annotate packets merge), checked by the anatomy gate (annotate gate run) and kept in the Labels store; then the home check (tissue-domains run), factor renaming (annotate packets, annotate verify), combining or splitting programs (annotate combine, annotate subfactorize), the label status of every name (annotate status) and the stop rule (annotate round, annotate stop); then the next round or a Label release (names release). Outside knowledge enters only as the Marker reference, the Anatomy reference and the agent&#x27;s proposals. You review in the local page (annotate view), in CartoScope (cartoscope url) and approve names (names approve).</desc><style>.ca-loop text{font-family:Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;fill:rgba(226,228,233,0.88)}.ca-loop .ca-m{font-family:'Roboto Mono', SFMono-Regular, Menlo, Consolas, monospace}.ca-loop .ca-s{fill:rgba(226,228,233,0.62)}.ca-loop .ca-num{fill:#fff}.ca-loop .ca-a{fill:none;stroke:rgba(226,228,233,0.62);stroke-width:1.6}.ca-loop .ca-ah{fill:rgba(226,228,233,0.62)}</style><defs><marker id="ca-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ca-ah"/></marker></defs>
+<rect x="10" y="10" width="480" height="68" rx="8" fill="#1e88e5" fill-opacity="0.22" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="28" cy="29" r="11" fill="#1e88e5"/>
+<text x="28" y="33.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">1</text>
+<text x="46" y="34" class="ca-t" font-size="14" font-weight="700">Dataset and fits</text>
+<text x="24" y="53" class="ca-t ca-m" font-size="11.5">info · fit prep · fit lda</text>
+<text x="24" y="69" class="ca-s" font-size="11.5">the Catalog&#x27;s Models, or local fits (sbatch) from Catalog Extracts</text>
+<rect x="510" y="10" width="480" height="68" rx="8" fill="#1e88e5" fill-opacity="0.22" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="528" cy="29" r="11" fill="#1e88e5"/>
+<text x="528" y="33.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">2</text>
+<text x="546" y="34" class="ca-t" font-size="14" font-weight="700">Setup, before any label</text>
+<text x="524" y="53" class="ca-t ca-m" font-size="11.5">models qc · domains partition · --params</text>
+<text x="524" y="69" class="ca-s" font-size="11.5">you choose K for regions and for programs; tools suggest</text>
+<path d="M490 44 L507 44" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<rect x="10" y="110" width="480" height="68" rx="8" fill="#00897b" fill-opacity="0.22" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="28" cy="129" r="11" fill="#00897b"/>
+<text x="28" y="133.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">3</text>
+<text x="46" y="134" class="ca-t" font-size="14" font-weight="700">Tissue regions</text>
+<text x="24" y="153" class="ca-t ca-m" font-size="11.5">domains partition · tissue-domains run</text>
+<text x="24" y="169" class="ca-s" font-size="11.5">from the small-K region Model: distinct tissues</text>
+<rect x="510" y="110" width="480" height="68" rx="8" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="528" cy="129" r="11" fill="#e8710a"/>
+<text x="528" y="133.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">4</text>
+<text x="546" y="134" class="ca-t" font-size="14" font-weight="700">Round 0: factor names from genes</text>
+<text x="524" y="153" class="ca-t ca-m" font-size="11.5">annotate evidence → agent → annotate apply</text>
+<text x="524" y="169" class="ca-s" font-size="11.5">or annotate packets --round 0; no regions yet</text>
+<path d="M560 78 L560 94 L250 94 L250 107" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M750 78 L750 107" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<rect x="24" y="216" width="466" height="326" rx="10" fill="#00897b" fill-opacity="0.08" stroke="#00897b" stroke-opacity="0.75" stroke-width="1.5"/>
+<text x="40" y="240" class="ca-t" font-size="15" font-weight="700">Region labels · every round</text>
+<rect x="40" y="252" width="434" height="66" rx="8" fill="#00897b" fill-opacity="0.22" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="58" cy="271" r="11" fill="#00897b"/>
+<text x="58" y="275.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">5</text>
+<text x="76" y="276" class="ca-t" font-size="14" font-weight="700">Propose region labels</text>
+<text x="54" y="295" class="ca-t ca-m" font-size="11.5">annotate packets --regions → annotate packets merge</text>
+<text x="54" y="311" class="ca-s" font-size="11.5">from current factor names and the regions&#x27; own genes</text>
+<rect x="40" y="336" width="434" height="66" rx="8" fill="#00897b" fill-opacity="0.22" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="58" cy="355" r="11" fill="#00897b"/>
+<text x="58" y="359.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">6</text>
+<text x="76" y="360" class="ca-t" font-size="14" font-weight="700">Anatomy gate</text>
+<text x="54" y="379" class="ca-t ca-m" font-size="11.5">annotate gate run</text>
+<text x="54" y="395" class="ca-s" font-size="11.5">absent in every section → unknown; it never confirms</text>
+<rect x="40" y="420" width="434" height="66" rx="8" fill="#00897b" fill-opacity="0.22" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="58" cy="439" r="11" fill="#00897b"/>
+<text x="58" y="443.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">7</text>
+<text x="76" y="444" class="ca-t" font-size="14" font-weight="700">Labels store</text>
+<text x="54" y="463" class="ca-t ca-m" font-size="11.5">names/&lt;alias&gt;.&lt;model&gt;.labels.json</text>
+<text x="54" y="479" class="ca-s" font-size="11.5">labels · evidence · history · independent checks</text>
+<path d="M257 318 L257 333" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M257 402 L257 417" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="40" y="508" class="ca-s" font-size="11.5">a term contradicted in repeated passes: RECOMMEND revisit λ / K,</text>
+<text x="40" y="524" class="ca-s" font-size="11.5">a line for you to read; nothing changes on its own</text>
+<path d="M330 178 L330 249" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="338" y="205" class="ca-s" font-size="11.5">regions</text>
+<path d="M560 178 L560 198 L440 198 L440 249" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="448" y="230" class="ca-s" font-size="11.5">factor</text>
+<text x="448" y="244" class="ca-s" font-size="11.5">names</text>
+<rect x="510" y="216" width="480" height="412" rx="10" fill="#e8710a" fill-opacity="0.08" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1.5"/>
+<text x="526" y="240" class="ca-t" font-size="15" font-weight="700">Factor names · every round</text>
+<rect x="526" y="252" width="448" height="62" rx="8" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="544" cy="271" r="11" fill="#e8710a"/>
+<text x="544" y="275.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">8</text>
+<text x="562" y="276" class="ca-t" font-size="14" font-weight="700">Home and abroad</text>
+<text x="540" y="295" class="ca-t ca-m" font-size="11.5">tissue-domains run (home check)</text>
+<text x="540" y="311" class="ca-s" font-size="11.5">where each factor is at home, and where else it appears</text>
+<rect x="526" y="324" width="448" height="62" rx="8" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="544" cy="343" r="11" fill="#e8710a"/>
+<text x="544" y="347.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">9</text>
+<text x="562" y="348" class="ca-t" font-size="14" font-weight="700">(Re)name factors</text>
+<text x="540" y="367" class="ca-t ca-m" font-size="11.5">annotate packets --kinds factor · annotate verify</text>
+<text x="540" y="383" class="ca-s" font-size="11.5">cover home and abroad; cite distinguishing genes</text>
+<rect x="526" y="396" width="448" height="62" rx="8" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="544" cy="415" r="11" fill="#e8710a"/>
+<text x="544" y="419.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">10</text>
+<text x="562" y="420" class="ca-t" font-size="14" font-weight="700">Combine or split</text>
+<text x="540" y="439" class="ca-t ca-m" font-size="11.5">annotate combine · annotate subfactorize</text>
+<text x="540" y="455" class="ca-s" font-size="11.5">dependent labels marked stale; domains tagged again</text>
+<rect x="526" y="468" width="448" height="62" rx="8" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="544" cy="487" r="11" fill="#e8710a"/>
+<text x="544" y="491.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">11</text>
+<text x="562" y="492" class="ca-t" font-size="14" font-weight="700">Label status</text>
+<text x="540" y="511" class="ca-t ca-m" font-size="11.5">annotate status</text>
+<text x="540" y="527" class="ca-s" font-size="11.5">supported or provisional; a proposed Marker reference diff</text>
+<rect x="526" y="540" width="448" height="62" rx="8" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="544" cy="559" r="11" fill="#e8710a"/>
+<text x="544" y="563.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">12</text>
+<text x="562" y="564" class="ca-t" font-size="14" font-weight="700">Stop?</text>
+<text x="540" y="583" class="ca-t ca-m" font-size="11.5">annotate round · annotate stop</text>
+<text x="540" y="599" class="ca-s" font-size="11.5">stable, nothing stale, budget spent</text>
+<path d="M950 314 L950 321" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M950 386 L950 393" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M950 458 L950 465" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M950 530 L950 537" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M474 453 L500 453 L500 283 L523 283" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M526 590 L12 590 L12 285 L37 285" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="268" y="584" class="ca-s" text-anchor="middle" font-size="11.5">continue: next round</text>
+<rect x="526" y="650" width="448" height="62" rx="8" fill="#8e5bd0" fill-opacity="0.22" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1"/>
+<circle cx="544" cy="669" r="11" fill="#8e5bd0"/>
+<text x="544" y="673.5" class="ca-num" text-anchor="middle" font-size="12" font-weight="700">13</text>
+<text x="562" y="674" class="ca-t" font-size="14" font-weight="700">Label release</text>
+<text x="540" y="693" class="ca-t ca-m" font-size="11.5">names release</text>
+<text x="540" y="709" class="ca-s" font-size="11.5">versioned files with sha256; open items listed</text>
+<path d="M750 602 L750 647" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="758" y="630" class="ca-s" font-size="11.5">stop</text>
+<rect x="24" y="620" width="466" height="124" rx="10" fill="#6d7f8f" fill-opacity="0.08" stroke="#6d7f8f" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="644" class="ca-t" font-size="15" font-weight="700">Outside knowledge enters only as files</text>
+<text x="40" y="666" class="ca-t" font-size="12" font-weight="700">Marker reference</text>
+<text x="210" y="666" class="ca-t ca-m" font-size="11.5">annotate markers-ref check</text>
+<text x="40" y="684" class="ca-t" font-size="12" font-weight="700">Anatomy reference</text>
+<text x="210" y="684" class="ca-t ca-m" font-size="11.5">annotate gate check</text>
+<text x="40" y="702" class="ca-t" font-size="12" font-weight="700">the agent&#x27;s proposals</text>
+<text x="210" y="702" class="ca-t ca-m" font-size="11.5">annotate packets merge</text>
+<text x="40" y="726" class="ca-s" font-size="11.5">literature, databases, model knowledge; no command calls the network</text>
+<path d="M180 620 L180 545" class="ca-a" stroke-dasharray="5 4" marker-end="url(#ca-arrowhead)"/>
+<rect x="10" y="770" width="980" height="112" rx="10" fill="#8e5bd0" fill-opacity="0.08" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1.5"/>
+<text x="26" y="794" class="ca-t" font-size="15" font-weight="700">You review and decide</text>
+<rect x="26" y="806" width="296" height="64" rx="8" fill="#8e5bd0" fill-opacity="0.22" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1"/>
+<text x="40" y="828" class="ca-t" font-size="13" font-weight="700">Local review page</text>
+<text x="40" y="846" class="ca-t ca-m" font-size="11.5">annotate view build · serve</text>
+<text x="40" y="862" class="ca-s" font-size="11.5">127.0.0.1 only; notes → names merge</text>
+<rect x="352" y="806" width="296" height="64" rx="8" fill="#8e5bd0" fill-opacity="0.22" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1"/>
+<text x="366" y="828" class="ca-t" font-size="13" font-weight="700">CartoScope</text>
+<text x="366" y="846" class="ca-t ca-m" font-size="11.5">cartoscope url</text>
+<text x="366" y="862" class="ca-s" font-size="11.5">solo a factor; Bookmarks only on your approval</text>
+<rect x="678" y="806" width="296" height="64" rx="8" fill="#8e5bd0" fill-opacity="0.22" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1"/>
+<text x="692" y="828" class="ca-t" font-size="13" font-weight="700">Approval</text>
+<text x="692" y="846" class="ca-t ca-m" font-size="11.5">names approve --k … --by …</text>
+<text x="692" y="862" class="ca-s" font-size="11.5">only on your word; names stay draft until then</text>
+<path d="M750 712 L750 767" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+</svg>

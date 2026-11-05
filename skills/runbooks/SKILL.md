@@ -1,0 +1,97 @@
+---
+name: runbooks
+description: >
+  Start, record, check and promote cartoagent Runbooks: one worked analysis of named Datasets, kept private by
+  default in the separate private repository (private/runbooks/<name>/) and moved into the public repository only
+  when the user asks. Use when beginning a new analysis, saving prompts, writing the README, exporting the session
+  transcript, writing the Summary, checking sizes and paths, or promoting to public. Trigger phrases: "new
+  runbook", "start an analysis", "record this", "save the prompt", "export the transcript", "make this public",
+  "promote", "is this ready to share", "private or public".
+---
+
+# Runbooks
+
+A Runbook is one worked analysis of named Datasets. Its `README.md` is also its docs page: it explains how a
+prompt was handled and what it produced. Layout and tracking rules: `docs/concepts/private-public.md`; the README
+sections in detail: `docs/guides/writing-runbooks.md`.
+
+```text
+README.md  runbook.yaml  run.sh     record (tracked)
+prompts/   transcripts/             record (tracked; transcripts public only with consent)
+summary/                            the Summary: report.html + the images/tables the README shows (tracked)
+results/                            everything run.sh writes (never tracked)
+```
+
+The `summary:` key of `runbook.yaml` is a one-line description of the analysis (the docs list of Runbooks shows it), not the
+Summary: the Summary is the `summary/` folder.
+
+## Start
+
+1. **Pick a name** for the question, 3–64 lowercase letters, digits and hyphens: `kidney-igan-glomeruli`, not
+   `analysis1`.
+2. **Private unless the user said public:**
+   ```bash
+   cartoagent runbook new <name> --title "<title>" --dataset <alias>=<CartoStore id or Catalog URL>
+   ```
+   - The private repository is missing (exit 4): ask the user whether to run `cartoagent private init` or to
+     clone their own with `--remote URL`.
+   - The user says the analysis is public from the start: add `--public`.
+3. **Save the prompt verbatim** as `prompts/<date>-<topic>.md`, and put it in the README's *Prompt* section
+   (dated, when there are several).
+
+## During the analysis
+
+- **Write outputs under `results/`:** `-o private/runbooks/<name>/results/<prefix>`.
+- **Write *How the prompt was handled* as you go.** It is the main part of the README, a narrative for a reader,
+  not a command log: how you interpreted the question, which Datasets and models you used and why, what you
+  measured and why, how the parts fit together, what you checked. Describe each scientific choice (which region,
+  which model) where it was made, with who made it and why; quote the user when you can. There is no Decisions
+  section.
+- **Keep the *Reproduce* section in step:** a table (part of the prompt -> skill -> command(s) -> outputs), then
+  the commands in order, each with one line saying what it does.
+- **Keep `run.sh` in step** with the commands that produced the current results, so a fresh checkout can rerun
+  it. It must start from Catalogs, not from local-only files.
+- **Copy into `summary/` only what the README shows** (figures, small tables, `report.html`). Copy figures as
+  lossless WebP, `cartoagent report image results/<figure>.png summary/x.webp` (every pixel kept, about half the
+  size of the PNG), and link them relatively: `![…](summary/x.webp)`.
+- **Write *Results*:** each finding marked confirmed, hypothesis or draft, with its numbers and the `summary/`
+  figure or table that shows it, then a direct answer to each question of the prompt. If there is no clear
+  answer, say so and give the numbers. Names stay DRAFT until the user approves them.
+- **Put the answer in brief** in the paragraph under the title.
+
+## End of a session or round
+
+```bash
+cartoagent runbook transcript <name>              # the user's messages from the latest session
+cartoagent runbook transcript <name> --replies    # with the agent's replies
+cartoagent runbook check <name>                   # structure, README sections, sizes (10 MB warns, 100 MB fails)
+```
+
+Then tell the user what to commit, for example
+`git -C private add runbooks/<name> && git -C private commit -m "<name>: round N"`. Never commit yourself unless
+asked.
+
+## Promotion (only when the user asks)
+
+1. **Preview the public checks:**
+   ```bash
+   cartoagent runbook check <name> --public
+   ```
+   Fix every error. Fix each machine path (`/Users/…`) or `private/` reference in the README, `run.sh` or
+   `summary/`. Replace any local Dataset path with a CartoStore id or public URL.
+2. **Ask about transcripts:** "Should the transcripts become public too?" Transcript warnings list machine paths
+   and remind the user to look for unpublished results.
+3. **Promote:**
+   ```bash
+   cartoagent runbook promote <name> --transcripts      # or --no-transcripts
+   ```
+   It exits 3 under `--json` if neither flag is given. Add `--remove-private` only if the user wants the
+   private copy removed.
+4. **Report what was copied.** Remind the user it is uncommitted: review with `git status` and `git diff`, then
+   commit. The docs site shows the new page after `make docs`.
+
+## Don'ts
+
+- Don't put Dataset-specific facts into `skills/`; they belong in the Runbook.
+- Don't move results or data into tracked folders to make the Summary complete. Regenerate them with `run.sh`.
+- Don't create a Public Runbook, promote, commit or push without the user's explicit request.

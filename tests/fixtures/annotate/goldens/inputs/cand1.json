@@ -1,0 +1,1 @@
+{"schema_version": 1, "candidates": [{"label": "Alpha", "alias": "Alpha", "kind": "cell_type", "description": "d", "canonical_markers": ["G02", "G00"], "tissues": ["t1"], "source": "tissue"}, {"label": "Gamma", "alias": "Gamma", "kind": "cell_type", "description": "d", "canonical_markers": ["G14", "CD8A"], "tissues": ["t1"], "source": "tissue"}]}

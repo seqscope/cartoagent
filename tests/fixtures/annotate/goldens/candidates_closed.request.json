@@ -1,0 +1,802 @@
+{
+ "scenario": {
+  "samples": 3,
+  "mode": "either",
+  "candidates": true,
+  "closed": true,
+  "name": "candidates_closed"
+ },
+ "evidence": {
+  "profiles": [
+   {
+    "factor": "0",
+    "marker_genes": [
+     "G06",
+     "G00",
+     "G03",
+     "G01",
+     "G05",
+     "G04",
+     "G02"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 7,
+     "abundance": "major",
+     "share": 0.18031627325156158,
+     "total": 2807.9950000000003,
+     "distribution": "specific",
+     "found_in_samples": [
+      "s0",
+      "s1"
+     ],
+     "found_in_tissues": [
+      "kidney"
+     ],
+     "marker_specificity": {
+      "G06": "exclusive",
+      "G00": "exclusive",
+      "G03": "top3",
+      "G01": "exclusive",
+      "G05": "exclusive",
+      "G04": "exclusive",
+      "G02": "exclusive"
+     },
+     "markers_by_sample": {
+      "s0": [
+       "G06",
+       "G03",
+       "G04",
+       "G05",
+       "G01",
+       "G02"
+      ],
+      "s1": [
+       "G06",
+       "G03",
+       "G00",
+       "G05",
+       "G04"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "1",
+    "marker_genes": [
+     "G13",
+     "G08",
+     "G10",
+     "G12",
+     "G07",
+     "G11",
+     "G09"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 7,
+     "abundance": "major",
+     "share": 0.18365007535666789,
+     "total": 2859.911,
+     "distribution": "restricted",
+     "found_in_samples": [
+      "s1",
+      "s0",
+      "s2"
+     ],
+     "found_in_tissues": [
+      "kidney",
+      "lung"
+     ],
+     "marker_specificity": {
+      "G13": "exclusive",
+      "G08": "exclusive",
+      "G10": "exclusive",
+      "G12": "exclusive",
+      "G07": "exclusive",
+      "G11": "exclusive",
+      "G09": "exclusive"
+     },
+     "markers_by_sample": {
+      "s1": [
+       "G13",
+       "G08",
+       "G10",
+       "G12",
+       "G07"
+      ],
+      "s0": [
+       "G13",
+       "G10",
+       "G08",
+       "G12",
+       "G07",
+       "G11"
+      ],
+      "s2": [
+       "G08",
+       "G13",
+       "G10",
+       "G12",
+       "G07"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "2",
+    "marker_genes": [
+     "G18",
+     "G20",
+     "G16",
+     "G19",
+     "G17",
+     "G15",
+     "G14"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 7,
+     "abundance": "major",
+     "share": 0.17584483269021697,
+     "total": 2738.363,
+     "distribution": "specific",
+     "found_in_samples": [
+      "s2",
+      "s1"
+     ],
+     "found_in_tissues": [
+      "lung",
+      "kidney"
+     ],
+     "marker_specificity": {
+      "G18": "exclusive",
+      "G20": "exclusive",
+      "G16": "exclusive",
+      "G19": "exclusive",
+      "G17": "exclusive",
+      "G15": "exclusive",
+      "G14": "exclusive"
+     },
+     "markers_by_sample": {
+      "s2": [
+       "G18",
+       "G16",
+       "G20",
+       "G19",
+       "G17"
+      ],
+      "s1": [
+       "G18",
+       "G20",
+       "G16",
+       "G19",
+       "G17"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "3",
+    "marker_genes": [
+     "G23",
+     "G26",
+     "G21",
+     "G24",
+     "G27",
+     "G25",
+     "G22",
+     "G54",
+     "G59"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 9,
+     "abundance": "major",
+     "share": 0.13573716929917337,
+     "total": 2113.782,
+     "distribution": "restricted",
+     "found_in_samples": [
+      "s0",
+      "s1",
+      "s2"
+     ],
+     "found_in_tissues": [
+      "kidney",
+      "lung"
+     ],
+     "marker_specificity": {
+      "G23": "exclusive",
+      "G26": "exclusive",
+      "G21": "exclusive",
+      "G24": "exclusive",
+      "G27": "exclusive",
+      "G25": "exclusive",
+      "G22": "exclusive",
+      "G54": "highest",
+      "G59": "highest"
+     },
+     "markers_by_sample": {
+      "s0": [
+       "G23",
+       "G26",
+       "G21",
+       "G27",
+       "G24"
+      ],
+      "s1": [
+       "G23",
+       "G26",
+       "G24",
+       "G21",
+       "G27"
+      ],
+      "s2": [
+       "G23",
+       "G26",
+       "G21",
+       "G24",
+       "G27"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "4",
+    "marker_genes": [
+     "G34",
+     "G32",
+     "G28",
+     "G31",
+     "G30",
+     "G33",
+     "G29"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 7,
+     "abundance": "major",
+     "share": 0.13055518631751517,
+     "total": 2033.085,
+     "distribution": "restricted",
+     "found_in_samples": [
+      "s2",
+      "s0",
+      "s1"
+     ],
+     "found_in_tissues": [
+      "lung",
+      "kidney"
+     ],
+     "marker_specificity": {
+      "G34": "exclusive",
+      "G32": "exclusive",
+      "G28": "exclusive",
+      "G31": "exclusive",
+      "G30": "exclusive",
+      "G33": "exclusive",
+      "G29": "exclusive"
+     },
+     "markers_by_sample": {
+      "s2": [
+       "G34",
+       "G31",
+       "G32",
+       "G28",
+       "G29"
+      ],
+      "s0": [
+       "G34",
+       "G32",
+       "G28",
+       "G31",
+       "G30"
+      ],
+      "s1": [
+       "G34",
+       "G31",
+       "G32",
+       "G28"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "5",
+    "marker_genes": [
+     "G41",
+     "G35",
+     "G38",
+     "G36",
+     "G39",
+     "G37",
+     "G40"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 7,
+     "abundance": "major",
+     "share": 0.1902817832078245,
+     "total": 2963.1839999999997,
+     "distribution": "restricted",
+     "found_in_samples": [
+      "s1",
+      "s0",
+      "s2"
+     ],
+     "found_in_tissues": [
+      "kidney",
+      "lung"
+     ],
+     "marker_specificity": {
+      "G41": "exclusive",
+      "G35": "exclusive",
+      "G38": "exclusive",
+      "G36": "exclusive",
+      "G39": "exclusive",
+      "G37": "exclusive",
+      "G40": "exclusive"
+     },
+     "markers_by_sample": {
+      "s1": [
+       "G38",
+       "G37",
+       "G41",
+       "G35",
+       "G36",
+       "G39"
+      ],
+      "s0": [
+       "G41",
+       "G39",
+       "G38",
+       "G36",
+       "G35",
+       "G37"
+      ],
+      "s2": [
+       "G41",
+       "G37",
+       "G38",
+       "G35",
+       "G36",
+       "G39"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "6",
+    "marker_genes": [
+     "G43",
+     "G45",
+     "G46",
+     "G47",
+     "G44",
+     "G48",
+     "G42"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 7,
+     "abundance": "trace",
+     "share": 0.0008469999569757415,
+     "total": 13.190000000000001,
+     "distribution": "restricted",
+     "found_in_samples": [
+      "s0",
+      "s2",
+      "s1"
+     ],
+     "found_in_tissues": [
+      "kidney",
+      "lung"
+     ],
+     "marker_specificity": {
+      "G43": "exclusive",
+      "G45": "exclusive",
+      "G46": "exclusive",
+      "G47": "exclusive",
+      "G44": "exclusive",
+      "G48": "exclusive",
+      "G42": "exclusive"
+     },
+     "markers_by_sample": {
+      "s0": [
+       "G43",
+       "G45",
+       "G47",
+       "G44"
+      ],
+      "s2": [
+       "G43",
+       "G46",
+       "G45",
+       "G47"
+      ]
+     }
+    }
+   },
+   {
+    "factor": "7",
+    "marker_genes": [
+     "G03"
+    ],
+    "evidence": {
+     "de_support": "weak",
+     "n_de": 1,
+     "abundance": "minor",
+     "share": 0.002767679920064778,
+     "total": 43.099999999999966,
+     "distribution": "restricted",
+     "found_in_samples": [
+      "s2",
+      "s0",
+      "s1"
+     ],
+     "found_in_tissues": [
+      "lung",
+      "kidney"
+     ],
+     "marker_specificity": {
+      "G03": "exclusive"
+     },
+     "markers_by_sample": {
+      "s2": [
+       "G03"
+      ],
+      "s0": [
+       "G03"
+      ],
+      "s1": [
+       "G03"
+      ]
+     }
+    }
+   }
+  ],
+  "tissues": [
+   "kidney",
+   "lung"
+  ],
+  "genes": [
+   "CD8A",
+   "G00",
+   "G01",
+   "G02",
+   "G03",
+   "G04",
+   "G05",
+   "G06",
+   "G07",
+   "G08",
+   "G09",
+   "G10",
+   "G11",
+   "G12",
+   "G13",
+   "G14",
+   "G15",
+   "G16",
+   "G17",
+   "G18",
+   "G19",
+   "G20",
+   "G21",
+   "G22",
+   "G23",
+   "G24",
+   "G25",
+   "G26",
+   "G27",
+   "G28",
+   "G29",
+   "G30",
+   "G31",
+   "G32",
+   "G33",
+   "G34",
+   "G35",
+   "G36",
+   "G37",
+   "G38",
+   "G39",
+   "G40",
+   "G41",
+   "G42",
+   "G43",
+   "G44",
+   "G45",
+   "G46",
+   "G47",
+   "G48",
+   "G49",
+   "G50",
+   "G51",
+   "G52",
+   "G53",
+   "G54",
+   "G55",
+   "G56",
+   "G57",
+   "G58",
+   "G59",
+   "MS4A1",
+   "NA_GENE"
+  ],
+  "sample_totals": {
+   "__frame__": {
+    "columns": [
+     "s0",
+     "s1",
+     "s2"
+    ],
+    "index": [
+     "0",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7"
+    ],
+    "index_name": null,
+    "dtypes": [
+     "float64",
+     "float64",
+     "float64"
+    ],
+    "data": [
+     [
+      6975.315,
+      1442.133,
+      472.571
+     ],
+     [
+      2721.973,
+      8574.039,
+      1237.6119999999999
+     ],
+     [
+      0.0,
+      2095.975,
+      8213.202000000001
+     ],
+     [
+      2009.5649999999998,
+      1185.2019999999998,
+      632.3649999999999
+     ],
+     [
+      702.4069999999999,
+      737.7629999999999,
+      1550.8950000000002
+     ],
+     [
+      1338.7379999999998,
+      2367.5190000000002,
+      936.5309999999998
+     ],
+     [
+      11.02,
+      4.456000000000001,
+      6.736000000000001
+     ],
+     [
+      18.89199999999998,
+      20.69700000000001,
+      42.257
+     ]
+    ]
+   }
+  }
+ },
+ "candidates": [
+  {
+   "label": "Alpha",
+   "alias": "Alpha",
+   "kind": "cell_type",
+   "description": "d",
+   "canonical_markers": [
+    "G00",
+    "G01",
+    "G02"
+   ],
+   "tissues": [
+    "t0",
+    "t1"
+   ],
+   "source": "tissue"
+  },
+  {
+   "label": "Beta",
+   "alias": "Beta",
+   "kind": "program",
+   "description": "d",
+   "canonical_markers": [
+    "G07",
+    "G08"
+   ],
+   "tissues": [
+    "t0"
+   ],
+   "source": "tissue"
+  },
+  {
+   "label": "Gamma",
+   "alias": "Gamma",
+   "kind": "cell_type",
+   "description": "d",
+   "canonical_markers": [
+    "G14",
+    "CD8A"
+   ],
+   "tissues": [
+    "t1"
+   ],
+   "source": "tissue"
+  }
+ ],
+ "usable": [
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6"
+ ],
+ "requests": [
+  {
+   "name": "batch01",
+   "system": "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is.",
+   "user": "Organism: human\nTissue context(s) of the dataset: kidney; lung (Samples: s0 = kidney; s1 = kidney; s2 = lung)\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nHow to read the evidence\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\n- abundance: the factor's share of all counts (\"major\" >= 0.5 %, \"minor\", \"trace\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\"strong\" > 150, \"moderate\", \"weak\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\n- found_in / distribution: which Samples hold the factor. \"specific\" = essentially one Sample, \"restricted\" = Samples of one or two tissue contexts, \"shared\" = many. A factor specific to one tumour Sample often represents that tumour's malignant cells or a Sample-specific program (occasionally a technical artefact); a factor shared across many tissues usually represents immune, stromal or vascular cells or a general program. Sample names are given with their tissue context.\n- marker_specificity: for each marker gene, \"exclusive\" (at least half of its expression is in this factor), \"highest\" (this factor expresses it most), \"top3\" (among its three highest factors) or \"shared\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\n- markers_by_sample: the factor's top genes recomputed within each Sample that holds it. Differences between Samples show tissue-specific variants of a shared factor; the label must still fit all of them.\nCandidate labels (a closed list). Format: label [kind]: canonical markers\n- Alpha [cell_type]: G00, G01, G02\n- Beta [program]: G07, G08\n- Gamma [cell_type]: G14, CD8A\n\nFactors to annotate in this request (JSON, one per line):\n{\"id\": \"0\", \"marker_genes\": [\"G06\", \"G00\", \"G03\", \"G01\", \"G05\", \"G04\", \"G02\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"specific\", \"found_in\": [\"s0 (kidney)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G06\": \"exclusive\", \"G00\": \"exclusive\", \"G03\": \"top3\", \"G01\": \"exclusive\", \"G05\": \"exclusive\", \"G04\": \"exclusive\", \"G02\": \"exclusive\"}, \"markers_by_sample\": {\"s0\": [\"G06\", \"G03\", \"G04\", \"G05\", \"G01\", \"G02\"], \"s1\": [\"G06\", \"G03\", \"G00\", \"G05\", \"G04\"]}}\n{\"id\": \"1\", \"marker_genes\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\", \"G11\", \"G09\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s1 (kidney)\", \"s0 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G13\": \"exclusive\", \"G08\": \"exclusive\", \"G10\": \"exclusive\", \"G12\": \"exclusive\", \"G07\": \"exclusive\", \"G11\": \"exclusive\", \"G09\": \"exclusive\"}, \"markers_by_sample\": {\"s1\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\"], \"s0\": [\"G13\", \"G10\", \"G08\", \"G12\", \"G07\", \"G11\"], \"s2\": [\"G08\", \"G13\", \"G10\", \"G12\", \"G07\"]}}\n{\"id\": \"2\", \"marker_genes\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\", \"G15\", \"G14\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"specific\", \"found_in\": [\"s2 (lung)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G18\": \"exclusive\", \"G20\": \"exclusive\", \"G16\": \"exclusive\", \"G19\": \"exclusive\", \"G17\": \"exclusive\", \"G15\": \"exclusive\", \"G14\": \"exclusive\"}, \"markers_by_sample\": {\"s2\": [\"G18\", \"G16\", \"G20\", \"G19\", \"G17\"], \"s1\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\"]}}\n{\"id\": \"3\", \"marker_genes\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\", \"G25\", \"G22\", \"G54\", \"G59\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s0 (kidney)\", \"s1 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G23\": \"exclusive\", \"G26\": \"exclusive\", \"G21\": \"exclusive\", \"G24\": \"exclusive\", \"G27\": \"exclusive\", \"G25\": \"exclusive\", \"G22\": \"exclusive\", \"G54\": \"highest\", \"G59\": \"highest\"}, \"markers_by_sample\": {\"s0\": [\"G23\", \"G26\", \"G21\", \"G27\", \"G24\"], \"s1\": [\"G23\", \"G26\", \"G24\", \"G21\", \"G27\"], \"s2\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\"]}}\n{\"id\": \"4\", \"marker_genes\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\", \"G33\", \"G29\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s2 (lung)\", \"s0 (kidney)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G34\": \"exclusive\", \"G32\": \"exclusive\", \"G28\": \"exclusive\", \"G31\": \"exclusive\", \"G30\": \"exclusive\", \"G33\": \"exclusive\", \"G29\": \"exclusive\"}, \"markers_by_sample\": {\"s2\": [\"G34\", \"G31\", \"G32\", \"G28\", \"G29\"], \"s0\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\"], \"s1\": [\"G34\", \"G31\", \"G32\", \"G28\"]}}\n{\"id\": \"5\", \"marker_genes\": [\"G41\", \"G35\", \"G38\", \"G36\", \"G39\", \"G37\", \"G40\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s1 (kidney)\", \"s0 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G41\": \"exclusive\", \"G35\": \"exclusive\", \"G38\": \"exclusive\", \"G36\": \"exclusive\", \"G39\": \"exclusive\", \"G37\": \"exclusive\", \"G40\": \"exclusive\"}, \"markers_by_sample\": {\"s1\": [\"G38\", \"G37\", \"G41\", \"G35\", \"G36\", \"G39\"], \"s0\": [\"G41\", \"G39\", \"G38\", \"G36\", \"G35\", \"G37\"], \"s2\": [\"G41\", \"G37\", \"G38\", \"G35\", \"G36\", \"G39\"]}}\n{\"id\": \"6\", \"marker_genes\": [\"G43\", \"G45\", \"G46\", \"G47\", \"G44\", \"G48\", \"G42\"], \"abundance\": \"trace\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s0 (kidney)\", \"s2 (lung)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G43\": \"exclusive\", \"G45\": \"exclusive\", \"G46\": \"exclusive\", \"G47\": \"exclusive\", \"G44\": \"exclusive\", \"G48\": \"exclusive\", \"G42\": \"exclusive\"}, \"markers_by_sample\": {\"s0\": [\"G43\", \"G45\", \"G47\", \"G44\"], \"s2\": [\"G43\", \"G46\", \"G45\", \"G47\"]}}\n\nInstructions\n1. Annotate every factor listed under \"Factors to annotate\" exactly once, using its id.\n2. Choose label only from the candidate labels (or Unresolved).\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\n5. If the marker genes do not support any coherent identity, use the label \"Unresolved\" with kind \"unresolved\" and low confidence. Do not guess.\n6. confidence: \"high\" when several specific markers agree, \"medium\" when the call is likely but partly ambiguous, \"low\" otherwise.\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\n9. compartment of the label: \"epithelial\", \"immune\", \"stromal\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \"vascular\" (blood and lymphatic endothelium), \"neural\" (neurons, glia), \"malignant\" (tumour cells), \"program\" (a program not tied to one compartment) or \"other\".\n10. key_genes: the 3-6 marker genes that most support the label.\n11. rationale: at most 200 characters naming the genes that drove the call.\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\n\nReturn only the JSON object required by the schema.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dataset_summary": {
+      "type": "string"
+     },
+     "annotations": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "factor": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string",
+         "enum": [
+          "Alpha",
+          "Beta",
+          "Gamma",
+          "Unresolved"
+         ]
+        },
+        "alias": {
+         "type": "string"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "cell_type",
+          "program",
+          "unresolved"
+         ]
+        },
+        "compartment": {
+         "type": "string",
+         "enum": [
+          "epithelial",
+          "immune",
+          "stromal",
+          "vascular",
+          "neural",
+          "program",
+          "other",
+          "malignant"
+         ]
+        },
+        "confidence": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        },
+        "key_genes": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "alternatives": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "label": {
+            "type": "string",
+            "enum": [
+             "Alpha",
+             "Beta",
+             "Gamma",
+             "Unresolved"
+            ]
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "cell_type",
+             "program"
+            ]
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "high",
+             "medium",
+             "low"
+            ]
+           },
+           "genes": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          },
+          "required": [
+           "label",
+           "kind",
+           "confidence",
+           "genes"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "rationale": {
+         "type": "string"
+        },
+        "in_candidate_set": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "factor",
+        "label",
+        "alias",
+        "kind",
+        "compartment",
+        "confidence",
+        "key_genes",
+        "alternatives",
+        "rationale",
+        "in_candidate_set"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "dataset_summary",
+     "annotations"
+    ],
+    "additionalProperties": false
+   },
+   "ids": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+   ],
+   "prompt_text": "# SYSTEM\nYou are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is.\n\n# USER\nOrganism: human\nTissue context(s) of the dataset: kidney; lung (Samples: s0 = kidney; s1 = kidney; s2 = lung)\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nHow to read the evidence\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\n- abundance: the factor's share of all counts (\"major\" >= 0.5 %, \"minor\", \"trace\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\"strong\" > 150, \"moderate\", \"weak\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\n- found_in / distribution: which Samples hold the factor. \"specific\" = essentially one Sample, \"restricted\" = Samples of one or two tissue contexts, \"shared\" = many. A factor specific to one tumour Sample often represents that tumour's malignant cells or a Sample-specific program (occasionally a technical artefact); a factor shared across many tissues usually represents immune, stromal or vascular cells or a general program. Sample names are given with their tissue context.\n- marker_specificity: for each marker gene, \"exclusive\" (at least half of its expression is in this factor), \"highest\" (this factor expresses it most), \"top3\" (among its three highest factors) or \"shared\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\n- markers_by_sample: the factor's top genes recomputed within each Sample that holds it. Differences between Samples show tissue-specific variants of a shared factor; the label must still fit all of them.\nCandidate labels (a closed list). Format: label [kind]: canonical markers\n- Alpha [cell_type]: G00, G01, G02\n- Beta [program]: G07, G08\n- Gamma [cell_type]: G14, CD8A\n\nFactors to annotate in this request (JSON, one per line):\n{\"id\": \"0\", \"marker_genes\": [\"G06\", \"G00\", \"G03\", \"G01\", \"G05\", \"G04\", \"G02\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"specific\", \"found_in\": [\"s0 (kidney)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G06\": \"exclusive\", \"G00\": \"exclusive\", \"G03\": \"top3\", \"G01\": \"exclusive\", \"G05\": \"exclusive\", \"G04\": \"exclusive\", \"G02\": \"exclusive\"}, \"markers_by_sample\": {\"s0\": [\"G06\", \"G03\", \"G04\", \"G05\", \"G01\", \"G02\"], \"s1\": [\"G06\", \"G03\", \"G00\", \"G05\", \"G04\"]}}\n{\"id\": \"1\", \"marker_genes\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\", \"G11\", \"G09\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s1 (kidney)\", \"s0 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G13\": \"exclusive\", \"G08\": \"exclusive\", \"G10\": \"exclusive\", \"G12\": \"exclusive\", \"G07\": \"exclusive\", \"G11\": \"exclusive\", \"G09\": \"exclusive\"}, \"markers_by_sample\": {\"s1\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\"], \"s0\": [\"G13\", \"G10\", \"G08\", \"G12\", \"G07\", \"G11\"], \"s2\": [\"G08\", \"G13\", \"G10\", \"G12\", \"G07\"]}}\n{\"id\": \"2\", \"marker_genes\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\", \"G15\", \"G14\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"specific\", \"found_in\": [\"s2 (lung)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G18\": \"exclusive\", \"G20\": \"exclusive\", \"G16\": \"exclusive\", \"G19\": \"exclusive\", \"G17\": \"exclusive\", \"G15\": \"exclusive\", \"G14\": \"exclusive\"}, \"markers_by_sample\": {\"s2\": [\"G18\", \"G16\", \"G20\", \"G19\", \"G17\"], \"s1\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\"]}}\n{\"id\": \"3\", \"marker_genes\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\", \"G25\", \"G22\", \"G54\", \"G59\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s0 (kidney)\", \"s1 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G23\": \"exclusive\", \"G26\": \"exclusive\", \"G21\": \"exclusive\", \"G24\": \"exclusive\", \"G27\": \"exclusive\", \"G25\": \"exclusive\", \"G22\": \"exclusive\", \"G54\": \"highest\", \"G59\": \"highest\"}, \"markers_by_sample\": {\"s0\": [\"G23\", \"G26\", \"G21\", \"G27\", \"G24\"], \"s1\": [\"G23\", \"G26\", \"G24\", \"G21\", \"G27\"], \"s2\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\"]}}\n{\"id\": \"4\", \"marker_genes\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\", \"G33\", \"G29\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s2 (lung)\", \"s0 (kidney)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G34\": \"exclusive\", \"G32\": \"exclusive\", \"G28\": \"exclusive\", \"G31\": \"exclusive\", \"G30\": \"exclusive\", \"G33\": \"exclusive\", \"G29\": \"exclusive\"}, \"markers_by_sample\": {\"s2\": [\"G34\", \"G31\", \"G32\", \"G28\", \"G29\"], \"s0\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\"], \"s1\": [\"G34\", \"G31\", \"G32\", \"G28\"]}}\n{\"id\": \"5\", \"marker_genes\": [\"G41\", \"G35\", \"G38\", \"G36\", \"G39\", \"G37\", \"G40\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s1 (kidney)\", \"s0 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G41\": \"exclusive\", \"G35\": \"exclusive\", \"G38\": \"exclusive\", \"G36\": \"exclusive\", \"G39\": \"exclusive\", \"G37\": \"exclusive\", \"G40\": \"exclusive\"}, \"markers_by_sample\": {\"s1\": [\"G38\", \"G37\", \"G41\", \"G35\", \"G36\", \"G39\"], \"s0\": [\"G41\", \"G39\", \"G38\", \"G36\", \"G35\", \"G37\"], \"s2\": [\"G41\", \"G37\", \"G38\", \"G35\", \"G36\", \"G39\"]}}\n{\"id\": \"6\", \"marker_genes\": [\"G43\", \"G45\", \"G46\", \"G47\", \"G44\", \"G48\", \"G42\"], \"abundance\": \"trace\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s0 (kidney)\", \"s2 (lung)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G43\": \"exclusive\", \"G45\": \"exclusive\", \"G46\": \"exclusive\", \"G47\": \"exclusive\", \"G44\": \"exclusive\", \"G48\": \"exclusive\", \"G42\": \"exclusive\"}, \"markers_by_sample\": {\"s0\": [\"G43\", \"G45\", \"G47\", \"G44\"], \"s2\": [\"G43\", \"G46\", \"G45\", \"G47\"]}}\n\nInstructions\n1. Annotate every factor listed under \"Factors to annotate\" exactly once, using its id.\n2. Choose label only from the candidate labels (or Unresolved).\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\n5. If the marker genes do not support any coherent identity, use the label \"Unresolved\" with kind \"unresolved\" and low confidence. Do not guess.\n6. confidence: \"high\" when several specific markers agree, \"medium\" when the call is likely but partly ambiguous, \"low\" otherwise.\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\n9. compartment of the label: \"epithelial\", \"immune\", \"stromal\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \"vascular\" (blood and lymphatic endothelium), \"neural\" (neurons, glia), \"malignant\" (tumour cells), \"program\" (a program not tied to one compartment) or \"other\".\n10. key_genes: the 3-6 marker genes that most support the label.\n11. rationale: at most 200 characters naming the genes that drove the call.\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\n\nReturn only the JSON object required by the schema.\n"
+  }
+ ]
+}

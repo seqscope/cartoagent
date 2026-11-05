@@ -1,0 +1,160 @@
+<svg class="ca-arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 674" width="1000" height="674" role="img" aria-labelledby="ca-arch-title"><title id="ca-arch-title">cartoagent architecture: four levels, public data in, local files out</title><style>.ca-arch text{font-family:Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;fill:rgba(0,0,0,0.87)}.ca-arch .ca-m{font-family:'Roboto Mono', SFMono-Regular, Menlo, Consolas, monospace}.ca-arch .ca-s{fill:rgba(0,0,0,0.6)}.ca-arch .ca-num{fill:#fff}.ca-arch .ca-a{fill:none;stroke:rgba(0,0,0,0.6);stroke-width:1.6}.ca-arch .ca-ah{fill:rgba(0,0,0,0.6)}</style><defs><marker id="ca-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ca-ah"/></marker></defs>
+<rect x="10" y="10" width="630" height="120" rx="10" fill="#8e5bd0" fill-opacity="0.1" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1.5"/>
+<circle cx="36" cy="32" r="12" fill="#8e5bd0"/>
+<text x="36" y="37" class="ca-num" text-anchor="middle" font-size="14" font-weight="700">4</text>
+<text x="56" y="37" class="ca-t" font-size="16" font-weight="700">Interaction</text>
+<text x="626" y="37" class="ca-s ca-m" text-anchor="end" font-size="12">Claude Code session</text>
+<rect x="30" y="58" width="150" height="58" rx="8" fill="#8e5bd0" fill-opacity="0.22" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1"/>
+<text x="105" y="83" class="ca-t" text-anchor="middle" font-size="14" font-weight="700">You</text>
+<text x="105" y="102" class="ca-s" text-anchor="middle" font-size="12">ask a question</text>
+<rect x="390" y="58" width="230" height="58" rx="8" fill="#8e5bd0" fill-opacity="0.22" stroke="#8e5bd0" stroke-opacity="0.75" stroke-width="1"/>
+<text x="505" y="83" class="ca-t" text-anchor="middle" font-size="14" font-weight="700">Agent (Claude Code)</text>
+<text x="505" y="102" class="ca-s" text-anchor="middle" font-size="12">plans, runs, reads every figure</text>
+<path d="M186 72 L384 72" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="285" y="66" class="ca-s" text-anchor="middle" font-size="11.5">question, your choices</text>
+<path d="M384 102 L186 102" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="285" y="96" class="ca-s" text-anchor="middle" font-size="11.5">asks back (exit 3)</text>
+<text x="285" y="118" class="ca-s" text-anchor="middle" font-size="11.5">reports the HTML Summary</text>
+<rect x="10" y="160" width="630" height="186" rx="10" fill="#00897b" fill-opacity="0.1" stroke="#00897b" stroke-opacity="0.75" stroke-width="1.5"/>
+<circle cx="36" cy="182" r="12" fill="#00897b"/>
+<text x="36" y="187" class="ca-num" text-anchor="middle" font-size="14" font-weight="700">3</text>
+<text x="56" y="187" class="ca-t" font-size="16" font-weight="700">Skills and Runbooks</text>
+<text x="30" y="216" class="ca-s" font-size="12" font-weight="700">Skills: one per type of request</text>
+<text x="222" y="216" class="ca-s ca-m" font-size="12">skills/</text>
+<rect x="30" y="226" width="86.14999999999999" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="73.07499999999999" y="241.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">cartoagent</text>
+<rect x="122.14999999999999" y="226" width="107.195" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="175.7475" y="241.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">find-datasets</text>
+<rect x="235.34499999999997" y="226" width="114.21" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="292.45" y="241.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">define-regions</text>
+<rect x="30" y="254" width="163.315" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="111.6575" y="269.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">characterize-programs</text>
+<rect x="199.315" y="254" width="114.21" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="256.42" y="269.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">compare-models</text>
+<rect x="30" y="282" width="149.285" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="104.6425" y="297.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">compare-annotations</text>
+<rect x="185.285" y="282" width="142.26999999999998" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="256.41999999999996" y="297.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">compare-conditions</text>
+<rect x="333.55499999999995" y="282" width="100.17999999999999" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="383.6449999999999" y="297.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">spatial-maps</text>
+<rect x="30" y="310" width="114.21" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="87.10499999999999" y="325.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">session-report</text>
+<rect x="150.20999999999998" y="310" width="72.12" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="186.26999999999998" y="325.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">runbooks</text>
+<line x1="454" y1="204" x2="454" y2="334" stroke="#00897b" stroke-opacity="0.6" stroke-width="1"/>
+<text x="462" y="216" class="ca-s" font-size="12" font-weight="700">Runbooks: worked analyses</text>
+<rect x="462" y="226" width="79.13499999999999" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="501.5675" y="241.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">README.md</text>
+<rect x="547.135" y="226" width="72.12" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="583.1949999999999" y="241.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">prompts/</text>
+<rect x="462" y="254" width="100.17999999999999" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="512.09" y="269.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">runbook.yaml</text>
+<rect x="568.18" y="254" width="58.089999999999996" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="597.2249999999999" y="269.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">run.sh</text>
+<rect x="462" y="282" width="72.12" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="498.06" y="297.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">results/</text>
+<rect x="540.12" y="282" width="72.12" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="576.1800000000001" y="297.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">summary/</text>
+<rect x="462" y="310" width="100.17999999999999" height="22" rx="5" fill="#00897b" fill-opacity="0.2" stroke="#00897b" stroke-opacity="0.75" stroke-width="1"/>
+<text x="512.09" y="325.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">transcripts/</text>
+<rect x="10" y="376" width="630" height="150" rx="10" fill="#1e88e5" fill-opacity="0.1" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1.5"/>
+<circle cx="36" cy="398" r="12" fill="#1e88e5"/>
+<text x="36" y="403" class="ca-num" text-anchor="middle" font-size="14" font-weight="700">2</text>
+<text x="56" y="403" class="ca-t" font-size="16" font-weight="700">cartoagent CLI</text>
+<text x="626" y="403" class="ca-s ca-m" text-anchor="end" font-size="12">cartoagent [--json] &lt;command&gt; ...</text>
+<rect x="30" y="422" width="72.12" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="66.06" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">datasets</text>
+<rect x="108.12" y="422" width="44.06" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="130.15" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">info</text>
+<rect x="158.18" y="422" width="37.045" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="176.70250000000001" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">roi</text>
+<rect x="201.22500000000002" y="422" width="65.10499999999999" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="233.77750000000003" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">extract</text>
+<rect x="272.33000000000004" y="422" width="93.16499999999999" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="318.9125" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">composition</text>
+<rect x="371.495" y="422" width="72.12" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="407.555" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">crosstab</text>
+<rect x="449.615" y="422" width="86.14999999999999" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="492.69" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">pseudobulk</text>
+<rect x="541.765" y="422" width="58.089999999999996" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="570.81" y="437.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">sankey</text>
+<rect x="30" y="450" width="65.10499999999999" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="62.552499999999995" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">markers</text>
+<rect x="101.10499999999999" y="450" width="30.03" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="116.11999999999999" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">de</text>
+<rect x="137.135" y="450" width="114.21" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="194.23999999999998" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">compare-models</text>
+<rect x="257.34499999999997" y="450" width="44.06" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="279.375" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">draw</text>
+<rect x="307.405" y="450" width="44.06" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="329.43499999999995" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">plot</text>
+<rect x="357.465" y="450" width="58.089999999999996" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="386.51" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">report</text>
+<rect x="421.55499999999995" y="450" width="65.10499999999999" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="454.10749999999996" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">runbook</text>
+<rect x="492.65999999999997" y="450" width="58.089999999999996" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="521.7049999999999" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">doctor</text>
+<rect x="556.75" y="450" width="23.015" height="22" rx="5" fill="#1e88e5" fill-opacity="0.2" stroke="#1e88e5" stroke-opacity="0.75" stroke-width="1"/>
+<text x="568.2575" y="465.14" class="ca-t ca-m" text-anchor="middle" font-size="11.5">…</text>
+<text x="30" y="494" class="ca-t" font-size="12.5">one JSON result per call</text>
+<text x="30" y="512" class="ca-t" font-size="12.5">exit 0 ok · 3 ask the user · 4 fix the input · 5 tool failed</text>
+<text x="626" y="494" class="ca-t" text-anchor="end" font-size="12.5">.provenance.json per output</text>
+<text x="626" y="512" class="ca-t" text-anchor="end" font-size="12.5">cached Extracts per ROI</text>
+<rect x="10" y="556" width="630" height="108" rx="10" fill="#e8710a" fill-opacity="0.1" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1.5"/>
+<circle cx="36" cy="578" r="12" fill="#e8710a"/>
+<text x="36" y="583" class="ca-num" text-anchor="middle" font-size="14" font-weight="700">1</text>
+<text x="56" y="583" class="ca-t" font-size="16" font-weight="700">Tools</text>
+<text x="626" y="583" class="ca-s ca-m" text-anchor="end" font-size="12">extern/   priority punkst &gt; spatula &gt; pmpoint</text>
+<rect x="30" y="602" width="140" height="50" rx="6" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<text x="100.0" y="623" class="ca-t ca-m" text-anchor="middle" font-size="13.5" font-weight="700">punkst</text>
+<text x="100.0" y="641" class="ca-s" text-anchor="middle" font-size="11.5">extract, DE, pixel maps</text>
+<rect x="180" y="602" width="140" height="50" rx="6" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<text x="250.0" y="623" class="ca-t ca-m" text-anchor="middle" font-size="13.5" font-weight="700">spatula</text>
+<text x="250.0" y="641" class="ca-s" text-anchor="middle" font-size="11.5">steps on local files</text>
+<rect x="330" y="602" width="140" height="50" rx="6" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<text x="400.0" y="623" class="ca-t ca-m" text-anchor="middle" font-size="13.5" font-weight="700">pmpoint</text>
+<text x="400.0" y="641" class="ca-s" text-anchor="middle" font-size="11.5">polygons</text>
+<rect x="480" y="602" width="140" height="50" rx="6" fill="#e8710a" fill-opacity="0.22" stroke="#e8710a" stroke-opacity="0.75" stroke-width="1"/>
+<text x="550.0" y="623" class="ca-t ca-m" text-anchor="middle" font-size="13.5" font-weight="700">go-pmtiles</text>
+<text x="550.0" y="641" class="ca-s" text-anchor="middle" font-size="11.5">raster basemaps</text>
+<path d="M120 132 L120 157" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="130" y="150" class="ca-s" font-size="11.5">loads the Skill for the request</text>
+<path d="M120 348 L120 373" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="130" y="366" class="ca-s" font-size="11.5">chains commands</text>
+<path d="M120 528 L120 553" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="130" y="546" class="ca-s" font-size="11.5">runs the tools</text>
+<path d="M520 374 L520 349" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<text x="510" y="366" class="ca-s" text-anchor="end" font-size="11.5">JSON result, exit code</text>
+<rect x="700" y="10" width="290" height="336" rx="10" fill="#6d7f8f" fill-opacity="0.08" stroke="#6d7f8f" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="714" y="37" class="ca-t" font-size="16" font-weight="700">Local files only</text>
+<text x="714" y="76" class="ca-t ca-m" font-size="12.5" font-weight="700">results/</text>
+<text x="714" y="94" class="ca-s" font-size="12">tables, PNG/PDF maps and plots,</text>
+<text x="714" y="112" class="ca-s" font-size="12">.provenance.json</text>
+<text x="714" y="138" class="ca-t ca-m" font-size="12.5" font-weight="700">summary/</text>
+<text x="714" y="156" class="ca-s" font-size="12">the HTML Summary</text>
+<text x="714" y="182" class="ca-t ca-m" font-size="12.5" font-weight="700">private/runbooks/&lt;name&gt;/</text>
+<text x="714" y="200" class="ca-s" font-size="12">Private Runbook (default)</text>
+<text x="714" y="226" class="ca-t ca-m" font-size="12.5" font-weight="700">runbooks/&lt;name&gt;/</text>
+<text x="714" y="244" class="ca-s" font-size="12">Public Runbook, after</text>
+<text x="714" y="262" class="ca-s" font-size="12">Promotion on request</text>
+<text x="714" y="288" class="ca-t ca-m" font-size="12.5" font-weight="700">private/cache/</text>
+<text x="714" y="306" class="ca-s" font-size="12">Extracts and Catalog files</text>
+<text x="714" y="330" class="ca-s" font-size="12" font-weight="700">never writes to S3</text>
+<rect x="700" y="376" width="290" height="288" rx="10" fill="#6d7f8f" fill-opacity="0.08" stroke="#6d7f8f" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="714" y="403" class="ca-t" font-size="16" font-weight="700">Public data (read-only)</text>
+<text x="714" y="442" class="ca-t" font-size="12.5" font-weight="700">CartoStore</text>
+<text x="714" y="460" class="ca-s ca-m" font-size="12">s3://cartostore/</text>
+<text x="714" y="478" class="ca-s" font-size="12">and other public buckets,</text>
+<text x="714" y="496" class="ca-s" font-size="12">read anonymously over HTTPS</text>
+<text x="714" y="522" class="ca-t" font-size="12.5" font-weight="700">Catalog</text>
+<text x="714" y="540" class="ca-s ca-m" font-size="12">catalog.yaml, multi-catalog.yaml</text>
+<text x="714" y="566" class="ca-t" font-size="12.5" font-weight="700">PMTiles</text>
+<text x="714" y="584" class="ca-s" font-size="12">molecules, factors, cells,</text>
+<text x="714" y="602" class="ca-s" font-size="12">rasters (byte ranges)</text>
+<text x="714" y="628" class="ca-t" font-size="12.5" font-weight="700">tables</text>
+<text x="714" y="646" class="ca-s" font-size="12">model, DE, info (cached)</text>
+<path d="M642 406 L670 406 L670 185 L697 185" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M698 110 L643 110" class="ca-a" stroke-dasharray="5 4" marker-end="url(#ca-arrowhead)"/>
+<path d="M698 466 L643 466" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+<path d="M698 616 L643 616" class="ca-a" marker-end="url(#ca-arrowhead)"/>
+</svg>

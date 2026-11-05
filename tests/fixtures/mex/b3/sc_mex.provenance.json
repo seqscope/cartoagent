@@ -1,0 +1,15 @@
+{
+  "inputs": {
+    "dataset": "synthetic",
+    "sample": "b3"
+  },
+  "params": {
+    "mode": "cells",
+    "cell_model": "seg",
+    "bin_um": null,
+    "export_zoom": null,
+    "max_zoom": null,
+    "subsampled": false,
+    "for_per_cell_de": true
+  }
+}

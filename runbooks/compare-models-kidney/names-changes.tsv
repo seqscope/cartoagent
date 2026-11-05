@@ -1,0 +1,132 @@
+# How each label's name changed from the Catalog's AI alias (old) to the re-annotation (new, after the Verifier),
+# read by hand from results/annotate/<layer>.diff.tsv and <layer>.verdicts.tsv. change: same (one identity, same
+# words or synonyms), refined (same identity, more specific: segment, subtype, state), renamed (a different
+# identity; "old contradicted" when the genes shown for the label argue against the old name), now unresolved.
+layer	K	change	note
+t12-f48	0	renamed	UMOD and PPP1R1A lead: thick ascending limb running into DCT, not DCT alone
+t12-f48	1	same	interstitial (C7+) fibroblasts
+t12-f48	2	refined	proximal tubule, SLC22A8+ TMEM174+ segment
+t12-f48	3	refined	proximal tubule GLYATL1+ NAT8+ ACE2+; the old 'S1S2' segment call is not supported by the panel
+t12-f48	4	same	principal cells
+t12-f48	5	same	capillary endothelium; only 12% in glomeruli, so pan-capillary
+t12-f48	6	refined	distal convoluted tubule (PVALB, KNG1)
+t12-f48	7	refined	PDGFRA+ TAC1+ PGR+ interstitial fibroblasts
+t12-f48	8	refined	proximal tubule DPEP1+ SMIM24+ GPC3+
+t12-f48	9	same	injured proximal tubule (MET, CXCL6)
+t12-f48	10	refined	resident CD163+ MRC1+ LYVE1+ macrophages; the 'M2' label is dropped
+t12-f48	11	refined	thick ascending limb (MEST, CA4, FGL2)
+t12-f48	12	renamed	old contradicted: DNASE1L3 and ACKR1 mark venous peritubular endothelium, not lymphatics (lymphatic genes sit elsewhere)
+t12-f48	13	refined	a T-cell zone program: CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ dendritic cells
+t12-f48	14	renamed	injured tubular epithelium (KRT7, EHF, MET)
+t12-f48	15	refined	classical monocytes (FCN1, RETN)
+t12-f48	16	same	proximal tubule
+t12-f48	17	refined	naive B cells
+t12-f48	18	refined	matrix-producing fibroblasts (SFRP4, THBS2, VCAN)
+t12-f48	19	same	type A intercalated cells
+t12-f48	20	refined	interstitial fibroblasts with CCL19; the Verifier found 84% of the factor outside the infiltrate, so not reticular cells of the aggregate
+t12-f48	21	same	pericytes
+t12-f48	22	same	cytotoxic CD8 T cells
+t12-f48	23	same	plasma cells
+t12-f48	24	refined	arteriolar smooth muscle (RERGL); second-best juxtaglomerular renin cells
+t12-f48	25	same	cDC2
+t12-f48	26	renamed	old contradicted: a tubular injury stress program (ADAMTS1, SST, EDN1) on injured and TAL cells, not endothelial
+t12-f48	27	same	glomerular tuft program; endothelial vs mesangial stays open (canonical markers off the panel)
+t12-f48	28	same	vascular smooth muscle
+t12-f48	29	refined	a PCP4+ CFB+ proximal tubule state
+t12-f48	30	refined	injured distal tubule (FGFBP1, CAPN8, KRT7)
+t12-f48	31	renamed	old contradicted: PDPN, GPRC5A, SNCA and IGF1 are exclusive to it and it rings the glomerular tufts; podocyte-like glomerular epithelium (the Annotator said podocytes; the Verifier kept podocyte vs parietal epithelium open)
+t12-f48	32	same	a minor proximal tubule program
+t12-f48	33	renamed	the 'ciliated' reading rests on genes ranked low; a minor TMEM52B+ distal program
+t12-f48	34	renamed	old contradicted: UMOD-led mixed program, not glomerular; possibly technical spillover
+t12-f48	35	refined	a diffuse proximal tubule and stromal mix
+t12-f48	36	refined	an acute inflammatory myeloid program (S100A12, CXCL2, SELE)
+t12-f48	37	refined	non-classical CD16+ monocytes rather than macrophages
+t12-f48	38	same	cell cycle
+t12-f48	39	refined	venular endothelium (VWF, ACKR1)
+t12-f48	40	refined	an IFN-gamma niche (CXCL9, CXCL10) with Treg genes, rather than M1 macrophages
+t12-f48	41	same	mast cells
+t12-f48	42	same	adipocytes
+t12-f48	43	same	NK cells
+t12-f48	44	now unresolved	unrelated top genes; possibly a FOXJ1+ ciliogenesis module of injured tubules (Verifier's second-best)
+t12-f48	45	now unresolved	NOISE: unrelated genes, attractor company
+t12-f48	46	now unresolved	NOISE
+t12-f48	47	now unresolved	NOISE
+t12-f24	0	same	C7+ interstitial fibroblasts
+t12-f24	1	refined	proximal tubule CYP3A4+ SLC22A8+ segment
+t12-f24	2	renamed	old contradicted: UMOD, PPP1R1A lead (thick ascending limb), not DCT
+t12-f24	3	refined	a myeloid program: macrophages with mast cells and cDC2
+t12-f24	4	refined	a B-cell-rich lymphoid aggregate niche (B cells with pDC and CCL19+ cells); class changed from cell type to niche by the Verifier
+t12-f24	5	refined	a THY1+ PCP4+ proximal tubule variant (uncertain)
+t12-f24	6	same	distal convoluted tubule
+t12-f24	7	renamed	old contradicted: ACKR1+ peritubular and venular endothelium, not glomerular
+t12-f24	8	same	principal cells
+t12-f24	9	same	injured / adaptive tubular epithelium
+t12-f24	10	refined	SOX17+ glomerular capillary and arteriolar endothelium
+t12-f24	11	refined	KRT7+ injured tubular epithelium with a cell-cycle program
+t12-f24	12	same	vascular smooth muscle
+t12-f24	13	refined	CD8-predominant cytotoxic T and NK cells
+t12-f24	14	renamed	old contradicted: a TAL-associated FGL2+ CA4+ program, not proximal tubule
+t12-f24	15	refined	proximal tubule GLYATL1+ ACE2+ segment
+t12-f24	16	renamed	old contradicted: a mixed PDPN+ PTGDS+ program (adventitial fibroblasts, lymphatics, a podocyte signal); at K = 24 no factor is podocytes alone
+t12-f24	17	same	plasma cells
+t12-f24	18	refined	VCAN+ SFRP2+ matrix fibroblasts
+t12-f24	19	refined	type A intercalated cells
+t12-f24	20	renamed	old contradicted: injured distal epithelium with off-target low-count genes, not an imprinted fetal program
+t12-f24	21	renamed	old contradicted: 71% of its mass is in the glomeruli; mesangial (PDGFRB, IL1RL1), not pericytes
+t12-f24	22	renamed	old contradicted: a minor collecting duct HMGCS2+ ADH4+ program, not proximal tubule
+t12-f24	23	now unresolved	NOISE
+xeniumranger	0	refined	TAL-like distal tubule with peritubular capillary signal (mixed)
+xeniumranger	1	refined	a THY1+ proximal tubule subcluster beside injured PT
+xeniumranger	2	refined	proximal tubule ANPEP/NAT8-high (likely straight segment)
+xeniumranger	3	now unresolved	too few marker genes to annotate
+xeniumranger	4	renamed	old contradicted: thick ascending limb (UMOD, PPP1R1A), not DCT
+xeniumranger	5	same	principal cells
+xeniumranger	6	refined	distal convoluted / connecting tubule
+xeniumranger	7	now unresolved	too few marker genes to annotate
+xeniumranger	8	refined	DCT / connecting tubule mixed with intercalated cells
+xeniumranger	9	same	injured proximal tubule
+xeniumranger	10	refined	peritubular capillary and venular endothelium (ACKR1+)
+xeniumranger	11	same	type A intercalated cells
+xeniumranger	12	renamed	old contradicted: PDPN, PTGDS, SNCA, IGF1 are exclusive to it: podocytes (with glomerular spill-over), not parietal epithelium
+xeniumranger	13	refined	proximal tubule GATM/SLC22A8-high (likely convoluted)
+xeniumranger	14	refined	collecting duct, mixed intercalated and principal cells
+xeniumranger	15	refined	mixed stromal cluster: fibroblasts and vascular smooth muscle
+xeniumranger	16	refined	injured distal tubular epithelium (MET, LIF, CFB)
+xeniumranger	17	renamed	TAL and capillary endothelium doublets
+xeniumranger	18	refined	injured tubular epithelium fragments
+xeniumranger	19	refined	CD34+ SOX17+ endothelium mixed with adipocytes
+xeniumranger	20	refined	collecting duct epithelium in an AGR3/SNCG+ altered state
+xeniumranger	21	same	proximal tubule (low-count fragments)
+xeniumranger	22	renamed	old contradicted in part: 61% of its mass is in the glomeruli: mesangial-like glomerular cells mixed with mast cells, not mast cells alone
+xeniumranger	23	same	a mixed immune infiltrate cluster
+scres1	0	renamed	on this panel a distal-nephron catch-all (72% of all UMOD, most CDH16, KNG1, AQP2, PVALB), not DCT alone
+scres1	1	refined	thick ascending limb CLDN16+ CASR+ (reference markers mostly off the panel)
+scres1	2	refined	thick ascending limb UMOD+ EGF+ ESRRB+
+scres1	3	refined	proximal tubule CUBN+ NLGN1+ (decodes under 0.06% of the section)
+scres1	4	refined	proximal tubule SLC4A4+ CYP24A1+ (decodes under 0.06%)
+scres1	5	refined	thick ascending limb GP2+ SIM2+; 'stress' not supported
+scres1	6	renamed	old contradicted: a proximal tubule profile of high-abundance transcripts (FABP1, GSTA1), not a stress response
+scres1	7	refined	thick ascending limb ERBB4+ GPC5+
+scres1	8	refined	principal cells PDE10A+ MECOM+
+scres1	9	renamed	old contradicted: on this section a sink for panel genes no reference type covers (LILRA4, S100A12, CPA3, TOP2A); its reference identity is ascending thin limb (class flag)
+scres1	10	same	distal convoluted tubule
+scres1	11	renamed	injured proximal tubule ITGB8+ DLGAP1+, not a distal cystogenic program
+scres1	12	refined	proximal tubule SLC5A12+ KCNG2+ (decodes under 0.06%)
+scres1	13	renamed	old contradicted: connecting tubule SLC8A1+, not vascular smooth muscle
+scres1	14	refined	proximal tubule SORCS1+ MME+ (decodes under 0.06%)
+scres1	15	refined	type A intercalated cells
+scres1	16	renamed	old contradicted: peritubular capillary endothelium (DNASE1L3, PLVAP), not glomerular
+scres1	17	same	podocytes; 57.5% of its mass in the glomeruli
+scres1	18	renamed	a doublet / ambient TAL-PT reference profile; on this section a TREM2 sink (class flag)
+scres1	19	renamed	on this panel it holds all stroma: fibroblasts, VSMC/pericytes and the mesangium (30% of glomerular mass)
+scres1	20	renamed	adaptive thick ascending limb PROM1+ CD200+, not a renal progenitor; on this section its decode is 91% FCGR1A in stroma
+scres1	21	refined	type B intercalated cells
+scres1	22	renamed	old contradicted: an injury niche (VCAN, TNC, SFRP2) next to injured tubules, 0.4% of glomerular mass; the reference profile is PEC-like (class flag)
+scres1	23	renamed	low-quality mito-high nuclei (12 of 19 markers are MT genes), not injured proximal tubule (class flag)
+scres1	24	same	glomerular endothelium; 80.5% of its mass in the glomeruli
+scres1	25	renamed	arteriolar SOX17+ endothelium that also carries glomerular capillary EC on this section (29% of glomerular mass)
+scres1	26	renamed	old contradicted: a collecting-duct-like reference type; on this section a few TFF2 counts in the infiltrate, not a podocyte program
+scres1	27	renamed	collecting-duct-like reference type; on this section 64% in the infiltrate, mostly CXCL9
+scres1	28	same	lymphatic endothelium
+scres1	29	refined	the only immune label: myeloid-led T cells and macrophages
+scres1	30	refined	DCT to connecting tubule transition (1 molecule on the section)

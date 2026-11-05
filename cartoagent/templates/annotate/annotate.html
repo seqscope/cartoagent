@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label Review</title>
+<style>
+:root{--bg:#fbfaf7;--panel:#ffffff;--ink:#1f1e1b;--muted:#6b6a64;--line:#dedcd4;--accent:#2a78d6;--soft:#eaf1fb;--empty:#e4e2da;
+--warn:#a85d00;--warn-soft:#f6ebd6;--ok:#2e7d32;--ok-soft:#e1f2e2;--bad:#c62828;--bad-soft:#fbe4e4;--lift:#c05500;
+--mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161614;--panel:#1f1f1c;--ink:#ecebe6;
+--muted:#a5a39b;--line:#3a3934;--accent:#6aa5ec;--soft:#22303f;--empty:#2e2d29;--warn:#f2b632;--warn-soft:#3a2f17;--ok:#7bd88f;
+--ok-soft:#1c3323;--bad:#ff6b6b;--bad-soft:#3d2020;--lift:#ff9a4d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161614;--panel:#1f1f1c;--ink:#ecebe6;--muted:#a5a39b;--line:#3a3934;--accent:#6aa5ec;
+--soft:#22303f;--empty:#2e2d29;--warn:#f2b632;--warn-soft:#3a2f17;--ok:#7bd88f;--ok-soft:#1c3323;--bad:#ff6b6b;--bad-soft:#3d2020;
+--lift:#ff9a4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;
+flex-wrap:wrap;gap:6px 16px;align-items:center}
+h1{font-size:16px;margin:0}h2{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+h3{font-size:14px;margin:12px 0 4px}
+select,input,button,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.meta,.muted{color:var(--muted)}.warn{color:var(--warn);font-weight:600}.ok{color:var(--ok)}
+.summary{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px;color:var(--muted);font-size:13px}.summary b{color:var(--ink)}
+.desk{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px;padding:0 16px 16px;align-items:start}
+@media (max-width:820px){.desk{grid-template-columns:minmax(0,1fr)}}
+.rail{position:sticky;top:60px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 70px)}
+@media (max-width:820px){.rail{position:static;max-height:none}}
+#q{width:100%}.filters{display:flex;flex-wrap:wrap;gap:4px}.filters button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.queue{overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:160px}
+@media (max-width:820px){.queue{max-height:300px}}
+.tierhead{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px;
+background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0}
+.qi{display:grid;grid-template-columns:48px minmax(0,1fr) auto auto;gap:6px;align-items:center;width:100%;text-align:left;border:0;
+border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:6px 10px}
+.qi:hover,.qi[aria-current="true"]{background:var(--soft)}.qi[aria-current="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.qi .id{font:12px var(--mono);color:var(--muted)}.qi .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line)}
+.dot.accept{background:var(--ok);border-color:var(--ok)}.dot.rename{background:var(--warn);border-color:var(--warn)}
+.dot.flag{background:var(--bad);border-color:var(--bad)}.dot.note{background:var(--accent);border-color:var(--accent)}
+.dossier{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0;overflow-wrap:anywhere}
+.fid{font:12px var(--mono);color:var(--muted)}.fname{font-size:21px;line-height:1.25;margin:2px 0 6px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.pill{font-size:12px;border-radius:999px;padding:1px 9px;background:var(--empty);border:1px solid transparent}
+.v-RELIABLE-PROGRAM{background:var(--ok-soft);border-color:var(--ok)}.v-REAL-BUT-UNSTABLE{background:var(--warn-soft);border-color:var(--warn)}
+.v-UNCERTAIN{background:var(--empty);border-color:var(--muted)}.v-NOISE{background:var(--bad-soft);border-color:var(--bad)}
+.quote{border-left:3px solid var(--line);background:var(--bg);padding:6px 10px;margin:6px 0;border-radius:4px}
+.quote.issue{border-left-color:var(--bad);background:var(--bad-soft)}.quote.done{border-left-color:var(--ok);background:var(--ok-soft)}
+.why{border-left:3px solid var(--warn);background:var(--warn-soft);padding:6px 10px;border-radius:4px}
+.ctx{color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td,th{text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
+td.num{text-align:right;font-family:var(--mono);white-space:nowrap}
+.chip{display:inline-block;border-radius:4px;padding:0 5px;margin:1px;font-size:12px;background:var(--empty)}
+a.chip{color:var(--ink);text-decoration:none;border:1px solid var(--line)}a.chip:hover{border-color:var(--accent)}
+.lift{color:var(--lift);font-weight:600}.key{text-decoration:underline dotted}
+.maps{display:flex;flex-wrap:wrap;gap:10px}.maps figure{margin:0;max-width:360px}.maps img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:4px;background:#000}
+.maps figcaption{font-size:12px;color:var(--muted)}
+.decide .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);border-radius:0;padding:5px 14px}.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"][data-d="accept"]{background:var(--ok);color:var(--panel)}
+.seg button[aria-pressed="true"][data-d="rename"]{background:var(--warn);color:var(--panel)}
+.seg button[aria-pressed="true"][data-d="flag"]{background:var(--bad);color:var(--panel)}
+.decide label{display:grid;gap:3px;font-size:12px;color:var(--muted);margin:4px 0}.decide input,.decide textarea{width:100%}
+textarea{min-height:64px;resize:vertical}.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+details>summary{cursor:pointer}code{font-family:var(--mono);font-size:12px}
+.foot{padding:0 16px 24px}
+.bar{height:8px;background:var(--empty);border-radius:4px;overflow:hidden;min-width:40px}.bar i{display:block;height:100%;background:var(--accent)}
+/* ---- region panels (annotate view build --regions) */
+#rpanel{--cA:#1f6fd1;--cB:#e8590c;--tis:#d6d6d0;display:flex;flex-direction:column;gap:10px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #rpanel{--cA:#5ea2ff;--cB:#ff9248;--tis:#3a3a3f}}
+:root[data-theme="dark"] #rpanel{--cA:#5ea2ff;--cB:#ff9248;--tis:#3a3a3f}
+#rpanel[hidden]{display:none}
+.rbar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rbar label,#rpanel label{color:var(--muted)}
+.rmain{display:grid;grid-template-columns:280px minmax(0,1fr) 400px;gap:12px;align-items:start}
+@media (max-width:1100px){.rmain{grid-template-columns:minmax(0,1fr)}}
+.rcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (min-width:1101px){.rcol{position:sticky;top:60px;max-height:calc(100vh - 70px);overflow:auto}}
+#rpanel details.card>summary{font-weight:600}#rpanel details.card[open]>summary{margin-bottom:6px}
+#rmapbox{position:relative;min-width:0}
+#rcv{width:100%;height:auto;display:block;cursor:crosshair;touch-action:none}#rcv.drag{cursor:grabbing}
+#rzoombar{position:absolute;top:14px;right:14px;display:flex;gap:4px}#rzoombar button{min-width:30px;padding:2px 4px}
+#rpanel td,#rpanel th{font-size:12px;padding:2px 4px}
+#rpanel .lab{font-weight:600}#rpanel .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+#rpanel .ldot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:middle;background:var(--muted)}
+#rpanel .ldot.ok{background:var(--ok)}#rpanel .ldot.warn{background:var(--warn)}#rpanel .ldot.bad{background:var(--bad)}
+#rpanel .ldot.unk{background:transparent;box-shadow:inset 0 0 0 2px var(--bad)}
+.rlink{color:var(--accent);cursor:pointer;text-decoration:underline;font-size:11px;margin-left:4px;background:none;border:0;padding:0}
+#rlabels tr[data-l]{cursor:pointer}#rpanel tr.hi td{background:var(--empty)}#rpanel .cur td{font-weight:600}
+#rpanel .tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}#rpanel .tabs button.on{border-color:var(--accent);color:var(--accent)}
+#rpanel textarea{width:100%;min-height:80px}#rpanel input.ed{width:100%}
+#rpanel .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0}#rpanel svg text{font-family:inherit}
+#rpanel [data-sc],#rpanel [data-sf],#rpanel [data-sp]{cursor:pointer}
+</style>
+</head>
+<body>
+<header><h1>Label review</h1><span class="meta" id="meta"></span>
+<button id="dl" type="button" title="Save notes.json and review_state.tsv to your downloads">Download decisions</button>
+<span id="status" class="muted"></span></header>
+<div class="summary" id="summary"></div>
+<main class="desk">
+<aside class="rail">
+<input id="q" type="search" placeholder="Search K, name or gene" aria-label="Search labels">
+<div class="filters" id="filters"></div>
+<div class="queue" id="queue" role="list"></div>
+</aside>
+<section class="dossier" id="dossier"></section>
+</main>
+<section class="foot" id="regions"><!--__REGION_PANELS__-->
+<div id="rpanel" hidden>
+<div class="rbar"><h2 style="margin:0">Regions</h2>
+<label>Regions <select id="rlayer"></select></label>
+<label id="rcmpw" title="Compare the regions above (A) with another region layer (B)" hidden>Compare with <select id="rcmp"></select></label>
+<label>Show <select id="rview">
+<option value="both">regions + fine domains</option><option value="regions">regions only</option>
+<option value="fine">fine domains only</option><option value="prog">top factor per hexagon</option>
+<option value="label">regions coloured by label</option></select></label>
+<label>Section <select id="rsec"></select></label>
+<label title="What a click on the map selects. Shift-click always selects the region.">Click selects <select id="rmode">
+<option value="auto">fine domain if one is there, else region</option><option value="region">region</option>
+<option value="fd">fine domain</option></select></label>
+<span id="rstatus" class="muted"></span></div>
+<div class="rmain">
+<div class="rcol" id="rleg">
+<details class="card" id="rcmpcard" open hidden><summary>Compare A vs B</summary><div id="rcmpbody"></div></details>
+<details class="card" id="rroicard"><summary>ROI overlay</summary><div class="muted">Draws the polygons of a GeoJSON file
+(Polygon / MultiPolygon features, in the Catalog coordinates of this map, for example an ROI exported from CartoScope or
+written by <code>cartoagent roi</code>) over the map and lists the regions each one covers. The file stays in this browser.</div>
+<div class="row"><label class="rlink" style="font-size:12px">load a GeoJSON file<input type="file" id="rroifile" accept=".json,.geojson" hidden></label>
+<button id="rroioff" type="button">clear</button></div><div id="rroibody"></div></details>
+<div class="card" id="rlabels"></div>
+<details class="card"><summary>What the layers are</summary><div class="muted" id="rwhat"></div></details></div>
+<div class="card" id="rmapbox"><canvas id="rcv" width="1000" height="700"></canvas>
+<div id="rzoombar"><button id="rzin" type="button" title="zoom in">+</button><button id="rzout" type="button" title="zoom out">&minus;</button><button id="rzfit" type="button" title="fit">fit</button></div>
+<div id="rlegend" class="muted"></div>
+<details class="card" id="rallu" open style="margin-top:8px"><summary>Alluvial: how the regions of each layer split and merge (whole map)</summary>
+<div class="muted">One column per region layer, in the build's order. A bar is a class (height = hexagons); a column counts its
+classes among the hexagons that have a region in every ticked layer, so it can be below the layer's own count. A ribbon is the
+hexagons two neighbouring columns share: overlap, not ancestry. Click a bar or its number to select that class, a ribbon to
+select the overlap (as a map click: highlight, evidence, annotation).</div>
+<div id="rallulayers" class="row"></div>
+<div class="row"><label>Order <select id="raluord"></select></label>
+<label><input type="checkbox" id="ralucol" checked> colour each class by its best match in the first column</label></div>
+<div id="rallusvg"></div>
+<div class="muted" style="font-size:11px;margin-top:4px">The weighted crossing score, the best-match colouring and the
+precomputed-ordering option follow wompwomp (Rich, Oakes &amp; Pachter, "Optimizing alluvial plots", arXiv:2509.03761;
+pachterlab/wompwomp, MIT License). The barycentre sweeps are this page's own.</div></details></div>
+<div class="rcol" id="rside">
+<details class="card" id="rannot" open><summary>Annotation: history, reasoning, your notes</summary><div id="rannbody" class="muted">Select something on the map.</div></details>
+<details class="card" open><summary>Evidence for the selection</summary><div id="rpick"><h3>Click a hexagon</h3></div></details>
+</div></div></div></section>
+<section class="foot">
+<details class="card"><summary>How this page works</summary><div id="howto"></div></details>
+</section>
+<script type="application/json" id="view-data">__VIEW_DATA__</script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
+function parseHash(){
+  var m=/^#?K([A-Za-z0-9_-]+)$/.exec(location.hash);return m?{k:m[1]}:{k:null};}
+function lsGet(k,d){try{var v=JSON.parse(localStorage.getItem(k)||"null");return v&&typeof v==="object"?v:d;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}
+var D=JSON.parse($("view-data").textContent),F=D.factors,BY={},cur=null,filter="all",query="";
+F.forEach(function(f,i){f.pos=i+1;BY[f.K]=f;});
+var TIERS=[0,1,2,3];
+function store(){return "annotview:"+D.name+":"+D.build;}
+function fname(f){return f.label||f.alias||"(no name)";}
+
+/* ---- notes: MY[kind][id] = {label, comment, t}; this browser + notes.json when served by `annotate view serve` */
+var EPOCH="1970-01-01T00:00:00.000Z";            /* an entry with no valid time: older than any edit */
+function tms(t){var v=Date.parse(t||"");return isNaN(v)?0:v;}
+function mergeNotes(a,b){var o={};[a,b].forEach(function(src){Object.keys(src||{}).forEach(function(k){Object.keys(src[k]||{}).forEach(function(i){
+  var e=src[k][i];if(typeof e==="string")e={label:e,comment:"",t:EPOCH};if(!e||typeof e!=="object")return;
+  var t=tms(e.t)?new Date(tms(e.t)).toISOString():EPOCH,c=(o[k]=o[k]||{})[i];   /* compared as times, stored as ISO UTC */
+  if(!c||tms(t)>=tms(c.t))o[k][i]={label:String(e.label||""),comment:String(e.comment||""),t:t};});});});return o;}
+var MY=mergeNotes(D.notes,lsGet(store(),{})),DISK=null;
+function note(k){var v=(MY.factor||{})[k];return v||{label:"",comment:"",t:""};}
+function decisionOf(n){var c=String(n&&n.comment||""),m=/^\[(accept|rename|flag)\]\s?/.exec(c);
+  if(m)return {d:m[1],text:c.slice(m[0].length)};
+  return (n&&(String(n.label||"").trim()||c.trim()))?{d:"note",text:c}:{d:"",text:""};}
+var PEND={put:null};
+function later(slot,ms,fn){if(PEND[slot])clearTimeout(PEND[slot].tm);PEND[slot]={fn:fn,tm:setTimeout(function(){PEND[slot]=null;fn();},ms)};}
+function saveNote(k,label,comment,done){saveKind("factor",k,label,comment,done);}
+function saveKind(kind,id,label,comment,done){   /* one note of any kind the store knows: factor, domain, region_<layer> */
+  (MY[kind]=MY[kind]||{})[id]={label:label,comment:comment,t:new Date().toISOString()};
+  var local=lsSet(store(),MY),body=JSON.stringify({name:D.name,build:D.build,notes:MY});
+  if(location.protocol==="file:"){DISK=false;done(local);return;}
+  later("put",300,function(){
+    fetch("notes.json",{method:"PUT",headers:{"Content-Type":"application/json"},body:body})
+      .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {code:r.status,j:j};});})
+      .then(function(x){DISK=x.code===200?true:(x.code===501||x.code===405)?false:(x.j.error||"HTTP "+x.code);done(local);})   /* 501 / 405: a static server */
+      .catch(function(){DISK=false;done(local);});});}
+function savedLine(local){
+  var t=new Date().toLocaleTimeString();
+  if(DISK===true)return '<span class="ok">saved to disk '+t+'</span> · notes.json';
+  if(typeof DISK==="string")return '<span class="warn">NOT saved to disk: '+esc(DISK)+'</span>'+(local?" · kept in this browser":"");
+  return (local?'<span class="ok">saved in this browser '+t+'</span>':'<span class="warn">NOT saved: browser storage blocked</span>')+
+    ' · to save to disk, open the page through <code>cartoagent annotate view serve</code>, or use Download decisions';}
+
+/* ---- header, filters, queue */
+function summary(){
+  var n=F.length,done=F.filter(function(f){return decisionOf(note(f.K)).d;}).length,c={};
+  F.forEach(function(f){var v=f.verdict||"not verified";c[v]=(c[v]||0)+1;});
+  $("meta").textContent=[D.dataset,D.sample,D.layer||D.model,n+" labels","store "+D.store,"build "+D.build].filter(Boolean).join(" · ");
+  $("summary").innerHTML='<span>Reviewed <b>'+done+'</b> / '+n+'</span><span>'+Object.keys(c).map(function(v){return esc(v)+' <b>'+c[v]+'</b>';}).join(" · ")+'</span>'
+    +'<span>Tier 0 <b>'+F.filter(function(f){return f.tier===0;}).length+'</b></span><span>generated '+esc(D.generated)+'</span>';}
+var FILTERS=[["all","All"],["open","Not reviewed"],["t0","Tier 0"],["corr","Verifier corrected"],["noise","Noise or technical"]];
+function renderFilters(){$("filters").innerHTML=FILTERS.map(function(x){return '<button type="button" data-f="'+x[0]+'" aria-pressed="'+(filter===x[0])+'">'+x[1]+'</button>';}).join("");}
+function visible(f){
+  if(filter==="open"&&decisionOf(note(f.K)).d)return false;
+  if(filter==="t0"&&f.tier!==0)return false;
+  if(filter==="corr"&&String(f.upheld)!=="0")return false;
+  if(filter==="noise"&&!(f.verdict==="NOISE"||f.unit==="TECHNICAL"))return false;
+  if(!query)return true;
+  var q=query.toLowerCase(),e=f.evidence||{};
+  if(q.replace(/^k/,"")===String(f.K).toLowerCase())return true;
+  var hay=[f.label,f.alias,f.current_name,f.second_best].concat((e.markers||[]).map(function(m){return m.gene;}),(e.territory||[]).map(function(t){return t[0];})).join(" ").toLowerCase();
+  return hay.indexOf(q)>=0;}
+function renderQueue(){
+  var h="";
+  TIERS.forEach(function(t){var items=F.filter(function(f){return f.tier===t&&visible(f);});if(!items.length)return;
+    h+='<div class="tierhead" title="'+esc(D.tier_labels[t])+'">Tier '+t+' · '+items.length+'</div>';
+    h+=items.map(function(f){var d=decisionOf(note(f.K)).d;
+      return '<button type="button" class="qi" role="listitem" data-k="'+esc(f.K)+'" aria-current="'+(cur===f.K)+'"><span class="id">K'+esc(f.K)+'</span><span class="nm">'+esc(fname(f))+'</span>'
+        +'<span class="fid" title="'+esc(f.verdict||"no verdict")+'">'+esc(f.verdict?f.verdict.split("-").map(function(w){return w[0];}).join(""):"")+'</span><span class="dot '+d+'" title="'+(d||"not reviewed")+'"></span></button>';}).join("");});
+  $("queue").innerHTML=h||'<p class="muted" style="padding:10px">No label matches.</p>';}
+
+/* ---- one card: decision object, discriminating evidence, context (in this order) */
+function chipK(k){var o=BY[k];return o?'<a class="chip" href="#K'+esc(k)+'" data-k="'+esc(k)+'" title="'+esc(fname(o))+'">K'+esc(k)+'</a>':'<span class="chip">K'+esc(k)+'</span>';}
+function pill(t,cls){return '<span class="pill '+(cls||"")+'">'+esc(t)+'</span>';}
+function status(f){
+  if(!f.verified)return "not verified: the annotator's proposal";
+  var p=f.provenance||"";
+  if(p.indexOf("inherited")===0)return "inherited verdict · "+(/audit-agree$/.test(p)?"audit agreed":/audit-disagree$/.test(p)?"audit DISAGREED":"not yet audited");
+  return String(f.upheld)==="0"?"verifier corrected":"verifier agreed";}
+function sectionDecision(f){
+  var n=note(f.K),dc=decisionOf(n),a=f.proposal,s=f.store||{},h='<section class="card" data-section="decision">';
+  h+='<div class="fid">K'+esc(f.K)+' · review '+f.pos+' of '+F.length+' · tier '+f.tier+'</div>';
+  h+='<h2 class="fname" style="text-transform:none;letter-spacing:0;color:var(--ink)">'+esc(fname(f))+(f.alias&&f.alias!==f.label?' <span class="fid">'+esc(f.alias)+'</span>':'')+'</h2>';
+  h+='<div class="pills">'+(f.verdict?pill(f.verdict,"v-"+f.verdict):pill("no verdict"))+(f.unit?pill(f.unit):"")+(f.confidence?pill(f.confidence+" confidence"):"")+pill(status(f))+'</div>';
+  if(f.verdict)h+='<div class="muted">'+esc(f.verdict)+': '+esc(D.verdict_text[f.verdict]||"")+(f.unit?' · '+esc(f.unit)+': '+esc(D.unit_text[f.unit]||""):"")+'</div>';
+  h+='<div class="muted">second-best name: '+(esc(f.second_best)||"none")+' · name in use: '+(esc(f.current_name)||"none")+'</div>';
+  if(f.why&&f.why.length)h+='<div class="why"><b>Why it is in tier '+f.tier+':</b> '+esc(f.why.join("; "))+'.</div>';
+  h+='<div class="muted">Labels store: '+(s.label?'<b>'+esc(s.label)+'</b> (pass '+esc(s.pass)+(s.confidence?", "+esc(s.confidence):"")+')':"no label yet")+(s.stale?' <span class="warn">stale'+(s.stale_reason?": "+esc(s.stale_reason):"")+'</span>':"")+'</div>';
+  if(dc.d)h+='<div class="quote done"><b>Your decision'+(n.t?" ("+esc(n.t.slice(0,10))+")":"")+':</b> '+esc(dc.d)+(n.label?' → '+esc(n.label):"")+(dc.text?' · '+esc(dc.text):"")+'</div>';
+  var inh=String(f.provenance||"").indexOf("inherited")===0;
+  if(f.issue)h+='<div class="quote issue"><b>'+(inh?"Audit note":"Verifier issue")+' (quoted):</b> '+esc(f.issue)+'</div>';
+  if(a&&a.rationale)h+='<div class="quote"><b>Annotator rationale (quoted)'+(String(f.upheld)==="0"?': the verifier CORRECTED this label; the final name follows the issue above, not this sentence':'')+':</b> '+esc(a.rationale)+'</div>';
+  if(f.verifier_evidence)h+='<div class="quote"><b>'+(inh?"Ingestion record":"Verifier record")+' (quoted):</b> '+esc(f.verifier_evidence)+'</div>';
+  if(a||f.verified)h+='<table><tr><th></th><th>annotator proposed</th><th>final (verifier)</th></tr>'
+    +'<tr><td>name</td><td>'+esc(f.proposed_label)+'</td><td>'+esc(f.label)+'</td></tr>'
+    +'<tr><td>alias</td><td>'+esc(f.proposed_alias)+'</td><td>'+esc(f.alias)+'</td></tr>'
+    +'<tr><td>class</td><td>'+esc(f.annotator_class)+(a&&a.compartment?" · "+esc(a.compartment):"")+'</td><td>'+esc(f.verifier_class)+'</td></tr>'
+    +'<tr><td>confidence</td><td>'+esc(a?a.confidence:"")+'</td><td>'+esc(f.confidence)+'</td></tr></table>';
+  return h+'</section>';}
+function geneTables(f){
+  var e=f.evidence,a=f.proposal,key={};(a&&a.key_genes||[]).forEach(function(g){key[g]=1;});
+  var nl=e.markers.filter(function(m){return m.lift_only;}).length;
+  var t='<div class="cols"><div><h3>Territory genes</h3><div class="muted">The genes the model places where this label loads (per 10,000; the model\'s view, not measured counts).</div>'
+    +(e.territory.length?'<table>'+e.territory.map(function(r){return '<tr><td class="'+(key[r[0]]?"key":"")+'">'+esc(r[0])+'</td><td class="num">'+esc(r[1])+'</td></tr>';}).join("")+'</table>':'<div class="muted">'+(esc(e.territory_text)||"not measured (no vetting columns: run `annotate evidence --vet`)")+'</div>')+'</div>';
+  t+='<div><h3>Marker genes ('+(e.territory.length?nl+' of '+e.markers.length+' lift-only':'lift-only not measured')+')</h3><div class="muted">Enriched in the published differential expression, most characteristic first. <span class="lift">Orange = lift-only</span>: enriched but not in the territory list, the classic trap for a wrong name. Dotted = a key gene the annotator cited.</div>'
+    +'<table>'+e.markers.map(function(m){return '<tr><td class="'+(m.lift_only?"lift ":"")+(key[m.gene]?"key":"")+'">'+esc(m.gene)+'</td><td>'+esc(m.specificity)+'</td></tr>';}).join("")+'</table></div></div>';
+  return t;}
+function sectionEvidence(f){
+  var e=f.evidence,v=e?e.vetting:{},h='<section class="card" data-section="evidence"><h2>Evidence, most discriminating first</h2>';
+  if(!e){h+='<div class="muted">No evidence file was given to the page (build with --evidence OUT).</div>';}
+  else{
+    h+='<h3>Check 1, company: which labels live next door?</h3><div class="muted">Labels enriched in this label\'s strongest hexagons (×fold over their mean), with how many labels list them (cited by: high means common company). Coherent biological company supports a real program; company made only of noise or common labels does not.</div>';
+    h+='<p>'+(e.neighbours.length?e.neighbours.map(function(x){return chipK(x.k)+' ×'+esc(x.fold)+(x.cited?' <span class="muted">(cited by '+esc(x.cited)+')</span>':'');}).join(" "):'<span class="muted">'+(esc(e.neighbours_text)||"not measured")+'</span>')+'</p>';
+    if(v.focus_neighbours)h+='<div class="muted">Within the focus region: '+esc(v.focus_neighbours)+(v.focus?' · focus enrichment '+esc(v.focus):"")+'</div>';
+    h+='<h3>Check 2, container: does the factor survive other models?</h3><div class="muted">Cross-model stability (xk_min): the lowest best cosine against the Dataset\'s other factor models, with its band as the evidence run defined it. Read it with the effective number of genes: a near-uniform factor also matches across models.</div>';
+    h+='<p>cross-model stability: <b>'+(esc(v.xk_min)||"not measured")+'</b><br>effective genes: '+(esc(v.eff_genes)||"not measured")+'</p>';
+    if(v.xk&&typeof v.xk==="object")h+='<table>'+Object.keys(v.xk).map(function(m){return '<tr><td>'+esc(m)+'</td><td>'+esc(v.xk[m])+'</td></tr>';}).join("")+'</table>';
+    else if(v.xk)h+='<div class="muted">'+esc(v.xk)+'</div>';
+    h+='<h3>Check 3, genes: do they back the name "'+esc(fname(f))+'"?</h3>'+geneTables(f);}
+  var mp=(f.maps||[]).map(function(i){return D.images[i];});
+  h+='<h3>Maps</h3>'+(mp.length?'<div class="maps">'+mp.map(fig).join("")+'</div>':'<div class="muted">No map of this label (draw one with <code>cartoagent roi show -k '+esc(f.K)+'</code> or <code>cartoagent draw factors --channels '+esc(f.K)+'</code> and rebuild with --maps DIR).</div>');
+  h+='<h3>Local probes</h3><div class="muted">Regions a person chose; they inform the review and never change a verdict.</div>'+probes(f);
+  return h+'</section>';}
+function fig(im){return '<figure><img loading="lazy" src="'+esc(im.src)+'" alt="'+esc(im.caption||im.name)+'"><figcaption>'+esc(im.caption||im.name)+(im.how==="linked"?" (linked file)":"")+'</figcaption></figure>';}
+function probes(f){
+  if(!f.probes||!f.probes.length)return '<div class="muted">None for this label.</div>';
+  return f.probes.map(function(p){
+    return '<div class="quote"><b>'+esc(p.probe)+'</b>'+(p.note?' · '+esc(p.note):'')+(p.listed?'':' <span class="muted">(shown because K'+esc(f.K)+' is in its top '+D.probe_top+')</span>')
+      +'<br>K'+esc(f.K)+' ranks '+(p.rank?'#'+p.rank+' of '+p.n_labels:'ABSENT')+' in the local composition'+(p.coverage!==""?' · coverage '+esc(p.coverage):'')
+      +'<br>local composition: '+p.top.map(function(t){return chipK(t[0])+' '+esc(t[1])+' '+(100*t[2]).toFixed(1)+'%';}).join(" ")
+      +(p.genes.length?'<br>K'+esc(f.K)+' marker genes here: '+p.genes.map(function(g){return '<span class="chip">'+esc(g)+'</span>';}).join(""):'')+'</div>';}).join("");}
+function samplesTable(s){
+  var mx=Math.max.apply(null,s.rows.map(function(r){return r.share||0;}).concat([0]));
+  var h='<h3>Presence by Sample</h3><div>'+(s.scope?'scope <b>'+esc(s.scope)+'</b>'+(s.scope_units.length?' ('+esc(s.scope_units.join(", "))+')':'')+' · ':'')+(s.distribution?'distribution '+esc(s.distribution):'')+'</div>'
+    +'<div class="muted">Share: the label\'s counts in a Sample over all labelled counts of that Sample. Found in: the Samples that hold at least a tenth of the label\'s shares summed over Samples (cartloader\'s found_in). Scope: '+esc(D.scope_text)+'. Genes here: the label\'s top genes recomputed within that Sample (shown for at most three Samples).</div>'
+    +'<table><tr><th>Sample</th><th>share</th><th></th><th>found in</th><th>genes here</th></tr>'
+    +s.rows.map(function(r){var w=r.share!=null&&mx>0?Math.round(100*r.share/mx):0;
+      return '<tr><td>'+esc(r.sample)+(r.tissue?' <span class="muted">'+esc(r.tissue)+'</span>':'')+'</td><td class="num">'+(r.share!=null?(100*r.share).toFixed(r.share<1e-3?3:2)+'%':'not measured')+'</td>'
+        +'<td style="width:30%"><div class="bar"><i style="width:'+w+'%"></i></div></td><td>'+(r.found_in?'yes':'<span class="muted">no</span>')+'</td><td>'+r.markers.map(function(g){return '<span class="chip">'+esc(g)+'</span>';}).join("")+'</td></tr>';}).join("")+'</table>';
+  return h;}
+function sectionContext(f){
+  var e=f.evidence,a=f.proposal,h='<section class="card ctx" data-section="context"><h2>Context: not verdict evidence</h2>';
+  if(e){var v=e.vetting;
+    h+='<div>share of all counts '+(e.share!=null&&e.share!==""?(100*e.share).toFixed(3)+'%':"not measured")+(e.abundance?' ('+esc(e.abundance)+')':'')+(v.mass?' · share of the model\'s mass '+esc(v.mass):'')
+      +(e.de_support?' · DE support '+esc(e.de_support)+(e.n_de!==""?' ('+esc(e.n_de)+' genes)':''):'')+(v.conc_top1!=null?' · mass in its top 1% of hexagons '+esc(v.conc_top1):'')+(v.cited_by?' · cited by '+esc(v.cited_by):'')+'</div>';
+    if(e.samples)h+=samplesTable(e.samples);
+    else if(e.distribution)h+='<div>across Samples: '+esc(e.distribution)+(e.found_in.length?' (found in '+esc(e.found_in.join(", "))+')':'')+'</div>';
+    if(v.class_shares)h+='<div>mass across the partition classes: '+esc(v.class_shares)+'</div>';
+    var o=Object.assign({},e.vetting_other,e.other);
+    if(Object.keys(o).length)h+='<details><summary>Other evidence the annotator saw</summary><table>'+Object.keys(o).map(function(k){var x=o[k];return '<tr><td>'+esc(k)+'</td><td>'+esc(typeof x==="object"?JSON.stringify(x):x)+'</td></tr>';}).join("")+'</table></details>';}
+  if(a&&a.alternatives&&a.alternatives.length)h+='<div>annotator alternatives: '+a.alternatives.map(function(x){return esc(x.label)+' ['+esc(x.kind)+', '+esc(x.confidence)+']'+(x.genes.length?': '+esc(x.genes.join(",")):"");}).join("; ")+'</div>';
+  var ov=(D.overview_maps||[]).map(function(i){return D.images[i];});
+  if(ov.length)h+='<details><summary>Overview maps ('+ov.length+')</summary><div class="maps">'+ov.map(fig).join("")+'</div></details>';
+  return h+'</section>';}
+function sectionTools(f){
+  var h='<section class="card" data-section="tools"><h2>CartoScope and probes</h2>';
+  h+=f.cartoscope?'<p><a href="'+esc(f.cartoscope)+'" target="_blank" rel="noopener">Open CartoScope (new window)</a>. In the factor drawer, double-click K'+esc(f.K)+' to show it alone.</p>':'<p class="muted">No CartoScope link was given (build with --cartoscope-url URL or K=URL).</p>';
+  h+='<p class="muted">To probe a region for this label: draw it in CartoScope and export it (or save an Unlisted Bookmark), then ask the agent to probe it. The agent runs <code>cartoagent composition</code> and <code>cartoagent markers --roi</code> into the probes folder and rebuilds this page; the card then gains a local probe. What you draw in CartoScope stays yours: this page only reads.</p>';
+  return h+'</section>';}
+function sectionRecord(f){
+  var n=note(f.K),dc=decisionOf(n),s=f.store||{},hist=s.history||[];
+  var h='<section class="card decide" data-section="record"><h2>Your decision</h2>'
+    +'<div class="row"><div class="seg" role="group" aria-label="Decision">'+["accept","rename","flag"].map(function(k){return '<button type="button" data-d="'+k+'" aria-pressed="'+(dc.d===k)+'">'+k[0].toUpperCase()+k.slice(1)+'</button>';}).join("")+'</div>'
+    +'<span class="muted" id="dstat">'+(dc.d?"saved "+esc(new Date(n.t).toLocaleString()):"not reviewed yet")+'</span></div>'
+    +'<label>Name (rename: the new name; accept keeps "'+esc(fname(f))+'"; flag: a suggestion, kept in the note)<input id="fname" value="'+esc(dc.d==="rename"?n.label:"")+'" placeholder="'+esc(fname(f))+'"></label>'
+    +'<label>Note<textarea id="fnote" placeholder="what you checked, or what should change">'+esc(dc.text)+'</textarea></label>'
+    +'<div class="row"><button type="button" class="primary" id="save">Save decision</button><button type="button" id="next">Next not reviewed</button></div>'
+    +'<div class="muted">Accept and rename become a pass of the Labels store with <code>'+esc(D.merge_command)+'</code>; flagged labels carry no name and stay out of it. Names stay DRAFT in the Names table until approved.</div>';
+  h+='<h3>Label history in the Labels store</h3>'+(hist.length?'<table><tr><th>pass</th><th>label</th><th>reasoning</th></tr>'+hist.map(function(x,i){return '<tr><td>'+esc(x.pass)+(i===hist.length-1?" (current)":"")+(x.by?" · "+esc(x.by):"")+'</td><td><b>'+esc(x.label)+'</b>'+(x.confidence?'<div class="muted">'+esc(x.confidence)+'</div>':'')+'</td><td class="muted">'+esc(x.evidence)+'</td></tr>';}).join("")+'</table>':'<div class="muted">No pass has named this label yet.</div>');
+  if(s.checks&&s.checks.length)h+='<div class="muted">Independent checks (annotators that saw none of the passes; they never change the label)</div><table>'+s.checks.map(function(x){return '<tr><td>check '+esc(x.pass)+'</td><td><b>'+esc(x.label)+'</b></td><td class="muted">'+esc(x.evidence)+'</td></tr>';}).join("")+'</table>';
+  return h+'</section>';}
+function show(k){
+  var f=BY[k];if(!f)return;cur=f.K;renderQueue();
+  $("dossier").innerHTML=sectionDecision(f)+sectionEvidence(f)+sectionContext(f)+sectionTools(f)+sectionRecord(f);
+  var pick=decisionOf(note(f.K)).d;
+  $("dossier").querySelectorAll(".seg button").forEach(function(b){b.onclick=function(){pick=b.getAttribute("data-d");
+    $("dossier").querySelectorAll(".seg button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});};});
+  $("save").onclick=function(){save(f,pick);};
+  $("next").onclick=nextOpen;
+  try{history.replaceState(null,"","#K"+f.K);}catch(e){}}
+function save(f,pick){
+  var st=$("dstat"),name=$("fname").value.trim(),txt=$("fnote").value.trim(),label="",comment;
+  if(["accept","rename","flag"].indexOf(pick)<0){st.textContent="Choose accept, rename or flag first.";return;}
+  if(pick==="accept")label=fname(f);
+  if(pick==="rename"){if(!name){st.textContent="A rename needs the new name.";return;}label=name;}
+  comment="["+pick+"] "+(pick==="flag"&&name?"suggested name: "+name+". ":"")+txt;
+  saveNote(f.K,label,comment.trim(),function(local){if(cur===f.K&&$("dstat"))$("dstat").innerHTML=savedLine(local);summary();renderQueue();});
+  summary();renderQueue();}
+function nextOpen(){
+  var i=F.findIndex(function(f){return f.K===cur;}),o=F.slice(i+1).concat(F.slice(0,i+1));
+  var n=o.filter(function(f){return !decisionOf(note(f.K)).d;})[0];if(n)show(n.K);}
+
+/* ---- Download decisions: notes.json (for `names merge`) and review_state.tsv */
+function reviewState(){
+  var rows=["K\tdecision\tname\tnote\tdate"];
+  F.forEach(function(f){var n=note(f.K),dc=decisionOf(n);if(!dc.d)return;
+    rows.push([f.K,dc.d,n.label,dc.text,String(n.t||"").slice(0,10)].map(function(x){return String(x==null?"":x).replace(/[\t\r\n]+/g," ");}).join("\t"));});
+  return rows.join("\n")+"\n";}
+function download(name,text,type){var b=new Blob([text],{type:type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();}
+$("dl").addEventListener("click",function(){
+  download("notes.json",JSON.stringify({name:D.name,build:D.build,notes:MY},null,1),"application/json");
+  setTimeout(function(){download("review_state.tsv",reviewState(),"text/tab-separated-values");},300);});
+
+function howto(){
+  $("howto").innerHTML='<p>The queue lists the labels least settled first. Tiers:</p><ul>'+TIERS.map(function(t){return '<li>tier '+t+': '+esc(D.tier_labels[t])+'</li>';}).join("")+'</ul>'
+    +'<p>Each card puts the decision first (the name and verdict under review, who last touched it, the verifier\'s issue before the annotator\'s rationale it may undercut, both quoted as written), then the evidence in order of how well it separates a real program from noise (company, container, genes), then context, which does not decide real against noise.</p>'
+    +'<p>Verdicts:</p><ul>'+Object.keys(D.verdict_text).map(function(v){return '<li>'+pill(v,"v-"+v)+' '+esc(D.verdict_text[v])+'</li>';}).join("")+'</ul>'
+    +'<p>Your decisions are notes. They save in this browser, and in <code>notes.json</code> beside this page when it is opened through <code>cartoagent annotate view serve</code>. Download decisions saves <code>notes.json</code> and <code>review_state.tsv</code> (K, decision, name, note, date). Then: <code>'+esc(D.merge_command)+'</code>.</p>'
+    +'<p class="muted">Sources: '+esc([D.sources.evidence,D.sources.verdicts].concat(D.sources.annotations||[]).filter(Boolean).join(", ")||"none")+'.</p>';}
+
+/* ---- wiring */
+$("filters").addEventListener("click",function(e){var b=e.target.closest("[data-f]");if(b){filter=b.getAttribute("data-f");renderFilters();renderQueue();}});
+$("queue").addEventListener("click",function(e){var b=e.target.closest(".qi");if(b)show(b.getAttribute("data-k"));});
+$("dossier").addEventListener("click",function(e){var a=e.target.closest("a[data-k]");if(a){e.preventDefault();show(a.getAttribute("data-k"));window.scrollTo({top:0});}});
+$("q").addEventListener("input",function(e){query=e.target.value.trim();renderQueue();});
+window.addEventListener("hashchange",function(){var h=parseHash();if(h.k!=null&&h.k!==cur)show(h.k);});
+summary();renderFilters();howto();
+var h0=parseHash();
+if(F.length)show(h0.k!=null&&BY[h0.k]?h0.k:F[0].K);else $("dossier").innerHTML='<div class="card muted">No label to review.</div>';
+if(location.protocol!=="file:")fetch("notes.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(N){
+  if(N&&N.build===D.build&&N.name===D.name&&N.notes){MY=mergeNotes(MY,N.notes);summary();renderQueue();if(cur!=null)show(cur);if(RAPP)RAPP.refresh();}
+  else if(N)$("status").innerHTML='<span class="warn">notes.json is of another build: not loaded</span>';}).catch(function(){});
+/* ======== region panels: `annotate view build --regions` (ported from carto-ops annotview.html). One map of the
+   hexagons, one region layer at a time; notes of kinds region_<layer>, domain and factor go into the same notes as the
+   cards above (store ids: a layer's region index r is D.ids[layer][r]; a fine domain's id is D.fine_domains[f].id) */
+function regionApp(){
+var el=$("region-data");if(!el)return;
+var D=JSON.parse(el.textContent),LB=D.labels||{},LGRP={},GROUPS={},CM=null,ROI=null,ALU={on:null,model:null,key:""},HO=D.handoff||{queue:{}};
+var st={layer:D.layer_order[0],pl:null,cmp:"",view:"both",sec:-1,mode:"auto",sel:null,pick:null,tgt:null};
+var W=1000,PAD=10,HMAX=900,V=null,raf=0,LAYERS=D.layer_order;
+$("rpanel").hidden=false;
+function dec(b64,T){var s=atob(b64),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new T(u.buffer);}
+D.X=dec(D.x,Float32Array);D.Y=dec(D.y,Float32Array);D.S=dec(D.sec,Int32Array);D.I=dec(D.inn,Uint8Array);
+D.T=dec(D.top,Int32Array);D.F=dec(D.fd,Int32Array);D.L={};
+LAYERS.forEach(function(k){D.L[k]=dec(D.layers[k],Int32Array);});
+function hue(k){return "hsl("+((k*137.508)%360).toFixed(1)+" "+(55+(k*7)%25)+"% "+(62+(k*11)%14)+"%)";}
+function hue2(k){return "hsl("+((k*97.3+40)%360).toFixed(1)+" 85% 42%)";}
+function css(v){return getComputedStyle($("rpanel")).getPropertyValue(v).trim();}
+function rid(k,r){var a=D.ids[k]||[];return r>=0&&r<a.length?String(a[r]):String(r);}
+function secName(s){return D.section_names?(D.section_names[s]!=null?D.section_names[s]:String(s)):String(s);}
+function sid(kind,i){return kind.indexOf("region_")===0?rid(kind.slice(7),i):kind==="domain"?(D.fine_domains[i]?String(D.fine_domains[i].id):String(i)):String(i);}
+function rnote(kind,i){var v=(MY[kind]||{})[sid(kind,i)];if(typeof v==="string")v={label:v,comment:"",t:EPOCH};return v||{label:"",comment:"",t:""};}
+function rstore(kind,i){return (LB[kind]||{})[sid(kind,i)]||null;}
+function flush(slot){var p=PEND[slot];if(p){clearTimeout(p.tm);PEND[slot]=null;p.fn();}}
+function status(){
+  var nreg=Object.keys(D.regions[st.layer]||{}).length,cal=D.calibration?String(D.calibration):"";
+  $("rstatus").innerHTML=esc(D.n.toLocaleString()+" hexagons · "+nreg+" regions ("+st.layer+") · "+LAYERS.length+" region layer(s) · "+D.fine_domains.length+" fine domains")
+    +(cal?' · <span class="'+(/UNDERPOWERED|MISCALIBRATED/.test(cal)?"warn":"muted")+'">home calibration: '+esc(cal)+'</span>':"");}
+function whatText(){
+  $("rwhat").innerHTML='<b>Region layers</b>: '+D.sources.map(function(s){return esc(s.layer)+' ('+(s.kind==="partition"?"classes of a Domain partition":"Tissue regions of a tissue-domains run: stable beds only")+')';}).join("; ")
+    +'. Grey hexagons have no region in the layer shown.<br><b>Fine domains</b> ('+esc(D.domain_source||"none")+'): the domains of a Domain partition, or a run\'s small program domains (thin units of programs the home check kept) and rescued large domains (a program its region\'s average hides).<br>'
+    +'<b>Factor genes</b>: '+esc(D.factor_genes_source)+'.<br><b>Region genes</b>: '+LAYERS.map(function(k){return esc(k)+': '+esc((D.region_genes_source||{})[k]||"");}).join("; ")+'.<br>'
+    +'<b>Labels</b> are drafts from the Labels store, with their history; your notes save beside the factor notes and become a pass with <code>names merge</code>. A label the anatomy gate did not contradict is "not contradicted", never confirmed.<br>Frame: '+esc(D.frame)+'.';}
+function clearPick(){st.sel=st.pick=st.tgt=st.pl=null;$("rpick").innerHTML='<h3>Click a hexagon</h3>';$("rannbody").textContent="Select something on the map.";req();alluRender();}
+
+/* ---- whole-map legend: regions grouped by label */
+function regLabel(r){var k="region_"+st.layer,my=rnote(k,r).label,lb=rstore(k,r);return String((my&&my.trim())||(lb&&lb.label)||"").trim();}
+function legendPanel(){
+  var R=D.regions[st.layer]||{},g={},hi=st.sel&&st.sel.kind==="label"?st.sel.l:null;
+  Object.keys(R).forEach(function(r){var l=regLabel(+r)||"(no label)";(g[l]=g[l]||{n:0,hex:0,ids:[]});g[l].ids.push(+r);g[l].n++;g[l].hex+=R[r].hex;});
+  var keys=Object.keys(g).sort(function(a,b){return g[b].hex-g[a].hex;});
+  LGRP={};GROUPS=g;keys.forEach(function(k,i){LGRP[k]=i;});
+  $("rlabels").innerHTML='<h3>Regions by label ('+keys.length+')</h3><div class="muted">Applies to the whole map. Click a label to highlight all its regions; click again to clear. Your labels override the drafts.</div><table><tr><th>label</th><th class="num">regions</th><th class="num">hexagons</th></tr>'
+    +keys.map(function(k){return '<tr data-l="'+esc(k)+'"'+(k===hi?' class="hi"':'')+'><td><span class="sw" style="background:'+hue(LGRP[k])+'"></span>'+esc(k)+'</td><td class="num">'+g[k].n+'</td><td class="num">'+g[k].hex.toLocaleString()+'</td></tr>';}).join("")+'</table>';
+  $("rlabels").querySelectorAll("tr[data-l]").forEach(function(tr){tr.onclick=function(){var l=tr.getAttribute("data-l"),G=GROUPS[l];if(!G)return;
+    st.sel=(st.sel&&st.sel.l===l)?null:{kind:"label",l:l,ids:new Set(G.ids)};legendPanel();req();};});}
+
+/* ---- map: base fit (s, x0, y0), then zoom Z and pan PX, PY in canvas pixels; drawing and clicks use sx / sy */
+function vis(){var o=[];for(var i=0;i<D.n;i++)if(D.I[i]&&(st.sec<0||D.S[i]===st.sec))o.push(i);return o;}
+function fit(){
+  var I=vis(),x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  I.forEach(function(j){if(D.X[j]<x0)x0=D.X[j];if(D.X[j]>x1)x1=D.X[j];if(D.Y[j]<y0)y0=D.Y[j];if(D.Y[j]>y1)y1=D.Y[j];});
+  if(!I.length){x0=y0=0;x1=y1=1;}
+  var s=Math.min((W-2*PAD)/Math.max(x1-x0,D.pitch),(HMAX-2*PAD)/Math.max(y1-y0,D.pitch)),H=Math.max(120,Math.ceil((y1-y0)*s+2*PAD));
+  V={ids:I,x0:x0,y0:y0,s:s,Z:1,PX:(W-2*PAD-(x1-x0)*s)/2,PY:0};$("rcv").width=W;$("rcv").height=H;req();}
+function sx(j){return (PAD+(D.X[j]-V.x0)*V.s)*V.Z+V.PX;}
+function sy(j){return (PAD+(D.Y[j]-V.y0)*V.s)*V.Z+V.PY;}
+function req(){if(!raf&&V)raf=requestAnimationFrame(function(){raf=0;draw();});}
+function draw(){
+  var cv=$("rcv"),g=cv.getContext("2d"),L=D.L[st.layer],H=cv.height,sel=st.sel,empty=css("--empty"),c=CM;
+  var cA=css("--cA"),cB=css("--cB"),ink=css("--ink"),tis=css("--tis");
+  var w=Math.max(1,D.pitch*V.s*V.Z),h=Math.max(1,w*Math.sqrt(3)/2);   /* brick tiling: row spacing = pitch x sqrt(3)/2 */
+  g.clearRect(0,0,W,H);
+  if(!V.ids.length){$("rlegend").textContent="no in-tissue hexagon here";return;}
+  V.ids.forEach(function(j){
+    var x=sx(j),y=sy(j);if(x<-w||y<-h||x>W+w||y>H+h)return;
+    var r=L[j],f=D.F[j],col,a=1;
+    if(c){var b=c.B[j];   /* compare: borders over neutral tissue; a selected A region shows B's classes on its footprint */
+      if(sel&&sel.kind==="region"&&r===sel.id)col=b<0?empty:hue(b);
+      else if(sel&&sel.kind==="pair"&&D.L[sel.k1][j]===sel.a&&D.L[sel.k2][j]===sel.b)col=ink;
+      else if(sel&&sel.kind==="lay"&&D.L[sel.k][j]===sel.id)col=hue(sel.id);
+      else if(sel&&sel.kind==="fd"&&f===sel.id)col=hue2(progOf(f));
+      else{col=c.BA[j]&&c.BB[j]?ink:c.BA[j]?cA:c.BB[j]?cB:(r<0&&b<0?empty:tis);if(sel&&!(sel.kind==="roi"&&ROI&&ROI.hit[j]===sel.id)&&!(sel.kind==="label"&&sel.ids.has(r)))a=0.35;}
+      g.globalAlpha=a;g.fillStyle=col;g.fillRect(x-w/2,y-h/2,w,h);return;}
+    if(st.view==="label"){col=r<0?empty:hue(LGRP[regLabel(r)||"(no label)"]||0);}
+    else if(st.view==="prog")col=D.T[j]<0?empty:hue2(D.T[j]);
+    else if(st.view==="fine")col=f<0?empty:hue2(progOf(f));
+    else{col=r<0?empty:hue(r);if(st.view==="both"){if(f>=0)col=hue2(progOf(f));else a=0.55;}}
+    if(sel){if(sel.kind==="label"&&!sel.ids.has(r))a*=0.15;if(sel.kind==="region"&&r!==sel.id)a*=0.15;if(sel.kind==="fd"&&f!==sel.id)a*=0.15;
+      if(sel.kind==="roi"&&ROI&&ROI.hit[j]!==sel.id)a*=0.15;
+      if(sel.kind==="lay"){if(D.L[sel.k][j]===sel.id){col=hue(sel.id);a=1;}else a*=0.15;}
+      if(sel.kind==="pair"){if(D.L[sel.k1][j]===sel.a&&D.L[sel.k2][j]===sel.b){col=hue(sel.a);a=1;}else a*=0.15;}}
+    g.globalAlpha=a;g.fillStyle=col;g.fillRect(x-w/2,y-h/2,w,h);});
+  g.globalAlpha=1;roiDraw(g);
+  if(st.pick!=null){g.strokeStyle=css("--ink");g.lineWidth=2;g.beginPath();g.arc(sx(st.pick),sy(st.pick),Math.max(6,w*1.5),0,2*Math.PI);g.stroke();}
+  var what=!sel?"nothing":sel.kind==="region"?"region "+rid(st.layer,sel.id):sel.kind==="fd"?"fine domain "+D.fine_domains[sel.id].unit:
+    sel.kind==="lay"?sel.k+" region "+rid(sel.k,sel.id):sel.kind==="pair"?sel.k1+" "+rid(sel.k1,sel.a)+" ∩ "+sel.k2+" "+rid(sel.k2,sel.b):
+    sel.kind==="roi"&&ROI?"ROI "+ROI.F[sel.id].title:'label "'+sel.l+'"';
+  var nav=" Pinch or mouse wheel to zoom, two-finger scroll or drag to pan, fit to reset. Highlighted: <b>"+esc(what)+"</b>. Zoom "+V.Z.toFixed(1)+"×.";
+  if(c){$("rlegend").innerHTML='Compare: <span style="color:'+cA+'">A ('+esc(st.layer)+') borders only</span>, <span style="color:'+cB+'">B ('+esc(st.cmp)+
+    ') borders only</span>, both in the ink colour; a clicked A region is filled by B\'s regions.'+nav;return;}
+  $("rlegend").innerHTML=esc({both:"Faded fill = region; strong colour = fine domain (one colour per factor).",
+    regions:"One colour per region.",fine:"Fine domains only, one colour per factor.",prog:"Each hexagon coloured by its top factor.",
+    label:"Regions coloured by their label group (see the list)."}[st.view])+nav;}
+function progOf(f){var d=D.fine_domains[f];return d&&d.program!=null?d.program:0;}
+function canvasXY(ev){var cv=$("rcv"),b=cv.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*cv.height/b.height];}
+function zoomAt(mx,my,f){var Z=Math.min(400,Math.max(0.5,V.Z*f));f=Z/V.Z;V.PX=mx-(mx-V.PX)*f;V.PY=my-(my-V.PY)*f;V.Z=Z;req();}
+/* trackpad pinch arrives as wheel+ctrlKey; two-finger scroll as small pixel-mode deltas; a mouse wheel as line mode or large steps */
+$("rcv").addEventListener("wheel",function(ev){if(!V)return;ev.preventDefault();var p=canvasXY(ev),k=W/$("rcv").getBoundingClientRect().width;
+  if(ev.ctrlKey){zoomAt(p[0],p[1],Math.exp(-ev.deltaY*0.01));return;}
+  var mouse=ev.deltaMode!==0||(ev.deltaX===0&&Math.abs(ev.deltaY)>=50&&Number.isInteger(ev.deltaY));
+  if(mouse){zoomAt(p[0],p[1],Math.exp(-Math.sign(ev.deltaY)*Math.min(Math.abs(ev.deltaY),100)*0.003));return;}
+  V.PX-=ev.deltaX*k;V.PY-=ev.deltaY*k;req();},{passive:false});
+var gs=1;$("rcv").addEventListener("gesturestart",function(ev){ev.preventDefault();gs=1;});
+$("rcv").addEventListener("gesturechange",function(ev){if(!V)return;ev.preventDefault();var p=canvasXY(ev);zoomAt(p[0],p[1],ev.scale/gs);gs=ev.scale;});
+$("rcv").addEventListener("gestureend",function(ev){ev.preventDefault();});
+$("rzin").addEventListener("click",function(){if(V)zoomAt(W/2,$("rcv").height/2,1.6);});
+$("rzout").addEventListener("click",function(){if(V)zoomAt(W/2,$("rcv").height/2,1/1.6);});
+$("rzfit").addEventListener("click",function(){fit();});
+var drag=null;
+$("rcv").addEventListener("pointerdown",function(ev){if(!V)return;drag={x:ev.clientX,y:ev.clientY,px:V.PX,py:V.PY,moved:false};$("rcv").setPointerCapture(ev.pointerId);});
+$("rcv").addEventListener("pointermove",function(ev){if(!drag)return;var b=$("rcv").getBoundingClientRect(),k=W/b.width,dx=(ev.clientX-drag.x)*k,dy=(ev.clientY-drag.y)*k;
+  if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;$("rcv").classList.add("drag");}if(drag.moved){V.PX=drag.px+dx;V.PY=drag.py+dy;req();}});
+$("rcv").addEventListener("pointerup",function(ev){var d=drag;drag=null;$("rcv").classList.remove("drag");if(d&&!d.moved)clickAt(ev);});
+$("rcv").addEventListener("dblclick",function(ev){if(!V)return;var p=canvasXY(ev);zoomAt(p[0],p[1],2);});
+function clickAt(ev){
+  var p=canvasXY(ev),bi=-1,bd=Infinity;
+  V.ids.forEach(function(j){var dx=sx(j)-p[0],dy=sy(j)-p[1],d=dx*dx+dy*dy;if(d<bd){bd=d;bi=j;}});
+  var tol=Math.max(8,D.pitch*V.s*V.Z*2);
+  if(bi<0||bd>tol*tol){clearPick();return;}
+  select(bi,ev.shiftKey);}
+function select(j,forceRegion){   /* a map click: the main layer; in compare mode always the A region */
+  var f=D.F[j],r=D.L[st.layer][j],fd=!forceRegion&&!CM&&f>=0&&(st.mode==="fd"||(st.mode==="auto"&&st.view!=="regions"));
+  st.pl=null;st.pick=j;st.sel=fd?{kind:"fd",id:f}:r>=0?{kind:"region",id:r}:null;
+  st.tgt=fd?{kind:"domain",id:f}:r>=0?{kind:"region_"+st.layer,id:r}:f>=0?{kind:"domain",id:f}:null;
+  show();legendPanel();req();alluRender();if(CM)peelRounds();}
+
+/* ---- evidence for the selection */
+function chips(t,k){return (t||[]).slice(0,k).map(function(g){return '<span class="chip">'+esc(g[0])+'</span>';}).join("")||'<span class="muted">none</span>';}
+function hits(h){return h&&h.length?'<div class="muted">Marker reference: '+h.map(function(x){return esc(x.term)+(x.score!=null?' ('+esc(x.score)+')':'')+(x.genes&&x.genes.length?': '+esc(x.genes.join(", ")):'');}).join("; ")+'</div>':"";}
+function curLab(kind,i){
+  var m=rnote(kind,i),lb=rstore(kind,i);
+  return (m.label?'<span class="lab">'+esc(m.label)+'</span> <span class="muted">(yours)</span>':lb&&lb.label?'<span class="lab">'+esc(lb.label)+'</span> <span class="muted">(draft'+(lb.confidence?", "+esc(lb.confidence):"")+(lb.stale?", stale":"")+')</span>':'<span class="muted">no label</span>')
+    +(m.comment?' <span class="muted" title="'+esc(m.comment)+'">✎</span>':"")+' <button class="rlink" type="button" data-ak="'+esc(kind)+'" data-ai="'+esc(i)+'">annotate</button>';}
+function lamp(v){   /* the home-check traffic light: presence rule v1 labels first (unassessable: no light); pre-v1 codes only
+                       without a presence label; a verdict with no known light is an open ring, never grey */
+  return v==null||v==="unassessable"?"":v==="program supported"?"ok":v==="genes only"?"warn":v==="no qualifying core evidence"?"bad":
+    v==="GENUINE"?"ok":v==="MIDDLE"||v==="INCONCLUSIVE"?"warn":/^(NOTPROG-[A-Z]+|ECHO-\d+)$/.test(v)||v==="AMBIENT-DECLARED"||v==="EYES"?"bad":"unk";}
+function facRow(k,sh,showTop){
+  var f=D.factors[String(k)]||{},hm=f.home,t=hm?Object.keys(hm).filter(function(x){return hm[x].kept;}).join(", "):"";
+  var vs=hm&&Object.keys(hm).length?Object.keys(hm).map(function(x){var w=hm[x].presence||hm[x].verdict,c=lamp(w);
+      return '<span class="ldot '+c+'" title="home check, '+esc(x)+' tier: '+esc(w)+(hm[x].presence?" (record code "+esc(hm[x].verdict)+")":" (pre-v1 code)")+(c==="unk"?" (unknown verdict: no traffic light)":"")+'"></span>'+esc(x)+' '+esc(w)+(c==="unk"?' <span class="warn">unknown verdict</span>':"");}).join(" · ")
+      +(hm[Object.keys(hm)[0]].kept!=null?' · '+(t?"kept: "+esc(t):"not kept"):""):'<span class="ldot" title="no home verdict"></span>not measured';
+  return '<tr><td><span class="sw" style="background:'+hue2(k)+'"></span>K'+esc(k)+'</td><td class="num">'+(sh!=null?(100*sh).toFixed(0)+"%":"")+'</td><td>'
+    +(showTop?'<div class="muted">top</div>'+chips(f.top,6)+'<div class="muted">specific</div>':'')+chips(f.specific,6)+hits(f.hits)+'<div class="muted">'+vs+'</div><div>'+curLab("factor",k)+'</div></td></tr>';}
+function hoCell(layer,r){
+  var e=HO&&HO.queue[layer+"."+rid(layer,r)];
+  if(e&&e.bookmark)return '<a href="'+esc(e.bookmark)+'" target="_blank" rel="noopener">CartoScope Bookmark</a>';
+  if(e)return '<span class="muted">'+esc(e.status==="too_big"?"too big for one Bookmark item":"queued for cartoscope stage")+'</span>';
+  return '<button class="rlink" type="button" id="rhsend" title="writes a local GeoJSON and a queue entry; nothing is uploaded">queue for CartoScope</button>';}
+function hoSend(layer,r){
+  if(location.protocol==="file:"){$("rstatus").innerHTML='<span class="warn">queueing needs <code>cartoagent annotate view serve</code> (or run <code>cartoagent annotate view handoff VIEW_DIR --layer '+esc(layer)+' --region '+esc(rid(layer,r))+'</code>)</span>';return;}
+  fetch("handoff.json",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({layer:layer,region:rid(layer,r)})})
+    .then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||"HTTP "+x.status);return j;});})
+    .then(function(e){HO=HO||{queue:{}};HO.queue[e.id]=e;show();})
+    .catch(function(e){$("rstatus").innerHTML='<span class="warn">not queued: '+esc(e.message)+'</span>';});}
+function scLink(k,r,txt){return '<button type="button" class="rlink" data-sc="'+esc(k)+"|"+r+'">'+(txt==null?esc(rid(k,r)):txt)+'</button>';}
+function show(){
+  var j=st.pick,PLy=st.pl||st.layer,f=D.F[j],r=D.L[PLy][j],R=r>=0?(D.regions[PLy]||{})[r]:null,sk=st.sel&&st.sel.kind,h='<div class="muted">hexagon '+j+' · section '+esc(secName(D.S[j]))+'</div>';
+  if(f>=0){var d=D.fine_domains[f],dr=d.region[st.layer];
+    h+='<h3>Fine domain '+esc(d.unit)+' · '+esc(d.kind)+' '+(sk==="fd"?'<span class="ok">● highlighted</span>':'<button class="rlink" type="button" id="rhfd">highlight this fine domain</button>')+'</h3><div class="muted">top factor K'+esc(d.program)+' · '+d.hex.toLocaleString()+' hexagons'+(d.shape?" · shape "+esc(d.shape):"")+(d.width!=null?" · width "+Number(d.width).toFixed(1)+" hex":"")+(d.extent_um!=null?" · extent "+Number(d.extent_um).toFixed(0)+" µm":"")+' · sections '+d.sections.map(secName).map(esc).join(", ")+' · in region '+(dr>=0?scLink(st.layer,dr):"none")+' ('+esc(st.layer)+')</div>'
+      +'<div>'+curLab("domain",f)+'</div><table>'+(d.program!=null?facRow(d.program,null,false):"")+'</table>';}
+  if(R){h+='<h3 style="margin-top:10px">Region '+esc(rid(PLy,r))+(R.name?' <span class="muted">'+esc(R.name)+'</span>':'')+' ('+esc(PLy)+') '+(sk==="region"||sk==="lay"?'<span class="ok">● highlighted</span>':'<button class="rlink" type="button" id="rhreg">highlight this region</button>')+' '+hoCell(PLy,r)+'</h3><div class="muted">'+R.hex.toLocaleString()+' hexagons · '+R.sections.length+' section(s) · '+R.fine_domains.length+' fine domains inside</div><div>'+curLab("region_"+PLy,r)+'</div>'
+    +(R.rejected&&R.rejected.length?'<div class="warn">The anatomy gate contradicted: '+R.rejected.map(function(x){return esc(x.term)+" (pass "+esc(x.pass)+")";}).join(", ")+'</div>':"")
+    +(R.fine_domains.length?'<div style="margin-top:4px" class="muted">Fine domains inside (click to select): '+R.fine_domains.slice(0,40).map(function(x){var d=D.fine_domains[x];
+      return '<button type="button" class="rlink" data-sf="'+x+'"><span class="sw" style="background:'+hue2(progOf(x))+'"></span>'+esc(d.unit)+'</button>';}).join(" ")+(R.fine_domains.length>40?" …":"")+'</div>':"")
+    +'<div style="margin-top:6px" class="muted">Region-specific genes ('+esc((D.region_genes_source||{})[PLy]||"")+')</div><div>'+chips(R.genes,16)+'</div>'+hits(R.hits)
+    +'<div style="margin-top:6px" class="muted">Factor mix (mean posterior over its hexagons, K = '+esc(D.k)+')</div><table>'+R.comp.map(function(c){return facRow(c[0],c[1],false);}).join("")+'</table>'
+    +'<div style="margin-top:6px" class="muted">Program mix (share of its hexagons whose top factor it is)</div><table>'+R.programs.map(function(c){return facRow(c[0],c[1],false);}).join("")+'</table>';}
+  else h+='<h3 style="margin-top:10px">No region here</h3><div class="muted">This hexagon has no region in the '+esc(PLy)+' layer (a partition: under the size floor; a tissue run: residue or an unstable bed).</div>';
+  if(CM)h=(R&&PLy===st.layer?cmpPick(r):"")+'<div class="muted" style="margin-top:6px">B ('+esc(st.cmp)+') region at this hexagon: '+(CM.B[j]>=0?scLink(st.cmp,CM.B[j]):"none")+'</div>'+h;
+  $("rpick").innerHTML=h;
+  if($("rhfd"))$("rhfd").onclick=function(){st.sel={kind:"fd",id:f};st.tgt={kind:"domain",id:f};show();req();alluRender();if(CM)peelRounds();};
+  if($("rhsend"))$("rhsend").onclick=function(){hoSend(PLy,r);};
+  if($("rhreg"))$("rhreg").onclick=function(){st.sel=PLy===st.layer?{kind:"region",id:r}:{kind:"lay",k:PLy,id:r};st.tgt={kind:"region_"+PLy,id:r};show();req();alluRender();if(CM)peelRounds();};
+  $("rpick").querySelectorAll("[data-ak]").forEach(function(b){b.onclick=function(){st.tgt={kind:b.getAttribute("data-ak"),id:+b.getAttribute("data-ai")};annot();$("rannot").open=true;$("rannot").scrollIntoView({block:"nearest"});};});
+  annot();}
+
+/* ---- annotation: history, reasoning, your notes */
+function kname(k){return k.indexOf("region_")===0?"region ("+k.slice(7)+") ":{factor:"factor K",domain:"fine domain "}[k]||k;}
+function idName(k,i){return k==="domain"&&D.fine_domains[i]?D.fine_domains[i].unit:sid(k,i);}
+function annot(){
+  flush("redit");                              /* the form about to be replaced may hold an unsaved edit */
+  var t=st.tgt;if(!t){$("rannbody").className="muted";$("rannbody").textContent="Select something on the map.";return;}
+  var PLy=st.pl||st.layer,j=st.pick,tabs=[],f=j!=null?D.F[j]:-1,r=j!=null?D.L[PLy][j]:-1;
+  if(r>=0)tabs.push(["region_"+PLy,r]);if(f>=0){tabs.push(["domain",f]);if(D.fine_domains[f].program!=null)tabs.push(["factor",D.fine_domains[f].program]);}
+  if(!tabs.some(function(x){return x[0]===t.kind&&x[1]===t.id;}))tabs.push([t.kind,t.id]);
+  var lb=rstore(t.kind,t.id),m=rnote(t.kind,t.id),hist=lb&&lb.history&&lb.history.length?lb.history:lb&&lb.label?[{pass:lb.pass,label:lb.label,confidence:lb.confidence,evidence:lb.evidence}]:[];
+  function row(n,v,cls){return '<tr'+(cls||"")+'><td>'+n+'</td><td><span class="lab">'+esc(v.label||"—")+'</span>'+(v.confidence?'<div class="muted">'+esc(v.confidence)+'</div>':"")+'</td><td class="muted">'+esc(v.evidence||"")+'</td></tr>';}
+  var h='<div class="tabs">'+tabs.map(function(x){return '<button type="button" data-tk="'+esc(x[0])+'" data-ti="'+x[1]+'"'+(x[0]===t.kind&&x[1]===t.id?' class="on"':"")+'>'+esc(kname(x[0])+idName(x[0],x[1]))+'</button>';}).join("")+'</div>';
+  h+='<div class="muted" style="margin-bottom:4px">Label history of <b>'+esc(kname(t.kind)+idName(t.kind,t.id))+'</b> in the Labels store, oldest first; the reasoning column is the evidence each pass gave.</div>';
+  h+=hist.length?'<table><tr><th>step</th><th>label</th><th>reasoning</th></tr>'+hist.map(function(v,i){return row("pass "+esc(v.pass)+(v.by?" · "+esc(v.by):"")+(i===hist.length-1?" (current)":""),v,i===hist.length-1?' class="cur"':"");}).join("")+'</table>':'<div class="muted">No draft label for this item.</div>';
+  if(lb&&lb.stale)h+='<div class="warn">stale'+(lb.stale_reason?": "+esc(lb.stale_reason):"")+'</div>';
+  if(lb&&lb.checks&&lb.checks.length)h+='<div class="muted" style="margin-top:8px">Independent checks (annotators that saw none of the passes, and the anatomy gate; they never change the label)</div><table>'+lb.checks.map(function(v){return row("check "+esc(v.pass),v);}).join("")+'</table>';
+  h+='<h3 style="margin-top:10px">Your notes</h3><label>Your label<input class="ed" id="rmyl" placeholder="leave empty to keep the draft label" value="'+esc(m.label)+'"></label>'
+    +'<label>Comment<textarea id="rmyc" placeholder="why, doubts, what to check">'+esc(m.comment)+'</textarea></label>'
+    +'<div id="rsaved" class="muted">'+(m.t?"last saved "+esc(new Date(m.t).toLocaleString()):"not edited yet")+' · saves as you type; <code>names merge</code> turns the labels into a pass</div>';
+  $("rannbody").className="";$("rannbody").innerHTML=h;
+  $("rannbody").querySelectorAll("[data-tk]").forEach(function(b){b.onclick=function(){st.tgt={kind:b.getAttribute("data-tk"),id:+b.getAttribute("data-ti")};annot();};});
+  function edit(){var lab=$("rmyl").value.trim(),com=$("rmyc").value,kind=t.kind,id=sid(t.kind,t.id);   /* this item's values, read now */
+    later("redit",300,function(){
+      saveKind(kind,id,lab,com,function(local){if($("rsaved")&&st.tgt&&st.tgt.kind===t.kind&&st.tgt.id===t.id)$("rsaved").innerHTML=savedLine(local);});
+      if(kind.indexOf("region_")===0){legendPanel();if(st.view==="label")req();}});}
+  $("rmyl").addEventListener("input",edit);$("rmyc").addEventListener("input",edit);}
+
+/* ---- links: select a region of any layer, a fine domain or the overlap of two regions, as a map click would */
+function repHex(test){   /* the member nearest the selection's centroid, in the current section when it has members there */
+  var cnt={},i,s=st.sec,n=0,mx=0,my=0,bi=-1,bd=Infinity;
+  for(i=0;i<D.n;i++)if(D.I[i]&&test(i))cnt[D.S[i]]=(cnt[D.S[i]]||0)+1;
+  var ks=Object.keys(cnt);if(!ks.length)return -1;
+  if(s>=0&&!cnt[s]){s=+ks.sort(function(a,b){return cnt[b]-cnt[a];})[0];st.sec=s;$("rsec").value=String(s);fit();}
+  for(i=0;i<D.n;i++)if(D.I[i]&&test(i)&&(s<0||D.S[i]===s)){mx+=D.X[i];my+=D.Y[i];n++;}
+  mx/=n;my/=n;
+  for(i=0;i<D.n;i++)if(D.I[i]&&test(i)&&(s<0||D.S[i]===s)){var d=(D.X[i]-mx)*(D.X[i]-mx)+(D.Y[i]-my)*(D.Y[i]-my);if(d<bd){bd=d;bi=i;}}
+  return bi;}
+function afterLink(i){
+  var x=sx(i),y=sy(i),H=$("rcv").height;if(x<0||x>W||y<0||y>H){V.PX+=W/2-x;V.PY+=H/2-y;}
+  show();legendPanel();req();alluRender();if(CM)peelRounds();}
+function selectClass(k,r){
+  if(!D.L[k])return;var L=D.L[k],i=repHex(function(j){return L[j]===r;});if(i<0)return;
+  st.pl=k===st.layer?null:k;st.pick=i;st.sel=k===st.layer?{kind:"region",id:r}:{kind:"lay",k:k,id:r};st.tgt={kind:"region_"+k,id:r};afterLink(i);}
+function selectFd(f){
+  var i=repHex(function(j){return D.F[j]===f;});if(i<0)return;
+  st.pl=null;st.pick=i;st.sel={kind:"fd",id:f};st.tgt={kind:"domain",id:f};afterLink(i);}
+function selectPair(k1,a,k2,b){
+  if(!D.L[k1]||!D.L[k2])return;var A=D.L[k1],B=D.L[k2],i=repHex(function(j){return A[j]===a&&B[j]===b;});if(i<0)return;
+  st.pl=k1===st.layer?null:k1;st.pick=i;st.sel={kind:"pair",k1:k1,a:a,k2:k2,b:b};st.tgt={kind:"region_"+k1,id:a};afterLink(i);}
+function selOn(k,r){var s=st.sel;if(!s)return false;
+  return (s.kind==="lay"&&s.k===k&&s.id===r)||(s.kind==="region"&&k===st.layer&&s.id===r)||(s.kind==="pair"&&((s.k1===k&&s.a===r)||(s.k2===k&&s.b===r)));}
+function selAny(){return !!st.sel&&["lay","region","pair"].indexOf(st.sel.kind)>=0;}
+$("rpanel").addEventListener("click",function(e){
+  var t=e.target&&e.target.closest?e.target.closest("[data-sc],[data-sf],[data-sp]"):null;if(!t)return;e.preventDefault();
+  var sc=t.getAttribute("data-sc"),sf=t.getAttribute("data-sf"),sp=t.getAttribute("data-sp"),p;
+  if(sc){p=sc.split("|");selectClass(p[0],+p[1]);}else if(sf!=null)selectFd(+sf);
+  else if(sp){p=sp.split("|");selectPair(p[0],+p[1],p[2],+p[3]);}});
+
+/* ---- compare mode: A = the "Regions" layer, B = the "Compare with" layer */
+function cmpOptions(){
+  var o=LAYERS.filter(function(k){return k!==st.layer;});$("rcmpw").hidden=!o.length;if(o.indexOf(st.cmp)<0)st.cmp="";
+  $("rcmp").innerHTML='<option value="">off</option>'+o.map(function(k){return '<option value="'+esc(k)+'"'+(k===st.cmp?" selected":"")+'>'+esc(k)+'</option>';}).join("");}
+function neighbours(){   /* six lattice neighbours per hexagon (-1 none): columns pitch / 2, rows pitch x sqrt(3) / 2, lattice offset per section */
+  if(D.NB)return D.NB;
+  var ux=D.pitch/2,uy=D.pitch*Math.sqrt(3)/2,C=new Int32Array(D.n),R=new Int32Array(D.n),M=new Map(),off0={},i,k;
+  for(i=0;i<D.n;i++){var o=off0[D.S[i]]||(off0[D.S[i]]=[0,0,0,0]),tx=2*Math.PI*D.X[i]/ux,ty=2*Math.PI*D.Y[i]/uy;   /* circular means: no wrap-around at half a step */
+    o[0]+=Math.cos(tx);o[1]+=Math.sin(tx);o[2]+=Math.cos(ty);o[3]+=Math.sin(ty);}
+  Object.keys(off0).forEach(function(s){var o=off0[s];off0[s]=[Math.atan2(o[1],o[0])*ux/(2*Math.PI),Math.atan2(o[3],o[2])*uy/(2*Math.PI)];});
+  for(i=0;i<D.n;i++){var q=off0[D.S[i]];C[i]=Math.round((D.X[i]-q[0])/ux);R[i]=Math.round((D.Y[i]-q[1])/uy);M.set(D.S[i]+":"+C[i]+","+R[i],i);}
+  var NB=new Int32Array(D.n*6).fill(-1),off=[[2,0],[-2,0],[1,1],[-1,1],[1,-1],[-1,-1]],any=0,nin=0;
+  for(i=0;i<D.n;i++){var got=false;for(k=0;k<6;k++){var j=M.get(D.S[i]+":"+(C[i]+off[k][0])+","+(R[i]+off[k][1]));if(j!=null){NB[i*6+k]=j;got=true;}}
+    if(D.I[i]){nin++;if(got)any++;}}
+  D.NBshare=nin?any/nin:0;return D.NB=NB;}
+function boundary(L){   /* a hexagon on a border between two regions; tissue edges and region-less hexagons are not borders */
+  var NB=neighbours(),b=new Uint8Array(D.n);
+  for(var i=0;i<D.n;i++){if(!D.I[i]||L[i]<0)continue;
+    for(var k=0;k<6;k++){var j=NB[i*6+k];if(j>=0&&D.I[j]&&L[j]>=0&&L[j]!==L[i]){b[i]=1;break;}}}
+  return b;}
+function ari(A,B,ok){   /* adjusted Rand index over the hexagons ok(i) */
+  var n=0,ab=new Map(),na=new Map(),nb=new Map();
+  for(var i=0;i<D.n;i++){if(!ok(i))continue;n++;var a=A[i],b=B[i],k=a+","+b;ab.set(k,(ab.get(k)||0)+1);na.set(a,(na.get(a)||0)+1);nb.set(b,(nb.get(b)||0)+1);}
+  function c2(m){var s=0;m.forEach(function(v){s+=v*(v-1)/2;});return s;}
+  var s=c2(ab),sa=c2(na),sb=c2(nb),e=n>1?sa*sb/(n*(n-1)/2):0,mx=(sa+sb)/2;
+  return {ari:mx-e?(s-e)/(mx-e):1,n:n};}
+function cmpUpdate(){
+  $("rcmpcard").hidden=!st.cmp;if(!st.cmp){CM=null;return;}
+  var A=D.L[st.layer],B=D.L[st.cmp],X=new Map(),na=new Map(),nb=new Map(),nin=0,onlyA=0,onlyB=0,i;
+  for(i=0;i<D.n;i++){if(!D.I[i])continue;nin++;var a=A[i],b=B[i];if(a<0&&b<0)continue;if(b<0){onlyA++;continue;}if(a<0){onlyB++;continue;}
+    var k=a+","+b;X.set(k,(X.get(k)||0)+1);na.set(a,(na.get(a)||0)+1);nb.set(b,(nb.get(b)||0)+1);}
+  var bestB=new Map(),bestA=new Map();
+  X.forEach(function(v,k){var p=k.split(","),a=+p[0],b=+p[1];if(v>(bestB.get(a)||[0,0])[1])bestB.set(a,[b,v]);if(v>(bestA.get(b)||[0,0])[1])bestA.set(b,[a,v]);});
+  function nest(best,n){var c=0;best.forEach(function(o,k){if(o[1]/n.get(k)>=0.95)c++;});return c;}   /* >= 95 % of its shared hexagons in one region */
+  var r=ari(A,B,function(i){return D.I[i]&&A[i]>=0&&B[i]>=0;});
+  CM={A:A,B:B,X:X,na:na,nb:nb,bestB:bestB,bestA:bestA,BA:boundary(A),BB:boundary(B),ari:r.ari,n:r.n,nin:nin,onlyA:onlyA,onlyB:onlyB,
+      nestA:nest(bestB,na),nestB:nest(bestA,nb)};
+  cmpPanel();}
+function cmpPanel(){
+  var c=CM,mutual=0;c.bestB.forEach(function(o,a){if((c.bestA.get(o[0])||[])[0]===a)mutual++;});
+  var h='<div class="muted">A = <b>'+esc(st.layer)+'</b> ('+c.na.size+' regions) · B = <b>'+esc(st.cmp)+'</b> ('+c.nb.size+' regions)<br>'
+    +'ARI '+c.ari.toFixed(3)+' on '+c.n.toLocaleString()+' hexagons in a region in both · '+(100*c.onlyA/Math.max(c.nin,1)).toFixed(1)+'% only in A, '
+    +(100*c.onlyB/Math.max(c.nin,1)).toFixed(1)+'% only in B (the other has no region there) · '+mutual+' region pairs are each other\'s best match.<br>'
+    +'Nesting: '+c.nestA+' of '+c.na.size+' A regions lie ≥95% inside one B region; '+c.nestB+' of '+c.nb.size+' B regions lie ≥95% inside one A region (a finer cut nested in a coarser one scores high on its side).</div>'
+    +(D.NBshare<0.5?'<div class="warn">Only '+(100*D.NBshare).toFixed(0)+'% of the in-tissue hexagons found a lattice neighbour: the borders on the map are incomplete (coordinates off one hexagon lattice at pitch '+esc(D.pitch)+').</div>':"")
+    +'<div class="row"><span><span class="sw" style="background:var(--cA)"></span>A border only</span><span><span class="sw" style="background:var(--cB)"></span>B border only</span><span><span class="sw" style="background:var(--ink)"></span>both</span></div>'
+    +'<div class="muted">The map shows region borders only. Click a region to colour its footprint by B\'s regions. Overlap is not correctness: a clean split of one A region into two B regions shows as two partners, not as an error.</div>'
+    +'<h3 style="margin-top:8px">Contingency (rows A, columns B; shade = share of the A row)</h3><canvas id="rctab" width="300" height="300" style="width:100%;max-width:300px;cursor:pointer"></canvas>'
+    +'<div id="rctip" class="muted">Hover a cell; click it to select A∩B (as a map click).</div><div id="rprounds"></div>';
+  $("rcmpbody").innerHTML=h;ctab();peelRounds();}
+function ctab(){
+  var c=CM,cv=$("rctab"),g=cv.getContext("2d"),ink=css("--ink"),RA=[],RB=[],cap=150;
+  c.na.forEach(function(v,a){RA.push(a);});RA.sort(function(x,y){return c.na.get(y)-c.na.get(x);});RA=RA.slice(0,cap);
+  var pos=new Map();RA.forEach(function(a,i){pos.set(a,i);});
+  function at0(b){var p=pos.get((c.bestA.get(b)||[])[0]);return p==null?1e9:p;}
+  c.nb.forEach(function(v,b){RB.push(b);});RB.sort(function(x,y){return at0(x)-at0(y)||c.nb.get(y)-c.nb.get(x);});RB=RB.slice(0,cap);
+  var s=300/Math.max(RA.length,RB.length,1);g.clearRect(0,0,300,300);
+  RA.forEach(function(a,i){RB.forEach(function(b,j){var v=c.X.get(a+","+b);if(!v)return;g.globalAlpha=Math.min(1,0.08+v/c.na.get(a));g.fillStyle=ink;g.fillRect(j*s,i*s,Math.max(s,1),Math.max(s,1));});});
+  g.globalAlpha=1;
+  if(c.na.size>cap||c.nb.size>cap)$("rctip").textContent="The "+cap+" largest regions per side are drawn. "+$("rctip").textContent;
+  function at(ev){var b=cv.getBoundingClientRect(),i=Math.floor((ev.clientY-b.top)*300/b.height/s),j=Math.floor((ev.clientX-b.left)*300/b.width/s);return [RA[i],RB[j]];}
+  cv.onmousemove=function(ev){var p=at(ev),a=p[0],b=p[1];if(a==null||b==null)return;var v=c.X.get(a+","+b)||0;
+    $("rctip").textContent="A "+rid(st.layer,a)+" × B "+rid(st.cmp,b)+": "+v.toLocaleString()+" hexagons = "+(100*v/c.na.get(a)).toFixed(0)+"% of A "+rid(st.layer,a)+", "+(100*v/c.nb.get(b)).toFixed(0)+"% of B "+rid(st.cmp,b);};
+  cv.onclick=function(ev){var p=at(ev);if(p[0]==null||p[1]==null||!c.X.get(p[0]+","+p[1]))return;selectPair(st.layer,p[0],st.cmp,p[1]);};}
+function cmpPick(r){   /* the selected A region against B: partners, a per-region alluvial, top-factor composition */
+  var c=CM;if(!c||r<0)return "";
+  var rows=[];c.X.forEach(function(v,k){var p=k.split(",");if(+p[0]===r)rows.push([+p[1],v]);});rows.sort(function(x,y){return y[1]-x[1];});
+  var tot=c.na.get(r)||1,best=(c.bestB.get(r)||[])[0],top=rows.slice(0,6),rest=rows.slice(6).reduce(function(s,x){return s+x[1];},0),ra=rid(st.layer,r);
+  var h='<h3 style="margin-top:10px">Compared with '+esc(st.cmp)+'</h3><div class="muted">Region A '+esc(ra)+'\'s footprint is coloured by the B region each hexagon falls in. "of B" = share of that B region supplied by A '+esc(ra)+'.</div>'
+    +'<table><tr><th>B region</th><th class="num">hexagons</th><th class="num">of A '+esc(ra)+'</th><th class="num">of B</th><th></th></tr>'
+    +top.map(function(x){var b=x[0],v=x[1];
+      return '<tr><td>'+scLink(st.cmp,b,'<span class="sw" style="background:'+hue(b)+'"></span>B '+esc(rid(st.cmp,b)))+' <button type="button" class="rlink" data-sp="'+esc(st.layer)+"|"+r+"|"+esc(st.cmp)+"|"+b+'" title="select the overlap">∩</button></td>'
+        +'<td class="num">'+v.toLocaleString()+'</td><td class="num">'+(100*v/tot).toFixed(0)+'%</td><td class="num">'+(100*v/c.nb.get(b)).toFixed(0)+'%</td>'
+        +'<td class="muted">'+(b===best?((c.bestA.get(b)||[])[0]===r?"mutual best":"best for A"):"")+'</td></tr>';}).join("")
+    +(rows.length>6?'<tr><td class="muted" colspan="5">+ '+(rows.length-6)+' more B regions, '+(100*rest/tot).toFixed(0)+'% of A '+esc(ra)+'</td></tr>':"")+'</table>';
+  h+=alluvial(r,top.slice(0,4).map(function(x){return x[0];}));
+  var P=top.slice(0,3).map(function(x){return x[0];});
+  function occ(L,id){var m=new Map(),n=0;for(var i=0;i<D.n;i++)if(D.I[i]&&L[i]===id&&D.T[i]>=0){m.set(D.T[i],(m.get(D.T[i])||0)+1);n++;}return [m,n];}
+  function sh(o,p){return (o[0].get(p)||0)/Math.max(o[1],1);}
+  var oa=occ(c.A,r),ob=P.map(function(b){return occ(c.B,b);}),progs=new Set();
+  oa[0].forEach(function(v,p){progs.add(p);});ob.forEach(function(o){o[0].forEach(function(v,p){progs.add(p);});});
+  function gap(x){return Math.max.apply(null,x[2].map(function(v){return Math.abs(v-x[1]);}).concat([0]));}
+  var pr=Array.from(progs).map(function(p){return [p,sh(oa,p),ob.map(function(o){return sh(o,p);})];})
+    .filter(function(x){return Math.max.apply(null,[x[1]].concat(x[2]))>=0.03;}).sort(function(x,y){return gap(y)-gap(x);}).slice(0,12);
+  h+='<h3 style="margin-top:10px">Top factors (share of hexagons whose top factor it is)</h3><div class="muted">Each column on its own footprint, so a difference mixes factor content with moved borders. Sorted by the largest A–B difference; factors under 3% everywhere hidden; ≥10 points apart in the warning colour.</div>'
+    +'<table><tr><th>factor</th><th class="num">A '+esc(ra)+'</th>'+P.map(function(b){return '<th class="num">'+scLink(st.cmp,b,"B "+esc(rid(st.cmp,b)))+'</th>';}).join("")+'</tr>'
+    +pr.map(function(x){return '<tr><td><span class="sw" style="background:'+hue2(x[0])+'"></span>K'+x[0]+' '+chips((D.factors[String(x[0])]||{}).specific,3)+'</td><td class="num">'+(100*x[1]).toFixed(0)+'%</td>'
+      +x[2].map(function(v){return '<td class="num'+(Math.abs(v-x[1])>=0.1?" warn":"")+'">'+(100*v).toFixed(0)+'%</td>';}).join("")+'</tr>';}).join("")+'</table>';
+  return h;}
+function alluvial(r,Bs){   /* one A region: left = the A regions feeding its top B partners, right = those B regions; ribbon = shared hexagons */
+  var c=CM;if(!Bs.length)return "";
+  var src=[];c.X.forEach(function(v,k){var p=k.split(",");if(Bs.indexOf(+p[1])>=0)src.push([+p[0],v]);});src.sort(function(x,y){return y[1]-x[1];});
+  var As=[r];src.forEach(function(x){if(As.indexOf(x[0])<0)As.push(x[0]);});As=As.slice(0,6);
+  var fl=[];As.forEach(function(a){Bs.forEach(function(b){var v=c.X.get(a+","+b);if(v)fl.push([a,b,v]);});});
+  var tot=fl.reduce(function(s,f){return s+f[2];},0),Hh=220,W2=400,gap=6;
+  var k=Math.min((Hh-gap*(As.length-1))/tot,(Hh-gap*(Bs.length-1))/tot),ya=new Map(),yb=new Map(),y=0;
+  As.forEach(function(a){ya.set(a,y);y+=fl.filter(function(f){return f[0]===a;}).reduce(function(s,f){return s+f[2];},0)*k+gap;});y=0;
+  Bs.forEach(function(b){yb.set(b,y);y+=fl.filter(function(f){return f[1]===b;}).reduce(function(s,f){return s+f[2];},0)*k+gap;});
+  var oa=new Map(ya),ob=new Map(yb),s="";
+  fl.sort(function(x,z){return As.indexOf(x[0])-As.indexOf(z[0])||Bs.indexOf(x[1])-Bs.indexOf(z[1]);}).forEach(function(f){
+    var a=f[0],b=f[1],v=f[2],h=v*k,y0=oa.get(a),y1=ob.get(b);oa.set(a,y0+h);ob.set(b,y1+h);
+    s+='<path d="M90,'+y0+'C200,'+y0+' 200,'+y1+' 310,'+y1+'L310,'+(y1+h)+'C200,'+(y1+h)+' 200,'+(y0+h)+' 90,'+(y0+h)+'Z" fill="'+hue(b)+'" opacity="'+(a===r?0.85:0.35)+'" data-sp="'+esc(st.layer)+"|"+a+"|"+esc(st.cmp)+"|"+b+'"><title>A '+esc(rid(st.layer,a))+' → B '+esc(rid(st.cmp,b))+': '+v.toLocaleString()+' hexagons</title></path>';});
+  As.forEach(function(a){var h=oa.get(a)-ya.get(a);s+='<g data-sc="'+esc(st.layer)+"|"+a+'"><rect x="80" y="'+ya.get(a)+'" width="10" height="'+h+'" fill="'+(a===r?"var(--ink)":"var(--muted)")+'"/><text x="74" y="'+(ya.get(a)+h/2+4)+'" text-anchor="end" font-size="11" fill="var(--accent)" text-decoration="underline">A '+esc(rid(st.layer,a))+'</text></g>';});
+  Bs.forEach(function(b){var h=ob.get(b)-yb.get(b);s+='<g data-sc="'+esc(st.cmp)+"|"+b+'"><rect x="310" y="'+yb.get(b)+'" width="10" height="'+h+'" fill="'+hue(b)+'"/><text x="326" y="'+(yb.get(b)+h/2+4)+'" font-size="11" fill="var(--accent)" text-decoration="underline">B '+esc(rid(st.cmp,b))+'</text></g>';});
+  return '<h3 style="margin-top:10px">Alluvial: where A '+esc(rid(st.layer,r))+' goes, and what else feeds those B regions</h3><div class="muted">Ribbons are shared hexagons (overlap, not ancestry). Only the top B partners and their largest A sources are drawn. Click a region or a ribbon to select it.</div><svg viewBox="0 0 '+W2+' '+Hh+'" style="width:100%;max-width:400px">'+s+'</svg>';}
+function peelRounds(){   /* a layer with bed rounds (D.rounds[layer]): one bar per round, one segment per kept bed */
+  var el=$("rprounds");if(!el||!CM)return;var R=D.rounds||{},sides=[["A",st.layer],["B",st.cmp]].filter(function(x){return R[x[1]];}),h="";
+  sides.forEach(function(sd){
+    /* kept: the stable beds; one with no hexagon (the peel merged it into another bed and moved its rows there) is a thin sliver */
+    var lay=sd[1],pb=R[lay],rounds=pb.rounds,kept=pb.beds.filter(function(b){return b.stable&&!b.residue&&b.bed>=0;}),dx=24,W2=36+dx*rounds.length,H2=216,s="";
+    function uns(r){return pb.beds.filter(function(b){return b.round===r&&!b.stable&&!b.residue;}).length;}
+    function tot(r){return kept.filter(function(b){return b.round===r;}).reduce(function(t,b){return t+b.hex;},0);}
+    var Tm=Math.max.apply(null,rounds.map(tot).concat([1]));
+    rounds.forEach(function(r,j){
+      var x=24+j*dx,bs=kept.filter(function(b){return b.round===r;}).sort(function(p,q){return q.hex-p.hex;}),T=tot(r),Hr=T?12+140*Math.sqrt(T/Tm):0,y=48;
+      s+='<text x="'+x+'" y="12" font-size="9" text-anchor="middle" fill="currentColor">r'+r+'</text><text x="'+x+'" y="40" font-size="8" text-anchor="middle" fill="var(--muted)">'+(uns(r)?"×"+uns(r):"")+'</text>';
+      if(bs.length)s+='<path d="M'+x+',22 V'+y+'" stroke="currentColor" fill="none"/>';
+      bs.forEach(function(b){var hh=Math.max(1.5,T?Hr*b.hex/T:0),to=b.r>=0?b.r:b.merged_r,on=to>=0&&selOn(lay,to);
+        s+='<rect'+(to>=0?' data-sc="'+esc(lay)+"|"+to+'"':'')+(b.hex>0?"":' fill-opacity="0.5"')+' x="'+(x-8)+'" y="'+y+'" width="16" height="'+hh+'" fill="'+hue(to>=0?to:0)+'" stroke="'+(on?"var(--warn)":"var(--panel)")+'" stroke-width="'+(on?2:0.5)+'"><title>bed '+b.bed+' · round '+r+' · '+b.hex.toLocaleString()+' hexagons'+(b.genes&&b.genes.length?" · "+esc(b.genes.join(", ")):"")
+          +(b.merged_into!=null?" · merged into bed "+esc(b.merged_into)+(b.hex>0?"":" (its hexagons are there; click selects it)"):b.hex>0?"":" · not on this map")+'</title></rect>';y+=hh;});
+      var nm=bs.filter(function(b){return b.hex>0;}).length;
+      if(bs.length)s+='<text x="'+x+'" y="'+(y+10)+'" font-size="8" text-anchor="middle" fill="var(--muted)">'+nm+(bs.length>nm?"+"+(bs.length-nm):"")+'</text>';});
+    s='<path d="M24,22 H'+(24+dx*Math.max(rounds.length-1,0))+'" stroke="currentColor" stroke-width="2" fill="none"/>'+s;
+    h+='<h3 style="margin-top:8px">Rounds of '+esc(lay)+' ('+sd[0]+')</h3><div class="muted">Each round refits on what earlier rounds left. A round\'s bar = the stable beds it kept, one segment per bed; bar height ~ √(hexagons kept that round), the count of beds below; ×n = unstable attempts dropped; a pale sliver (and +n in the count) = a bed merged into another bed, whose hexagons it now holds. Hover or click a segment. Rounds are a sequence, not a tree.</div>'
+      +'<svg viewBox="0 0 '+W2+' '+H2+'" style="width:100%;max-width:'+W2+'px">'+s+'</svg>';});
+  el.innerHTML=h;}
+
+/* ---- ROI overlay: GeoJSON (Multi)Polygons in the map's frame. ROI.hit[i] = the ROI holding hexagon i's centre (-1 none) */
+function roiRings(g){var P=g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[],out=[];
+  P.forEach(function(poly){(poly||[]).forEach(function(r){var a=new Float64Array(r.length*2);r.forEach(function(v,k){a[2*k]=+v[0];a[2*k+1]=+v[1];});out.push(a);});});return out;}
+function inRings(x,y,R){var c=false;   /* even-odd over all rings: holes and pieces alike */
+  for(var q=0;q<R.length;q++){var a=R[q],n=a.length/2;for(var k=0,j=n-1;k<n;j=k++){var xi=a[2*k],yi=a[2*k+1],xj=a[2*j],yj=a[2*j+1];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}}return c;}
+function roiFeatures(doc){   /* a FeatureCollection, a Feature, or CartoScope's single-ROI wrapper {title, geometry: Feature} */
+  if(doc&&doc.type==="FeatureCollection")return (doc.features||[]);
+  if(doc&&doc.type==="Feature")return [doc];
+  if(doc&&doc.geometry&&doc.geometry.type==="Feature")return [{properties:Object.assign({title:doc.title},doc.geometry.properties||{}),geometry:doc.geometry.geometry}];
+  return [];}
+function roiLoad(fc,src){
+  var t0=performance.now(),F=roiFeatures(fc).filter(function(f){return f&&f.geometry;}).map(function(f,k){var R=roiRings(f.geometry),b=[Infinity,Infinity,-Infinity,-Infinity];
+    R.forEach(function(a){for(var q=0;q<a.length;q+=2){b[0]=Math.min(b[0],a[q]);b[1]=Math.min(b[1],a[q+1]);b[2]=Math.max(b[2],a[q]);b[3]=Math.max(b[3],a[q+1]);}});
+    var pr=f.properties||{};return {title:String(pr.title||pr.name||("ROI "+k)),R:R,b:b};}).filter(function(f){return f.R.length;});
+  if(!F.length){$("rroibody").innerHTML='<div class="warn">No polygons in '+esc(src)+'</div>';return;}
+  /* raster pass: one offscreen canvas at ~6 px per hexagon, each ROI filled in its own colour; a centre whose pixel and 4 neighbours
+     agree takes that ROI, the rest (edges, where antialiasing blends colours) get an exact even-odd test against the ROIs whose box holds them */
+  var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;F.forEach(function(f){x0=Math.min(x0,f.b[0]);y0=Math.min(y0,f.b[1]);x1=Math.max(x1,f.b[2]);y1=Math.max(y1,f.b[3]);});
+  var s=Math.min(6/D.pitch,12000/Math.max(x1-x0,1),12000/Math.max(y1-y0,1)),cw=Math.ceil((x1-x0)*s)+3,ch=Math.ceil((y1-y0)*s)+3,oc=document.createElement("canvas");oc.width=cw;oc.height=ch;
+  var g=oc.getContext("2d");
+  F.forEach(function(f,k){var v=k+1;g.fillStyle="rgb("+(v&255)+","+((v>>8)&255)+","+((v>>16)&255)+")";g.beginPath();
+    f.R.forEach(function(a){for(var q=0;q<a.length;q+=2){var X=(a[q]-x0)*s+1,Y=(a[q+1]-y0)*s+1;if(q)g.lineTo(X,Y);else g.moveTo(X,Y);}g.closePath();});g.fill("evenodd");});
+  var px=g.getImageData(0,0,cw,ch).data;
+  function at(X,Y){if(X<0||Y<0||X>=cw||Y>=ch)return 0;var o=4*(Y*cw+X);return px[o+3]===255?px[o]|(px[o+1]<<8)|(px[o+2]<<16):-1;}
+  var hit=new Int32Array(D.n).fill(-1),exact=0;
+  for(var i=0;i<D.n;i++){if(!D.I[i])continue;var x=D.X[i],y=D.Y[i];if(x<x0||y<y0||x>x1||y>y1)continue;
+    var X=Math.floor((x-x0)*s+1),Y=Math.floor((y-y0)*s+1),v=at(X,Y);
+    if(v>=0&&v===at(X+1,Y)&&v===at(X-1,Y)&&v===at(X,Y+1)&&v===at(X,Y-1)){hit[i]=v-1;continue;}
+    exact++;for(var k=0;k<F.length;k++){var b=F[k].b;if(x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]&&inRings(x,y,F[k].R)){hit[i]=k;break;}}}
+  ROI={F:F,hit:hit,src:src,ms:performance.now()-t0,exact:exact};if(st.sel&&st.sel.kind==="roi")st.sel=null;roiPanel();req();}
+function roiPanel(){
+  if(!ROI){$("rroibody").innerHTML="";return;}
+  var L=D.L[st.layer],rows=ROI.F.map(function(f,k){var m=new Map(),n=0;
+    for(var i=0;i<D.n;i++)if(ROI.hit[i]===k){n++;if(L[i]>=0)m.set(L[i],(m.get(L[i])||0)+1);}
+    var top=[-1,0];m.forEach(function(v,r){if(v>top[1])top=[r,v];});return [k,f.title,n,top[0],n?top[1]/n:0];});
+  var none=0;for(var i=0;i<D.n;i++)if(D.I[i]&&ROI.hit[i]<0)none++;
+  $("rroibody").innerHTML='<div class="muted">'+ROI.F.length+' ROIs from '+esc(ROI.src)+' · hexagon test '+ROI.ms.toFixed(0)+' ms ('+ROI.exact.toLocaleString()+' edge hexagons tested exactly) · '+none.toLocaleString()+' in-tissue hexagons in no ROI. Click a row to highlight the ROI.</div>'
+    +'<table><tr><th>ROI</th><th class="num">hexagons</th><th class="num">main '+esc(st.layer)+' region</th><th class="num">share</th></tr>'
+    +rows.map(function(x){return '<tr data-roi="'+x[0]+'" style="cursor:pointer"'+(st.sel&&st.sel.kind==="roi"&&st.sel.id===x[0]?' class="hi"':"")+'><td>'+esc(x[1])+'</td><td class="num">'+x[2].toLocaleString()+'</td><td class="num">'+(x[3]>=0?esc(rid(st.layer,x[3])):"—")+'</td><td class="num">'+(100*x[4]).toFixed(0)+'%</td></tr>';}).join("")+'</table>';
+  $("rroibody").querySelectorAll("tr[data-roi]").forEach(function(tr){tr.onclick=function(){var k=+tr.getAttribute("data-roi");
+    st.sel=st.sel&&st.sel.kind==="roi"&&st.sel.id===k?null:{kind:"roi",id:k};roiPanel();req();};});}
+function roiDraw(g){
+  if(!ROI)return;var warn=css("--warn"),ink=css("--ink");g.lineWidth=1.5;
+  function X(x){return (PAD+(x-V.x0)*V.s)*V.Z+V.PX;}function Y(y){return (PAD+(y-V.y0)*V.s)*V.Z+V.PY;}
+  ROI.F.forEach(function(f,k){g.strokeStyle=st.sel&&st.sel.kind==="roi"&&st.sel.id===k?warn:ink;g.globalAlpha=0.8;g.beginPath();
+    f.R.forEach(function(a){for(var q=0;q<a.length;q+=2){if(q)g.lineTo(X(a[q]),Y(a[q+1]));else g.moveTo(X(a[q]),Y(a[q+1]));}g.closePath();});g.stroke();});
+  g.globalAlpha=1;}
+$("rroifile").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{roiLoad(JSON.parse(String(rd.result)),f.name);}catch(err){$("rroibody").innerHTML='<div class="warn">Not GeoJSON: '+esc(err.message||err)+'</div>';}};
+  rd.readAsText(f);e.target.value="";});
+$("rroioff").addEventListener("click",function(){ROI=null;if(st.sel&&st.sel.kind==="roi")st.sel=null;roiPanel();req();});
+
+/* ---- whole-map alluvial over the ticked layers (ALU.on), columns in the build's layer order */
+function alluLayers(){
+  var ks=LAYERS.slice();ALU.n={};
+  ks.forEach(function(k){var s=new Set(),L=D.L[k];for(var i=0;i<D.n;i++)if(D.I[i]&&L[i]>=0)s.add(L[i]);ALU.n[k]=s.size;});
+  if(!ALU.on||ALU.on.some(function(k){return ks.indexOf(k)<0;}))ALU.on=ks.slice();
+  $("rallulayers").innerHTML=ks.map(function(k){return '<label><input type="checkbox" data-al="'+esc(k)+'"'+(ALU.on.indexOf(k)>=0?" checked":"")+'> '+esc(k)+' ('+ALU.n[k]+')</label>';}).join("");
+  $("rallulayers").querySelectorAll("[data-al]").forEach(function(c){c.onchange=function(){var k=c.getAttribute("data-al");
+    ALU.on=c.checked?ALU.on.concat([k]):ALU.on.filter(function(x){return x!==k;});alluvialAll();};});
+  var ORD=D.order,o=[["size","size only"],["sweep","barycentre sweeps"]];
+  if(ORD)o.push(["file","precomputed ("+(ORD.method||"ordering file")+")"],["filesw","precomputed, then barycentre sweeps"]);
+  $("raluord").innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+esc(x[1])+'</option>';}).join("");$("raluord").value=ORD?"filesw":"sweep";
+  alluvialAll();}
+/* Weighted crossings (wompwomp's objective): over adjacent columns, two alluvia (hexagon groups with one class per column) cross
+   when their order flips; a crossing counts w(x) x w(y). One Fenwick sweep per column pair; equal positions do not count.
+   order[j] = class ids of column j, top to bottom; combos = [[class per column], weight]. */
+function aluCross(nc,order,combos){
+  var L=0,pos=order.map(function(o){var m=new Map();o.forEach(function(c,q){m.set(c,q);});return m;});
+  for(var j=0;j<nc-1;j++){
+    var rows=combos.map(function(cw){return [pos[j].get(cw[0][j]),pos[j+1].get(cw[0][j+1]),cw[1]];}).sort(function(p,q){return p[0]-q[0];});
+    var n=order[j+1].length,bit=new Float64Array(n+1),tot=0,g=0,e,q;
+    var add=function(i,v){for(i++;i<=n;i+=i&-i)bit[i]+=v;},sum=function(i){var t=0;for(i++;i>0;i-=i&-i)t+=bit[i];return t;};
+    while(g<rows.length){e=g;while(e<rows.length&&rows[e][0]===rows[g][0])e++;
+      for(q=g;q<e;q++)L+=rows[q][2]*(tot-sum(rows[q][1]));for(q=g;q<e;q++){add(rows[q][1],rows[q][2]);tot+=rows[q][2];}g=e;}}
+  return L;}
+function aluBary(order,flow,size,dir){   /* one barycentre sweep: each column sorted by the mean position of its flow in the previous one */
+  var o=order.map(function(x){return x.slice();}),J=order.length,seq=[],j;
+  for(j=1;j<J;j++)seq.push(dir>0?j:J-1-j);
+  seq.forEach(function(j){var ref=dir>0?j-1:j+1,pos=new Map(),bc=new Map(),w=new Map();o[ref].forEach(function(c,q){pos.set(c,q);});
+    flow[Math.min(j,ref)].forEach(function(v,key){var p=key.split(","),me=+(dir>0?p[1]:p[0]),ot=+(dir>0?p[0]:p[1]);bc.set(me,(bc.get(me)||0)+pos.get(ot)*v);w.set(me,(w.get(me)||0)+v);});
+    o[j]=Array.from(size[j].keys()).sort(function(p,q){return bc.get(p)/w.get(p)-bc.get(q)/w.get(q)||p-q;});});
+  return o;}
+function sci(v){return v>=1e5?v.toExponential(2):Math.round(v).toLocaleString();}
+function alluvialAll(){   /* recompute (layers, ordering, colours) when they change, then draw */
+  var ORD=D.order,ax=LAYERS.filter(function(k){return ALU.on.indexOf(k)>=0;}),mode=$("raluord").value||"sweep",col=$("ralucol").checked;
+  var key=ax.join("|")+"/"+mode+"/"+col;if(ALU.model&&ALU.key===key){alluRender();return;}
+  ALU.key=key;ALU.model=null;
+  if(ax.length<2){$("rallusvg").innerHTML='<div class="muted">Tick at least two layers (build with more than one --regions source).</div>';return;}
+  var J=ax.length,Ls=ax.map(function(k){return D.L[k];}),N=0,i,j,size=ax.map(function(){return new Map();}),flow=ax.slice(1).map(function(){return new Map();}),cm=new Map();
+  for(i=0;i<D.n;i++){if(!D.I[i])continue;var okk=true;for(j=0;j<J;j++)if(Ls[j][i]<0){okk=false;break;}if(!okk)continue;N++;var kk=[];
+    for(j=0;j<J;j++){var v=Ls[j][i];kk.push(v);size[j].set(v,(size[j].get(v)||0)+1);if(j){var fk=Ls[j-1][i]+","+v;flow[j-1].set(fk,(flow[j-1].get(fk)||0)+1);}}
+    var ck=kk.join(",");cm.set(ck,(cm.get(ck)||0)+1);}
+  if(!N){$("rallusvg").innerHTML='<div class="muted">No hexagon has a region in every ticked layer.</div>';return;}
+  var combos=[];cm.forEach(function(w,k){combos.push([k.split(",").map(Number),w]);});
+  var bySize=size.map(function(m){return Array.from(m.keys()).sort(function(a,b){return m.get(b)-m.get(a)||a-b;});});
+  var L0=aluCross(J,bySize,combos),order=bySize,how="size only",Lb=L0;
+  var fileOk=!!ORD&&ORD.layers.join("|")===ax.join("|"),fileOrd=fileOk?ax.map(function(k,j){var o=(ORD.order[k]||[]).filter(function(c){return size[j].has(c);});
+    bySize[j].forEach(function(c){if(o.indexOf(c)<0)o.push(c);});return o;}):null;
+  if(mode==="file"&&fileOk){order=fileOrd;Lb=aluCross(J,order,combos);how="precomputed ("+(ORD.method||"ordering file")+")";}
+  else if(mode!=="size"){var st0=mode==="filesw"&&fileOk?fileOrd:null,cur=st0||aluBary(bySize,flow,size,1),best=cur,bl=aluCross(J,cur,combos);
+    for(var it=0;it<8;it++){cur=aluBary(cur,flow,size,it%2?1:-1);var l=aluCross(J,cur,combos);if(l<bl){bl=l;best=cur;}}
+    order=best;Lb=bl;how=(st0?"precomputed, then barycentre sweeps":"barycentre sweeps")+((mode==="file"||mode==="filesw")&&!fileOk?" (the ordering file is for layers "+ORD.layers.join(", ")+", not these)":"");}
+  if(mode==="file"&&!fileOk)how="size only (the ordering file is for layers "+ORD.layers.join(", ")+", not these)";
+  /* colour matching (wompwomp's reference-layer scheme): a class takes the colour of the first-column class it overlaps most */
+  var refOf=new Map();
+  if(col)for(j=1;j<J;j++){var m=new Map(),best2=new Map();for(i=0;i<D.n;i++){if(!D.I[i])continue;var all=true;for(var q=0;q<J;q++)if(Ls[q][i]<0){all=false;break;}if(!all)continue;
+      var mk=Ls[j][i]+","+Ls[0][i];m.set(mk,(m.get(mk)||0)+1);}
+    m.forEach(function(v,mk){var p=mk.split(","),c=+p[0];if(v>(best2.get(c)||[0,0])[1])best2.set(c,[+p[1],v]);});
+    best2.forEach(function(o,c){refOf.set(ax[j]+"|"+c,o[0]);});}
+  ALU.model={ax:ax,size:size,flow:flow,order:order,N:N,refOf:refOf,how:how,L0:L0,Lb:Lb};alluRender();}
+function alluRender(){
+  var M=ALU.model;if(!M)return;var ax=M.ax,order=M.order,size=M.size,N=M.N,J=ax.length;
+  function colOf(k,c){var r=M.refOf.get(k+"|"+c);return hue(r!=null?r:c);}
+  var mc=Math.max.apply(null,order.map(function(o){return o.length;})),Wd=1000,H=Math.max(380,Math.min(900,12*mc)),bw=12;
+  var gap=Math.min(2,H/2/Math.max(1,mc-1));   /* gaps take at most half the height, so bars keep a positive scale however many classes */
+  function X(j){return 70+j*(Wd-150)/(J-1);}
+  var k=Math.min.apply(null,order.map(function(o){return (H-gap*(o.length-1))/N;})),y0=order.map(function(o,j){var m=new Map(),y=0;o.forEach(function(c){m.set(c,y);y+=size[j].get(c)*k+gap;});return m;});
+  var oa=y0.map(function(m){return new Map(m);}),ib=y0.map(function(m){return new Map(m);}),thr=N*0.0005,s="",hid=0,any=selAny();
+  for(var j=0;j<J-1;j++){var pa=new Map(),pb=new Map();order[j].forEach(function(c,q){pa.set(c,q);});order[j+1].forEach(function(c,q){pb.set(c,q);});
+    var fl=[];M.flow[j].forEach(function(v,key){var p=key.split(",");fl.push([+p[0],+p[1],v]);});
+    fl.sort(function(p,q){return pa.get(p[0])-pa.get(q[0])||pb.get(p[1])-pb.get(q[1]);});
+    fl.forEach(function(f){var a=f[0],b=f[1],v=f[2],h=v*k,ya=oa[j].get(a),yb=ib[j+1].get(b);oa[j].set(a,ya+h);ib[j+1].set(b,yb+h);if(v<thr){hid+=v;return;}
+      var x1=X(j)+bw,x2=X(j+1),xm=(x1+x2)/2,on=selOn(ax[j],a)||selOn(ax[j+1],b);
+      s+='<path d="M'+x1+','+ya+'C'+xm+','+ya+' '+xm+','+yb+' '+x2+','+yb+'L'+x2+','+(yb+h)+'C'+xm+','+(yb+h)+' '+xm+','+(ya+h)+' '+x1+','+(ya+h)+'Z" fill="'+colOf(ax[j],a)+'" opacity="'+(any?(on?0.85:0.12):0.45)
+        +'" data-sp="'+esc(ax[j])+"|"+a+"|"+esc(ax[j+1])+"|"+b+'"><title>'+esc(ax[j])+" "+esc(rid(ax[j],a))+" → "+esc(ax[j+1])+" "+esc(rid(ax[j+1],b))+": "+v.toLocaleString()+" hexagons ("+(100*v/size[j].get(a)).toFixed(0)+"% of "+esc(rid(ax[j],a))+", "+(100*v/size[j+1].get(b)).toFixed(0)+"% of "+esc(rid(ax[j+1],b))+')</title></path>';});}
+  ax.forEach(function(L,j){s+='<text x="'+(X(j)+bw/2)+'" y="-8" font-size="12" text-anchor="middle" fill="currentColor">'+esc(L)+' ('+order[j].length+')</text>';
+    order[j].forEach(function(c){var h=size[j].get(c)*k,on=selOn(L,c),last=j===J-1;
+      s+='<rect data-sc="'+esc(L)+"|"+c+'" x="'+X(j)+'" y="'+y0[j].get(c)+'" width="'+bw+'" height="'+Math.max(h,0.5)+'" fill="'+colOf(L,c)+'" stroke="'+(on?"var(--warn)":"none")+'" stroke-width="2"><title>'+esc(L)+" region "+esc(rid(L,c))+": "+size[j].get(c).toLocaleString()+' hexagons</title></rect>';
+      if(h>=11)s+='<text x="'+(last?X(j)+bw+3:X(j)-3)+'" y="'+(y0[j].get(c)+h/2+4)+'" font-size="10" text-anchor="'+(last?"start":"end")+'" fill="var(--accent)" data-sc="'+esc(L)+"|"+c+'">'+esc(rid(L,c))+'</text>';});});
+  $("rallusvg").innerHTML='<svg viewBox="0 -22 '+Wd+' '+(H+30)+'" style="width:100%;height:auto">'+s+'</svg><div class="muted">Order: '+esc(M.how)+'; weighted crossings '+sci(M.Lb)+' (size order: '+sci(M.L0)+', '+(M.L0?(100*(1-M.Lb/M.L0)).toFixed(0):0)+'% fewer). '
+    +N.toLocaleString()+' hexagons in a region in every ticked layer'+(hid?'; ribbons under 0.05% of them ('+(100*hid/N).toFixed(1)+'% of these hexagons in all) are not drawn':"")+'.</div>';}
+$("raluord").addEventListener("change",alluvialAll);$("ralucol").addEventListener("change",alluvialAll);
+
+/* ---- wiring */
+$("rlayer").innerHTML=LAYERS.map(function(k){return '<option>'+esc(k)+'</option>';}).join("");$("rlayer").value=st.layer;
+var secs=Array.from(new Set(Array.from(D.S))).sort(function(a,b){return a-b;});
+$("rsec").innerHTML='<option value="-1">whole Sample</option>'+secs.map(function(s){return '<option value="'+s+'">section '+esc(secName(s))+'</option>';}).join("");
+$("rlayer").addEventListener("change",function(e){st.layer=e.target.value;cmpOptions();cmpUpdate();clearPick();roiPanel();status();legendPanel();});
+$("rcmp").addEventListener("change",function(e){st.cmp=e.target.value;st.sel=null;st.pl=null;var s0=$("rstatus").innerHTML;
+  if(st.cmp)$("rstatus").innerHTML=s0+" · computing the comparison …";
+  setTimeout(function(){cmpUpdate();$("rstatus").innerHTML=s0;if(st.pick!=null)show();req();alluRender();},30);});
+$("rview").addEventListener("change",function(e){st.view=e.target.value;req();});
+$("rsec").addEventListener("change",function(e){st.sec=+e.target.value;clearPick();fit();});
+$("rmode").addEventListener("change",function(e){st.mode=e.target.value;if(st.pick!=null)select(st.pick,false);});
+status();whatText();cmpOptions();legendPanel();fit();alluLayers();clearPick();
+if(location.protocol!=="file:")fetch("handoff.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(h){
+  if(h&&h.queue&&HO&&h.regions_key===HO.regions_key){HO=h;if(st.pick!=null)show();}}).catch(function(){});
+return {refresh:function(){legendPanel();if(st.pick!=null)show();req();}};}
+var RAPP=regionApp();
+})();
+</script>
+</body>
+</html>

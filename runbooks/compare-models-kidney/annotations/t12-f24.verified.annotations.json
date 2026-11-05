@@ -1,0 +1,719 @@
+{
+ "dataset_summary": "The 24 programs cover the main compartments of a human kidney section: proximal tubule (three programs: a CYP3A4/SLC22A8 segment, a GLYATL1/ACE2 segment and a weak THY1/PCP4 variant), thick ascending limb, distal convoluted tubule, principal and type A intercalated cells of the collecting duct, two endothelial programs (ACKR1+ peritubular/venular and a SOX17+ glomerular/arteriolar one), vascular smooth muscle, C7+ interstitial fibroblasts and a VCAN/SFRP2 matrix fibroblast program. The immune compartment is prominent, consistent with the IgA nephropathy context: B cells with lymphoid-aggregate genes, CD8-predominant T/NK cells, plasma cells and a mixed myeloid program, all enriched in the analyst's infiltrate ROI. Injury-related epithelial programs stand out: an adaptive/injured tubular program (MET, CXCL6, TNC, LIF) and a KRT7+ injured epithelium with a cell-cycle component (TOP2A, CCNB2, CENPF). The glomerulus is captured by a strongly glomerulus-restricted PDGFRB+ mesangial-like program and the SOX17+ endothelial program, but the panel lacks the defining podocyte (NPHS1, NPHS2, PODXL, WT1), mesangial (ITGA8, PIEZO2), glomerular endothelial (EHD3, EMCN, PLAT) and parietal epithelial (CLDN1, PAX8, VCAM1) markers, so podocyte signal is only indirect (PDPN, PTGDS in a mixed program). Factor 23 is tiny, diffuse and incoherent (unresolved), and factors 20 and 22 are weak programs whose low-count off-tissue genes suggest partly technical signal.",
+ "annotations": [
+  {
+   "factor": "0",
+   "label": "C7+ interstitial fibroblasts",
+   "alias": "InterstitialFibroblastC7+",
+   "kind": "cell_type",
+   "compartment": "stromal",
+   "confidence": "high",
+   "key_genes": [
+    "C7",
+    "PDGFRA",
+    "CRISPLD2",
+    "KCNK3",
+    "PTN",
+    "FBLN1"
+   ],
+   "alternatives": [
+    {
+     "label": "Pericytes",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "PDGFRB",
+      "KCNK3",
+      "EDNRB"
+     ]
+    }
+   ],
+   "rationale": "C7 exclusive with PDGFRA, CRISPLD2, KCNK3, PTN, STEAP4 highest: interstitial fibroblast program; PDGFRB/EDNRB shared with pericytes.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "1",
+   "label": "Proximal tubule, CYP3A4+ SLC22A8+ segment",
+   "alias": "ProximalTubuleCYP3A4+SLC22A8+",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "high",
+   "key_genes": [
+    "GATM",
+    "CYP3A4",
+    "SLC22A8",
+    "TMEM174",
+    "CYP2B6",
+    "RBP5"
+   ],
+   "alternatives": [],
+   "rationale": "CYP3A4, SLC22A8 exclusive; GATM, TMEM174, CYP2B6, RBP5 highest: proximal tubule. LRP2, CUBN, SLC34A1 off panel. Differs from 15 (GLYATL1/ACE2) and 5.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "2",
+   "label": "Thick ascending limb",
+   "alias": "ThickAscendingLimb",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "high",
+   "key_genes": [
+    "UMOD",
+    "PPP1R1A",
+    "ARFGEF3",
+    "KNG1",
+    "PPP1R1B"
+   ],
+   "alternatives": [],
+   "rationale": "UMOD exclusive with PPP1R1A, ARFGEF3 highest: thick ascending limb; SLC12A1 is off the panel. DE support is weak.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "3",
+   "label": "Myeloid program: macrophages with mast cells and cDC2",
+   "alias": "MyeloidMacrophageMastDendritic",
+   "kind": "program",
+   "compartment": "immune",
+   "confidence": "medium",
+   "key_genes": [
+    "CD14",
+    "CD163",
+    "MRC1",
+    "VSIG4",
+    "CPA3",
+    "CD1C"
+   ],
+   "alternatives": [
+    {
+     "label": "Resident macrophages",
+     "kind": "cell_type",
+     "confidence": "medium",
+     "genes": [
+      "CD163",
+      "MRC1",
+      "VSIG4",
+      "MS4A6A",
+      "FCGR1A"
+     ]
+    },
+    {
+     "label": "Mast cells",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "CPA3",
+      "MS4A2",
+      "CTSG"
+     ]
+    },
+    {
+     "label": "cDC2 dendritic cells",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "CD1C",
+      "CLEC10A",
+      "FCER1A"
+     ]
+    }
+   ],
+   "rationale": "Macrophage genes (CD14, CD163, MRC1, VSIG4, MS4A6A) exclusive together with mast (CPA3, MS4A2) and cDC2 (CD1C, CLEC10A) genes: mixed myeloid program.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "4",
+   "label": "B-cell-rich lymphoid aggregate program (B cells with pDC and CCL19+ cells)",
+   "alias": "LymphoidAggregateBCellRich",
+   "kind": "program",
+   "compartment": "immune",
+   "confidence": "high",
+   "key_genes": [
+    "MS4A1",
+    "BANK1",
+    "CD19",
+    "TCL1A",
+    "CD79A",
+    "CCR7"
+   ],
+   "alternatives": [
+    {
+     "label": "B cells in lymphoid aggregates",
+     "kind": "cell_type",
+     "confidence": "high",
+     "genes": [
+      "MS4A1",
+      "BANK1",
+      "CD19",
+      "TCL1A",
+      "CD79A",
+      "CCR7"
+     ]
+    },
+    {
+     "label": "Tertiary lymphoid structure program",
+     "kind": "program",
+     "confidence": "medium",
+     "genes": [
+      "CCL19",
+      "CCR7",
+      "SELL",
+      "LILRA4",
+      "IRF8"
+     ]
+    }
+   ],
+   "rationale": "MS4A1, BANK1, CD19, TCL1A exclusive: B cells; CCL19, CCR7, SELL, LILRA4 add lymphoid-aggregate/pDC context. 64% of mass in infiltrate ROI (x11). [Verifier correction (RELIABLE-PROGRAM): was 'B cells in lymphoid aggregates'.]",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "5",
+   "label": "Proximal tubule, THY1+ PCP4+ variant",
+   "alias": "ProximalTubuleTHY1+PCP4+",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "low",
+   "key_genes": [
+    "THY1",
+    "PCP4",
+    "SMIM24",
+    "DPEP1",
+    "GATM"
+   ],
+   "alternatives": [
+    {
+     "label": "Altered/injured proximal tubule state",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "THY1",
+      "GPC3",
+      "C15orf48",
+      "TM4SF4"
+     ]
+    }
+   ],
+   "rationale": "SMIM24, DPEP1 highest with GATM, NAT8, SLC22A8 top3: proximal tubule; THY1 exclusive, PCP4 highest mark a variant. Weak DE; neighbours 9 and 1.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "6",
+   "label": "Distal convoluted tubule",
+   "alias": "DistalConvolutedTubule",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "medium",
+   "key_genes": [
+    "PVALB",
+    "TMEM52B",
+    "KNG1",
+    "FXYD2",
+    "PROX1"
+   ],
+   "alternatives": [
+    {
+     "label": "Connecting tubule",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "KNG1",
+      "PROX1",
+      "CDH16"
+     ]
+    }
+   ],
+   "rationale": "PVALB, TMEM52B exclusive with KNG1, FXYD2, PROX1 highest: distal convoluted tubule; SLC12A3 and CALB1 are off the panel. Weak DE.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "7",
+   "label": "ACKR1+ peritubular capillary and venular endothelium",
+   "alias": "PeritubularVenularEndothelialACKR1+",
+   "kind": "cell_type",
+   "compartment": "vascular",
+   "confidence": "high",
+   "key_genes": [
+    "ACKR1",
+    "SELE",
+    "DNASE1L3",
+    "ADGRL4",
+    "VWF",
+    "PECAM1"
+   ],
+   "alternatives": [],
+   "rationale": "ACKR1, SELE, DNASE1L3, ADGRL4 exclusive with VWF, MMRN2, CD93 highest: peritubular capillary/venular endothelium; absent from glomeruli ROI.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "8",
+   "label": "Collecting duct principal cells",
+   "alias": "CollectingDuctPrincipal",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "high",
+   "key_genes": [
+    "AQP2",
+    "AQP3",
+    "ELF5",
+    "STC1",
+    "GATA2"
+   ],
+   "alternatives": [],
+   "rationale": "AQP2, AQP3, ELF5, STC1, ADH1C exclusive with GATA2 highest: collecting duct principal cells.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "9",
+   "label": "Injured/adaptive tubular epithelium (MET+ CXCL6+)",
+   "alias": "InjuredAdaptiveTubularMET+CXCL6+",
+   "kind": "program",
+   "compartment": "epithelial",
+   "confidence": "medium",
+   "key_genes": [
+    "MET",
+    "CXCL6",
+    "SCGN",
+    "TNC",
+    "LIF",
+    "MYC"
+   ],
+   "alternatives": [
+    {
+     "label": "Injured proximal tubule",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "MET",
+      "TM4SF4",
+      "CXCL6"
+     ]
+    }
+   ],
+   "rationale": "SCGN, CXCL6 exclusive with LIF, FSTL3, MYC, TFPI highest and MET, TNC: injury/adaptive epithelial program. HAVCR1, VCAM1, PROM1 off panel.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "10",
+   "label": "SOX17+ glomerular capillary and arteriolar endothelium",
+   "alias": "GlomerularArteriolarEndothelialSOX17+",
+   "kind": "cell_type",
+   "compartment": "vascular",
+   "confidence": "medium",
+   "key_genes": [
+    "SOX17",
+    "BTNL9",
+    "TCF15",
+    "RAMP2",
+    "CD34",
+    "CRHBP"
+   ],
+   "alternatives": [
+    {
+     "label": "Arterial/arteriolar endothelium",
+     "kind": "cell_type",
+     "confidence": "medium",
+     "genes": [
+      "SOX17",
+      "SOX18",
+      "CD34"
+     ]
+    }
+   ],
+   "rationale": "SOX17, BTNL9, TCF15, RAMP2 exclusive; 27% of mass in glomeruli (x15), beside 21. GEC markers EHD3, EMCN, PLAT off panel, so glomerular vs arteriolar split is open.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "11",
+   "label": "KRT7+ injured tubular epithelium with cell-cycle program",
+   "alias": "InjuredTubularKRT7+Cycling",
+   "kind": "program",
+   "compartment": "epithelial",
+   "confidence": "medium",
+   "key_genes": [
+    "KRT7",
+    "SST",
+    "MET",
+    "AGR3",
+    "TOP2A",
+    "CENPF"
+   ],
+   "alternatives": [
+    {
+     "label": "G2/M cell-cycle program",
+     "kind": "program",
+     "confidence": "medium",
+     "genes": [
+      "TOP2A",
+      "CCNB2",
+      "CENPF"
+     ]
+    },
+    {
+     "label": "Urothelial/papillary-like epithelium",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "KRT7",
+      "AGR3",
+      "SCGB2A1",
+      "GPRC5A"
+     ]
+    }
+   ],
+   "rationale": "SST, AGR3, SFTA2, MLPH, CAPN8 exclusive with KRT7, MET, EPCAM highest: dedifferentiated epithelium; TOP2A, CCNB2, CENPF exclusive add proliferation.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "12",
+   "label": "Vascular smooth muscle cells",
+   "alias": "VascularSmoothMuscle",
+   "kind": "cell_type",
+   "compartment": "stromal",
+   "confidence": "high",
+   "key_genes": [
+    "MYH11",
+    "DES",
+    "ACTA2",
+    "CNN1",
+    "RERGL"
+   ],
+   "alternatives": [],
+   "rationale": "MYH11, DES, ACTA2, CNN1, RERGL exclusive with MYLK, KCNMA1 highest: (arterial) vascular smooth muscle.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "13",
+   "label": "CD8-predominant cytotoxic T and NK cells",
+   "alias": "CytotoxicCD8TAndNK",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "high",
+   "key_genes": [
+    "TRAC",
+    "CD3E",
+    "CD8A",
+    "GZMK",
+    "PRF1",
+    "NKG7"
+   ],
+   "alternatives": [
+    {
+     "label": "NK cells",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "GNLY",
+      "NKG7",
+      "PRF1"
+     ]
+    },
+    {
+     "label": "IL7R+ memory T cells",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "IL7R",
+      "KLRB1",
+      "CD3D"
+     ]
+    }
+   ],
+   "rationale": "TRAC, CD3E, CD3D, CD8A, GZMK, PRF1, NKG7, GNLY all exclusive: T cells, CD8 cytotoxic predominant with NK genes; enriched in infiltrate (x4.3).",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "14",
+   "label": "Thick ascending limb-associated FGL2+ CA4+ program",
+   "alias": "ThickAscendingLimbFGL2+CA4+",
+   "kind": "program",
+   "compartment": "epithelial",
+   "confidence": "low",
+   "key_genes": [
+    "FGL2",
+    "CA4",
+    "RAPGEF3",
+    "MEST",
+    "PPP1R1B"
+   ],
+   "alternatives": [
+    {
+     "label": "Injured distal tubule state",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "MEST",
+      "CAPN8",
+      "EHF",
+      "TCIM"
+     ]
+    }
+   ],
+   "rationale": "Only FGL2, CA4 exclusive and RAPGEF3 highest; rest top3. Weak DE. Neighbours 2 (TAL, x4.0) chose a TAL-associated reading; identity uncertain.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "15",
+   "label": "Proximal tubule, GLYATL1+ ACE2+ segment",
+   "alias": "ProximalTubuleGLYATL1+ACE2+",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "medium",
+   "key_genes": [
+    "GLYATL1",
+    "ACE2",
+    "NAT8",
+    "ANPEP",
+    "BBOX1"
+   ],
+   "alternatives": [
+    {
+     "label": "Proximal straight tubule (S3)",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "ACE2",
+      "GLYATL1",
+      "NAT8"
+     ]
+    }
+   ],
+   "rationale": "GLYATL1, ACE2 exclusive with NAT8, ANPEP, BBOX1 highest: proximal tubule, a segment distinct from 1 (CYP3A4/SLC22A8). LRP2, CUBN off panel.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "16",
+   "label": "Mixed PDPN+ PTGDS+ program: adventitial fibroblasts, lymphatics and podocyte signal",
+   "alias": "PDPN+PTGDS+AdventitialLymphaticMixed",
+   "kind": "program",
+   "compartment": "program",
+   "confidence": "low",
+   "key_genes": [
+    "PDPN",
+    "PTGDS",
+    "MFAP5",
+    "DPT",
+    "MMRN1",
+    "CHGA"
+   ],
+   "alternatives": [
+    {
+     "label": "Adventitial fibroblasts",
+     "kind": "cell_type",
+     "confidence": "medium",
+     "genes": [
+      "MFAP5",
+      "DPT",
+      "FBLN1",
+      "IGF1",
+      "OGN"
+     ]
+    },
+    {
+     "label": "Podocytes",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "PDPN",
+      "PTGDS",
+      "CHGA"
+     ]
+    },
+    {
+     "label": "Lymphatic endothelium",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "MMRN1",
+      "PDPN"
+     ]
+    }
+   ],
+   "rationale": "PDPN, PTGDS, MMRN1, CHGA, MFAP5, DPT exclusive span several types; 11.5% in glomeruli (x6.5). Podocyte markers NPHS1/2, PODXL, WT1 off panel.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "17",
+   "label": "Plasma cells",
+   "alias": "PlasmaCell",
+   "kind": "cell_type",
+   "compartment": "immune",
+   "confidence": "high",
+   "key_genes": [
+    "MZB1",
+    "TNFRSF17",
+    "PRDM1",
+    "DERL3",
+    "TENT5C",
+    "SLAMF7"
+   ],
+   "alternatives": [],
+   "rationale": "MZB1, TNFRSF17, PRDM1, DERL3, TENT5C, SLAMF7, FKBP11 all exclusive: antibody-secreting plasma cells.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "18",
+   "label": "VCAN+ SFRP2+ matrix fibroblasts",
+   "alias": "MatrixFibroblastVCAN+SFRP2+",
+   "kind": "cell_type",
+   "compartment": "stromal",
+   "confidence": "medium",
+   "key_genes": [
+    "VCAN",
+    "SFRP2",
+    "SFRP4",
+    "THBS2",
+    "TNC",
+    "FBN1"
+   ],
+   "alternatives": [
+    {
+     "label": "Fibrotic ECM remodelling program",
+     "kind": "program",
+     "confidence": "medium",
+     "genes": [
+      "VCAN",
+      "THBS2",
+      "TNC",
+      "TIMP4"
+     ]
+    },
+    {
+     "label": "Adipocytes",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "ADIPOQ"
+     ]
+    }
+   ],
+   "rationale": "VCAN, SFRP2, SFRP4, THBS2, TIMP4 exclusive with TNC, FBN1 highest: ECM-producing fibroblasts distinct from C7+ factor 0; ADIPOQ, S100A12 are minor admixture.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "19",
+   "label": "Type A intercalated cells",
+   "alias": "IntercalatedTypeA",
+   "kind": "cell_type",
+   "compartment": "epithelial",
+   "confidence": "high",
+   "key_genes": [
+    "SLC4A1",
+    "FOXI1",
+    "HEPACAM2",
+    "KIT",
+    "CFTR"
+   ],
+   "alternatives": [],
+   "rationale": "FOXI1, HEPACAM2 exclusive: intercalated cells; SLC4A1 and KIT exclusive mark type A. SLC26A4 and ATP6V1B1 off panel.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "20",
+   "label": "Injured distal epithelium GDF15+ COL17A1+ with off-target low-count genes",
+   "alias": "InjuredDistalEpithelialGDF15+COL17A1+",
+   "kind": "program",
+   "compartment": "epithelial",
+   "confidence": "low",
+   "key_genes": [
+    "MEST",
+    "GDF15",
+    "COL17A1",
+    "GPC3",
+    "NTN4",
+    "ADAMTS1"
+   ],
+   "alternatives": [
+    {
+     "label": "Off-target low-count gene mixture",
+     "kind": "program",
+     "confidence": "low",
+     "genes": [
+      "GKN2",
+      "AQP8",
+      "SLC26A3",
+      "AHSP",
+      "HAMP"
+     ]
+    }
+   ],
+   "rationale": "MEST, GDF15, GPC3, NTN4, ADAMTS1 highest, COL17A1 exclusive: stressed distal epithelium beside 11 and 14; GKN2, AQP8, SLC26A3, AHSP likely noise. Diffuse (self 20%).",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "21",
+   "label": "Mesangial cells (glomerular PDGFRB+ IL1RL1+)",
+   "alias": "MesangialPDGFRB+IL1RL1+",
+   "kind": "cell_type",
+   "compartment": "stromal",
+   "confidence": "medium",
+   "key_genes": [
+    "PDGFRB",
+    "IL1RL1",
+    "TBX3",
+    "MYLK",
+    "FHL2",
+    "CAVIN1"
+   ],
+   "alternatives": [
+    {
+     "label": "Glomerular tuft program (mesangial plus endothelial)",
+     "kind": "program",
+     "confidence": "medium",
+     "genes": [
+      "PDGFRB",
+      "CD34",
+      "CRHBP",
+      "CAVIN2"
+     ]
+    }
+   ],
+   "rationale": "IL1RL1, TBX3 exclusive, PDGFRB highest with MYLK, CAVIN1; 71% of mass in glomeruli (x40) drove mesangial. ITGA8, PIEZO2 and podocyte markers off panel.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "22",
+   "label": "Collecting duct HMGCS2+ ADH4+ minor program",
+   "alias": "CollectingDuctHMGCS2+ADH4+",
+   "kind": "program",
+   "compartment": "epithelial",
+   "confidence": "low",
+   "key_genes": [
+    "HMGCS2",
+    "ADH4",
+    "CDH16",
+    "GATA2",
+    "ADH1C"
+   ],
+   "alternatives": [
+    {
+     "label": "Connecting tubule cells",
+     "kind": "cell_type",
+     "confidence": "low",
+     "genes": [
+      "CDH16",
+      "HMGCS2",
+      "GATA2"
+     ]
+    }
+   ],
+   "rationale": "HMGCS2, ADH4, C6orf118 exclusive, CDH16 highest with GATA2, ADH1C: collecting-duct-like; minor, weak DE, diffuse (self 12%), near 19 and 8.",
+   "in_candidate_set": false
+  },
+  {
+   "factor": "23",
+   "label": "Unresolved",
+   "alias": "Unresolved",
+   "kind": "unresolved",
+   "compartment": "other",
+   "confidence": "low",
+   "key_genes": [
+    "FGFBP1",
+    "LGR5",
+    "SERPINB2",
+    "HIGD1B"
+   ],
+   "alternatives": [],
+   "rationale": "Minor, weak DE (16 genes); FGFBP1, LGR5, SERPINB2, HIGD1B, AQP9, BMX share no biology; self 2%, cited by 8: diffuse, likely noise.",
+   "in_candidate_set": false
+  }
+ ]
+}

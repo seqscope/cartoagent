@@ -1,0 +1,82 @@
+{
+ "digest_lines": {
+  "0": "- 0: G06, G00, G03, G01, G05, G04 [major; weak; specific: s0, s1]",
+  "1": "- 1: G13, G08, G10, G12, G07, G11 [major; weak; restricted: s1, s0, s2]",
+  "2": "- 2: G18, G20, G16, G19, G17, G15 [major; weak; specific: s2, s1]",
+  "3": "- 3: G23, G26, G21, G24, G27, G25 [major; weak; restricted: s0, s1, s2]",
+  "4": "- 4: G34, G32, G28, G31, G30, G33 [major; weak; restricted: s2, s0, s1]",
+  "5": "- 5: G41, G35, G38, G36, G39, G37 [major; weak; restricted: s1, s0, s2]",
+  "6": "- 6: G43, G45, G46, G47, G44, G48 [trace; weak; restricted: s0, s2, s1]"
+ },
+ "factor_lines": {
+  "0": "{\"id\": \"0\", \"marker_genes\": [\"G06\", \"G00\", \"G03\", \"G01\", \"G05\", \"G04\", \"G02\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"specific\", \"found_in\": [\"s0 (kidney)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G06\": \"exclusive\", \"G00\": \"exclusive\", \"G03\": \"top3\", \"G01\": \"exclusive\", \"G05\": \"exclusive\", \"G04\": \"exclusive\", \"G02\": \"exclusive\"}, \"markers_by_sample\": {\"s0\": [\"G06\", \"G03\", \"G04\", \"G05\", \"G01\", \"G02\"], \"s1\": [\"G06\", \"G03\", \"G00\", \"G05\", \"G04\"]}}",
+  "1": "{\"id\": \"1\", \"marker_genes\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\", \"G11\", \"G09\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s1 (kidney)\", \"s0 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G13\": \"exclusive\", \"G08\": \"exclusive\", \"G10\": \"exclusive\", \"G12\": \"exclusive\", \"G07\": \"exclusive\", \"G11\": \"exclusive\", \"G09\": \"exclusive\"}, \"markers_by_sample\": {\"s1\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\"], \"s0\": [\"G13\", \"G10\", \"G08\", \"G12\", \"G07\", \"G11\"], \"s2\": [\"G08\", \"G13\", \"G10\", \"G12\", \"G07\"]}}",
+  "2": "{\"id\": \"2\", \"marker_genes\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\", \"G15\", \"G14\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"specific\", \"found_in\": [\"s2 (lung)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G18\": \"exclusive\", \"G20\": \"exclusive\", \"G16\": \"exclusive\", \"G19\": \"exclusive\", \"G17\": \"exclusive\", \"G15\": \"exclusive\", \"G14\": \"exclusive\"}, \"markers_by_sample\": {\"s2\": [\"G18\", \"G16\", \"G20\", \"G19\", \"G17\"], \"s1\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\"]}}",
+  "3": "{\"id\": \"3\", \"marker_genes\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\", \"G25\", \"G22\", \"G54\", \"G59\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s0 (kidney)\", \"s1 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G23\": \"exclusive\", \"G26\": \"exclusive\", \"G21\": \"exclusive\", \"G24\": \"exclusive\", \"G27\": \"exclusive\", \"G25\": \"exclusive\", \"G22\": \"exclusive\", \"G54\": \"highest\", \"G59\": \"highest\"}, \"markers_by_sample\": {\"s0\": [\"G23\", \"G26\", \"G21\", \"G27\", \"G24\"], \"s1\": [\"G23\", \"G26\", \"G24\", \"G21\", \"G27\"], \"s2\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\"]}}",
+  "4": "{\"id\": \"4\", \"marker_genes\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\", \"G33\", \"G29\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s2 (lung)\", \"s0 (kidney)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G34\": \"exclusive\", \"G32\": \"exclusive\", \"G28\": \"exclusive\", \"G31\": \"exclusive\", \"G30\": \"exclusive\", \"G33\": \"exclusive\", \"G29\": \"exclusive\"}, \"markers_by_sample\": {\"s2\": [\"G34\", \"G31\", \"G32\", \"G28\", \"G29\"], \"s0\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\"], \"s1\": [\"G34\", \"G31\", \"G32\", \"G28\"]}}",
+  "5": "{\"id\": \"5\", \"marker_genes\": [\"G41\", \"G35\", \"G38\", \"G36\", \"G39\", \"G37\", \"G40\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s1 (kidney)\", \"s0 (kidney)\", \"s2 (lung)\"], \"marker_specificity\": {\"G41\": \"exclusive\", \"G35\": \"exclusive\", \"G38\": \"exclusive\", \"G36\": \"exclusive\", \"G39\": \"exclusive\", \"G37\": \"exclusive\", \"G40\": \"exclusive\"}, \"markers_by_sample\": {\"s1\": [\"G38\", \"G37\", \"G41\", \"G35\", \"G36\", \"G39\"], \"s0\": [\"G41\", \"G39\", \"G38\", \"G36\", \"G35\", \"G37\"], \"s2\": [\"G41\", \"G37\", \"G38\", \"G35\", \"G36\", \"G39\"]}}",
+  "6": "{\"id\": \"6\", \"marker_genes\": [\"G43\", \"G45\", \"G46\", \"G47\", \"G44\", \"G48\", \"G42\"], \"abundance\": \"trace\", \"de_support\": \"weak\", \"distribution\": \"restricted\", \"found_in\": [\"s0 (kidney)\", \"s2 (lung)\", \"s1 (kidney)\"], \"marker_specificity\": {\"G43\": \"exclusive\", \"G45\": \"exclusive\", \"G46\": \"exclusive\", \"G47\": \"exclusive\", \"G44\": \"exclusive\", \"G48\": \"exclusive\", \"G42\": \"exclusive\"}, \"markers_by_sample\": {\"s0\": [\"G43\", \"G45\", \"G47\", \"G44\"], \"s2\": [\"G43\", \"G46\", \"G45\", \"G47\"]}}"
+ },
+ "batches": {
+  "0": [
+   [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+   ]
+  ],
+  "1": [
+   [
+    "0"
+   ],
+   [
+    "3"
+   ],
+   [
+    "6"
+   ],
+   [
+    "1"
+   ],
+   [
+    "5"
+   ],
+   [
+    "2"
+   ],
+   [
+    "4"
+   ]
+  ],
+  "3": [
+   [
+    "0",
+    "3",
+    "6"
+   ],
+   [
+    "1",
+    "5",
+    "2"
+   ],
+   [
+    "4"
+   ]
+  ],
+  "100": [
+   [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+   ]
+  ]
+ }
+}

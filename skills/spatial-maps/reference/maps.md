@@ -1,0 +1,127 @@
+# Maps: colours, orientation, rasters, panels
+
+## Colour tables
+
+- Every label-drawing command (`draw factors|cells|hex|molecules`, `roi show`, `sankey`, `plot`) accepts
+  `--colors LAYER:TSV`: a TSV with `K` and `hex` (or `color`) columns and an optional `layer` column. A draw
+  `legend.tsv`, a `colors match` / `colors export` output and a cartloader `-rgb.tsv` all qualify.
+- **Repeating a layer merges in order** (later rows win): `--colors L:<matched>.colors.tsv --colors L:<fixes>.tsv`.
+  A hand-fix TSV: header, `K` and `hex` required; `layer`, `name` and a `reason` column optional. Keep hand-made
+  tables in the Runbook (tracked), generated ones under `results/`.
+- In `draw`, labels missing from a table keep their colour. In `plot`, a table is the layer's whole palette
+  (missing labels turn grey): give plots a complete table, i.e. a draw `legend.tsv`.
+- `draw` refuses a table for a layer it does not draw (exit 4).
+- **One table per figure:** draw every layer once with all overrides, then pass that call's
+  `<out>.factors.legend.tsv` to every other draw and plot of the figure.
+
+## Matched colours across layers (`colors match`)
+
+```bash
+cartoagent crosstab -d <ds> -s <sample> -m <model> --cell-model <cm> --a <model> --b <cm>-cell --no-pvalue -o .../ct
+cartoagent colors match .../ct.crosstab.tsv -d <ds> -s <sample> -o .../colors/<cm>_by_<model>
+cartoagent draw factors ... -l <model>,<cm>-cell --colors <cm>-cell:.../colors/<cm>_by_<model>.colors.tsv -o ...
+```
+- **Match on the whole Sample** (no `-r` on the crosstab), not on the ROI shown: inside an ROI a misassigned
+  label would take the colour of what it was misassigned to, hiding exactly what side-by-side maps should show.
+- Assignment is one-to-one (Hungarian) on `frac_of_b`; a second label with the same best match gets a *shade*;
+  labels below `--min-score` (0.3) get a *new* colour far from the reference palette. Output columns:
+  `layer K name hex ref_layer ref_K ref_name score how`.
+- `--reverse` colours A by B; `--ref-colors <tsv>` fixes the reference palette first; `--include-ref` writes both
+  layers into one file. A `compare-models` table works the same way across models.
+- Look at the result and agree the scheme with the user; record hand fixes with a `reason`.
+
+## Label groups
+
+`draw factors|cells --groups <groups.tsv>` (from `cartoagent groups draft`) colours every layer by group so
+methods with different label sets share one legend; background groups are `#5a5a5a` (`--group-background`),
+missing stays black. Not combinable with `--channels/--colors`. Flows between groups: `cartoagent sankey`.
+
+## Orientation
+
+- `--orient SPEC` on every `draw` subcommand, `roi show` and `plot panel`: `raw` (default, y down), `yup`
+  (CartoScope view), `rot90|rot180|rot270` (clockwise, after any flip), combined as `yup+rot90`.
+- Work out the spec from the user's view (their mockup or CartoScope screenshot): draw once, Read both, compare
+  which edge holds which structure.
+- `--rotate-deg A`: any clockwise angle after `--orient` (nearest neighbour, frame expanded, black corners);
+  prefer 90° multiples.
+- `plot panel` reads each image's orientation from its sidecar and maps `-r` outlines and the scale bar through
+  it; `plot panel --orient` orients raw draws at layout time instead.
+
+## Rasters
+
+- `raster show` lists each raster's kind (continuous: dapi, sge, hne; label: model rasters, other methods),
+  zoom range, µm/px per zoom and bounds.
+- `draw raster` resamples into the shared frame: continuous rasters at the coarsest zoom no coarser than
+  `--scale` (lanczos), label rasters at max zoom (nearest, so colours stay exact). Missing tiles take
+  `--background` (white for H&E, black otherwise). DAPI at 1 µm/px looks blurry: use `--scale 0.25`.
+- `raster crop` keeps native resolution (max zoom unless `--zoom`), row 0 = ymin; its images are not in the
+  `draw` frame, so use `draw raster` for overlays and panels.
+- A model raster is the Catalog's pre-rendered map; `draw factors` recomputes from molecules and supports
+  `--channels`, `--top-only` and recolouring.
+
+## Sparse and binned data
+
+- Binned platforms (e.g. 2 µm bins): every molecule of a bin sits on its centre, so `draw factors` at 0.5 µm/px
+  shows dots. Use `draw molecules` (one point per UMI jittered ±0.8 µm, majority label per pixel; say so in the
+  caption), `draw factors --scale 2`, or `draw cells --cell-model <square id>` (`--unlabeled none` hides
+  off-tissue squares).
+- `--fill-empty 2 --fill-dim 0.5` dims-fills empty pixels near drawn ones on sparse maps (display only; say so).
+- `--island-smooth N` removes speckle (implies `--top-only`).
+
+## Panels
+
+```bash
+cartoagent plot panel <a>.png <b>.png <dapi>.png --titles "A,B,DAPI" \
+    --legend <layer>:<out>.factors.legend.tsv:K,K -r <roi>.geojson -o .../<figure>
+```
+Writes `<out>.panel.pdf` (every pixel) and `.panel.png`. Images are placed at one µm scale from their sidecars;
+`-r` adds dashed outlines (skip it when the draws already used `--outline`). List every label with a visible
+share in the legend (e.g. >= 1% in the ROI's `composition`), not only those the text names.
+
+A locator above the panel row: `--overview <whole>.png` draws the whole-Sample image above the panels with a white
+box around the field and dashed connectors to the row.
+
+- `--overview-box ROI|XMIN,YMIN,XMAX,YMAX`: the box (default: the union of the panels' bounds from their sidecars).
+- `--overview-mm MM`: the overview's width (default: the width of the panel row; 183 for a full page).
+- `--connectors dashed|none`; `--overview-scale-bar UM` (0 = none).
+- The box follows the overview's own µm-to-pixel map, so an oriented overview (`--orient yup`) works as long as
+  its sidecar says so.
+
+`--same-scale` lays out whole-Sample images by their µm/px instead of one width, with a scale bar on every row.
+
+## Two sections of one block
+
+Two Samples of serial sections (or one tissue on two platforms) have unrelated frames.
+
+```bash
+cartoagent align search --fixed <ds>:<A> --moving <ds>:<B> -l <layer> [--moving-layer <layer2>] \
+    [--groups <groups>.tsv] -o .../align/<B>_to_<A>
+cartoagent draw factors -d <ds> -s <A> --bbox <fixed box> --scale 2 -l <layer> -o .../maps/A
+cartoagent draw factors -d <ds> -s <B> --rigid .../align/<B>_to_<A>.rigid.json --bbox <fixed box> --scale 2 \
+    -l <layer> -o .../maps/B_in_A
+cartoagent align apply .../align/<B>_to_<A>.rigid.json -r <roi in B>.geojson -o <roi>.in_A.geojson   # --inverse: A -> B
+```
+- Which labels count as the same group on both sides is the user's call: draft the groups file (`groups draft`),
+  show it, and wait. Without `--groups` only the tissue outline is matched.
+- Read `<out>.overlay.png` and the margins in `<out>.rigid.json` before relying on the transform: a small margin
+  over the runner-up angle or the other mirror means it is not pinned down. Ask the user.
+- `--rigid` draws in the FIXED Sample's µm: the same `--bbox`/`-r`, `--pad` and `--scale` on both draws give
+  images that overlay pixel for pixel. The translation is rounded to whole pixels and a rigid scale other than 1 is
+  checked, never applied.
+- Without an alignment, compare patterns, not pixels.
+
+## Names in legends
+
+`draw`, `roi show` and `plot` take `--names LAYER:TSV` (a Names table) and `--draft-names`. Precedence per label:
+`--names`, then the Runbook's Names tables, then the Catalog. Approved rows apply; draft rows only with
+`--draft-names` (the caption must then say "draft names"); rejected rows never. A draw `legend.tsv` keeps the names
+it was drawn with, so a panel legend built from it matches the map. `plot panel --name-genes N` shortens gene
+lists in long names; `--label-mode K` shows ids only.
+
+## Expansion assays
+
+Catalog coordinates of an expansion assay are tissue µm x E (`info`: `expansion Ex`). `draw` keeps `--bbox`,
+`--pad`, `--scale` and the sidecar's `um_per_px` and bounds in Catalog units (outlines and orientation need them)
+and adds `expansion` and `tissue_um_per_px` to the sidecar. `--scalebar UM` spans UM x E Catalog units, labelled
+"expansion-corrected (Ex)". `plot panel` and `--overview` size panels by tissue µm and label their bars the same
+way, so panels of an expansion assay and of another platform share one tissue scale.

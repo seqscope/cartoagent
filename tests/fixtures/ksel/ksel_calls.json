@@ -1,0 +1,292 @@
+{
+ "source": "carto-ops-custom data/ksel_validation (ms_kcompare.py, ms_kcells.py, ms_ksel.py outputs; six-Sample Xenium multi-sample dataset, models t12-f24/f48/f96)",
+ "models": [
+  "t12-f24",
+  "t12-f48",
+  "t12-f96"
+ ],
+ "params": {
+  "min_gain": 5,
+  "max_ghost": 0.1,
+  "max_lost": 0.05
+ },
+ "kcmp": {
+  "steps": [
+   {
+    "step": "t12-f24>t12-f48",
+    "hi_new_substantial": 9,
+    "lost": 1,
+    "lost_mass": 0.0314
+   },
+   {
+    "step": "t12-f24>t12-f96",
+    "hi_new_substantial": 16,
+    "lost": 0,
+    "lost_mass": 0.0
+   },
+   {
+    "step": "t12-f48>t12-f96",
+    "hi_new_substantial": 9,
+    "lost": 0,
+    "lost_mass": 0.0
+   }
+  ]
+ },
+ "kcells": {
+  "summary": [
+   {
+    "model": "t12-f24",
+    "worst_sample_tx_on_substantial": 0.9948
+   },
+   {
+    "model": "t12-f48",
+    "worst_sample_tx_on_substantial": 0.9652
+   },
+   {
+    "model": "t12-f96",
+    "worst_sample_tx_on_substantial": 0.9046
+   }
+  ],
+  "steps": {
+   "t12-f24>t12-f48": {
+    "split_children": {
+     "separate": 9,
+     "partly": 0,
+     "same": 0,
+     "untested": 0
+    },
+    "fates": {
+     "KEPT": 9,
+     "SPLIT": 8,
+     "DISSOLVED": 0,
+     "SCATTERED": 6
+    }
+   },
+   "t12-f24>t12-f96": {
+    "split_children": {
+     "separate": 6,
+     "partly": 1,
+     "same": 2,
+     "untested": 0
+    },
+    "fates": {
+     "KEPT": 4,
+     "SPLIT": 9,
+     "DISSOLVED": 0,
+     "SCATTERED": 10
+    }
+   },
+   "t12-f48>t12-f96": {
+    "split_children": {
+     "separate": 12,
+     "partly": 2,
+     "same": 4,
+     "untested": 0
+    },
+    "fates": {
+     "KEPT": 7,
+     "SPLIT": 18,
+     "DISSOLVED": 2,
+     "SCATTERED": 8
+    }
+   }
+  }
+ },
+ "expected": {
+  "chosen": "t12-f96",
+  "steps": [
+   {
+    "step": "t12-f24>t12-f48",
+    "new_substantial": 9,
+    "separate_cell_children": 9,
+    "partly_separate": 0,
+    "same_cell_children": 0,
+    "real_gain": 18,
+    "lost_substantial": 1,
+    "lost_mass": 0.0314,
+    "dissolved_cells": 0,
+    "worst_sample_off_substantial_hi": 0.0348,
+    "accepted": true,
+    "why_not": ""
+   },
+   {
+    "step": "t12-f48>t12-f96",
+    "new_substantial": 9,
+    "separate_cell_children": 12,
+    "partly_separate": 2,
+    "same_cell_children": 4,
+    "real_gain": 21,
+    "lost_substantial": 0,
+    "lost_mass": 0.0,
+    "dissolved_cells": 2,
+    "worst_sample_off_substantial_hi": 0.0954,
+    "accepted": true,
+    "why_not": ""
+   }
+  ],
+  "step_sensitivity": [
+   {
+    "min_gain": 3,
+    "max_ghost": 0.08,
+    "max_lost": 0.03,
+    "chosen": "t12-f24"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.08,
+    "max_lost": 0.05,
+    "chosen": "t12-f48"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.08,
+    "max_lost": 0.1,
+    "chosen": "t12-f48"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.1,
+    "max_lost": 0.03,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.1,
+    "max_lost": 0.05,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.1,
+    "max_lost": 0.1,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.15,
+    "max_lost": 0.03,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.15,
+    "max_lost": 0.05,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 3,
+    "max_ghost": 0.15,
+    "max_lost": 0.1,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.08,
+    "max_lost": 0.03,
+    "chosen": "t12-f24"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.08,
+    "max_lost": 0.05,
+    "chosen": "t12-f48"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.08,
+    "max_lost": 0.1,
+    "chosen": "t12-f48"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.1,
+    "max_lost": 0.03,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.1,
+    "max_lost": 0.05,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.1,
+    "max_lost": 0.1,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.15,
+    "max_lost": 0.03,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.15,
+    "max_lost": 0.05,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 5,
+    "max_ghost": 0.15,
+    "max_lost": 0.1,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.08,
+    "max_lost": 0.03,
+    "chosen": "t12-f24"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.08,
+    "max_lost": 0.05,
+    "chosen": "t12-f48"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.08,
+    "max_lost": 0.1,
+    "chosen": "t12-f48"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.1,
+    "max_lost": 0.03,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.1,
+    "max_lost": 0.05,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.1,
+    "max_lost": 0.1,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.15,
+    "max_lost": 0.03,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.15,
+    "max_lost": 0.05,
+    "chosen": "t12-f96"
+   },
+   {
+    "min_gain": 8,
+    "max_ghost": 0.15,
+    "max_lost": 0.1,
+    "chosen": "t12-f96"
+   }
+  ]
+ }
+}
