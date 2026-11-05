@@ -58,6 +58,13 @@
    "source": "annotate apply xeniumranger.verified.annotations.tsv (evidence sha256 cb7aa144e26f); Claude Code agent (Annotator) + Verifier corrections",
    "date": "2026-11-05",
    "by": "Claude Code agent (Annotator) + Verifier corrections"
+  },
+  {
+   "pass": 5,
+   "independent": false,
+   "source": "annotate apply xeniumranger.verified.annotations.tsv (evidence sha256 e003c831fc12); Claude Code agent (Annotator) + Verifier corrections",
+   "date": "2026-11-05",
+   "by": "Claude Code agent (Annotator) + Verifier corrections"
   }
  ],
  "labels": {
@@ -95,13 +102,21 @@
       "evidence": "key genes UMOD,PPP1R1B,MEST,CAPN8,CA4,FGL2: UMOD/PPP1R1B/EHF/KRT7 distal epithelium with CA4/FGL2 capillary genes; MEST, CAPN8 highest but not cell-type defining. Neighbours TAL cluster 4. SLC12A1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Distal tubule (TAL-like) mixed with peritubular capillary signal",
+      "confidence": "low",
+      "evidence": "key genes UMOD,PPP1R1B,MEST,CAPN8,CA4,FGL2: UMOD/PPP1R1B/EHF/KRT7 distal epithelium with CA4/FGL2 capillary genes; MEST, CAPN8 highest but not cell-type defining. Neighbours TAL cluster 4. SLC12A1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Distal tubule (TAL-like) mixed with peritubular capillary signal",
     "confidence": "low",
     "evidence": "key genes UMOD,PPP1R1B,MEST,CAPN8,CA4,FGL2: UMOD/PPP1R1B/EHF/KRT7 distal epithelium with CA4/FGL2 capillary genes; MEST, CAPN8 highest but not cell-type defining. Neighbours TAL cluster 4. SLC12A1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "1": {
     "history": [
@@ -136,13 +151,21 @@
       "evidence": "key genes THY1,GATM,SLC22A8,NAT8,DPEP1: Only THY1 is highest; proximal tubule genes GATM, SLC22A8, NAT8, DPEP1 are top3 or shared. Minor, weak DE, sits with PT clusters 13 and 9: likely PT/stromal doublets. [Verifier correction (UNCERTAIN): was 'Proximal tubule mixed with THY1+ stromal cells'.]",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, THY1+ minor subcluster beside injured PT",
+      "confidence": "low",
+      "evidence": "key genes THY1,GATM,SLC22A8,NAT8,DPEP1: Only THY1 is highest; proximal tubule genes GATM, SLC22A8, NAT8, DPEP1 are top3 or shared. Minor, weak DE, sits with PT clusters 13 and 9: likely PT/stromal doublets. [Verifier correction (UNCERTAIN): was 'Proximal tubule mixed with THY1+ stromal cells'.]",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, THY1+ minor subcluster beside injured PT",
     "confidence": "low",
     "evidence": "key genes THY1,GATM,SLC22A8,NAT8,DPEP1: Only THY1 is highest; proximal tubule genes GATM, SLC22A8, NAT8, DPEP1 are top3 or shared. Minor, weak DE, sits with PT clusters 13 and 9: likely PT/stromal doublets. [Verifier correction (UNCERTAIN): was 'Proximal tubule mixed with THY1+ stromal cells'.]",
     "stale": false,
-    "pass": 4,
+    "pass": 5,
     "prev": "Proximal tubule mixed with THY1+ stromal cells"
    },
    "2": {
@@ -178,13 +201,21 @@
       "evidence": "key genes ANPEP,NAT8,BBOX1,RBP5,RIDA,GLYATL1: ANPEP, NAT8, BBOX1, RBP5, RIDA highest with GLYATL1, ACE2: proximal tubule; segment (S3) is a guess. LRP2, CUBN, SLC34A1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+      "confidence": "medium",
+      "evidence": "key genes ANPEP,NAT8,BBOX1,RBP5,RIDA,GLYATL1: ANPEP, NAT8, BBOX1, RBP5, RIDA highest with GLYATL1, ACE2: proximal tubule; segment (S3) is a guess. LRP2, CUBN, SLC34A1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
     "confidence": "medium",
     "evidence": "key genes ANPEP,NAT8,BBOX1,RBP5,RIDA,GLYATL1: ANPEP, NAT8, BBOX1, RBP5, RIDA highest with GLYATL1, ACE2: proximal tubule; segment (S3) is a guess. LRP2, CUBN, SLC34A1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "4": {
     "history": [
@@ -219,13 +250,21 @@
       "evidence": "key genes UMOD,PPP1R1A,PPP1R1B,TMEM52B,FXYD2,KNG1: UMOD and PPP1R1A highest with PPP1R1B, FXYD2, CDH16: thick ascending limb. SLC12A1 off panel, so not high; PVALB shared.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Thick ascending limb",
+      "confidence": "medium",
+      "evidence": "key genes UMOD,PPP1R1A,PPP1R1B,TMEM52B,FXYD2,KNG1: UMOD and PPP1R1A highest with PPP1R1B, FXYD2, CDH16: thick ascending limb. SLC12A1 off panel, so not high; PVALB shared.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Thick ascending limb",
     "confidence": "medium",
     "evidence": "key genes UMOD,PPP1R1A,PPP1R1B,TMEM52B,FXYD2,KNG1: UMOD and PPP1R1A highest with PPP1R1B, FXYD2, CDH16: thick ascending limb. SLC12A1 off panel, so not high; PVALB shared.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "5": {
     "history": [
@@ -260,13 +299,21 @@
       "evidence": "key genes AQP2,AQP3,GATA2,ELF5,HMGCS2,STC1: AQP2, AQP3, GATA2, ELF5, HMGCS2, STC1, EHF all highest: collecting duct principal cells.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Collecting duct principal cells",
+      "confidence": "high",
+      "evidence": "key genes AQP2,AQP3,GATA2,ELF5,HMGCS2,STC1: AQP2, AQP3, GATA2, ELF5, HMGCS2, STC1, EHF all highest: collecting duct principal cells.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Collecting duct principal cells",
     "confidence": "high",
     "evidence": "key genes AQP2,AQP3,GATA2,ELF5,HMGCS2,STC1: AQP2, AQP3, GATA2, ELF5, HMGCS2, STC1, EHF all highest: collecting duct principal cells.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "6": {
     "history": [
@@ -301,13 +348,21 @@
       "evidence": "key genes TMEM52B,KNG1,PROX1,FXYD2,PVALB,GDF15: TMEM52B, KNG1, PROX1, FXYD2, GDF15 highest, PVALB top3; neighbours intercalated clusters. SLC12A3 and CALB1 off panel, so DCT vs CNT is not resolved.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Distal convoluted / connecting tubule",
+      "confidence": "medium",
+      "evidence": "key genes TMEM52B,KNG1,PROX1,FXYD2,PVALB,GDF15: TMEM52B, KNG1, PROX1, FXYD2, GDF15 highest, PVALB top3; neighbours intercalated clusters. SLC12A3 and CALB1 off panel, so DCT vs CNT is not resolved.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Distal convoluted / connecting tubule",
     "confidence": "medium",
     "evidence": "key genes TMEM52B,KNG1,PROX1,FXYD2,PVALB,GDF15: TMEM52B, KNG1, PROX1, FXYD2, GDF15 highest, PVALB top3; neighbours intercalated clusters. SLC12A3 and CALB1 off panel, so DCT vs CNT is not resolved.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "8": {
     "history": [
@@ -342,13 +397,21 @@
       "evidence": "key genes PVALB,CDH16,LTBP2,TMEM52B,SLC4A1: PVALB, CDH16, LTBP2 highest (DCT-like) with SLC4A1, PLCG2 top3; weak DE and hotspots in intercalated clusters 14, 11 suggest a mixed or spill-over cluster. [Verifier correction (UNCERTAIN): was 'Distal convoluted tubule mixed with intercalated cells'.]",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Distal convoluted / connecting tubule mixed with intercalated cells",
+      "confidence": "low",
+      "evidence": "key genes PVALB,CDH16,LTBP2,TMEM52B,SLC4A1: PVALB, CDH16, LTBP2 highest (DCT-like) with SLC4A1, PLCG2 top3; weak DE and hotspots in intercalated clusters 14, 11 suggest a mixed or spill-over cluster. [Verifier correction (UNCERTAIN): was 'Distal convoluted tubule mixed with intercalated cells'.]",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Distal convoluted / connecting tubule mixed with intercalated cells",
     "confidence": "low",
     "evidence": "key genes PVALB,CDH16,LTBP2,TMEM52B,SLC4A1: PVALB, CDH16, LTBP2 highest (DCT-like) with SLC4A1, PLCG2 top3; weak DE and hotspots in intercalated clusters 14, 11 suggest a mixed or spill-over cluster. [Verifier correction (UNCERTAIN): was 'Distal convoluted tubule mixed with intercalated cells'.]",
     "stale": false,
-    "pass": 4,
+    "pass": 5,
     "prev": "Distal convoluted tubule mixed with intercalated cells"
    },
    "9": {
@@ -384,13 +447,21 @@
       "evidence": "key genes CXCL6,TNC,MET,LIF,CXCL2,MYC: CXCL6, CXCL2, MYC, FSTL3 highest with TNC, MET, LIF; ANPEP shared, beside PT. HAVCR1, VCAM1 off panel. PEC markers off panel; 0% glomerulus share argues against PEC.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state",
+      "confidence": "medium",
+      "evidence": "key genes CXCL6,TNC,MET,LIF,CXCL2,MYC: CXCL6, CXCL2, MYC, FSTL3 highest with TNC, MET, LIF; ANPEP shared, beside PT. HAVCR1, VCAM1 off panel. PEC markers off panel; 0% glomerulus share argues against PEC.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state",
     "confidence": "medium",
     "evidence": "key genes CXCL6,TNC,MET,LIF,CXCL2,MYC: CXCL6, CXCL2, MYC, FSTL3 highest with TNC, MET, LIF; ANPEP shared, beside PT. HAVCR1, VCAM1 off panel. PEC markers off panel; 0% glomerulus share argues against PEC.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "10": {
     "history": [
@@ -425,13 +496,21 @@
       "evidence": "key genes VWF,ACKR1,PECAM1,CD93,MMRN2,DNASE1L3: VWF, ACKR1, CD93, MMRN1, MMRN2, DNASE1L3, TM4SF18 highest with PECAM1, CD34, SELE: venular/peritubular endothelium; no glomerular share.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Peritubular capillary and venular endothelium (ACKR1+)",
+      "confidence": "high",
+      "evidence": "key genes VWF,ACKR1,PECAM1,CD93,MMRN2,DNASE1L3: VWF, ACKR1, CD93, MMRN1, MMRN2, DNASE1L3, TM4SF18 highest with PECAM1, CD34, SELE: venular/peritubular endothelium; no glomerular share.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Peritubular capillary and venular endothelium (ACKR1+)",
     "confidence": "high",
     "evidence": "key genes VWF,ACKR1,PECAM1,CD93,MMRN2,DNASE1L3: VWF, ACKR1, CD93, MMRN1, MMRN2, DNASE1L3, TM4SF18 highest with PECAM1, CD34, SELE: venular/peritubular endothelium; no glomerular share.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "11": {
     "history": [
@@ -466,13 +545,21 @@
       "evidence": "key genes SLC4A1,FOXI1,KIT,CFTR,HEPACAM2,PLCG2: SLC4A1, KIT, FOXI1 exclusive with CFTR, HEPACAM2, PLCG2 highest: type A intercalated cells.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Type A intercalated cells",
+      "confidence": "high",
+      "evidence": "key genes SLC4A1,FOXI1,KIT,CFTR,HEPACAM2,PLCG2: SLC4A1, KIT, FOXI1 exclusive with CFTR, HEPACAM2, PLCG2 highest: type A intercalated cells.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Type A intercalated cells",
     "confidence": "high",
     "evidence": "key genes SLC4A1,FOXI1,KIT,CFTR,HEPACAM2,PLCG2: SLC4A1, KIT, FOXI1 exclusive with CFTR, HEPACAM2, PLCG2 highest: type A intercalated cells.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "12": {
     "history": [
@@ -507,13 +594,21 @@
       "evidence": "key genes PDPN,PTGDS,SNCA,IGF1,GPRC5A: PDPN, PTGDS, SNCA, IGF1 exclusive, GPRC5A highest; 42% of mass in glomeruli (x23). NPHS1, NPHS2, PODXL, WT1 off panel; AIF1, MYLK suggest spillover. [Verifier correction (RELIABLE-PROGRAM): was 'Podocytes'.]",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)",
+      "confidence": "medium",
+      "evidence": "key genes PDPN,PTGDS,SNCA,IGF1,GPRC5A: PDPN, PTGDS, SNCA, IGF1 exclusive, GPRC5A highest; 42% of mass in glomeruli (x23). NPHS1, NPHS2, PODXL, WT1 off panel; AIF1, MYLK suggest spillover. [Verifier correction (RELIABLE-PROGRAM): was 'Podocytes'.]",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)",
     "confidence": "medium",
     "evidence": "key genes PDPN,PTGDS,SNCA,IGF1,GPRC5A: PDPN, PTGDS, SNCA, IGF1 exclusive, GPRC5A highest; 42% of mass in glomeruli (x23). NPHS1, NPHS2, PODXL, WT1 off panel; AIF1, MYLK suggest spillover. [Verifier correction (RELIABLE-PROGRAM): was 'Podocytes'.]",
     "stale": false,
-    "pass": 4,
+    "pass": 5,
     "prev": "Podocytes"
    },
    "13": {
@@ -549,13 +644,21 @@
       "evidence": "key genes GATM,SLC22A8,SMIM24,DPEP1,TMEM174,S100A1: GATM, SLC22A8, SMIM24, DPEP1, TMEM174, S100A1 highest: proximal tubule (convoluted segment a guess). LRP2, CUBN, SLC34A1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, GATM/SLC22A8-high (likely convoluted)",
+      "confidence": "medium",
+      "evidence": "key genes GATM,SLC22A8,SMIM24,DPEP1,TMEM174,S100A1: GATM, SLC22A8, SMIM24, DPEP1, TMEM174, S100A1 highest: proximal tubule (convoluted segment a guess). LRP2, CUBN, SLC34A1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, GATM/SLC22A8-high (likely convoluted)",
     "confidence": "medium",
     "evidence": "key genes GATM,SLC22A8,SMIM24,DPEP1,TMEM174,S100A1: GATM, SLC22A8, SMIM24, DPEP1, TMEM174, S100A1 highest: proximal tubule (convoluted segment a guess). LRP2, CUBN, SLC34A1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "14": {
     "history": [
@@ -590,13 +693,21 @@
       "evidence": "key genes FOXI1,SLC4A1,AQP2,KRT7,HEPACAM2,ASCL3: Only KRT7 highest; FOXI1, SLC4A1, KIT (intercalated) and AQP2, GATA2 (principal) all top3, neighbours 8, 5, 11. SLC26A4 off panel, so type B IC untestable.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Collecting duct, mixed intercalated and principal cells (KRT7+)",
+      "confidence": "medium",
+      "evidence": "key genes FOXI1,SLC4A1,AQP2,KRT7,HEPACAM2,ASCL3: Only KRT7 highest; FOXI1, SLC4A1, KIT (intercalated) and AQP2, GATA2 (principal) all top3, neighbours 8, 5, 11. SLC26A4 off panel, so type B IC untestable.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Collecting duct, mixed intercalated and principal cells (KRT7+)",
     "confidence": "medium",
     "evidence": "key genes FOXI1,SLC4A1,AQP2,KRT7,HEPACAM2,ASCL3: Only KRT7 highest; FOXI1, SLC4A1, KIT (intercalated) and AQP2, GATA2 (principal) all top3, neighbours 8, 5, 11. SLC26A4 off panel, so type B IC untestable.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "15": {
     "history": [
@@ -631,13 +742,21 @@
       "evidence": "key genes C7,PDGFRA,OGN,ACTA2,MYH11,DES: Fibroblast C7, PDGFRA, OGN, SFRP4, FBLN1 and smooth-muscle ACTA2, MYH11, CNN1, DES all highest in one cluster (26% of mass): a combined stromal compartment.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Stromal cells, mixed fibroblasts and vascular smooth muscle",
+      "confidence": "high",
+      "evidence": "key genes C7,PDGFRA,OGN,ACTA2,MYH11,DES: Fibroblast C7, PDGFRA, OGN, SFRP4, FBLN1 and smooth-muscle ACTA2, MYH11, CNN1, DES all highest in one cluster (26% of mass): a combined stromal compartment.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Stromal cells, mixed fibroblasts and vascular smooth muscle",
     "confidence": "high",
     "evidence": "key genes C7,PDGFRA,OGN,ACTA2,MYH11,DES: Fibroblast C7, PDGFRA, OGN, SFRP4, FBLN1 and smooth-muscle ACTA2, MYH11, CNN1, DES all highest in one cluster (26% of mass): a combined stromal compartment.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "16": {
     "history": [
@@ -672,13 +791,21 @@
       "evidence": "key genes MET,TNC,LIF,CFB,KRT7,SCGB2A1: MET, TNC, LIF, CFB highest (injury) with KRT7, SCGB2A1, MLPH, AGR3 distal/duct genes; neighbours cluster 20. Shares CXCL6, NTN4 with the PT injury cluster 9.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Injured distal tubular epithelium, MET/LIF/CFB+",
+      "confidence": "medium",
+      "evidence": "key genes MET,TNC,LIF,CFB,KRT7,SCGB2A1: MET, TNC, LIF, CFB highest (injury) with KRT7, SCGB2A1, MLPH, AGR3 distal/duct genes; neighbours cluster 20. Shares CXCL6, NTN4 with the PT injury cluster 9.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Injured distal tubular epithelium, MET/LIF/CFB+",
     "confidence": "medium",
     "evidence": "key genes MET,TNC,LIF,CFB,KRT7,SCGB2A1: MET, TNC, LIF, CFB highest (injury) with KRT7, SCGB2A1, MLPH, AGR3 distal/duct genes; neighbours cluster 20. Shares CXCL6, NTN4 with the PT injury cluster 9.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "17": {
     "history": [
@@ -713,13 +840,21 @@
       "evidence": "key genes UMOD,PPP1R1A,IL1RL1,BTNL9,CA4,RAMP2: No highest gene: TAL UMOD, PPP1R1A, PPP1R1B mixed with endothelial CA4, RAMP2, BTNL9, CD34; self only 13%, half its neighbourhood is TAL cluster 4.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Thick ascending limb and capillary endothelium doublets",
+      "confidence": "low",
+      "evidence": "key genes UMOD,PPP1R1A,IL1RL1,BTNL9,CA4,RAMP2: No highest gene: TAL UMOD, PPP1R1A, PPP1R1B mixed with endothelial CA4, RAMP2, BTNL9, CD34; self only 13%, half its neighbourhood is TAL cluster 4.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Thick ascending limb and capillary endothelium doublets",
     "confidence": "low",
     "evidence": "key genes UMOD,PPP1R1A,IL1RL1,BTNL9,CA4,RAMP2: No highest gene: TAL UMOD, PPP1R1A, PPP1R1B mixed with endothelial CA4, RAMP2, BTNL9, CD34; self only 13%, half its neighbourhood is TAL cluster 4.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "18": {
     "history": [
@@ -754,13 +889,21 @@
       "evidence": "key genes FHL2,ADAMTS1,KRT7,MET: Trace, weak DE: FHL2, ADAMTS1 highest with KRT7, MET; overlaps injured cluster 16, its main neighbour. Likely low-count cells or fragments.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Injured tubular epithelium fragments, FHL2/ADAMTS1",
+      "confidence": "low",
+      "evidence": "key genes FHL2,ADAMTS1,KRT7,MET: Trace, weak DE: FHL2, ADAMTS1 highest with KRT7, MET; overlaps injured cluster 16, its main neighbour. Likely low-count cells or fragments.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Injured tubular epithelium fragments, FHL2/ADAMTS1",
     "confidence": "low",
     "evidence": "key genes FHL2,ADAMTS1,KRT7,MET: Trace, weak DE: FHL2, ADAMTS1 highest with KRT7, MET; overlaps injured cluster 16, its main neighbour. Likely low-count cells or fragments.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "19": {
     "history": [
@@ -795,13 +938,21 @@
       "evidence": "key genes CD34,PECAM1,SOX17,CRHBP,ADIPOQ,PLIN4: CD34, PECAM1, SOX17, EGFL7, CRHBP highest; 29% in glomeruli (x16). ADIPOQ exclusive, PLIN4, LPL: adipocytes. EMCN, EHD3, PLAT off panel, so not a clean glomerular EC call.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes",
+      "confidence": "medium",
+      "evidence": "key genes CD34,PECAM1,SOX17,CRHBP,ADIPOQ,PLIN4: CD34, PECAM1, SOX17, EGFL7, CRHBP highest; 29% in glomeruli (x16). ADIPOQ exclusive, PLIN4, LPL: adipocytes. EMCN, EHD3, PLAT off panel, so not a clean glomerular EC call.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes",
     "confidence": "medium",
     "evidence": "key genes CD34,PECAM1,SOX17,CRHBP,ADIPOQ,PLIN4: CD34, PECAM1, SOX17, EGFL7, CRHBP highest; 29% in glomeruli (x16). ADIPOQ exclusive, PLIN4, LPL: adipocytes. EMCN, EHD3, PLAT off panel, so not a clean glomerular EC call.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "20": {
     "history": [
@@ -836,13 +987,21 @@
       "evidence": "key genes AGR3,SNCG,MLPH,IL1R2,EPCAM,AQP2: AGR3, SNCG, MLPH, IL1R2, EPCAM highest with AQP2, ELF5, GATA2 top3 (collecting duct); neighbours injured cluster 16. Papillary or injured CD state unresolved.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Collecting duct epithelium, AGR3/SNCG+ altered state",
+      "confidence": "low",
+      "evidence": "key genes AGR3,SNCG,MLPH,IL1R2,EPCAM,AQP2: AGR3, SNCG, MLPH, IL1R2, EPCAM highest with AQP2, ELF5, GATA2 top3 (collecting duct); neighbours injured cluster 16. Papillary or injured CD state unresolved.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Collecting duct epithelium, AGR3/SNCG+ altered state",
     "confidence": "low",
     "evidence": "key genes AGR3,SNCG,MLPH,IL1R2,EPCAM,AQP2: AGR3, SNCG, MLPH, IL1R2, EPCAM highest with AQP2, ELF5, GATA2 top3 (collecting duct); neighbours injured cluster 16. Papillary or injured CD state unresolved.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "21": {
     "history": [
@@ -877,13 +1036,21 @@
       "evidence": "key genes GLYATL1,NAT8,GATM,ANPEP: Trace, weak DE, only five markers, all proximal tubule genes (GLYATL1 highest, NAT8, GATM, ANPEP); scattered (self 26%). Likely low-count PT cells or fragments.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, low-count fragments",
+      "confidence": "low",
+      "evidence": "key genes GLYATL1,NAT8,GATM,ANPEP: Trace, weak DE, only five markers, all proximal tubule genes (GLYATL1 highest, NAT8, GATM, ANPEP); scattered (self 26%). Likely low-count PT cells or fragments.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, low-count fragments",
     "confidence": "low",
     "evidence": "key genes GLYATL1,NAT8,GATM,ANPEP: Trace, weak DE, only five markers, all proximal tubule genes (GLYATL1 highest, NAT8, GATM, ANPEP); scattered (self 26%). Likely low-count PT cells or fragments.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "22": {
     "history": [
@@ -918,13 +1085,21 @@
       "evidence": "key genes PDGFRB,INMT,CPA3,MS4A2,IL1RL1,KIT: Mast genes CPA3, MS4A2, CTSG, SLC18A2, IL1RL1 exclusive, yet 61% of mass in glomeruli (x34) with PDGFRB, INMT highest; ITGA8, GATA3, PIEZO2, TPSAB1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Mesangial-like glomerular cells mixed with mast cells",
+      "confidence": "low",
+      "evidence": "key genes PDGFRB,INMT,CPA3,MS4A2,IL1RL1,KIT: Mast genes CPA3, MS4A2, CTSG, SLC18A2, IL1RL1 exclusive, yet 61% of mass in glomeruli (x34) with PDGFRB, INMT highest; ITGA8, GATA3, PIEZO2, TPSAB1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Mesangial-like glomerular cells mixed with mast cells",
     "confidence": "low",
     "evidence": "key genes PDGFRB,INMT,CPA3,MS4A2,IL1RL1,KIT: Mast genes CPA3, MS4A2, CTSG, SLC18A2, IL1RL1 exclusive, yet 61% of mass in glomeruli (x34) with PDGFRB, INMT highest; ITGA8, GATA3, PIEZO2, TPSAB1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "23": {
     "history": [
@@ -959,13 +1134,21 @@
       "evidence": "key genes PTPRC,CD3E,MS4A1,MZB1,CCR7,CD5L: T (CD3D, CD3E, CD2, IL7R, CCR7), B (MS4A1, CD79A) and plasma (MZB1, SLAMF7) genes exclusive, PTPRC highest, CD5L/MARCO top3; 40% of mass in the infiltrate ROI.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Immune infiltrate, mixed T, B and plasma cells with macrophages",
+      "confidence": "high",
+      "evidence": "key genes PTPRC,CD3E,MS4A1,MZB1,CCR7,CD5L: T (CD3D, CD3E, CD2, IL7R, CCR7), B (MS4A1, CD79A) and plasma (MZB1, SLAMF7) genes exclusive, PTPRC highest, CD5L/MARCO top3; 40% of mass in the infiltrate ROI.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Immune infiltrate, mixed T, B and plasma cells with macrophages",
     "confidence": "high",
     "evidence": "key genes PTPRC,CD3E,MS4A1,MZB1,CCR7,CD5L: T (CD3D, CD3E, CD2, IL7R, CCR7), B (MS4A1, CD79A) and plasma (MZB1, SLAMF7) genes exclusive, PTPRC highest, CD5L/MARCO top3; 40% of mass in the infiltrate ROI.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    }
   }
  }

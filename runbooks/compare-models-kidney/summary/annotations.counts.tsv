@@ -1,0 +1,65 @@
+layer	metric	value
+t12-f48	labels	48
+t12-f48	verdict RELIABLE-PROGRAM	31
+t12-f48	verdict REAL-BUT-UNSTABLE	10
+t12-f48	verdict UNCERTAIN	4
+t12-f48	verdict NOISE	3
+t12-f48	verifier corrections (any field)	8
+t12-f48	names changed by the verifier	4
+t12-f48	class disagreements	0
+t12-f48	change refined	20
+t12-f48	change same	17
+t12-f48	change renamed	7
+t12-f48	change now unresolved	4
+t12-f48	old name contradicted	4
+t12-f24	labels	24
+t12-f24	verdict RELIABLE-PROGRAM	18
+t12-f24	verdict UNCERTAIN	3
+t12-f24	verdict REAL-BUT-UNSTABLE	2
+t12-f24	verdict NOISE	1
+t12-f24	verifier corrections (any field)	1
+t12-f24	names changed by the verifier	1
+t12-f24	class disagreements	1
+t12-f24	change refined	10
+t12-f24	change renamed	7
+t12-f24	change same	6
+t12-f24	change now unresolved	1
+t12-f24	old name contradicted	7
+xeniumranger	labels	24
+xeniumranger	verdict RELIABLE-PROGRAM	15
+xeniumranger	verdict UNCERTAIN	4
+xeniumranger	verdict REAL-BUT-UNSTABLE	3
+xeniumranger	verdict not verified	2
+xeniumranger	verifier corrections (any field)	3
+xeniumranger	names changed by the verifier	3
+xeniumranger	class disagreements	0
+xeniumranger	change refined	13
+xeniumranger	change same	5
+xeniumranger	change renamed	4
+xeniumranger	change now unresolved	2
+xeniumranger	old name contradicted	3
+scres1	labels	31
+scres1	verdict RELIABLE-PROGRAM	15
+scres1	verdict UNCERTAIN	9
+scres1	verdict REAL-BUT-UNSTABLE	7
+scres1	verifier corrections (any field)	11
+scres1	names changed by the verifier	8
+scres1	class disagreements	4
+scres1	change renamed	14
+scres1	change refined	13
+scres1	change same	4
+scres1	old name contradicted	6
+all	labels	127
+all	verdict RELIABLE-PROGRAM	79
+all	verdict REAL-BUT-UNSTABLE	22
+all	verdict UNCERTAIN	20
+all	verdict NOISE	4
+all	verdict not verified	2
+all	verifier corrections (any field)	23
+all	names changed by the verifier	16
+all	class disagreements	5
+all	change refined	56
+all	change renamed	32
+all	change same	32
+all	change now unresolved	7
+all	old name contradicted	20

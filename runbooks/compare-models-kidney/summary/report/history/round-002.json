@@ -1,0 +1,237 @@
+{
+  "round": 2,
+  "date": "2026-11-05",
+  "title": "compare-models-kidney: three models of one kidney section, glomeruli and an immune infiltrate",
+  "claims": [
+    {
+      "id": "c_inf",
+      "title": "(b)(i) Immune infiltrate: is there a clear winner?",
+      "status": "supported",
+      "statement": "Yes: t12-f48. Its mean marker F1 over eight immune cell types is {{num:inf_t48}}, against {{num:inf_sc}}, {{num:inf_xr}} and {{num:inf_xrc}}; it resolves {{num:inf_t48_res}} of the eight (T, cytotoxic T/NK, B and plasma cells) and is the only model with a cell-cycle factor (38) and an IFN-gamma factor (40). See {{item:inf_dot}} and {{item:inf_scores}}."
+    },
+    {
+      "id": "c_glom",
+      "title": "(a)(i) Glomeruli: is there a clear winner?",
+      "status": "supported",
+      "statement": "No. t12-f48 ({{num:glom_t48}}) and Xenium Ranger's cluster profiles decoded per pixel ({{num:glom_xr}}) are tied: each is ahead in some glomeruli and no gap per glomerulus exceeds 0.04. Xenium Ranger's segmented cells ({{num:glom_xrc}}) are behind both in all five glomeruli. snRNA-seq ({{num:glom_sc}}) is behind the pixel decode in all five and behind t12-f48 in four; in glom_03 it is ahead of t12-f48 (0.773 against 0.758). See {{item:glom_dot}}."
+    },
+    {
+      "id": "c_sim",
+      "title": "(ii) How similar are the models' pixel-level labels?",
+      "status": "supported",
+      "statement": "In the glomeruli the two models learned on this section agree most (t12-f48 vs Xenium Ranger pixels, normalized mutual information, NMI, {{num:nmi_glom}}; t12-f48 vs snRNA-seq {{num:nmi_glom_sc}}); they differ on the border between endothelium and mesangium. In the infiltrate the models agree on where it is, not on what is in it: t12-f48's labels sit inside Xenium Ranger's ({{num:inf_within}}) but not the other way round ({{num:inf_within_rev}}), because t12-f48 subdivides their single immune label. These numbers compare the pixel decode; the flows ({{item:glom_flow}}, {{item:inf_flow}}) and crosstab dot plots show Xenium Ranger's segmented cells, the layer with the most visible differences."
+    },
+    {
+      "id": "c_names",
+      "title": "\"maybe your annotation is outdated? [...] Try to redo your annotations without relying on the default annotation in the cartostore\" (user)",
+      "status": "supported",
+      "statement": "The Catalog's names were AI aliases written before this analysis. Re-annotated from the evidence, the genes contradict the old name of {{num:n_contradicted}} of {{num:n_labels}} labels ({{num:t48_contra}} of them in t12-f48). The Verifier changed {{num:n_changed_ver}} of the Annotator's names and disagreed on the class of {{num:n_class}} labels. See {{item:names}}."
+    },
+    {
+      "id": "c_k31",
+      "title": "\"I do think that factor 31 should be podocyte\" (user)",
+      "status": "partial",
+      "statement": "Factor 31 is glomerular epithelium; whether it is podocytes or parietal epithelium stays open. It holds {{num:pod_t48}} of the podocyte proxy-gene molecules in the glomeruli (PDPN, GPRC5A, SNCA, IGF1, exclusive to it). Its placement does not decide between the two: the radial profile's edge is a circle fitted to a signature that includes these genes, and within that limit factor 31 concentrates at the glomerular edge ({{num:k31_rim}} at 0.8-1.2 radii, only {{num:k31_inside}} within 0.8, against {{num:k27_inside}} for the tuft program 27), peaking just beyond the ROI edge and slightly further out than the proxy genes ({{num:pg_rim}} of them at 0.8-1.2). In one glomerulus viewed in detail (glom_05) the podocyte labels of all three models form patches along the capillary loops and the outer surface of the tuft, on the tuft side of the dark ring of Bowman's space. See {{item:k31_radial}} and {{item:glom_maps}}."
+    },
+    {
+      "id": "c_b",
+      "title": "(agent observation) Xenium Ranger's cells put B-cell-rich cells into a proximal-tubule cluster",
+      "status": "open",
+      "statement": "In the infiltrate, {{num:b_in_tubule}} of t12-f48's naive B factor 17 falls in Xenium Ranger cluster 2, a proximal-tubule cluster across the section; the same B-cell genes then mark cluster 2 inside the infiltrate. See {{item:inf_xt_xrc}}."
+    }
+  ],
+  "numbers": {
+    "glom_t48": {
+      "label": "glomeruli, t12-f48 mean F1 (3 cell types)",
+      "value": 0.7731,
+      "display": "0.773"
+    },
+    "glom_xr": {
+      "label": "glomeruli, Xenium Ranger pixels mean F1",
+      "value": 0.7638,
+      "display": "0.764"
+    },
+    "glom_sc": {
+      "label": "glomeruli, snRNA-seq mean F1",
+      "value": 0.6997,
+      "display": "0.700"
+    },
+    "glom_xrc": {
+      "label": "glomeruli, Xenium Ranger cells mean F1",
+      "value": 0.6304,
+      "display": "0.630"
+    },
+    "glom_t24": {
+      "label": "glomeruli, t12-f24 (check) mean F1",
+      "value": 0.8075,
+      "display": "0.807"
+    },
+    "inf_t48": {
+      "label": "infiltrate, t12-f48 mean F1 (8 cell types)",
+      "value": 0.4671,
+      "display": "0.467"
+    },
+    "inf_sc": {
+      "label": "infiltrate, snRNA-seq mean F1",
+      "value": 0.2612,
+      "display": "0.261"
+    },
+    "inf_xr": {
+      "label": "infiltrate, Xenium Ranger pixels mean F1",
+      "value": 0.183,
+      "display": "0.183"
+    },
+    "inf_xrc": {
+      "label": "infiltrate, Xenium Ranger cells mean F1",
+      "value": 0.1881,
+      "display": "0.188"
+    },
+    "inf_t24": {
+      "label": "infiltrate, t12-f24 (check) mean F1",
+      "value": 0.3975,
+      "display": "0.398"
+    },
+    "inf_t48_res": {
+      "label": "infiltrate, cell types resolved by t12-f48",
+      "value": 4,
+      "display": "4"
+    },
+    "inf_t48_prog": {
+      "label": "infiltrate, t12-f48 mean F1 of 3 programs",
+      "value": 0.6465,
+      "display": "0.646"
+    },
+    "nmi_glom": {
+      "label": "glomeruli NMI, t12-f48 vs Xenium Ranger pixels",
+      "value": 0.5518,
+      "display": "0.55"
+    },
+    "nmi_glom_sc": {
+      "label": "glomeruli NMI, t12-f48 vs snRNA-seq",
+      "value": 0.3833,
+      "display": "0.38"
+    },
+    "inf_within": {
+      "label": "infiltrate, t12-f48 within Xenium Ranger pixels (a_within_b)",
+      "value": 0.5405,
+      "display": "0.54"
+    },
+    "inf_within_rev": {
+      "label": "infiltrate, Xenium Ranger pixels within t12-f48 (b_within_a)",
+      "value": 0.1644,
+      "display": "0.16"
+    },
+    "pod_t48": {
+      "label": "podocyte markers in t12-f48 factor 31 (glomeruli pooled)",
+      "value": 0.895916,
+      "display": "90%"
+    },
+    "pod_sc": {
+      "label": "podocyte markers in scres1 label 17",
+      "value": 0.666833,
+      "display": "67%"
+    },
+    "pod_xr": {
+      "label": "podocyte markers in xeniumranger cluster 12 (pixels)",
+      "value": 0.77988,
+      "display": "78%"
+    },
+    "pod_xrc": {
+      "label": "podocyte markers in xeniumranger-cell cluster 12 (cells)",
+      "value": 0.570219,
+      "display": "57%"
+    },
+    "k31_inside": {
+      "label": "t12-f48 31 within 0.8 radii (pooled)",
+      "value": 0.28996516353783625,
+      "display": "29%"
+    },
+    "k31_rim": {
+      "label": "t12-f48 31 at 0.8-1.2 radii",
+      "value": 0.5410296109928392,
+      "display": "54%"
+    },
+    "k31_out": {
+      "label": "t12-f48 31 beyond 1.2 radii",
+      "value": 0.16900522546932456,
+      "display": "17%"
+    },
+    "pg_rim": {
+      "label": "podocyte proxy genes at 0.8-1.2 radii",
+      "value": 0.4865229110512129,
+      "display": "49%"
+    },
+    "k27_inside": {
+      "label": "t12-f48 27 within 0.8 radii",
+      "value": 0.584147397057005,
+      "display": "58%"
+    },
+    "n_labels": {
+      "label": "labels re-annotated (4 layers)",
+      "value": 127,
+      "display": "127"
+    },
+    "n_contradicted": {
+      "label": "old (Catalog AI) names contradicted by the genes",
+      "value": 20,
+      "display": "20"
+    },
+    "n_changed_ver": {
+      "label": "names changed by the Verifier",
+      "value": 16,
+      "display": "16"
+    },
+    "n_class": {
+      "label": "class disagreements (Annotator vs Verifier)",
+      "value": 5,
+      "display": "5"
+    },
+    "n_noise": {
+      "label": "labels with a NOISE verdict",
+      "value": 4,
+      "display": "4"
+    },
+    "n_uncertain": {
+      "label": "labels with an UNCERTAIN verdict",
+      "value": 20,
+      "display": "20"
+    },
+    "t48_contra": {
+      "label": "t12-f48 old names contradicted",
+      "value": 4,
+      "display": "4"
+    },
+    "b_in_tubule": {
+      "label": "t12-f48 naive B factor 17 in Xenium Ranger cluster 2 (infiltrate)",
+      "value": 0.234269,
+      "display": "23%"
+    }
+  },
+  "items": {
+    "regions": "The section with the five glomeruli and the infiltrate",
+    "glom_dot": "Glomeruli: marker genes by label of each model (draft names)",
+    "glom_ms": "Glomeruli: where each marker set's molecules go (draft names)",
+    "glom_maps": "glom_05 in each layer (draft names)",
+    "glom_scores": "Glomeruli: F1 of the best label per marker set",
+    "glom_flow": "Glomeruli: flows of molecules between snRNA-seq, t12-f48 and Xenium Ranger cells (draft names)",
+    "glom_xt_sc": "glom_05: t12-f48 x snRNA-seq crosstab (draft names)",
+    "glom_xt_xrc": "glom_05: t12-f48 x Xenium Ranger cells crosstab (draft names)",
+    "k31_radial": "Radial profile around the five glomeruli (draft names)",
+    "k31_overview": "t12-f48 factors 31 and 27 over the whole section (draft names)",
+    "inf_dot": "Infiltrate: marker genes by label of each model (draft names)",
+    "inf_ms": "Infiltrate: where each marker set's molecules go (draft names)",
+    "inf_scores": "Infiltrate: F1 of the best label per marker set",
+    "inf_maps": "The infiltrate in each layer (draft names)",
+    "inf_flow": "Infiltrate: flows of molecules (draft names)",
+    "inf_xt_xrc": "Infiltrate: t12-f48 x Xenium Ranger cells crosstab (draft names)",
+    "inf_xt_sc": "Infiltrate: t12-f48 x snRNA-seq crosstab (draft names)",
+    "names": "Old (Catalog AI alias) vs new (draft) names of every label",
+    "glom_tab": "Glomerular marker-set scores (draft names)",
+    "inf_tab": "Infiltrate marker-set scores (draft names)"
+  },
+  "questions": [
+    "Approve, rename or reject the 127 draft names (names/); the five class disagreements first: t12-f24 4 and snRNA-seq 9, 18, 22, 23. Xenium Ranger 3 and 7 were not annotated (too few markers).",
+    "Factor 31: 'Podocytes' (Annotator, medium confidence) or 'Glomerular epithelium, podocyte-like' (Verifier, UNCERTAIN; second best parietal epithelial cells)?",
+    "One K per region: t12-f24 for glomeruli and t12-f48 for the infiltrate?"
+  ]
+}

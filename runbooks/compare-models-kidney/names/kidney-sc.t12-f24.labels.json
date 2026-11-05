@@ -58,6 +58,13 @@
    "source": "annotate apply t12-f24.verified.annotations.tsv (evidence sha256 1d25cfca0edb); Claude Code agent (Annotator) + Verifier corrections",
    "date": "2026-11-05",
    "by": "Claude Code agent (Annotator) + Verifier corrections"
+  },
+  {
+   "pass": 5,
+   "independent": false,
+   "source": "annotate apply t12-f24.verified.annotations.tsv (evidence sha256 488a975cdaa9); Claude Code agent (Annotator) + Verifier corrections",
+   "date": "2026-11-05",
+   "by": "Claude Code agent (Annotator) + Verifier corrections"
   }
  ],
  "labels": {
@@ -95,13 +102,21 @@
       "evidence": "key genes C7,PDGFRA,CRISPLD2,KCNK3,PTN,FBLN1: C7 exclusive with PDGFRA, CRISPLD2, KCNK3, PTN, STEAP4 highest: interstitial fibroblast program; PDGFRB/EDNRB shared with pericytes.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "C7+ interstitial fibroblasts",
+      "confidence": "high",
+      "evidence": "key genes C7,PDGFRA,CRISPLD2,KCNK3,PTN,FBLN1: C7 exclusive with PDGFRA, CRISPLD2, KCNK3, PTN, STEAP4 highest: interstitial fibroblast program; PDGFRB/EDNRB shared with pericytes.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "C7+ interstitial fibroblasts",
     "confidence": "high",
     "evidence": "key genes C7,PDGFRA,CRISPLD2,KCNK3,PTN,FBLN1: C7 exclusive with PDGFRA, CRISPLD2, KCNK3, PTN, STEAP4 highest: interstitial fibroblast program; PDGFRB/EDNRB shared with pericytes.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "1": {
     "history": [
@@ -136,13 +151,21 @@
       "evidence": "key genes GATM,CYP3A4,SLC22A8,TMEM174,CYP2B6,RBP5: CYP3A4, SLC22A8 exclusive; GATM, TMEM174, CYP2B6, RBP5 highest: proximal tubule. LRP2, CUBN, SLC34A1 off panel. Differs from 15 (GLYATL1/ACE2) and 5.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, CYP3A4+ SLC22A8+ segment",
+      "confidence": "high",
+      "evidence": "key genes GATM,CYP3A4,SLC22A8,TMEM174,CYP2B6,RBP5: CYP3A4, SLC22A8 exclusive; GATM, TMEM174, CYP2B6, RBP5 highest: proximal tubule. LRP2, CUBN, SLC34A1 off panel. Differs from 15 (GLYATL1/ACE2) and 5.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, CYP3A4+ SLC22A8+ segment",
     "confidence": "high",
     "evidence": "key genes GATM,CYP3A4,SLC22A8,TMEM174,CYP2B6,RBP5: CYP3A4, SLC22A8 exclusive; GATM, TMEM174, CYP2B6, RBP5 highest: proximal tubule. LRP2, CUBN, SLC34A1 off panel. Differs from 15 (GLYATL1/ACE2) and 5.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "2": {
     "history": [
@@ -177,13 +200,21 @@
       "evidence": "key genes UMOD,PPP1R1A,ARFGEF3,KNG1,PPP1R1B: UMOD exclusive with PPP1R1A, ARFGEF3 highest: thick ascending limb; SLC12A1 is off the panel. DE support is weak.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Thick ascending limb",
+      "confidence": "high",
+      "evidence": "key genes UMOD,PPP1R1A,ARFGEF3,KNG1,PPP1R1B: UMOD exclusive with PPP1R1A, ARFGEF3 highest: thick ascending limb; SLC12A1 is off the panel. DE support is weak.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Thick ascending limb",
     "confidence": "high",
     "evidence": "key genes UMOD,PPP1R1A,ARFGEF3,KNG1,PPP1R1B: UMOD exclusive with PPP1R1A, ARFGEF3 highest: thick ascending limb; SLC12A1 is off the panel. DE support is weak.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "3": {
     "history": [
@@ -218,13 +249,21 @@
       "evidence": "key genes CD14,CD163,MRC1,VSIG4,CPA3,CD1C: Macrophage genes (CD14, CD163, MRC1, VSIG4, MS4A6A) exclusive together with mast (CPA3, MS4A2) and cDC2 (CD1C, CLEC10A) genes: mixed myeloid program.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Myeloid program: macrophages with mast cells and cDC2",
+      "confidence": "medium",
+      "evidence": "key genes CD14,CD163,MRC1,VSIG4,CPA3,CD1C: Macrophage genes (CD14, CD163, MRC1, VSIG4, MS4A6A) exclusive together with mast (CPA3, MS4A2) and cDC2 (CD1C, CLEC10A) genes: mixed myeloid program.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Myeloid program: macrophages with mast cells and cDC2",
     "confidence": "medium",
     "evidence": "key genes CD14,CD163,MRC1,VSIG4,CPA3,CD1C: Macrophage genes (CD14, CD163, MRC1, VSIG4, MS4A6A) exclusive together with mast (CPA3, MS4A2) and cDC2 (CD1C, CLEC10A) genes: mixed myeloid program.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "4": {
     "history": [
@@ -259,13 +298,21 @@
       "evidence": "key genes MS4A1,BANK1,CD19,TCL1A,CD79A,CCR7: MS4A1, BANK1, CD19, TCL1A exclusive: B cells; CCL19, CCR7, SELL, LILRA4 add lymphoid-aggregate/pDC context. 64% of mass in infiltrate ROI (x11). [Verifier correction (RELIABLE-PROGRAM): was 'B cells in lymphoid aggregates'.]",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "B-cell-rich lymphoid aggregate program (B cells with pDC and CCL19+ cells)",
+      "confidence": "high",
+      "evidence": "key genes MS4A1,BANK1,CD19,TCL1A,CD79A,CCR7: MS4A1, BANK1, CD19, TCL1A exclusive: B cells; CCL19, CCR7, SELL, LILRA4 add lymphoid-aggregate/pDC context. 64% of mass in infiltrate ROI (x11). [Verifier correction (RELIABLE-PROGRAM): was 'B cells in lymphoid aggregates'.]",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "B-cell-rich lymphoid aggregate program (B cells with pDC and CCL19+ cells)",
     "confidence": "high",
     "evidence": "key genes MS4A1,BANK1,CD19,TCL1A,CD79A,CCR7: MS4A1, BANK1, CD19, TCL1A exclusive: B cells; CCL19, CCR7, SELL, LILRA4 add lymphoid-aggregate/pDC context. 64% of mass in infiltrate ROI (x11). [Verifier correction (RELIABLE-PROGRAM): was 'B cells in lymphoid aggregates'.]",
     "stale": false,
-    "pass": 4,
+    "pass": 5,
     "prev": "B cells in lymphoid aggregates"
    },
    "5": {
@@ -301,13 +348,21 @@
       "evidence": "key genes THY1,PCP4,SMIM24,DPEP1,GATM: SMIM24, DPEP1 highest with GATM, NAT8, SLC22A8 top3: proximal tubule; THY1 exclusive, PCP4 highest mark a variant. Weak DE; neighbours 9 and 1.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, THY1+ PCP4+ variant",
+      "confidence": "low",
+      "evidence": "key genes THY1,PCP4,SMIM24,DPEP1,GATM: SMIM24, DPEP1 highest with GATM, NAT8, SLC22A8 top3: proximal tubule; THY1 exclusive, PCP4 highest mark a variant. Weak DE; neighbours 9 and 1.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, THY1+ PCP4+ variant",
     "confidence": "low",
     "evidence": "key genes THY1,PCP4,SMIM24,DPEP1,GATM: SMIM24, DPEP1 highest with GATM, NAT8, SLC22A8 top3: proximal tubule; THY1 exclusive, PCP4 highest mark a variant. Weak DE; neighbours 9 and 1.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "6": {
     "history": [
@@ -342,13 +397,21 @@
       "evidence": "key genes PVALB,TMEM52B,KNG1,FXYD2,PROX1: PVALB, TMEM52B exclusive with KNG1, FXYD2, PROX1 highest: distal convoluted tubule; SLC12A3 and CALB1 are off the panel. Weak DE.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Distal convoluted tubule",
+      "confidence": "medium",
+      "evidence": "key genes PVALB,TMEM52B,KNG1,FXYD2,PROX1: PVALB, TMEM52B exclusive with KNG1, FXYD2, PROX1 highest: distal convoluted tubule; SLC12A3 and CALB1 are off the panel. Weak DE.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Distal convoluted tubule",
     "confidence": "medium",
     "evidence": "key genes PVALB,TMEM52B,KNG1,FXYD2,PROX1: PVALB, TMEM52B exclusive with KNG1, FXYD2, PROX1 highest: distal convoluted tubule; SLC12A3 and CALB1 are off the panel. Weak DE.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "7": {
     "history": [
@@ -383,13 +446,21 @@
       "evidence": "key genes ACKR1,SELE,DNASE1L3,ADGRL4,VWF,PECAM1: ACKR1, SELE, DNASE1L3, ADGRL4 exclusive with VWF, MMRN2, CD93 highest: peritubular capillary/venular endothelium; absent from glomeruli ROI.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "ACKR1+ peritubular capillary and venular endothelium",
+      "confidence": "high",
+      "evidence": "key genes ACKR1,SELE,DNASE1L3,ADGRL4,VWF,PECAM1: ACKR1, SELE, DNASE1L3, ADGRL4 exclusive with VWF, MMRN2, CD93 highest: peritubular capillary/venular endothelium; absent from glomeruli ROI.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "ACKR1+ peritubular capillary and venular endothelium",
     "confidence": "high",
     "evidence": "key genes ACKR1,SELE,DNASE1L3,ADGRL4,VWF,PECAM1: ACKR1, SELE, DNASE1L3, ADGRL4 exclusive with VWF, MMRN2, CD93 highest: peritubular capillary/venular endothelium; absent from glomeruli ROI.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "8": {
     "history": [
@@ -424,13 +495,21 @@
       "evidence": "key genes AQP2,AQP3,ELF5,STC1,GATA2: AQP2, AQP3, ELF5, STC1, ADH1C exclusive with GATA2 highest: collecting duct principal cells.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Collecting duct principal cells",
+      "confidence": "high",
+      "evidence": "key genes AQP2,AQP3,ELF5,STC1,GATA2: AQP2, AQP3, ELF5, STC1, ADH1C exclusive with GATA2 highest: collecting duct principal cells.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Collecting duct principal cells",
     "confidence": "high",
     "evidence": "key genes AQP2,AQP3,ELF5,STC1,GATA2: AQP2, AQP3, ELF5, STC1, ADH1C exclusive with GATA2 highest: collecting duct principal cells.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "9": {
     "history": [
@@ -465,13 +544,21 @@
       "evidence": "key genes MET,CXCL6,SCGN,TNC,LIF,MYC: SCGN, CXCL6 exclusive with LIF, FSTL3, MYC, TFPI highest and MET, TNC: injury/adaptive epithelial program. HAVCR1, VCAM1, PROM1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Injured/adaptive tubular epithelium (MET+ CXCL6+)",
+      "confidence": "medium",
+      "evidence": "key genes MET,CXCL6,SCGN,TNC,LIF,MYC: SCGN, CXCL6 exclusive with LIF, FSTL3, MYC, TFPI highest and MET, TNC: injury/adaptive epithelial program. HAVCR1, VCAM1, PROM1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Injured/adaptive tubular epithelium (MET+ CXCL6+)",
     "confidence": "medium",
     "evidence": "key genes MET,CXCL6,SCGN,TNC,LIF,MYC: SCGN, CXCL6 exclusive with LIF, FSTL3, MYC, TFPI highest and MET, TNC: injury/adaptive epithelial program. HAVCR1, VCAM1, PROM1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "10": {
     "history": [
@@ -506,13 +593,21 @@
       "evidence": "key genes SOX17,BTNL9,TCF15,RAMP2,CD34,CRHBP: SOX17, BTNL9, TCF15, RAMP2 exclusive; 27% of mass in glomeruli (x15), beside 21. GEC markers EHD3, EMCN, PLAT off panel, so glomerular vs arteriolar split is open.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "SOX17+ glomerular capillary and arteriolar endothelium",
+      "confidence": "medium",
+      "evidence": "key genes SOX17,BTNL9,TCF15,RAMP2,CD34,CRHBP: SOX17, BTNL9, TCF15, RAMP2 exclusive; 27% of mass in glomeruli (x15), beside 21. GEC markers EHD3, EMCN, PLAT off panel, so glomerular vs arteriolar split is open.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "SOX17+ glomerular capillary and arteriolar endothelium",
     "confidence": "medium",
     "evidence": "key genes SOX17,BTNL9,TCF15,RAMP2,CD34,CRHBP: SOX17, BTNL9, TCF15, RAMP2 exclusive; 27% of mass in glomeruli (x15), beside 21. GEC markers EHD3, EMCN, PLAT off panel, so glomerular vs arteriolar split is open.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "11": {
     "history": [
@@ -547,13 +642,21 @@
       "evidence": "key genes KRT7,SST,MET,AGR3,TOP2A,CENPF: SST, AGR3, SFTA2, MLPH, CAPN8 exclusive with KRT7, MET, EPCAM highest: dedifferentiated epithelium; TOP2A, CCNB2, CENPF exclusive add proliferation.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "KRT7+ injured tubular epithelium with cell-cycle program",
+      "confidence": "medium",
+      "evidence": "key genes KRT7,SST,MET,AGR3,TOP2A,CENPF: SST, AGR3, SFTA2, MLPH, CAPN8 exclusive with KRT7, MET, EPCAM highest: dedifferentiated epithelium; TOP2A, CCNB2, CENPF exclusive add proliferation.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "KRT7+ injured tubular epithelium with cell-cycle program",
     "confidence": "medium",
     "evidence": "key genes KRT7,SST,MET,AGR3,TOP2A,CENPF: SST, AGR3, SFTA2, MLPH, CAPN8 exclusive with KRT7, MET, EPCAM highest: dedifferentiated epithelium; TOP2A, CCNB2, CENPF exclusive add proliferation.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "12": {
     "history": [
@@ -588,13 +691,21 @@
       "evidence": "key genes MYH11,DES,ACTA2,CNN1,RERGL: MYH11, DES, ACTA2, CNN1, RERGL exclusive with MYLK, KCNMA1 highest: (arterial) vascular smooth muscle.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Vascular smooth muscle cells",
+      "confidence": "high",
+      "evidence": "key genes MYH11,DES,ACTA2,CNN1,RERGL: MYH11, DES, ACTA2, CNN1, RERGL exclusive with MYLK, KCNMA1 highest: (arterial) vascular smooth muscle.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Vascular smooth muscle cells",
     "confidence": "high",
     "evidence": "key genes MYH11,DES,ACTA2,CNN1,RERGL: MYH11, DES, ACTA2, CNN1, RERGL exclusive with MYLK, KCNMA1 highest: (arterial) vascular smooth muscle.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "13": {
     "history": [
@@ -629,13 +740,21 @@
       "evidence": "key genes TRAC,CD3E,CD8A,GZMK,PRF1,NKG7: TRAC, CD3E, CD3D, CD8A, GZMK, PRF1, NKG7, GNLY all exclusive: T cells, CD8 cytotoxic predominant with NK genes; enriched in infiltrate (x4.3).",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "CD8-predominant cytotoxic T and NK cells",
+      "confidence": "high",
+      "evidence": "key genes TRAC,CD3E,CD8A,GZMK,PRF1,NKG7: TRAC, CD3E, CD3D, CD8A, GZMK, PRF1, NKG7, GNLY all exclusive: T cells, CD8 cytotoxic predominant with NK genes; enriched in infiltrate (x4.3).",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "CD8-predominant cytotoxic T and NK cells",
     "confidence": "high",
     "evidence": "key genes TRAC,CD3E,CD8A,GZMK,PRF1,NKG7: TRAC, CD3E, CD3D, CD8A, GZMK, PRF1, NKG7, GNLY all exclusive: T cells, CD8 cytotoxic predominant with NK genes; enriched in infiltrate (x4.3).",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "14": {
     "history": [
@@ -670,13 +789,21 @@
       "evidence": "key genes FGL2,CA4,RAPGEF3,MEST,PPP1R1B: Only FGL2, CA4 exclusive and RAPGEF3 highest; rest top3. Weak DE. Neighbours 2 (TAL, x4.0) chose a TAL-associated reading; identity uncertain.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Thick ascending limb-associated FGL2+ CA4+ program",
+      "confidence": "low",
+      "evidence": "key genes FGL2,CA4,RAPGEF3,MEST,PPP1R1B: Only FGL2, CA4 exclusive and RAPGEF3 highest; rest top3. Weak DE. Neighbours 2 (TAL, x4.0) chose a TAL-associated reading; identity uncertain.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Thick ascending limb-associated FGL2+ CA4+ program",
     "confidence": "low",
     "evidence": "key genes FGL2,CA4,RAPGEF3,MEST,PPP1R1B: Only FGL2, CA4 exclusive and RAPGEF3 highest; rest top3. Weak DE. Neighbours 2 (TAL, x4.0) chose a TAL-associated reading; identity uncertain.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "15": {
     "history": [
@@ -711,13 +838,21 @@
       "evidence": "key genes GLYATL1,ACE2,NAT8,ANPEP,BBOX1: GLYATL1, ACE2 exclusive with NAT8, ANPEP, BBOX1 highest: proximal tubule, a segment distinct from 1 (CYP3A4/SLC22A8). LRP2, CUBN off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Proximal tubule, GLYATL1+ ACE2+ segment",
+      "confidence": "medium",
+      "evidence": "key genes GLYATL1,ACE2,NAT8,ANPEP,BBOX1: GLYATL1, ACE2 exclusive with NAT8, ANPEP, BBOX1 highest: proximal tubule, a segment distinct from 1 (CYP3A4/SLC22A8). LRP2, CUBN off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Proximal tubule, GLYATL1+ ACE2+ segment",
     "confidence": "medium",
     "evidence": "key genes GLYATL1,ACE2,NAT8,ANPEP,BBOX1: GLYATL1, ACE2 exclusive with NAT8, ANPEP, BBOX1 highest: proximal tubule, a segment distinct from 1 (CYP3A4/SLC22A8). LRP2, CUBN off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "16": {
     "history": [
@@ -752,13 +887,21 @@
       "evidence": "key genes PDPN,PTGDS,MFAP5,DPT,MMRN1,CHGA: PDPN, PTGDS, MMRN1, CHGA, MFAP5, DPT exclusive span several types; 11.5% in glomeruli (x6.5). Podocyte markers NPHS1/2, PODXL, WT1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Mixed PDPN+ PTGDS+ program: adventitial fibroblasts, lymphatics and podocyte signal",
+      "confidence": "low",
+      "evidence": "key genes PDPN,PTGDS,MFAP5,DPT,MMRN1,CHGA: PDPN, PTGDS, MMRN1, CHGA, MFAP5, DPT exclusive span several types; 11.5% in glomeruli (x6.5). Podocyte markers NPHS1/2, PODXL, WT1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Mixed PDPN+ PTGDS+ program: adventitial fibroblasts, lymphatics and podocyte signal",
     "confidence": "low",
     "evidence": "key genes PDPN,PTGDS,MFAP5,DPT,MMRN1,CHGA: PDPN, PTGDS, MMRN1, CHGA, MFAP5, DPT exclusive span several types; 11.5% in glomeruli (x6.5). Podocyte markers NPHS1/2, PODXL, WT1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "17": {
     "history": [
@@ -793,13 +936,21 @@
       "evidence": "key genes MZB1,TNFRSF17,PRDM1,DERL3,TENT5C,SLAMF7: MZB1, TNFRSF17, PRDM1, DERL3, TENT5C, SLAMF7, FKBP11 all exclusive: antibody-secreting plasma cells.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Plasma cells",
+      "confidence": "high",
+      "evidence": "key genes MZB1,TNFRSF17,PRDM1,DERL3,TENT5C,SLAMF7: MZB1, TNFRSF17, PRDM1, DERL3, TENT5C, SLAMF7, FKBP11 all exclusive: antibody-secreting plasma cells.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Plasma cells",
     "confidence": "high",
     "evidence": "key genes MZB1,TNFRSF17,PRDM1,DERL3,TENT5C,SLAMF7: MZB1, TNFRSF17, PRDM1, DERL3, TENT5C, SLAMF7, FKBP11 all exclusive: antibody-secreting plasma cells.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "18": {
     "history": [
@@ -834,13 +985,21 @@
       "evidence": "key genes VCAN,SFRP2,SFRP4,THBS2,TNC,FBN1: VCAN, SFRP2, SFRP4, THBS2, TIMP4 exclusive with TNC, FBN1 highest: ECM-producing fibroblasts distinct from C7+ factor 0; ADIPOQ, S100A12 are minor admixture.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "VCAN+ SFRP2+ matrix fibroblasts",
+      "confidence": "medium",
+      "evidence": "key genes VCAN,SFRP2,SFRP4,THBS2,TNC,FBN1: VCAN, SFRP2, SFRP4, THBS2, TIMP4 exclusive with TNC, FBN1 highest: ECM-producing fibroblasts distinct from C7+ factor 0; ADIPOQ, S100A12 are minor admixture.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "VCAN+ SFRP2+ matrix fibroblasts",
     "confidence": "medium",
     "evidence": "key genes VCAN,SFRP2,SFRP4,THBS2,TNC,FBN1: VCAN, SFRP2, SFRP4, THBS2, TIMP4 exclusive with TNC, FBN1 highest: ECM-producing fibroblasts distinct from C7+ factor 0; ADIPOQ, S100A12 are minor admixture.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "19": {
     "history": [
@@ -875,13 +1034,21 @@
       "evidence": "key genes SLC4A1,FOXI1,HEPACAM2,KIT,CFTR: FOXI1, HEPACAM2 exclusive: intercalated cells; SLC4A1 and KIT exclusive mark type A. SLC26A4 and ATP6V1B1 off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Type A intercalated cells",
+      "confidence": "high",
+      "evidence": "key genes SLC4A1,FOXI1,HEPACAM2,KIT,CFTR: FOXI1, HEPACAM2 exclusive: intercalated cells; SLC4A1 and KIT exclusive mark type A. SLC26A4 and ATP6V1B1 off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Type A intercalated cells",
     "confidence": "high",
     "evidence": "key genes SLC4A1,FOXI1,HEPACAM2,KIT,CFTR: FOXI1, HEPACAM2 exclusive: intercalated cells; SLC4A1 and KIT exclusive mark type A. SLC26A4 and ATP6V1B1 off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "20": {
     "history": [
@@ -916,13 +1083,21 @@
       "evidence": "key genes MEST,GDF15,COL17A1,GPC3,NTN4,ADAMTS1: MEST, GDF15, GPC3, NTN4, ADAMTS1 highest, COL17A1 exclusive: stressed distal epithelium beside 11 and 14; GKN2, AQP8, SLC26A3, AHSP likely noise. Diffuse (self 20%).",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Injured distal epithelium GDF15+ COL17A1+ with off-target low-count genes",
+      "confidence": "low",
+      "evidence": "key genes MEST,GDF15,COL17A1,GPC3,NTN4,ADAMTS1: MEST, GDF15, GPC3, NTN4, ADAMTS1 highest, COL17A1 exclusive: stressed distal epithelium beside 11 and 14; GKN2, AQP8, SLC26A3, AHSP likely noise. Diffuse (self 20%).",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Injured distal epithelium GDF15+ COL17A1+ with off-target low-count genes",
     "confidence": "low",
     "evidence": "key genes MEST,GDF15,COL17A1,GPC3,NTN4,ADAMTS1: MEST, GDF15, GPC3, NTN4, ADAMTS1 highest, COL17A1 exclusive: stressed distal epithelium beside 11 and 14; GKN2, AQP8, SLC26A3, AHSP likely noise. Diffuse (self 20%).",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "21": {
     "history": [
@@ -957,13 +1132,21 @@
       "evidence": "key genes PDGFRB,IL1RL1,TBX3,MYLK,FHL2,CAVIN1: IL1RL1, TBX3 exclusive, PDGFRB highest with MYLK, CAVIN1; 71% of mass in glomeruli (x40) drove mesangial. ITGA8, PIEZO2 and podocyte markers off panel.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Mesangial cells (glomerular PDGFRB+ IL1RL1+)",
+      "confidence": "medium",
+      "evidence": "key genes PDGFRB,IL1RL1,TBX3,MYLK,FHL2,CAVIN1: IL1RL1, TBX3 exclusive, PDGFRB highest with MYLK, CAVIN1; 71% of mass in glomeruli (x40) drove mesangial. ITGA8, PIEZO2 and podocyte markers off panel.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Mesangial cells (glomerular PDGFRB+ IL1RL1+)",
     "confidence": "medium",
     "evidence": "key genes PDGFRB,IL1RL1,TBX3,MYLK,FHL2,CAVIN1: IL1RL1, TBX3 exclusive, PDGFRB highest with MYLK, CAVIN1; 71% of mass in glomeruli (x40) drove mesangial. ITGA8, PIEZO2 and podocyte markers off panel.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "22": {
     "history": [
@@ -998,13 +1181,21 @@
       "evidence": "key genes HMGCS2,ADH4,CDH16,GATA2,ADH1C: HMGCS2, ADH4, C6orf118 exclusive, CDH16 highest with GATA2, ADH1C: collecting-duct-like; minor, weak DE, diffuse (self 12%), near 19 and 8.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Collecting duct HMGCS2+ ADH4+ minor program",
+      "confidence": "low",
+      "evidence": "key genes HMGCS2,ADH4,CDH16,GATA2,ADH1C: HMGCS2, ADH4, C6orf118 exclusive, CDH16 highest with GATA2, ADH1C: collecting-duct-like; minor, weak DE, diffuse (self 12%), near 19 and 8.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Collecting duct HMGCS2+ ADH4+ minor program",
     "confidence": "low",
     "evidence": "key genes HMGCS2,ADH4,CDH16,GATA2,ADH1C: HMGCS2, ADH4, C6orf118 exclusive, CDH16 highest with GATA2, ADH1C: collecting-duct-like; minor, weak DE, diffuse (self 12%), near 19 and 8.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    },
    "23": {
     "history": [
@@ -1039,13 +1230,21 @@
       "evidence": "key genes FGFBP1,LGR5,SERPINB2,HIGD1B: Minor, weak DE (16 genes); FGFBP1, LGR5, SERPINB2, HIGD1B, AQP9, BMX share no biology; self 2%, cited by 8: diffuse, likely noise.",
       "by": "Claude Code agent (Annotator) + Verifier corrections",
       "date": "2026-11-05"
+     },
+     {
+      "pass": 5,
+      "label": "Unresolved (FGFBP1+ LGR5+)",
+      "confidence": "low",
+      "evidence": "key genes FGFBP1,LGR5,SERPINB2,HIGD1B: Minor, weak DE (16 genes); FGFBP1, LGR5, SERPINB2, HIGD1B, AQP9, BMX share no biology; self 2%, cited by 8: diffuse, likely noise.",
+      "by": "Claude Code agent (Annotator) + Verifier corrections",
+      "date": "2026-11-05"
      }
     ],
     "label": "Unresolved (FGFBP1+ LGR5+)",
     "confidence": "low",
     "evidence": "key genes FGFBP1,LGR5,SERPINB2,HIGD1B: Minor, weak DE (16 genes); FGFBP1, LGR5, SERPINB2, HIGD1B, AQP9, BMX share no biology; self 2%, cited by 8: diffuse, likely noise.",
     "stale": false,
-    "pass": 4
+    "pass": 5
    }
   }
  }

@@ -2,6 +2,11 @@
 
 > Status: draft · created 2026-11-04, re-annotated 2026-11-05 · Datasets and skills: see `runbook.yaml` · all
 > factor and cluster names are **draft names** until the user approves them
+>
+> **Summary page:** [summary/report.html](summary/report.html), a self-contained local page (open it in a
+> browser) with the claims and their status, every number read from its table, the figures, the interactive
+> Sankeys, the old-vs-new names table and the open questions. Built from `summary/report.yaml` by `run.sh`
+> section 14.
 
 The question was how three models of one Xenium kidney section characterize glomeruli and an immune infiltrate:
 the 48-factor pixel-level LDA (t12-f48), a projection of 31 snRNA-seq cell types (scres1), and Xenium Ranger's
@@ -14,7 +19,9 @@ cells (0.63). The results come from one section, five glomeruli and one infiltra
 
 The second round (2026-11-05) **re-annotated every layer without the Catalog's names**. The Catalog's AI names
 were contradicted by the genes for 20 of 127 labels. t12-f48's factor 31, the Catalog's "StromalFibroblastProgram",
-is the podocyte-like glomerular epithelium: it holds 90% of the podocyte proxy genes and lies inside the tufts.
+is glomerular epithelium (draft name "Glomerular epithelium, podocyte-like"; Verifier: UNCERTAIN, second best
+parietal epithelial cells): it holds 90% of the podocyte proxy genes and concentrates at the glomerular edge, but
+these genes and its placement do not separate podocytes from parietal epithelium.
 The scores do not depend on names, so they did not change; the figures now show the new names with factor numbers.
 
 ## Prompt
@@ -142,7 +149,7 @@ The changes that matter for this question:
 
 | Layer | K | Old (Catalog AI alias) | New (draft) | Why |
 |---|---|---|---|---|
-| t12-f48 | 31 | StromalFibroblastProgram | Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+) | PDPN, GPRC5A, SNCA, IGF1 exclusive to it; inside the tufts (below) |
+| t12-f48 | 31 | StromalFibroblastProgram | Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+) | PDPN, GPRC5A, SNCA, IGF1 exclusive to it; at the glomerular edge; Verifier: UNCERTAIN (below) |
 | t12-f48 | 12 | LymphaticEndothelium | Venous peritubular endothelium (DNASE1L3+ ACKR1+) | venous genes, not lymphatic |
 | t12-f48 | 34 | GlomerularEndothelium | TAL and peritubular mixed program (UMOD+ HEMGN+) | UMOD-led, not glomerular |
 | t12-f48 | 26 | InjuredEndothelialStressProgram | Tubular injury stress program (ADAMTS1+ SST+ EDN1+) | on injured and TAL cells |
@@ -159,22 +166,30 @@ The changes that matter for this question:
 For scres1, most reference markers are not on this 377-gene panel (20 of about 520 are); its labels are reference
 cell types, several of which barely occur on this section, and four labels hold 82% of the decoded molecules.
 
-**Factor 31: podocytes or parietal epithelium?** The Annotator named it podocytes (medium); the Verifier kept the
-identity open between podocytes and parietal epithelial cells, because PDPN and GPRC5A mark both and the canonical
-podocyte genes are not on the panel, and because 45% of its mass lies inside the five ROIs. Two checks:
+**Factor 31: podocytes or parietal epithelium?** The Annotator named it "Podocytes (PDPN+ GPRC5A+)" (medium
+confidence). The Verifier's verdict is **UNCERTAIN**, with the name "Glomerular epithelium, podocyte-like" and the
+second best "Parietal epithelial cells". Its reason, verbatim: *"Podocyte identity is a proxy (canonical podocyte
+genes off panel) and the spatial evidence does not separate podocytes from parietal epithelium: only 45.1 % of the
+factor's mass lies in the glomerular ROIs (x25.4), against 78.6 % for the tuft program 27 it supposedly coats; 31
+has about twice as much mass outside the ROIs as 27 (0.48 % vs 0.24 % of all counts), the pattern expected of
+Bowman's capsule / periglomerular cells rather than tuft-bound podocytes. Its company also includes the tubular
+stress factor 26 (x5.0). PDPN and GPRC5A pin glomerular epithelium, not podocyte versus PEC."* Two further checks,
+neither of which settles it:
 
-- **Radial profile.** Around the five glomeruli, factor 31 rises toward the edge of the tuft exactly as the
-  podocyte proxy genes do, while the tuft program K27 and the mesangial-candidate genes peak inside. Pooled, 29% of
-  K31 lies within 0.8 radii, 54% between 0.8 and 1.2 and 17% beyond 1.2 (the genes: 31%, 49%, 21%; K27: 58%,
-  37%, 5%) ([zones](summary/glomeruli.radial-zones.tsv)). The ROI edge comes from a signature that includes the
-  podocyte genes, so this alone cannot separate the outer tuft from the capsule.
-- **The maps** settle most of it. In glom_05 the podocyte labels of all three models (K31, scres1 17,
-  xeniumranger 12) form patches along the capillary loops and the outer surface of the tuft, inside the dark band
-  of Bowman's space; the capsule beyond carries almost none. Outside the five ROIs, K31 forms a few small clusters
-  and scattered spots ([overview](summary/k31-overview.webp)).
+- **Radial profile.** The ROI edge (radius 1) is a circle fitted to a signature that includes the podocyte genes,
+  so the profile cannot separate the outer tuft from the capsule. With that limit: factor 31 concentrates at the
+  glomerular edge. Pooled, 29% of it lies within 0.8 radii, 54% between 0.8 and 1.2 and 17% beyond 1.2 (within
+  crops of radius + 60 µm), and its profile peaks just beyond the ROI edge, slightly further out than the podocyte
+  proxy genes (30%, 49%, 21%). The tuft program 27 and the mesangial-candidate genes peak inside (27: 58%, 37%,
+  5%) ([zones](summary/glomeruli.radial-zones.tsv)).
+- **The map of one glomerulus.** In glom_05 the podocyte labels of all three models (t12-f48 31, scres1 17,
+  xeniumranger 12) form patches along the capillary loops and the outer surface of the tuft, on the tuft side of
+  the dark ring of Bowman's space; the capsule beyond carries little. This is one glomerulus. Outside the five
+  ROIs, factor 31 forms a few small clusters and scattered spots ([overview](summary/k31-overview.webp)), which may
+  include glomeruli the detection missed.
 
-So factor 31 behaves as **podocytes**, with a possible small parietal share. The name stays the Verifier's draft
-until the user decides.
+So the evidence is mixed: the genes and the glom_05 map fit podocytes; the mass outside the ROIs and the radial
+peak at the edge fit the Verifier's capsule / periglomerular reading. The name stays draft until the user decides.
 
 ![Radial profile around the five glomeruli: share of molecules / share of area against distance from the centre](summary/k31-radial.webp)
 
@@ -213,10 +228,12 @@ Sankeys and marker-share bars draw the same tables. `cartoagent compare-models` 
 
 ([scores](summary/glomeruli.scores.tsv), [means](summary/glomeruli.summary.tsv),
 [per glomerulus](summary/glomeruli.per-roi-f1.tsv): t12-f48 ahead in three, the pixel decode in two, no gap
-above 0.04; snRNA-seq and the segmented cells behind in all five.)
+above 0.04; Xenium Ranger's segmented cells behind both in all five; snRNA-seq behind the pixel decode in all
+five and behind t12-f48 in four: in glom_03 it is ahead of t12-f48, 0.773 against 0.758.)
 
 The dot plot shows what each model makes of the glomerulus. In t12-f48, the podocyte-like factor 31, the tuft
-program 27 and capillary endothelium 5 each own one block of marker genes. snRNA-seq's podocyte label 17 is as
+program 27 and capillary endothelium 5 each hold most of one block of marker genes (27 falls just short of the
+score's ownership rule: its mesangial-set enrichment is 1.9, below 2). snRNA-seq's podocyte label 17 is as
 clean, but it splits the glomerular endothelium between 24 and 25, and the mesangial-candidate genes go to its
 stromal catch-all 19. Xenium Ranger's cells keep podocytes apart (12) but mix the rest: 22 is mesangial-like with
 mast cells, 19 endothelium with adipocytes, 17 thick-ascending-limb doublets.
@@ -230,7 +247,7 @@ Glomerular endothelium: 69%, 84%, 38% (snRNA-seq's split) and 65%
 
 ![Glomeruli: which label of each layer receives each marker set's molecules; the right column is the share in the label named for that cell type (draft names)](summary/glomeruli-marker-shares.webp)
 
-![glom_05 in each layer: the podocyte (vermilion), glomerular endothelium (blue) and mesangial (green) labels; all other labels grey (draft names)](summary/glomerulus-maps.webp)
+![glom_05 in each layer: orange = the podocyte label; blue = the endothelial label holding most glomerular endothelium markers (snRNA-seq 25; its label 24 "Glomerular endothelium" is grey); green = the mesangial-candidate label; all other labels grey; the Xenium Ranger cells panel uses the xeniumranger colours (draft names)](summary/glomerulus-maps.webp)
 
 **(ii) The two models learned from this section agree most.** t12-f48 and Xenium Ranger's pixel decode have
 NMI 0.55 and ARI 0.49; snRNA-seq and the pixel decode 0.47 / 0.43; Xenium Ranger's two layers 0.43 / 0.47;
@@ -266,7 +283,8 @@ glomeruli. On the measured genes, the glomerular profiles of t12-f48 and Xenium 
 
 ([scores](summary/infiltrate.scores.tsv), [means](summary/infiltrate.summary.tsv))
 
-The dot plot shows the difference at a glance. t12-f48 has one factor per immune type: T-cell zone program 13,
+The dot plot shows the difference at a glance. t12-f48 has a factor of its own for six of the eight immune types
+(the Treg genes fall in 13 and 40, the pDC genes in 13): T-cell zone program 13,
 cytotoxic CD8 T 22, NK 43, naive B 17, plasma 23, resident macrophages 10, classical monocytes 15, non-classical
 monocytes 37, cDC2 25, mast cells 41, plus a cell-cycle program 38 and an IFN-γ niche 40 that carries the Treg
 genes. snRNA-seq has one immune label (29, "T cell and macrophage") and puts the genes no reference type covers
@@ -332,7 +350,7 @@ These are properties of the three fitted models, not of their methods in general
 | **(i) characterization** | No clear winner: t12-f48 0.773 and Xenium Ranger's pixel decode 0.764 are tied; snRNA-seq 0.700; Xenium Ranger cells 0.630 | **t12-f48**: 0.467 against 0.261, 0.183 and 0.188; 4 cell types resolved against 0; the only model with proliferation and IFN-γ factors |
 | **(ii) pixel-level similarity** | t12-f48 and Xenium Ranger agree most (NMI 0.55); they differ on the endothelium–mesangium border | all lump the region but t12-f48, which subdivides their immune label |
 | **(iii) trade-offs** | more factors split glomerular cells slightly (t12-f24 0.808); segmentation costs F1 | resolution needs many factors or an immune-rich reference |
-| **names** | t12-f48 31 is podocyte-like epithelium inside the tufts, not a stromal fibroblast | the Catalog's immune names were mostly right; scres1's catch-all labels are now named as such |
+| **names** | t12-f48 31 is glomerular epithelium (podocytes or parietal cells; Verifier UNCERTAIN), not a stromal fibroblast | the Catalog's immune names were mostly right; scres1's catch-all labels are now named as such |
 
 ## Reproduce
 

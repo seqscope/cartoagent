@@ -175,22 +175,23 @@ def plot_scores(t, path, region):
     layers = list(dict.fromkeys(t["layer"]))
     cts = list(dict.fromkeys(t["cell_type"]))
     piv = {c: t.pivot(index="cell_type", columns="layer", values=c).reindex(index=cts, columns=layers)
-           for c in ("f1", "best_name", "capture", "specificity")}
+           for c in ("f1", "best_K", "capture", "specificity")}
     n = t.drop_duplicates("cell_type").set_index("cell_type")
-    fig, ax = plt.subplots(figsize=(2.3 + 2.6 * len(layers), 0.9 + 0.55 * len(cts)))
+    fig, ax = plt.subplots(figsize=(2.3 + 1.6 * len(layers), 0.9 + 0.55 * len(cts)))
     im = ax.imshow(piv["f1"].values.astype(float), cmap="viridis", vmin=0, vmax=1, aspect="auto")
     for i in range(len(cts)):
         for j in range(len(layers)):
             v = piv["f1"].values[i, j]
-            txt = (f"{piv['best_name'].values[i, j]}\ncap {piv['capture'].values[i, j]:.2f} "
-                   f"spec {piv['specificity'].values[i, j]:.2f}")
+            k = piv["best_K"].values[i, j]           # the label's number only: names are in the scores table
+            txt = (f"K{int(k)}  F1 {v:.2f}\ncap {piv['capture'].values[i, j]:.2f} "
+                   f"spec {piv['specificity'].values[i, j]:.2f}") if v == v and k == k and int(k) >= 0 else "none"
             ax.text(j, i, txt, ha="center", va="center", fontsize=6.5,
                     color="white" if (v if v == v else 0) < 0.55 else "black")
     ax.set_xticks(range(len(layers)), layers, fontsize=8)
     ax.set_yticks(range(len(cts)), [f"{c}{' (program)' if n.loc[c, 'kind'] == 'program' else ''}\n"
                                     f"({n.loc[c, 'marker_molecules']:,} marker molecules)" for c in cts],
                   fontsize=7.5)
-    ax.set_title(f"{region}: F1 of the best label (capture x specificity) per marker set and layer", fontsize=9)
+    ax.set_title(f"{region}: F1 of the best label K per marker set and layer (names: the scores table)", fontsize=9)
     fig.colorbar(im, ax=ax, shrink=0.6, label="F1")
     fig.tight_layout()
     fig.savefig(path, dpi=150)

@@ -65,6 +65,20 @@ def test_check_sizes(checkout, run_json):
     assert not runbook.check(d).errors
 
 
+def test_check_warns_without_summary_page(checkout, run_json):
+    run_json("runbook", "new", "nopage")
+    d = checkout / "private" / "runbooks" / "nopage"
+    page = lambda: [i for i in runbook.check(d).warnings if "report.html" in i.message]   # noqa: E731
+    for p in (d / "summary").iterdir():                  # a fresh Runbook: nothing summarised yet, no warning
+        if p.is_file():
+            p.unlink()
+    assert not page()
+    (d / "summary" / "scores.tsv").write_text("a\tb\n1\t2\n")
+    assert page()                                         # findings without their Summary page
+    (d / "summary" / "report.html").write_text("<html></html>")
+    assert not page()
+
+
 def test_public_rules_catch_paths_and_local_datasets(checkout, run_json):
     run_json("runbook", "new", "leaky", "--dataset", "local=/Users/someone/data/x")
     d = checkout / "private" / "runbooks" / "leaky"

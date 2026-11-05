@@ -233,6 +233,15 @@ cp "$OUT/roi/glom.rois.tsv" "$SUM/glomeruli.rois.tsv"
 cp "$OUT/roi/infiltrate.rois.tsv" "$SUM/infiltrate.rois.tsv"
 cp "$OUT/tables/regions.composition.tsv" "$SUM/regions.composition.tsv"
 cp "$OUT/tables/annotations.names-compare.tsv" "$SUM/annotations.old-vs-new.tsv"
+cp "$OUT/tables/annotations.names-counts.tsv" "$SUM/annotations.counts.tsv"
+for R in glomeruli infiltrate; do   # the Sankey data without its "files" block (absolute output paths of this machine)
+  "$PY" -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("files", None); json.dump(d, open(sys.argv[2], "w"), indent=1)' \
+    "$OUT/figures/$R.sankey.json" "$SUM/$R.sankey.json"
+done
 cp "$OUT/radial/glomeruli.radial.tsv" "$OUT/radial/glomeruli.radial-zones.tsv" "$SUM/"
 for R in glomeruli infiltrate; do cp "$OUT/tables/$R.marker-shares.tsv" "$SUM/"; done
 cp "$HERE/markers.tsv" "$SUM/markers.tsv"
+
+# 14. The Summary page: summary/report.html from summary/report.yaml (numbers re-read from the TSVs above)
+"$CA" report check --runbook compare-models-kidney --numbers
+"$CA" report build --runbook compare-models-kidney

@@ -453,6 +453,11 @@ def check(folder, public=None, include_transcripts=True):
         add(Issue("error", "README.md", "missing"))
     else:
         _check_readme((folder / "README.md").read_text(encoding="utf-8", errors="replace"), add)
+    summ = folder / "summary"
+    if summ.is_dir() and any(p.is_file() for p in summ.iterdir()) and not (summ / "report.html").is_file():
+        # findings without their Summary page (CLAUDE.md: a self-contained HTML report in summary/)
+        add(Issue("warning", "summary/", "no Summary page summary/report.html: write summary/report.yaml and run "
+                                         "`cartoagent report build` (skill session-report)"))
     try:
         meta = load_meta(folder)
     except UserFixableError as e:

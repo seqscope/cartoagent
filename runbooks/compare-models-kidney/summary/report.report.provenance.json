@@ -1,0 +1,37 @@
+{
+  "cartoagent_version": "0.1.0",
+  "git_commit": "8669a48",
+  "argv": [
+    "cartoagent",
+    "report",
+    "build",
+    "--runbook",
+    "compare-models-kidney"
+  ],
+  "cwd": "summary",
+  "time": "2026-11-05T06:19:44",
+  "inputs": {
+    "spec": "summary/report.yaml"
+  },
+  "outputs": [
+    "summary/report.html",
+    "summary/report/history/round-002.json",
+    "summary/report/history/round-002.spec.yaml"
+  ],
+  "params": {
+    "runbook": "compare-models-kidney",
+    "round": 2,
+    "previous_round": null,
+    "size_mb": 6.03,
+    "max_px": 2000,
+    "max_image_mb": 2.5,
+    "history": true,
+    "cdn": true,
+    "keep_going": false
+  },
+  "external_commands": [],
+  "notes": {
+    "warnings": [],
+    "errors": []
+  }
+}
