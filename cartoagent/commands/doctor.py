@@ -67,7 +67,7 @@ def cmd_doctor(args):
         cli.echo(f"workspace: {ws['folder']}  {ws['skills']} skills linked"
                  + (f"  (out of date: {', '.join(stale)}; run `cartoagent workspace init`)" if stale else ""))
     if rep["network"] is not None:
-        cli.echo(f"CartoStore:{'reachable' if rep['network']['cartostore'] else 'NOT reachable'} "
+        cli.echo(f"CartoStore: {'reachable' if rep['network']['cartostore'] else 'NOT reachable'} "
                  f"({rep['network']['detail']})")
     if missing and args.strict:
         raise UserFixableError(f"missing tools: {', '.join(missing)}")

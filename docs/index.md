@@ -21,14 +21,14 @@ It is built in four levels:
 | 3. Skills | Claude Code instructions, one per *type of request*: which commands to chain, what to check, when to ask | `skills/` |
 | 4. Interaction | people or agents ask questions in Claude Code; Runbooks record worked analyses | `runbooks/`, `private/` |
 
-!!! note "Status: Tier 1"
-    The analysis commands on Catalogs are in: Dataset search, ROIs, Extracts, composition, crosstabs,
-    markers, punkst DE, model comparison, maps, plots and local HTML Summaries, with their skills; see the
-    [roadmap](reference/roadmap.md).
+!!! note "Status: Tiers 0 to 3 done"
+    The analysis commands on Catalogs, CartoScope operations, factor annotation and tissue domains are in, with
+    their skills; see the [roadmap](reference/roadmap.md).
 
 ## Where to start
 
-- **Install, check your setup and run a first session:** [Getting started](getting-started.md).
+- **New here? Install cartoagent and run your own first investigation:** [Getting started](getting-started.md),
+  step by step, from the build to a recorded analysis in your private repository.
 - **Learn the vocabulary** (Dataset, Multi-sample dataset, Catalog, Model, Factor, Layer, ROI, Runbook, …): the
   [Glossary](concepts/glossary.md).
 - **See how a Dataset reference becomes files, and what is cached:** [Datasets and Catalogs](concepts/datasets.md).

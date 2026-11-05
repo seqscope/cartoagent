@@ -16,38 +16,53 @@ commands to chain, what to check, and when to ask you. Worked analyses are recor
 | 3. Skills | Claude Code instructions, one per type of request | `skills/` |
 | 4. Interaction | questions in Claude Code; Runbooks record worked analyses | `runbooks/`, `private/` |
 
-> **Status: Tier 1.** The analysis commands on Catalogs (Dataset search, ROIs, Extracts, composition, crosstabs,
-> markers, punkst DE, model comparison, maps, plots, local HTML Summaries) are in, on top of the Tier 0 scaffold.
-> Their skills are in too (`docs/reference/roadmap.md`).
+> **Status: Tiers 0 to 3 done.** The analysis commands on Catalogs, CartoScope operations, factor annotation and
+> tissue domains are in, with their skills (`docs/reference/roadmap.md`).
 
 ## Quick start
 
-```bash
-git clone --recurse-submodules https://github.com/seqscope/cartoagent.git && cd cartoagent
-scripts/setup.sh                     # builds the tools, downloads go-pmtiles, creates .venv with uv, links skills
-                                     # and links the cartoagent command into ~/.local/bin
-cartoagent doctor                    # tools, paths, CartoStore reachability
-cartoagent private init              # your private Runbook repository in private/ (separate git repo)
-cartoagent runbook new kidney-first-look --dataset kidney=xenium-human-kidney-igan-bull2024-20260516
-```
+You need macOS or Linux, git, [Claude Code](https://code.claude.com/docs/en/quickstart) with a Claude subscription,
+[uv](https://docs.astral.sh/uv/) and a C++ build toolchain (one `brew install` or `apt install` line, in
+[Getting started](docs/getting-started.md#what-you-need)).
 
-Then start `claude` in the checkout, or in any folder after `cartoagent workspace init .` there.
-
-Or without building anything:
+**1. Install** (once; building the tools takes several minutes):
 
 ```bash
-make docker && docker run --rm cartoagent:dev doctor
+git clone --recurse-submodules https://github.com/seqscope/cartoagent.git
+cd cartoagent
+bash scripts/setup.sh      # builds the tools, creates .venv, links the skills,
+                           # and links the cartoagent command into ~/.local/bin
 ```
+
+**2. Check** in a new terminal: `cartoagent doctor` lists all four tools and says CartoStore is reachable. If
+`cartoagent` is not found, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`.
+
+**3. Create your private repository** for your analyses (an empty private GitHub repository; or leave out
+`--remote` for a local one):
+
+```bash
+cartoagent private init --remote git@github.com:<you>/cartoagent-private.git
+```
+
+**4. Ask your question in Claude Code.** Start `claude` in the checkout (or in any folder after
+`cartoagent workspace init .` there) and ask, for example: *"Start a Runbook called igan-glomeruli for
+\<Catalog URL or CartoStore id\>. Find the glomeruli and show which factors mark them."* Claude records the analysis
+as a Private Runbook in `private/runbooks/`, asks you at each scientific choice, and writes a local
+`summary/report.html` when you ask for the Summary.
+
+Prefer not to build anything? `make docker && docker run --rm cartoagent:dev doctor`.
 
 ## Documentation
 
-The docs are a MkDocs site, built locally:
+The full guide for new users is the docs site. Read it locally:
 
 ```bash
-make docs-serve        # http://127.0.0.1:8000
+make docs-serve            # runs mkdocs serve; open http://127.0.0.1:8000 in a browser (Ctrl+C to stop)
 ```
 
-Start with `docs/getting-started.md`, the glossary (`CONTEXT.md`), and the decisions in `docs/adr/`.
+Start with **Getting started** (install, your private repository, your first investigation, troubleshooting),
+then the **Runbooks** (worked analyses, such as `runbooks/compare-models-kidney/`) and the **Glossary**. The same
+pages are Markdown files in `docs/` if you prefer to read them on GitHub.
 
 ## Principles
 
