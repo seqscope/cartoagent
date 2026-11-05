@@ -216,3 +216,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------- cartoagent
+# The private repository is a separate git repo cloned into private/ (docs/adr/0003): never tracked here.
+/private/
+# Full runbook results are rebuilt by each run.sh; only the record and summary/ are tracked.
+runbooks/*/results/
+# Claude API responses of API-mode annotation (`<out>.llm/`): local only, sha256 in the provenance
+*.llm/
+# Caches and per-machine state
+cache/
+# Playwright scripts and ROI upload sets staged by `cartoagent cartoscope stage --playwright NAME`
+.playwright-mcp/
+.claude/*
+!.claude/skills/
+.claude/settings.local.json
+# Downloaded per machine (extern/pmtiles/install.sh)
+extern/pmtiles/bin/
+# Written by `make docker` from `git submodule status` (tool versions inside the image)
+docker/tool-versions.txt
+# OS / editor
+.DS_Store
+core.[0-9]*

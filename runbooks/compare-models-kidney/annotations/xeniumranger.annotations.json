@@ -1,0 +1,306 @@
+{
+  "dataset_summary": "The 24 segmented-cell clusters cover the main kidney compartments: proximal tubule (13, 2, with low-count fragments 1, 21), thick ascending limb (4) and other distal segments (0, 6, 8), collecting duct principal (5) and intercalated cells (11, 14), endothelium (10, 19), a large mixed stromal cluster of fibroblasts and smooth muscle (15) and a mixed lymphoid/myeloid infiltrate cluster (23). Injury-like epithelial states are prominent (9: CXCL6/TNC/MET/LIF proximal-type; 16, 20, 18: MET/LIF/CFB/AGR3 distal or collecting-duct type), consistent with IgA nephropathy. Glomerular cells are split over three glomerulus-enriched clusters: podocytes (12, PDPN/PTGDS), a mesangial-like cluster that also carries a coherent mast-cell signature (22) and a CD34/SOX17 endothelial cluster mixed with adipocyte genes (19); parietal epithelial cells are not identifiable because CLDN1, VCAM1, PAX8 and CFH are off the panel, as are NPHS1/NPHS2/PODXL/WT1, EMCN/EHD3/PLAT and ITGA8/GATA3/PIEZO2. Several clusters are mixtures or doublets (0, 1, 17, 19, 22) and 18 and 21 are trace, weakly supported fragments; clusters 3 and 7 had too few markers to annotate.",
+  "annotations": [
+    {
+      "factor": "0",
+      "label": "Distal tubule (TAL-like) mixed with peritubular capillary signal",
+      "alias": "DistalTubuleMixedPeritubularCapillary",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["UMOD", "PPP1R1B", "MEST", "CAPN8", "CA4", "FGL2"],
+      "alternatives": [
+        {"label": "Thick ascending limb cell state (SST/MEST+)", "kind": "cell_type", "confidence": "low", "genes": ["UMOD", "SST", "MEST", "PPP1R1B"]},
+        {"label": "Peritubular capillary endothelium spillover", "kind": "cell_type", "confidence": "low", "genes": ["CA4", "FGL2"]}
+      ],
+      "rationale": "UMOD/PPP1R1B/EHF/KRT7 distal epithelium with CA4/FGL2 capillary genes; MEST, CAPN8 highest but not cell-type defining. Neighbours TAL cluster 4. SLC12A1 off panel.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "1",
+      "label": "Proximal tubule mixed with THY1+ stromal cells",
+      "alias": "ProximalTubuleMixedTHY1Stromal",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["THY1", "GATM", "SLC22A8", "NAT8", "DPEP1"],
+      "alternatives": [
+        {"label": "Injured proximal tubule", "kind": "cell_type", "confidence": "low", "genes": ["GATM", "ANPEP", "SMIM24"]}
+      ],
+      "rationale": "Only THY1 is highest; proximal tubule genes GATM, SLC22A8, NAT8, DPEP1 are top3 or shared. Minor, weak DE, sits with PT clusters 13 and 9: likely PT/stromal doublets.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "2",
+      "label": "Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+      "alias": "ProximalTubuleANPEPNAT8High",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["ANPEP", "NAT8", "BBOX1", "RBP5", "RIDA", "GLYATL1"],
+      "alternatives": [
+        {"label": "Proximal convoluted tubule", "kind": "cell_type", "confidence": "low", "genes": ["GATM", "SMIM24", "TMEM174"]}
+      ],
+      "rationale": "ANPEP, NAT8, BBOX1, RBP5, RIDA highest with GLYATL1, ACE2: proximal tubule; segment (S3) is a guess. LRP2, CUBN, SLC34A1 off panel.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "4",
+      "label": "Thick ascending limb",
+      "alias": "ThickAscendingLimb",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["UMOD", "PPP1R1A", "PPP1R1B", "TMEM52B", "FXYD2", "KNG1"],
+      "alternatives": [
+        {"label": "Distal convoluted tubule", "kind": "cell_type", "confidence": "low", "genes": ["PVALB", "KNG1", "TMEM52B"]}
+      ],
+      "rationale": "UMOD and PPP1R1A highest with PPP1R1B, FXYD2, CDH16: thick ascending limb. SLC12A1 off panel, so not high; PVALB shared.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "5",
+      "label": "Collecting duct principal cells",
+      "alias": "CollectingDuctPrincipal",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "high",
+      "key_genes": ["AQP2", "AQP3", "GATA2", "ELF5", "HMGCS2", "STC1"],
+      "alternatives": [],
+      "rationale": "AQP2, AQP3, GATA2, ELF5, HMGCS2, STC1, EHF all highest: collecting duct principal cells.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "6",
+      "label": "Distal convoluted / connecting tubule",
+      "alias": "DistalConvolutedConnectingTubule",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["TMEM52B", "KNG1", "PROX1", "FXYD2", "PVALB", "GDF15"],
+      "alternatives": [
+        {"label": "Thick ascending limb (late)", "kind": "cell_type", "confidence": "low", "genes": ["TMEM52B", "FXYD2", "CDH16"]}
+      ],
+      "rationale": "TMEM52B, KNG1, PROX1, FXYD2, GDF15 highest, PVALB top3; neighbours intercalated clusters. SLC12A3 and CALB1 off panel, so DCT vs CNT is not resolved.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "8",
+      "label": "Distal convoluted tubule mixed with intercalated cells",
+      "alias": "DistalConvolutedTubuleMixedIntercalated",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["PVALB", "CDH16", "LTBP2", "TMEM52B", "SLC4A1"],
+      "alternatives": [
+        {"label": "Connecting tubule", "kind": "cell_type", "confidence": "low", "genes": ["KNG1", "CDH16", "GATA2"]}
+      ],
+      "rationale": "PVALB, CDH16, LTBP2 highest (DCT-like) with SLC4A1, PLCG2 top3; weak DE and hotspots in intercalated clusters 14, 11 suggest a mixed or spill-over cluster.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "9",
+      "label": "Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state",
+      "alias": "InjuredProximalTubuleCXCL6TNC",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["CXCL6", "TNC", "MET", "LIF", "CXCL2", "MYC"],
+      "alternatives": [
+        {"label": "Parietal epithelial cells", "kind": "cell_type", "confidence": "low", "genes": ["SCGN", "CLIC6", "NTN4"]},
+        {"label": "Epithelial injury/inflammatory program", "kind": "program", "confidence": "low", "genes": ["CXCL6", "CXCL2", "LIF", "FSTL3"]}
+      ],
+      "rationale": "CXCL6, CXCL2, MYC, FSTL3 highest with TNC, MET, LIF; ANPEP shared, beside PT. HAVCR1, VCAM1 off panel. PEC markers off panel; 0% glomerulus share argues against PEC.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "10",
+      "label": "Peritubular capillary and venular endothelium (ACKR1+)",
+      "alias": "PeritubularVenularEndotheliumACKR1",
+      "kind": "cell_type",
+      "compartment": "vascular",
+      "confidence": "high",
+      "key_genes": ["VWF", "ACKR1", "PECAM1", "CD93", "MMRN2", "DNASE1L3"],
+      "alternatives": [],
+      "rationale": "VWF, ACKR1, CD93, MMRN1, MMRN2, DNASE1L3, TM4SF18 highest with PECAM1, CD34, SELE: venular/peritubular endothelium; no glomerular share.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "11",
+      "label": "Type A intercalated cells",
+      "alias": "TypeAIntercalated",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "high",
+      "key_genes": ["SLC4A1", "FOXI1", "KIT", "CFTR", "HEPACAM2", "PLCG2"],
+      "alternatives": [],
+      "rationale": "SLC4A1, KIT, FOXI1 exclusive with CFTR, HEPACAM2, PLCG2 highest: type A intercalated cells.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "12",
+      "label": "Podocytes",
+      "alias": "Podocytes",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["PDPN", "PTGDS", "SNCA", "IGF1", "GPRC5A"],
+      "alternatives": [
+        {"label": "Glomerular cell mixture with macrophage spillover", "kind": "cell_type", "confidence": "low", "genes": ["AIF1", "MYLK", "BAMBI"]}
+      ],
+      "rationale": "PDPN, PTGDS, SNCA, IGF1 exclusive, GPRC5A highest; 42% of mass in glomeruli (x23). NPHS1, NPHS2, PODXL, WT1 off panel; AIF1, MYLK suggest spillover.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "13",
+      "label": "Proximal tubule, GATM/SLC22A8-high (likely convoluted)",
+      "alias": "ProximalTubuleGATMSLC22A8High",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["GATM", "SLC22A8", "SMIM24", "DPEP1", "TMEM174", "S100A1"],
+      "alternatives": [],
+      "rationale": "GATM, SLC22A8, SMIM24, DPEP1, TMEM174, S100A1 highest: proximal tubule (convoluted segment a guess). LRP2, CUBN, SLC34A1 off panel.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "14",
+      "label": "Collecting duct, mixed intercalated and principal cells (KRT7+)",
+      "alias": "CollectingDuctMixedIntercalatedPrincipal",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["FOXI1", "SLC4A1", "AQP2", "KRT7", "HEPACAM2", "ASCL3"],
+      "alternatives": [
+        {"label": "Non-type A intercalated cells", "kind": "cell_type", "confidence": "low", "genes": ["FOXI1", "HEPACAM2", "KRT7"]}
+      ],
+      "rationale": "Only KRT7 highest; FOXI1, SLC4A1, KIT (intercalated) and AQP2, GATA2 (principal) all top3, neighbours 8, 5, 11. SLC26A4 off panel, so type B IC untestable.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "15",
+      "label": "Stromal cells, mixed fibroblasts and vascular smooth muscle",
+      "alias": "StromalFibroblastsSmoothMuscleMixed",
+      "kind": "cell_type",
+      "compartment": "stromal",
+      "confidence": "high",
+      "key_genes": ["C7", "PDGFRA", "OGN", "ACTA2", "MYH11", "DES"],
+      "alternatives": [
+        {"label": "Interstitial fibroblasts", "kind": "cell_type", "confidence": "medium", "genes": ["C7", "PDGFRA", "OGN", "SFRP4", "FBLN1"]},
+        {"label": "Vascular smooth muscle / pericytes", "kind": "cell_type", "confidence": "medium", "genes": ["ACTA2", "MYH11", "CNN1", "DES", "PDGFRB"]}
+      ],
+      "rationale": "Fibroblast C7, PDGFRA, OGN, SFRP4, FBLN1 and smooth-muscle ACTA2, MYH11, CNN1, DES all highest in one cluster (26% of mass): a combined stromal compartment.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "16",
+      "label": "Injured distal tubular epithelium, MET/LIF/CFB+",
+      "alias": "InjuredDistalEpitheliumMETLIFCFB",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "medium",
+      "key_genes": ["MET", "TNC", "LIF", "CFB", "KRT7", "SCGB2A1"],
+      "alternatives": [
+        {"label": "Epithelial injury/inflammatory program", "kind": "program", "confidence": "low", "genes": ["MET", "TNC", "LIF", "CXCL6", "CFB"]}
+      ],
+      "rationale": "MET, TNC, LIF, CFB highest (injury) with KRT7, SCGB2A1, MLPH, AGR3 distal/duct genes; neighbours cluster 20. Shares CXCL6, NTN4 with the PT injury cluster 9.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "17",
+      "label": "Thick ascending limb and capillary endothelium doublets",
+      "alias": "ThickAscendingLimbEndotheliumDoublets",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["UMOD", "PPP1R1A", "IL1RL1", "BTNL9", "CA4", "RAMP2"],
+      "alternatives": [
+        {"label": "Peritubular capillary endothelium", "kind": "cell_type", "confidence": "low", "genes": ["CA4", "RAMP2", "BTNL9", "CD34"]}
+      ],
+      "rationale": "No highest gene: TAL UMOD, PPP1R1A, PPP1R1B mixed with endothelial CA4, RAMP2, BTNL9, CD34; self only 13%, half its neighbourhood is TAL cluster 4.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "18",
+      "label": "Injured tubular epithelium fragments, FHL2/ADAMTS1",
+      "alias": "InjuredTubularEpitheliumFragmentsFHL2",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["FHL2", "ADAMTS1", "KRT7", "MET"],
+      "alternatives": [],
+      "rationale": "Trace, weak DE: FHL2, ADAMTS1 highest with KRT7, MET; overlaps injured cluster 16, its main neighbour. Likely low-count cells or fragments.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "19",
+      "label": "CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes",
+      "alias": "EndotheliumSOX17GlomerularMixedAdipocyte",
+      "kind": "cell_type",
+      "compartment": "vascular",
+      "confidence": "medium",
+      "key_genes": ["CD34", "PECAM1", "SOX17", "CRHBP", "ADIPOQ", "PLIN4"],
+      "alternatives": [
+        {"label": "Adipocytes with fat capillaries", "kind": "cell_type", "confidence": "low", "genes": ["ADIPOQ", "PLIN4", "LPL", "BTNL9"]}
+      ],
+      "rationale": "CD34, PECAM1, SOX17, EGFL7, CRHBP highest; 29% in glomeruli (x16). ADIPOQ exclusive, PLIN4, LPL: adipocytes. EMCN, EHD3, PLAT off panel, so not a clean glomerular EC call.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "20",
+      "label": "Collecting duct epithelium, AGR3/SNCG+ altered state",
+      "alias": "CollectingDuctAGR3SNCG",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["AGR3", "SNCG", "MLPH", "IL1R2", "EPCAM", "AQP2"],
+      "alternatives": [
+        {"label": "Injured distal epithelium", "kind": "cell_type", "confidence": "low", "genes": ["EPCAM", "MLPH", "AGR3"]}
+      ],
+      "rationale": "AGR3, SNCG, MLPH, IL1R2, EPCAM highest with AQP2, ELF5, GATA2 top3 (collecting duct); neighbours injured cluster 16. Papillary or injured CD state unresolved.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "21",
+      "label": "Proximal tubule, low-count fragments",
+      "alias": "ProximalTubuleLowCountFragments",
+      "kind": "cell_type",
+      "compartment": "epithelial",
+      "confidence": "low",
+      "key_genes": ["GLYATL1", "NAT8", "GATM", "ANPEP"],
+      "alternatives": [],
+      "rationale": "Trace, weak DE, only five markers, all proximal tubule genes (GLYATL1 highest, NAT8, GATM, ANPEP); scattered (self 26%). Likely low-count PT cells or fragments.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "22",
+      "label": "Mesangial-like glomerular cells mixed with mast cells",
+      "alias": "MesangialMixedMastCells",
+      "kind": "cell_type",
+      "compartment": "stromal",
+      "confidence": "low",
+      "key_genes": ["PDGFRB", "INMT", "CPA3", "MS4A2", "IL1RL1", "KIT"],
+      "alternatives": [
+        {"label": "Mast cells", "kind": "cell_type", "confidence": "medium", "genes": ["CPA3", "MS4A2", "CTSG", "SLC18A2", "HPGDS", "KIT"]},
+        {"label": "Mesangial cells", "kind": "cell_type", "confidence": "low", "genes": ["PDGFRB", "INMT", "TBX3"]}
+      ],
+      "rationale": "Mast genes CPA3, MS4A2, CTSG, SLC18A2, IL1RL1 exclusive, yet 61% of mass in glomeruli (x34) with PDGFRB, INMT highest; ITGA8, GATA3, PIEZO2, TPSAB1 off panel.",
+      "in_candidate_set": false
+    },
+    {
+      "factor": "23",
+      "label": "Immune infiltrate, mixed T, B and plasma cells with macrophages",
+      "alias": "ImmuneInfiltrateMixedLymphoidMyeloid",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": ["PTPRC", "CD3E", "MS4A1", "MZB1", "CCR7", "CD5L"],
+      "alternatives": [
+        {"label": "T cells", "kind": "cell_type", "confidence": "medium", "genes": ["TRAC", "CD3D", "CD3E", "CD2", "IL7R"]},
+        {"label": "B and plasma cells", "kind": "cell_type", "confidence": "medium", "genes": ["MS4A1", "CD79A", "MZB1", "SLAMF7"]}
+      ],
+      "rationale": "T (CD3D, CD3E, CD2, IL7R, CCR7), B (MS4A1, CD79A) and plasma (MZB1, SLAMF7) genes exclusive, PTPRC highest, CD5L/MARCO top3; 40% of mass in the infiltrate ROI.",
+      "in_candidate_set": false
+    }
+  ]
+}

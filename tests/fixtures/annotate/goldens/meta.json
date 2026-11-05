@@ -1,0 +1,12 @@
+{
+ "cartloader_commit": "a8ca14b",
+ "prompt_version": "joint.v2",
+ "candidate_prompt_version": "candidates.v1",
+ "scripts_sha256": {
+  "cartloader/scripts/annotate_factors_with_llm.py": "15653712a9d2240ea22ad46590cb6880498ed7eabcdf5e8ef6a64b62e9cd17c8",
+  "cartloader/scripts/generate_candidate_labels_with_llm.py": "7df8c7f4f800620b643b68a413e80b12f6fd2e9831a556e6e163a0bdc35b14a7"
+ },
+ "refreshed": "2026-11-04",
+ "numpy": "2.5.4",
+ "pandas": "3.1.0"
+}

@@ -1,0 +1,185 @@
+# Repository layout
+
+```text
+cartoagent/                       Python package
+  cli.py                          dispatcher: auto-discovers commands/*.py; --json, exit codes
+  plugins.py                      subcommand plugins: a group loads commands/_<group>/*.py, one file per subcommand
+  errors.py                       error kinds with stable exit codes (3 ambiguous, 4 user-fixable, 5 tool failure)
+  paths.py                        where things live: checkout, private repository, cache
+  tools.py                        locate and run punkst > spatula > pmpoint and go-pmtiles; record provenance
+  dataset.py                      Dataset resolver (Alias, local Catalog, URL, CartoStore id -> files); Model families
+  cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
+  roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection
+  roi_build.py                    ROIs from cell boundaries and hexagon labels, bookmark upload packs, anchor concordance
+  domains.py                      domain partition of a model's hexagons: smoothing, components, alpha shapes, classes, tree, compose, sub-floor sweep
+  bookmark.py                     opt-in headless read of a saved CartoScope Bookmark (anonymous guest identity): ROIs, colours, cleaned record
+  review.py                       per-cell ROI review: cell polygons -> CartoScope ROIs + verification sheet; verdicts merged back
+  hexgrid.py                      hexagon lattices: exact region outlines, coordinate joins, fit-prep hex/results/model files
+  fitprep.py                      punkst-format fit inputs from Catalog data: fit prep, hexagon units, punkst fit calls
+  molecules.py                    ROI Extracts (molecules, hexagons, cells, boundaries) and the Extract cache
+  layers.py                       per-molecule Layer labels (top-k K, P pairs)
+  groups.py                       label groups that make the labels of different Layers comparable
+  names.py                        Names tables: read, check, approve/reject single rows, export; factor-name precedence
+  labels.py                       Labels store: naming passes, independent checks, notes, build keys
+  params.py                       Parameter files: tuned gate values with class and source; flag > file > default
+  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks)
+  profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
+  profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
+  axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString
+  markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share
+  ceiling.py                      marker ceiling: per-unit majority oracle on cells or square bins vs a Layer's actual share
+  hosts.py                        where a Factor's signal sits in one Layer: whole-signal hosts, compartment means, gene hosts
+  genestats.py                    gene statistics without labels: Catalog counts, localization, surrogate markers, ROI enrichment, gene-set ORA
+  genesets_fetch.py               MSigDB gene-set downloads (`genesets fetch msigdb`): release and collection names, HTTPS download, sha256 manifest and cache, licence note
+  singlecell.py                   cells as single-cell data: 10x MEX I/O, per-cell accumulation, DE sample groups
+  compare.py                      correspondence between two Models (compare-models; descriptive)
+  modelqc.py                      choosing among published K: coherence, noise layers, twins, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
+  align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
+  sections.py                     Tissue sections: mask, components, gap merge, row-major ids, review figure, pin, catalog; point-lattice and hexagon paths
+  sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
+  stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
+  samplestats.py                  Sample-level analyses (one Sample = one observation): Factor shares, abundance shift between
+                                  groups, blocks, pairs, replicate ICC classes; whole-Sample profiles and sex check
+  raster.py                       raster PMTiles crops (DAPI, TopACT, pixel-factor rasters) as PNG
+  qc.py                           descriptive quality checks: nuclear pile-up of genes on a stain crop (Otsu nuclei, anchor registration shift), lawn artefact genes (lawn ratio, share correlations with a reference set)
+  cartoscope.py                   CartoScope sessions: Launch URL, ROI upload sets, Playwright script configs, loopback server
+  points.py                       jittered molecule points and their rasterisation (draw molecules)
+  colors.py                       colour tables per Layer: Catalog tables, palettes, punkst --in-color
+  orient.py                       image orientation of maps (--orient, --rotate-deg)
+  plotting.py                     matplotlib helpers: style, mm sizes, PDF+PNG save, scale bars, legends
+  figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
+  dotplot.py                      multi-method marker dot plot (`plot dotplot`): share within method, punkst fold change else rate ratio
+  images.py                       compact images for Summaries and reports (lossless WebP)
+  tsv.py                          TSV helpers (read by header name)
+  runbook.py                      Runbook create, check, promote
+  transcript.py                   Claude Code session transcript (JSONL) -> Markdown
+  lambda_handler.py               AWS Lambda entry point (one command per invocation)
+  report/                         `cartoagent report` library: spec.py, render.py, history.py, sankey.py, assets/
+  annotate/                       factor annotation: scheme.py (cartloader's joint.v2 and candidates.v1 scheme, verbatim),
+                                  evidence.py (the evidence of every label of a Layer, and the annotator's prompt),
+                                  context.py (spatial additions to the evidence: ROI shares, cell context, neighbours,
+                                  decoded markers), review.py (checks of an annotations JSON, review tables, Names table
+                                  rows), report.py and assets/annotations.html (the local report of `annotate apply`),
+                                  llm.py (API mode: cartloader's Claude request, saved responses in <out>.llm/, refusal
+                                  and overflow handling), vetting.py (the --vet columns: cross-model stability xk, empty
+                                  slots, territory, concentration, focus, hotspot neighbours, class shares),
+                                  verify.py (the verify pass: bundle and batch evidence, prompts, the sha-pinned
+                                  manifest, the verifier-final merge into OUT.verdicts.tsv, confusion counts,
+                                  inherited-verdict ingest), prompts/ (generic templates of the verify pass: rubric,
+                                  anchor, verify, synthesize, system), markerref.py (Marker reference and Anatomy
+                                  reference loaders, evidence packets, hypergeometric overlap, proposals merged into
+                                  the Labels store), gate.py (the anatomy gate: contradicted region and domain names,
+                                  persistence over passes), refproj.py (projection of labels onto a local Reference
+                                  profile: best type, r, margin, NNLS mixture), census.py (`annotate reference build`:
+                                  a Reference profile built from the CELLxGENE Census, anonymous reads, optional
+                                  dependency `census`), schema.py (column documentation of the
+                                  evidence tables; multi-sample shares, Scope and the multi-sample verdict record),
+                                  view.py (`annotate view`: one local review page, queue by doubt, factor cards, probes,
+                                  notes saved on 127.0.0.1; region mode with `--regions` and the local CartoScope
+                                  hand-off queue), nametable.py (support per name, rounds, the stop rule,
+                                  combine, the Label release), subfactor.py (local refits of a few programs at a child
+                                  K, the lineage beside the store, dependent labels marked stale)
+  tissue/                         tissue-domain maps on a `fit prep` directory: kit.py (domain kit, Tissue classes),
+                                  peel.py (Tissue regions, residue refits, two draws), thin.py (thin tier: Small program
+                                  domains and Fragment pools on top of a partition, kit or peel), home.py (home check:
+                                  beds, census of a fit prep, presence rule v1 'program supported', home table), tree.py
+                                  (tree regions: consensus of the seed fits, per-section Ward tree, lambda path, gap-rule
+                                  classes), pipeline.py (the resumable tissue-domain pipeline: stages, keys, gates),
+                                  figures.py (overview and zoom figures of a finished run, ids R/L/S by area)
+  js/                             browser code: cartoscope/ (fiber, ui, roi_io, flows, burst: modules loaded into a live
+                                  CartoScope page), playwright/ (review_session, save_bookmark, alias_upload: script
+                                  templates)
+  templates/                      new Runbook and new private repository; fit/ = the punkst fit sbatch template;
+                                  annotate/ = the page of `annotate view`
+  data/expansion.tsv              Expansion factors by platform or Dataset id (shipped with the package)
+  R/                              R scripts run through an external Rscript (optional): de_cells.R (edgeR / limma
+                                  pseudobulk), seurat_findmarkers.R (Seurat FindMarkers) for `de cells`
+  commands/                       one module per command or group, each with register(subparsers);
+                                  a group (plot, roi, de, draw, annotate) also loads one file per extra
+                                  subcommand from commands/_<group>/, each with register(sub):
+    doctor.py                     `doctor`: check tools, paths, private repository, CartoStore reachability, Bookmark read set up
+    private.py                    `private init|status`: the private repository under private/
+    workspace.py                  `workspace init`: a folder outside the checkout made ready for Claude Code
+    runbook.py                    `runbook new|list|check|promote|transcript`
+    datasets.py                   `datasets`: search the CartoStore index (Datasets, Multi-sample datasets, Collections)
+    info.py                       `info`: Samples, Models, Layers, bbox, assets; factor table; gene bins
+    params.py                     `params show|init`: print a Parameter file; start one from another (INHERITED)
+    roi.py                        `roi make|detect|show`: write, auto-detect and draw ROIs (circles, blobs, fixed-size
+                                  fields, rings); plugins in _roi/: from-cells, from-hex, pack, concordance, review, export,
+                                  from-bookmark
+    sections.py                   `sections detect|pin|catalog`: Tissue sections, the pinned grouping, the reference-id catalog
+    domains.py                    `domains partition|tree|compose|subfloor`: tissue domains from a Catalog model's hexagons (no fit), as ROIs
+    extract.py                    `extract`: molecules of ROIs and Layers, plus hexagons, cells, raster crops
+    fit.py                        `fit prep|lda|transform|sbatch`: punkst topic-model fits, local or as a SLURM sbatch file
+    tissue_domains.py             `tissue-domains init|dry-run|run|status|figures`: the resumable tissue-domain pipeline on a fit prep (sections, kit, peel or tree, coarse, thin, home) and its figures
+    raster.py                     `raster show|crop|register`: raster PMTiles of a Sample (basemaps, model rasters); registration check
+    qc.py                         `qc nuclear|artefact`: does a gene pile up on nuclei; is a gene ambient / chip-lawn RNA (unassessable without off-tissue molecules)
+    draw.py                       `draw factors|genes|cells|hex|raster|molecules`: pixel-aligned PNG maps
+    composition.py                `composition`: label mass, fraction and coverage per ROI and Layer
+    crosstab.py                   `crosstab`: two Layers per ROI, log2(obs/exp) and punkst p-values
+    pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs
+    sc.py                         `sc mex`: cells x genes counts (10x MEX) and a cells table per Sample, from the molecules
+    sankey.py                     `sankey`: label flows across several Layers within ROIs
+    figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml
+    groups.py                     `groups draft|show`: label groups across Layers
+    names.py                      `names show|approve|reject|check|export|merge|release`: a Runbook's Names tables and the Label release
+    colors.py                     `colors`: colour tables (K name hex) for the labels of a Layer
+    markers.py                    `markers`: marker genes per Factor (Catalog table or punkst de-chisq)
+    de.py                         `de region|samples`: differential expression within each Factor (punkst; `de samples
+                                  --method pois|nb` on hexagon units); plugins in _de/: cells (cell-level DE on a `sc mex`
+                                  Cell matrix), genes (label-free gene DE between two regions)
+    da.py                         `da samples`: differential abundance of every Factor between groups of Samples (Sample sheet);
+                                  blocks, pairs, replicate ICC, --descriptive
+    samples.py                    `samples profile`: per-Sample marker levels, enriched genes, Sample similarity, XIST / Y-gene sex check
+    compare_models.py             `compare-models`: correspondence between two Models (no p-values)
+    models.py                     `models qc`: per-Model quality and what each step to a larger K buys; an accepted K with reasons, or None
+    profile.py                    `profile axis` (label and gene profiles along an Axis, s x d bins, Zone ROIs), `profile distance` / `meta` (gene trends with the distance to a structure, across donors), `profile band` (depth and arc along a curved band), `profile axis-options` / `axis-pick` (choose an Axis through a factor mask)
+    marker_ceiling.py             `marker-ceiling`: upper bound on marker molecules in the matching class, one label per cell or bin
+    hosts.py                      `hosts`: Factors hosting a Factor's signal (hexagons) or a gene's counts (pseudobulk)
+    genes.py                      `genes count|score|enrich`: gene counts per Dataset, localization, surrogate markers, ROI enrichment
+    genesets.py                   `genesets ora`: hypergeometric over-representation of a ranked gene table in local gene sets; `genesets fetch msigdb`: public MSigDB GMT downloads
+    align.py                      `align search|apply`: rigid transform of a moving Sample onto a fixed one; move ROIs
+    plot.py                       `plot composition|crosstab|markers|de|similarity|panel`: PDF + PNG figures
+                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence)
+    report.py                     `report init|check|build|image`: a Runbook's Summary as local self-contained HTML
+    cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
+    annotate.py                   `annotate <subcommand>`: name every Factor of a Layer jointly from its evidence
+                                  (plugins in _annotate/: evidence, call, run, candidates, apply, verify, ingest,
+                                  reference, markers-ref, packets, gate, view, status / round / stop, combine,
+                                  subfactorize)
+    _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
+skills/<name>/SKILL.md            Claude Code skills (+ reference/, scripts/); linked into .claude/skills/
+runbooks/<name>/                  Public Runbooks (results/ untracked)
+private/                          your private repository (separate git repo, ignored here)
+docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = decision records (not on the site);
+                                  docs/reference/params/ = example Parameter files (starting values, not shipped in the package)
+extern/                           punkst, pmpoint, spatula (submodules); pmtiles/ (installer for go-pmtiles)
+docker/                           entrypoint, smoke test, Lambda local test
+scripts/                          setup.sh, build-tools.sh, link-skills.sh; refresh-annotate-goldens.py (rebuild
+                                  tests/fixtures/annotate/goldens/ and llm/ from a cartloader checkout, $CARTOAGENT_CARTLOADER)
+tests/                            pytest; tests/helpers/ = synthetic Catalogs and fake Extract frames for tests;
+                                  tests/js/ = node unit tests of the browser modules (node 18+, run by tests/test_js.py);
+                                  tests/fixtures/mex/ = a synthetic `sc mex` folder (5 Samples) for `de cells`
+CONTEXT.md                        the glossary (also the docs Glossary page)
+CLAUDE.md                         rules for agents working in this repository
+PROVENANCE.tsv                    where ported code came from (carto-ops, carto-ops-custom, miniagent, cartloader)
+Dockerfile  Makefile  mkdocs.yml  pyproject.toml
+```
+
+## Tracked or not
+
+| Path | Tracked here? | Why |
+|---|---|---|
+| `private/` | no | separate private repository, nested here and ignored (not a submodule) |
+| `runbooks/*/results/` | no | rebuilt by each `run.sh` |
+| `cache/`, `.cache/`, `.venv/`, `site/` | no | per machine |
+| `.playwright-mcp/` | no | Playwright scripts and ROI upload sets staged for one browser session |
+| `extern/<tool>/build`, `bin/` | no (`ignore = dirty`) | built per machine |
+| `extern/pmtiles/bin/` | no | downloaded per machine |
+| `.claude/skills/` | yes (relative symlinks) | Claude Code loads skills from a fresh clone |
+| `.claude/settings.local.json` | no | per machine |
+
+## Where ported code came from
+
+`PROVENANCE.tsv` lists each file ported from carto-ops, carto-ops-custom, miniagent or cartloader, with the source
+path and commit and how it was changed. Everything here is Apache-2.0.

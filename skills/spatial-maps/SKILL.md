@@ -1,0 +1,143 @@
+---
+name: spatial-maps
+description: >
+  Draw pixel-aligned spatial maps of a Dataset with cartoagent: factors, segmentation clusters, external labels,
+  genes, cell or square polygons, hexagons, jittered molecules and raster PMTiles (DAPI, H&E, model rasters; `raster
+  show` / `raster crop`), for an ROI, a box or the whole Sample. Covers frame and scale, highlighting labels, matched
+  colours across layers (`colors match`), colour tables, orientation (`--orient yup`), panels with legends (`plot
+  panel`), locators (`--overview`), hexagon heatmaps (`draw hex --heat`), one scale for a grid (`--same-scale`), image
+  registration (`raster register`), a second Sample in the first one's frame (`draw --rigid`), and looking at every
+  map. Use for "show me a map of X", "draw factor / gene / cell type X", "where is X on the tissue", "highlight",
+  "same colours in both maps", "DAPI", "H&E", "cell boundaries", "heatmap of factor K", "locator", "same scale",
+  "rotate the map", "make a panel", "is the image aligned", "serial section in the same frame".
+---
+
+# Spatial maps
+
+Every `draw` image of one frame (same `-r`/`--bbox`, `--pad`, `--scale`) has the same size and bounds, so maps of
+different layers and tools overlay pixel for pixel. Each writes `<out>[.<roi>].<what>.png`, a `<png>.json`
+sidecar (µm → pixel), `<out>.<what>.legend.tsv` and provenance. Colours, orientation, rasters and panels in
+detail: [reference/maps.md](reference/maps.md).
+
+## What to draw
+
+| Want | Command | Image |
+|---|---|---|
+| factors / clusters / external labels per pixel | `draw factors -l <layer>[,<layer>]` | `<out>.<layer>.png` |
+| genes, one colour each (≤ 3–4) | `draw genes -g G1,G2 [--density-background --background-max 0.25]` | `<out>.genes.png` |
+| cell (or square-bin) polygons by cluster | `draw cells --cell-model <cm> [--edges '#000000'] [--grow 0.25]` | `<out>.<cm>-cells.png` |
+| hexagon (training unit) view | `draw hex -m <model> [--soft]` | `<out>.<model>-hex.png` |
+| one factor's hexagon posterior, Samples on one scale | `draw hex -m <model> --heat K [--sample all] [--vmax auto]` | `<out>[.<sample>].<model>-hex-heat-K.png` + `.colorbar.png`, `.caption.md` |
+| DAPI / H&E / model raster in the frame | `draw raster --raster dapi[,<name>]` | `<out>.<name>-raster.png` |
+| binned-platform molecules, jittered (Visium HD: skill `visium-hd`) | `draw molecules -l <layer> [--jitter 0.8]` | `<out>.<layer>-molecules.png` |
+| whole Sample with ROIs and a few factors | `roi show -k <K,K> [-r <roi>]` (skill `define-regions`) | `<out>.overview.png` |
+| native-resolution raster crop | `raster crop --raster dapi,<model>` | `<out>.<raster>.png` |
+| is the DAPI / H&E on the transcripts? | `raster register <ds> --raster dapi -r <roi>` | `<out>.register.tsv/.json`, `.overlay.png` |
+| the moving Sample in a fixed Sample's frame | `draw <kind> ... --rigid <align>.rigid.json --bbox <fixed box>` | as the kind |
+| whole section above the zoom panels (locator) | `plot panel <zoom>.png .. --overview <whole>.png` | `<out>.panel.png` |
+
+```bash
+cartoagent draw factors -d <ds> -s <sample> -m <model> --cell-model <cm> -r <roi>.geojson --pad 40 --outline \
+    -l <model>,<cm>-cell -o private/runbooks/<name>/results/maps/<roi>
+cartoagent draw genes  -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 2 -g <G1,G2> --density-background -o ...
+cartoagent raster show -d <ds> -s <sample>                       # rasters, kind, zooms, µm/px, bounds
+cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.25 --raster dapi -o ...
+```
+
+## Frame and scale
+
+- Frame: `-r <roi>` (one image per ROI; a FeatureCollection gives one per feature), `--bbox X0 Y0 X1 Y1`
+  (one frame in CartoScope coordinates; ROIs only outlined), or neither (whole Sample).
+- `--scale` µm/px: leave it out for factor and cell maps (auto from molecule density, logged; 1 for Xenium).
+  Genes ~2× coarser, DAPI finer (0.25; native zoom is listed by `raster show`), mm-scale regions 2–5. A whole
+  Sample at 1 µm/px is unreadable: use `roi show` or `--scale 4`, crop with `--bbox` for detail.
+- **Cost.** A per-pixel map of a whole Sample streams every molecule once (tens of seconds to minutes from a
+  remote Catalog; cached afterwards, and shared with every later command on the same frame). For whole sections
+  prefer `draw hex` or `draw raster`, which read pre-built tiles; draw fields per pixel. `--refresh` re-extracts.
+- Maps are drawn y down (row 0 = ymin); CartoScope shows y up. Use `--orient yup` to match CartoScope, the same
+  `--orient` for every image of a figure, and ask the user which view their figure uses.
+- **Expansion assays** (`info` shows `expansion Ex`): `--bbox`, `--pad`, `--scale` and ROIs stay in Catalog
+  units, as CartoScope shows them. `--scalebar UM` is in tissue µm (the bar spans UM x E Catalog units) and is
+  labelled "expansion-corrected (Ex)"; the result reports tissue µm/px. `plot panel` sizes every panel by tissue µm,
+  so an expansion map and an ordinary one share one scale bar (it warns that the factors differ). Say
+  "expansion-corrected" in the caption.
+
+## Highlight and colour (decisions to agree with the user)
+
+- **A few labels:** `--channels K,K --colors "#hex,#hex" --others "#404040"` (black then means no label only);
+  add `--top-only` for hard labels, else say "posterior-blended" in the caption.
+- **Same biology, same colour across layers:** whole-Sample `crosstab --a <model> --b <cm>-cell --no-pvalue`,
+  then `colors match <ct>.crosstab.tsv -d <ds> -s <sample> -o <colors/x>`, then
+  `draw factors ... --colors <cm>-cell:<colors/x>.colors.tsv`. Check the `how` column (matched / shade / new):
+  two clusters sharing a shade can hide the split a figure is about; fix with a hand TSV layered on top.
+- **Hand palette:** `colors export -l <layer>` writes `K name hex`; edit and pass `--colors <layer>:<tsv>`.
+- One colour table per figure; pass the draw `legend.tsv` to `plot panel --legend <layer>:<tsv>[:K,K]`.
+- **Colours of a saved CartoScope view:** `roi from-bookmark` (skill `define-regions`) writes
+  `<out>.<layer>.colors.tsv`; pass it as `--colors LAYER:TSV` to reproduce the Bookmark's colours.
+
+## Locators, heatmaps and basemaps
+
+- **Every magnified view gets a locator.** Draw the whole Sample at a coarse scale (`draw raster --raster dapi
+  --scale 5`, `draw molecules --density --scale 5`, or `draw factors --channels <the view's K> --others <muted>`),
+  then `plot panel <zoom PNGs> --overview <whole>.png`: a white box marks the field (from the zoom sidecars, or
+  `--overview-box <roi>.geojson`) and dashed lines lead to the panel row. Draw the overview with the same
+  `--orient` as the zooms.
+- **Hexagon locators:** a hexagon map of the whole Sample (`draw hex -m <model> --scale 5`, or `--heat K` for one
+  factor; no `-r`) writes the same `<png>.json` sidecar, so it works as the `--overview` image. Hexagons stay solid
+  at a coarse scale where a per-pixel map turns sparse. Each pixel takes the nearest hexagon centre within
+  `--radius` (default: the hexagon side read from the model id), so keep `--scale` well below the hexagon size or
+  the hexagons merge into blocks. For a Multi-sample dataset draw the overview of the zooms' own Sample (`-s`).
+- **Context colour:** in a highlight map only the labels the figure is about get full colours; every other label
+  is one muted dark colour (`--others`), clearly separable from the black background but far dimmer. Agree it with
+  the user; never use the all-factor colours for a locator. Too bright a context colour outshines the story; one as
+  dark as the background cannot be told apart from it: look at both before choosing.
+- **Under the view, the image:** when the Catalog has DAPI (or H&E), draw the same field with `draw raster` in the
+  same frame (same `-r`/`--bbox`, `--pad`, `--orient`) and place it under or beside the factor view.
+- **A density basemap is not a stain.** The `sge` basemap and `draw molecules --density` show transcript density:
+  they outline tissue, lumens and crypts but are not DAPI or H&E. Say so in the caption. When the Catalog has no
+  H&E, say so instead of implying one.
+- **Before overlaying factors on DAPI or H&E,** check that the raster sits on the transcripts: `raster register
+  <ds> --raster dapi -r <roi> -o <out>`. It warns when the median offset exceeds 2 µm; report the offset (dx, dy)
+  and do not read map details at that scale against the image.
+- **One factor as a heatmap (hexagons):** `draw hex --heat K --sample all` draws every Sample at one µm/px with
+  one shared top of the colour ramp (`--vmax auto`: the largest per-Sample 99th percentile, rounded up to 0.05),
+  every hexagon opaque. CartoScope's own heatmap fades hexagons led by another factor; this one does not, and the
+  caption it writes says so. Pass the same `--vmax V` to separate runs that must compare, and state V.
+- **Hexagons or pixels:** for a whole-section view, hexagons (`draw hex`) read better than per-pixel maps, which
+  turn sparse below about 2 µm/px; use pixels for fields.
+- **Grids at one magnification:** `plot panel <whole-Sample PNGs> --same-scale --ncol N` lays the images out by
+  their µm/px (exit 4 for an image without a sidecar), with a scale bar on every row.
+- **Print size:** for a panel at its printed width (`plot panel --print-width-mm`, `--text-pt`, `--letters top`,
+  `--absent-note`) and the figures manifest, see skill `display-items`.
+
+## Names in legends and captions
+
+- A legend shows, per label: the `--names LAYER:TSV` Names table if given, else the Runbook's Names table
+  (approved rows), else the Catalog's name, which is usually AI-generated (DRAFT). `info --factors` shows which
+  source each name comes from.
+- Draft rows of a Names table apply only with `--draft-names` (on `draw`, `roi show`, `plot`). A figure made with
+  it must say "draft names" in its caption; the provenance records it. Never approve a name to tidy a legend:
+  `names approve` only on the user's word.
+- With no approved names, either show K only (`plot panel --label-mode K`) or write "AI names (DRAFT)" in the
+  caption.
+- Draw and plot every image of one figure with the same names, as with colours: pass the same `--names` and
+  `--draft-names` to every call.
+
+## Look before reporting
+
+Read every PNG. Check: the structure is in frame and the outline is where expected; colours are distinct and
+match the legend; density is legible (else change `--scale`); black areas are understood; the same biology has
+the same colour in every panel; a magnified view has its locator. Describe each image in one line with its path,
+what its basemap is (DAPI, H&E, transcript density) and whether its names are draft.
+
+## Pitfalls
+
+- Several models and no `-l`/`-m`: exit 3 lists layers; ask which one.
+- `draw cells` needs `cells_pmtiles` in `info` assets; at 0.5 µm/px use `--grow 0.25` against hairline gaps.
+- Frames align only within one Sample; draw each Sample with its own `-s`. Two Samples of one tissue (serial
+  sections, two platforms) overlay only through a Rigid alignment: `align search`, checked with the user, then
+  `draw <kind> --rigid` (reference: "Two sections of one block").
+- `--scalebar` only on standalone images; `plot panel` draws its own scale bar.
+- `--rigid`: `--bbox` and `--roi` are in the FIXED Sample's µm. Draw the fixed Sample with the same box and scale
+  and the two images overlay pixel for pixel (translation rounded to whole pixels; the rigid scale is never applied).
+- `plot panel --overview` needs the overview's sidecar: draw the overview with cartoagent, not from a local TIFF.

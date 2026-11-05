@@ -1,0 +1,19 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "words": ["cartoagent", "Carto", "carto", "CartoScope", "CartoStore", "cartostore", "cartloader", "cartl",
+            "punkst", "pmpoint", "pmtiles", "spatula", "basemaps", "basemap", "omics", "FICTURE", "miniagent",
+            "xenium", "Xenium", "igan", "venv", "htslib", "qgenlib", "libcurl", "libdeflate", "metadb",
+            "analysing", "annotview", "awslambdaric", "uvx", "mkdocs", "pyproject", "argparse", "chisq",
+            "pseudobulk", "crosstab", "geojson", "Leiden", "xeniumranger", "SIGILL", "buildx",
+            "jevanno", "HGNC",
+            "MapLibre", "maplibre", "AppSync", "appsync", "Cognito", "DataTransfer", "setInputFiles", "jumpTo",
+            "apiRef", "Playwright", "playwright", "unlisted", "Unlisted", "sigv4", "SigV4", "GraphQL", "graphql",
+            "hmac", "amzdate", "datestamp", "MUI", "Mui", "MuiBackdrop", "combobox", "comboboxes", "listbox",
+            "selectionchange", "Mercator", "asinh", "sinh", "centred", "virtualized", "zoomLevel", "catalogId",
+            "fetchFrom", "saveAs", "mjs", "dblclick", "addScriptTag", "dotplot", "markershares", "sbatch",
+            "genestats", "genesets", "gseapy", "Nphs1", "samplestats", "fitprep", "subfloor", "Rscript", "edgeR", "limma", "voom", "Seurat", "MSigDB", "CELLxGENE",
+            "Sidak", "DuckDB", "duckdb", "seqscope", "cartoscope3o", "Lnglat", "filechooser", "UMAP", "modelqc",
+            "markerref", "refproj", "NNLS", "ksuggest", "pypdf"],
+  "ignorePaths": ["extern/**", "site/**", "private/**", ".venv/**"]
+}

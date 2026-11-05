@@ -1,0 +1,25 @@
+# Never in the image: private work, caches, per-machine builds, outputs, VCS metadata.
+private/
+cache/
+.cache/
+site/
+runbooks/*/results/
+.venv/
+**/__pycache__/
+*.egg-info/
+.pytest_cache/
+.git/
+.claude/
+**/.DS_Store
+# Tools are rebuilt inside the image from source: drop host builds.
+extern/punkst/build/
+extern/punkst/bin/
+extern/pmpoint/build/
+extern/pmpoint/bin/
+extern/spatula/build/
+extern/spatula/bin/
+extern/pmtiles/bin/
+extern/**/*.o
+extern/**/*.a
+extern/*/submodules/qgenlib/build/
+extern/*/submodules/qgenlib/lib/

@@ -1,0 +1,69 @@
+# Report spec format
+
+`cartoagent report --help` lists the keys; `report init` writes a commented starter. Paths are relative to the
+Runbook folder (or to `base:` / `--base`). A spec outside a Runbook must keep `base:` (`report init -o` writes
+`base: "."`); without it paths resolve against the cartoagent checkout, not the spec's folder.
+
+```yaml
+title: "<runbook>: <one line>"
+runbook: <name>
+round: 2                          # bump each round; build diffs against the previous round
+date: 2026-11-03                  # default today
+summary: |                        # markdown-lite: **bold**, *italic*, `code`, [a](url), - lists
+  What was asked, what was done this round, the headline with {{num:frac_a}}.
+context: {Dataset: "<alias> (<Dataset id>), Sample <sample>", Layers: "<model>, <cm>-cell"}
+numbers:
+  frac_a:
+    label: "<factor K> (DRAFT name) fraction in <roi>"
+    tsv: results/<prefix>.composition.tsv
+    row: {roi: <roi>, layer: <model>, K: 9}     # column filters; must match exactly one row
+    col: fraction
+    format: ".1%"                 # python format spec; optional unit:, tol: (relative, default 0.005), note:
+  n_rois: {label: "ROIs detected", tsv: results/roi/<prefix>.counts.tsv, row: {metric: n_rois}, col: value}
+claims:
+  - id: c1
+    title: "<key message, the user's words>"     # or "(agent observation) ..."
+    status: partial               # supported | partial | not-supported | open
+    statement: "... {{num:frac_a}} ... see {{item:maps}}"
+    evidence: [{item: maps}, {number: frac_a, note: "why it matters"}, {path: results/x.tsv}, {text: "note"}]
+    interpretation: "what it means, kept apart from what was measured"
+    caveats: ["coverage ...", "names are AI-generated (DRAFT)", "ROI chosen by largest area of N"]
+    next: ["the analysis that would settle it"]
+sections: [{title: "Background", text: "..."}]   # optional free text
+items:
+  - {id: maps, kind: image, title: "...", path: results/maps/<figure>.panel.png,
+     pdf: results/maps/<figure>.panel.pdf, group: "<region>", caption: "..."}
+  - {id: flow, kind: sankey, title: "...", spec: results/<prefix>.sankey.json, png: results/<prefix>.sankey.png}
+  - {id: comp, kind: table, path: results/<prefix>.composition.tsv, columns: [roi, K, name, fraction], max_rows: 200}
+  - {id: note, kind: text, title: "...", text: "..."}
+questions: [{text: "Which ROI is representative?", claim: c1}]
+commands: [{title: run.sh, path: run.sh}, {title: "one-off", text: "cartoagent ..."}]
+provenance: ["results/**/*.provenance.json"]
+```
+
+## Rules the checker enforces
+
+- Every path exists; every `{{num:}}`, `{{item:}}`, `{{claim:}}` is defined; statuses are valid.
+- A `row:` filter matching 0 or > 1 rows is an error: add columns (e.g. `layer`, `sample`) until it is unique.
+- `value:` next to `tsv:` must agree within `tol`, else error. `value:` alone is allowed but flagged unchecked.
+- Typed percentages in summary, statements and questions are warnings: cite them as `{{num:}}`.
+- `--strict` turns warnings into errors (use before Promotion).
+
+## Items
+
+- `image`: a PNG or WebP (embedded; PNGs over 100 KB as lossless WebP, scaled down to `--max-px` 2000 only when
+  that makes them smaller, lossy WebP only past `--max-image-mb` 2.5; `pdf:` is linked).
+  Click to enlarge; tick several to compare side by side.
+- `sankey`: `spec:` the `<out>[.<roi>].sankey.json` from `cartoagent sankey` (interactive; plotly.js from a
+  pinned CDN, or a built-in SVG renderer with `--no-cdn`) and/or `png:` as static fallback. Hand-written JSON:
+  `{"nodes":[{"id","label","color","stage"}], "links":[{"source","target","value"}], "stages":[...],
+  "unit":"molecules"}`.
+- `table`: a TSV, sortable and filterable; `columns:` and `max_rows:` keep it small. TSVs cited by numbers are
+  added automatically.
+- "How it was made" for each item comes from its neighbouring `.provenance.json` (or `provenance:`).
+
+## Rounds
+
+`build` snapshots each round into `<html dir>/report/history/round-NNN.{json,spec.yaml}` and shows what changed
+since the previous round (claims, statuses, numbers). Rebuilding the same round overwrites its snapshot. In a
+Runbook these snapshots sit in `summary/` and are tracked with it; they are small.

@@ -1,0 +1,109 @@
+# Documentation site for cartoagent. Built locally for now (no deploy until the repository is public).
+#   make docs-serve           # http://127.0.0.1:8000, live reload
+#   make docs                 # -> site/ (gitignored), strict
+#   make docs-private         # also renders private/runbooks/* -> private/site/ only
+# Generated at build time by docs/hooks/generated_pages.py: the glossary (CONTEXT.md), the CLI reference
+# (argparse), one page per skill and one per runbook. docs/adr/ (decision records for maintainers and agents) stays in
+# the repository but is not part of the site.
+site_name: cartoagent
+site_description: CLI and Claude Code skills for analysing spatial-omics Datasets deployed in the CartoScope ecosystem
+repo_url: https://github.com/seqscope/cartoagent
+repo_name: seqscope/cartoagent
+edit_uri: ""
+docs_dir: docs
+site_dir: site
+use_directory_urls: false     # site/ also browsable from file:// (search needs mkdocs serve)
+
+exclude_docs: |
+  hooks/
+  adr/
+
+hooks:
+  - docs/hooks/generated_pages.py
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - mdx_truly_sane_lists
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Concepts:
+      - Overview: concepts/index.md
+      - Glossary: concepts/glossary.md
+      - Datasets and Catalogs: concepts/datasets.md
+      - Private and public work: concepts/private-public.md
+      - Factor names: concepts/factor-names.md
+      - Inference levels: concepts/inference-levels.md
+  - CLI: cli.md
+  - Skills: skills/index.md
+  - Runbooks: runbooks/index.md
+  - Guides:
+      - Analysis commands: guides/analysis-commands.md
+      - Building the tools: guides/building-tools.md
+      - Downloading large public data: guides/downloading-public-data.md
+      - Driving CartoScope in the browser: guides/cartoscope-browser.md
+      - Docker and AWS Lambda: guides/docker.md
+      - Fit sweeps: guides/fit-sweeps.md
+      - A local Catalog from punkst results: guides/deploy-punkst-cartoscope.md
+      - A local Catalog with the cartloader Docker image: guides/cartloader-docker.md
+      - Multi-species FICTURE2 runs: guides/multispecies-ficture.md
+      - The private repository: guides/private-repository.md
+      - Writing a runbook: guides/writing-runbooks.md
+      - Writing the docs: guides/writing-docs.md
+  - Reference:
+      - CartoScope equivalents: reference/cartoscope-equivalents.md
+      - CLI contract: reference/cli-contract.md
+      - Repository layout: reference/repository.md
+      - Roadmap: reference/roadmap.md

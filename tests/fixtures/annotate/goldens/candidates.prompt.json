@@ -1,0 +1,187 @@
+{
+ "PROMPT_VERSION": "candidates.v1",
+ "CANDIDATE_PROMPT": "# SYSTEM\nYou are an expert in single-cell and spatial transcriptomics and in ${organism} tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.\n\n# USER\nBuild a Candidate Set for this tissue.\n\nOrganism: ${organism}\nTissue context: ${tissue_context}\nAnnotation mode: ${mode_description}\n\nWhat to include:\n${mode_guidance}\n- Aim for ${min_candidates}-${max_candidates} candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official ${organism} gene symbols (${symbol_case}). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema.\n",
+ "CANDIDATES_SCHEMA": {
+  "type": "object",
+  "properties": {
+   "candidates": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "label": {
+       "type": "string"
+      },
+      "alias": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "cell_type",
+        "program"
+       ]
+      },
+      "description": {
+       "type": "string"
+      },
+      "canonical_markers": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "label",
+      "alias",
+      "kind",
+      "description",
+      "canonical_markers"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "candidates"
+  ],
+  "additionalProperties": false
+ },
+ "MODE_DESCRIPTIONS": {
+  "cell_type": "cell types (including cell states/subtypes)",
+  "program": "transcriptional programs (pathways, cell-cycle phases, stress/response and differentiation programs)",
+  "either": "whichever best describes a factor: a cell type/state or a transcriptional program"
+ },
+ "MODE_GUIDANCE": {
+  "cell_type": "- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).",
+  "program": "- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs.",
+  "either": "- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs."
+ },
+ "EFFORT_ORDER": [
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max"
+ ],
+ "requests": [
+  {
+   "organism": "human",
+   "tissue": "kidney (IgA nephropathy)",
+   "mode": "either",
+   "request": [
+    "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+    "Build a Candidate Set for this tissue.\n\nOrganism: human\nTissue context: kidney (IgA nephropathy)\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nWhat to include:\n- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs.\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official human gene symbols (HGNC, upper case, e.g. EPCAM). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+   ]
+  },
+  {
+   "organism": "mouse",
+   "tissue": "skin wound",
+   "mode": "cell_type",
+   "request": [
+    "You are an expert in single-cell and spatial transcriptomics and in mouse tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+    "Build a Candidate Set for this tissue.\n\nOrganism: mouse\nTissue context: skin wound\nAnnotation mode: cell types (including cell states/subtypes)\n\nWhat to include:\n- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official mouse gene symbols (MGI, capitalised, e.g. Epcam). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+   ]
+  },
+  {
+   "organism": "zebrafish",
+   "tissue": "fin",
+   "mode": "program",
+   "request": [
+    "You are an expert in single-cell and spatial transcriptomics and in zebrafish tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+    "Build a Candidate Set for this tissue.\n\nOrganism: zebrafish\nTissue context: fin\nAnnotation mode: transcriptional programs (pathways, cell-cycle phases, stress/response and differentiation programs)\n\nWhat to include:\n- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs.\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official zebrafish gene symbols (official symbols in the organism's convention). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+   ]
+  }
+ ],
+ "symbol_case": {
+  "human": "HGNC, upper case, e.g. EPCAM",
+  "Homo sapiens": "HGNC, upper case, e.g. EPCAM",
+  "hs": "HGNC, upper case, e.g. EPCAM",
+  "Mouse": "MGI, capitalised, e.g. Epcam",
+  "rat": "MGI, capitalised, e.g. Epcam",
+  "zebrafish": "official symbols in the organism's convention"
+ },
+ "cache_keys": [
+  {
+   "args": [
+    "Human ",
+    "Kidney  X",
+    "either"
+   ],
+   "key": {
+    "organism": "human",
+    "tissue_context": "kidney x",
+    "annotation_mode": "either",
+    "prompt_version": "candidates.v1"
+   }
+  },
+  {
+   "args": [
+    "mouse",
+    " Lung\tCancer ",
+    "program"
+   ],
+   "key": {
+    "organism": "mouse",
+    "tissue_context": "lung cancer",
+    "annotation_mode": "program",
+    "prompt_version": "candidates.v1"
+   }
+  }
+ ],
+ "cache_paths": [
+  {
+   "args": [
+    "cache",
+    [
+     "Human ",
+     "Kidney  X",
+     "either"
+    ],
+    "claude-opus-5-5",
+    "low"
+   ],
+   "path": "cache/claude-opus-5-5/low/candidates/human/either/kidney-x__candidates.v1.json"
+  },
+  {
+   "args": [
+    "cache",
+    [
+     "Human ",
+     "Kidney  X",
+     "either"
+    ],
+    "agent/x",
+    "agent"
+   ],
+   "path": "cache/agent-x/agent/candidates/human/either/kidney-x__candidates.v1.json"
+  },
+  {
+   "args": [
+    "cache",
+    [
+     "mouse",
+     " Lung\tCancer ",
+     "program"
+    ],
+    "claude-opus-5-5",
+    "low"
+   ],
+   "path": "cache/claude-opus-5-5/low/candidates/mouse/program/lung-cancer__candidates.v1.json"
+  },
+  {
+   "args": [
+    "cache",
+    [
+     "mouse",
+     " Lung\tCancer ",
+     "program"
+    ],
+    "agent/x",
+    "agent"
+   ],
+   "path": "cache/agent-x/agent/candidates/mouse/program/lung-cancer__candidates.v1.json"
+  }
+ ]
+}

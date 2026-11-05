@@ -1,0 +1,200 @@
+---
+name: characterize-programs
+description: >
+  Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation cell cluster,
+  an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`, `plot
+  markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,
+  `roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which cell clusters carry it
+  (`crosstab`), its vetting row (`annotate evidence --vet`), a reference cell type (`annotate reference`), how
+  another Model splits it, and a DRAFT name chosen by the shared-core test (cell type vs program). Whole-layer
+  naming is annotate-factors. Use for "what is factor K", "what is cluster X", "is this name right", "which factor
+  is the injured / immune / X program", "where is factor K", "which cell types carry K", "is K specific to
+  structure X", "top genes of K", "is K a cell type or a program".
+---
+
+# Characterize programs
+
+A label means something only inside one model of one Dataset: K of a K=24 Model has nothing to do with K of a K=48
+Model. Catalog names are **AI-generated**: guesses that are often wrong (e.g. a structure's epithelial program named
+after an endothelium). Always read the genes, and call every name DRAFT until the user approves it. Naming rules and the
+DRAFT table: [reference/naming.md](reference/naming.md). To name every label of a layer jointly, or to vet a
+layer's names, use the `annotate-factors` skill.
+
+`<ds>`/`<sample>`/`<model>`/`<cm>` as `cartoagent info` lists them; `-s` only on a Multi-sample dataset; `<out>` =
+`private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+
+## Read the label by its family (`cartoagent info` → `models`, `families`)
+
+| Family | Layer(s) | Read labels as | Typical trap |
+|---|---|---|---|
+| `lda` (`t{w}-f{n}`) | `<model>` per molecule | transcriptional programs: a cell type, a state, a subcellular or niche program | one factor holding two neighbouring compartments; a name for a cell type the panel cannot confirm |
+| `cell` / `square` | `<cm>-cell` (cell's cluster), `<cm>` (cluster profiles decoded per pixel) | cell types; mixed clusters are common | a cluster inheriting a neighbour's transcripts (segmentation) |
+| `external` | `<model>` | cell types or programs, depending on the source | ask the user what the source is; scRNA-based profiles can rank off-panel genes |
+
+## 0. From a named biology to labels (ask when ambiguous)
+
+1. `cartoagent info <ds> -s <sample> -m <model> --factors --top 10`: candidates by top genes (not by name).
+2. `cartoagent info <ds> -s <sample> -g <GENES>`: which canonical markers are on the panel (`in_panel`). When the
+   textbook marker is not on the panel, look for surrogate markers: `cartoagent genes enrich <panel ds>
+   --mask-gene <MARKER> --quantile <Q> --reference <whole-transcriptome ds> [--bbox ...] -o <out>.surr` ranks the
+   panel's genes by their share inside the marker's densest bins of a whole-transcriptome reference of the same
+   tissue. `--quantile` has no default (0.97 was tuned for one marker on one Dataset): ask the user or take it from
+   the Runbook's Parameter file (`genes.mask_quantile`), and read the mask share it reports. Check the top genes on
+   a map (`draw genes`); a mask over 25% of the tissue ranks poorly.
+3. Whole-Sample `crosstab --a <cm>-cell --b <model> --no-pvalue` and read `frac_of_b` of the matching cluster.
+4. **Two or more candidates, or none clearly:** show them with genes, size and `frac_of_b`; ask which to use.
+
+## 1. Genes
+
+```bash
+cartoagent markers -d <ds> -s <sample> -m <model> -k <K,K> --top 15 -o <out>.pub          # Catalog's published DE (Model level)
+cartoagent markers -d <ds> -s <sample> -m <model> --published sample -k <K> -o <out>.pubS   # this Sample's own table (Multi-sample)
+cartoagent markers -d <ds> -s <sample> -m <model> -r <roi>.geojson -k <K,K> --top 10 -o <out>.mk   # punkst de-chisq in the ROI
+cartoagent markers -d <ds> -s <sample> -r <roi>.geojson -l <cm>-cell -k <K,K> -o <out>.mk.cell     # cell clusters, same ROI
+cartoagent plot markers <out>.mk.markers.tsv --pseudobulk <out>.mk.pseudobulk.tsv -d <ds> -o <out>.mk
+```
+- The published table has no counts: `plot markers` draws it as a heatmap unless you pass `--pseudobulk`.
+- Several methods side by side (programs, cell clusters, external labels) on one curated gene list:
+  `cartoagent plot dotplot --block 'TITLE=LAYER:<out>.pseudobulk.tsv[:<out>.markers.tsv]' ... --rows LAYER:K,K,others
+  --genes 'THEME:G1,G2;THEME2:G3' -o <out>`. One block per method; dot size = share of the gene's molecules held
+  by the label within its method; colour = punkst de-chisq fold change where the markers table of the SAME scope
+  reports the gene, else the pseudobulk rate ratio (descriptive). `others` adds one 'All other ...' row. The tidy
+  table `<out>.dotplot.tsv` has every number shown (`enrichment_source` per cell).
+- Read past the top 5: a canonical marker at rank 12 matters when the label holds most of that gene
+  (`frac_in_K` = `count / gene_total`). `--rank-by fc` helps rare labels whose p-values are weak.
+- `--neighbors 3` also tests each label against its 3 most similar labels: what separates K from its look-alikes.
+- Size: `composition -l <model>` without `-r` gives each label's whole-Sample share. Below ~0.5% it is often
+  noise or a mix: name it by genes and mark it "unclear". Labels with zero mass get no marker rows: say "empty".
+
+## 2. Where, and in which cells
+
+```bash
+cartoagent roi show -d <ds> -s <sample> -m <model> -k <K> --colors "#ffd000" -o <out>.where      # whole Sample, quick
+cartoagent draw factors -d <ds> -s <sample> -m <model> -r <roi>.geojson --pad 30 --channels <K> --colors "#ffd000" --others "#404040" -o <out>.K
+cartoagent crosstab -d <ds> -s <sample> -m <model> --a <cm>-cell --b <model> --no-pvalue -o <out>.xt   # whole Sample: ~1 min first time, then cached
+cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_b -o <out>.xt
+```
+- Is it compact (a structure), a lining or edge, diffuse, scattered? Look at every PNG.
+- `frac_of_b` of K: its mass per cell cluster. Several clusters = a shared program (state, niche). `frac_of_a`
+  of the top cluster: that cluster splits over programs, so its name does not transfer to K.
+- "Is K specific to X?": compare K's mass in all X ROIs (`composition -r <X rois>`) with its whole-Sample mass.
+  Tight outlines exclude capsules and borders: repeat with a `roi make --from ... --buffer <µm>` ROI (skill
+  `define-regions`).
+- Another Model splits or merges it: `crosstab --a <model2> --b <model>` (same Sample), read `frac_of_b` of K;
+  full correspondences in skill `compare-models`.
+- Lead with effect sizes (`log2oe`, fractions): with this many molecules `log10p` is almost always huge. Quote
+  `both_coverage` with every crosstab.
+- How a marker set splits between programs inside an ROI: `--genes G1,G2|@file` on `composition`, `crosstab`,
+  `pseudobulk` and `sankey`. Totals, fractions and coverage are then over those genes only (say so in captions).
+- **Where the signal lives:** `cartoagent hosts <ds> -l <model> -k <K> [--group NAME=K,K] -o <out>.hosts` lists,
+  for Factor K, the Factors leading the hexagons that hold most of K's posterior, each with its enrichment over its
+  own hexagon frequency. A hotspot shows a Factor's peak; hosts show where most of it is. `--genes G,..` (with
+  `-s all`) shows which Factors carry a gene in each Sample: a shared program can be carried by a different Factor
+  in each Sample. Hexagons hold neighbouring cells: say co-location, never "the same cells".
+
+## 2b. Is it a stable, real program? (`annotate evidence --vet`, one row)
+
+The vetting columns are computed for every Factor of the Layer at once (the Factors are judged against each other);
+for one Factor, run it once and read that Factor's row:
+
+```bash
+cartoagent annotate evidence <ds> [-s <sample>] -l <model> --vet --empty-slot-frac <F> --xk-bands <STABLE,LOW> [--focus <name>=<rois>.geojson] [--partition <partition>.geojson] -o <out>.ev
+```
+`--empty-slot-frac` and `--xk-bands` (or `vetting.empty_slot_frac`, `vetting.xk_stable_min`, `vetting.xk_low_max`
+in the Runbook's Parameter file) have no default: ask the user for the values or take them from the Parameter file,
+and say where they came from. The command may ask for the organism and tissue (exit 3): ask the user; never guess.
+Read row K of `<out>.ev.vetting.tsv` (`<out>.ev.columns.md` documents every column), in this order:
+
+1. **Company:** `neighbours` (the Factors enriched in K's hotspot hexagons, each with its fold and how many
+   Factors cite it) and `cited_by`. A neighbour that many Factors cite is common company (the attractor baseline),
+   not coherence. Coherent company of one biology is the main sign of a real program.
+2. **Stability:** `xk_min`, the lowest best cosine of sqrt P(gene|factor) against the Dataset's other factor
+   Models. It stands in for refit recovery; it is not that. With one Model it reads "not measured", which is not
+   low. The bands were calibrated on one model of one Dataset: descriptive, never a reason to drop a Factor. Which
+   other K pulls `xk_min` down, and whether that is a merge or a split: skill `compare-models`, "The vetted K
+   against every other K".
+3. **Empty slot:** `empty_slot` and `eff_genes` near the panel size mark a near-uniform Factor; such a Factor
+   matches across Models too, so read xk with it.
+4. **Context, labelled as context:** mass, `conc_top1`, `model_territory_top20` (the model's view, not measured
+   counts), the focus enrichment and `class_shares` (fractions of the Factor's total hexagon mass; divide by
+   1 - UNASSIGNED for the classified mass; classes under the partition's size floor sit in UNASSIGNED, so run
+   `domains subfloor` before trusting a low share). Mass and class profile alone never separate a real program
+   from noise.
+
+NOISE needs both an unstable container and no coherent company; one failure is not enough. Verdict rubric, matched
+universes and bases, and how to report misses: [reference/vetting.md](reference/vetting.md). An adversarial check
+of the names (`annotate verify`), inherited verdicts (`annotate ingest`) and the review page are whole-Layer steps:
+skill `annotate-factors`.
+
+## 2c. Which reference cell type does it look like? (`annotate reference`)
+
+`cartoagent annotate reference <ds> -l <model> --reference <ref>.tsv --min-r R --min-margin M --min-weight W -o <out>`
+(or `--no-call`; or `reference.*` in `--params`) projects every label onto a local gene x cell type table the user
+supplies (a Reference profile); read row K of `<out>.reference.tsv`. Read `best_type` with `r` and `margin`, and the
+NNLS mixture: one type near weight 1 is a clean match, a spread mixture is a mixture or a program shared across
+types. The reference is a cohort, not the tissue's donors, and the projection is evidence for a name, not a verdict.
+The call thresholds have no default: ask the user, or name where the values came from.
+
+In a Multi-sample dataset `annotate evidence` also writes per-Sample shares and a Scope (none / unique / subset /
+shared) for each label (`<out>.ev.samples.tsv`); `--scope-unit FIELD` counts over a Sample sheet field (donor,
+condition) instead of Samples.
+
+## 2d. Cell type or program? The shared-core test
+
+Decide the kind of name from the **genes the Factor keeps in every context where it appears** (its shared core:
+the top genes common to its published DE, its ROI markers in two or three structures, and its markers in each Sample
+of a Multi-sample dataset), never from how widely it spreads and never from its size.
+
+| Shared core | Name it as |
+|---|---|
+| a lineage marker set that only one cell type expresses (canonical, on the panel) | a cell type |
+| a function any lineage can run (a stress, signalling, metabolic, proliferation or secretion module) | a program ("GENE1+ GENE2+ program", or a functional name) |
+| only ambient or background genes, or a single gene | no name: genes only, marked "unclear"; it is not a program either |
+
+The one-line test: **could a different lineage run this?** If yes, it is a program, even when the Catalog's name
+is a cell type and the Factor sits mostly in that cell type's territory. Check the "ambient" call against the
+Dataset itself (genes that follow the section's background profile, `qc artefact`), never against a gene list from
+another tissue or organism.
+
+**The asymmetry of error.** A program name that turns out to be a cell type is mild imprecision; a cell-type name
+on what is really a cross-lineage program hides biology (the readers stop looking for it elsewhere). Under genuine
+uncertainty prefer the program name and say why. This preference does not apply to the third row: a Factor whose
+core is ambient or a single gene gets no program name either.
+
+To name every Factor of a Layer jointly, or to vet a Layer's names, use the skill `annotate-factors` (it also covers
+the user's Marker reference and the region and domain gate). Naming rules and the Names table:
+[reference/naming.md](reference/naming.md); Marker reference formats:
+[reference/marker-reference-format.md](reference/marker-reference-format.md). Reference data (local TSV, Census build,
+MSigDB fetch; the Runbook names source and version): [reference/reference-data.md](reference/reference-data.md).
+
+## 3. Report and ask
+
+Per label: top genes with their source (published / ROI / which Sample) and panel gaps; size; where (map path,
+fractions inside the structures vs the whole Sample); which clusters carry it (with coverage); how other Models
+split it; its vetting row (company, xk with the K that lowers it, empty slot) when measured; the shared-core call
+(cell type, program or no name) with the genes it rests on; the DRAFT name with your confidence; questions for the
+user. Keep every hedge and every negative call as found: a Factor read as noise or "unclear" stays so in the
+summary. Cite every number from a TSV.
+
+## Ask the user when
+
+- Several labels qualify for a named biology, or none does.
+- A name would change (approve or rename every DRAFT; record the decision (who, when, why) in the README's How the prompt was handled).
+- The source of an `external` model is unknown.
+- Zone or structure bounds you read off a map go into a figure.
+
+## Pitfalls
+
+- Legends and tables show the AI-generated name; until names are approved write "AI-generated name (DRAFT)" in
+  captions, or plot
+  with `--label-mode K`. `--names LAYER:TSV` on `plot composition|crosstab|markers|de|similarity|panel`
+  relabels a layer's labels from its Names table (approved rows; `--draft-names` adds draft rows, the figure
+  provenance then carries `names_note: "draft names"`, and the caption must repeat it).
+- Detected circles can sit off-centre on irregular structures: look at the `roi show` overview before reading
+  "fraction inside X".
+- One ROI is an anecdote: check the same label in two or three structures (shared top genes = one program).
+- A program whose top genes look like ambient or lawn RNA, or a gene suspected of nuclear retention: check it with
+  `cartoagent qc artefact` (needs a tissue ROI and an off-tissue ROI; 'unassessable' when the Catalog holds no
+  off-tissue molecules, which is not a pass) or `cartoagent qc nuclear` (needs a nuclear stain raster and a nuclear
+  anchor gene the user names). Gene lists and thresholds are never defaults: ask the user or read them from the
+  Runbook's Parameter file (module `qc`).

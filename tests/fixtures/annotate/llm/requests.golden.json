@@ -1,0 +1,952 @@
+{
+ "meta": {
+  "cartloader_commit": "a8ca14b",
+  "scripts_sha256": {
+   "cartloader/scripts/annotate_factors_with_llm.py": "15653712a9d2240ea22ad46590cb6880498ed7eabcdf5e8ef6a64b62e9cd17c8",
+   "cartloader/scripts/generate_candidate_labels_with_llm.py": "7df8c7f4f800620b643b68a413e80b12f6fd2e9831a556e6e163a0bdc35b14a7"
+  },
+  "refreshed": "2026-11-04",
+  "fake_anthropic_version": "0.80.0",
+  "made_by": "tests/test_annotate_llm.py cl_llm_goldens"
+ },
+ "requests": [
+  {
+   "case": "opus_high_fallbacks",
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "max_tokens": 128000,
+   "fallbacks": true,
+   "source": {
+    "file": "single.request.json",
+    "request": 0
+   },
+   "call": {
+    "method": "beta.messages.stream",
+    "kwargs": {
+     "betas": [
+      "server-side-fallback-2026-07-01"
+     ],
+     "extra_body": {
+      "fallbacks": "default"
+     },
+     "model": "claude-opus-5-5",
+     "max_tokens": 128000,
+     "messages": [
+      {
+       "role": "user",
+       "content": "Organism: human\nTissue context(s) of the dataset: kidney\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nHow to read the evidence\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\n- abundance: the factor's share of all counts (\"major\" >= 0.5 %, \"minor\", \"trace\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\"strong\" > 150, \"moderate\", \"weak\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\n- marker_specificity: for each marker gene, \"exclusive\" (at least half of its expression is in this factor), \"highest\" (this factor expresses it most), \"top3\" (among its three highest factors) or \"shared\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\nCandidate labels (suggestions, not a closed list). Format: label [kind]: canonical markers\n(none provided)\n\nFactors to annotate in this request (JSON, one per line):\n{\"id\": \"0\", \"marker_genes\": [\"G06\", \"G00\", \"G03\", \"G01\", \"G05\", \"G04\", \"G02\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G06\": \"exclusive\", \"G00\": \"exclusive\", \"G03\": \"top3\", \"G01\": \"exclusive\", \"G05\": \"exclusive\", \"G04\": \"exclusive\", \"G02\": \"exclusive\"}}\n{\"id\": \"1\", \"marker_genes\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\", \"G11\", \"G09\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G13\": \"exclusive\", \"G08\": \"exclusive\", \"G10\": \"exclusive\", \"G12\": \"exclusive\", \"G07\": \"exclusive\", \"G11\": \"exclusive\", \"G09\": \"exclusive\"}}\n{\"id\": \"2\", \"marker_genes\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\", \"G15\", \"G14\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G18\": \"exclusive\", \"G20\": \"exclusive\", \"G16\": \"exclusive\", \"G19\": \"exclusive\", \"G17\": \"exclusive\", \"G15\": \"exclusive\", \"G14\": \"exclusive\"}}\n{\"id\": \"3\", \"marker_genes\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\", \"G25\", \"G22\", \"G54\", \"G59\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G23\": \"exclusive\", \"G26\": \"exclusive\", \"G21\": \"exclusive\", \"G24\": \"exclusive\", \"G27\": \"exclusive\", \"G25\": \"exclusive\", \"G22\": \"exclusive\", \"G54\": \"highest\", \"G59\": \"highest\"}}\n{\"id\": \"4\", \"marker_genes\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\", \"G33\", \"G29\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G34\": \"exclusive\", \"G32\": \"exclusive\", \"G28\": \"exclusive\", \"G31\": \"exclusive\", \"G30\": \"exclusive\", \"G33\": \"exclusive\", \"G29\": \"exclusive\"}}\n{\"id\": \"5\", \"marker_genes\": [\"G41\", \"G35\", \"G38\", \"G36\", \"G39\", \"G37\", \"G40\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G41\": \"exclusive\", \"G35\": \"exclusive\", \"G38\": \"exclusive\", \"G36\": \"exclusive\", \"G39\": \"exclusive\", \"G37\": \"exclusive\", \"G40\": \"exclusive\"}}\n{\"id\": \"6\", \"marker_genes\": [\"G43\", \"G45\", \"G46\", \"G47\", \"G44\", \"G48\", \"G42\"], \"abundance\": \"trace\", \"de_support\": \"weak\", \"marker_specificity\": {\"G43\": \"exclusive\", \"G45\": \"exclusive\", \"G46\": \"exclusive\", \"G47\": \"exclusive\", \"G44\": \"exclusive\", \"G48\": \"exclusive\", \"G42\": \"exclusive\"}}\n\nInstructions\n1. Annotate every factor listed under \"Factors to annotate\" exactly once, using its id.\n2. Use a candidate label when it fits. When none fits well, write a new, more accurate label in the same style and set in_candidate_set to false.\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\n5. If the marker genes do not support any coherent identity, use the label \"Unresolved\" with kind \"unresolved\" and low confidence. Do not guess.\n6. confidence: \"high\" when several specific markers agree, \"medium\" when the call is likely but partly ambiguous, \"low\" otherwise.\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\n9. compartment of the label: \"epithelial\", \"immune\", \"stromal\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \"vascular\" (blood and lymphatic endothelium), \"neural\" (neurons, glia), \"malignant\" (tumour cells), \"program\" (a program not tied to one compartment) or \"other\".\n10. key_genes: the 3-6 marker genes that most support the label.\n11. rationale: at most 200 characters naming the genes that drove the call.\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\n\nReturn only the JSON object required by the schema."
+      }
+     ],
+     "output_config": {
+      "effort": "high",
+      "format": {
+       "type": "json_schema",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "dataset_summary": {
+          "type": "string"
+         },
+         "annotations": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "factor": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string"
+            },
+            "alias": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "cell_type",
+              "program",
+              "unresolved"
+             ]
+            },
+            "compartment": {
+             "type": "string",
+             "enum": [
+              "epithelial",
+              "immune",
+              "stromal",
+              "vascular",
+              "neural",
+              "program",
+              "other",
+              "malignant"
+             ]
+            },
+            "confidence": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            },
+            "key_genes": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "alternatives": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "label": {
+                "type": "string"
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "cell_type",
+                 "program"
+                ]
+               },
+               "confidence": {
+                "type": "string",
+                "enum": [
+                 "high",
+                 "medium",
+                 "low"
+                ]
+               },
+               "genes": {
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               }
+              },
+              "required": [
+               "label",
+               "kind",
+               "confidence",
+               "genes"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "rationale": {
+             "type": "string"
+            },
+            "in_candidate_set": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "factor",
+            "label",
+            "alias",
+            "kind",
+            "compartment",
+            "confidence",
+            "key_genes",
+            "alternatives",
+            "rationale",
+            "in_candidate_set"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "dataset_summary",
+         "annotations"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "thinking": {
+      "type": "adaptive"
+     },
+     "system": "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is."
+    }
+   }
+  },
+  {
+   "case": "sonnet_low_no_fallbacks",
+   "model": "claude-sonnet-5-5",
+   "effort": "low",
+   "max_tokens": 128000,
+   "fallbacks": false,
+   "source": {
+    "file": "single.request.json",
+    "request": 0
+   },
+   "call": {
+    "method": "messages.stream",
+    "kwargs": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 128000,
+     "messages": [
+      {
+       "role": "user",
+       "content": "Organism: human\nTissue context(s) of the dataset: kidney\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nHow to read the evidence\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\n- abundance: the factor's share of all counts (\"major\" >= 0.5 %, \"minor\", \"trace\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\"strong\" > 150, \"moderate\", \"weak\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\n- marker_specificity: for each marker gene, \"exclusive\" (at least half of its expression is in this factor), \"highest\" (this factor expresses it most), \"top3\" (among its three highest factors) or \"shared\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\nCandidate labels (suggestions, not a closed list). Format: label [kind]: canonical markers\n(none provided)\n\nFactors to annotate in this request (JSON, one per line):\n{\"id\": \"0\", \"marker_genes\": [\"G06\", \"G00\", \"G03\", \"G01\", \"G05\", \"G04\", \"G02\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G06\": \"exclusive\", \"G00\": \"exclusive\", \"G03\": \"top3\", \"G01\": \"exclusive\", \"G05\": \"exclusive\", \"G04\": \"exclusive\", \"G02\": \"exclusive\"}}\n{\"id\": \"1\", \"marker_genes\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\", \"G11\", \"G09\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G13\": \"exclusive\", \"G08\": \"exclusive\", \"G10\": \"exclusive\", \"G12\": \"exclusive\", \"G07\": \"exclusive\", \"G11\": \"exclusive\", \"G09\": \"exclusive\"}}\n{\"id\": \"2\", \"marker_genes\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\", \"G15\", \"G14\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G18\": \"exclusive\", \"G20\": \"exclusive\", \"G16\": \"exclusive\", \"G19\": \"exclusive\", \"G17\": \"exclusive\", \"G15\": \"exclusive\", \"G14\": \"exclusive\"}}\n{\"id\": \"3\", \"marker_genes\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\", \"G25\", \"G22\", \"G54\", \"G59\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G23\": \"exclusive\", \"G26\": \"exclusive\", \"G21\": \"exclusive\", \"G24\": \"exclusive\", \"G27\": \"exclusive\", \"G25\": \"exclusive\", \"G22\": \"exclusive\", \"G54\": \"highest\", \"G59\": \"highest\"}}\n{\"id\": \"4\", \"marker_genes\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\", \"G33\", \"G29\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G34\": \"exclusive\", \"G32\": \"exclusive\", \"G28\": \"exclusive\", \"G31\": \"exclusive\", \"G30\": \"exclusive\", \"G33\": \"exclusive\", \"G29\": \"exclusive\"}}\n{\"id\": \"5\", \"marker_genes\": [\"G41\", \"G35\", \"G38\", \"G36\", \"G39\", \"G37\", \"G40\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G41\": \"exclusive\", \"G35\": \"exclusive\", \"G38\": \"exclusive\", \"G36\": \"exclusive\", \"G39\": \"exclusive\", \"G37\": \"exclusive\", \"G40\": \"exclusive\"}}\n{\"id\": \"6\", \"marker_genes\": [\"G43\", \"G45\", \"G46\", \"G47\", \"G44\", \"G48\", \"G42\"], \"abundance\": \"trace\", \"de_support\": \"weak\", \"marker_specificity\": {\"G43\": \"exclusive\", \"G45\": \"exclusive\", \"G46\": \"exclusive\", \"G47\": \"exclusive\", \"G44\": \"exclusive\", \"G48\": \"exclusive\", \"G42\": \"exclusive\"}}\n\nInstructions\n1. Annotate every factor listed under \"Factors to annotate\" exactly once, using its id.\n2. Use a candidate label when it fits. When none fits well, write a new, more accurate label in the same style and set in_candidate_set to false.\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\n5. If the marker genes do not support any coherent identity, use the label \"Unresolved\" with kind \"unresolved\" and low confidence. Do not guess.\n6. confidence: \"high\" when several specific markers agree, \"medium\" when the call is likely but partly ambiguous, \"low\" otherwise.\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\n9. compartment of the label: \"epithelial\", \"immune\", \"stromal\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \"vascular\" (blood and lymphatic endothelium), \"neural\" (neurons, glia), \"malignant\" (tumour cells), \"program\" (a program not tied to one compartment) or \"other\".\n10. key_genes: the 3-6 marker genes that most support the label.\n11. rationale: at most 200 characters naming the genes that drove the call.\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\n\nReturn only the JSON object required by the schema."
+      }
+     ],
+     "output_config": {
+      "effort": "low",
+      "format": {
+       "type": "json_schema",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "dataset_summary": {
+          "type": "string"
+         },
+         "annotations": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "factor": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string"
+            },
+            "alias": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "cell_type",
+              "program",
+              "unresolved"
+             ]
+            },
+            "compartment": {
+             "type": "string",
+             "enum": [
+              "epithelial",
+              "immune",
+              "stromal",
+              "vascular",
+              "neural",
+              "program",
+              "other",
+              "malignant"
+             ]
+            },
+            "confidence": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            },
+            "key_genes": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "alternatives": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "label": {
+                "type": "string"
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "cell_type",
+                 "program"
+                ]
+               },
+               "confidence": {
+                "type": "string",
+                "enum": [
+                 "high",
+                 "medium",
+                 "low"
+                ]
+               },
+               "genes": {
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               }
+              },
+              "required": [
+               "label",
+               "kind",
+               "confidence",
+               "genes"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "rationale": {
+             "type": "string"
+            },
+            "in_candidate_set": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "factor",
+            "label",
+            "alias",
+            "kind",
+            "compartment",
+            "confidence",
+            "key_genes",
+            "alternatives",
+            "rationale",
+            "in_candidate_set"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "dataset_summary",
+         "annotations"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "thinking": {
+      "type": "adaptive"
+     },
+     "system": "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is."
+    }
+   }
+  },
+  {
+   "case": "haiku_medium",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "max_tokens": 64000,
+   "fallbacks": true,
+   "source": {
+    "file": "single.request.json",
+    "request": 0
+   },
+   "call": {
+    "method": "beta.messages.stream",
+    "kwargs": {
+     "betas": [
+      "server-side-fallback-2026-07-01"
+     ],
+     "extra_body": {
+      "fallbacks": "default"
+     },
+     "model": "claude-haiku-5-5",
+     "max_tokens": 64000,
+     "messages": [
+      {
+       "role": "user",
+       "content": "Organism: human\nTissue context(s) of the dataset: kidney\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nHow to read the evidence\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\n- abundance: the factor's share of all counts (\"major\" >= 0.5 %, \"minor\", \"trace\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\"strong\" > 150, \"moderate\", \"weak\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\n- marker_specificity: for each marker gene, \"exclusive\" (at least half of its expression is in this factor), \"highest\" (this factor expresses it most), \"top3\" (among its three highest factors) or \"shared\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\nCandidate labels (suggestions, not a closed list). Format: label [kind]: canonical markers\n(none provided)\n\nFactors to annotate in this request (JSON, one per line):\n{\"id\": \"0\", \"marker_genes\": [\"G06\", \"G00\", \"G03\", \"G01\", \"G05\", \"G04\", \"G02\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G06\": \"exclusive\", \"G00\": \"exclusive\", \"G03\": \"top3\", \"G01\": \"exclusive\", \"G05\": \"exclusive\", \"G04\": \"exclusive\", \"G02\": \"exclusive\"}}\n{\"id\": \"1\", \"marker_genes\": [\"G13\", \"G08\", \"G10\", \"G12\", \"G07\", \"G11\", \"G09\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G13\": \"exclusive\", \"G08\": \"exclusive\", \"G10\": \"exclusive\", \"G12\": \"exclusive\", \"G07\": \"exclusive\", \"G11\": \"exclusive\", \"G09\": \"exclusive\"}}\n{\"id\": \"2\", \"marker_genes\": [\"G18\", \"G20\", \"G16\", \"G19\", \"G17\", \"G15\", \"G14\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G18\": \"exclusive\", \"G20\": \"exclusive\", \"G16\": \"exclusive\", \"G19\": \"exclusive\", \"G17\": \"exclusive\", \"G15\": \"exclusive\", \"G14\": \"exclusive\"}}\n{\"id\": \"3\", \"marker_genes\": [\"G23\", \"G26\", \"G21\", \"G24\", \"G27\", \"G25\", \"G22\", \"G54\", \"G59\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G23\": \"exclusive\", \"G26\": \"exclusive\", \"G21\": \"exclusive\", \"G24\": \"exclusive\", \"G27\": \"exclusive\", \"G25\": \"exclusive\", \"G22\": \"exclusive\", \"G54\": \"highest\", \"G59\": \"highest\"}}\n{\"id\": \"4\", \"marker_genes\": [\"G34\", \"G32\", \"G28\", \"G31\", \"G30\", \"G33\", \"G29\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G34\": \"exclusive\", \"G32\": \"exclusive\", \"G28\": \"exclusive\", \"G31\": \"exclusive\", \"G30\": \"exclusive\", \"G33\": \"exclusive\", \"G29\": \"exclusive\"}}\n{\"id\": \"5\", \"marker_genes\": [\"G41\", \"G35\", \"G38\", \"G36\", \"G39\", \"G37\", \"G40\"], \"abundance\": \"major\", \"de_support\": \"weak\", \"marker_specificity\": {\"G41\": \"exclusive\", \"G35\": \"exclusive\", \"G38\": \"exclusive\", \"G36\": \"exclusive\", \"G39\": \"exclusive\", \"G37\": \"exclusive\", \"G40\": \"exclusive\"}}\n{\"id\": \"6\", \"marker_genes\": [\"G43\", \"G45\", \"G46\", \"G47\", \"G44\", \"G48\", \"G42\"], \"abundance\": \"trace\", \"de_support\": \"weak\", \"marker_specificity\": {\"G43\": \"exclusive\", \"G45\": \"exclusive\", \"G46\": \"exclusive\", \"G47\": \"exclusive\", \"G44\": \"exclusive\", \"G48\": \"exclusive\", \"G42\": \"exclusive\"}}\n\nInstructions\n1. Annotate every factor listed under \"Factors to annotate\" exactly once, using its id.\n2. Use a candidate label when it fits. When none fits well, write a new, more accurate label in the same style and set in_candidate_set to false.\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\n5. If the marker genes do not support any coherent identity, use the label \"Unresolved\" with kind \"unresolved\" and low confidence. Do not guess.\n6. confidence: \"high\" when several specific markers agree, \"medium\" when the call is likely but partly ambiguous, \"low\" otherwise.\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\n9. compartment of the label: \"epithelial\", \"immune\", \"stromal\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \"vascular\" (blood and lymphatic endothelium), \"neural\" (neurons, glia), \"malignant\" (tumour cells), \"program\" (a program not tied to one compartment) or \"other\".\n10. key_genes: the 3-6 marker genes that most support the label.\n11. rationale: at most 200 characters naming the genes that drove the call.\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\n\nReturn only the JSON object required by the schema."
+      }
+     ],
+     "output_config": {
+      "effort": "medium",
+      "format": {
+       "type": "json_schema",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "dataset_summary": {
+          "type": "string"
+         },
+         "annotations": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "factor": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string"
+            },
+            "alias": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "cell_type",
+              "program",
+              "unresolved"
+             ]
+            },
+            "compartment": {
+             "type": "string",
+             "enum": [
+              "epithelial",
+              "immune",
+              "stromal",
+              "vascular",
+              "neural",
+              "program",
+              "other",
+              "malignant"
+             ]
+            },
+            "confidence": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            },
+            "key_genes": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            "alternatives": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "label": {
+                "type": "string"
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "cell_type",
+                 "program"
+                ]
+               },
+               "confidence": {
+                "type": "string",
+                "enum": [
+                 "high",
+                 "medium",
+                 "low"
+                ]
+               },
+               "genes": {
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               }
+              },
+              "required": [
+               "label",
+               "kind",
+               "confidence",
+               "genes"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "rationale": {
+             "type": "string"
+            },
+            "in_candidate_set": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "factor",
+            "label",
+            "alias",
+            "kind",
+            "compartment",
+            "confidence",
+            "key_genes",
+            "alternatives",
+            "rationale",
+            "in_candidate_set"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "dataset_summary",
+         "annotations"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "system": "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is."
+    }
+   }
+  },
+  {
+   "case": "candidates_opus_low",
+   "model": "claude-opus-5-5",
+   "effort": "low",
+   "max_tokens": 64000,
+   "fallbacks": true,
+   "request": 0,
+   "source": {
+    "file": "candidates.prompt.json",
+    "request": 0
+   },
+   "call": {
+    "method": "beta.messages.stream",
+    "kwargs": {
+     "betas": [
+      "server-side-fallback-2026-07-01"
+     ],
+     "extra_body": {
+      "fallbacks": "default"
+     },
+     "model": "claude-opus-5-5",
+     "max_tokens": 64000,
+     "system": "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Build a Candidate Set for this tissue.\n\nOrganism: human\nTissue context: kidney (IgA nephropathy)\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nWhat to include:\n- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs.\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official human gene symbols (HGNC, upper case, e.g. EPCAM). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+      }
+     ],
+     "output_config": {
+      "effort": "low",
+      "format": {
+       "type": "json_schema",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "candidates": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "label": {
+             "type": "string"
+            },
+            "alias": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "cell_type",
+              "program"
+             ]
+            },
+            "description": {
+             "type": "string"
+            },
+            "canonical_markers": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           },
+           "required": [
+            "label",
+            "alias",
+            "kind",
+            "description",
+            "canonical_markers"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "candidates"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "case": "candidates_sonnet_no_fallbacks",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "max_tokens": 64000,
+   "fallbacks": false,
+   "request": 1,
+   "source": {
+    "file": "candidates.prompt.json",
+    "request": 1
+   },
+   "call": {
+    "method": "messages.stream",
+    "kwargs": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 64000,
+     "system": "You are an expert in single-cell and spatial transcriptomics and in mouse tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Build a Candidate Set for this tissue.\n\nOrganism: mouse\nTissue context: skin wound\nAnnotation mode: cell types (including cell states/subtypes)\n\nWhat to include:\n- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official mouse gene symbols (MGI, capitalised, e.g. Epcam). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+      }
+     ],
+     "output_config": {
+      "effort": "medium",
+      "format": {
+       "type": "json_schema",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "candidates": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "label": {
+             "type": "string"
+            },
+            "alias": {
+             "type": "string"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "cell_type",
+              "program"
+             ]
+            },
+            "description": {
+             "type": "string"
+            },
+            "canonical_markers": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           },
+           "required": [
+            "label",
+            "alias",
+            "kind",
+            "description",
+            "canonical_markers"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "candidates"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    }
+   }
+  }
+ ],
+ "run_request": [
+  {
+   "case": "end_turn",
+   "scenario": "batched_single",
+   "request": 0,
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "max_tokens": 128000,
+   "fallbacks": true,
+   "files": {
+    "batch01.0732b2e7fafed590.json": "{\n \"model\": \"claude-opus-5-5\",\n \"api_type\": \"claude\",\n \"effort\": \"high\",\n \"usage\": {\n  \"input_tokens\": 4682,\n  \"output_tokens\": 80\n },\n \"prompt_version\": \"joint.v2\",\n \"system\": \"You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is.\",\n \"prompt\": \"Organism: human\\nTissue context(s) of the dataset: kidney\\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\\n\\nHow to read the evidence\\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\\n- abundance: the factor's share of all counts (\\\"major\\\" >= 0.5 %, \\\"minor\\\", \\\"trace\\\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\\\"strong\\\" > 150, \\\"moderate\\\", \\\"weak\\\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\\n- marker_specificity: for each marker gene, \\\"exclusive\\\" (at least half of its expression is in this factor), \\\"highest\\\" (this factor expresses it most), \\\"top3\\\" (among its three highest factors) or \\\"shared\\\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\\nCandidate labels (suggestions, not a closed list). Format: label [kind]: canonical markers\\n(none provided)\\n\\nFactors to annotate in this request (JSON, one per line):\\n{\\\"id\\\": \\\"0\\\", \\\"marker_genes\\\": [\\\"G06\\\", \\\"G00\\\", \\\"G03\\\", \\\"G01\\\", \\\"G05\\\", \\\"G04\\\", \\\"G02\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G06\\\": \\\"exclusive\\\", \\\"G00\\\": \\\"exclusive\\\", \\\"G03\\\": \\\"top3\\\", \\\"G01\\\": \\\"exclusive\\\", \\\"G05\\\": \\\"exclusive\\\", \\\"G04\\\": \\\"exclusive\\\", \\\"G02\\\": \\\"exclusive\\\"}}\\n{\\\"id\\\": \\\"1\\\", \\\"marker_genes\\\": [\\\"G13\\\", \\\"G08\\\", \\\"G10\\\", \\\"G12\\\", \\\"G07\\\", \\\"G11\\\", \\\"G09\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G13\\\": \\\"exclusive\\\", \\\"G08\\\": \\\"exclusive\\\", \\\"G10\\\": \\\"exclusive\\\", \\\"G12\\\": \\\"exclusive\\\", \\\"G07\\\": \\\"exclusive\\\", \\\"G11\\\": \\\"exclusive\\\", \\\"G09\\\": \\\"exclusive\\\"}}\\n\\nOther factors in the same dataset, for contrast only (do not annotate these):\\n- 2: G18, G20, G16, G19, G17, G15 [major; weak]\\n- 3: G23, G26, G21, G24, G27, G25 [major; weak]\\n- 4: G34, G32, G28, G31, G30, G33 [major; weak]\\n- 5: G41, G35, G38, G36, G39, G37 [major; weak]\\n- 6: G43, G45, G46, G47, G44, G48 [trace; weak]\\n\\nInstructions\\n1. Annotate every factor listed under \\\"Factors to annotate\\\" exactly once, using its id.\\n2. Use a candidate label when it fits. When none fits well, write a new, more accurate label in the same style and set in_candidate_set to false.\\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\\n5. If the marker genes do not support any coherent identity, use the label \\\"Unresolved\\\" with kind \\\"unresolved\\\" and low confidence. Do not guess.\\n6. confidence: \\\"high\\\" when several specific markers agree, \\\"medium\\\" when the call is likely but partly ambiguous, \\\"low\\\" otherwise.\\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\\n9. compartment of the label: \\\"epithelial\\\", \\\"immune\\\", \\\"stromal\\\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \\\"vascular\\\" (blood and lymphatic endothelium), \\\"neural\\\" (neurons, glia), \\\"malignant\\\" (tumour cells), \\\"program\\\" (a program not tied to one compartment) or \\\"other\\\".\\n10. key_genes: the 3-6 marker genes that most support the label.\\n11. rationale: at most 200 characters naming the genes that drove the call.\\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\\n\\nReturn only the JSON object required by the schema.\",\n \"data\": {\n  \"dataset_summary\": \"Synthetic summary.\",\n  \"annotations\": [\n   {\n    \"factor\": \"0\",\n    \"label\": \"Type 0\",\n    \"alias\": \"Type0\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G06\",\n     \"G00\",\n     \"G03\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G06,G00,G03\",\n    \"in_candidate_set\": false\n   },\n   {\n    \"factor\": \"1\",\n    \"label\": \"Type 1\",\n    \"alias\": \"Type1\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G13\",\n     \"G08\",\n     \"G10\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G13,G08,G10\",\n    \"in_candidate_set\": false\n   }\n  ]\n }\n}"
+   },
+   "result": {
+    "annotations": [
+     {
+      "factor": "0",
+      "label": "Type 0",
+      "alias": "Type0",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G06",
+       "G00",
+       "G03"
+      ],
+      "alternatives": [],
+      "rationale": "markers G06,G00,G03",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "1",
+      "label": "Type 1",
+      "alias": "Type1",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G13",
+       "G08",
+       "G10"
+      ],
+      "alternatives": [],
+      "rationale": "markers G13,G08,G10",
+      "in_candidate_set": false
+     }
+    ],
+    "summaries": [
+     "Synthetic summary."
+    ],
+    "calls": [
+     {
+      "name": "batch01",
+      "n_factors": 2,
+      "file": "batch01.0732b2e7fafed590.json",
+      "reused": false,
+      "model": "claude-opus-5-5",
+      "usage": {
+       "input_tokens": 4682,
+       "output_tokens": 80
+      }
+     }
+    ]
+   },
+   "calls": [
+    {
+     "method": "beta.messages.stream",
+     "model": "claude-opus-5-5",
+     "n_factors": 2
+    }
+   ]
+  },
+  {
+   "case": "split",
+   "scenario": "single",
+   "request": 0,
+   "model": "claude-sonnet-5-5",
+   "effort": "low",
+   "max_tokens": 128000,
+   "fallbacks": true,
+   "files": {
+    "batch01.09177ea474b80cba.split": "Claude hit max_tokens=128000\n",
+    "batch01a.d04c71a84ab375db.json": "{\n \"model\": \"claude-sonnet-5-5\",\n \"api_type\": \"claude\",\n \"effort\": \"low\",\n \"usage\": {\n  \"input_tokens\": 4921,\n  \"output_tokens\": 120\n },\n \"prompt_version\": \"joint.v2\",\n \"system\": \"You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is.\",\n \"prompt\": \"Organism: human\\nTissue context(s) of the dataset: kidney\\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\\n\\nHow to read the evidence\\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\\n- abundance: the factor's share of all counts (\\\"major\\\" >= 0.5 %, \\\"minor\\\", \\\"trace\\\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\\\"strong\\\" > 150, \\\"moderate\\\", \\\"weak\\\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\\n- marker_specificity: for each marker gene, \\\"exclusive\\\" (at least half of its expression is in this factor), \\\"highest\\\" (this factor expresses it most), \\\"top3\\\" (among its three highest factors) or \\\"shared\\\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\\nCandidate labels (suggestions, not a closed list). Format: label [kind]: canonical markers\\n(none provided)\\n\\nFactors to annotate in this request (JSON, one per line):\\n{\\\"id\\\": \\\"0\\\", \\\"marker_genes\\\": [\\\"G06\\\", \\\"G00\\\", \\\"G03\\\", \\\"G01\\\", \\\"G05\\\", \\\"G04\\\", \\\"G02\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G06\\\": \\\"exclusive\\\", \\\"G00\\\": \\\"exclusive\\\", \\\"G03\\\": \\\"top3\\\", \\\"G01\\\": \\\"exclusive\\\", \\\"G05\\\": \\\"exclusive\\\", \\\"G04\\\": \\\"exclusive\\\", \\\"G02\\\": \\\"exclusive\\\"}}\\n{\\\"id\\\": \\\"1\\\", \\\"marker_genes\\\": [\\\"G13\\\", \\\"G08\\\", \\\"G10\\\", \\\"G12\\\", \\\"G07\\\", \\\"G11\\\", \\\"G09\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G13\\\": \\\"exclusive\\\", \\\"G08\\\": \\\"exclusive\\\", \\\"G10\\\": \\\"exclusive\\\", \\\"G12\\\": \\\"exclusive\\\", \\\"G07\\\": \\\"exclusive\\\", \\\"G11\\\": \\\"exclusive\\\", \\\"G09\\\": \\\"exclusive\\\"}}\\n{\\\"id\\\": \\\"2\\\", \\\"marker_genes\\\": [\\\"G18\\\", \\\"G20\\\", \\\"G16\\\", \\\"G19\\\", \\\"G17\\\", \\\"G15\\\", \\\"G14\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G18\\\": \\\"exclusive\\\", \\\"G20\\\": \\\"exclusive\\\", \\\"G16\\\": \\\"exclusive\\\", \\\"G19\\\": \\\"exclusive\\\", \\\"G17\\\": \\\"exclusive\\\", \\\"G15\\\": \\\"exclusive\\\", \\\"G14\\\": \\\"exclusive\\\"}}\\n\\nOther factors in the same dataset, for contrast only (do not annotate these):\\n- 3: G23, G26, G21, G24, G27, G25 [major; weak]\\n- 4: G34, G32, G28, G31, G30, G33 [major; weak]\\n- 5: G41, G35, G38, G36, G39, G37 [major; weak]\\n- 6: G43, G45, G46, G47, G44, G48 [trace; weak]\\n\\nInstructions\\n1. Annotate every factor listed under \\\"Factors to annotate\\\" exactly once, using its id.\\n2. Use a candidate label when it fits. When none fits well, write a new, more accurate label in the same style and set in_candidate_set to false.\\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\\n5. If the marker genes do not support any coherent identity, use the label \\\"Unresolved\\\" with kind \\\"unresolved\\\" and low confidence. Do not guess.\\n6. confidence: \\\"high\\\" when several specific markers agree, \\\"medium\\\" when the call is likely but partly ambiguous, \\\"low\\\" otherwise.\\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\\n9. compartment of the label: \\\"epithelial\\\", \\\"immune\\\", \\\"stromal\\\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \\\"vascular\\\" (blood and lymphatic endothelium), \\\"neural\\\" (neurons, glia), \\\"malignant\\\" (tumour cells), \\\"program\\\" (a program not tied to one compartment) or \\\"other\\\".\\n10. key_genes: the 3-6 marker genes that most support the label.\\n11. rationale: at most 200 characters naming the genes that drove the call.\\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\\n\\nReturn only the JSON object required by the schema.\",\n \"data\": {\n  \"dataset_summary\": \"Synthetic summary.\",\n  \"annotations\": [\n   {\n    \"factor\": \"0\",\n    \"label\": \"Type 0\",\n    \"alias\": \"Type0\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G06\",\n     \"G00\",\n     \"G03\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G06,G00,G03\",\n    \"in_candidate_set\": false\n   },\n   {\n    \"factor\": \"1\",\n    \"label\": \"Type 1\",\n    \"alias\": \"Type1\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G13\",\n     \"G08\",\n     \"G10\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G13,G08,G10\",\n    \"in_candidate_set\": false\n   },\n   {\n    \"factor\": \"2\",\n    \"label\": \"Type 2\",\n    \"alias\": \"Type2\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G18\",\n     \"G20\",\n     \"G16\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G18,G20,G16\",\n    \"in_candidate_set\": false\n   }\n  ]\n }\n}",
+    "batch01b.511b6c2b57487e1a.json": "{\n \"model\": \"claude-sonnet-5-5\",\n \"api_type\": \"claude\",\n \"effort\": \"low\",\n \"usage\": {\n  \"input_tokens\": 5215,\n  \"output_tokens\": 160\n },\n \"prompt_version\": \"joint.v2\",\n \"system\": \"You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is.\",\n \"prompt\": \"Organism: human\\nTissue context(s) of the dataset: kidney\\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\\n\\nHow to read the evidence\\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\\n- abundance: the factor's share of all counts (\\\"major\\\" >= 0.5 %, \\\"minor\\\", \\\"trace\\\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\\\"strong\\\" > 150, \\\"moderate\\\", \\\"weak\\\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.\\n- marker_specificity: for each marker gene, \\\"exclusive\\\" (at least half of its expression is in this factor), \\\"highest\\\" (this factor expresses it most), \\\"top3\\\" (among its three highest factors) or \\\"shared\\\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.\\nCandidate labels (suggestions, not a closed list). Format: label [kind]: canonical markers\\n(none provided)\\n\\nFactors to annotate in this request (JSON, one per line):\\n{\\\"id\\\": \\\"3\\\", \\\"marker_genes\\\": [\\\"G23\\\", \\\"G26\\\", \\\"G21\\\", \\\"G24\\\", \\\"G27\\\", \\\"G25\\\", \\\"G22\\\", \\\"G54\\\", \\\"G59\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G23\\\": \\\"exclusive\\\", \\\"G26\\\": \\\"exclusive\\\", \\\"G21\\\": \\\"exclusive\\\", \\\"G24\\\": \\\"exclusive\\\", \\\"G27\\\": \\\"exclusive\\\", \\\"G25\\\": \\\"exclusive\\\", \\\"G22\\\": \\\"exclusive\\\", \\\"G54\\\": \\\"highest\\\", \\\"G59\\\": \\\"highest\\\"}}\\n{\\\"id\\\": \\\"4\\\", \\\"marker_genes\\\": [\\\"G34\\\", \\\"G32\\\", \\\"G28\\\", \\\"G31\\\", \\\"G30\\\", \\\"G33\\\", \\\"G29\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G34\\\": \\\"exclusive\\\", \\\"G32\\\": \\\"exclusive\\\", \\\"G28\\\": \\\"exclusive\\\", \\\"G31\\\": \\\"exclusive\\\", \\\"G30\\\": \\\"exclusive\\\", \\\"G33\\\": \\\"exclusive\\\", \\\"G29\\\": \\\"exclusive\\\"}}\\n{\\\"id\\\": \\\"5\\\", \\\"marker_genes\\\": [\\\"G41\\\", \\\"G35\\\", \\\"G38\\\", \\\"G36\\\", \\\"G39\\\", \\\"G37\\\", \\\"G40\\\"], \\\"abundance\\\": \\\"major\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G41\\\": \\\"exclusive\\\", \\\"G35\\\": \\\"exclusive\\\", \\\"G38\\\": \\\"exclusive\\\", \\\"G36\\\": \\\"exclusive\\\", \\\"G39\\\": \\\"exclusive\\\", \\\"G37\\\": \\\"exclusive\\\", \\\"G40\\\": \\\"exclusive\\\"}}\\n{\\\"id\\\": \\\"6\\\", \\\"marker_genes\\\": [\\\"G43\\\", \\\"G45\\\", \\\"G46\\\", \\\"G47\\\", \\\"G44\\\", \\\"G48\\\", \\\"G42\\\"], \\\"abundance\\\": \\\"trace\\\", \\\"de_support\\\": \\\"weak\\\", \\\"marker_specificity\\\": {\\\"G43\\\": \\\"exclusive\\\", \\\"G45\\\": \\\"exclusive\\\", \\\"G46\\\": \\\"exclusive\\\", \\\"G47\\\": \\\"exclusive\\\", \\\"G44\\\": \\\"exclusive\\\", \\\"G48\\\": \\\"exclusive\\\", \\\"G42\\\": \\\"exclusive\\\"}}\\n\\nOther factors in the same dataset, for contrast only (do not annotate these):\\n- 0: G06, G00, G03, G01, G05, G04 [major; weak]\\n- 1: G13, G08, G10, G12, G07, G11 [major; weak]\\n- 2: G18, G20, G16, G19, G17, G15 [major; weak]\\n\\nInstructions\\n1. Annotate every factor listed under \\\"Factors to annotate\\\" exactly once, using its id.\\n2. Use a candidate label when it fits. When none fits well, write a new, more accurate label in the same style and set in_candidate_set to false.\\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\\n5. If the marker genes do not support any coherent identity, use the label \\\"Unresolved\\\" with kind \\\"unresolved\\\" and low confidence. Do not guess.\\n6. confidence: \\\"high\\\" when several specific markers agree, \\\"medium\\\" when the call is likely but partly ambiguous, \\\"low\\\" otherwise.\\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\\n9. compartment of the label: \\\"epithelial\\\", \\\"immune\\\", \\\"stromal\\\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \\\"vascular\\\" (blood and lymphatic endothelium), \\\"neural\\\" (neurons, glia), \\\"malignant\\\" (tumour cells), \\\"program\\\" (a program not tied to one compartment) or \\\"other\\\".\\n10. key_genes: the 3-6 marker genes that most support the label.\\n11. rationale: at most 200 characters naming the genes that drove the call.\\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\\n\\nReturn only the JSON object required by the schema.\",\n \"data\": {\n  \"dataset_summary\": \"Synthetic summary.\",\n  \"annotations\": [\n   {\n    \"factor\": \"3\",\n    \"label\": \"Type 3\",\n    \"alias\": \"Type3\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G23\",\n     \"G26\",\n     \"G21\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G23,G26,G21\",\n    \"in_candidate_set\": false\n   },\n   {\n    \"factor\": \"4\",\n    \"label\": \"Type 4\",\n    \"alias\": \"Type4\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G34\",\n     \"G32\",\n     \"G28\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G34,G32,G28\",\n    \"in_candidate_set\": false\n   },\n   {\n    \"factor\": \"5\",\n    \"label\": \"Type 5\",\n    \"alias\": \"Type5\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G41\",\n     \"G35\",\n     \"G38\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G41,G35,G38\",\n    \"in_candidate_set\": false\n   },\n   {\n    \"factor\": \"6\",\n    \"label\": \"Type 6\",\n    \"alias\": \"Type6\",\n    \"kind\": \"cell_type\",\n    \"compartment\": \"immune\",\n    \"confidence\": \"high\",\n    \"key_genes\": [\n     \"G43\",\n     \"G45\",\n     \"G46\"\n    ],\n    \"alternatives\": [],\n    \"rationale\": \"markers G43,G45,G46\",\n    \"in_candidate_set\": false\n   }\n  ]\n }\n}"
+   },
+   "result": {
+    "annotations": [
+     {
+      "factor": "0",
+      "label": "Type 0",
+      "alias": "Type0",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G06",
+       "G00",
+       "G03"
+      ],
+      "alternatives": [],
+      "rationale": "markers G06,G00,G03",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "1",
+      "label": "Type 1",
+      "alias": "Type1",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G13",
+       "G08",
+       "G10"
+      ],
+      "alternatives": [],
+      "rationale": "markers G13,G08,G10",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "2",
+      "label": "Type 2",
+      "alias": "Type2",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G18",
+       "G20",
+       "G16"
+      ],
+      "alternatives": [],
+      "rationale": "markers G18,G20,G16",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "3",
+      "label": "Type 3",
+      "alias": "Type3",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G23",
+       "G26",
+       "G21"
+      ],
+      "alternatives": [],
+      "rationale": "markers G23,G26,G21",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "4",
+      "label": "Type 4",
+      "alias": "Type4",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G34",
+       "G32",
+       "G28"
+      ],
+      "alternatives": [],
+      "rationale": "markers G34,G32,G28",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "5",
+      "label": "Type 5",
+      "alias": "Type5",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G41",
+       "G35",
+       "G38"
+      ],
+      "alternatives": [],
+      "rationale": "markers G41,G35,G38",
+      "in_candidate_set": false
+     },
+     {
+      "factor": "6",
+      "label": "Type 6",
+      "alias": "Type6",
+      "kind": "cell_type",
+      "compartment": "immune",
+      "confidence": "high",
+      "key_genes": [
+       "G43",
+       "G45",
+       "G46"
+      ],
+      "alternatives": [],
+      "rationale": "markers G43,G45,G46",
+      "in_candidate_set": false
+     }
+    ],
+    "summaries": [
+     "Synthetic summary.",
+     "Synthetic summary."
+    ],
+    "calls": [
+     {
+      "name": "batch01a",
+      "n_factors": 3,
+      "file": "batch01a.d04c71a84ab375db.json",
+      "reused": false,
+      "model": "claude-sonnet-5-5",
+      "usage": {
+       "input_tokens": 4921,
+       "output_tokens": 120
+      }
+     },
+     {
+      "name": "batch01b",
+      "n_factors": 4,
+      "file": "batch01b.511b6c2b57487e1a.json",
+      "reused": false,
+      "model": "claude-sonnet-5-5",
+      "usage": {
+       "input_tokens": 5215,
+       "output_tokens": 160
+      }
+     }
+    ]
+   },
+   "calls": [
+    {
+     "method": "beta.messages.stream",
+     "model": "claude-sonnet-5-5",
+     "n_factors": 7
+    },
+    {
+     "method": "beta.messages.stream",
+     "model": "claude-sonnet-5-5",
+     "n_factors": 3
+    },
+    {
+     "method": "beta.messages.stream",
+     "model": "claude-sonnet-5-5",
+     "n_factors": 4
+    }
+   ]
+  }
+ ],
+ "find_cached": [
+  {
+   "present": [
+    "high"
+   ],
+   "asked": "low",
+   "found": "claude-opus-5-5/high/candidates/human/either/kidney-iga-nephropathy__candidates.v1.json"
+  },
+  {
+   "present": [
+    "high"
+   ],
+   "asked": "max",
+   "found": null
+  },
+  {
+   "present": [
+    "low",
+    "high"
+   ],
+   "asked": "medium",
+   "found": "claude-opus-5-5/high/candidates/human/either/kidney-iga-nephropathy__candidates.v1.json"
+  },
+  {
+   "present": [
+    "low",
+    "high"
+   ],
+   "asked": "low",
+   "found": "claude-opus-5-5/low/candidates/human/either/kidney-iga-nephropathy__candidates.v1.json"
+  },
+  {
+   "present": [
+    "agent"
+   ],
+   "asked": "agent",
+   "found": "claude-opus-5-5/agent/candidates/human/either/kidney-iga-nephropathy__candidates.v1.json"
+  },
+  {
+   "present": [
+    "xhigh"
+   ],
+   "asked": "agent",
+   "found": null
+  }
+ ]
+}

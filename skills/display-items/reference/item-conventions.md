@@ -1,0 +1,121 @@
+# Display-item conventions
+
+The detail behind skill `display-items`: the file set of one item, sizes and fonts at print, the dot-plot
+encoding, `plot panel` print options, and the figures manifest that `cartoagent figures` reads.
+
+## File set of one item
+
+| File | What it holds | Where |
+|---|---|---|
+| `<item>.message.md` | the main-text paragraph the item supports, with its key numbers; written first | `results/` |
+| `<item>.png` | the item at 300 dpi or more (what you Read and the user looks at) | `results/` |
+| `<item>.pdf` | the same item, vector, text editable (TrueType embedded) | `results/` |
+| `<item>.svg` | optional, for vector plots (`--svg`); text stays text | `results/` |
+| `<item>.caption.md` | the legend: title, encodings, methods, thresholds, numbers, caveats, "draft names" | `results/` |
+| `<item>.*.provenance.json` | the command, inputs, parameters and the font used | `results/` |
+
+The items the README or Summary shows are copied into `summary/` (`cartoagent report image`, lossless WebP). A
+legend may refer to another figure as `{fig:ID}` or `{fig:ID:B}`; `cartoagent figures legends` resolves it.
+
+## Sizes, text and fonts at print
+
+| Quantity | Value |
+|---|---|
+| one journal column | about 89 mm wide |
+| full page | at most 180 mm wide, 243 mm tall (the content box `figures check` uses) |
+| smallest text | 5 pt at print (`figures check` fails smaller vector text) |
+| panel letters | 13 pt bold |
+| labels / legends / scale bars | 6 to 7 pt |
+| images | at least 300 dpi at print (maps keep every pixel in the PDF) |
+| font | Arial when installed, else Liberation Sans, else DejaVu Sans; recorded in provenance |
+
+Mathtext in a print figure uses the same family, so log₂ and −log₁₀ match the text. Subscripts are smaller
+than the text around them: at 6.5 pt a mathtext subscript is set at about 4.5 pt, so the check reports it. Use a
+larger base size, or the Unicode subscripts (₂, ₁₀), which are set at the text's size (the font draws them small).
+
+## `plot panel` at print size
+
+| Option | Effect |
+|---|---|
+| `--print-width-mm 180` | the PDF and PNG are exactly 180 mm wide; panels keep one mm per µm and the widest row fills the width |
+| `--text-pt label=7,letter=13` | point sizes at print; keys label, letter, legend, scalebar, note (print defaults 7, 13, 6, 6, 6) |
+| `--letters top` | A, B ... above each panel, title beside the letter; `--letters` alone: a, b ... left of the title |
+| `--first-letter P` | continue the letters of another figure or page; past Z come AA, AB ... |
+| `--absent-note TEXT` | an image path that does not exist (or `-`) becomes a grey cell with TEXT |
+| `--svg` | also an SVG with editable text |
+| `--overview WHOLE.png` | the locator row above the panels (skill `spatial-maps`) |
+
+The output bytes repeat from run to run (no creation date in the PDF or SVG, SVG ids from content), so a changed
+file means changed content. The result lists each panel's letter and image, the size in mm and each image's dpi at
+print; images under 300 dpi are warned about.
+
+## Dot plots
+
+| Encoding | Rule |
+|---|---|
+| size | share of the gene's molecules held by the label within its method, c_gk / c_g over every label of the method; area ~ sqrt(share); legend 5/10/20/50/100 % |
+| colour | log₂ enrichment against the other labels of the same method in the same scope: punkst de-chisq fold change where the markers table has it, else the pseudobulk rate ratio with pseudocount 0.5; RdBu_r clipped at ±6 |
+| layout | one block per method with a bold header and a colour chip per row; themes bracketed on top; italic gene names below; rows ordered so the themes form a diagonal |
+| scope | one pseudobulk table per method and scope; programs with `pseudobulk --hard`, cell types from the `<cell model>-cell` layer |
+
+Never scale across methods. `plot dotplot` writes the tidy table beside the figure; keep it, and redraw from it with
+`--tidy` when only the look changes.
+
+## The figures manifest
+
+`<Runbook>/figures.yaml`; every path in it is relative to the Runbook. Outputs go to `results/figures/`
+(`build_record.json`, `STATUS.md`, `figures.pdf`, `legends.md`, `proof/`).
+
+```yaml
+title: Figures of <the analysis>
+page:                       # optional; the default page has a 180 x 243 mm content box
+  width_mm: 190.5
+  height_mm: 254
+  header: "Figure {num}"
+limits:                     # optional
+  min_pt: 5
+  min_dpi: 300
+  require_arial: false      # true: a non-Arial font is a FAIL, not a WARN
+scheme_pdf: external/scheme.pdf          # optional: the rough scheme the pages start from
+figures:
+  - id: overview                         # stable; never a number
+    kind: main
+    title: Where the programs lie
+    use: parts                           # parts (default) or scheme
+    scheme: {page: 1}                    # its page in scheme_pdf (optional clip_mm: [x0, y0, x1, y1] from top left)
+    parts:                               # stacked top to bottom on the page
+      - source: built
+        file: results/items/overview.panel.pdf
+        build: cartoagent plot panel results/maps/a.png results/maps/b.png --print-width-mm 180 -o results/items/overview
+        inputs: [results/maps/a.png, results/maps/b.png]
+      - source: external                 # a file the owner supplied
+        file: external/schematic.pdf
+        width_mm: 120                    # printed width (a PNG without dpi needs it)
+        raster_text_pt: 6                # smallest text drawn into pixels, pt at that width
+    legend: {file: results/items/overview.caption.md}     # default: per part, its file name without .pdf/.png
+                                         # plus .caption.md (overview.panel.caption.md), else the item prefix
+                                         # without the plot kind (overview.caption.md)
+    approved: "2026-11-04 (owner)"       # only on the owner's word
+  - id: overview-detail
+    kind: supp
+    of: overview                         # numbered S1 (S1a, S1b when there are several)
+    draft: true                          # numbered S1*
+    hold: waiting for the owner's schematic
+    text_waiver: {min_pt: 4.5, note: "owner, <date>: dense axis labels"}
+```
+
+| Key | Meaning |
+|---|---|
+| `kind` / `of` | main, or supp of a main figure id |
+| `use` | what the assembled page shows: the parts, or the rough scheme page |
+| `parts[].source` | built (a `build` command and its `inputs`), external (owner's file), scheme |
+| `build` | one program and its arguments, run from the Runbook folder; a list for several; no shell syntax (use `bash script.sh`) |
+| `inputs` | files, folders or globs whose content decides whether the part is stale |
+| `approved` | the date and who approved the current version; an approval is not a freeze |
+| `hold` / `awaiting` | why the figure is not rebuilt or switched yet |
+| `text_waiver` / `dpi_waiver` | a lower floor the owner accepted, with a note |
+| `legend` | `{file, section}` or a list of them (the `## ...` section whose heading contains `section`) |
+
+`figures check` measures each part at the size its page places it: the part within the content box, vector text
+present and at least `min_pt`, fonts, images at least `min_dpi`, and `raster_text_pt` against the floor. A part
+larger than the content box is a FAIL even though `assemble` would shrink it: build it at its final size.

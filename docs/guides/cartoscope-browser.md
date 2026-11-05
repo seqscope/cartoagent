@@ -1,0 +1,87 @@
+# Letting the agent use CartoScope in your browser
+
+Most cartoagent work needs no browser: it reads the Catalogs CartoScope reads. A few things need CartoScope itself:
+uploading ROIs into a session for you to look at, renaming or deleting ROIs, drawing many ROIs quickly, putting
+factor names into a session, and saving the session as a Bookmark. For those, the agent drives a browser on your
+machine, in a browser profile that you signed into yourself. This page sets that up once and says what the agent
+will ask before it acts. The agent's own instructions are the `cartoscope-browser` and `review-in-cartoscope`
+skills.
+
+## Choose a driver
+
+| | Playwright MCP | Claude in Chrome |
+|---|---|---|
+| what it drives | a separate browser window with its own profile | your everyday Chrome |
+| good for | prepared review sessions run as one script (`cartoagent cartoscope script ...`) | watching the agent, or taking over yourself |
+| local files | the agent can hand files to the page (ROI upload, alias upload) | you pick files in CartoScope's dialogs yourself |
+
+You can set up both and say which one to use.
+
+## Playwright MCP with a persistent profile
+
+1. Install Node.js 18 or newer.
+2. Add the Playwright MCP server to Claude Code, with a profile folder that keeps your sign-in between sessions:
+   ```bash
+   claude mcp add playwright -- npx @playwright/mcp@latest --user-data-dir ~/.cache/cartoagent/playwright-profile
+   ```
+   Pin a version instead of `@latest` if you want the setup to stay the same (`npx @playwright/mcp@<version>`);
+   `npx @playwright/mcp@latest --help` lists the options of your version.
+3. Start Claude Code from the folder you work in (the repository root or your Workspace). The agent writes the
+   files the browser reads under `.playwright-mcp/` in that folder, where the Playwright MCP may read them.
+4. The rendered scripts are run with the Playwright MCP tool that runs a script file (`browser_run_code_unsafe` in
+   the version the scripts were written for). If your version names it differently, tell the agent.
+
+## Claude in Chrome
+
+Install the Claude in Chrome extension in your Chrome, then start Claude Code with Chrome enabled
+(`claude --chrome`, or `/chrome` in a running session). The agent then works in your open tabs. It cannot hand
+local files to a page: when an upload is needed, it tells you which files to pick in CartoScope's dialog.
+
+## Sign in yourself
+
+Reading CartoScope needs no account. Saving a Bookmark does: CartoScope greys out the Save button in a guest
+session. Sign in yourself, once, in the browser the agent uses (the account icon at the top right of CartoScope).
+For the Playwright MCP, ask the agent to open `https://main.cartoscope.app`, sign in in that window, and close
+nothing: the profile folder keeps the sign-in.
+
+The agent never signs in for you, never types or reads a password, and never asks for one. If it reports that
+Save is disabled, sign in and tell it to go on.
+
+## What the agent asks before acting
+
+| What | You are asked |
+|---|---|
+| opening a Dataset or a Bookmark, reading the page, reading or downloading ROIs | nothing (these are reads) |
+| uploading ROIs, renaming or deleting ROIs, burst drawing, uploading factor names | once per batch: the agent shows the host, the Dataset, the count and the titles (or the names file and layers) and waits for your yes |
+| saving a Bookmark | every time, on its own: the agent shows the title, the description and "Unlisted", and saves only after your yes |
+
+Bookmarks the agent saves are always **Unlisted**: not listed in CartoScope, but anyone who has the link can open
+it. The agent never makes a Bookmark Public; you can change that yourself in CartoScope. Factor names are uploaded
+only when you have approved them in the Runbook's Names table, unless you ask for draft names, and then the
+Bookmark says "draft names". Every Bookmark the agent saves is recorded, with its link, in the Runbook README.
+
+Changes in a CartoScope tab (uploads, renames, names) exist only in that tab until a Bookmark is saved: closing
+the tab loses them.
+
+## Which CartoScope
+
+The agent uses `https://main.cartoscope.app` unless you say otherwise. Say "use test.cartoscope.app" for the test
+deployment (it also runs multi-sample sessions); the commands take `--host test.cartoscope.app`.
+
+**Bookmarks do not cross domains.** A Bookmark saved on `test.cartoscope.app` does not open on
+`main.cartoscope.app`, and the reverse. To look at the same Dataset on the other host, open its launch link there
+(`cartoagent cartoscope url -d <dataset> --host <host>`).
+
+## Optional: reading Bookmarks without a browser
+
+`cartoagent roi from-bookmark` can read a saved Bookmark's ROIs without opening a browser, anonymously, the way
+CartoScope's own page reads it. It is off until you configure it with two values from CartoScope's deployment
+(`CARTOAGENT_APPSYNC_ENDPOINT` and `CARTOAGENT_COGNITO_IDENTITY_POOL`, as environment variables or in
+`~/.config/cartoagent/cartoscope.json`); `cartoagent doctor` says whether it is configured. Keep those values out
+of the repository and out of Runbooks.
+
+## When something breaks
+
+CartoScope's page is not an API, and a new CartoScope release can break a browser step. The agent's error then
+names the step and points to the compatibility notes of the `cartoscope-browser` skill, which record what was
+checked on which host and date. Reads and analyses without the browser keep working.

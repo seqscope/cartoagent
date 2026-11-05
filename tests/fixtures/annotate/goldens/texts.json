@@ -1,0 +1,293 @@
+{
+ "PROMPT_VERSION": "joint.v2",
+ "JOINT_PROMPT": "# SYSTEM\nYou are an expert in single-cell and spatial transcriptomics and in ${organism} tissue biology. You annotate the latent factors of a factor model (topic model) fitted to spatial transcriptomics. Each factor is a gene program: it may correspond to a cell type or cell state, or to a transcriptional program shared by several cell types. You annotate all factors of a dataset together, using the contrasts between factors to decide what each one is.\n\n# USER\nOrganism: ${organism}\nTissue context(s) of the dataset: ${tissue_summary}\nAnnotation mode: ${mode_description}\n\nHow to read the evidence\n- marker_genes: the factor's most characteristic genes, most characteristic first. They interleave the top genes by chi-square significance and the top genes by fold enrichment against all other factors, so the list mixes abundant markers with highly specific rare ones.\n${evidence_notes}\nCandidate labels (${candidate_rule}). Format: label [kind]: canonical markers\n${candidates_block}\n\nFactors to annotate in this request (JSON, one per line):\n${factors_block}\n${digest_block}\nInstructions\n1. Annotate every factor listed under \"Factors to annotate\" exactly once, using its id.\n2. ${label_rule}\n3. Compare factors with each other. When two factors share a biological identity, give them labels that state what distinguishes them (state, program, subtype or sample of origin), not identical labels.\n4. A factor can be a program rather than a cell type (e.g. cell cycle, interferon response, hypoxia, stress). Choose the kind that best explains its marker genes.\n5. If the marker genes do not support any coherent identity, use the label \"Unresolved\" with kind \"unresolved\" and low confidence. Do not guess.\n6. confidence: \"high\" when several specific markers agree, \"medium\" when the call is likely but partly ambiguous, \"low\" otherwise.\n7. alias: UpperCamelCase display name without spaces, at most 40 characters. Spell words out rather than abbreviating them (OvarianCarcinomaSERPINA5+ not OvCaSERPINA5, NaiveCentralMemoryT not NaiveCMT); keep gene symbols as written and only standard abbreviations (NK, DC, CD8, ECM).\n8. alternatives: other interpretations the marker genes also support, best first, at most 3, each with its own kind, confidence and the marker genes that support it. List one whenever a second reading is genuinely plausible: the factor read as a transcriptional program instead of a cell type or vice versa (e.g. proliferating T cells vs a G2/M cell-cycle program), two cell types that share the factor, or a cell state vs its parent type. Leave the list empty when the call is unambiguous.\n9. compartment of the label: \"epithelial\", \"immune\", \"stromal\" (fibroblasts, smooth muscle, pericytes, adipocytes, mesenchyme), \"vascular\" (blood and lymphatic endothelium), \"neural\" (neurons, glia), \"malignant\" (tumour cells), \"program\" (a program not tied to one compartment) or \"other\".\n10. key_genes: the 3-6 marker genes that most support the label.\n11. rationale: at most 200 characters naming the genes that drove the call.\n12. in_candidate_set: true only if label is copied exactly from the candidate labels.\n13. dataset_summary: 3-6 sentences on what these factors show about the dataset as a whole: the compartments and major populations represented, notable programs, sample- or tissue-specific factors, and factors that look technical or unresolved.\n\nReturn only the JSON object required by the schema.\n",
+ "EVIDENCE_NOTES_SUMMARY": "- abundance: the factor's share of all counts (\"major\" >= 0.5 %, \"minor\", \"trace\" < 0.1 %). de_support: how many genes are significantly enriched in the factor (\"strong\" > 150, \"moderate\", \"weak\" <= 30). A trace factor with weak support and marker genes that share no coherent biology is usually noise or a very rare population: say so with low confidence rather than forcing a label.",
+ "EVIDENCE_NOTES_MULTI": "- found_in / distribution: which Samples hold the factor. \"specific\" = essentially one Sample, \"restricted\" = Samples of one or two tissue contexts, \"shared\" = many. A factor specific to one tumour Sample often represents that tumour's malignant cells or a Sample-specific program (occasionally a technical artefact); a factor shared across many tissues usually represents immune, stromal or vascular cells or a general program. Sample names are given with their tissue context.",
+ "EVIDENCE_NOTES_SAMPLE_MARKERS": "- markers_by_sample: the factor's top genes recomputed within each Sample that holds it. Differences between Samples show tissue-specific variants of a shared factor; the label must still fit all of them.",
+ "EVIDENCE_NOTES_SPECIFICITY": "- marker_specificity: for each marker gene, \"exclusive\" (at least half of its expression is in this factor), \"highest\" (this factor expresses it most), \"top3\" (among its three highest factors) or \"shared\" (other factors express it more). Exclusive and highest genes define the factor; shared genes are context.",
+ "MODE_DESCRIPTIONS": {
+  "cell_type": "cell types (including cell states/subtypes)",
+  "program": "transcriptional programs (pathways, cell-cycle phases, stress/response and differentiation programs)",
+  "either": "whichever best describes a factor: a cell type/state or a transcriptional program"
+ },
+ "COMPARTMENTS": [
+  "epithelial",
+  "immune",
+  "stromal",
+  "vascular",
+  "neural",
+  "program",
+  "other",
+  "malignant"
+ ],
+ "CONFIDENCE_LEVELS": {
+  "high": 0.9,
+  "medium": 0.6,
+  "low": 0.3
+ },
+ "UNRESOLVED": "Unresolved",
+ "GENE_COLUMN_ALIASES": [
+  "gene",
+  "feature",
+  "gene_id",
+  "geneid"
+ ],
+ "PSEUDOCOUNT": 0.5,
+ "CHI2_PVAL_MAX": 0.001,
+ "response_schema": {
+  "type": "object",
+  "properties": {
+   "dataset_summary": {
+    "type": "string"
+   },
+   "annotations": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "factor": {
+       "type": "string"
+      },
+      "label": {
+       "type": "string"
+      },
+      "alias": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "cell_type",
+        "program",
+        "unresolved"
+       ]
+      },
+      "compartment": {
+       "type": "string",
+       "enum": [
+        "epithelial",
+        "immune",
+        "stromal",
+        "vascular",
+        "neural",
+        "program",
+        "other",
+        "malignant"
+       ]
+      },
+      "confidence": {
+       "type": "string",
+       "enum": [
+        "high",
+        "medium",
+        "low"
+       ]
+      },
+      "key_genes": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "alternatives": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "cell_type",
+           "program"
+          ]
+         },
+         "confidence": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ]
+         },
+         "genes": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "label",
+         "kind",
+         "confidence",
+         "genes"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "rationale": {
+       "type": "string"
+      },
+      "in_candidate_set": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "factor",
+      "label",
+      "alias",
+      "kind",
+      "compartment",
+      "confidence",
+      "key_genes",
+      "alternatives",
+      "rationale",
+      "in_candidate_set"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "dataset_summary",
+   "annotations"
+  ],
+  "additionalProperties": false
+ },
+ "response_schema_closed": {
+  "type": "object",
+  "properties": {
+   "dataset_summary": {
+    "type": "string"
+   },
+   "annotations": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "factor": {
+       "type": "string"
+      },
+      "label": {
+       "type": "string",
+       "enum": [
+        "X",
+        "Y",
+        "Unresolved"
+       ]
+      },
+      "alias": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "cell_type",
+        "program",
+        "unresolved"
+       ]
+      },
+      "compartment": {
+       "type": "string",
+       "enum": [
+        "epithelial",
+        "immune",
+        "stromal",
+        "vascular",
+        "neural",
+        "program",
+        "other",
+        "malignant"
+       ]
+      },
+      "confidence": {
+       "type": "string",
+       "enum": [
+        "high",
+        "medium",
+        "low"
+       ]
+      },
+      "key_genes": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "alternatives": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string",
+          "enum": [
+           "X",
+           "Y",
+           "Unresolved"
+          ]
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "cell_type",
+           "program"
+          ]
+         },
+         "confidence": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ]
+         },
+         "genes": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "label",
+         "kind",
+         "confidence",
+         "genes"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "rationale": {
+       "type": "string"
+      },
+      "in_candidate_set": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "factor",
+      "label",
+      "alias",
+      "kind",
+      "compartment",
+      "confidence",
+      "key_genes",
+      "alternatives",
+      "rationale",
+      "in_candidate_set"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "dataset_summary",
+   "annotations"
+  ],
+  "additionalProperties": false
+ }
+}

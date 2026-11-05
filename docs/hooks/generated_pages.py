@@ -1,0 +1,425 @@
+"""mkdocs hook: generate pages at build time; nothing generated is written into docs/.
+
+- CONTEXT.md                           -> concepts/glossary.md
+- the argparse definitions             -> cli.md (every command, subcommand and option)
+- skills/<name>/SKILL.md               -> skills/<name>.md            (+ skills/index.md)
+- runbooks/<name>/README.md            -> runbooks/<name>.md          (+ runbooks/index.md); summary/ files are copied
+- private/runbooks/<name>/README.md    -> runbooks/<name>.md, ONLY when CARTOAGENT_DOCS_PRIVATE=1. Such a build is
+  forced into private/site/ so that no private page can reach the public site/.
+
+Files under docs/ that mkdocs.yml's exclude_docs drops (hooks/, adr/) are not pages, so a code span naming one stays
+plain code.
+
+Relative links in generated pages are rewritten to the generated page or copied file they point to; links to
+other repo files become inline code. In every page, an inline code span that is exactly the repo path of a site
+page (`docs/getting-started.md`, `skills/<name>/SKILL.md`, ...) becomes a link. Lists right after a paragraph get
+a blank line (GitHub vs Python-Markdown) and placeholders such as <PATH> outside code are escaped.
+
+mkdocs.yml names `skills/index.md` and `runbooks/index.md` as single nav entries; on_config expands them so a new
+skill or runbook appears without editing mkdocs.yml.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import posixpath
+import re
+from pathlib import Path
+
+import yaml
+from mkdocs.structure.files import File
+
+_PAGES: dict[str, tuple[str, str | None]] = {}   # docs uri -> (markdown, repo-relative source)
+_STATIC: dict[str, Path] = {}                     # docs uri -> absolute source path of a copied file
+_SRC2URI: dict[str, str] = {}                     # repo-relative source path -> docs uri
+_REPO: Path | None = None
+
+_FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
+# a Markdown link (its label may hold code spans, as in [`run.sh`](run.sh)) or a bare code span; scanned left to
+# right, so a link is matched before its label is split into code spans, and links inside a code span stay as is
+_LINK_OR_CODE = re.compile(r"(!?\[(?:[^\]`]|`[^`]*`)*\])\(\s*([^)\s]+)(\s+\"[^\"]*\")?\s*\)|`+[^`]*`+")
+_FENCE = re.compile(r"^\s*(```|~~~)")
+_SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+
+def private_enabled() -> bool:
+    return os.environ.get("CARTOAGENT_DOCS_PRIVATE", "") not in ("", "0")
+
+
+def _split_front(text: str) -> tuple[dict, str]:
+    m = _FRONT.match(text)
+    if not m:
+        return {}, text
+    try:
+        meta = yaml.safe_load(m.group(1)) or {}
+    except yaml.YAMLError:
+        meta = {}
+    return (meta if isinstance(meta, dict) else {}), text[m.end():]
+
+
+def _first_sentence(s: str) -> str:
+    s = " ".join(str(s).split())
+    m = re.match(r"(.+?[.!?])(\s|$)", s)
+    return m.group(1) if m else s
+
+
+def _h1(body: str) -> str | None:
+    m = re.search(r"^# (.+)$", body, re.M)
+    return m.group(1).strip() if m else None
+
+
+def _outside_fences(text: str, fn_line) -> str:
+    out, fence = [], None
+    for line in text.split("\n"):
+        m = _FENCE.match(line)
+        if m:
+            tok = m.group(1)
+            if fence is None:
+                fence = tok
+            elif tok == fence:
+                fence = None
+            out.append(line)
+            continue
+        out.append(line if fence else fn_line(line))
+    return "\n".join(out)
+
+
+def _rewrite_links(md: str, src: str, uri: str) -> str:
+    """Rewrite relative links of a page generated from repo file `src` and served at docs `uri`."""
+    src_dir, uri_dir = posixpath.dirname(src), posixpath.dirname(uri)
+
+    def repl(m: re.Match) -> str:
+        label, target, title = m.group(1), m.group(2), m.group(3) or ""
+        if label is None:   # a code span outside any link: leave it
+            return m.group(0)
+        if target.startswith("#") or _SCHEME.match(target) or target.startswith("/"):
+            return m.group(0)
+        path, _, anchor = target.partition("#")
+        repo_path = posixpath.normpath(posixpath.join(src_dir, path))
+        if repo_path.endswith("/") or (_REPO and (_REPO / repo_path).is_dir()):
+            for cand in (posixpath.join(repo_path, "README.md"), posixpath.join(repo_path, "SKILL.md")):
+                if cand in _SRC2URI:
+                    repo_path = cand
+                    break
+        dest = _SRC2URI.get(repo_path)
+        if dest is None:
+            text = label[1:-1] if not label.startswith("!") else label[2:-1]
+            if not text or text.strip("`").strip() == repo_path:
+                return f"`{repo_path}`"
+            return f"{text} (`{repo_path}`)"
+        rel = posixpath.relpath(dest, uri_dir or ".")
+        return f"{label}({rel}{'#' + anchor if anchor else ''}{title})"
+
+    return _outside_fences(md, lambda line: _LINK_OR_CODE.sub(repl, line))
+
+
+def _link_code_paths(md: str, uri: str) -> str:
+    uri_dir = posixpath.dirname(uri)
+    code = re.compile(r"(?<!\[)`([^`\s]+)`(?!\])")
+
+    def fn_line(line: str) -> str:
+        def repl(m: re.Match) -> str:
+            path, _, anchor = m.group(1).partition("#")
+            dest = _SRC2URI.get(path)
+            if dest is None or dest == uri or not dest.endswith(".md"):
+                return m.group(0)
+            rel = posixpath.relpath(dest, uri_dir or ".")
+            return f"[`{m.group(1)}`]({rel}{'#' + anchor if anchor else ''})"
+        return code.sub(repl, line)
+
+    return _outside_fences(md, fn_line)
+
+
+_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,2}[.)])\s+\S")
+
+
+def _blank_before_lists(md: str) -> str:
+    out, fence, prev, in_list = [], None, "", False
+    for line in md.split("\n"):
+        m = _FENCE.match(line)
+        if m:
+            tok = m.group(1)
+            fence = tok if fence is None else (None if tok == fence else fence)
+            out.append(line)
+            prev, in_list = line, False
+            continue
+        if fence is None:
+            is_item = bool(_ITEM.match(line))
+            if is_item and prev.strip() and not in_list and not prev.lstrip().startswith("|"):
+                out.append("")
+            if is_item:
+                in_list = True
+            elif line.strip() and not line[:1].isspace():
+                in_list = False
+        out.append(line)
+        prev = line
+    return "\n".join(out)
+
+
+_HTML_TAGS = set("a abbr b br code del details div em figcaption figure hr i img ins kbd li mark ol p picture "
+                 "pre s small source span strong sub summary sup table tbody td th thead tr u ul video".split())
+_ANGLE = re.compile(r"<(?!!--)(/?)([^\s<>/]*)")
+_AUTOLINK = re.compile(r"<(?:[A-Za-z][A-Za-z0-9+.-]*:[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>")
+_CODE_SPAN = re.compile(r"(`+)(?:[^`\n]|\n(?![ \t]*\n)|`(?!\1))*?\1(?!`)")
+
+
+def _escape_placeholders(md: str) -> str:
+    def esc(text: str) -> str:
+        def repl(m: re.Match) -> str:
+            if m.group(2).lower() in _HTML_TAGS or _AUTOLINK.match(text, m.start()):
+                return m.group(0)
+            return "&lt;" + m.group(0)[1:]
+        return _ANGLE.sub(repl, text)
+
+    chunks, buf, fence = [], [], None
+    for line in md.split("\n"):
+        m = _FENCE.match(line)
+        if m and (fence is None or m.group(1) == fence):
+            if fence is None:
+                chunks.append(("text", "\n".join(buf)))
+                buf, fence = [line], m.group(1)
+            else:
+                buf.append(line)
+                chunks.append(("code", "\n".join(buf)))
+                buf, fence = [], None
+            continue
+        buf.append(line)
+    chunks.append(("code" if fence else "text", "\n".join(buf)))
+    out = []
+    for kind, text in chunks:
+        if kind == "text":
+            pos, parts = 0, []
+            for c in _CODE_SPAN.finditer(text):
+                parts.append(esc(text[pos:c.start()]))
+                parts.append(c.group(0))
+                pos = c.end()
+            parts.append(esc(text[pos:]))
+            text = "".join(parts)
+        out.append(text)
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- CLI reference
+
+def _cli_reference() -> str:
+    from cartoagent.cli import build_parser
+
+    lines = ["# CLI reference", "",
+             "Generated from the argparse definitions at docs build time, so it always matches the code. "
+             "Every command accepts the global options; with `--json` it prints exactly one JSON object "
+             "(see [CLI contract](reference/cli-contract.md)).", ""]
+
+    def fmt_action(a: argparse.Action) -> str | None:
+        if isinstance(a, (argparse._HelpAction, argparse._VersionAction, argparse._SubParsersAction)):
+            return None
+        name = ", ".join(f"`{o}`" for o in a.option_strings) if a.option_strings else f"`{a.dest}`"
+        meta = ""
+        if a.option_strings and a.nargs != 0:
+            meta = f" `{a.metavar or a.dest.upper()}`"
+        extra = []
+        if a.choices:
+            extra.append("one of " + ", ".join(f"`{c}`" for c in a.choices))
+        if a.required and a.option_strings:
+            extra.append("required")
+        if a.default not in (None, False, argparse.SUPPRESS, []) and a.option_strings:
+            extra.append(f"default `{a.default}`")
+        help_ = (a.help or "").replace("|", "/").replace("\n", " ")
+        if extra:
+            help_ += f" ({'; '.join(extra)})"
+        return f"| {name}{meta} | {help_} |"
+
+    def table(p: argparse.ArgumentParser) -> list[str]:
+        rows = [r for r in (fmt_action(a) for a in p._actions) if r]
+        return (["| Argument | Description |", "|---|---|"] + rows + [""]) if rows else []
+
+    def subparsers(p):
+        for a in p._actions:
+            if isinstance(a, argparse._SubParsersAction):
+                helps = {c.dest: c.help for c in a._choices_actions}
+                return [(n, sp, helps.get(n)) for n, sp in a.choices.items()]
+        return []
+
+    root = build_parser()
+    lines += ["## Global options", ""] + table(root)
+    for name, sp, help_ in subparsers(root):
+        lines += [f"## `cartoagent {name}`", "", (sp.description or help_ or ""), ""]
+        subs = subparsers(sp)
+        if not subs:
+            lines += table(sp)
+        for sname, ssp, shelp in subs:
+            lines += [f"### `cartoagent {name} {sname}`", "", (ssp.description or shelp or ""), ""]
+            subsubs = subparsers(ssp)   # a nested group (e.g. `roi review build|merge`, from a plugin)
+            if not subsubs:
+                lines += table(ssp)
+            for tname, tsp, thelp in subsubs:
+                lines += [f"#### `cartoagent {name} {sname} {tname}`", "", (tsp.description or thelp or ""),
+                          ""] + table(tsp)
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- collection
+
+def _runbook_meta(folder: Path) -> dict:
+    try:
+        meta = yaml.safe_load((folder / "runbook.yaml").read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        meta = {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def _collect(repo: Path, docs_dir: Path, exclude=None):
+    _PAGES.clear()
+    _STATIC.clear()
+    _SRC2URI.clear()
+    for p in sorted(docs_dir.rglob("*.md")):
+        uri = p.relative_to(docs_dir).as_posix()
+        if exclude is not None and exclude.match_file(uri):
+            continue   # excluded from the site (exclude_docs): not a page, so never a link target
+        _SRC2URI[p.relative_to(repo).as_posix()] = uri
+    _SRC2URI["README.md"] = "index.md"
+
+    # ---- glossary
+    ctx = repo / "CONTEXT.md"
+    if ctx.is_file():
+        _SRC2URI["CONTEXT.md"] = "concepts/glossary.md"
+        body = ctx.read_text(encoding="utf-8")
+        body = re.sub(r"^# .+$", "# Glossary", body, count=1, flags=re.M)
+        body = body.replace("\n## Language\n", "\n*Generated from `CONTEXT.md`, the project's glossary: one meaning per "
+                                               "term, and the words to avoid.*\n", 1)
+        _PAGES["concepts/glossary.md"] = (body, "CONTEXT.md")
+
+    # ---- CLI reference
+    _PAGES["cli.md"] = (_cli_reference(), None)
+
+    # ---- skills
+    skills = []
+    for p in sorted((repo / "skills").glob("*/SKILL.md")):
+        meta, body = _split_front(p.read_text(encoding="utf-8"))
+        name = str(meta.get("name") or p.parent.name)
+        src, uri = p.relative_to(repo).as_posix(), f"skills/{p.parent.name}.md"
+        skills.append((name, str(meta.get("description") or ""), src, uri, body))
+        _SRC2URI[src] = uri
+
+    # ---- runbooks: public, then private (local builds only)
+    runbooks = []   # (name, location, title, summary, status, src, uri)
+    sources = [("public", repo / "runbooks", "runbooks")]
+    if private_enabled():
+        sources.append(("private", repo / "private" / "runbooks", "private/runbooks"))
+    for loc, root, rel_root in sources:
+        if not root.is_dir():
+            continue
+        for d in sorted(x for x in root.iterdir() if (x / "README.md").is_file()):
+            meta = _runbook_meta(d)
+            src, uri = f"{rel_root}/{d.name}/README.md", f"runbooks/{d.name}.md"
+            if uri in [r[6] for r in runbooks]:
+                continue   # a name exists in both places: the public one wins
+            _SRC2URI[src] = uri
+            for f in sorted((d / "summary").rglob("*")) if (d / "summary").is_dir() else []:
+                if f.is_file() and f.name != ".gitkeep":
+                    furi = f"runbooks/{d.name}/summary/{f.relative_to(d / 'summary').as_posix()}"
+                    _STATIC[furi] = f
+                    _SRC2URI[f"{rel_root}/{d.name}/summary/{f.relative_to(d / 'summary').as_posix()}"] = furi
+            body = (d / "README.md").read_text(encoding="utf-8")
+            runbooks.append((d.name, loc, meta.get("title") or _h1(body) or d.name, meta.get("summary") or "",
+                             meta.get("status") or "", src, uri))
+
+    # ---- skill pages
+    for name, desc, src, uri, body in skills:
+        title = _h1(body)
+        note = (f'!!! abstract "Skill `{name}`"\n'
+                + "".join(f"    {ln}\n" for ln in (desc.strip() or "(no description)").split("\n"))
+                + f"\n    Source: `{src}` (generated page; edit the source). "
+                f"In Claude Code: `/{name}` or the Skill tool.\n")
+        md = (re.sub(r"^# .+$", lambda m: m.group(0) + "\n\n" + note, body, count=1, flags=re.M)
+              if title else f"# {name}\n\n{note}\n{body}")
+        _PAGES[uri] = (_rewrite_links(md, src, uri), src)
+    rows = "\n".join(f"| [{n}]({posixpath.basename(u)}) | {_first_sentence(d).replace('|', '/')} |"
+                     for n, d, _, u, _ in skills)
+    _PAGES["skills/index.md"] = (
+        "# Skills\n\n"
+        "Claude Code skills, one per *type of request*, parameterised by Dataset, regions, layers and factors; "
+        "they name no specific Dataset or figure. Each page is generated from `skills/<name>/SKILL.md`; the "
+        "description in the box is what Claude Code uses to decide when to load the skill. Run "
+        "`scripts/link-skills.sh` after adding, renaming or removing one.\n\n"
+        + ("| Skill | Use for |\n|---|---|\n" + rows + "\n" if rows else "*No skills yet.*\n"), None)
+
+    # ---- runbook pages
+    for name, loc, title, summary, status, src, uri in runbooks:
+        body = _split_front((repo / src).read_text(encoding="utf-8"))[1]
+        badge = ("!!! warning \"Private Runbook (local build only)\"\n    Source: `" + src + "`. This page exists only in "
+                 "`private/site/`; promote the runbook with `cartoagent runbook promote " + name + "` to publish it.\n"
+                 if loc == "private" else f"*Source: `{src}` (generated page). Reproduce with `bash run.sh` in that folder.*\n")
+        md = (re.sub(r"^# .+$", lambda m: m.group(0) + "\n\n" + badge, body, count=1, flags=re.M)
+              if _h1(body) else f"# {title}\n\n{badge}\n{body}")
+        _PAGES[uri] = (_rewrite_links(md, src, uri), src)
+    lines = ["# Runbooks", "",
+             "Each Runbook is one worked analysis of named Datasets: the question, the commands, the Summary "
+             "figures and how to reproduce it. Pages are generated from `runbooks/<name>/README.md`.", ""]
+    for loc, head in (("public", "Public runbooks"), ("private", "Private runbooks (local build only)")):
+        sel = [r for r in runbooks if r[1] == loc]
+        if loc == "private" and not private_enabled():
+            continue
+        lines += [f"## {head}", ""]
+        if not sel:
+            lines += ["*None yet.*", ""]
+            continue
+        lines += ["| Runbook | Summary | Status |", "|---|---|---|"]
+        lines += [f"| [{t}]({posixpath.basename(u)}) | {str(s).replace('|', '/')} | {st} |"
+                  for n, _, t, s, st, _, u in sel] + [""]
+    _PAGES["runbooks/index.md"] = ("\n".join(lines), None)
+    return skills, runbooks
+
+
+def _expand_nav(nav, skills, runbooks):
+    if not isinstance(nav, list):
+        return nav
+    out = []
+    for item in nav:
+        if isinstance(item, dict) and len(item) == 1:
+            (title, val), = item.items()
+            if val == "skills/index.md":
+                item = {title: ["skills/index.md"] + [{n: u} for n, _, _, u, _ in skills]}
+            elif val == "runbooks/index.md":
+                pub = [{t: u} for n, loc, t, _, _, _, u in runbooks if loc == "public"]
+                priv = [{t: u} for n, loc, t, _, _, _, u in runbooks if loc == "private"]
+                item = {title: ["runbooks/index.md"] + pub + ([{"Private (local only)": priv}] if priv else [])}
+            elif isinstance(val, list):
+                item = {title: _expand_nav(val, skills, runbooks)}
+        out.append(item)
+    return out
+
+
+def on_config(config):
+    global _REPO
+    _REPO = Path(config.config_file_path).resolve().parent
+    if private_enabled():
+        site = Path(config.site_dir).resolve()
+        private_site = (_REPO / "private" / "site").resolve()
+        if private_site not in (site, *site.parents):
+            config.site_dir = str(private_site)   # never let a private build land in the public site/
+    skills, runbooks = _collect(_REPO, Path(config.docs_dir), config.exclude_docs)
+    config.nav = _expand_nav(config.nav, skills, runbooks)
+    return config
+
+
+def on_files(files, config):
+    for uri, (content, _src) in _PAGES.items():
+        if files.get_file_from_path(uri) is None:
+            files.append(File.generated(config, uri, content=content))
+    for uri, path in _STATIC.items():
+        if files.get_file_from_path(uri) is None:
+            files.append(File.generated(config, uri, abs_src_path=str(path)))
+    return files
+
+
+def on_page_markdown(markdown, page, config, files):
+    md = _escape_placeholders(_blank_before_lists(markdown))
+    return _link_code_paths(md, page.file.src_uri)
+
+
+def on_serve(server, config, builder):
+    if _REPO is not None:
+        for d in ("skills", "runbooks", "CONTEXT.md", "cartoagent/commands") + (("private/runbooks",) if private_enabled() else ()):
+            if (_REPO / d).exists():
+                server.watch(str(_REPO / d))
+    return server

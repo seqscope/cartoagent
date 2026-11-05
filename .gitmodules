@@ -1,0 +1,12 @@
+[submodule "extern/punkst"]
+	path = extern/punkst
+	url = https://github.com/Yichen-Si/punkst
+	ignore = dirty
+[submodule "extern/pmpoint"]
+	path = extern/pmpoint
+	url = https://github.com/seqscope/pmpoint
+	ignore = dirty
+[submodule "extern/spatula"]
+	path = extern/spatula
+	url = https://github.com/seqscope/spatula
+	ignore = dirty

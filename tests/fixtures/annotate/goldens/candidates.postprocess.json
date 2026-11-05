@@ -1,0 +1,186 @@
+{
+ "raw": {
+  "candidates": [
+   {
+    "label": "Principal Cell",
+    "alias": "",
+    "kind": "cell_type",
+    "description": " d ",
+    "canonical_markers": [
+     "AQP2",
+     " ",
+     "AQP3 "
+    ]
+   },
+   {
+    "label": "PrincipalCell",
+    "alias": "PC",
+    "kind": "cell_type",
+    "description": "dup",
+    "canonical_markers": [
+     "X"
+    ]
+   },
+   {
+    "label": "",
+    "alias": "U",
+    "kind": "program",
+    "description": "unknown",
+    "canonical_markers": [
+     "A"
+    ]
+   },
+   {
+    "label": "G2M program",
+    "alias": "G2M",
+    "kind": "program",
+    "description": "cycling",
+    "canonical_markers": [
+     "MKI67"
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "mode": "either",
+   "tissue": "Kidney",
+   "request": [
+    "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+    "Build a Candidate Set for this tissue.\n\nOrganism: human\nTissue context: Kidney\nAnnotation mode: whichever best describes a factor: a cell type/state or a transcriptional program\n\nWhat to include:\n- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs.\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official human gene symbols (HGNC, upper case, e.g. EPCAM). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+   ],
+   "candidates": [
+    {
+     "label": "PrincipalCell",
+     "alias": "PrincipalCell",
+     "description": "d",
+     "canonical_markers": [
+      "AQP2",
+      "AQP3"
+     ],
+     "kind": "cell_type",
+     "tissues": [
+      "kidney"
+     ],
+     "source": "tissue"
+    },
+    {
+     "label": "G2MProgram",
+     "alias": "G2M",
+     "description": "cycling",
+     "canonical_markers": [
+      "MKI67"
+     ],
+     "kind": "program",
+     "tissues": [
+      "kidney"
+     ],
+     "source": "tissue"
+    }
+   ],
+   "key": {
+    "organism": "human",
+    "tissue_context": "kidney",
+    "annotation_mode": "either",
+    "prompt_version": "candidates.v1"
+   }
+  },
+  {
+   "mode": "cell_type",
+   "tissue": "Kidney",
+   "request": [
+    "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+    "Build a Candidate Set for this tissue.\n\nOrganism: human\nTissue context: Kidney\nAnnotation mode: cell types (including cell states/subtypes)\n\nWhat to include:\n- Cell types and cell states expected in this tissue (epithelial, stromal, vascular, immune, neural, tissue-specific), at the resolution latent factors usually resolve (major types plus well-known subtypes/states).\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official human gene symbols (HGNC, upper case, e.g. EPCAM). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+   ],
+   "candidates": [
+    {
+     "label": "PrincipalCell",
+     "alias": "PrincipalCell",
+     "description": "d",
+     "canonical_markers": [
+      "AQP2",
+      "AQP3"
+     ],
+     "kind": "cell_type",
+     "tissues": [
+      "kidney"
+     ],
+     "source": "tissue"
+    },
+    {
+     "label": "G2MProgram",
+     "alias": "G2M",
+     "description": "cycling",
+     "canonical_markers": [
+      "MKI67"
+     ],
+     "kind": "cell_type",
+     "tissues": [
+      "kidney"
+     ],
+     "source": "tissue"
+    }
+   ],
+   "key": {
+    "organism": "human",
+    "tissue_context": "kidney",
+    "annotation_mode": "cell_type",
+    "prompt_version": "candidates.v1"
+   }
+  },
+  {
+   "mode": "program",
+   "tissue": "Kidney",
+   "request": [
+    "You are an expert in single-cell and spatial transcriptomics and in human tissue biology. You build reference label lists that a classifier will later use to annotate latent factors (topics) learned from spatial transcriptomics of a tissue. Labels must be biologically precise, mutually distinguishable, and useful at the resolution such factors usually resolve.",
+    "Build a Candidate Set for this tissue.\n\nOrganism: human\nTissue context: Kidney\nAnnotation mode: transcriptional programs (pathways, cell-cycle phases, stress/response and differentiation programs)\n\nWhat to include:\n- Transcriptional programs that commonly appear as latent factors: cell-cycle phases, proliferation, hypoxia/glycolysis, interferon and inflammatory responses, stress and immediate-early responses, EMT, ribosome biogenesis/translation, RNA processing, metabolic programs, tissue-specific differentiation or secretory programs.\n- Aim for 80-200 candidates. Cover the tissue thoroughly; prefer distinct, well-supported entities over near-duplicates.\n- If the tissue is a tumour, include malignant/tumour cell states typical of this cancer (lineage, differentiation, proliferative, EMT-like, hypoxic, stress, oncofetal / cancer-testis antigen programs) as well as the non-malignant compartments.\n- Include a small number of non-biological or low-information labels that latent factors often capture (e.g. low-count background / ambient signal, mitochondrial or ribosomal content), so they are not forced onto real cell types.\n\nFor every candidate give:\n- label: UpperCamelCase, at most 40 characters, no spaces (e.g. AlveolarType2Cell, CD8TExhausted, G2MCellCycleProgram).\n- alias: a terse display form of the label, at most 24 characters (may equal label).\n- kind: \"cell_type\" or \"program\".\n- description: one sentence stating what the entity is AND what distinguishes it from the most similar other candidates in this list.\n- canonical_markers: 5-10 characteristic genes, most specific first, as official human gene symbols (HGNC, upper case, e.g. EPCAM). Prefer genes that are specific to this entity within this tissue over ubiquitous ones.\n\nReturn only the JSON object required by the schema."
+   ],
+   "candidates": [
+    {
+     "label": "PrincipalCell",
+     "alias": "PrincipalCell",
+     "description": "d",
+     "canonical_markers": [
+      "AQP2",
+      "AQP3"
+     ],
+     "kind": "program",
+     "tissues": [
+      "kidney"
+     ],
+     "source": "tissue"
+    },
+    {
+     "label": "G2MProgram",
+     "alias": "G2M",
+     "description": "cycling",
+     "canonical_markers": [
+      "MKI67"
+     ],
+     "kind": "program",
+     "tissues": [
+      "kidney"
+     ],
+     "source": "tissue"
+    }
+   ],
+   "key": {
+    "organism": "human",
+    "tissue_context": "kidney",
+    "annotation_mode": "program",
+    "prompt_version": "candidates.v1"
+   }
+  }
+ ],
+ "normalize_alias": {
+  "cd8 t cell": "Cd8TCell",
+  "`Naive CD8+ T`": "NaiveCD8+T",
+  "B-cell/plasma": "B-cell/plasma",
+  "": "Unknown",
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "a\nb": "a",
+  "  'Quoted alias'  ": "QuotedAlias",
+  "Type 2": "Type2",
+  "IL7R+ memory T (CD4)": "IL7R+MemoryTCD4"
+ }
+}
