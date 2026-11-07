@@ -63,7 +63,7 @@ hexagons or raster crops it needs) from the Catalog and caches it, so every late
 |---|---|---|---|
 | Is | instructions for one *type of request* | one worked analysis of named Datasets | a procedure a person follows |
 | Names specific Datasets? | never | yes | when needed |
-| Lives in | `skills/<name>/` | `private/runbooks/<name>/` or `runbooks/<name>/` | `docs/guides/` |
+| Lives in | `skills/<name>/` | `personal/<name>/` or `groups/<repo>/runbooks/<name>/` in a Workspace; public: `runbooks/<name>/` | `docs/guides/` |
 | Example | "compare two conditions" | "IgAN vs healthy glomeruli in the kidney Multi-sample dataset" | "build the tools" |
 
 A skill's long reference material (stage outputs, failure lists, sizing) lives in its own `reference/`
@@ -72,6 +72,7 @@ belong in a Runbook, not in the skill.
 
 ## Work: private first, public on request
 
-Every analysis starts as a **Private Runbook** in a separate private repository. **Promotion** moves it to the
+Every analysis starts as a **Private Runbook** in your Workspace: a **Personal Runbook** (this machine only) or a
+**Group Runbook** (in a Group repository, shared when you ask to commit and push). **Promotion** copies it to the
 public repository when you ask. An analysis you say is public from the start can be created there directly
-(`runbook new --public`). See [Private and public work](private-public.md).
+(`runbook new --public`). See [Personal, group and public Runbooks](private-public.md).

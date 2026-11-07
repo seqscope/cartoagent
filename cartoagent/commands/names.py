@@ -16,6 +16,11 @@ from cartoagent.cli import add_dataset_args, echo
 from cartoagent.dataset import canonical_layer_id, open_from_args
 from cartoagent.errors import UserFixableError
 
+
+def _location(value):
+    from cartoagent import runbook as rbmod
+    return rbmod.validate_location(value)
+
 log = logging.getLogger("cartoagent")
 
 
@@ -229,7 +234,7 @@ def register(subparsers):
                            "first recording the rows already approved). A store of another build (a refitted "
                            "model) refuses. A row already approved but missing from the store is recorded there "
                            "and the table is left as it is." if verb == "approve" else ""))
-        p.add_argument("table", metavar="TSV", help="the Names table, e.g. private/runbooks/<name>/names/"
+        p.add_argument("table", metavar="TSV", help="the Names table, e.g. personal/<name>/names/"
                                                      "<alias>.<model>.tsv")
         if verb == "approve":
             g = p.add_mutually_exclusive_group(required=True)
@@ -252,7 +257,9 @@ def register(subparsers):
                                    "with the approved rows. Lists the rows still DRAFT. Exit 4 on errors; with "
                                    "--json the full errors, warnings and drafts lists are in \"result\" either way.")
     p.add_argument("--runbook", type=cli.stripped, help="Runbook name (default: $CARTOAGENT_RUNBOOK)")
-    p.add_argument("--location", choices=["private", "public"], help="which copy (default: private, then public)")
+    p.add_argument("--location", type=_location, metavar="WHERE",
+                   help="which copy: private (personal or group), personal, group, group:<repo> or public "
+                        "(default: the private one, then public)")
     p.add_argument("--no-coverage", action="store_true",
                    help="skip the checks that read the Catalogs (K coverage, labels store build)")
     p.set_defaults(func=cmd_check)

@@ -16,7 +16,7 @@ description: >
 
 An ROI file is a CartoScope single-ROI wrapper (`catalogId`, `title`, `color`, `geometry`) in the Catalog's µm
 frame (the coordinates CartoScope shows). punkst, pmpoint and CartoScope read the files cartoagent writes.
-Write them under the Runbook: `-o private/runbooks/<name>/results/roi/<prefix>`. Knobs, pick rules and the
+Write them under the Runbook: `-o <runbook>/results/roi/<prefix>`. Knobs, pick rules and the
 CartoScope round trip: [reference/regions.md](reference/regions.md).
 
 ## Choose the route (ask when unclear)
@@ -47,7 +47,7 @@ CartoScope round trip: [reference/regions.md](reference/regions.md).
 ```bash
 cartoagent info <ds> -s <sample> -g <G1,G2,...>        # markers on the panel?
 cartoagent roi detect -d <ds> -s <sample> -m <model> -g <G1,G2> --shape circle --name <prefix> \
-    [--bbox x0,y0,x1,y1] -o private/runbooks/<name>/results/roi/<prefix>
+    [--bbox x0,y0,x1,y1] -o <runbook>/results/roi/<prefix>
 cartoagent roi detect -d <ds> -s <sample> -m <model> -k <K,K> --shape blob --min-mass 2000 --name <prefix> -o ...
 ```
 - `-g` lets marker genes vote for factors (table `<out>.factors.tsv`, log names the picks); `-k` targets factors

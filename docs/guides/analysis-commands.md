@@ -41,13 +41,13 @@ Two rules hold for every family:
 ## A typical chain
 
 This chain looks at the `igan` Sample of a kidney Multi-sample dataset. It writes into a Runbook
-(`private/runbooks/<name>/results/…`), so its outputs, provenance and Aliases stay together. `D`, `M` and `O` are
+(`personal/<name>/results/…`, run in the Workspace), so its outputs, provenance and Aliases stay together. `D`, `M` and `O` are
 shell variables for brevity.
 
 ```bash
 M=xenium-human-kidney-igan-healthy-multisample-20260717
 D="-d $M -s igan"
-O=private/runbooks/kidney-igan-first-look/results
+O=personal/kidney-igan-first-look/results
 
 # 1. describe: Models (with their family), Layers, Factors
 cartoagent info $D

@@ -772,9 +772,6 @@ BASELINE_OPTIONS = {
         '--sample --title --value --vmax --vmin --width'
     ),
     'plot verdicts': '--cell-mm --dpi --font-size --out --title --vs',
-    'private': '',
-    'private init': '--remote',
-    'private status': '',
     'profile': '',
     'profile axis': (
         '--axis --axis-file --band --bbox --bin --catalog-id --cell-model --dataset --depth-bin '
@@ -826,6 +823,10 @@ BASELINE_OPTIONS = {
         '--roi --runbook --sample --search --smooth --step --um-per-px --window --zoom'
     ),
     'raster show': '--dataset --draft-names --names --raster --runbook --sample',
+    'repo': '',
+    'repo add': '--name',
+    'repo list': '--fetch',
+    'repo pull': '',
     'report': '',
     'report build': (
         '--base --history-dir --keep-going --max-image-mb --max-px --no-cdn --no-history --out '
@@ -877,8 +878,10 @@ BASELINE_OPTIONS = {
     'runbook': '',
     'runbook check': '--location --public',
     'runbook list': '--location',
-    'runbook new': '--dataset --public --title',
-    'runbook promote': '--check-only --no-transcripts --remove-private --transcripts',
+    'runbook commit': '--location --message --push',
+    'runbook new': '--dataset --group --personal --public --title',
+    'runbook promote': '--check-only --location --no-transcripts --remove-private --transcripts',
+    'runbook share': '--group',
     'runbook transcript': '--date --location --replies --session --title',
     'samples': '',
     'samples profile': (
@@ -930,8 +933,10 @@ BASELINE_OPTIONS = {
         '--remove-stale --target-classes --until'
     ),
     'tissue-domains status': '--regions',
+    'uninstall': '--bin-dir --workspace',
     'workspace': '',
-    'workspace init': '--no-offline --offline --private --runbook --threads',
+    'workspace init': '--no-offline --offline --runbook --threads',
+    'workspace remove': '',
 }
 
 

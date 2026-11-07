@@ -5,7 +5,7 @@ cartoagent/                       Python package
   cli.py                          dispatcher: auto-discovers commands/*.py; --json, exit codes
   plugins.py                      subcommand plugins: a group loads commands/_<group>/*.py, one file per subcommand
   errors.py                       error kinds with stable exit codes (3 ambiguous, 4 user-fixable, 5 tool failure)
-  paths.py                        where things live: checkout, private repository, cache
+  paths.py                        where things live: checkout, Workspace, Runbook tiers, cache
   tools.py                        locate and run punkst > spatula > pmpoint and go-pmtiles; record provenance
   dataset.py                      Dataset resolver (Alias, local Catalog, URL, CartoStore id -> files); Model families
   cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
@@ -89,7 +89,7 @@ cartoagent/                       Python package
   js/                             browser code: cartoscope/ (fiber, ui, roi_io, flows, burst: modules loaded into a live
                                   CartoScope page), playwright/ (review_session, save_bookmark, alias_upload: script
                                   templates)
-  templates/                      new Runbook and new private repository; fit/ = the punkst fit sbatch template;
+  templates/                      new Runbook and group repository files; fit/ = the punkst fit sbatch template;
                                   annotate/ = the page of `annotate view`
   data/expansion.tsv              Expansion factors by platform or Dataset id (shipped with the package)
   R/                              R scripts run through an external Rscript (optional): de_cells.R (edgeR / limma
@@ -97,10 +97,11 @@ cartoagent/                       Python package
   commands/                       one module per command or group, each with register(subparsers);
                                   a group (plot, roi, de, draw, annotate) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
-    doctor.py                     `doctor`: check tools, paths, private repository, CartoStore reachability, Bookmark read set up
-    private.py                    `private init|status`: the private repository under private/
-    workspace.py                  `workspace init`: a folder outside the checkout made ready for Claude Code
-    runbook.py                    `runbook new|list|check|promote|transcript`
+    doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
+    repo.py                       `repo add|list|pull`: group repositories cloned into a Workspace's groups/
+    uninstall.py                  `uninstall`: remove the command link and the Workspace setup that use this checkout
+    workspace.py                  `workspace init|remove`: a folder outside the checkout made ready for Claude Code
+    runbook.py                    `runbook new|list|check|share|commit|promote|transcript`
     datasets.py                   `datasets`: search the CartoStore index (Datasets, Multi-sample datasets, Collections)
     info.py                       `info`: Samples, Models, Layers, bbox, assets; factor table; gene bins
     params.py                     `params show|init`: print a Parameter file; start one from another (INHERITED)
@@ -150,7 +151,7 @@ cartoagent/                       Python package
     _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
 skills/<name>/SKILL.md            Claude Code skills (+ reference/, scripts/); linked into .claude/skills/
 runbooks/<name>/                  Public Runbooks (results/ untracked)
-private/                          your private repository (separate git repo, ignored here)
+private/                          left by versions before Workspaces held private work (ignored here); see ADR 0009
 docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = decision records (not on the site);
                                   docs/reference/params/ = example Parameter files (starting values, not shipped in the package)
 extern/                           punkst, pmpoint, spatula (submodules); pmtiles/ (installer for go-pmtiles)
@@ -170,7 +171,7 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 
 | Path | Tracked here? | Why |
 |---|---|---|
-| `private/` | no | separate private repository, nested here and ignored (not a submodule) |
+| `private/` | no | an earlier version's nested private repository; private work now lives in Workspaces |
 | `runbooks/*/results/` | no | rebuilt by each `run.sh` |
 | `cache/`, `.cache/`, `.venv/`, `site/` | no | per machine |
 | `.playwright-mcp/` | no | Playwright scripts and ROI upload sets staged for one browser session |

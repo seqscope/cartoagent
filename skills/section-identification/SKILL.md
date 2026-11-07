@@ -26,7 +26,7 @@ the mounting record does not number.
 
 ## 0 · Before running
 
-- Work in the Runbook (`-o private/runbooks/<name>/results/sections/<prefix>`).
+- Work in the Runbook (`-o <runbook>/results/sections/<prefix>`).
 - Every detection value is a dataset value with no default: it comes from a flag or from the Runbook's Parameter
   file (`params/sections.yaml`, module `sections`; see `cartoagent params show`). A first run on a new Dataset
   exits 4 and names each missing `sections.<key>`. Ask the user where the values should come from: their own
@@ -49,8 +49,8 @@ cores (`--cores`) resolves that best (reference, "Mask failure modes").
 ## 2 · Detect
 
 ```bash
-cartoagent sections detect <ds> -s <sample> --source auto --params private/runbooks/<name>/params/sections.yaml \
-    --title <short title> -o private/runbooks/<name>/results/sections/<prefix>
+cartoagent sections detect <ds> -s <sample> --source auto --params <runbook>/params/sections.yaml \
+    --title <short title> -o <runbook>/results/sections/<prefix>
 ```
 
 - Density path: before choosing `--min-count`, look at the histogram in `<out>.mask.png`. One group means no
@@ -85,7 +85,7 @@ file.
 ## 4 · Pin
 
 ```bash
-printf '2,3\n7,8,9\n' > private/runbooks/<name>/results/sections/<prefix>.groups.txt   # one merged section per line
+printf '2,3\n7,8,9\n' > <runbook>/results/sections/<prefix>.groups.txt   # one merged section per line
 cartoagent sections pin --fixture <out>.sections.npz --groups <prefix>.groups.txt --params <the same file>
 ```
 
@@ -102,7 +102,7 @@ user to check (reference, "Vision drafts of a mapping"); it stays a draft until 
 
 ```bash
 cartoagent sections catalog --sections <out>.sections.tsv --mapping mapping.tsv \
-    --rois <out>.sections.rois.geojson -o private/runbooks/<name>/results/sections/catalog.tsv
+    --rois <out>.sections.rois.geojson -o <runbook>/results/sections/catalog.tsv
 ```
 
 An unmapped, unknown or twice-mapped detection, a `ref_id` with no or several `mapped` rows, or a `ref_id` on an

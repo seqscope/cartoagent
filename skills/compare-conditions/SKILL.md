@@ -23,7 +23,7 @@ which question: [reference/punkst-de.md](reference/punkst-de.md). Reading the ta
 [reference/reading-de.md](reference/reading-de.md).
 CartoScope's Compare > Conditional grid, rebuilt headlessly (counts per gene and factor in two ROIs, and which
 cartoagent column replaces each grid column): [reference/cartoscope-conditional.md](reference/cartoscope-conditional.md).
-`<out>` = `private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
 
 ## 1. Frame the comparison (ask if unclear)
 

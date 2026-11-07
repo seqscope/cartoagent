@@ -340,9 +340,23 @@ prompts were handled and what they produced; the README doubles as a tutorial pa
 _Avoid_: use case, example, case study
 
 **Private Runbook**:
-A Runbook kept in the separate private repository under `private/runbooks/`; every new analysis starts as one
-unless the user says it is public.
-_Avoid_: draft runbook, local runbook
+A Runbook that is not public: a Personal Runbook or a Group Runbook. Every new analysis starts as one unless the user
+says it is public.
+_Avoid_: draft runbook
+
+**Personal Runbook**:
+A Private Runbook in a Workspace's `personal/<name>/`: on this machine only; cartoagent never tracks or pushes it.
+_Avoid_: local runbook, scratch runbook
+
+**Group Runbook**:
+A Private Runbook in a Group repository (`<workspace>/groups/<repo>/runbooks/<name>/`), shared with the group when
+the user asks to commit and push it.
+_Avoid_: shared runbook, team runbook
+
+**Group repository**:
+A private GitHub repository through which one group or project shares its Group Runbooks, cloned into a Workspace's
+`groups/<repo>/` (`cartoagent repo add`).
+_Avoid_: private repository (alone), team repo
 
 **Public Runbook**:
 A Runbook in the public repository under `runbooks/`, reached by Promotion, or created there directly when the user
@@ -350,7 +364,7 @@ says from the start that the analysis is public.
 _Avoid_: official runbook, shared runbook
 
 **Promotion**:
-Moving a Private Runbook into the public repository at the user's request, after checks and with the user's consent
+Copying a Private Runbook into the public repository at the user's request, after checks and with the user's consent
 for each part that is carried over (transcripts included).
 _Avoid_: publish, export, release
 
@@ -370,6 +384,7 @@ _Avoid_: runbook (in the carto-ops sense), how-to
 
 **Workspace**:
 A folder outside the checkout where Claude Code is started for cartoagent work: `cartoagent workspace init` links
-the checkout's Skills into it and sets the cartoagent environment for it. It holds no Runbook by itself; Runbooks
-stay in the private or public repository.
+the checkout's Skills into it and sets the cartoagent environment for it. It holds all private work: Personal
+Runbooks in `personal/`, clones of Group repositories in `groups/`, and the cache; the checkout provides only the
+tools, the Skills and the Public Runbooks, so it can be replaced or uninstalled without touching private work.
 _Avoid_: project, environment, sandbox

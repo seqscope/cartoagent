@@ -1,4 +1,4 @@
-"""`cartoagent doctor`: check the environment (tools, paths, private repository, CartoStore reachability, and
+"""`cartoagent doctor`: check the environment (tools, paths, Workspace and its Runbook tiers, CartoStore reachability, and
 whether the opt-in CartoScope bookmark read is configured; that check makes no network call)."""
 
 import platform
@@ -30,8 +30,9 @@ def cmd_doctor(args):
     rep = {"cartoagent": __version__, "python": sys.version.split()[0],
            "platform": f"{platform.system()} {platform.machine()}", "lambda": paths.in_lambda(),
            "home": str(paths.home()) if paths.home() else None,
-           "private": str(paths.private_dir()) if paths.private_dir() else None,
-           "private_exists": bool(paths.private_dir() and paths.private_dir().is_dir()),
+           "workspace_dir": str(paths.workspace_dir()) if paths.workspace_dir() else None,
+           "personal": str(paths.personal_dir()) if paths.personal_dir() else None,
+           "groups": [], 
            "cache": str(paths.cache_dir()), "tools": {}, "network": None,
            "bookmark_read": bookmark.config_status()}
     missing = []
@@ -47,7 +48,23 @@ def cmd_doctor(args):
     cli.echo(f"cartoagent {rep['cartoagent']}  python {rep['python']}  {rep['platform']}"
              + ("  (AWS Lambda)" if rep["lambda"] else ""))
     cli.echo(f"checkout: {rep['home'] or '(none: package install)'}")
-    cli.echo(f"private:  {rep['private'] or '-'}" + ("" if rep["private_exists"] else "  (missing: cartoagent private init)"))
+    if rep["workspace_dir"]:
+        from cartoagent.commands.repo import _describe, status
+        rep["groups"] = [status(paths.group_repo(g)) for g in paths.group_names()]
+        cli.echo(f"Workspace: {rep['workspace_dir']}")
+        cli.echo(f"  personal Runbooks: {rep['personal']}")
+        if rep["groups"]:
+            for st in rep["groups"]:
+                cli.echo("  group " + _describe(st))
+        else:
+            cli.echo("  group repositories: none (cartoagent repo add <git URL>)")
+    else:
+        cli.echo("Workspace: none (personal and group Runbooks need one: cartoagent workspace init <folder>)")
+    legacy = paths.home() / "private" / "runbooks" if paths.home() else None
+    if legacy is not None and legacy.is_dir() and any((d / "runbook.yaml").is_file() for d in legacy.iterdir()):
+        rep["legacy_private"] = str(legacy)
+        cli.echo(f"note: {legacy} holds Runbooks of an earlier version; cartoagent no longer looks there. Move them "
+                 "into a Workspace's personal/ or a group repository's runbooks/")
     cli.echo(f"cache:    {rep['cache']}")
     for t, v in rep["tools"].items():
         cli.echo(f"{t:<8} {v['path'] or 'MISSING: ' + tools.INSTALL_HINT[t]}"
@@ -76,7 +93,8 @@ def cmd_doctor(args):
 
 
 def register(subparsers):
-    p = subparsers.add_parser("doctor", help="check tools, paths, the private repository and CartoStore access")
+    p = subparsers.add_parser("doctor", help="check tools, paths, the Workspace with its group repositories, and "
+                                               "CartoStore access")
     p.add_argument("--offline", action="store_true", help="skip the network check")
     p.add_argument("--strict", action="store_true", help="exit 4 when a tool is missing")
     p.set_defaults(func=cmd_doctor)

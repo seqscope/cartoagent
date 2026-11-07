@@ -1,6 +1,6 @@
 # Gradients around structures, along bands and along an Axis
 
-`<out>` = `private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
 
 ## Gene trends with the distance to a structure (`profile distance`)
 

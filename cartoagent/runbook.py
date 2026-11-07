@@ -1,6 +1,12 @@
-"""Runbooks: one worked analysis of named Datasets (see CONTEXT.md and docs/adr/0003).
+"""Runbooks: one worked analysis of named Datasets (see CONTEXT.md and docs/adr/0009).
 
-A Runbook folder, in the private repository (`private/runbooks/<name>/`) or the public one (`runbooks/<name>/`):
+A Runbook folder lives in one of three tiers, told apart by the folder alone (`paths`):
+
+    personal  <workspace>/personal/<name>/                 (default; this machine only)
+    group     <workspace>/groups/<repo>/runbooks/<name>/   (a clone of the group's private GitHub repository)
+    public    <checkout>/runbooks/<name>/                  (only by Promotion, or `runbook new --public`)
+
+Its layout:
 
     README.md      the tutorial page: answer, Prompt, How the prompt was handled, Results, Reproduce,  (tracked)
                    Open questions (README_SECTIONS)
@@ -60,7 +66,9 @@ REQUIRED_SECTIONS = README_SECTIONS[:4]
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _ABS_PATH_RE = re.compile(r"(/Users/[^/\s'\"`]+|/home/[^/\s'\"`]+|/private/(?:tmp|var)/|/var/folders/|"
                           r"/scratch/|/nfs/|/gpfs/|/turbo/|[A-Z]:\\\\Users\\\\)")
-_PRIVATE_REF_RE = re.compile(r"(?<![\w.-])private/(?:runbooks|cache|site)\b")
+# A personal or group Runbook folder (or the private/ of earlier versions) named in a public Runbook.
+_PRIVATE_REF_RE = re.compile(r"(?<![\w.-])(?:private/(?:runbooks|cache|site)\b|personal/[\w.-]+|"
+                             r"groups/[\w.-]+/runbooks\b)")
 _TEXT_SUFFIXES = {".md", ".sh", ".yaml", ".yml", ".py", ".tsv", ".csv", ".json", ".txt", ".html", ".geojson",
                   ".R", ".r", ".svg"}
 _SKIP_NAMES = {".DS_Store"}
@@ -106,21 +114,74 @@ def validate_name(name):
     return name
 
 
+PRIVATE = "private"            # `--location private`: the non-public copy, personal or group
+
+
 def roots():
-    """{'private': Path|None, 'public': Path|None}"""
-    return {"private": paths.private_runbooks_dir(), "public": paths.public_runbooks_dir()}
+    """{location: Path|None}: 'personal', 'group:<repo>' for each group clone of the Workspace, 'public'."""
+    out = {"personal": paths.personal_dir()}
+    for g in paths.group_names():
+        out[f"group:{g}"] = paths.group_repo(g) / "runbooks"
+    out["public"] = paths.public_runbooks_dir()
+    return out
+
+
+def is_private(location):
+    return location != "public"
+
+
+def _matches(loc, location):
+    if location is None:
+        return True
+    if location == PRIVATE:
+        return is_private(loc)
+    if location == "group":
+        return loc.startswith("group:")
+    return loc == location
+
+
+def validate_location(value):
+    """argparse type of --location: private, personal, group, public or group:<repo>."""
+    import argparse
+    if value in ("private", "personal", "group", "public") or (value.startswith("group:") and len(value) > 6):
+        return value
+    raise argparse.ArgumentTypeError("use private, personal, group, group:<repo> or public")
+
+
+def location_of(folder):
+    """The tier of a Runbook folder from its path: 'personal', 'group:<repo>', 'public' or None."""
+    folder = Path(folder).resolve()
+    for loc, base in roots().items():
+        if base is not None and folder.parent == base.resolve():
+            return loc
+    return None
+
+
+def group_of(location):
+    return location.split(":", 1)[1] if location and location.startswith("group:") else None
 
 
 def find(name, location=None):
-    """(location, Path) of runbook `name`; private wins when both exist and no location is given."""
-    r = roots()
-    order = [location] if location else ["private", "public"]
-    for loc in order:
-        base = r.get(loc)
-        if base is not None and (base / name / "runbook.yaml").is_file():
-            return loc, base / name
-    where = location or "private or public"
-    raise UserFixableError(f"no {where} runbook named '{name}' (cartoagent runbook list)")
+    """(location, Path) of runbook `name`. `location`: None (any; a private copy wins over the public one),
+    'private' (personal or group), 'group', 'personal', 'public' or 'group:<repo>'."""
+    found = [(loc, base / name) for loc, base in roots().items()
+             if base is not None and _matches(loc, location) and (base / name / "runbook.yaml").is_file()]
+    private = [f for f in found if is_private(f[0])]
+    if len(private) > 1:                 # e.g. personal/X and a colleague's groups/lab/runbooks/X: never guess
+        from cartoagent.errors import AmbiguousError
+        choices = [f"--location {loc}" for loc, _ in private]
+        raise AmbiguousError(f"there are {len(private)} private Runbooks named '{name}' ("
+                             + ", ".join(str(p) for _, p in private) + "): ask which one, then run again with one "
+                             "of: " + ", ".join(choices), choices=choices)
+    if found:
+        return private[0] if private else found[0]
+    where = {None: "", PRIVATE: "private (personal or group) ", "public": "public "}.get(location, f"{location} ")
+    hint = "" if paths.workspace_dir() else "; personal and group Runbooks are found only from their Workspace"
+    legacy = paths.home() / "private" / "runbooks" / name if paths.home() else None
+    if legacy is not None and (legacy / "runbook.yaml").is_file():
+        hint += (f"; {legacy} is from an earlier version, where private work lived in the checkout: move it into "
+                 "a Workspace's personal/ (or into a group repository's runbooks/)")
+    raise UserFixableError(f"no {where}runbook named '{name}' (cartoagent runbook list){hint}")
 
 
 def list_all():
@@ -297,18 +358,52 @@ def _templates():
     return paths.PACKAGE_DIR / "templates" / "runbook"
 
 
-def create(name, title=None, datasets=None, public=False, today=None):
-    """Create a new runbook folder from the templates. Private by default; returns its Path."""
+def choose_location(public=False, group=None, personal=False, ask=True):
+    """The tier of a new Runbook, which the user states: --public, --group [<repo>] or --personal. With none of
+    them: personal when the Workspace has no group repository; otherwise (ask=True) AmbiguousError (exit 3) so that
+    the user is asked: personal, or which group."""
+    from cartoagent.errors import AmbiguousError
+    if public:
+        return "public"
+    _need_workspace()
+    have = paths.group_names()
+    if personal:
+        return "personal"
+    if group is None:
+        if not ask or not have:           # no group repository attached: personal, and `runbook new` says how to share
+            return "personal"
+        choices = ["--personal", *[f"--group {g}" for g in have]]
+        raise AmbiguousError("personal or group Runbook? Ask the user, then run again with one of: "
+                             + ", ".join(choices), choices=choices)
+    if group == "":                       # --group with no name
+        if len(have) == 1:
+            return f"group:{have[0]}"
+        if not have:
+            raise UserFixableError("this Workspace has no group repository: attach one with "
+                                   "`cartoagent repo add <git URL>`")
+        choices = [f"--group {g}" for g in have]
+        raise AmbiguousError("which group repository? Ask the user, then run again with one of: "
+                             + ", ".join(choices), choices=choices)
+    if group not in have:
+        raise UserFixableError(f"no group repository '{group}' in this Workspace (have: {', '.join(have) or 'none'})"
+                               f"; attach it with `cartoagent repo add <git URL>`")
+    return f"group:{group}"
+
+
+def _need_workspace():
+    if paths.workspace_dir() is None:
+        raise UserFixableError("personal and group Runbooks live in a Workspace, not in the checkout: run "
+                               "`cartoagent workspace init <folder>` and start Claude Code (or your terminal) "
+                               "there; or pass --public for a Public Runbook")
+
+
+def create(name, title=None, datasets=None, public=False, today=None, group=None, personal=False):
+    """Create a new runbook folder from the templates in the chosen tier (`choose_location`); returns its Path."""
     validate_name(name)
-    loc = "public" if public else "private"
-    base = roots()[loc]
+    loc = choose_location(public=public, group=group, personal=personal)
+    base = roots().get(loc)
     if base is None:
         raise UserFixableError("no cartoagent checkout found; set CARTOAGENT_HOME")
-    if not public:
-        priv = paths.private_dir()
-        if priv is None or not priv.is_dir():
-            raise UserFixableError("the private repository is missing: run `cartoagent private init` "
-                                   "(or clone yours into private/), or pass --public")
     for other in roots().values():
         if other is not None and (other / name).exists():
             raise UserFixableError(f"a runbook named '{name}' already exists: {other / name}")
@@ -424,7 +519,7 @@ def _is_content(line, template):
 def _tracked_files(folder, include_transcripts=True):
     folder = Path(folder)
     for p in sorted(folder.rglob("*")):
-        if not p.is_file() or p.name in _SKIP_NAMES:
+        if p.is_symlink() or not p.is_file() or p.name in _SKIP_NAMES:   # links: never copied, see check()
             continue
         rel = p.relative_to(folder)
         top = rel.parts[0]
@@ -445,7 +540,7 @@ def check(folder, public=None, include_transcripts=True):
     pub_root = paths.public_runbooks_dir()
     if public is None:
         public = pub_root is not None and folder.parent == pub_root.resolve()
-    rep = Report(runbook=folder.name, location="public" if public else "private")
+    rep = Report(runbook=folder.name, location="public" if public else (location_of(folder) or "private"))
     add = rep.issues.append
 
     # -- structure
@@ -508,7 +603,13 @@ def check(folder, public=None, include_transcripts=True):
                 m = _PRIVATE_REF_RE.search(line)
                 if m:
                     add(Issue("warning" if in_transcript else "error", str(rel),
-                              f"reference to the private repository '{m.group(0)}'", i))
+                              f"reference to private work (a personal or group Runbook) '{m.group(0)}'", i))
+    if public:
+        for p in sorted(folder.rglob("*")):
+            rel = p.relative_to(folder)
+            if p.is_symlink() and rel.parts[0] not in UNTRACKED_PARTS:
+                add(Issue("error", str(rel), "a symbolic link: Promotion copies no links (its target may be private); "
+                                             "replace it with the file itself"))
     if public and include_transcripts and any((folder / "transcripts").glob("*.md")):
         add(Issue("warning", "transcripts", "transcripts will be public: review them for unpublished results"))
     return rep
@@ -529,13 +630,20 @@ def _git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
 
-def promote(name, transcripts, remove_private=False, dry_run=False, today=None):
-    """Copy a Private Runbook into runbooks/<name> (uncommitted). Returns a dict describing what was done.
+def _repo_of(loc):
+    """The git repository that tracks a tier's Runbooks: the group clone, or None for personal."""
+    g = group_of(loc)
+    return paths.group_repo(g) if g else None
 
-    transcripts: True/False (the caller must have asked the user). remove_private: after copying, `git rm` the
-    private copy and move its results/ into the public folder (results/ stays untracked there too).
+
+def promote(name, transcripts, remove_private=False, dry_run=False, today=None, location=PRIVATE):
+    """Copy a personal or group Runbook into runbooks/<name> of the checkout (uncommitted). Returns a dict.
+
+    transcripts: True/False (the caller must have asked the user). remove_private: after copying, remove the private
+    copy (`git rm` in a group repository, uncommitted) and move its results/ into the public folder (results/ stays
+    untracked there too).
     """
-    loc, src = find(name, "private")
+    loc, src = find(name, location if location != "public" else PRIVATE)
     dest_root = paths.public_runbooks_dir()
     if dest_root is None:
         raise UserFixableError("no cartoagent checkout found; set CARTOAGENT_HOME")
@@ -547,9 +655,14 @@ def promote(name, transcripts, remove_private=False, dry_run=False, today=None):
         raise UserFixableError("the runbook fails the public checks:\n  " +
                                "\n  ".join(str(i) for i in rep.errors))
     files = [rel for _, rel in _tracked_files(src, include_transcripts=transcripts)]
-    result = {"runbook": name, "from": str(src), "to": str(dest), "transcripts": transcripts,
+    repo = _repo_of(loc)
+    if remove_private and not transcripts and any(p.is_file() for p in (src / "transcripts").glob("*.md")):
+        raise UserFixableError("--remove-private with --no-transcripts would delete this Runbook's transcripts, "
+                               "which are not copied to the public folder: keep the private copy (leave out "
+                               "--remove-private), or promote with --transcripts")
+    result = {"runbook": name, "from": str(src), "from_location": loc, "to": str(dest), "transcripts": transcripts,
               "files": [str(f) for f in files], "warnings": [str(i) for i in rep.warnings],
-              "removed_private": False, "dry_run": dry_run}
+              "removed_private": False, "removed_how": None, "dry_run": dry_run}
     if dry_run:
         return result
     for rel in files:
@@ -558,22 +671,97 @@ def promote(name, transcripts, remove_private=False, dry_run=False, today=None):
     if not transcripts:
         (dest / "transcripts").mkdir(exist_ok=True)
     meta = load_meta(dest)
-    priv_repo = paths.private_dir()
     meta["promoted"] = {"date": today or _dt.date.today().isoformat(), "transcripts": bool(transcripts),
-                        "private_commit": (_git(priv_repo, "rev-parse", "--short", "HEAD").stdout.strip() or None)
-                        if priv_repo and (priv_repo / ".git").exists() else None}
+                        "from": loc.split(":")[0],
+                        "private_commit": (_git(repo, "rev-parse", "--short", "HEAD").stdout.strip() or None)
+                        if repo and (repo / ".git").exists() else None}
     write_meta(dest, meta)
     if remove_private:
         if (src / "results").is_dir():   # keep the outputs (untracked in the public repo too) before removing
             shutil.copytree(src / "results", dest / "results")
-        if priv_repo and (priv_repo / ".git").exists():
-            r = _git(priv_repo, "rm", "-r", "-q", "--ignore-unmatch", f"runbooks/{name}")
+        how = "deleted (a personal Runbook: no copy is left)"
+        if repo and (repo / ".git").exists():
+            r = _git(repo, "rm", "-r", "-q", "--ignore-unmatch", f"runbooks/{name}")
             if r.returncode != 0:
-                raise UserFixableError(f"git rm in the private repository failed: {r.stderr.strip()}")
+                raise UserFixableError(f"git rm in the group repository failed: {r.stderr.strip()}")
+            how = f"removed with `git rm` in {repo} (uncommitted; `git -C {repo} restore --staged --worktree " \
+                  f"runbooks/{name}` undoes it while uncommitted)"
         if src.exists():
             shutil.rmtree(src)
         result["removed_private"] = True
+        result["removed_how"] = how
     return result
+
+
+def share(name, group, dry_run=False):
+    """Move a personal Runbook into a group repository (uncommitted there). Returns a dict."""
+    loc, src = find(name, "personal")
+    target = choose_location(group=group if group is not None else "")
+    dest = roots()[target] / name
+    if dest.exists():
+        raise UserFixableError(f"{dest} already exists")
+    rep = check(src)
+    res = {"runbook": name, "from": str(src), "to": str(dest), "group": group_of(target),
+           "errors": [str(i) for i in rep.errors], "dry_run": dry_run}
+    if rep.errors:
+        raise UserFixableError("fix these before sharing:\n  " + "\n  ".join(res["errors"]))
+    if not dry_run:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dest))
+    return res
+
+
+def commit(name, message=None, push=False, dry_run=False, location="group"):
+    """Commit a group Runbook's tracked files (and the group's .gitignore when it changed) in its group repository;
+    with push, push the branch. Only ever called when the user asked for it. results/ and cache/ are never
+    committed: the clone's .gitignore gets cartoagent's ignore lines first, and the pathspec excludes them too."""
+    from cartoagent.commands.repo import ensure_gitignore
+    loc, folder = find(name, location)
+    if not loc.startswith("group:"):
+        raise UserFixableError(f"'{name}' is a {loc} Runbook: only group Runbooks are committed by cartoagent")
+    repo = _repo_of(loc)
+    top = _git(repo, "rev-parse", "--show-toplevel").stdout.strip()
+    if not top or Path(top).resolve() != repo.resolve():
+        raise UserFixableError(f"{repo} is not a git repository of its own: attach the group with "
+                               "`cartoagent repo add <git URL>`")
+    rep = check(folder)
+    if rep.errors:
+        raise UserFixableError("the runbook fails its checks, so it is not committed:\n  " +
+                               "\n  ".join(str(i) for i in rep.errors))
+    if not dry_run:
+        ensure_gitignore(repo)
+    pathspec = [f"runbooks/{name}"]
+    if _git(repo, "status", "--porcelain", "--", ".gitignore").stdout.strip():
+        pathspec.append(".gitignore")
+    exclude = [f":(exclude)runbooks/{name}/{d}" for d in sorted(UNTRACKED_PARTS)]
+    changes = [x for x in _git(repo, "status", "--porcelain", "--untracked-files=all", "--", *pathspec, *exclude)
+               .stdout.splitlines() if x.strip()]
+    msg = message or f"{name}: update"
+    res = {"runbook": name, "group": group_of(loc), "repo": str(repo), "changes": changes, "message": msg,
+           "commit": None, "pushed": False, "dry_run": dry_run}
+    if dry_run:
+        return res
+    if changes:
+        r = _git(repo, "add", "-A", "--", *pathspec)       # .gitignore (ensured above) keeps results/, cache/ out
+        if r.returncode != 0:
+            raise UserFixableError(f"git add failed: {r.stderr.strip()}")
+        r = _git(repo, "commit", "-q", "-m", msg, "--", *pathspec)
+        if r.returncode == 0:
+            bad = [f for f in _git(repo, "show", "--name-only", "--format=", "HEAD").stdout.splitlines()
+                   if any(f.startswith(f"runbooks/{name}/{d}/") for d in UNTRACKED_PARTS)]
+            if bad:                          # belt and braces: never leave results/ or cache/ in a commit
+                _git(repo, "reset", "-q", "--soft", "HEAD~1")
+                raise UserFixableError("refused: the commit would include untracked outputs: " + ", ".join(bad[:5]))
+        if r.returncode != 0:
+            raise UserFixableError(f"git commit failed: {(r.stderr or r.stdout).strip()}")
+        res["commit"] = _git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
+    if push:
+        has_upstream = _git(repo, "rev-parse", "--abbrev-ref", "@{u}").returncode == 0
+        r = _git(repo, "push", "-q") if has_upstream else _git(repo, "push", "-q", "-u", "origin", "HEAD")
+        if r.returncode != 0:
+            raise UserFixableError(f"git push failed: {r.stderr.strip()}")
+        res["pushed"] = True
+    return res
 
 
 # ---------------------------------------------------------------- transcripts

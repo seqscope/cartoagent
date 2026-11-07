@@ -92,7 +92,7 @@ def test_marker_matrix_fill_is_dechisq_odds_ratio():
 # ---------------------------------------------------------------- plot: Alias without -o
 
 def test_palette_locates_runbook_from_input(checkout, tmp_path, monkeypatch):
-    rb = checkout / "private" / "runbooks" / "rev"
+    rb = checkout.parent / "ws" / "personal" / "rev"
     (rb / "results").mkdir(parents=True)
     (rb / "runbook.yaml").write_text("name: rev\ndatasets:\n  kid: some-dataset-id\n")
     table = rb / "results" / "box.markers.tsv"

@@ -20,7 +20,7 @@ a difference between positions goes through zone ROIs and punkst (`composition`,
 with the quasi-Poisson score test in `cartoagent/stats.py`, because punkst has no such test. Geometry (sign of d,
 caps, corners, zones): [reference/axis-geometry.md](reference/axis-geometry.md).
 
-`<out>` = `private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
 
 ## 1. When a profile is the right display
 

@@ -5,7 +5,7 @@ getting the coordinate frame wrong. `cartoagent roi export` builds it locally; t
 
 ```bash
 cartoagent roi export <ds> -s <sample> -m <model> -r <a>.geojson -r <b>.rois.geojson \
-    --limitations limitations.md --asks asks.md -o private/runbooks/<name>/results/export/<recipient>
+    --limitations limitations.md --asks asks.md -o <runbook>/results/export/<recipient>
 ```
 
 Output folder:

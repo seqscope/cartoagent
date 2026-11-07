@@ -60,7 +60,7 @@ def test_info_errors(run_json, store, env):
 
 
 def test_info_runbook_alias(run_json, store, checkout):
-    folder = checkout / "private" / "runbooks" / "rb-info"
+    folder = checkout.parent / "ws" / "personal" / "rb-info"
     folder.mkdir(parents=True)
     (folder / "runbook.yaml").write_text(yaml.safe_dump({"name": "rb-info", "datasets": {"m": "toy-multi"}}))
     code, p = run_json("info", "m", "--runbook", "rb-info")

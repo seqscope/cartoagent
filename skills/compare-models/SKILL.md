@@ -17,7 +17,7 @@ description: >
 Factor ids are Model-specific: K of one Model has nothing to do with K of another, even on the same tissue. Programs
 are matched by evidence (gene profiles, spatial co-occurrence, markers). `compare-models` is descriptive: no
 p-values. Reading the tables in detail: [reference/reading-matches.md](reference/reading-matches.md).
-`<out>` = `private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
 
 ## Choose the evidence
 

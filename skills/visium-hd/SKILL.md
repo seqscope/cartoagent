@@ -15,7 +15,7 @@ description: >
 # Visium HD / SpaceRanger Datasets
 
 Load skill `cartoagent` first. Maps in general: skill `spatial-maps`; layer comparisons: skill
-`compare-annotations`. `<out>` = `private/runbooks/<name>/results/<topic>/<prefix>`, written out literally.
+`compare-annotations`. `<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally.
 
 ## What a record is
 

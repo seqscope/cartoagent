@@ -1,40 +1,69 @@
-# Private and public work
+# Personal, group and public Runbooks
 
-cartoagent is a public package, but most analyses start as unpublished work. Two git repositories keep them
-apart. The private one is nested in your checkout as `private/`; it is not a submodule:
+cartoagent is a public package, but most analyses start as unpublished work. A Runbook lives in one of three tiers,
+and its **folder alone says which**:
 
 ```text
-cartoagent/                  public repo  (github.com/seqscope/cartoagent)
-  .gitignore                 contains /private/  → the public repo never sees anything below
-  runbooks/<name>/           Public Runbooks
-  private/                   private repo (your own private remote), cloned here by hand
-    .gitignore               cache/  runbooks/*/results/  site/
-    runbooks/<name>/         Private Runbooks: every new analysis starts here
-    cache/                   cartoagent's cache (untracked)
-    site/                    docs built with Private Runbooks included (untracked)
+cartoagent/                          the checkout: public repository (github.com/seqscope/cartoagent)
+  runbooks/<name>/                   PUBLIC Runbooks: by Promotion (or runbook new --public)
+
+my-workspace/                        a Workspace: where you start Claude Code (cartoagent workspace init)
+  personal/<name>/                   PERSONAL Runbooks: this machine only, never pushed by cartoagent
+  groups/<repository>/               a clone of a group repository (a private GitHub repository)
+    runbooks/<name>/                 GROUP Runbooks: shared with the group when you commit and push
+  cache/                             downloads and Extracts (untracked)
+  .gitignore                         personal/*/results/  cache/  groups/  site/ ...
+  .claude/                           skill links and settings written by workspace init (untracked)
 ```
 
-`private/` is **not a submodule**. A submodule would write the private remote's URL into the public `.gitmodules`.
-A recursive clone of the public repository therefore never brings `private/` along: you clone it separately, and
-only if you have access.
+The checkout holds the tools, the skills and the public Runbooks only, so it can be replaced or uninstalled without
+touching any private work. Why: `../adr/0009-workspace-keeps-its-own-work.md`.
 
-## What each repository tracks
+- **Personal:** for work that is yours alone. cartoagent never tracks it; keep `personal/` in git yourself if you
+  like (the Workspace's `.gitignore` already leaves out results, caches and the group clones).
+- **Group:** for a group or project. Each group repository is a private GitHub repository cloned under `groups/`
+  ([Group repositories](../guides/group-repositories.md)); cartoagent commits and pushes there only when you ask.
+- **Public:** in the cartoagent repository itself, by Promotion.
 
-Both repositories use the same Runbook layout:
+## Choosing the tier
+
+You say it in words; you never give a folder.
+
+| You say | Command | Folder |
+|---|---|---|
+| "start a personal Runbook X" | `runbook new X --personal` | `personal/X/` |
+| "start a group Runbook X in cartoagent-seqscope" | `runbook new X --group cartoagent-seqscope` | `groups/cartoagent-seqscope/runbooks/X/` |
+| "start a Runbook X" (tier not said) | `runbook new X` | the Workspace has no group repository: `personal/X/`, with a note on how to share it later; it has one: Claude asks you (exit 3 lists `--personal` and each `--group`) |
+| "this analysis is public" | `runbook new X --public` | `<checkout>/runbooks/X/` |
+
+Moving between tiers:
+
+- personal → group: `runbook share X --group <repository>` (moves the folder, results included; nothing committed).
+- personal or group → public: `runbook promote X` (below).
+
+`runbook new` refuses a name that exists in any tier, and `runbook list` shows each Runbook's tier and folder. A
+name can still appear twice: after a Promotion the private copy stays (unless `--remove-private`), and `repo pull`
+can bring a colleague's Runbook with a name you also use. Commands then act on the private copy over the public
+one, and when two private copies share the name they stop (exit 3) and ask which (`--location personal` or
+`--location group:<repo>`).
+
+## What is tracked
+
+Group and public repositories track the same parts of a Runbook:
 
 | Part | Tracked? | Content |
 |---|---|---|
 | `README.md` | yes | the answer in brief, the prompt, how it was handled, results, how to reproduce, open questions; becomes the docs page |
 | `runbook.yaml` | yes | name, title, summary, status, Datasets by Alias, skills used |
 | `run.sh` | yes | rebuilds `results/` from the Catalogs |
-| `prompts/` | yes | the key briefs, verbatim |
+| `prompts/`, `names/`, `params/` | yes | the key briefs verbatim, Names tables, Parameter files |
 | `transcripts/` | yes (public only with your consent) | exported Claude Code sessions |
 | `summary/` | yes | the Summary: `report.html` and the few images/tables the README shows |
 | `results/` | **never** | everything `run.sh` produces |
 
 File sizes: anything over 10 MB draws a warning from `cartoagent runbook check`, and anything over 100 MB
-(GitHub's per-file limit) is an error. Earlier rounds live in the private repository's git history, so there are
-no `deprecated/` folders.
+(GitHub's per-file limit) is an error. Earlier rounds live in the group repository's git history, so there are no
+`deprecated/` folders.
 
 ## Promotion
 
@@ -48,21 +77,25 @@ Promotion:
 1. runs the public checks, and stops on any error:
    - every Dataset is named by a CartoStore id or a public URL
    - no machine-specific absolute paths (`/Users/…`, `/home/…`) outside the transcripts
-   - no references to `private/`
+   - no references to personal or group Runbook folders (`personal/…`, `groups/…/runbooks`)
    - no file over 100 MB
-2. copies the record and `summary/` (never `results/`) into `runbooks/<name>/`. Transcripts are copied only with
-   `--transcripts`. Without either flag it asks interactively; under `--json` it exits 3 so the agent asks you.
-3. writes a `promoted:` block (date, private commit, transcripts yes/no) into the copied `runbook.yaml`.
-4. **never commits.** Review with `git status` and `git diff`, then commit yourself.
+2. copies the record and `summary/` (never `results/`) into the checkout's `runbooks/<name>/`. Transcripts are
+   copied only with `--transcripts`. Without either flag it asks interactively; under `--json` it exits 3 so the
+   agent asks you.
+3. writes a `promoted:` block (date, tier it came from, group commit, transcripts yes/no) into the copied
+   `runbook.yaml`.
+4. **never commits.** Review with `git status` and `git diff` in the checkout, then commit yourself (or open a pull
+   request).
 
-Add `--remove-private` to also `git rm` the private copy (uncommitted in the private repository) and move its
+Add `--remove-private` to also remove the private copy (`git rm`, uncommitted, in a group repository) and move its
 `results/` to the public folder, where it is again untracked.
 
 Transcripts can contain unpublished results and machine paths. In transcripts, path findings are warnings, not
 errors, so that you review them rather than have them silently rejected.
 
-## Agents and the private/public boundary
+## Agents and the tiers
 
-- An agent never creates a Public Runbook unless you say the analysis is public (`runbook new --public`).
+- An agent creates a group Runbook only when you name a group (or choose one when asked), and a Public Runbook only
+  when you say the analysis is public.
+- It commits or pushes a group Runbook only when you ask, and never commits the public checkout.
 - If it is unsure where something belongs, it asks you.
-- An agent never commits or pushes either repository unless you ask.

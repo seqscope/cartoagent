@@ -1,5 +1,7 @@
 # Private work lives in a separate repo cloned into `private/`, not a submodule
 
+**Superseded** by `0009-workspace-keeps-its-own-work.md`: private work now lives in Workspaces, in a personal and a group tier. Kept for the record.
+
 New analyses start as private Runbooks under `private/runbooks/`, and `private/` is an independent git repository
 with its own private remote, cloned by hand into the public checkout and listed in the public `.gitignore`. It is
 deliberately not a git submodule: a submodule would write the private remote's URL into the public `.gitmodules`

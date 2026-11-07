@@ -132,12 +132,12 @@
 <text x="714" y="112" class="ca-s" font-size="12">.provenance.json</text>
 <text x="714" y="138" class="ca-t ca-m" font-size="12.5" font-weight="700">summary/</text>
 <text x="714" y="156" class="ca-s" font-size="12">the HTML Summary</text>
-<text x="714" y="182" class="ca-t ca-m" font-size="12.5" font-weight="700">private/runbooks/&lt;name&gt;/</text>
+<text x="714" y="182" class="ca-t ca-m" font-size="12.5" font-weight="700">personal/ · groups/&lt;repo&gt;/runbooks/</text>
 <text x="714" y="200" class="ca-s" font-size="12">Private Runbook (default)</text>
 <text x="714" y="226" class="ca-t ca-m" font-size="12.5" font-weight="700">runbooks/&lt;name&gt;/</text>
 <text x="714" y="244" class="ca-s" font-size="12">Public Runbook, after</text>
 <text x="714" y="262" class="ca-s" font-size="12">Promotion on request</text>
-<text x="714" y="288" class="ca-t ca-m" font-size="12.5" font-weight="700">private/cache/</text>
+<text x="714" y="288" class="ca-t ca-m" font-size="12.5" font-weight="700">&lt;workspace&gt;/cache/</text>
 <text x="714" y="306" class="ca-s" font-size="12">Extracts and Catalog files</text>
 <text x="714" y="330" class="ca-s" font-size="12" font-weight="700">never writes to S3</text>
 <rect x="700" y="376" width="290" height="288" rx="10" fill="#6d7f8f" fill-opacity="0.08" stroke="#6d7f8f" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 4"/>

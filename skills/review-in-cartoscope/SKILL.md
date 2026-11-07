@@ -41,7 +41,7 @@ Write `selection.tsv`: `cell`, `title`, `reason`, optional `color`.
 ```bash
 cartoagent roi review build -d <ds> -s <sample> --geojson cells.geojson --select selection.tsv \
     --sheet-cols <metric,metric> --colors <CLASS>=#RRGGBB,<CLASS>=#RRGGBB --group <token> \
-    -o private/runbooks/<name>/results/review/<set>
+    -o <runbook>/results/review/<set>
 ```
 
 Cell polygons come from `cartoagent extract --cells` (`--boundaries <out>.boundaries.tsv`) or a GeoJSON with one
@@ -53,7 +53,7 @@ title `<token>/<title>`: keep the token short.
 ## 3. Stage it for the browser
 
 ```bash
-cartoagent cartoscope stage -d <ds> -s <sample> -r private/runbooks/<name>/results/review/<set>/rois_native.json \
+cartoagent cartoscope stage -d <ds> -s <sample> -r <runbook>/results/review/<set>/rois_native.json \
     --playwright <set>
 ```
 

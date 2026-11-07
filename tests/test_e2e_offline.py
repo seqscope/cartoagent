@@ -61,7 +61,7 @@ def _labels(seen, layer):
 def test_names_approve_then_plot_composition(env, checkout, run_json, monkeypatch):
     cat = make_single(env / "data" / "single")
     assert run_json("runbook", "new", "e2e-names")[0] == 0
-    rb = checkout / "private" / "runbooks" / "e2e-names"
+    rb = checkout.parent / "ws" / "personal" / "e2e-names"
     table = rb / "names" / "kid.t12-f3.tsv"
     table.parent.mkdir(exist_ok=True)
     write_table(table, ["K", "name", "status", "evidence_top_genes", "evidence_source", "note"],

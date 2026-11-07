@@ -36,7 +36,7 @@ def rb(checkout, tmp_path, monkeypatch):
     meta["assets"]["factors"][0]["alias"] = "t12-f3-alias.tsv"
     (cat / "catalog.yaml").write_text(yaml.safe_dump(meta, sort_keys=False))
     _tsv(cat / "t12-f3-alias.tsv", ["Name", "Alias"], [[1, "TAL manual"]])
-    folder = checkout / "private" / "runbooks" / RB
+    folder = checkout.parent / "ws" / "personal" / RB
     _table(folder / "names" / "kid.t12-f3.tsv", [
         [0, "Podocyte (NPHS1+)", "approved", "NPHS1 PODXL", "published", "approved 2026-11-01 by tester"],
         [1, "TAL (UMOD+)", "draft", "UMOD", "published", ""],
@@ -123,7 +123,7 @@ def test_cell_model_key_covers_cell_layer(rb):
 def test_runbook_names_map_and_sample_keys(checkout, tmp_path, monkeypatch):
     monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
     multi = make_multi(tmp_path / "data" / "multi")
-    folder = checkout / "private" / "runbooks" / "ms-names"
+    folder = checkout.parent / "ws" / "personal" / "ms-names"
     t_all = _table(folder / "names" / "ms.t12-f3.tsv", [[0, "Shared zero", "approved", "", "", ""]])
     t_a = _table(folder / "names" / "ms.a.t12-f3.tsv", [[0, "Sample a zero", "approved", "", "", ""]])
     (folder / "runbook.yaml").write_text(yaml.safe_dump({
@@ -172,7 +172,7 @@ def test_runbook_check_names(rb):
 
 def test_new_runbook_has_names(checkout, run_json):
     assert run_json("runbook", "new", "with-names")[0] == 0
-    d = checkout / "private" / "runbooks" / "with-names"
+    d = checkout.parent / "ws" / "personal" / "with-names"
     meta = yaml.safe_load((d / "runbook.yaml").read_text())
     assert meta["names"] == {} and (d / "names").is_dir()
     assert "cartoagent names check" in (d / "README.md").read_text()
@@ -308,7 +308,7 @@ def test_joint_model_names_are_sample_independent(checkout, tmp_path, monkeypatc
     from cartoagent import labels as L
     monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
     multi = _multi_with_cell_model(tmp_path)
-    folder = checkout / "private" / "runbooks" / "ms-joint"
+    folder = checkout.parent / "ws" / "personal" / "ms-joint"
     t = _table(folder / "names" / "ms.t12-f3.tsv", [[0, "Podocyte", "draft", "", "", ""],
                                                     [1, "TAL", "draft", "", "", ""], [2, "PT", "draft", "", "", ""]])
     (folder / "runbook.yaml").write_text(yaml.safe_dump({
@@ -332,7 +332,7 @@ def test_per_sample_model_names_keep_the_sample(checkout, tmp_path, monkeypatch,
     from cartoagent import labels as L
     monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
     multi = _multi_with_cell_model(tmp_path)
-    folder = checkout / "private" / "runbooks" / "ms-cells"
+    folder = checkout.parent / "ws" / "personal" / "ms-cells"
     t_a = _table(folder / "names" / "ms.a.seg.tsv", [[0, "Glom", "draft", "", "", ""], [1, "Tub", "draft", "", "", ""]])
     t_x = _table(folder / "names" / "ms.seg.tsv", [[0, "Glom", "draft", "", "", ""], [1, "Tub", "draft", "", "", ""]])
     (folder / "runbook.yaml").write_text(yaml.safe_dump({

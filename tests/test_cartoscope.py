@@ -132,7 +132,7 @@ def test_stage_large_file_warns(bucket, jsdir, tmp_path, monkeypatch, run_json):
 
 def test_stage_playwright_copy_and_runbook_default(bucket, jsdir, tmp_path, monkeypatch, checkout, run_json):
     monkeypatch.chdir(tmp_path)
-    rb = checkout / "private" / "runbooks" / "toy-review"
+    rb = checkout.parent / "ws" / "personal" / "toy-review"
     rb.mkdir(parents=True)
     (rb / "runbook.yaml").write_text("name: toy-review\n")
     code, out = run_json("cartoscope", "stage", "-d", S3_CATALOG, "-r", str(_rois(tmp_path)),

@@ -21,7 +21,7 @@ DRAFT table: [reference/naming.md](reference/naming.md). To name every label of 
 layer's names, use the `annotate-factors` skill.
 
 `<ds>`/`<sample>`/`<model>`/`<cm>` as `cartoagent info` lists them; `-s` only on a Multi-sample dataset; `<out>` =
-`private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
 
 ## Read the label by its family (`cartoagent info` → `models`, `families`)
 

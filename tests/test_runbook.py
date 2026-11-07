@@ -9,10 +9,11 @@ from cartoagent.errors import UserFixableError
 KIDNEY = "xenium-human-kidney-igan-bull2024-20260516"
 
 
-def test_new_runbook_is_private_by_default(checkout, run_json):
+def test_new_runbook_is_personal_without_a_group(checkout, workspace, run_json):
     code, payload = run_json("runbook", "new", "kidney-first-look", "--dataset", f"kidney={KIDNEY}")
-    assert code == 0 and payload["result"]["location"] == "private"
-    d = checkout / "private" / "runbooks" / "kidney-first-look"
+    assert code == 0 and payload["result"]["location"] == "personal"
+    assert "runbook share kidney-first-look" in payload["result"]["note"]     # how to make it a group Runbook
+    d = workspace / "personal" / "kidney-first-look"
     for part in ("README.md", "runbook.yaml", "run.sh", "prompts", "transcripts", "summary"):
         assert (d / part).exists(), part
     meta = yaml.safe_load((d / "runbook.yaml").read_text())
@@ -21,10 +22,12 @@ def test_new_runbook_is_private_by_default(checkout, run_json):
     assert not (checkout / "runbooks" / "kidney-first-look").exists()
 
 
-def test_new_requires_private_repo(checkout, run_json):
-    subprocess.run(["rm", "-rf", str(checkout / "private")], check=True)
+def test_new_needs_a_workspace(checkout, run_json, monkeypatch, tmp_path):
+    monkeypatch.delenv("CARTOAGENT_WORKSPACE")
+    monkeypatch.chdir(checkout)                          # the checkout holds no private work
     code, payload = run_json("runbook", "new", "abc")
-    assert code == 4 and "private init" in payload["message"]
+    assert code == 4 and "workspace init" in payload["message"]
+    assert run_json("runbook", "new", "abc", "--public")[0] == 0
 
 
 def test_new_public_and_duplicate_names(checkout, run_json):
@@ -45,12 +48,12 @@ def test_list(checkout, run_json):
     run_json("runbook", "new", "pub-one", "--public")
     code, payload = run_json("runbook", "list")
     got = {(r["name"], r["location"]) for r in payload["result"]["runbooks"]}
-    assert got == {("priv-one", "private"), ("pub-one", "public")}
+    assert got == {("priv-one", "personal"), ("pub-one", "public")}
 
 
 def test_check_sizes(checkout, run_json):
     run_json("runbook", "new", "sizes")
-    d = checkout / "private" / "runbooks" / "sizes"
+    d = checkout.parent / "ws" / "personal" / "sizes"
     with open(d / "summary" / "big.bin", "wb") as fh:
         fh.truncate(11 * 1024 ** 2)
     rep = runbook.check(d)
@@ -67,7 +70,7 @@ def test_check_sizes(checkout, run_json):
 
 def test_check_warns_without_summary_page(checkout, run_json):
     run_json("runbook", "new", "nopage")
-    d = checkout / "private" / "runbooks" / "nopage"
+    d = checkout.parent / "ws" / "personal" / "nopage"
     page = lambda: [i for i in runbook.check(d).warnings if "report.html" in i.message]   # noqa: E731
     for p in (d / "summary").iterdir():                  # a fresh Runbook: nothing summarised yet, no warning
         if p.is_file():
@@ -81,14 +84,14 @@ def test_check_warns_without_summary_page(checkout, run_json):
 
 def test_public_rules_catch_paths_and_local_datasets(checkout, run_json):
     run_json("runbook", "new", "leaky", "--dataset", "local=/Users/someone/data/x")
-    d = checkout / "private" / "runbooks" / "leaky"
+    d = checkout.parent / "ws" / "personal" / "leaky"
     template = (d / "README.md").read_text()
-    (d / "README.md").write_text(template + "\nData at /Users/someone/data and private/runbooks/other.\n")
+    (d / "README.md").write_text(template + "\nData at /Users/someone/data and personal/other.\n")
     priv = runbook.check(d)
     assert not priv.errors                       # private rules: a local path is only a warning
     pub = runbook.check(d, public=True)
     msgs = " ".join(i.message for i in pub.errors)
-    assert "local path" in msgs and "absolute path" in msgs and "private repository" in msgs
+    assert "local path" in msgs and "absolute path" in msgs and "private work" in msgs
     # transcripts: path findings are warnings for the user to review
     (d / "README.md").write_text(template)
     meta = yaml.safe_load((d / "runbook.yaml").read_text())
@@ -101,7 +104,7 @@ def test_public_rules_catch_paths_and_local_datasets(checkout, run_json):
 
 def test_template_readme_has_the_sections_in_order(checkout, run_json):
     run_json("runbook", "new", "fresh")
-    d = checkout / "private" / "runbooks" / "fresh"
+    d = checkout.parent / "ws" / "personal" / "fresh"
     heads = [h for h, _ in runbook.readme_sections((d / "README.md").read_text())]
     assert heads == list(runbook.README_SECTIONS)
     assert "Decisions" not in heads
@@ -116,7 +119,7 @@ def test_template_readme_has_the_sections_in_order(checkout, run_json):
 
 def test_check_filled_readme_has_no_template_warnings(checkout, run_json):
     run_json("runbook", "new", "filled")
-    d = checkout / "private" / "runbooks" / "filled"
+    d = checkout.parent / "ws" / "personal" / "filled"
     readme = d / "README.md"
     text = readme.read_text()
     text = text.replace("One paragraph: what was asked, and the answer in brief.", "Glomeruli differ by model.")
@@ -136,7 +139,7 @@ def _readme(*sections, intro="The answer in brief.\n"):
 
 def test_check_readme_sections(checkout, run_json):
     run_json("runbook", "new", "sections")
-    d = checkout / "private" / "runbooks" / "sections"
+    d = checkout.parent / "ws" / "personal" / "sections"
     readme = d / "README.md"
     # the four required sections; Open questions is optional (warning)
     readme.write_text(_readme("Prompt", "How the prompt was handled", "Results", "Reproduce"))
@@ -166,7 +169,7 @@ def test_promote_asks_about_transcripts_under_json(checkout, run_json):
 
 def test_promote_copies_record_not_results(checkout, run_json):
     run_json("runbook", "new", "ready", "--dataset", f"kidney={KIDNEY}")
-    src = checkout / "private" / "runbooks" / "ready"
+    src = checkout.parent / "ws" / "personal" / "ready"
     (src / "transcripts" / "2026-11-03_abc.prompts.md").write_text("# s\n")
     (src / "summary" / "fig.png").write_bytes(b"png")
     (src / "results").mkdir()
@@ -184,22 +187,16 @@ def test_promote_copies_record_not_results(checkout, run_json):
 
 def test_promote_with_transcripts_and_remove_private(checkout, run_json):
     run_json("runbook", "new", "ready", "--dataset", f"kidney={KIDNEY}")
-    src = checkout / "private" / "runbooks" / "ready"
+    src = checkout.parent / "ws" / "personal" / "ready"
     (src / "transcripts" / "t.prompts.md").write_text("# s\n")
     (src / "results").mkdir()
     (src / "results" / "big.tsv").write_text("x\n")
-    priv = checkout / "private"
-    subprocess.run(["git", "-C", str(priv), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(priv), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
-                   check=True)
     code, payload = run_json("runbook", "promote", "ready", "--transcripts", "--remove-private")
     assert code == 0, payload
     dest = checkout / "runbooks" / "ready"
     assert (dest / "transcripts" / "t.prompts.md").is_file()
     assert (dest / "results" / "big.tsv").is_file()          # moved, still untracked by the public .gitignore
-    assert not src.exists()
-    status = subprocess.run(["git", "-C", str(priv), "status", "--short"], capture_output=True, text=True).stdout
-    assert "D  runbooks/ready/" in status                     # staged removal, not committed
+    assert not src.exists()                                   # a personal copy is simply removed
 
 
 def test_promote_refuses_failing_runbook(checkout, run_json):
@@ -231,6 +228,6 @@ def test_transcript_export(checkout, run_json, tmp_path):
     session.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
     code, payload = run_json("runbook", "transcript", "talk", "--session", str(session), "--replies")
     assert code == 0 and payload["result"]["entries"] == 2
-    text = (checkout / "private" / "runbooks" / "talk" / "transcripts" /
+    text = (checkout.parent / "ws" / "personal" / "talk" / "transcripts" /
             "2026-11-03_abcdef12.dialogue.md").read_text()
     assert "Find glomeruli" in text and "hidden" not in text and "Detecting circles." in text

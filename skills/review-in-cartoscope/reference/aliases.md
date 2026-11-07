@@ -20,7 +20,7 @@ Bookmark only.
 1. **Render** the script (local files only):
    ```bash
    cartoagent cartoscope script alias-upload -d <ds> -s <sample> -m <model> \
-       --aliases private/runbooks/<name>/names/<alias>.<model>.tsv \
+       --aliases <runbook>/names/<alias>.<model>.tsv \
        --bookmark '<Bookmark link>' --layers <layer>,<layer> -o .playwright-mcp/<set>/alias.js
    ```
    `--layers` names the factor-set layer rows as the CartoScope layer list shows them. One names file serves every

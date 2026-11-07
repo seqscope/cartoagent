@@ -74,7 +74,7 @@ def _register_init(sub):
                     "`cartoagent fit lda` runs still needed for the domain model's seed fits. Command line only.")
     add_dataset_args(p, model=True, roi=False, positional=True)
     p.add_argument("--out", "-o", required=True, metavar="DIR",
-                   help="pipeline directory, inside the Runbook (e.g. private/runbooks/<name>/results/tissue)")
+                   help="pipeline directory, inside the Runbook (e.g. personal/<name>/results/tissue)")
     params.add_params_arg(p)
     p.add_argument("--seeds", type=int, default=3,
                    help="number of seed fits of the domain model (default 3, CONVENTION: carto-ops' protocol; the "

@@ -18,7 +18,7 @@ This skill compares layers **within one Sample** (`cartoagent info` lists them).
 Datasets: skill `compare-models`. Regions: skill `define-regions`. Fairness checks and reading details:
 [reference/fair-comparison.md](reference/fair-comparison.md).
 
-`<out>` = `private/runbooks/<name>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
 
 ## Choose the layers (ask if unclear)
 

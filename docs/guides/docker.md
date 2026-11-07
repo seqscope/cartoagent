@@ -22,7 +22,7 @@ your checkout. `make docker` first records `git submodule status` in `docker/too
 `cartoagent doctor` reports inside the image. The amd64 build uses the portable x86-64-v3 target; arm64 uses
 punkst's portable build.
 
-Not in the image: `private/`, caches, runbook `results/`, host builds of the tools (`.dockerignore`), and the AWS
+Not in the image: Workspaces, `private/`, caches, runbook `results/`, host builds of the tools (`.dockerignore`), and the AWS
 CLI. All reads are anonymous, and nothing is written to S3.
 
 R is not in the image either, so `de cells` runs only `--methods wilcox` there; its edgeR, limma and Seurat methods

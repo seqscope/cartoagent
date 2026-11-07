@@ -94,7 +94,7 @@ def _add_names_args(g):
 
 def add_output_args(p, required=True):
     p.add_argument("--out", "-o", required=required,
-                   help="output prefix (e.g. private/runbooks/<name>/results/glom). Parent dirs are created.")
+                   help="output prefix (e.g. personal/<name>/results/glom). Parent dirs are created.")
     return p
 
 

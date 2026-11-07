@@ -109,7 +109,8 @@ extracted once and cached:
 | Setting | Cache |
 |---|---|
 | `CARTOAGENT_CACHE` set | that directory |
-| a private repository in `private/` | `private/cache/` (not tracked by git) |
+| in a Workspace | `<workspace>/cache/` (not tracked by git) |
+| in the checkout | `<checkout>/cache/` (ignored by git) |
 | otherwise | `~/.cache/cartoagent` (`/tmp/cartoagent-cache` in AWS Lambda) |
 
 `cartoagent doctor` prints the cache in use. `CARTOAGENT_INDEX_URL` points the CartoStore index somewhere else, for

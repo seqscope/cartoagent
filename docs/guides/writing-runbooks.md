@@ -7,12 +7,13 @@ command log, although it also lists the commands.
 ## Create
 
 ```bash
-cartoagent runbook new kidney-glomeruli \
+cartoagent runbook new kidney-glomeruli --personal \
     --title "Glomeruli in a kidney Dataset" \
     --dataset kidney=xenium-human-kidney-igan-bull2024-20260516
 ```
 
-This creates `private/runbooks/kidney-glomeruli/` from the template:
+Run in a Workspace, this creates `personal/kidney-glomeruli/` from the template (`--group <repo>` instead:
+`groups/<repo>/runbooks/kidney-glomeruli/`):
 
 ```text
 README.md        answer · Prompt · How the prompt was handled · Results · Reproduce · Open questions
@@ -129,7 +130,7 @@ What the analysis could not settle, and what would settle it.
 ```bash
 cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes
 cartoagent runbook check kidney-glomeruli --public   # also the public rules
-git -C private add runbooks/kidney-glomeruli && git -C private commit -m "kidney-glomeruli: round 1"
+cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1" --push   # group Runbooks, when you ask
 cartoagent runbook promote kidney-glomeruli --no-transcripts      # when you decide it is public
 ```
 

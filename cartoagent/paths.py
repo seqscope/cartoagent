@@ -1,16 +1,27 @@
-"""Where things live: the checkout, the private repository, the cache.
+"""Where things live: the checkout, the Workspace, the Runbooks of each tier, the cache.
+
+Runbooks come in three tiers, told apart by their folder alone:
+  public    <checkout>/runbooks/<name>/                 the public repository; reached only by Promotion
+  group     <workspace>/groups/<repo>/runbooks/<name>/  a clone of a group's private GitHub repository
+  personal  <workspace>/personal/<name>/                this machine only; tracking it is the user's business
+
+A Workspace (`cartoagent workspace init`) is a folder outside the checkout whose .claude/settings.local.json names
+this checkout as CARTOAGENT_HOME. A Claude Code session there gets CARTOAGENT_WORKSPACE from those settings; a plain
+terminal finds it by walking up from the current directory. The checkout holds no private work.
 
 Environment overrides (all optional):
-  CARTOAGENT_HOME     the cartoagent checkout (default: the directory above this package, if it has pyproject.toml)
-  CARTOAGENT_PRIVATE  the private repository (default: <home>/private)
-  CARTOAGENT_CACHE    extract and download cache (default: <private>/cache, or /tmp/cartoagent-cache in Lambda,
-                      or ~/.cache/cartoagent when there is no checkout)
+  CARTOAGENT_HOME       the cartoagent checkout (default: the directory above this package, if it has pyproject.toml)
+  CARTOAGENT_WORKSPACE  the Workspace (default: found from the current directory)
+  CARTOAGENT_CACHE      extract and download cache (default: <workspace>/cache, else <checkout>/cache, or
+                        /tmp/cartoagent-cache in Lambda, or ~/.cache/cartoagent when there is neither)
 """
 
+import json
 import os
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
+WORKSPACE_SETTINGS = Path(".claude") / "settings.local.json"
 
 
 def in_lambda():
@@ -34,12 +45,70 @@ def require_home():
     return h
 
 
-def private_dir():
-    env = os.environ.get("CARTOAGENT_PRIVATE")
-    if env:
+def _inside(child, parent):
+    try:
+        child.relative_to(parent)
+        return True
+    except ValueError:
+        return False
+
+
+def workspace_env(folder):
+    """The cartoagent environment a Workspace's settings set ({} when there is none or it cannot be read)."""
+    try:
+        cfg = json.loads((Path(folder) / WORKSPACE_SETTINGS).read_text())
+    except (OSError, ValueError):
+        return {}
+    env = cfg.get("env") if isinstance(cfg, dict) else None
+    return {k: str(v) for k, v in env.items() if k.startswith("CARTOAGENT_")} if isinstance(env, dict) else {}
+
+
+def workspace_dir(start=None):
+    """The Workspace: CARTOAGENT_WORKSPACE, else the Workspace of this checkout that contains `start` (default: the
+    current directory), i.e. the nearest ancestor whose .claude/settings.local.json sets CARTOAGENT_HOME to this
+    checkout. Inside the checkout there is no Workspace. None when there is none."""
+    env = os.environ.get("CARTOAGENT_WORKSPACE")
+    if env and start is None:
         return Path(env).expanduser().resolve()
     h = home()
-    return h / "private" if h else None
+    if h is None:
+        return None
+    try:
+        here = Path(start or os.getcwd()).expanduser().resolve()
+    except OSError:
+        return None
+    if _inside(here, h):
+        return None
+    for d in (here, *here.parents):
+        named = workspace_env(d).get("CARTOAGENT_HOME")
+        if named:
+            return d if Path(named).expanduser().resolve() == h else None
+    return None
+
+
+def personal_dir():
+    ws = workspace_dir()
+    return ws / "personal" if ws else None
+
+
+def groups_dir():
+    ws = workspace_dir()
+    return ws / "groups" if ws else None
+
+
+def group_names():
+    """The group repositories of the Workspace: git clones directly under groups/, sorted. A folder there that is
+    not a git repository (a failed clone, a folder made by hand) is not a group repository."""
+    g = groups_dir()
+    if not g or not g.is_dir():
+        return []
+    return sorted(d.name for d in g.iterdir()
+                  if d.is_dir() and not d.is_symlink() and not d.name.startswith(".") and (d / ".git").exists())
+
+
+def group_repo(name):
+    g = groups_dir()
+    return g / name if g else None
 
 
 def cache_dir():
@@ -48,17 +117,15 @@ def cache_dir():
         return Path(env).expanduser().resolve()
     if in_lambda():
         return Path("/tmp/cartoagent-cache")
-    p = private_dir()
-    if p is not None and p.is_dir():
-        return p / "cache"
+    ws = workspace_dir()
+    if ws is not None:
+        return ws / "cache"
+    h = home()
+    if h is not None:
+        return h / "cache"
     return Path.home() / ".cache" / "cartoagent"
 
 
 def public_runbooks_dir():
     h = home()
     return h / "runbooks" if h else None
-
-
-def private_runbooks_dir():
-    p = private_dir()
-    return p / "runbooks" if p else None

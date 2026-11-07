@@ -19,7 +19,7 @@ def rb(checkout, run_json):
     """A Private Runbook `rb` with one image (+ provenance) and one TSV under results/."""
     code, res = run_json("runbook", "new", "rb-one", "--dataset", "kid=some-dataset-id")
     assert code == 0, res
-    folder = checkout / "private" / "runbooks" / "rb-one"
+    folder = checkout.parent / "ws" / "personal" / "rb-one"
     r = folder / "results"
     r.mkdir()
     Image.new("RGB", (60, 40), (30, 120, 200)).save(r / "box.composition.png")

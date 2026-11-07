@@ -1,7 +1,7 @@
 # Documentation site for cartoagent. Built locally for now (no deploy until the repository is public).
 #   make docs-serve           # http://127.0.0.1:8000, live reload
 #   make docs                 # -> site/ (gitignored), strict
-#   make docs-private         # also renders private/runbooks/* -> private/site/ only
+#   make docs-private WORKSPACE=<folder>   # also renders its personal and group Runbooks -> <folder>/site/ only
 # Generated at build time by docs/hooks/generated_pages.py: the glossary (CONTEXT.md), the CLI reference
 # (argparse), one page per skill and one per runbook. docs/adr/ (decision records for maintainers and agents) stays in
 # the repository but is not part of the site.
@@ -99,7 +99,7 @@ nav:
       - A local Catalog from punkst results: guides/deploy-punkst-cartoscope.md
       - A local Catalog with the cartloader Docker image: guides/cartloader-docker.md
       - Multi-species FICTURE2 runs: guides/multispecies-ficture.md
-      - The private repository: guides/private-repository.md
+      - Group repositories: guides/group-repositories.md
       - Writing a runbook: guides/writing-runbooks.md
       - Writing the docs: guides/writing-docs.md
   - Reference:

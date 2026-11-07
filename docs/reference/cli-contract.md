@@ -25,7 +25,7 @@ stdout then carries exactly **one JSON object**; human-readable text and logs go
 
 ```json
 {"ok": true, "command": "runbook new", "exit_code": 0,
- "result": {"runbook": "kidney-first-look", "location": "private", "path": "…"},
+ "result": {"runbook": "kidney-first-look", "location": "personal", "path": "…", "note": "…"},
  "warnings": []}
 ```
 

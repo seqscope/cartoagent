@@ -19,8 +19,9 @@ be added to `nav` in `mkdocs.yml`; the strict build fails otherwise.
 
 ## Private runbooks
 
-`make docs-private` (`CARTOAGENT_DOCS_PRIVATE=1`) also renders `private/runbooks/*`, into `private/site/` only.
-The hook moves any private build there even when another `--site-dir` is given.
+`make docs-private WORKSPACE=<folder>` (`CARTOAGENT_DOCS_PRIVATE=1` with `CARTOAGENT_WORKSPACE`) also renders that
+Workspace's personal and group Runbooks, into `<folder>/site/` only. The hook moves any private build there even
+when another `--site-dir` is given.
 
 ## Conventions
 

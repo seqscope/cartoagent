@@ -17,7 +17,7 @@ the user can look at, gives them a sheet to fill, and joins the verdicts back on
    ```bash
    cartoagent roi review build <ds> -s <sample> --geojson cells.geojson --select selection.tsv \
        --sheet-cols call,depth,n_foreign --colors ABC=#3399FF,DEF=#FF9900 --group <token> \
-       -o private/runbooks/<name>/results/review/<set>
+       -o <runbook>/results/review/<set>
    ```
    Outputs: `per_roi/NN_<title>.geojson` (one ROI per cell, the files to upload, in list order),
    `rois_native.json` (all of them), `verification_sheet.tsv`, `stage_rois.js` with `--stage-js`, and

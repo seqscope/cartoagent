@@ -18,9 +18,12 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
   delete, burst draw and alias upload are confirmed once per batch (list the titles); every Bookmark save is approved
   on its own (title, description), always Unlisted, never Public, one save per approval; record each Bookmark URL in
   the Runbook README. Alias uploads use approved names only unless the user asks for draft names.
-- **Private by default.** Every new analysis is a Private Runbook (`cartoagent runbook new <name>`, under
-  `private/runbooks/`). Create a Public Runbook (`--public`) or promote one only when the user says it is public.
-  If unsure where something belongs, ask. Never commit or push either repository unless asked.
+- **Private by default, tier stated by the user.** A new analysis is a personal Runbook
+  (`runbook new <name> --personal`, `<workspace>/personal/`) or a group Runbook (`--group <repo>`,
+  `<workspace>/groups/<repo>/runbooks/`), as the user says; when they did not say and the Workspace has a group
+  repository, ask (exit 3). Use the folder `runbook new` prints. Create a Public Runbook (`--public`) or promote one
+  only when the user says it is public. Commit or push a group Runbook (`runbook commit [--push]`) only when asked;
+  never commit or push the checkout unless asked.
 - **Public data only.** Read Catalogs anonymously (CartoStore or another public bucket); never ask for or use
   AWS credentials (`docs/adr/0001-public-catalogs-only.md`).
 - **punkst first.** Tool priority punkst > spatula > pmpoint. Statistical tests come from punkst whenever it can do

@@ -57,7 +57,7 @@ is the baseline only for figures.
 
 ## The cache
 
-- Extracts live under the cache folder (`CARTOAGENT_CACHE`, by default `<private repository>/cache`;
+- Extracts live under the cache folder (`CARTOAGENT_CACHE`, by default `<workspace>/cache`;
   `cartoagent doctor` prints it), in `extracts/<Sample id>-<hash of the Catalog location>/<sample>/<ROI hash or
   all>/`. A Sample opened by its own id or through its Multi-sample dataset shares one folder; an Alias never
   enters the key, so two Runbooks share extracts of the same Catalog.

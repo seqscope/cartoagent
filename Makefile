@@ -26,8 +26,9 @@ docs:             ## public docs site -> site/ (strict)
 docs-serve:       ## live docs at http://127.0.0.1:8000
 	$(PY) -m mkdocs serve
 
-docs-private:     ## docs including Private Runbooks -> private/site/ (never published)
-	CARTOAGENT_DOCS_PRIVATE=1 $(PY) -m mkdocs build --strict --site-dir private/site
+docs-private:     ## docs including a Workspace's personal and group Runbooks -> WORKSPACE/site/ (never published)
+	@test -n "$(WORKSPACE)" || { echo "usage: make docs-private WORKSPACE=<workspace folder>"; exit 2; }
+	CARTOAGENT_DOCS_PRIVATE=1 CARTOAGENT_WORKSPACE="$(WORKSPACE)" $(PY) -m mkdocs build --strict --site-dir "$(WORKSPACE)/site"
 
 docker:           ## build the image for this machine's architecture
 	git submodule status > docker/tool-versions.txt

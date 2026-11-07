@@ -451,7 +451,7 @@ def session_names_summary():
 def runbook_aliases(runbook=None, out=None, with_names=False):
     """(aliases {alias: ref}, runbook name, runbook folder) of the active Runbook, or ({}, None, None).
     The Runbook is `runbook`, else $CARTOAGENT_RUNBOOK, else the one an `out` path lies in
-    (private/runbooks/<name>/... or runbooks/<name>/...). with_names=True adds a fourth item: the runbook.yaml
+    (personal/<name>/... or runbooks/<name>/...). with_names=True adds a fourth item: the runbook.yaml
     `names:` map {alias or '<alias>/<sample>': {model: Path of the Names table}} ({} without one)."""
     from cartoagent import runbook as rbmod
     name = (runbook or os.environ.get("CARTOAGENT_RUNBOOK") or "").strip() or None
@@ -470,11 +470,11 @@ def runbook_aliases(runbook=None, out=None, with_names=False):
             if len(rel.parts) > 1 and (root / rel.parts[0] / "runbook.yaml").is_file():
                 name, folder = rel.parts[0], root / rel.parts[0]
                 break
-        if folder is None:   # a relative --out outside the checkout's cwd: match the path pattern
-            m = re.search(r"(?:^|/)(private/runbooks|runbooks)/([^/]+)/", str(out))
+        if folder is None:   # a relative --out written from elsewhere: match the path pattern of a tier
+            m = re.search(r"(?:^|/)(personal|runbooks)/([^/]+)/", str(out))
             if m:
                 try:
-                    _, folder = rbmod.find(m.group(2), "private" if m.group(1).startswith("private") else "public")
+                    _, folder = rbmod.find(m.group(2), "personal" if m.group(1) == "personal" else None)
                     name = m.group(2)
                 except UserFixableError:
                     folder = None
