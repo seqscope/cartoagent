@@ -350,12 +350,12 @@ _Avoid_: local runbook, scratch runbook
 
 **Group Runbook**:
 A Private Runbook in a Group repository (`<workspace>/groups/<repo>/runbooks/<name>/`), shared with the group when
-the user asks to commit and push it.
+the user commits it (on request, through cartoagent) and pushes it (with git, themselves).
 _Avoid_: shared runbook, team runbook
 
 **Group repository**:
 A private GitHub repository through which one group or project shares its Group Runbooks, cloned into a Workspace's
-`groups/<repo>/` (`cartoagent repo add`).
+`groups/<repo>/` by the user with `git clone`; cartoagent never clones, pulls or pushes it.
 _Avoid_: private repository (alone), team repo
 
 **Public Runbook**:

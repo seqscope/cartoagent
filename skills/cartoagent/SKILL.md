@@ -21,7 +21,8 @@ description: >
    approval for that Bookmark and is always Unlisted.
 2. **Private by default; the user states the tier.** Work happens in a Private Runbook in the Workspace: personal
    (`personal/<name>`) or group (`groups/<repo>/runbooks/<name>`), as the user says. Never create a Public Runbook
-   or promote one unless the user says the analysis is public; never commit or push unless asked; ask when unsure.
+   or promote one unless the user says the analysis is public; commit only when asked; never run `git clone`,
+   `fetch`, `pull` or `push` (give the user the commands, with `https://github.com/...` URLs); ask when unsure.
    **`<runbook>`** in every skill is the Runbook's folder as `cartoagent runbook new` or `runbook list` prints it;
    write it out literally in commands.
 3. **Public data, read-only.** Datasets are reached anonymously through their Catalog. Never ask for or use
@@ -48,8 +49,8 @@ cartoagent runbook list      # existing Runbooks: tier and folder
 - **No Workspace** (`doctor` says so; `runbook new` exits 4): Claude Code runs in the checkout or a plain folder.
   Ask the user to run `cartoagent workspace init <folder>` and restart Claude Code there; only a Public Runbook can
   be made without one.
-- **A group repository is named but not attached:** ask for its git URL and run `cartoagent repo add <URL>` (a
-  clone; nothing is pushed).
+- **A group repository is named but not in the Workspace:** give the user the command to run themselves:
+  `git clone https://github.com/<org>/<repository>.git <workspace>/groups/<repository>` (cartoagent never clones).
 - **`doctor` shows a checkout the user did not expect** (for example a test copy): tell them; moving to another
   checkout is `scripts/setup.sh` there plus `cartoagent workspace init` in the Workspace, and the old one is removed
   with `cartoagent uninstall` (Getting started, section 7). Never run `uninstall` without being asked.

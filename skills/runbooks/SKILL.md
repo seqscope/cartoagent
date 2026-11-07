@@ -4,7 +4,7 @@ description: >
   Start, record, check and promote cartoagent Runbooks: one worked analysis of named Datasets, kept private by
   default, personal (a Workspace's personal/) or group (a group repository cloned into its groups/) as the user
   says, shared with the group and copied into the public repository only when the user asks. Use when beginning a
-  new analysis, choosing personal or group, sharing with a group, committing or pushing a group Runbook, saving
+  new analysis, choosing personal or group, sharing with a group, committing a group Runbook (the user pushes), saving
   prompts, writing the README, exporting the session transcript, writing the Summary, checking sizes and paths, or promoting to public. Trigger phrases: "new
   runbook", "start an analysis", "record this", "save the prompt", "export the transcript", "make this public",
   "promote", "is this ready to share", "private or public".
@@ -31,7 +31,7 @@ Summary: the Summary is the `summary/` folder.
 1. **Pick a name** for the question, 3–64 lowercase letters, digits and hyphens: `kidney-igan-glomeruli`, not
    `analysis1`.
 2. **The tier is the user's to state.** Personal (this machine only), group (a group repository, shared when
-   committed and pushed) or public:
+   committed, then pushed by the user) or public:
    ```bash
    cartoagent runbook new <name> --personal --title "<title>" --dataset <alias>=<CartoStore id or Catalog URL>
    cartoagent runbook new <name> --group <repo> ...       # "a group Runbook in <repo>"
@@ -39,9 +39,11 @@ Summary: the Summary is the `summary/` folder.
    - The user named the tier ("personal", "group Runbook in cartoagent-seqscope"): pass that flag.
    - The user did not say: run it without a flag. With no group repository attached it makes a personal Runbook
      and prints a note; **tell the user** it is personal and how to make it a group Runbook later
-     (`cartoagent repo add <URL>`, then `runbook share <name> --group <repo>`). With a group repository attached it
+     (the user clones the group repository: `git clone https://github.com/<org>/<repository>.git
+     groups/<repository>`; then `runbook share <name> --group <repo>`). With a group repository attached it
      exits 3 with the choices (`--personal`, `--group <repo>`): ask the user, then run again with their choice.
-   - The user names a group that is not attached: ask for the repository's git URL, `cartoagent repo add <URL>`.
+   - The user names a group that is not in the Workspace: give them the `git clone https://...` command to run;
+     never clone it yourself.
    - It prints the Runbook's folder: that is `<runbook>` in every command.
    - No Workspace (exit 4): ask the user to run `cartoagent workspace init <folder>` and restart Claude Code there.
    - The user says the analysis is public from the start: `--public`.
@@ -76,16 +78,19 @@ cartoagent runbook transcript <name> --replies    # with the agent's replies
 cartoagent runbook check <name>                   # structure, README sections, sizes (10 MB warns, 100 MB fails)
 ```
 
-Then, for a group Runbook, offer to commit and push it; run it only when the user says so:
+Then, for a group Runbook, offer to commit it; run it only when the user says so:
 
 ```bash
-cartoagent runbook commit <name> -m "<name>: round N" [--push]   # checks first; commits only this Runbook
+cartoagent runbook commit <name> -m "<name>: round N"   # checks first; a local commit of this Runbook only
 ```
+
+It prints the `git push` command: give it to the user, who pushes. Never run `git push`, `pull`, `fetch` or `clone`
+yourself.
 
 A personal Runbook is never committed by cartoagent (the user tracks `personal/` if they wish). When the user asks
 to share it with the group: `cartoagent runbook share <name> --group <repo>`, then `runbook commit` on request.
-`cartoagent repo pull` brings in the other members' Runbooks; `cartoagent repo list` shows what is uncommitted or
-not pushed.
+`cartoagent repo list` shows what is uncommitted or not pushed, and the commands the user runs to pull the other
+members' work (`git -C groups/<repo> pull --ff-only`) and to push.
 
 ## Promotion (only when the user asks)
 
@@ -110,4 +115,4 @@ not pushed.
 
 - Don't put Dataset-specific facts into `skills/`; they belong in the Runbook.
 - Don't move results or data into tracked folders to make the Summary complete. Regenerate them with `run.sh`.
-- Don't create a Public Runbook, promote, commit or push without the user's explicit request.
+- Don't create a Public Runbook, promote or commit without the user's explicit request; never clone, pull or push.

@@ -379,14 +379,13 @@ def choose_location(public=False, group=None, personal=False, ask=True):
         if len(have) == 1:
             return f"group:{have[0]}"
         if not have:
-            raise UserFixableError("this Workspace has no group repository: attach one with "
-                                   "`cartoagent repo add <git URL>`")
+            raise UserFixableError("this Workspace has no group repository: clone it yourself into this Workspace's groups/ (cartoagent does not contact GitHub): `git clone https://github.com/<org>/<repository>.git groups/<repository>`")
         choices = [f"--group {g}" for g in have]
         raise AmbiguousError("which group repository? Ask the user, then run again with one of: "
                              + ", ".join(choices), choices=choices)
     if group not in have:
         raise UserFixableError(f"no group repository '{group}' in this Workspace (have: {', '.join(have) or 'none'})"
-                               f"; attach it with `cartoagent repo add <git URL>`")
+                               "; clone it yourself into this Workspace's groups/ (cartoagent does not contact GitHub): `git clone https://github.com/<org>/<repository>.git groups/<repository>`")
     return f"group:{group}"
 
 
@@ -711,19 +710,19 @@ def share(name, group, dry_run=False):
     return res
 
 
-def commit(name, message=None, push=False, dry_run=False, location="group"):
-    """Commit a group Runbook's tracked files (and the group's .gitignore when it changed) in its group repository;
-    with push, push the branch. Only ever called when the user asked for it. results/ and cache/ are never
+def commit(name, message=None, dry_run=False, location="group"):
+    """Commit a group Runbook's tracked files (and the group's .gitignore when it changed) in its group repository,
+    locally: cartoagent never pushes (the result carries the `git push` command for the user). Only ever called
+    when the user asked for it. results/ and cache/ are never
     committed: the clone's .gitignore gets cartoagent's ignore lines first, and the pathspec excludes them too."""
-    from cartoagent.commands.repo import ensure_gitignore
+    from cartoagent.commands.repo import ensure_gitignore, push_command
     loc, folder = find(name, location)
     if not loc.startswith("group:"):
         raise UserFixableError(f"'{name}' is a {loc} Runbook: only group Runbooks are committed by cartoagent")
     repo = _repo_of(loc)
     top = _git(repo, "rev-parse", "--show-toplevel").stdout.strip()
     if not top or Path(top).resolve() != repo.resolve():
-        raise UserFixableError(f"{repo} is not a git repository of its own: attach the group with "
-                               "`cartoagent repo add <git URL>`")
+        raise UserFixableError(f"{repo} is not a git repository of its own: clone it yourself into this Workspace's groups/ (cartoagent does not contact GitHub): `git clone https://github.com/<org>/<repository>.git groups/<repository>`")
     rep = check(folder)
     if rep.errors:
         raise UserFixableError("the runbook fails its checks, so it is not committed:\n  " +
@@ -738,8 +737,9 @@ def commit(name, message=None, push=False, dry_run=False, location="group"):
                .stdout.splitlines() if x.strip()]
     msg = message or f"{name}: update"
     res = {"runbook": name, "group": group_of(loc), "repo": str(repo), "changes": changes, "message": msg,
-           "commit": None, "pushed": False, "dry_run": dry_run}
+           "commit": None, "push_command": None, "dry_run": dry_run}
     if dry_run:
+        res["push_command"] = push_command(repo)
         return res
     if changes:
         r = _git(repo, "add", "-A", "--", *pathspec)       # .gitignore (ensured above) keeps results/, cache/ out
@@ -755,12 +755,7 @@ def commit(name, message=None, push=False, dry_run=False, location="group"):
         if r.returncode != 0:
             raise UserFixableError(f"git commit failed: {(r.stderr or r.stdout).strip()}")
         res["commit"] = _git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
-    if push:
-        has_upstream = _git(repo, "rev-parse", "--abbrev-ref", "@{u}").returncode == 0
-        r = _git(repo, "push", "-q") if has_upstream else _git(repo, "push", "-q", "-u", "origin", "HEAD")
-        if r.returncode != 0:
-            raise UserFixableError(f"git push failed: {r.stderr.strip()}")
-        res["pushed"] = True
+    res["push_command"] = push_command(repo)
     return res
 
 

@@ -22,8 +22,9 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
   (`runbook new <name> --personal`, `<workspace>/personal/`) or a group Runbook (`--group <repo>`,
   `<workspace>/groups/<repo>/runbooks/`), as the user says; when they did not say and the Workspace has a group
   repository, ask (exit 3). Use the folder `runbook new` prints. Create a Public Runbook (`--public`) or promote one
-  only when the user says it is public. Commit or push a group Runbook (`runbook commit [--push]`) only when asked;
-  never commit or push the checkout unless asked.
+  only when the user says it is public. Commit a group Runbook (`runbook commit`, local) only when asked. In a
+  Workspace never run `git clone`, `fetch`, `pull` or `push`: the user runs them; give the exact commands, with
+  `https://github.com/...` URLs. Never commit or push the checkout unless asked.
 - **Public data only.** Read Catalogs anonymously (CartoStore or another public bucket); never ask for or use
   AWS credentials (`docs/adr/0001-public-catalogs-only.md`).
 - **punkst first.** Tool priority punkst > spatula > pmpoint. Statistical tests come from punkst whenever it can do

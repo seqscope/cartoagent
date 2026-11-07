@@ -1,6 +1,7 @@
 """`cartoagent doctor`: check the environment (tools, paths, Workspace and its Runbook tiers, CartoStore reachability, and
 whether the opt-in CartoScope bookmark read is configured; that check makes no network call)."""
 
+import os
 import platform
 import sys
 import urllib.error
@@ -24,6 +25,36 @@ def _probe(url, timeout=10):
         return False, f"HTTP {e.code}"
     except (urllib.error.URLError, OSError) as e:
         return False, str(getattr(e, "reason", e))
+
+
+def command_on_path(env_path=None):
+    """Which `cartoagent` a terminal runs (the first on PATH) and whether it is this installation's. Another one
+    earlier on PATH, typically an old copy in a virtual environment that an editor activates, shadows it."""
+    ours = Path(sys.executable).parent / "cartoagent"
+    hits = []
+    for d in (os.environ.get("PATH", "") if env_path is None else env_path).split(os.pathsep):
+        c = Path(d) / "cartoagent" if d else None
+        if c is not None and c.is_file() and os.access(c, os.X_OK) and c not in hits:
+            hits.append(c)
+
+    def same(a, b):
+        try:
+            return a.resolve() == b.resolve()
+        except OSError:
+            return False
+    first = hits[0] if hits else None
+    return {"first": str(first) if first else None, "ours": str(ours), "is_ours": bool(first and same(first, ours)),
+            "ours_on_path": any(same(h, ours) for h in hits)}
+
+
+def _shadow_advice(cmd):
+    venv = os.environ.get("VIRTUAL_ENV") or os.environ.get("CONDA_PREFIX")
+    if venv and cmd["first"] and paths._inside(Path(cmd["first"]), Path(venv)):
+        return (f"it belongs to the active environment {venv} (an editor such as VS Code may activate it in every "
+                f"terminal): remove that old copy with `{venv}/bin/python -m pip uninstall cartoagent`, then "
+                "`hash -r` or open a new terminal")
+    return (f"remove that old copy, or put {Path.home() / '.local' / 'bin'} before its folder on PATH; then "
+            "`hash -r` or open a new terminal")
 
 
 def cmd_doctor(args):
@@ -57,7 +88,8 @@ def cmd_doctor(args):
             for st in rep["groups"]:
                 cli.echo("  group " + _describe(st))
         else:
-            cli.echo("  group repositories: none (cartoagent repo add <git URL>)")
+            cli.echo("  group repositories: none (clone one yourself: git clone "
+                     "https://github.com/<org>/<repository>.git groups/<repository>)")
     else:
         cli.echo("Workspace: none (personal and group Runbooks need one: cartoagent workspace init <folder>)")
     legacy = paths.home() / "private" / "runbooks" if paths.home() else None
@@ -86,6 +118,14 @@ def cmd_doctor(args):
     if rep["network"] is not None:
         cli.echo(f"CartoStore: {'reachable' if rep['network']['cartostore'] else 'NOT reachable'} "
                  f"({rep['network']['detail']})")
+    cmd = rep["command"] = command_on_path()
+    if not paths.in_lambda():
+        if cmd["first"] and not cmd["is_ours"]:
+            cli.echo(f"WARNING: `cartoagent` in a terminal runs {cmd['first']}, not this installation "
+                     f"({cmd['ours']}); {_shadow_advice(cmd)}")
+        elif not cmd["first"]:
+            cli.echo("note: no `cartoagent` on PATH: scripts/setup.sh links it into ~/.local/bin, which must be on "
+                     "PATH (export PATH=\"$HOME/.local/bin:$PATH\")")
     if missing and args.strict:
         raise UserFixableError(f"missing tools: {', '.join(missing)}")
     rep["missing"] = missing

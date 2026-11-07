@@ -37,19 +37,19 @@ bash scripts/setup.sh      # builds the tools, creates .venv, links the skills,
 **2. Check** in a new terminal: `cartoagent doctor` lists all four tools and says CartoStore is reachable. If
 `cartoagent` is not found, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`.
 
-**3. Make your Workspace**, the folder where your work lives, and attach your group's repository if you have one
-(a private GitHub repository the group shares):
+**3. Make your Workspace**, the folder where your work lives, and clone your group's repository into it if you
+have one (a private GitHub repository the group shares; cartoagent itself never clones, pulls or pushes):
 
 ```bash
 cartoagent workspace init ~/carto-work
-cd ~/carto-work && cartoagent repo add git@github.com:<org>/<repository>.git     # optional
+cd ~/carto-work && git clone https://github.com/<org>/<repository>.git groups/<repository>     # optional
 ```
 
 **4. Ask your question in Claude Code.** Start `claude` in the Workspace and ask, for example: *"Start a personal
 Runbook called igan-glomeruli for \<Catalog URL or CartoStore id\>. Find the glomeruli and show which factors mark
 them."* A personal Runbook goes to `personal/igan-glomeruli/`; say *"a group Runbook in \<repository\>"* for
 `groups/<repository>/runbooks/igan-glomeruli/` (Claude asks when you do not say and a group is attached). Claude
-asks you at each scientific choice, commits or pushes a group Runbook only when you ask, and writes a local
+asks you at each scientific choice, commits a group Runbook only when you ask (you push it), and writes a local
 `summary/report.html` when you ask for the Summary. Public Runbooks live in this repository's `runbooks/`, by
 Promotion.
 

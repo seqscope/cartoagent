@@ -4,7 +4,7 @@ Runbooks come in three tiers, told apart by their folder alone:
 
 - **public:** `<checkout>/runbooks/<name>/`, the public repository, reached by Promotion;
 - **group:** `<workspace>/groups/<repo>/runbooks/<name>/`, a clone of a group's private GitHub repository, which
-  cartoagent commits to and pushes only when the user asks (`runbook commit [--push]`);
+  cartoagent commits to only when the user asks (`runbook commit`, local) and never pushes to or pulls from;
 - **personal:** `<workspace>/personal/<name>/`, this machine only; tracking it is the user's business.
 
 A Workspace (a folder outside the checkout where Claude Code is started) holds all private work and its cache. The
@@ -30,10 +30,12 @@ This supersedes the nested private repository at `<checkout>/private/` (`0003-pr
 
 ## Consequences
 
-- `private init|status` and `CARTOAGENT_PRIVATE` / `CARTOAGENT_PRIVATE_REMOTE` are gone; `repo add|list|pull`
-  attaches and updates group repositories. (`repo`, not `group`, because `groups` already names label groups.)
+- `private init|status` and `CARTOAGENT_PRIVATE` / `CARTOAGENT_PRIVATE_REMOTE` are gone. cartoagent never contacts
+  GitHub: the user clones a group repository into `groups/` and pulls and pushes it with git; `repo list` shows the
+  local state and prints those commands (`https://` URLs). (`repo`, not `group`, because `groups` already names
+  label groups.)
 - Skills name a Runbook's folder `<runbook>`: whatever `cartoagent runbook new` or `runbook list` printed.
-- `runbook new` refuses a name used in any tier; when two private copies share a name anyway (a `repo pull`),
+- `runbook new` refuses a name used in any tier; when two private copies share a name anyway (after a `git pull`),
   commands ask which (`--location personal|group:<repo>`). `--location private` still means "the non-public copy".
 - A Workspace's `.gitignore` leaves out `groups/`, caches and results, so `personal/` can be tracked by the user.
 - Private docs builds take the Workspace (`make docs-private WORKSPACE=...`) and write only to its `site/`.

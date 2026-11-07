@@ -824,9 +824,7 @@ BASELINE_OPTIONS = {
     ),
     'raster show': '--dataset --draft-names --names --raster --runbook --sample',
     'repo': '',
-    'repo add': '--name',
-    'repo list': '--fetch',
-    'repo pull': '',
+    'repo list': '',
     'report': '',
     'report build': (
         '--base --history-dir --keep-going --max-image-mb --max-px --no-cdn --no-history --out '
@@ -878,7 +876,7 @@ BASELINE_OPTIONS = {
     'runbook': '',
     'runbook check': '--location --public',
     'runbook list': '--location',
-    'runbook commit': '--location --message --push',
+    'runbook commit': '--location --message',
     'runbook new': '--dataset --group --personal --public --title',
     'runbook promote': '--check-only --location --no-transcripts --remove-private --transcripts',
     'runbook share': '--group',

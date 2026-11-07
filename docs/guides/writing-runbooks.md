@@ -130,7 +130,8 @@ What the analysis could not settle, and what would settle it.
 ```bash
 cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes
 cartoagent runbook check kidney-glomeruli --public   # also the public rules
-cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1" --push   # group Runbooks, when you ask
+cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1"   # group Runbooks: a local commit
+git -C groups/<repository> push                                                # sharing it is yours to do
 cartoagent runbook promote kidney-glomeruli --no-transcripts      # when you decide it is public
 ```
 

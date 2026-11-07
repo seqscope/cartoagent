@@ -10,7 +10,7 @@ cartoagent/                          the checkout: public repository (github.com
 my-workspace/                        a Workspace: where you start Claude Code (cartoagent workspace init)
   personal/<name>/                   PERSONAL Runbooks: this machine only, never pushed by cartoagent
   groups/<repository>/               a clone of a group repository (a private GitHub repository)
-    runbooks/<name>/                 GROUP Runbooks: shared with the group when you commit and push
+    runbooks/<name>/                 GROUP Runbooks: shared when you commit and then push with git
   cache/                             downloads and Extracts (untracked)
   .gitignore                         personal/*/results/  cache/  groups/  site/ ...
   .claude/                           skill links and settings written by workspace init (untracked)
@@ -22,7 +22,8 @@ touching any private work. Why: `../adr/0009-workspace-keeps-its-own-work.md`.
 - **Personal:** for work that is yours alone. cartoagent never tracks it; keep `personal/` in git yourself if you
   like (the Workspace's `.gitignore` already leaves out results, caches and the group clones).
 - **Group:** for a group or project. Each group repository is a private GitHub repository cloned under `groups/`
-  ([Group repositories](../guides/group-repositories.md)); cartoagent commits and pushes there only when you ask.
+  ([Group repositories](../guides/group-repositories.md)); cartoagent commits there only when you ask and never
+  pulls or pushes: you run `git pull` and `git push` yourself.
 - **Public:** in the cartoagent repository itself, by Promotion.
 
 ## Choosing the tier
@@ -42,7 +43,7 @@ Moving between tiers:
 - personal or group → public: `runbook promote X` (below).
 
 `runbook new` refuses a name that exists in any tier, and `runbook list` shows each Runbook's tier and folder. A
-name can still appear twice: after a Promotion the private copy stays (unless `--remove-private`), and `repo pull`
+name can still appear twice: after a Promotion the private copy stays (unless `--remove-private`), and a `git pull`
 can bring a colleague's Runbook with a name you also use. Commands then act on the private copy over the public
 one, and when two private copies share the name they stop (exit 3) and ask which (`--location personal` or
 `--location group:<repo>`).
@@ -97,5 +98,6 @@ errors, so that you review them rather than have them silently rejected.
 
 - An agent creates a group Runbook only when you name a group (or choose one when asked), and a Public Runbook only
   when you say the analysis is public.
-- It commits or pushes a group Runbook only when you ask, and never commits the public checkout.
+- It commits a group Runbook only when you ask, never clones, pulls or pushes (it gives you the git commands), and
+  never commits the public checkout.
 - If it is unsure where something belongs, it asks you.

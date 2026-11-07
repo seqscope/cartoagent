@@ -73,6 +73,6 @@ belong in a Runbook, not in the skill.
 ## Work: private first, public on request
 
 Every analysis starts as a **Private Runbook** in your Workspace: a **Personal Runbook** (this machine only) or a
-**Group Runbook** (in a Group repository, shared when you ask to commit and push). **Promotion** copies it to the
+**Group Runbook** (in a Group repository, shared when you commit it and push it with git). **Promotion** copies it to the
 public repository when you ask. An analysis you say is public from the start can be created there directly
 (`runbook new --public`). See [Personal, group and public Runbooks](private-public.md).

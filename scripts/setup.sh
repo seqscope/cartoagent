@@ -59,6 +59,13 @@ if [[ -n "$BIN_DIR" ]]; then
     *":$BIN_DIR:"*) ;;
     *) say "NOTE: $BIN_DIR is not on PATH; add to ~/.zshrc or ~/.bashrc:  export PATH=\"$BIN_DIR:\$PATH\"" ;;
   esac
+  # Another cartoagent earlier on PATH (e.g. an old copy in a virtual environment an editor activates) shadows it.
+  first="$(command -v cartoagent 2>/dev/null || true)"
+  if [[ -n "$first" && "$first" != "$BIN_DIR/cartoagent" ]]; then
+    say "WARNING: in this shell 'cartoagent' runs $first, which comes before $BIN_DIR on PATH."
+    say "  Remove that old copy (e.g. <its environment>/bin/python -m pip uninstall cartoagent) or put $BIN_DIR first;"
+    say "  an editor such as VS Code may activate that environment in every terminal (python.defaultInterpreterPath)."
+  fi
 fi
 
 .venv/bin/cartoagent doctor || true

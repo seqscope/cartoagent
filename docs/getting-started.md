@@ -94,12 +94,12 @@ cartoagent workspace init ~/carto-work      # links the skills, writes its setti
   cache/                               downloads and Extracts
 ```
 
-**If you work with a group**, attach its repository (a private GitHub repository the group shares, for example
-`seqscope/cartoagent-seqscope`):
+**If you work with a group**, clone its repository (a private GitHub repository the group shares, for example
+`seqscope/cartoagent-seqscope`) into the Workspace's `groups/` yourself; cartoagent never clones, pulls or pushes:
 
 ```bash
 cd ~/carto-work
-cartoagent repo add git@github.com:<org>/<repository>.git
+git clone https://github.com/<org>/<repository>.git groups/<repository>
 ```
 
 See [Group repositories](guides/group-repositories.md) and
@@ -169,10 +169,11 @@ cartoagent runbook check igan-glomeruli          # warnings list what is unfinis
 cartoagent runbook transcript igan-glomeruli     # the session, into transcripts/
 ```
 
-A group Runbook is shared when you ask: *"commit and push igan-glomeruli"* runs
-`cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1" --push`. A personal Runbook stays on your
-machine (track `personal/` in git yourself if you like); *"share igan-glomeruli with cartoagent-seqscope"* moves it
-into the group.
+A group Runbook is committed when you ask: *"commit igan-glomeruli"* runs
+`cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1"`, a local commit. You share it with the group
+yourself: `git -C groups/<repository> push` (and `git -C groups/<repository> pull --ff-only` brings in the others'
+work). A personal Runbook stays on your machine (track `personal/` in git yourself if you like); *"share
+igan-glomeruli with cartoagent-seqscope"* moves it into the group.
 
 Your next prompt continues the same Runbook ("In igan-glomeruli, now compare …"). For a group Runbook, commit
 each round when you ask; earlier rounds then stay in the group repository's history.
@@ -236,6 +237,7 @@ checkout and are left alone.
 | `doctor` in a Workspace says "out of date" | run `cartoagent workspace init` there and restart `claude` |
 | "personal and group Runbooks live in a Workspace" | you are in the checkout or a folder that is not a Workspace: `cartoagent workspace init <folder>` (step 3), then start `claude` there |
 | `runbook new` exits 3 asking `--personal` or `--group` | say which: a personal Runbook, or a group Runbook in which repository |
+| `ModuleNotFoundError: No module named 'cartoagent'`, or `doctor` warns that a terminal runs another `cartoagent` | an older `cartoagent` comes earlier on PATH, often in a virtual environment that VS Code activates in every terminal (`python.defaultInterpreterPath`). Remove it: `<that environment>/bin/python -m pip uninstall cartoagent`, then `hash -r`; `which cartoagent` should print `~/.local/bin/cartoagent` |
 | `cartoagent` uses the wrong checkout (a test copy) | run `bash scripts/setup.sh` in the right one and `cartoagent workspace init` in your Workspace; see section 7 |
 | `/skills` also lists `carto-ops:*` skills | the carto-ops plugin is installed too; its skills overlap cartoagent's (e.g. `tissue-domains`). Name the cartoagent skill in your prompt, or `claude plugin disable carto-ops` while you work with cartoagent |
 

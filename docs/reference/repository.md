@@ -98,7 +98,7 @@ cartoagent/                       Python package
                                   a group (plot, roi, de, draw, annotate) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
     doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
-    repo.py                       `repo add|list|pull`: group repositories cloned into a Workspace's groups/
+    repo.py                       `repo list`: group repositories the user cloned into a Workspace's groups/ (local only)
     uninstall.py                  `uninstall`: remove the command link and the Workspace setup that use this checkout
     workspace.py                  `workspace init|remove`: a folder outside the checkout made ready for Claude Code
     runbook.py                    `runbook new|list|check|share|commit|promote|transcript`
