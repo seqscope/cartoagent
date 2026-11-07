@@ -6,9 +6,9 @@ by `run.sh` and never tracked.
 
 A Runbook arrives here in one of two ways:
 
-- **By Promotion** from the private repository (`cartoagent runbook promote <name>`), after the public checks and
-  with the user's consent for each part carried over, transcripts included. This is the usual way: every
-  analysis starts private.
+- **By Promotion** of a personal or group Runbook from a Workspace (`cartoagent runbook promote <name>`), after
+  the public checks and with the user's consent for each part carried over, transcripts included. This is the
+  usual way: every analysis starts private.
 - **Created here directly** with `cartoagent runbook new <name> --public`, only when the user said from the start
   that the analysis is public.
 

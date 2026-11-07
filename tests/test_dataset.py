@@ -223,14 +223,14 @@ def test_index_ids(store):
 # ---------------------------------------------------------------- Runbook Aliases
 
 def _runbook(checkout, name, datasets):
-    folder = checkout / "private" / "runbooks" / name
+    folder = checkout.parent / "ws" / "personal" / name
     folder.mkdir(parents=True)
     (folder / "runbook.yaml").write_text(yaml.safe_dump({"name": name, "title": name, "datasets": datasets}))
     return folder
 
 
 def test_runbook_alias(store, checkout, monkeypatch):
-    rel = Path("..") / ".." / ".." / ".." / "data" / "multi"          # relative to the Runbook folder
+    rel = Path("..") / ".." / ".." / "data" / "multi"                 # relative to the Runbook folder (ws/personal/rb-test)
     folder = _runbook(checkout, "rb-test", {"kid": "toy-single", "multi": str(rel)})
     ds = open_dataset("kid", runbook="rb-test")
     assert ds.name == "kid" and ds.alias == "kid" and ds.id == "toy-single" and ds.runbook == "rb-test"
@@ -242,7 +242,7 @@ def test_runbook_alias(store, checkout, monkeypatch):
     assert open_dataset("kid").id == "toy-single"
     with pytest.raises(UserFixableError, match="Aliases of runbook rb-test: kid, multi"):
         open_dataset("kidd")
-    with pytest.raises(UserFixableError, match="no private runbook named|no private or public runbook"):
+    with pytest.raises(UserFixableError, match="no runbook named 'missing-runbook'"):
         open_dataset("kid", runbook="missing-runbook")
 
 

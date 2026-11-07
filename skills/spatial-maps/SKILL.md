@@ -38,7 +38,7 @@ detail: [reference/maps.md](reference/maps.md).
 
 ```bash
 cartoagent draw factors -d <ds> -s <sample> -m <model> --cell-model <cm> -r <roi>.geojson --pad 40 --outline \
-    -l <model>,<cm>-cell -o private/runbooks/<name>/results/maps/<roi>
+    -l <model>,<cm>-cell -o <runbook>/results/maps/<roi>
 cartoagent draw genes  -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 2 -g <G1,G2> --density-background -o ...
 cartoagent raster show -d <ds> -s <sample>                       # rasters, kind, zooms, µm/px, bounds
 cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.25 --raster dapi -o ...

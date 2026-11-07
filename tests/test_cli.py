@@ -7,7 +7,8 @@ from cartoagent.commands import doctor
 def test_commands_are_discovered():
     p = cli.build_parser()
     sub = next(a for a in p._actions if a.dest == "command")
-    assert {"doctor", "private", "runbook"} <= set(sub.choices)
+    assert {"doctor", "repo", "runbook", "workspace", "uninstall"} <= set(sub.choices)
+    assert "private" not in sub.choices
 
 
 def test_json_success_payload(run_json, monkeypatch):

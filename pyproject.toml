@@ -38,7 +38,7 @@ build-backend = "setuptools.build_meta"
 include = ["cartoagent*"]
 
 [tool.setuptools.package-data]
-cartoagent = ["templates/runbook/*", "templates/private/*", "templates/fit/*", "templates/annotate/*",
+cartoagent = ["templates/runbook/*", "templates/group/*", "templates/fit/*", "templates/annotate/*",
               "report/assets/*", "data/*.tsv", "js/cartoscope/*.js", "js/playwright/*.js", "annotate/assets/*", "annotate/prompts/*", "R/*.R"]
 
 [tool.pytest.ini_options]

@@ -31,16 +31,25 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture
 def checkout(tmp_path, monkeypatch):
-    """A fake cartoagent checkout with an initialised private repository, isolated from the real one."""
+    """A fake cartoagent checkout (tmp_path/checkout) and a Workspace using it (tmp_path/ws, with personal/ and
+    groups/, named by CARTOAGENT_WORKSPACE), isolated from the real ones. No group repository is attached, so
+    `runbook new` makes personal Runbooks."""
     home = tmp_path / "checkout"
     (home / "runbooks").mkdir(parents=True)
-    priv = home / "private"
-    (priv / "runbooks").mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(priv)], check=True)
+    ws = tmp_path / "ws"
+    (ws / "personal").mkdir(parents=True)
+    (ws / "groups").mkdir()
     monkeypatch.setenv("CARTOAGENT_HOME", str(home))
+    monkeypatch.setenv("CARTOAGENT_WORKSPACE", str(ws))
     monkeypatch.delenv("CARTOAGENT_PRIVATE", raising=False)
     monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
     return home
+
+
+@pytest.fixture
+def workspace(checkout):
+    """The Workspace of the `checkout` fixture."""
+    return checkout.parent / "ws"
 
 
 def _reject(token):

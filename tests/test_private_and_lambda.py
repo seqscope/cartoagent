@@ -1,22 +1,4 @@
-import subprocess
-
 from cartoagent import lambda_handler, paths
-
-
-def test_private_init_creates_untracked_repo(tmp_path, monkeypatch, run_json):
-    home = tmp_path / "co"
-    home.mkdir()
-    monkeypatch.setenv("CARTOAGENT_HOME", str(home))
-    monkeypatch.delenv("CARTOAGENT_PRIVATE", raising=False)
-    code, payload = run_json("private", "init")
-    assert code == 0 and payload["result"]["created"] is True
-    priv = home / "private"
-    assert (priv / ".git").exists() and (priv / ".gitignore").is_file()
-    assert "runbooks/*/results/" in (priv / ".gitignore").read_text()
-    log = subprocess.run(["git", "-C", str(priv), "log"], capture_output=True, text=True)
-    assert log.returncode != 0                     # nothing committed
-    code, payload = run_json("private", "init")
-    assert code == 0 and payload["result"]["created"] is False
 
 
 def test_cache_dir_in_lambda(monkeypatch):

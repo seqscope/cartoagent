@@ -1,4 +1,4 @@
-"""`cartoagent runbook new | list | check | promote | transcript`."""
+"""`cartoagent runbook new | list | check | share | commit | promote | transcript`."""
 
 import sys
 
@@ -18,20 +18,47 @@ def _parse_datasets(items):
 
 def cmd_new(args):
     folder = runbook.create(args.name, title=args.title, datasets=_parse_datasets(args.dataset),
-                            public=args.public)
-    loc = "public" if args.public else "private"
+                            public=args.public, group=args.group, personal=args.personal)
+    loc = runbook.location_of(folder) or ("public" if args.public else "personal")
     cli.echo(f"created {loc} runbook: {folder}")
-    return {"runbook": args.name, "location": loc, "path": str(folder)}
+    note = None
+    if loc == "personal" and not args.personal:
+        note = ("Personal Runbook: this Workspace has no group repository, so it stays on this machine. To make it "
+                "a group Runbook later: `cartoagent repo add <git URL of the group repository>`, then "
+                f"`cartoagent runbook share {args.name} --group <repo>` (and `cartoagent runbook commit "
+                f"{args.name} --push` to publish it to the group).")
+        cli.echo(note)
+    return {"runbook": args.name, "location": loc, "path": str(folder), "note": note}
+
+
+def cmd_share(args):
+    res = runbook.share(args.name, args.group, dry_run=args.dry_run)
+    verb = "would move" if args.dry_run else "moved"
+    cli.echo(f"{verb} {res['from']} -> {res['to']} (group {res['group']}; not committed: "
+             f"`cartoagent runbook commit {args.name}` when the user asks)")
+    return res
+
+
+def cmd_commit(args):
+    res = runbook.commit(args.name, message=args.message, push=args.push, dry_run=args.dry_run,
+                         location=args.location or "group")
+    if args.dry_run:
+        cli.echo(f"would commit {len(res['changes'])} change(s) in {res['repo']}: {res['message']}"
+                 + (" and push" if args.push else ""))
+    else:
+        cli.echo((f"committed {res['commit']} in {res['repo']}: {res['message']}" if res["commit"]
+                  else f"nothing to commit for {args.name}") + ("; pushed" if res["pushed"] else ""))
+    return res
 
 
 def cmd_list(args):
     rows = runbook.list_all()
     if args.location:
-        rows = [r for r in rows if r["location"] == args.location]
+        rows = [r for r in rows if runbook._matches(r["location"], args.location)]
     if not rows:
         cli.echo("no runbooks")
     for r in rows:
-        cli.echo(f"{r['location']:<8} {r['name']:<32} {r['status'] or '':<12} {r['title'] or ''}")
+        cli.echo(f"{r['location']:<24} {r['name']:<32} {r['status'] or '':<10} {r['path']}")
     return {"runbooks": rows}
 
 
@@ -58,6 +85,7 @@ def _ask_transcripts(name):
 def cmd_promote(args):
     transcripts = args.transcripts if args.transcripts is not None else _ask_transcripts(args.name)
     res = runbook.promote(args.name, transcripts=transcripts, remove_private=args.remove_private,
+                          location=args.location or runbook.PRIVATE,
                           dry_run=args.dry_run_promote)
     verb = "would copy" if res["dry_run"] else "copied"
     cli.echo(f"{verb} {len(res['files'])} file(s) to {res['to']} (transcripts: {'yes' if transcripts else 'no'})")
@@ -66,7 +94,7 @@ def cmd_promote(args):
     if not res["dry_run"]:
         cli.echo("Nothing was committed. Review with `git status` / `git diff`, then commit when you are satisfied.")
         if res["removed_private"]:
-            cli.echo("The private copy was removed with `git rm` (uncommitted in the private repository).")
+            cli.echo(f"The private copy was {res['removed_how']}.")
     return res
 
 
@@ -92,21 +120,59 @@ def _session_date(session):
 
 def register(subparsers):
     sub = cli.add_group(subparsers, "runbook", help="create, list, check and promote Runbooks",
-                        description="A Runbook is one worked analysis of named Datasets. New runbooks are private "
-                                    "(private/runbooks/<name>/); `promote` copies one into runbooks/ on request.")
+                        description="A Runbook is one worked analysis of named Datasets, in one of three tiers "
+                                    "told apart by its folder: personal (<workspace>/personal/<name>/), group (<workspace>/groups/<repo>/runbooks/<name>/, a clone of a "
+                                    "group's private repository) or public (<checkout>/runbooks/<name>/). `share` "
+                                    "moves a personal one into a group; `promote` copies one into the public "
+                                    "runbooks/ on request.")
 
-    p = sub.add_parser("new", help="create a Runbook from the template (private unless --public)")
+    p = sub.add_parser("new", help="create a Runbook from the template in the tier the user named",
+                       description="Create a Runbook in the tier the user named: --personal (<workspace>/"
+                                   "personal/), --group [REPO] (<workspace>/groups/REPO/runbooks/) or --public "
+                                   "(<checkout>/runbooks/). With none of them: personal when the Workspace has no "
+                                   "group repository (with a note on how to share it later), else exit 3 listing "
+                                   "the choices, so that the user is asked. Personal and group Runbooks need a Workspace. Prints "
+                                   "the folder.")
     p.add_argument("name", help="folder name: lowercase letters, digits and hyphens (e.g. kidney-first-look)")
     p.add_argument("--title", help="human title (default: from the name)")
     p.add_argument("--dataset", action="append", metavar="ALIAS=REF",
                    help="a Dataset the runbook uses: Alias = CartoStore id or Catalog URL (repeatable)")
-    p.add_argument("--public", action="store_true",
-                   help="create it directly in the public runbooks/ (only when the user says it is public)")
+    tier = p.add_mutually_exclusive_group()
+    tier.add_argument("--public", action="store_true",
+                      help="create it directly in the public runbooks/ (only when the user says it is public)")
+    tier.add_argument("--group", nargs="?", const="", metavar="REPO",
+                      help="create it in a group repository of the Workspace (groups/REPO/runbooks/); without "
+                           "REPO, the only one (exit 3 lists them when there are several)")
+    tier.add_argument("--personal", action="store_true",
+                      help="create it in the Workspace's personal/ (this machine only)")
     p.set_defaults(func=cmd_new)
 
-    p = sub.add_parser("list", help="list private and public Runbooks")
-    p.add_argument("--location", choices=["private", "public"])
+    p = sub.add_parser("list", help="list Runbooks with their tier and folder")
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="only this tier: private (personal or group), personal, group, group:<repo> or public")
     p.set_defaults(func=cmd_list)
+
+    p = sub.add_parser("share", help="move a personal Runbook into a group repository (not committed)",
+                       description="Move <workspace>/personal/NAME into <workspace>/groups/REPO/runbooks/NAME, "
+                                   "results/ included (ignored there). Nothing is committed; `runbook commit` "
+                                   "does that when the user asks. --dry-run shows the move.")
+    p.add_argument("name")
+    p.add_argument("--group", nargs="?", const="", default="", metavar="REPO",
+                   help="the group repository (default: the only one; exit 3 lists them when there are several)")
+    p.set_defaults(func=cmd_share)
+
+    p = sub.add_parser("commit", help="commit a group Runbook in its group repository, and push with --push",
+                       description="Run `runbook check` and commit the Runbook's tracked files (results/ and "
+                                   "cache/ stay ignored) plus the group's .gitignore when it changed, in its group "
+                                   "repository; --push pushes the branch (setting the upstream the first time). "
+                                   "Only for group Runbooks, and only when the user asked. --dry-run lists the "
+                                   "changes.")
+    p.add_argument("name")
+    p.add_argument("-m", "--message", help="commit message (default: '<name>: update')")
+    p.add_argument("--push", action="store_true", help="push after committing")
+    p.add_argument("--location", type=runbook.validate_location, metavar="group:REPO",
+                   help="which group's copy, when two group repositories hold a Runbook of this name")
+    p.set_defaults(func=cmd_commit)
 
     p = sub.add_parser("check", help="check structure, README sections, sizes (10 MB warns, 100 MB fails) and, for "
                                      "public ones, machine paths and private references",
@@ -116,14 +182,16 @@ def register(subparsers):
                                    "answer paragraph, an answer paragraph or Prompt left as the template text, or "
                                    "an empty required section only warn. Tracked "
                                    "files over 10 MB warn and over 100 MB fail. Public rules also fail on machine "
-                                   "paths, private/ references and local Dataset paths.")
+                                   "paths, references to personal or group folders and local Dataset paths.")
     p.add_argument("name")
-    p.add_argument("--location", choices=["private", "public"], help="which copy (default: private, then public)")
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="which copy: private (personal or group), personal, group, group:<repo> or public (default: the private one, then public)")
     p.add_argument("--public", action="store_true", help="apply the public rules to a Private Runbook")
     p.set_defaults(func=cmd_check)
 
-    p = sub.add_parser("promote", help="copy a Private Runbook into runbooks/ after the public checks (never commits)",
-                       description="Copy private/runbooks/<name> (record + summary/, not results/) into "
+    p = sub.add_parser("promote", help="copy a personal or group Runbook into the public runbooks/ after the public "
+                                       "checks (never commits)",
+                       description="Copy a personal or group Runbook (record + summary/, not results/) into "
                                    "runbooks/<name>. Transcripts go along only with --transcripts (asked "
                                    "interactively when neither flag is given; exit 3 under --json).")
     p.add_argument("name")
@@ -132,7 +200,11 @@ def register(subparsers):
                    help="the user agreed to make the transcripts public")
     g.add_argument("--no-transcripts", dest="transcripts", action="store_false", help="keep transcripts private")
     p.add_argument("--remove-private", action="store_true",
-                   help="also `git rm` the private copy (uncommitted) and move its results/ to the public folder")
+                   help="also remove the private copy (`git rm`, uncommitted, in a group repository; deleted "
+                        "outright for a personal one) and move its results/ to the public folder; refused with "
+                        "--no-transcripts when it has transcripts, which would be lost")
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="which private copy to promote when there are several: personal or group:<repo>")
     p.add_argument("--check-only", dest="dry_run_promote", action="store_true",
                    help="run the checks and list the files without copying")
     p.set_defaults(func=cmd_promote)
@@ -143,5 +215,6 @@ def register(subparsers):
     p.add_argument("--replies", action="store_true", help="include the agent's replies (*.dialogue.md)")
     p.add_argument("--title", help="document title")
     p.add_argument("--date", help="date prefix of the file name (default: the session's first message)")
-    p.add_argument("--location", choices=["private", "public"])
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="which copy: private (personal or group), personal, group, group:<repo> or public (default: the private one, then public)")
     p.set_defaults(func=cmd_transcript)

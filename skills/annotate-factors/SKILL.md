@@ -26,8 +26,8 @@ This is the breadth pass. For one label in depth (maps, ROI markers, which cells
 the loop.
 
 Placeholders: `<ds>` the Dataset (an Alias of the Runbook), `<sample>` only for a Multi-sample dataset, `<model>`
-and `<layer>` as `cartoagent info` lists them, `<out>` = `private/runbooks/<name>/results/annotate/<layer>`,
-`<names>` = `private/runbooks/<name>/names/<alias>.<model>.tsv` (a per-Sample cell model:
+and `<layer>` as `cartoagent info` lists them, `<out>` = `<runbook>/results/annotate/<layer>`,
+`<names>` = `<runbook>/names/<alias>.<model>.tsv` (a per-Sample cell model:
 `names/<alias>.<sample>.<model>.tsv`), `<store>` = the Labels store beside it
 (`names/<alias>.<model>.labels.json`). Write paths out in full; no shell variables.
 

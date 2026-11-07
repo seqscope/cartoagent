@@ -1,6 +1,8 @@
 import json
+import subprocess
 
-from cartoagent.commands import doctor
+from cartoagent import paths
+from cartoagent.commands import doctor, workspace
 
 
 def _skills(home, *names):
@@ -19,10 +21,12 @@ def test_init_links_skills_and_writes_settings(run_json, checkout, tmp_path):
     assert sorted(p.name for p in links.iterdir()) == ["cartoagent", "define-regions"]
     assert (links / "cartoagent").resolve() == (checkout / "skills" / "cartoagent").resolve()
     env = json.loads((ws / ".claude" / "settings.local.json").read_text())["env"]
-    assert env == {"CARTOAGENT_HOME": str(checkout), "CARTOAGENT_THREADS": "4"}
+    assert env == {"CARTOAGENT_HOME": str(checkout), "CARTOAGENT_WORKSPACE": str(ws), "CARTOAGENT_THREADS": "4"}
     assert not (ws / ".claude" / "settings.json").exists()
     assert (ws / ".claude" / ".gitignore").read_text().splitlines() == ["skills/", "settings.local.json"]
     assert "cartoagent" in (ws / "CLAUDE.md").read_text()
+    assert (ws / "personal").is_dir() and (ws / "groups").is_dir()
+    assert {"cache/", "groups/", "personal/*/results/"} <= set((ws / ".gitignore").read_text().splitlines())
 
 
 def test_rerun_refreshes_links_and_keeps_unspecified_settings(run_json, checkout, tmp_path):
@@ -80,3 +84,130 @@ def test_doctor_reports_an_out_of_date_workspace(run_json, checkout, tmp_path, m
     assert code == 0
     assert payload["result"]["workspace"] == {"folder": str(ws.resolve()), "skills": 1,
                                               "missing": ["added-later"], "stale": []}
+
+
+def _plain_terminal(monkeypatch, folder):
+    """A terminal outside Claude Code: no settings environment, only the current directory."""
+    for v in ("CARTOAGENT_WORKSPACE", "CARTOAGENT_CACHE", "CARTOAGENT_PRIVATE"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.chdir(folder)
+
+
+def test_work_stays_in_the_workspace(run_json, checkout, tmp_path, monkeypatch):
+    _skills(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    run_json("workspace", "init", str(ws))
+    (ws / "sub").mkdir()
+    _plain_terminal(monkeypatch, ws / "sub")              # found by walking up from a subfolder
+    assert paths.workspace_dir() == ws.resolve() and paths.personal_dir() == ws.resolve() / "personal"
+    assert paths.cache_dir() == ws.resolve() / "cache"
+    code, payload = run_json("runbook", "new", "igan-glomeruli")
+    assert code == 0 and payload["result"]["location"] == "personal"
+    assert (ws / "personal" / "igan-glomeruli" / "runbook.yaml").is_file()
+    assert not list((checkout / "runbooks").iterdir())
+    rows = run_json("runbook", "list")[1]["result"]["runbooks"]
+    assert [(r["name"], r["location"]) for r in rows] == [("igan-glomeruli", "personal")]
+
+
+def test_no_workspace_inside_the_checkout_or_for_another_checkout(run_json, checkout, tmp_path, monkeypatch):
+    _skills(checkout, "cartoagent")
+    other = tmp_path / "other"
+    (other / ".claude").mkdir(parents=True)
+    (other / ".claude" / "settings.local.json").write_text(json.dumps({"env": {"CARTOAGENT_HOME": "/elsewhere"}}))
+    _plain_terminal(monkeypatch, other)
+    assert paths.workspace_dir() is None and paths.personal_dir() is None
+    assert paths.cache_dir() == checkout / "cache"
+    monkeypatch.chdir(checkout)
+    assert paths.workspace_dir() is None
+    code, payload = run_json("workspace", "init", str(tmp_path))   # would contain the checkout
+    assert code == 4
+
+
+def test_init_switches_checkout_and_migrates_settings(run_json, checkout, tmp_path):
+    _skills(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    (ws / ".claude" / "skills").mkdir(parents=True)
+    old = tmp_path / "old-checkout"
+    (old / "skills" / "cartoagent").mkdir(parents=True)
+    (ws / ".claude" / "skills" / "cartoagent").symlink_to(old / "skills" / "cartoagent")
+    (ws / ".claude" / "settings.local.json").write_text(json.dumps(
+        {"env": {"CARTOAGENT_HOME": str(old), "CARTOAGENT_PRIVATE": str(ws)}}))
+    (ws / "CLAUDE.md").write_text(workspace._OLD_CLAUDE_MD[-1].format(home=old))
+    (ws / "runbooks" / "early").mkdir(parents=True)                 # a Runbook made by an earlier version
+    (ws / "runbooks" / "early" / "runbook.yaml").write_text("name: early\n")
+    code, payload = run_json("workspace", "init", str(ws))
+    assert code == 0
+    res = payload["result"]
+    assert (ws / ".claude" / "skills" / "cartoagent").resolve() == (checkout / "skills" / "cartoagent").resolve()
+    assert res["claude_md"] == "refreshed" and str(checkout) in (ws / "CLAUDE.md").read_text()
+    assert "CARTOAGENT_PRIVATE" not in res["env"] and res["env"]["CARTOAGENT_WORKSPACE"] == str(ws.resolve())
+    assert any("now uses" in w for w in res["warnings"])
+    assert any("earlier version" in w and "personal/" in w for w in res["warnings"])
+
+
+def test_workspace_remove_keeps_the_work(run_json, checkout, tmp_path, monkeypatch):
+    _skills(checkout, "cartoagent", "define-regions")
+    ws = tmp_path / "analysis"
+    run_json("workspace", "init", str(ws), "--threads", "2")
+    settings = ws / ".claude" / "settings.local.json"
+    cfg = json.loads(settings.read_text())
+    cfg["permissions"] = {"allow": ["Bash(ls:*)"]}
+    settings.write_text(json.dumps(cfg))
+    _plain_terminal(monkeypatch, ws)
+    run_json("runbook", "new", "keep-me")
+    assert workspace.registered(checkout) == [str(ws.resolve())]
+
+    code, payload = run_json("--dry-run", "workspace", "remove", str(ws))
+    assert code == 0 and payload["result"]["dry_run"] and (ws / "CLAUDE.md").exists()
+    code, payload = run_json("workspace", "remove", str(ws))
+    assert code == 0
+    res = payload["result"]
+    assert sorted(res["skill_links"]) == ["cartoagent", "define-regions"]
+    assert "CLAUDE.md" in res["files"] and not (ws / "CLAUDE.md").exists()
+    assert json.loads(settings.read_text()) == {"permissions": {"allow": ["Bash(ls:*)"]}}
+    assert (ws / "personal" / "keep-me" / "runbook.yaml").is_file()
+    assert any(k.startswith("personal/ (1 Runbook)") for k in res["kept"])
+    assert not (ws / ".claude" / "skills").exists()
+    assert workspace.registered(checkout) == []
+    assert paths.workspace_dir() is None
+
+
+def test_uninstall_removes_link_and_workspaces_only(run_json, checkout, tmp_path, monkeypatch):
+    _skills(checkout, "cartoagent")
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "cartoagent").write_text("#!/bin/sh\n")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "cartoagent").symlink_to(checkout / ".venv" / "bin" / "cartoagent")
+    monkeypatch.setenv("CARTOAGENT_BIN_DIR", str(bindir))
+    ws1, ws2 = tmp_path / "a", tmp_path / "b"
+    run_json("workspace", "init", str(ws1))
+    run_json("workspace", "init", str(ws2))
+    (ws2 / "CLAUDE.md").write_text("my notes\n")
+    priv = checkout / "private"                                        # left by an earlier version
+    (priv / "runbooks" / "old-work").mkdir(parents=True)
+    (priv / "runbooks" / "old-work" / "runbook.yaml").write_text("name: old-work\n")
+    subprocess.run(["git", "init", "-q", str(priv)], check=True)
+
+    code, payload = run_json("--dry-run", "uninstall")
+    assert code == 0 and (bindir / "cartoagent").is_symlink() and (ws1 / ".claude" / "skills").exists()
+    code, payload = run_json("uninstall")
+    assert code == 0
+    res = payload["result"]
+    assert res["command_link"]["action"] == "remove" and not (bindir / "cartoagent").exists()
+    assert {w["folder"] for w in res["workspaces"]} == {str(ws1.resolve()), str(ws2.resolve())}
+    assert not (ws1 / ".claude").exists() and (ws1 / "personal").is_dir()
+    assert (ws2 / "CLAUDE.md").read_text() == "my notes\n"          # edited: kept
+    assert res["private"]["runbooks"] == 1
+    assert any("uncommitted" in w for w in res["warnings"])
+    assert checkout.is_dir()                                           # never deletes the checkout
+
+
+def test_uninstall_keeps_a_link_to_another_installation(run_json, checkout, tmp_path, monkeypatch):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "cartoagent").symlink_to(tmp_path / "elsewhere" / "cartoagent")
+    monkeypatch.setenv("CARTOAGENT_BIN_DIR", str(bindir))
+    code, payload = run_json("uninstall")
+    assert code == 0 and payload["result"]["command_link"]["action"] == "keep"
+    assert (bindir / "cartoagent").is_symlink()

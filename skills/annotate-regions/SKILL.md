@@ -31,7 +31,7 @@ ledger, the full command list per step and the failure catalogue are in [referen
 Placeholders: `<ds>` the Dataset (an Alias of the Runbook), `<store>` = `names/<alias>.<model>.labels.json`,
 `<part>` a Domain partition `PREFIX.geojson` (with `PREFIX.assignments.tsv.gz` beside it), `<run>` a finished
 `tissue-domains run` (its output folder or config.json), `<ref>` the Marker reference, `<anat>` the Anatomy
-reference, `<dir>` = `private/runbooks/<name>/results/annotate/regions`. Write paths out in full.
+reference, `<dir>` = `<runbook>/results/annotate/regions`. Write paths out in full.
 
 ## What the loop claims, and what it does not
 

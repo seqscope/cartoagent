@@ -7,7 +7,6 @@
 #   5. link skills into .claude/skills
 #   6. link the cartoagent command into ~/.local/bin (only that command, not the venv's python), so every
 #      terminal finds it; set CARTOAGENT_BIN_DIR to use another directory, or CARTOAGENT_BIN_DIR= to skip
-#   7. clone the private repository into private/ when CARTOAGENT_PRIVATE_REMOTE is set (docs/adr/0003)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -49,8 +48,12 @@ if [[ -n "$BIN_DIR" ]]; then
   if [[ -e "$BIN_DIR/cartoagent" && ! -L "$BIN_DIR/cartoagent" ]]; then
     say "WARNING: $BIN_DIR/cartoagent is a real file, not a link; left as it is"
   else
+    old="$(readlink "$BIN_DIR/cartoagent" 2>/dev/null || true)"
     ln -sfn "$ROOT/.venv/bin/cartoagent" "$BIN_DIR/cartoagent"
     say "linked $BIN_DIR/cartoagent -> $ROOT/.venv/bin/cartoagent"
+    if [[ -n "$old" && "$old" != "$ROOT/.venv/bin/cartoagent" ]]; then
+      say "NOTE: it pointed to $old before; run 'cartoagent workspace init' again in each Workspace"
+    fi
   fi
   case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
@@ -58,9 +61,5 @@ if [[ -n "$BIN_DIR" ]]; then
   esac
 fi
 
-if [[ -n "${CARTOAGENT_PRIVATE_REMOTE:-}" && ! -d private ]]; then
-  .venv/bin/cartoagent private init --remote "$CARTOAGENT_PRIVATE_REMOTE"
-fi
-
 .venv/bin/cartoagent doctor || true
-say "done. Run cartoagent from any terminal. To work outside the checkout: cartoagent workspace init <folder>"
+say "done. Start your work in a Workspace: cartoagent workspace init <folder>, then claude in that folder"

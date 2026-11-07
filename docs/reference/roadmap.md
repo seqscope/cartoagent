@@ -10,7 +10,7 @@ with tests and docs.
 - `extern/` submodules (punkst, pmpoint, spatula), go-pmtiles installer, `scripts/setup.sh`, `scripts/build-tools.sh`
 - Dockerfile (amd64 + arm64; CLI and Lambda entrypoints), smoke test, Lambda local test
 - Docs site with generated glossary, CLI reference, skill and runbook pages
-- `cartoagent doctor`, `private init/status`, `runbook new/list/check/promote/transcript`
+- `cartoagent doctor`, `runbook new/list/check/promote/transcript` (`private init/status` later became Workspaces with `repo add|list|pull`, `runbook share|commit`, ADR 0009)
 - Skills: `cartoagent` (core rules) and `runbooks`
 
 ## Tier 1: the analysis core on Catalogs (from miniagent; this release)

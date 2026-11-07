@@ -1,0 +1,10 @@
+# cartoagent group repository: each Runbook's record (README.md, runbook.yaml, run.sh, prompts/, names/, params/,
+# transcripts/) and its summary/ are tracked. Never tracked: full results (rebuilt by run.sh), caches, built docs.
+runbooks/*/results/
+runbooks/*/cache/
+# Claude API responses of API-mode annotation (`<out>.llm/`): local only, sha256 in the provenance
+*.llm/
+cache/
+site/
+.DS_Store
+__pycache__/

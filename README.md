@@ -14,7 +14,7 @@ commands to chain, what to check, and when to ask you. Worked analyses are recor
 | 1. C++ tools | punkst (extraction, DE, maps) > spatula > pmpoint (polygons); go-pmtiles (raster basemaps) | `extern/` |
 | 2. CLI | `cartoagent <command>`: reproducible operations with provenance and `--json` results | `cartoagent/` |
 | 3. Skills | Claude Code instructions, one per type of request | `skills/` |
-| 4. Interaction | questions in Claude Code; Runbooks record worked analyses | `runbooks/`, `private/` |
+| 4. Interaction | questions in Claude Code; Runbooks record worked analyses | `runbooks/` (public); your Workspace (personal, group) |
 
 > **Status: Tiers 0 to 3 done.** The analysis commands on Catalogs, CartoScope operations, factor annotation and
 > tissue domains are in, with their skills (`docs/reference/roadmap.md`).
@@ -37,18 +37,24 @@ bash scripts/setup.sh      # builds the tools, creates .venv, links the skills,
 **2. Check** in a new terminal: `cartoagent doctor` lists all four tools and says CartoStore is reachable. If
 `cartoagent` is not found, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`.
 
-**3. Create your private repository** for your analyses (an empty private GitHub repository; or leave out
-`--remote` for a local one):
+**3. Make your Workspace**, the folder where your work lives, and attach your group's repository if you have one
+(a private GitHub repository the group shares):
 
 ```bash
-cartoagent private init --remote git@github.com:<you>/cartoagent-private.git
+cartoagent workspace init ~/carto-work
+cd ~/carto-work && cartoagent repo add git@github.com:<org>/<repository>.git     # optional
 ```
 
-**4. Ask your question in Claude Code.** Start `claude` in the checkout (or in any folder after
-`cartoagent workspace init .` there) and ask, for example: *"Start a Runbook called igan-glomeruli for
-\<Catalog URL or CartoStore id\>. Find the glomeruli and show which factors mark them."* Claude records the analysis
-as a Private Runbook in `private/runbooks/`, asks you at each scientific choice, and writes a local
-`summary/report.html` when you ask for the Summary.
+**4. Ask your question in Claude Code.** Start `claude` in the Workspace and ask, for example: *"Start a personal
+Runbook called igan-glomeruli for \<Catalog URL or CartoStore id\>. Find the glomeruli and show which factors mark
+them."* A personal Runbook goes to `personal/igan-glomeruli/`; say *"a group Runbook in \<repository\>"* for
+`groups/<repository>/runbooks/igan-glomeruli/` (Claude asks when you do not say and a group is attached). Claude
+asks you at each scientific choice, commits or pushes a group Runbook only when you ask, and writes a local
+`summary/report.html` when you ask for the Summary. Public Runbooks live in this repository's `runbooks/`, by
+Promotion.
+
+To switch to another checkout or remove one, see *Move to another checkout, or uninstall* in Getting started
+(`cartoagent uninstall`).
 
 Prefer not to build anything? `make docker && docker run --rm cartoagent:dev doctor`.
 
@@ -60,7 +66,7 @@ The full guide for new users is the docs site. Read it locally:
 make docs-serve            # runs mkdocs serve; open http://127.0.0.1:8000 in a browser (Ctrl+C to stop)
 ```
 
-Start with **Getting started** (install, your private repository, your first investigation, troubleshooting),
+Start with **Getting started** (install, your Workspace, your first investigation, troubleshooting),
 then the **Runbooks** (worked analyses, such as `runbooks/compare-models-kidney/`) and the **Glossary**. The same
 pages are Markdown files in `docs/` if you prefer to read them on GitHub.
 
@@ -70,8 +76,8 @@ pages are Markdown files in `docs/` if you prefer to read them on GitHub.
   file (`docs/adr/0001-public-catalogs-only.md`).
 - **punkst first.** Tool priority is punkst > spatula > pmpoint, and statistics come from punkst whenever it can
   do them (`docs/adr/0002-four-tools-punkst-first.md`).
-- **Private by default.** Analyses start in a separate private repository and become public by Promotion, or
-  start public only when you say so (`docs/adr/0003-private-repo-nested-not-submodule.md`).
+- **Private by default.** Analyses start as personal or group Runbooks in your Workspace and become public by
+  Promotion, or start public only when you say so (`docs/adr/0009-workspace-keeps-its-own-work.md`).
 
 ## Origins
 

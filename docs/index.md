@@ -19,7 +19,7 @@ It is built in four levels:
 | 1. Tools | [punkst](https://github.com/Yichen-Si/punkst) (extraction, DE, maps), [pmpoint](https://github.com/seqscope/pmpoint) (polygons), [spatula](https://github.com/seqscope/spatula), [go-pmtiles](https://github.com/protomaps/go-pmtiles) (raster basemaps) | `extern/` |
 | 2. CLI | `cartoagent <command>`: one reproducible operation each, with provenance and a `--json` result | `cartoagent/` |
 | 3. Skills | Claude Code instructions, one per *type of request*: which commands to chain, what to check, when to ask | `skills/` |
-| 4. Interaction | people or agents ask questions in Claude Code; Runbooks record worked analyses | `runbooks/`, `private/` |
+| 4. Interaction | people or agents ask questions in Claude Code; Runbooks record worked analyses | `runbooks/` (public); a Workspace's `personal/` and `groups/` |
 
 !!! note "Status: Tiers 0 to 3 done"
     The analysis commands on Catalogs, CartoScope operations, factor annotation and tissue domains are in, with
@@ -28,12 +28,12 @@ It is built in four levels:
 ## Where to start
 
 - **New here? Install cartoagent and run your own first investigation:** [Getting started](getting-started.md),
-  step by step, from the build to a recorded analysis in your private repository.
+  step by step, from the build to a recorded analysis in your Workspace.
 - **Learn the vocabulary** (Dataset, Multi-sample dataset, Catalog, Model, Factor, Layer, ROI, Runbook, …): the
   [Glossary](concepts/glossary.md).
 - **See how a Dataset reference becomes files, and what is cached:** [Datasets and Catalogs](concepts/datasets.md).
 - **Pick the right command for a question:** [Analysis commands](guides/analysis-commands.md).
-- **See how private analyses become public:** [Private and public work](concepts/private-public.md).
+- **See where Runbooks live and how they become public:** [Personal, group and public Runbooks](concepts/private-public.md).
 - **Look up commands:** the [CLI reference](cli.md), which is generated from the code.
 
 ## Principles
@@ -42,9 +42,9 @@ It is built in four levels:
    local file. It never asks for or uses AWS credentials.
 2. **punkst first.** When several tools can do a job, the priority is punkst > spatula > pmpoint. Statistical
    tests come from punkst whenever it can do them.
-3. **Private by default.** Every new analysis starts as a Private Runbook in a separate repository and becomes
-   public only when you promote it. `private/` is its own git repository, nested in your checkout and ignored by
-   the public one.
+3. **Private by default.** Every new analysis starts in your Workspace, as a personal Runbook (this machine only)
+   or a group Runbook (in your group's private GitHub repository), as you say, and becomes public only when you
+   promote it into the checkout's `runbooks/`.
 4. **Reproducible.** Every output has a `.provenance.json`; every Runbook has a `run.sh` that rebuilds its
    results from the Catalogs.
 5. **Ask when it is a scientific decision.** Skills give the evidence and a recommendation, then wait for you

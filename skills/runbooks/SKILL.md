@@ -2,9 +2,10 @@
 name: runbooks
 description: >
   Start, record, check and promote cartoagent Runbooks: one worked analysis of named Datasets, kept private by
-  default in the separate private repository (private/runbooks/<name>/) and moved into the public repository only
-  when the user asks. Use when beginning a new analysis, saving prompts, writing the README, exporting the session
-  transcript, writing the Summary, checking sizes and paths, or promoting to public. Trigger phrases: "new
+  default, personal (a Workspace's personal/) or group (a group repository cloned into its groups/) as the user
+  says, shared with the group and copied into the public repository only when the user asks. Use when beginning a
+  new analysis, choosing personal or group, sharing with a group, committing or pushing a group Runbook, saving
+  prompts, writing the README, exporting the session transcript, writing the Summary, checking sizes and paths, or promoting to public. Trigger phrases: "new
   runbook", "start an analysis", "record this", "save the prompt", "export the transcript", "make this public",
   "promote", "is this ready to share", "private or public".
 ---
@@ -29,19 +30,27 @@ Summary: the Summary is the `summary/` folder.
 
 1. **Pick a name** for the question, 3–64 lowercase letters, digits and hyphens: `kidney-igan-glomeruli`, not
    `analysis1`.
-2. **Private unless the user said public:**
+2. **The tier is the user's to state.** Personal (this machine only), group (a group repository, shared when
+   committed and pushed) or public:
    ```bash
-   cartoagent runbook new <name> --title "<title>" --dataset <alias>=<CartoStore id or Catalog URL>
+   cartoagent runbook new <name> --personal --title "<title>" --dataset <alias>=<CartoStore id or Catalog URL>
+   cartoagent runbook new <name> --group <repo> ...       # "a group Runbook in <repo>"
    ```
-   - The private repository is missing (exit 4): ask the user whether to run `cartoagent private init` or to
-     clone their own with `--remote URL`.
-   - The user says the analysis is public from the start: add `--public`.
+   - The user named the tier ("personal", "group Runbook in cartoagent-seqscope"): pass that flag.
+   - The user did not say: run it without a flag. With no group repository attached it makes a personal Runbook
+     and prints a note; **tell the user** it is personal and how to make it a group Runbook later
+     (`cartoagent repo add <URL>`, then `runbook share <name> --group <repo>`). With a group repository attached it
+     exits 3 with the choices (`--personal`, `--group <repo>`): ask the user, then run again with their choice.
+   - The user names a group that is not attached: ask for the repository's git URL, `cartoagent repo add <URL>`.
+   - It prints the Runbook's folder: that is `<runbook>` in every command.
+   - No Workspace (exit 4): ask the user to run `cartoagent workspace init <folder>` and restart Claude Code there.
+   - The user says the analysis is public from the start: `--public`.
 3. **Save the prompt verbatim** as `prompts/<date>-<topic>.md`, and put it in the README's *Prompt* section
    (dated, when there are several).
 
 ## During the analysis
 
-- **Write outputs under `results/`:** `-o private/runbooks/<name>/results/<prefix>`.
+- **Write outputs under `results/`:** `-o <runbook>/results/<prefix>`.
 - **Write *How the prompt was handled* as you go.** It is the main part of the README, a narrative for a reader,
   not a command log: how you interpreted the question, which Datasets and models you used and why, what you
   measured and why, how the parts fit together, what you checked. Describe each scientific choice (which region,
@@ -67,9 +76,16 @@ cartoagent runbook transcript <name> --replies    # with the agent's replies
 cartoagent runbook check <name>                   # structure, README sections, sizes (10 MB warns, 100 MB fails)
 ```
 
-Then tell the user what to commit, for example
-`git -C private add runbooks/<name> && git -C private commit -m "<name>: round N"`. Never commit yourself unless
-asked.
+Then, for a group Runbook, offer to commit and push it; run it only when the user says so:
+
+```bash
+cartoagent runbook commit <name> -m "<name>: round N" [--push]   # checks first; commits only this Runbook
+```
+
+A personal Runbook is never committed by cartoagent (the user tracks `personal/` if they wish). When the user asks
+to share it with the group: `cartoagent runbook share <name> --group <repo>`, then `runbook commit` on request.
+`cartoagent repo pull` brings in the other members' Runbooks; `cartoagent repo list` shows what is uncommitted or
+not pushed.
 
 ## Promotion (only when the user asks)
 
@@ -77,7 +93,7 @@ asked.
    ```bash
    cartoagent runbook check <name> --public
    ```
-   Fix every error. Fix each machine path (`/Users/…`) or `private/` reference in the README, `run.sh` or
+   Fix every error. Fix each machine path (`/Users/…`) or reference to a personal or group folder in the README, `run.sh` or
    `summary/`. Replace any local Dataset path with a CartoStore id or public URL.
 2. **Ask about transcripts:** "Should the transcripts become public too?" Transcript warnings list machine paths
    and remind the user to look for unpublished results.

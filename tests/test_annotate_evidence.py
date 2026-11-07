@@ -281,7 +281,7 @@ def test_missing_organism_exits_3(single, run_json):
 def test_organism_and_tissue_from_runbook(checkout, tmp_path, run_json, monkeypatch):
     single = make_single(tmp_path / "data" / "single")
     write_model_tables(single, "t12-f6", K=6, genes=model_genes(48), seed=1)
-    d = checkout / "private" / "runbooks" / "evi-rb"
+    d = checkout.parent / "ws" / "personal" / "evi-rb"
     rbmod.create("evi-rb")
     meta = rbmod.load_meta(d)
     meta.update({"datasets": {"kid": str(single)}, "organism": {"kid": "human"},
@@ -322,7 +322,7 @@ def test_candidates_auto_copied_into_runbook(checkout, tmp_path, run_json, monke
     """--candidates auto in a Runbook keeps the cached lists it used under names/candidates/ (cache layout)."""
     single = make_single(tmp_path / "data" / "single")
     write_model_tables(single, "t12-f6", K=6, genes=model_genes(48), seed=1)
-    d = checkout / "private" / "runbooks" / "cand-rb"
+    d = checkout.parent / "ws" / "personal" / "cand-rb"
     rbmod.create("cand-rb")
     meta = rbmod.load_meta(d)
     meta.update({"datasets": {"kid": str(single)}})

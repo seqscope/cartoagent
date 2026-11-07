@@ -4,8 +4,9 @@
 - the argparse definitions             -> cli.md (every command, subcommand and option)
 - skills/<name>/SKILL.md               -> skills/<name>.md            (+ skills/index.md)
 - runbooks/<name>/README.md            -> runbooks/<name>.md          (+ runbooks/index.md); summary/ files are copied
-- private/runbooks/<name>/README.md    -> runbooks/<name>.md, ONLY when CARTOAGENT_DOCS_PRIVATE=1. Such a build is
-  forced into private/site/ so that no private page can reach the public site/.
+- a Workspace's personal/<name>/README.md and groups/<repo>/runbooks/<name>/README.md -> runbooks/<name>.md, ONLY
+  when CARTOAGENT_DOCS_PRIVATE=1 and CARTOAGENT_WORKSPACE names the Workspace (`make docs-private WORKSPACE=...`).
+  Such a build is forced into <workspace>/site/ so that no private page can reach the public site/.
 
 Files under docs/ that mkdocs.yml's exclude_docs drops (hooks/, adr/) are not pages, so a code span naming one stays
 plain code.
@@ -44,6 +45,14 @@ _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 def private_enabled() -> bool:
     return os.environ.get("CARTOAGENT_DOCS_PRIVATE", "") not in ("", "0")
+
+
+def private_workspace():
+    """The Workspace whose personal and group Runbooks a private build includes."""
+    ws = os.environ.get("CARTOAGENT_WORKSPACE", "")
+    if not ws:
+        raise SystemExit("CARTOAGENT_DOCS_PRIVATE=1 needs CARTOAGENT_WORKSPACE (make docs-private WORKSPACE=<folder>)")
+    return Path(ws).expanduser().resolve()
 
 
 def _split_front(text: str) -> tuple[dict, str]:
@@ -304,7 +313,10 @@ def _collect(repo: Path, docs_dir: Path, exclude=None):
     runbooks = []   # (name, location, title, summary, status, src, uri)
     sources = [("public", repo / "runbooks", "runbooks")]
     if private_enabled():
-        sources.append(("private", repo / "private" / "runbooks", "private/runbooks"))
+        ws = private_workspace()
+        sources.append(("private", ws / "personal", str(ws / "personal")))
+        for g in sorted((ws / "groups").iterdir()) if (ws / "groups").is_dir() else []:
+            sources.append(("private", g / "runbooks", str(g / "runbooks")))
     for loc, root, rel_root in sources:
         if not root.is_dir():
             continue
@@ -347,7 +359,7 @@ def _collect(repo: Path, docs_dir: Path, exclude=None):
     for name, loc, title, summary, status, src, uri in runbooks:
         body = _split_front((repo / src).read_text(encoding="utf-8"))[1]
         badge = ("!!! warning \"Private Runbook (local build only)\"\n    Source: `" + src + "`. This page exists only in "
-                 "`private/site/`; promote the runbook with `cartoagent runbook promote " + name + "` to publish it.\n"
+                 "the Workspace's `site/`; promote the runbook with `cartoagent runbook promote " + name + "` to publish it.\n"
                  if loc == "private" else f"*Source: `{src}` (generated page). Reproduce with `bash run.sh` in that folder.*\n")
         md = (re.sub(r"^# .+$", lambda m: m.group(0) + "\n\n" + badge, body, count=1, flags=re.M)
               if _h1(body) else f"# {title}\n\n{badge}\n{body}")
@@ -394,7 +406,7 @@ def on_config(config):
     _REPO = Path(config.config_file_path).resolve().parent
     if private_enabled():
         site = Path(config.site_dir).resolve()
-        private_site = (_REPO / "private" / "site").resolve()
+        private_site = (private_workspace() / "site").resolve()
         if private_site not in (site, *site.parents):
             config.site_dir = str(private_site)   # never let a private build land in the public site/
     skills, runbooks = _collect(_REPO, Path(config.docs_dir), config.exclude_docs)
@@ -419,7 +431,12 @@ def on_page_markdown(markdown, page, config, files):
 
 def on_serve(server, config, builder):
     if _REPO is not None:
-        for d in ("skills", "runbooks", "CONTEXT.md", "cartoagent/commands") + (("private/runbooks",) if private_enabled() else ()):
+        for d in ("skills", "runbooks", "CONTEXT.md", "cartoagent/commands"):
             if (_REPO / d).exists():
                 server.watch(str(_REPO / d))
+        if private_enabled():
+            ws = private_workspace()
+            for d in [ws / "personal", *sorted((ws / "groups").glob("*/runbooks"))]:
+                if d.exists():
+                    server.watch(str(d))
     return server

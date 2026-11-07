@@ -306,7 +306,7 @@ def test_draw_reports_tissue_um_for_expansion(synth, fake_tools, tmp_path, monke
 # ---------------------------------------------------------------- runbook.yaml keys
 
 def _runbook(checkout, name, meta):
-    d = checkout / "private" / "runbooks" / name
+    d = checkout.parent / "ws" / "personal" / name
     rbmod.create(name) if not d.exists() else None
     m = rbmod.load_meta(d)
     m.update(meta)

@@ -70,6 +70,6 @@ def test_runbook_title_with_colon(checkout, run_json):
     code, res = run_json("runbook", "new", "colon-title", "--title", "Kidney: a # first look")
     assert code == 0, res
     from cartoagent import runbook as RB
-    folder = checkout / "private" / "runbooks" / "colon-title"
+    folder = checkout.parent / "ws" / "personal" / "colon-title"
     assert RB.load_meta(folder)["title"] == "Kidney: a # first look"
     assert (folder / "README.md").read_text().startswith("# Kidney: a # first look")

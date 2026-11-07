@@ -68,7 +68,7 @@ def register(sub):
                    help="write the outputs even with validation errors (factors with errors are left out, as "
                         "cartloader leaves out factors the model did not return); never with --names-out")
     p.add_argument("--names-out", metavar="TSV",
-                   help="Names table to merge the new names into as DRAFT rows, e.g. private/runbooks/<name>/names/"
+                   help="Names table to merge the new names into as DRAFT rows, e.g. personal/<name>/names/"
                         "<alias>.<model>.tsv (created when missing; the 5-column layout without evidence_source is "
                         "kept as it is). Approved and rejected rows are never overwritten: a differing proposal is "
                         "added to their note. Also writes a pass into the labels store beside it "

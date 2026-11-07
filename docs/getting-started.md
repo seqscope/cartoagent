@@ -1,7 +1,7 @@
 # Getting started
 
-This page takes you from nothing to your own recorded analysis: install cartoagent, check it, create your private
-repository, try the public Runbook, then ask your own question in Claude Code. Follow the steps in order; each
+This page takes you from nothing to your own recorded analysis: install cartoagent, check it, make your
+Workspace, try the public Runbook, then ask your own question in Claude Code. Follow the steps in order; each
 ends with a check. Plan about 30 minutes; the first build of the tools takes a few minutes more.
 
 ## What you need
@@ -65,8 +65,8 @@ cartoagent doctor
 ```text
 cartoagent 0.1.0  python 3.12.14  Darwin arm64
 checkout: /path/to/cartoagent
-private:  /path/to/cartoagent/private  (missing: cartoagent private init)
-cache:    /Users/you/.cache/cartoagent
+cache:    /path/to/cartoagent/cache
+Workspace: none (personal and group Runbooks need one: cartoagent workspace init <folder>)
 punkst   /path/to/cartoagent/extern/punkst/bin/punkst  [v0.1.2-47-g0294f8d]
 pmpoint  /path/to/cartoagent/extern/pmpoint/bin/pmpoint  [v1.0.0-33-ge4960de]
 spatula  /path/to/cartoagent/extern/spatula/bin/spatula  [v1.2.0-36-g1eabdb7]
@@ -75,22 +75,38 @@ CartoScope bookmark read: not configured (opt-in; …)
 CartoStore: reachable (HTTP 200)
 ```
 
-**Check:** all four tools have a path (none says `MISSING`) and CartoStore is reachable. The private repository is
-missing until the next step; the Bookmark read is optional.
+**Check:** all four tools have a path (none says `MISSING`) and CartoStore is reachable. There is no Workspace
+until the next step; the Bookmark read is optional.
 
-## 3. Your private repository
+## 3. Your Workspace
 
-Every analysis starts private, in a separate git repository at `private/` inside the checkout. Create an
-**empty, private** repository on GitHub (for example `<you>/cartoagent-private`), then:
+A Workspace is a folder of your own where you start Claude Code. It holds all your private work; the checkout only
+provides the tools, the skills and the public Runbooks, so it can be updated or replaced without touching your work.
 
 ```bash
-cartoagent private init --remote git@github.com:<you>/cartoagent-private.git
+cartoagent workspace init ~/carto-work      # links the skills, writes its settings, makes personal/ and groups/
 ```
 
-Without `--remote`, `cartoagent private init` makes an empty local repository that you can connect later. cartoagent
-never commits or pushes it for you. See [The private repository](guides/private-repository.md).
+```text
+~/carto-work/
+  personal/<name>/                     personal Runbooks: on this machine only
+  groups/<repository>/runbooks/<name>/ group Runbooks: a clone of your group's private GitHub repository
+  cache/                               downloads and Extracts
+```
 
-**Check:** `cartoagent private status` prints its path and remote.
+**If you work with a group**, attach its repository (a private GitHub repository the group shares, for example
+`seqscope/cartoagent-seqscope`):
+
+```bash
+cd ~/carto-work
+cartoagent repo add git@github.com:<org>/<repository>.git
+```
+
+See [Group repositories](guides/group-repositories.md) and
+[Personal, group and public Runbooks](concepts/private-public.md).
+
+**Check:** `cartoagent doctor`, run in `~/carto-work`, prints `Workspace: ~/carto-work` with its personal folder and
+group repositories.
 
 ## 4. Try the public Runbook (optional, about 15 minutes)
 
@@ -108,17 +124,14 @@ Its README is also on this site under *Runbooks*: [compare-models-kidney](runboo
 
 ### Where to start Claude Code
 
-Claude Code loads the cartoagent skills from the folder it starts in.
-
-- **In the checkout** (simplest): `cd cartoagent && claude`, or open the folder in VS Code and run `claude` in its
-  terminal.
-- **In another folder:** make it a Workspace once, then start there:
+Start Claude Code in your Workspace (step 3); it loads the cartoagent skills from there:
 
 ```bash
-mkdir -p ~/my-analysis && cd ~/my-analysis
-cartoagent workspace init .     # links the skills, writes its settings
-claude
+cd ~/carto-work && claude
 ```
+
+Commands you type in a terminal in the Workspace (or any folder below it) use it too. Claude Code started in the
+checkout also loads the skills, but the checkout holds no private work: there, only Public Runbooks can be made.
 
 The first time, Claude Code asks whether you trust the folder: say yes. **Check:** type `/skills` in Claude Code;
 the list includes `cartoagent`, `define-regions`, `runbooks` and the other cartoagent skills.
@@ -127,15 +140,18 @@ the list includes `cartoagent`, `define-regions`, `runbooks` and the other carto
 
 Start with the Dataset and the question, and ask for a Runbook:
 
-> Start a Runbook called igan-glomeruli for this Dataset:
+> Start a personal Runbook called igan-glomeruli for this Dataset:
 > s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml.
 > Find the glomeruli and show which t12-f48 factors mark them.
 
 A Dataset can be a Catalog URL like this one, a CartoStore id, or a CartoScope link; ask "which kidney Datasets
 are there?" if you do not have one. What happens next:
 
-- **Claude creates the Runbook** (`cartoagent runbook new`, in `private/runbooks/igan-glomeruli/`), saves your
-  prompt verbatim in `prompts/`, and gives the Dataset a short Alias.
+- **Claude creates the Runbook** where you said: "personal Runbook" → `personal/igan-glomeruli/`, "group Runbook in
+  cartoagent-seqscope" → `groups/cartoagent-seqscope/runbooks/igan-glomeruli/`. If you do not say and the Workspace
+  has a group repository, Claude asks; without one, the Runbook is personal and Claude tells you how to move it to
+  a group later (`cartoagent runbook share`). It saves your prompt verbatim in `prompts/` and gives the Dataset a
+  short Alias.
 - **It stops at scientific choices** (which marker genes, which model, which region, what to call a factor):
   it shows the evidence and a recommendation, and waits for you. When a command cannot decide, it exits with
   code 3 and lists the choices.
@@ -151,23 +167,26 @@ local page with the claims, the numbers from their tables and the figures. Then:
 ```bash
 cartoagent runbook check igan-glomeruli          # warnings list what is unfinished
 cartoagent runbook transcript igan-glomeruli     # the session, into transcripts/
-git -C private add runbooks/igan-glomeruli
-git -C private commit -m "igan-glomeruli: round 1"
-git -C private push                              # once it has a remote
 ```
 
-Your next prompt continues the same Runbook ("In igan-glomeruli, now compare …"); each round is a commit.
+A group Runbook is shared when you ask: *"commit and push igan-glomeruli"* runs
+`cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1" --push`. A personal Runbook stays on your
+machine (track `personal/` in git yourself if you like); *"share igan-glomeruli with cartoagent-seqscope"* moves it
+into the group.
+
+Your next prompt continues the same Runbook ("In igan-glomeruli, now compare …"). For a group Runbook, commit
+each round when you ask; earlier rounds then stay in the group repository's history.
 
 ### Make it public, when it is ready
 
 ```bash
 cartoagent runbook promote igan-glomeruli --check-only   # checks only
-cartoagent runbook promote igan-glomeruli                # copies into runbooks/
+cartoagent runbook promote igan-glomeruli                # copies into the checkout's runbooks/
 ```
 
 The checks refuse private Dataset references, machine paths and files over 100 MB. Transcripts are copied only
 with your consent, and promotion never commits. See
-[Private and public work](concepts/private-public.md).
+[Personal, group and public Runbooks](concepts/private-public.md).
 
 ## 6. Keep it up to date
 
@@ -181,6 +200,31 @@ If you work in a Workspace, run `cartoagent workspace init` there again when `ca
 folder) says its skills are out of date, then restart `claude`. When a submodule moves to a new commit, rebuild that
 tool with `scripts/build-tools.sh <tool>`; `cartoagent doctor` shows each tool's version.
 
+## 7. Move to another checkout, or uninstall
+
+`scripts/setup.sh` links the `cartoagent` command in `~/.local/bin` to the checkout it ran in, and each Workspace
+names the checkout it was set up with. `which cartoagent` and `ls -l ~/.local/bin/cartoagent` show which checkout
+is in use; `cartoagent doctor` prints it as `checkout:`.
+
+**Move** (for example from a test copy to your main clone): run `bash scripts/setup.sh` in the new checkout (the
+command link now points there), then `cartoagent workspace init` again in each Workspace (its skills and settings
+now point there; its personal and group Runbooks stay). Then uninstall the old copy as below, from the old copy's own command.
+
+**Uninstall** a checkout:
+
+```bash
+/path/to/old/cartoagent/.venv/bin/cartoagent --dry-run uninstall    # what would be removed
+/path/to/old/cartoagent/.venv/bin/cartoagent uninstall
+rm -rf /path/to/old/cartoagent                                      # yourself, once nothing in it is needed
+```
+
+`cartoagent uninstall` removes the command link in `~/.local/bin` (only if it points into that checkout) and undoes
+`workspace init` in every Workspace that uses it (`--workspace DIR` for one it does not know about). It deletes no
+work: personal Runbooks, group clones and caches stay in the Workspaces (it warns about a `private/` folder left in
+the checkout by an earlier version). One Workspace alone:
+`cartoagent workspace remove DIR`. Your CartoScope Bookmark settings (`~/.config/cartoagent/`) are shared by every
+checkout and are left alone.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -190,7 +234,9 @@ tool with `scripts/build-tools.sh <tool>`; `cartoagent doctor` shows each tool's
 | `/skills` shows no cartoagent skills | start Claude Code in the checkout, or run `cartoagent workspace init .` in your folder and restart `claude` |
 | a command exits with code 3 | it needs a choice from you: the message lists the options |
 | `doctor` in a Workspace says "out of date" | run `cartoagent workspace init` there and restart `claude` |
-| the private repository is missing | `cartoagent private init` (step 3) |
+| "personal and group Runbooks live in a Workspace" | you are in the checkout or a folder that is not a Workspace: `cartoagent workspace init <folder>` (step 3), then start `claude` there |
+| `runbook new` exits 3 asking `--personal` or `--group` | say which: a personal Runbook, or a group Runbook in which repository |
+| `cartoagent` uses the wrong checkout (a test copy) | run `bash scripts/setup.sh` in the right one and `cartoagent workspace init` in your Workspace; see section 7 |
 | `/skills` also lists `carto-ops:*` skills | the carto-ops plugin is installed too; its skills overlap cartoagent's (e.g. `tissue-domains`). Name the cartoagent skill in your prompt, or `claude plugin disable carto-ops` while you work with cartoagent |
 
 ## Running the commands yourself
@@ -232,12 +278,12 @@ layers    t12-f10, t12-f24, t12-f48, xeniumranger, xeniumranger-cell
 The family says how to read a Model's Factors: `lda` Factors are transcriptional programs, and `cell` Factors are
 clusters of segmented cells. `info --factors xeniumranger-cell` lists a Layer's Factors with their top genes.
 
-**Make a small ROI** (coordinates in µm) and **ask what it contains**, inside a Runbook made with
-`cartoagent runbook new kidney-first-look --dataset kidney=xenium-human-kidney-igan-bull2024-20260516` (so the
-Alias `kidney` works):
+**Make a small ROI** (coordinates in µm) and **ask what it contains**, inside a Runbook made in your Workspace with
+`cartoagent runbook new kidney-first-look --personal --dataset kidney=xenium-human-kidney-igan-bull2024-20260516`
+(so the Alias `kidney` works):
 
 ```bash
-O=private/runbooks/kidney-first-look/results
+O=personal/kidney-first-look/results
 cartoagent roi make --rect 800 3800 1100 4100 --name box1 -o $O/box1
 cartoagent composition -d kidney --roi $O/box1.geojson --layers t12-f24,xeniumranger-cell -o $O/box1
 ```
@@ -259,7 +305,7 @@ on this ROI (`crosstab`, `draw factors`, `markers`, …) is fast. The
 
 ```bash
 make docs-serve            # http://127.0.0.1:8000
-make docs-private          # also renders your Private Runbooks, into private/site/ only
+make docs-private WORKSPACE=~/carto-work   # also renders its personal and group Runbooks, into its site/ only
 ```
 
 ## Environment variables
@@ -270,17 +316,16 @@ All optional.
 |---|---|---|
 | `CARTOAGENT_PUNKST`, `CARTOAGENT_PMPOINT`, `CARTOAGENT_SPATULA`, `CARTOAGENT_PMTILES` | tool binaries | `extern/<tool>/bin/<tool>`, then `PATH` |
 | `CARTOAGENT_HOME` | the checkout (skills, runbooks) | the directory above the package |
-| `CARTOAGENT_PRIVATE` | the private repository | `<checkout>/private` |
-| `CARTOAGENT_CACHE` | extract and download cache | `<private>/cache`, else `~/.cache/cartoagent` (`/tmp/cartoagent-cache` in Lambda) |
+| `CARTOAGENT_WORKSPACE` | the Workspace (`personal/`, `groups/`, `cache/`); set by its Claude Code settings | the Workspace the current folder is in |
+| `CARTOAGENT_CACHE` | extract and download cache | `<workspace>/cache`, else `<checkout>/cache`, else `~/.cache/cartoagent` (`/tmp/cartoagent-cache` in Lambda) |
 | `CARTOAGENT_OFFLINE` | `1`: no network; cached Catalog files and Extracts only ([Datasets and Catalogs](concepts/datasets.md#working-offline)) | unset |
 | `CARTOAGENT_RUNBOOK` | the Runbook whose Aliases name Datasets (like `--runbook`) | the Runbook an `--out` path lies in |
 | `CARTOAGENT_INDEX_URL` | the CartoStore index (`metadb/`), a URL or a local directory | `https://cartostore.s3.amazonaws.com/metadb/` |
 | `CARTOAGENT_S3_REGION` | regional S3 host for the `https://` form of `s3://` URLs | unset |
 | `CARTOAGENT_THREADS` | threads for the tools | 8 |
 | `CARTOAGENT_CMDLOG` | append every `cartoagent` command line to this file | unset |
-| `CARTOAGENT_PRIVATE_REMOTE` | `setup.sh` clones this into `private/` | unset |
 | `CARTOAGENT_BIN_DIR` | where `setup.sh` links the `cartoagent` command; empty skips the link | `~/.local/bin` |
 | `CARTOAGENT_CARTLOADER` | a local cartloader checkout, only read: warns when cartloader's annotation prompt version moves; used by `scripts/refresh-annotate-goldens.py` and the live parity test | unset |
-| `CARTOAGENT_DOCS_PRIVATE` | include Private Runbooks in a docs build (forced into `private/site/`) | unset |
+| `CARTOAGENT_DOCS_PRIVATE` | include the personal and group Runbooks of `CARTOAGENT_WORKSPACE` in a docs build (forced into its `site/`) | unset |
 | `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) | only for API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`); read by the Anthropic SDK (`pip install -e '.[llm]'`), never by cartoagent | unset |
 | `CARTOAGENT_LLM_TESTS` | `1` runs the tests marked `llm` (they call the Claude API and spend credit; also need `ANTHROPIC_API_KEY`) | unset |

@@ -20,8 +20,8 @@ there. Every gate value comes from the Runbook's Parameter file, every name stay
 and every output stays local.
 
 `<ds>`, `<sample>` and `<model>` are as `cartoagent info` lists them (`-s` only on a Multi-sample dataset). `<pf>` is
-the Runbook's Parameter file, `private/runbooks/<name>/params/tissue-domains.yaml`. `<dir>` is the run's directory,
-`private/runbooks/<name>/results/tissue/<run>`. Write paths out literally: no shell variables.
+the Runbook's Parameter file, `<runbook>/params/tissue-domains.yaml`. `<dir>` is the run's directory,
+`<runbook>/results/tissue/<run>`. Write paths out literally: no shell variables.
 
 References:
 
