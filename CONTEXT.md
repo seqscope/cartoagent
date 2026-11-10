@@ -416,6 +416,21 @@ images or tables it shows); everything else the Runbook produces is regenerated 
 of `runbook.yaml` (and of a report spec) is not the Summary: it is a one-paragraph description.
 _Avoid_: report (alone), results, outputs
 
+**Display item**:
+An image the user designates (a figure or a panel of one) that a person must be able to rebuild without an agent:
+it has its own tracked folder `items/<name>/` in the Runbook with the image as made, a complete record, a note for
+people, a rebuild script and the inputs it needs; `figures verify` rebuilds it and compares. Other images are not
+display items. Its state is unchecked, verified (the rebuild is identical), differs or failed.
+_Avoid_: final figure, deliverable, bundle, package
+
+**Item folder**:
+The folder `items/<name>/` of one Display item: the image as made, `item.json` (the complete record, the one file
+edited by hand), the note `<name>.reproduce.md` and `rebuild.sh` (both written from `item.json`), and `inputs/`
+and `scripts/` with what the rebuild needs, including the part of the data the image reads when it is small (at
+most 20 MB).
+It is enough on its own to rebuild the image; its `rebuilt/` subfolder is never tracked.
+_Avoid_: bundle, package, item bundle
+
 **Guide**:
 A procedure a person follows that is not an analysis request, such as building the tools or deploying a Catalog.
 _Avoid_: runbook (in the carto-ops sense), how-to

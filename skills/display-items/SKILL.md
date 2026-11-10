@@ -1,24 +1,25 @@
 ---
 name: display-items
 description: >
-  Make display items (figures, multi-panel figures, supplementary tables) in a Runbook from cartoagent draw / plot
-  outputs, and manage a set of figures at print size. Covers agreeing the panel plan first, one model per item,
-  consistent names, colours and frames, legends from the data (`k_lists.py`), locators for magnified views, the
-  manuscript dot plot (`plot dotplot`, `plot crosstab --style dot`, `plot marker-shares`), grouped maps and Sankeys,
-  the item file set (`<item>.png/.pdf[.svg]`, `<item>.caption.md`, `<item>.message.md`), print size
-  (`plot panel --print-width-mm --text-pt --letters top`), and the figures manifest (`cartoagent figures status |
-  check | build | assemble | legends`: numbering by id, stale builds, checks of text size, fonts and resolution).
-  Use for "make a figure / panel / display item", "lay out these maps", "legend", "scale bar", "figure size",
-  "print size", "is this figure ready for the journal", "number the figures", "assemble the figures",
-  "figure legends", "reproduce this panel".
+  Make figures, panels and tables in a Runbook from cartoagent draw / plot outputs, manage a set of figures at
+  print size, and keep the images the user designates as display items that anyone can rebuild without an
+  agent. Covers the panel plan first, one model per item, consistent names, colours and frames, legends from the
+  data (`k_lists.py`), locators, the manuscript dot plot (`plot dotplot`, `plot crosstab --style dot`, `plot
+  marker-shares`), grouped maps and Sankeys, the file set (`.png/.pdf[.svg]`, `.caption.md`, `.message.md`),
+  print size (`plot panel --print-width-mm`), the figures manifest (`figures status | check | build | assemble |
+  legends`) and display items (`figures add | verify | items`, recorded scripts, never `python -c`). Use for
+  "make a figure / panel / display item", "lay out these maps", "legend", "scale bar", "print size", "is this
+  figure ready for the journal", "number / assemble the figures", "figure legends", "reproduce this panel", "make
+  this rebuildable", "verify the figures".
 ---
 
 # Display items
 
-A display item is the end product of the analysis skills (`define-regions`, `characterize-programs`,
-`compare-annotations`, `compare-conditions`, `compare-models`, `spatial-maps`). This skill makes it consistent,
-sized for print and reproducible from the Runbook's `run.sh`. Conventions in detail (file set, sizes, fonts, dot
-plot, manifest keys): [reference/item-conventions.md](reference/item-conventions.md).
+Figures, panels and tables are the end product of the analysis skills (`define-regions`, `characterize-programs`,
+`compare-annotations`, `compare-conditions`, `compare-models`, `spatial-maps`). This skill makes them consistent,
+sized for print and reproducible from the Runbook's `run.sh`; the images the user designates as display items
+also get a folder of their own that rebuilds them without an agent (section 10). Conventions in detail (file
+set, sizes, fonts, dot plot, manifest keys): [reference/item-conventions.md](reference/item-conventions.md).
 
 ## 1. Agree the panel plan first
 
@@ -38,14 +39,15 @@ Every item is a file set in the Runbook's `results/` (see the reference for size
 
 - `<item>.message.md` first: the main-text paragraph stating what the item shows, with its key numbers copied
   from the item's TSVs. Then design the panels to show exactly that, and drop panels that do not serve it.
-- `<item>.png` (300 dpi or more) and `<item>.pdf` (vector, editable text); `<item>.svg` for vector plots when the
-  user wants it (`--svg`; skip it for raster maps, where it only wraps the image).
+- `<item>.png` (300 dpi or more) and `<item>.pdf` (vector, editable text); `<item>.svg` (`--svg`) is strongly
+  encouraged for plots drawn with matplotlib or R, and skipped for raster maps, where it only wraps the image.
 - `<item>.caption.md`: the legend: title, what each panel and encoding shows, methods, filters, thresholds,
   numbers, caveats, and "draft names" when draft rows of a Names table were applied (`--draft-names`).
 
 The `.message.md` is a proposal for the author, never an edit of their manuscript. The items the README or
 Summary shows are copied from `results/` to `summary/` (as WebP, `cartoagent report image`); everything else
-stays in `results/`, which `run.sh` rebuilds.
+stays in `results/`, which `run.sh` rebuilds. Each image the Summary shows should also be a display item
+(section 10), so that it can be rebuilt without an agent; the WebP copy is recognised by its pixels.
 
 ## 3. Consistency rules
 
@@ -141,13 +143,75 @@ reference) and drive them with `cartoagent figures ... --runbook <name>`:
 
 `figures build --stale` reruns only the figures whose inputs changed since they were built.
 
-## 10. Record it in the Runbook
+## 10. Display items: rebuildable without an agent
 
-`run.sh` holds the exact command sequence that rebuilds every item (copy commands from the `argv` of each
+A display item is an image the user designates (a figure, or a panel of one) that someone in the group, with
+cartoagent installed, must be able to rebuild **without an agent**. Only designated images get this; temporary
+and exploratory figures are untouched. Which images become display items is the user's call: offer it for every
+image a Summary shows and for every figure of the manifest, then add the ones they name. Walk-through with a
+worked example: `docs/guides/reproducible-display-items.md`; every file and field:
+`docs/reference/display-items-format.md`.
+
+1. **Make every step recordable while you work.** `figures add` traces an image back through the
+   `*.provenance.json` records, so every step between the data and the image must have one:
+   - Use cartoagent commands (each writes its record).
+   - A step no command does is a saved script under the Runbook's `scripts/`, run with the Python that has
+     cartoagent installed (the checkout's `.venv/bin/python`). It takes every input and output file as an
+     argument (an output file, or an output prefix the script completes; a path written inside the script is not
+     rewritten in the item, so its rebuild would fail or write outside the item folder) and ends, after writing
+     its outputs, with `cartoagent.record.write(out_prefix, inputs=[...], outputs=[...],
+     params={...}, script=__file__)`. Pass `role="choice"` when the script picks something to replay (ROIs, a
+     box, a list of labels).
+   - **Never `python -c`** or a heredoc for anything an item uses: there is no script to run again, and `figures
+     add` refuses it. Do not write a record by hand to get past a refusal.
+   - An image the owner supplies (a schematic, a micrograph) goes in the Runbook's `external/` folder; it is then
+     a hand-made input, copied as it is, like Names tables and ROIs drawn in CartoScope.
+2. **Designate:** `cartoagent figures add <runbook>/results/<image>.png --runbook <name> [--name <item>]
+   [--figure ID]` (`--figure`: the manifest figure it belongs to, whose current number `figures items` shows).
+   It copies the image (+ PDF/SVG, caption, message), the hand-made inputs, the scripts and the data piece of
+   each map into `items/<item>/`, writes `item.json`, `<item>.reproduce.md` and `rebuild.sh`, runs a quick check
+   and marks the item unchecked. Show the user the steps it prints (choice, saved, build) and every `note:` line.
+   Exit 4 lists every file it cannot trace (no record, `python -c`, a script or input changed since it ran, a
+   missing file): remake those with a command or a recorded script, then add again.
+3. **The folder `items/<item>/`** is tracked with the Runbook: the image as made (the reference a check compares
+   with), `item.json` (the complete record), the note for people, `rebuild.sh`, `inputs/` (the data piece when
+   all of the item's pieces are at most 20 MB, `--max-data-mb`; ROI outlines; Names, colour and group tables;
+   supplied images; kept choices) and `scripts/`. `rebuilt/` inside it is not tracked.
+4. **Verify before sharing:** `cartoagent figures verify <item> --runbook <name>` copies the folder to a scratch
+   folder, runs `rebuild.sh` there with the current code and compares the pixels.
+   - `verified`: identical. Only then call the item reproduced.
+   - `differs`: Read `<item>.differences.png` (original, rebuilt, differing pixels in magenta) and tell the user
+     how many pixels differ, where, and the likely cause (code changed since the steps ran: compare the check's
+     commit with the note's *Versions*; data changed: run `--from-source`). Never accept a difference silently;
+     the user decides whether the caption explains it or the item is remade.
+   - `failed`: read `log_tail` in the last entry of `checks` in `item.json`, fix the cause, verify again.
+   Verify after every `figures add`, before a group commit, a Promotion or a Summary round that shows the item,
+   and before a figure goes to a co-author.
+5. **Replay, `--from-source` and `--recompute`.** By default a rebuild replays every saved choice (ROI outlines,
+   the box and µm per pixel, colours, the label list, names) and draws the maps from the saved data piece.
+   `--from-source` reads the original data instead (and so checks that it has not changed). `--recompute` also
+   reruns the steps that made the choices (ROI detection, colour matching, label groups, scripts recorded with
+   `role="choice"`) and reports whether they come out the same; the rebuild still uses the saved choices. Names
+   tables and annotation are kept as made and never rerun. Run `--from-source --recompute` at least once before an
+   item goes into a manuscript or a Promotion.
+6. **Edit only `item.json`** by hand (a comment on a step, a simpler command), then `cartoagent figures refresh
+   <item> --runbook <name>` and verify again; the note and `rebuild.sh` are regenerated from it, so never edit them. When the
+   image itself is remade (new data, approved names), `figures remove <item> --runbook <name>` and add it again.
+   `figures rename OLD NEW --runbook <name>` and `figures remove` keep the `items:` list of `figures.yaml` in step; `remove` deletes only the item
+   folder, never the image or scripts where they were made.
+7. **Nothing blocks; report every warning.** `figures items`, `runbook check`, `runbook promote` and `report check`
+   warn about items that are not verified, and `report check` about Summary images that are not display items.
+   The Summary page marks each display item verified (with its date), unchecked, differs or failed. Tell the user
+   about each warning rather than leaving it.
+
+## 11. Record it in the Runbook
+
+`run.sh` holds the exact command sequence that rebuilds every result (copy commands from the `argv` of each
 `*.provenance.json`, or from `$CARTOAGENT_CMDLOG`), writes only `results/`, and uses `k_lists.py` so legends and
-crosstab columns stay data-driven. Choose ROIs by a rule in the script, not by a detection id. The README's *How
-the prompt was handled* says why each panel exists; *Results* shows the chosen items from `summary/`. End the round
-with skill `session-report`.
+crosstab columns stay data-driven. Each display item's `rebuild.sh` rebuilds that one image from its folder
+alone; `run.sh` stays the script for the whole of `results/`. Choose ROIs by a rule in the script, not by a
+detection id. The README's *How the prompt was handled* says why each panel exists; *Results* shows the chosen
+items from `summary/`. End the round with skill `session-report`.
 
 ## Ask the user when
 
@@ -155,3 +219,5 @@ with skill `session-report`.
 - An item needs a method or layer the Dataset does not have.
 - A draft looks wrong in a way that is not a code bug (an expected program is absent): report it with numbers.
 - A print check fails and the fix changes the layout (fewer panels, a second page, smaller text by waiver).
+- Which images should be display items, and what to do when a `verify` differs (explain it in the caption, or
+  remake the item).

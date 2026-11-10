@@ -613,6 +613,8 @@ def load(path):
         man = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as e:
         raise UserFixableError(f"{p}: not valid YAML: {e}") from None
+    if isinstance(man, dict) and "figures" not in man and isinstance(man.get("items"), list):
+        man["figures"] = []                         # a manifest that only lists display items
     if not isinstance(man, dict) or not isinstance(man.get("figures"), list):
         raise UserFixableError(f"{p}: needs a `figures:` list")
     man["_root"], man["_path"] = p.resolve().parent, p.resolve()
@@ -1326,6 +1328,53 @@ def _proofs(man, pages, folder, dpi):
         im.save(p, dpi=(dpi, dpi))
         out.append(str(p))
     return out
+
+
+# ---------------------------------------------------------------- display items listed in the manifest
+
+ITEMS_KEY = "items"
+_ITEMS_HEADER = ("# Display items (cartoagent figures add | remove | rename | verify): each has its folder "
+                 "items/<name>/;\n# paths relative to this file's folder.\n")
+
+
+def manifest_items(path):
+    """The `items:` list of a manifest file ([] when the file or the key is missing)."""
+    import yaml
+    p = Path(path)
+    if not p.is_file():
+        return []
+    try:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        raise UserFixableError(f"{p}: not valid YAML: {e}") from None
+    items = doc.get(ITEMS_KEY) if isinstance(doc, dict) else None
+    return [dict(i) for i in items or [] if isinstance(i, dict)]
+
+
+def write_manifest_items(path, items):
+    """Replace the top-level `items:` block of the manifest with `items` (every other line, comments included,
+    stays as written); create the manifest when missing."""
+    import yaml
+    p = Path(path)
+    text = p.read_text(encoding="utf-8") if p.is_file() else "figures: []\n"
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, ln in enumerate(lines) if re.match(rf"{ITEMS_KEY}\s*:", ln)), None)
+    block = yaml.safe_dump({ITEMS_KEY: [{k: v for k, v in i.items() if v is not None} for i in items]},
+                           sort_keys=False, allow_unicode=True, default_flow_style=False)
+    if start is None:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        new = text + ("\n" if text.strip() else "") + _ITEMS_HEADER + block
+    else:
+        end = next((j for j in range(start + 1, len(lines)) if re.match(r"[^\s-]", lines[j])), len(lines))
+        new = "".join(lines[:start]) + block + "".join(lines[end:])
+    doc = yaml.safe_load(new)
+    if not isinstance(doc, dict) or [dict(i) for i in doc.get(ITEMS_KEY) or []] != \
+            [{k: v for k, v in i.items() if v is not None} for i in items]:
+        raise UserFixableError(f"{p}: could not rewrite its `items:` list safely; edit it by hand")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(new, encoding="utf-8")
+    return p
 
 
 # ---------------------------------------------------------------- status and legends

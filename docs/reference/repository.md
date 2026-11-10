@@ -51,6 +51,8 @@ cartoagent/                       Python package
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   dotplot.py                      multi-method marker dot plot (`plot dotplot`): share within method, punkst fold change else rate ratio
   images.py                       compact images for Summaries and reports (lossless WebP)
+  items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
+  record.py                       records (.provenance.json) for custom scripts, so display items can trace through them
   tsv.py                          TSV helpers (read by header name)
   runbook.py                      Runbook create, check, promote
   transcript.py                   Claude Code session transcript (JSONL) -> Markdown
@@ -122,7 +124,8 @@ cartoagent/                       Python package
     pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs
     sc.py                         `sc mex`: cells x genes counts (10x MEX) and a cells table per Sample, from the molecules
     sankey.py                     `sankey`: label flows across several Layers within ROIs
-    figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml
+    figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml;
+                                  `figures add|remove|rename|verify|refresh|items`: display items
     groups.py                     `groups draft|show`: label groups across Layers
     names.py                      `names show|approve|reject|check|export|merge|release`: a Runbook's Names tables and the Label release
     colors.py                     `colors`: colour tables (K name hex) for the labels of a Layer
@@ -151,7 +154,8 @@ cartoagent/                       Python package
                                   subfactorize)
     _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
 skills/<name>/SKILL.md            Claude Code skills (+ reference/, scripts/); linked into .claude/skills/
-runbooks/<name>/                  Public Runbooks (results/ untracked)
+runbooks/<name>/                  Public Runbooks (results/ and items/*/rebuilt/ untracked); items/<name>/ = one display
+                                  item each (docs/guides/reproducible-display-items.md)
 private/                          left by versions before Workspaces held private work (ignored here); see ADR 0009
 docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = decision records (not on the site);
                                   docs/reference/params/ = example Parameter files (starting values, not shipped in the package)
@@ -174,6 +178,8 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 |---|---|---|
 | `private/` | no | an earlier version's nested private repository; private work now lives in Workspaces |
 | `runbooks/*/results/` | no | rebuilt by each `run.sh` |
+| `runbooks/*/items/` | yes | display items: the image as made, its record, note, `rebuild.sh` and inputs |
+| `runbooks/*/items/*/rebuilt/` | no | written by `rebuild.sh` and `figures verify` (its own `.gitignore`) |
 | `cache/`, `.cache/`, `.venv/`, `site/` | no | per machine |
 | `.playwright-mcp/` | no | Playwright scripts and ROI upload sets staged for one browser session |
 | `extern/<tool>/build`, `bin/` | no (`ignore = dirty`) | built per machine |

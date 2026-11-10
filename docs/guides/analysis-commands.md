@@ -115,6 +115,6 @@ In Claude Code the skills chain these commands and stop where a decision is your
 | ROI vs ROI, Sample vs Sample, DE | `skills/compare-conditions/SKILL.md` |
 | Factors matched across Models, Datasets or platforms | `skills/compare-models/SKILL.md` |
 | the local HTML Summary | `skills/session-report/SKILL.md` |
-| print figures, panel letters, figure legends | `skills/display-items/SKILL.md` |
+| print figures, panel letters, figure legends; display items rebuilt without an agent | `skills/display-items/SKILL.md` |
 | CartoScope itself in the user's browser | `skills/cartoscope-browser/SKILL.md` |
 | cells or regions checked by eye in CartoScope | `skills/review-in-cartoscope/SKILL.md` |

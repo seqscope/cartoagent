@@ -444,10 +444,26 @@ def factor_route(ds, lay, source="auto"):
     return route, route
 
 
-def _write_kp_table(ds, lay, frame, path, refresh=False, route="auto"):
-    """'#x y K1 P1 [.. K3 P3]' TSV of the layer's labelled molecules in the frame (table input, on `route`)."""
-    df = M.load_molecules(ds, bbox=None if frame.whole else frame.bounds, layers=[lay], refresh=refresh,
-                          source=route)
+def _saved_factor_route(saved, lay):
+    """(input, Route) of a layer drawn from a saved table: 'saved-export' (a punkst export with an index and the
+    layer's decode columns: punkst reads it directly) or 'table' (the molecule-table input); Route 'saved'."""
+    tsv, idx = M.saved_files(saved)
+    hdr = read_header(tsv)
+    if idx is not None and lay.kind == "decode" and lay.decode_id and f"{lay.decode_id}_K1" in hdr:
+        return "saved-export", M.SAVED_ROUTE
+    if M.saved_layer_prefix(hdr, lay) is None:
+        raise UserFixableError(f"--molecules {tsv}: no columns for layer {lay.id}")
+    return "table", M.SAVED_ROUTE
+
+
+def _write_kp_table(ds, lay, frame, path, refresh=False, route="auto", saved=None):
+    """'#x y K1 P1 [.. K3 P3]' TSV of the layer's labelled molecules in the frame (table input, on `route`, or
+    from the saved table `saved`, as saved)."""
+    if saved is not None:
+        df = M.read_saved(saved, layers=[lay])
+    else:
+        df = M.load_molecules(ds, bbox=None if frame.whole else frame.bounds, layers=[lay], refresh=refresh,
+                              source=route)
     if tools.is_dry_run():
         return 0
     keep = df[f"{lay.id}_K1"].to_numpy() >= 0
@@ -464,21 +480,32 @@ def _write_kp_table(ds, lay, frame, path, refresh=False, route="auto"):
 
 def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, colors=None,
                  island_smooth=0, fill_empty_islands=False, min_prob=None, source="auto", refresh=False,
-                 color_table=None, others=None):
+                 color_table=None, others=None, saved=None):
     """punkst draw-pixel-factors for one layer over the frame. channels: list of K to show (others black) with
     `colors` (default: the layer's colours). others: with channels, draw every other label in this colour
     instead of black, so unlabelled (missing) pixels stay distinguishable (black). color_table: a K/hex table
     that recolours the layer (labels it lacks keep their colour). Returns an info dict (+ 'legend' rows), or
-    None in dry-run when the input is not cached."""
+    None in dry-run when the input is not cached. saved: a saved molecule table (--molecules): a punkst export
+    with the layer's decode columns and an index is read by punkst as on the pmtiles Route (same pixels); any
+    other saved table goes through the molecule-table input."""
     lay = layer if isinstance(layer, laymod.Layer) else laymod.resolve(ds, layer)
-    route, mroute = factor_route(ds, lay, source)
+    if saved is not None:
+        route, mroute = _saved_factor_route(saved, lay)
+    else:
+        route, mroute = factor_route(ds, lay, source)
     ctab = _apply_override(lay.colors, color_table, lay.id)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     info = {"path": str(out_png), "kind": "factors", "layer": lay.id, "route": route, "molecule_route": mroute}
     with tempfile.TemporaryDirectory(prefix="cartoagent-draw-") as td:
         cmd = ["punkst", "draw-pixel-factors"]
-        if route == "fic":
+        if route == "saved-export":
+            tsv, _ = M.saved_files(saved)
+            pre = str(tsv)[:-4]
+            cmd += ["--in", pre, "--filter", "--result-set", _result_set(pre, lay.decode_id),
+                    "--suppress-kp-warnings"]
+            info["input"] = str(tsv)
+        elif route == "fic":
             pre = ds.pixel_decode(lay.model)      # recorded for provenance_record
             idx = ficmod.index_info(pre)
             if idx["three_d"]:
@@ -495,9 +522,9 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
             info["input"] = f"{pre}.tsv"
         else:
             tsv = Path(td) / f"{M.safe_name(lay.id)}.kp.tsv"
-            info["n_labeled"] = _write_kp_table(ds, lay, frame, tsv, refresh, route=mroute)
+            info["n_labeled"] = _write_kp_table(ds, lay, frame, tsv, refresh, route=mroute, saved=saved)
             cmd += ["--in-data", tsv, "--suppress-kp-warnings"]
-            info["input"] = f"molecule table ({mroute} Route)"
+            info["input"] = str(M.saved_files(saved)[0]) if saved is not None else f"molecule table ({mroute} Route)"
         if channels:
             ks = [int(k) for k in channels]
             by_k = dict(zip(ctab["K"], ctab["hex"]))
@@ -571,17 +598,26 @@ def check_genes(ds, genes, route="pmtiles"):
 
 
 def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False, background_max=None,
-               density_quantile=None, refresh=False, source="auto"):
+               density_quantile=None, refresh=False, source="auto", saved=None):
     """punkst draw-pixel-features for selected genes (+ optional grey density background) on the genes PMTiles
     export of the frame (pmtiles Route), or on the Run directory's tiled molecules `<s>.tiled` (fic Route, read in
     place with its index). Ported from miniagent commands/draw.py draw_genes (route 'tiled' -> fic)."""
     genes = _gene_list(genes)
     if not genes:
         raise UserFixableError("no genes given (--genes G1,G2)")
-    route = M.choose_source(ds, [], source)
-    check_genes(ds, genes, route)          # unknown gene -> UserFixableError with suggestions
+    if saved is not None:
+        route = M.SAVED_ROUTE
+        stsv, sidx = M.saved_files(saved)
+        if sidx is None:
+            raise UserFixableError(f"--molecules {stsv}: draw genes needs a punkst export with its index "
+                                   f"({str(stsv)[:-4]}.index)")
+    else:
+        route = M.choose_source(ds, [], source)
+        check_genes(ds, genes, route)          # unknown gene -> UserFixableError with suggestions
     hexes = _color_list(colors, len(genes), colmod.palette(len(genes)))
-    if route == "fic":
+    if saved is not None:
+        pre = str(stsv)[:-4]
+    elif route == "fic":
         pre = ds.tiled_prefix()            # recorded for provenance_record
     else:
         pre = _genes_export(ds, frame, genes=genes, refresh=refresh)
@@ -593,7 +629,7 @@ def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False,
         try:
             ix, iy, ig, ic = _cols(tsv, ["x", "y", "gene", "count"])
         except UserFixableError:
-            if route != "fic":
+            if route not in ("fic", M.SAVED_ROUTE):
                 raise
             log.info("%s has no x/y/gene/count header: columns 0-3 (punkst tiled order)", tsv)
     out_png = Path(out_png)
@@ -1048,7 +1084,7 @@ def draw_raster(ds, name, frame, out_png, zoom=None, resample=None, background=N
 # ---------------------------------------------------------------- molecules (jittered points)
 
 def molecule_points(ds, frame, lays, genes=None, jitter=0.8, seed=0, expand=True, refresh=False, point_um=None,
-                    source="auto"):
+                    source="auto", saved=None):
     """Molecule records of the frame (+ jitter margin) with the layers' K1/P1, expanded to points and jittered
     (cartoagent/points.py), as pixel ids of the frame. genes: keep only these genes (gene-only maps). Returns a
     dict: df (records), rec / pix (record index and pixel id per point inside the frame) and info (counts for
@@ -1061,7 +1097,11 @@ def molecule_points(ds, frame, lays, genes=None, jitter=0.8, seed=0, expand=True
     disc = point_um is not None
     m = jitter + (float(point_um) / 2 + frame.scale if disc else 0.0) + 1e-6
     bbox = None if frame.whole else (frame.xmin - m, frame.ymin - m, frame.xmax + m, frame.ymax + m)
-    df = M.load_molecules(ds, bbox=bbox, layers=lays, genes=genes, refresh=refresh, source=source)
+    if saved is not None:     # a saved piece (--molecules): the records the original read, in their order
+        lays_r = [] if M._explicit_none(lays) else laymod.resolve_many(ds, lays)
+        df = M.read_saved(saved, layers=lays_r, genes=_gene_list(genes) or None)
+    else:
+        df = M.load_molecules(ds, bbox=bbox, layers=lays, genes=genes, refresh=refresh, source=source)
     if tools.is_dry_run():
         return {"df": df, "rec": np.zeros(0, dtype=np.int64), "pix": np.zeros(0, dtype=np.int64),
                 "info": {"route": df.attrs.get("route")}}
@@ -1371,6 +1411,17 @@ def _fill_args(p):
                    help="brightness factor in [0, 1] of filled pixels (default 0.5)")
 
 
+MOLECULES_HELP = ("draw from a saved molecule table instead of the Dataset's molecules: a punkst export (FILE.tsv + "
+                  "FILE.index, the format the extract cache keeps) or a table with x y gene count [cell_id] and "
+                  "<layer>_K1 <layer>_P1 .. columns (a layer's columns may carry its id or its decode id). A "
+                  "display item keeps such a piece in its inputs/ folder (`cartoagent figures add`). The Dataset "
+                  "(-d) still gives the layers, colours and names; --bbox/--roi/--pad/--scale/--orient as usual")
+
+
+def _molecules_arg(q):
+    q.add_argument("--molecules", metavar="TABLE.tsv", help=MOLECULES_HELP)
+
+
 def register(subparsers):
     sub = add_group(
         subparsers, "draw", help="pixel-aligned PNG maps of a Dataset: factors, genes, cells, hex, raster, molecules",
@@ -1415,6 +1466,7 @@ def register(subparsers):
                         "auto Route (any layer); auto (default) = fic when the Run directory has the .bin, else "
                         "pmtiles. Layers without decode columns ('<cell>-cell') always use the molecule table, read "
                         "on the fic or pmtiles Route as given")
+    _molecules_arg(q)
     q.add_argument("--groups", metavar="GROUPS.tsv",
                    help="colour each layer by label group (a groups file; see `cartoagent groups draft`); "
                         "background groups dim grey, missing black. Not with --channels/--colors")
@@ -1437,6 +1489,7 @@ def register(subparsers):
     q.add_argument("--density-background", action="store_true", help="grey background of all-molecule density")
     q.add_argument("--background-max", type=float, help="max background grey in [0,1] (punkst default 1)")
     q.add_argument("--density-quantile", type=float, help="density quantile mapped to the max grey (default 0.99)")
+    _molecules_arg(q)
     _fill_args(q)
     q.set_defaults(func=run_genes)
 
@@ -1525,6 +1578,7 @@ def register(subparsers):
                                    "individual-molecule views with --point-um.")
     _common(q)
     q.add_argument("--source", choices=M.SOURCES, default="auto", help=SOURCE_HELP)
+    _molecules_arg(q)
     q.add_argument("--layers", "-l", help="comma list of layers: one map each, majority K1 per pixel, e.g. "
                                           "t12-f48,xeniumranger-cell (default: --model, unless --genes/--density "
                                           "are given)")
@@ -1670,13 +1724,16 @@ def _run(args, what, draw_one):
         write_tsv(pd.DataFrame(legend), legend_path)
         outputs.append(legend_path)
     routes = sorted({i["molecule_route"] for i in infos if i.get("molecule_route")})
-    inputs = {"dataset": ds.provenance_record(route=routes[0] if len(routes) == 1 else None),
+    ds_routes = [r for r in routes if r in M.ROUTES]
+    inputs = {"dataset": ds.provenance_record(route=ds_routes[0] if len(ds_routes) == 1 else None),
               "routes": routes, "model": ds.model, "cell_model": ds.cell_model,
               "expansion": {k: v for k, v in ds.expansion_info.items() if k != "warning"},
               "rois": [{"name": r.name, "hash": roimod.roi_hash(r), "file": str(r.source) if r.source else None}
                        for _, _, _, rs in frames for r in rs]}
     if rigid:
         inputs["rigid"] = str(rigid)
+    if getattr(args, "molecules", None):
+        inputs["molecules"] = {"file": str(M.saved_files(args.molecules)[0])}
     params = {k: v for k, v in vars(args).items() if k not in ("func",) and not k.startswith("_")}
     params["elapsed_s"] = round(time.time() - t0, 2)
     infos = _jsonable(infos)
@@ -1723,7 +1780,7 @@ def run_factors(args):
         info = draw_factors(ds, ly, fr, png, top_only=args.top_only, channels=ch, colors=hexes,
                             island_smooth=args.island_smooth, fill_empty_islands=args.fill_empty_islands,
                             min_prob=args.min_prob, source=args.source, refresh=args.refresh,
-                            color_table=ctab, others=args.others)
+                            color_table=ctab, others=args.others, saved=args.molecules)
         if info is not None and legend is not None:
             info["legend"] = group_legend_extra(
                 groups, ly, [{"image": Path(png).name, "layer": ly.id, "K": k, "name": g, "color": h}
@@ -1738,7 +1795,7 @@ def run_genes(args):
     return _run(args, lambda ds: [(genes, "genes")], lambda ds, g, fr, png: draw_genes(
         ds, g, fr, png, colors=args.colors, density_background=args.density_background,
         background_max=args.background_max, density_quantile=args.density_quantile, refresh=args.refresh,
-        source=args.source))
+        source=args.source, saved=args.molecules))
 
 
 def run_cells(args):
@@ -1907,9 +1964,12 @@ def run_molecules(args):
     def what(ds):
         lays = laymod.resolve_many(ds, args.layers) if (args.layers or not (genes or args.density)) else []
         _check_overrides(tables, lays)
-        state["route"] = M.choose_source(ds, lays, args.source)   # one Route for every map of the run
-        if genes:
-            check_genes(ds, genes, state["route"])   # unknown gene -> UserFixableError with suggestions
+        if args.molecules:
+            state["route"] = M.SAVED_ROUTE        # genes are checked against the saved table (read_saved)
+        else:
+            state["route"] = M.choose_source(ds, lays, args.source)   # one Route for every map of the run
+            if genes:
+                check_genes(ds, genes, state["route"])   # unknown gene -> UserFixableError with suggestions
         state["lays"] = lays
         return ([(("layer", ly), f"{M.safe_name(ly.id)}-molecules") for ly in lays]
                 + ([(("genes", genes), "genes-molecules")] if genes else [])
@@ -1923,7 +1983,8 @@ def run_molecules(args):
             full = state["lays"] or args.density or args.density_background or args.alpha_by_density
             state["pts"] = molecule_points(ds, fr, state["lays"], genes=None if full else genes,
                                            jitter=args.jitter, seed=args.seed, expand=not args.no_expand,
-                                           refresh=args.refresh, point_um=pu, source=state["route"])
+                                           refresh=args.refresh, point_um=pu, source=state["route"],
+                                           saved=args.molecules)
         return draw_molecules(ds, item, fr, png, state["pts"], channels=ch,
                               colors=hexes if (ch or item[0] == "genes") else None, others=args.others,
                               color_table=layer_override(tables, item[1].id) if item[0] == "layer" else None,

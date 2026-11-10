@@ -6,7 +6,8 @@ description: >
   messages as claims and honest statuses (supported / partial / not-supported / open), evidence tied to maps
   and to numbers read from TSV rows, caveats, open questions, commands and provenance, rebuilt each round with a
   diff against the previous one; writing rules (keep the uncertainty, never soften a verdict, decision first),
-  "draft names" captions and print checks of manuscript items. Use for "summarize the findings", "what did we find today", "make a report",
+  "draft names" captions, print checks of manuscript items, and Summary images kept as display items (verified /
+  unchecked / differs marks). Use for "summarize the findings", "what did we find today", "make a report",
   "write up where we are", "HTML summary", "what changed since last round", or at the end of a round of work.
 ---
 
@@ -58,8 +59,16 @@ An exploratory session without a Runbook: keep it in scratch; do not create a Ru
    `display-items`), run `cartoagent figures check --runbook <name>` (size, text >= 5 pt, Arial, images >= 300 dpi)
    and give each such item's PASS / WARN / FAIL in the report. Link the print PDF with `pdf:`; the HTML shows the
    PNG. A failing print item is reported as failing, never left out silently.
-9. **Report back:** the path, status counts, changes since the last round, open questions. Offer, do not
-   perform, any sharing.
+   **Display items:** every image the Summary shows should be a display item, so a reader can rebuild it without
+   an agent (skill `display-items`, section 10). Offer it for each image the spec cites; on the user's word run
+   `cartoagent figures add <runbook>/results/<image>.png --runbook <name>`, then `cartoagent figures verify
+   --runbook <name>`, before `report build`. `report check` warns about each image that is not a display item
+   (a WebP copy in `summary/` is matched by its pixels) and each display item not verified; `--strict` makes these
+   errors. `report build` puts a mark under each image that is a display item: verified (with the date of the
+   check), unchecked, differs or failed. A differs or failed mark stays visible: say in the image's caption or a
+   caveat what differs, and never drop the image to hide the mark.
+9. **Report back:** the path, status counts, changes since the last round, open questions, and the state of each
+   display item the page shows (and each image that is not one yet). Offer, do not perform, any sharing.
 
 ## Writing rules
 
@@ -110,4 +119,10 @@ Then:
   restore the earlier wording.
 - A figure with draft names whose caption omits "draft names" (`report check` warns; `--strict` makes it an
   error): redraw it with approved names, or fix the caption.
+- A Summary image made by code with no record (`python -c`, a notebook, an edit by hand) cannot become a display
+  item: `figures add` refuses and lists it. Remake it with a cartoagent command or a saved script that calls
+  `cartoagent.record.write`, then add it.
+- An image redrawn after it became a display item: the item still holds the old image, so its mark is about
+  the old picture (a new WebP copy in `summary/` no longer matches any item, and `report check` says so).
+  `figures remove` the item, add it again and verify.
 - Run-specific facts belong in the Runbook's spec, not in this skill.

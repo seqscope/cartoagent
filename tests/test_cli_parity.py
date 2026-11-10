@@ -607,15 +607,15 @@ BASELINE_OPTIONS = {
     'draw factors': (
         '--bbox --cell-model --channels --colors --dataset --draft-names --fill-dim --fill-empty '
         '--fill-empty-islands --group-background --groups --island-smooth --layers --min-prob --model '
-        '--names --no-scalebar-label --orient --others --out --outline --outline-width --pad --refresh '
-        '--rigid --roi --rotate-deg --runbook --sample --scale --scale-bar --scalebar --source '
-        '--top-only'
+        '--molecules --names --no-scalebar-label --orient --others --out --outline --outline-width '
+        '--pad --refresh --rigid --roi --rotate-deg --runbook --sample --scale --scale-bar --scalebar '
+        '--source --top-only'
     ),
     'draw genes': (
         '--background-max --bbox --cell-model --colors --dataset --density-background --density-quantile '
-        '--draft-names --fill-dim --fill-empty --genes --model --names --no-scalebar-label --orient --out '
-        '--outline --outline-width --pad --refresh --rigid --roi --rotate-deg --runbook --sample --scale '
-        '--scale-bar --scalebar --source'
+        '--draft-names --fill-dim --fill-empty --genes --model --molecules --names --no-scalebar-label '
+        '--orient --out --outline --outline-width --pad --refresh --rigid --roi --rotate-deg --runbook '
+        '--sample --scale --scale-bar --scalebar --source'
     ),
     'draw hex': (
         '--bbox --cell-model --colors --dataset --draft-names --heat --model --names --no-scalebar-label '
@@ -625,10 +625,10 @@ BASELINE_OPTIONS = {
     'draw molecules': (
         '--alpha-by-density --background-color --background-max --bbox --cell-model --channels --cmap '
         '--colors --dataset --density --density-background --density-max --density-quantile '
-        '--draft-names --fill-dim --fill-empty --genes --jitter --layers --model --names --no-expand '
-        '--no-scalebar-label --orient --others --out --outline --outline-width --pad --point-edge '
-        '--point-um --refresh --rigid --roi --rotate-deg --runbook --sample --scale --scale-bar '
-        '--scalebar --seed --source --unlabeled'
+        '--draft-names --fill-dim --fill-empty --genes --jitter --layers --model --molecules --names '
+        '--no-expand --no-scalebar-label --orient --others --out --outline --outline-width --pad '
+        '--point-edge --point-um --refresh --rigid --roi --rotate-deg --runbook --sample --scale '
+        '--scale-bar --scalebar --seed --source --unlabeled'
     ),
     'draw raster': (
         '--background --bbox --dataset --draft-names --names --no-scalebar-label --orient --out '
@@ -641,13 +641,19 @@ BASELINE_OPTIONS = {
         '--zoom'
     ),
     'figures': '',
+    'figures add': '--figure --manifest --max-data-mb --name --runbook',
     'figures assemble': '--manifest --out --proof --proof-dpi --runbook --scheme-all',
     'figures build': '--force --manifest --runbook --stale',
     'figures check': '--manifest --runbook --use',
+    'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
     'figures legends': '--manifest --out --runbook',
     'figures record': '--manifest --runbook',
+    'figures refresh': '--manifest --runbook',
+    'figures remove': '--manifest --runbook',
+    'figures rename': '--manifest --runbook',
     'figures status': '--manifest --runbook --write',
+    'figures verify': '--from-source --keep --manifest --recompute --runbook',
     'fit': '',
     'fit lda': (
         '--exclude-feature-regex --features --k --min-count-per-feature --min-count-train --min-epochs '

@@ -546,6 +546,8 @@ def _card(it, spec, ctx, html_dir, ctx_info, js_items, warnings):
         row.append(f'<span title="{esc(note)}">downscaled</span>')
     if when:
         row.append(f"<span>made {esc(str(when))}</span>")
+    if kind in ("image", "sankey") and png:
+        row.append(_display_mark(spec, ctx_info, spec.resolve(png)))
     how_html = (f'<details class="how"><summary>How it was made</summary><pre>{esc(how)}</pre></details>' if how else "")
     wide = " wide" if kind == "sankey" or it.get("wide") else ""
     has_png = "1" if (kind == "sankey" and img_uri) else "0"
@@ -554,6 +556,29 @@ def _card(it, spec, ctx, html_dir, ctx_info, js_items, warnings):
             f'<figcaption><div class="t">{esc(title)}</div>'
             + (f'<div class="cap">{cap}</div>' if cap else "")
             + f'<div class="row">{"".join(row)}</div>{how_html}</figcaption></figure>'), nbytes
+
+
+def _display_mark(spec, ctx_info, path):
+    """A small mark for an image that is a display item: verified / unchecked / differs / failed (+ date)."""
+    base = Path(spec.base)
+    if not (base / "runbook.yaml").is_file() or not Path(path).is_file():
+        return ""
+    from cartoagent import items as I
+    if "_display_items" not in ctx_info:
+        ctx_info["_display_items"] = I.list_items(base)
+    d = I.item_for_image(base, path, ctx_info["_display_items"])
+    if d is None:
+        return ""
+    if not I.image_matches(d, path):
+        return (f'<span class="ditem differs" title="{esc("the image shown was drawn again after the display item was "
+                                                          "made: the item keeps an older image")}">'
+                f'{esc("display item " + d["name"] + ": image changed since")}</span>')
+    st = d.get("status", "unchecked")
+    tip = {"verified": "rebuilt without an agent and identical to the original",
+           "unchecked": "not rebuilt yet (cartoagent figures verify)",
+           "differs": "the rebuild differs from the original",
+           "failed": "the rebuild failed"}.get(st, st)
+    return f'<span class="ditem {esc(st)}" title="{esc(tip)}">{esc(I.mark_text(d))}</span>'
 
 
 def _claim(i, c, ctx, items, numbers, diff):

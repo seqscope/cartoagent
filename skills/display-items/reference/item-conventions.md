@@ -10,7 +10,7 @@ encoding, `plot panel` print options, and the figures manifest that `cartoagent 
 | `<item>.message.md` | the main-text paragraph the item supports, with its key numbers; written first | `results/` |
 | `<item>.png` | the item at 300 dpi or more (what you Read and the user looks at) | `results/` |
 | `<item>.pdf` | the same item, vector, text editable (TrueType embedded) | `results/` |
-| `<item>.svg` | optional, for vector plots (`--svg`); text stays text | `results/` |
+| `<item>.svg` | strongly encouraged for matplotlib or R plots (`--svg`), skipped for raster maps; text stays text | `results/` |
 | `<item>.caption.md` | the legend: title, encodings, methods, thresholds, numbers, caveats, "draft names" | `results/` |
 | `<item>.*.provenance.json` | the command, inputs, parameters and the font used | `results/` |
 
@@ -102,6 +102,10 @@ figures:
     draft: true                          # numbered S1*
     hold: waiting for the owner's schematic
     text_waiver: {min_pt: 4.5, note: "owner, <date>: dense axis labels"}
+items:                                   # display items, kept by `figures add | remove | rename`
+  - name: overview-maps                  # folder items/overview-maps/
+    image: results/items/overview.panel.png
+    figure: overview                     # optional: the figure it belongs to (its number is shown beside it)
 ```
 
 | Key | Meaning |
@@ -115,6 +119,7 @@ figures:
 | `hold` / `awaiting` | why the figure is not rebuilt or switched yet |
 | `text_waiver` / `dpi_waiver` | a lower floor the owner accepted, with a note |
 | `legend` | `{file, section}` or a list of them (the `## ...` section whose heading contains `section`) |
+| `items` | the display items (`name`, `image`, `figure`); format in docs/reference/display-items-format.md |
 
 `figures check` measures each part at the size its page places it: the part within the content box, vector text
 present and at least `min_pt`, fonts, images at least `min_dpi`, and `raster_text_pt` against the floor. A part

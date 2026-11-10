@@ -25,6 +25,10 @@ summary/         report.html + the few images (WebP) and TSV files the README sh
 results/         everything run.sh writes (never tracked)
 ```
 
+Two more parts appear once you keep figures as results: `figures.yaml`, the figures manifest with its list of
+display items, and `items/<name>/`, one tracked folder per display item that rebuilds that one image without an
+agent ([Reproducible display items](reproducible-display-items.md)).
+
 Use `--public` only when you have decided the analysis is public from the start.
 
 ### `runbook.yaml` Datasets and context
@@ -149,7 +153,8 @@ What the analysis could not settle, and what would settle it.
 ## Check, commit, promote
 
 ```bash
-cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes
+cartoagent figures verify --runbook kidney-glomeruli # rebuild every display item and compare with the original
+cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes; items not verified
 cartoagent runbook check kidney-glomeruli --public   # also the public rules
 cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1"   # group Runbooks: a local commit
 git -C groups/<repository> push                                                # sharing it is yours to do
@@ -162,4 +167,6 @@ cartoagent runbook promote kidney-glomeruli --no-transcripts      # when you dec
 - **Explain before listing.** The reader should understand the analysis from *How the prompt was handled*
   without reading the commands.
 - **Show the evidence.** Every finding cites a Summary figure or table and its numbers.
+- **Make every Summary image a display item** (`cartoagent figures add`, then `figures verify`), so that a
+  reader can rebuild it from `items/` alone; `cartoagent report check` warns about each one that is not.
 - **Stay small.** The Summary is what a reader needs to see, not every intermediate.

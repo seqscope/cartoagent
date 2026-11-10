@@ -119,6 +119,128 @@ def git_commit(repo=None):
         return None
 
 
+RECORD_VERSION = 2          # 2: adds record_version, code, tool_versions, python, output_checksums, input sha256s
+CHECKSUM_MAX_BYTES = 64 * 1024 ** 2    # files larger than this get size only (no sha256) in a record
+_VERSIONS = {}              # per-process cache: code version, tool versions, library versions
+
+
+def sha256_file(path, max_bytes=None):
+    """sha256 hex digest of a file, or None when it is missing or larger than max_bytes."""
+    import hashlib
+    p = Path(path)
+    try:
+        if max_bytes is not None and p.stat().st_size > max_bytes:
+            return None
+        h = hashlib.sha256()
+        with open(p, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def code_version(repo=None):
+    """{commit (full), short, uncommitted_edits (bool), changed_files [...]} of the cartoagent checkout (cached
+    per process), or {} when cartoagent is not run from a git checkout. Uncommitted edits are recorded, never
+    refused."""
+    repo = repo or paths.home()
+    key = ("code", str(repo))
+    if key in _VERSIONS:
+        return dict(_VERSIONS[key])
+    out = {}
+    if repo is not None and (Path(repo) / ".git").exists():
+        try:
+            full = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True,
+                                  text=True).stdout.strip()
+            st = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"],
+                                capture_output=True, text=True).stdout
+        except OSError:
+            full, st = "", ""
+        if full:
+            # edited tracked files, plus new files of the package itself (code that runs but is not committed);
+            # other untracked files (Runbook outputs, scratch) are not code
+            changed = sorted({ln[3:].split(" -> ")[-1].strip() for ln in st.splitlines()
+                              if len(ln) > 3 and (not ln.startswith("??") or ln[3:].startswith("cartoagent/"))})
+            out = {"commit": full, "short": full[:7], "uncommitted_edits": bool(changed), "changed_files": changed}
+    _VERSIONS[key] = out
+    return dict(out)
+
+
+def tool_versions():
+    """{punkst, spatula, pmpoint, pmtiles: version or None} (cached per process). pmtiles is asked with
+    `pmtiles version` only when it ran in this process and is not set by $CARTOAGENT_PMTILES (a stand-in)."""
+    out = {}
+    for tool in KNOWN_TOOLS:
+        key = ("tool", tool)
+        if key not in _VERSIONS:
+            if tool == "pmtiles" and (os.environ.get("CARTOAGENT_PMTILES") or not _ran(tool)):
+                out[tool] = None          # not cached: asked once it has run
+                continue
+            try:
+                _VERSIONS[key] = tool_version(tool)
+            except (OSError, subprocess.SubprocessError):
+                _VERSIONS[key] = None
+        out[tool] = _VERSIONS[key]
+    return out
+
+
+def _ran(tool):
+    """Whether `tool` ran (or would have, in dry-run) in this process's current command."""
+    b = find_binary(tool)
+    if not b:
+        return False
+    for c in _STATE["commands"]:
+        try:
+            if shlex.split(c)[0] == b:
+                return True
+        except (ValueError, IndexError):
+            continue
+    return False
+
+
+PYTHON_LIBRARIES = ("matplotlib", "Pillow", "numpy", "pandas", "scipy")
+
+
+def python_versions():
+    """{python, matplotlib, Pillow, numpy, pandas, scipy: version} of this interpreter (cached per process)."""
+    if "python" not in _VERSIONS:
+        from importlib import metadata
+        v = {"python": sys.version.split()[0]}
+        for lib in PYTHON_LIBRARIES:
+            try:
+                v[lib] = metadata.version(lib)
+            except metadata.PackageNotFoundError:
+                v[lib] = None
+        _VERSIONS["python"] = v
+    return dict(_VERSIONS["python"])
+
+
+def _add_input_checksums(obj):
+    """Add sha256 (and size) to every dict in a record's inputs that names an existing local `file` (ROI outlines,
+    tables) and has none yet, so a later reader can tell whether the file still is what the command read."""
+    if isinstance(obj, dict):
+        out = {k: _add_input_checksums(v) for k, v in obj.items()}
+        f = obj.get("file")
+        if isinstance(f, (str, Path)) and "sha256" not in obj and Path(f).is_file():
+            out["sha256"] = sha256_file(f, CHECKSUM_MAX_BYTES)
+            out["size"] = Path(f).stat().st_size
+        return out
+    if isinstance(obj, (list, tuple)):
+        return [_add_input_checksums(v) for v in obj]
+    return obj
+
+
+def output_checksums(outputs):
+    """[{path, sha256, size}] of the existing output files (sha256 None above CHECKSUM_MAX_BYTES)."""
+    out = []
+    for o in outputs or []:
+        p = Path(o)
+        if p.is_file():
+            out.append({"path": str(o), "sha256": sha256_file(p, CHECKSUM_MAX_BYTES), "size": p.stat().st_size})
+    return out
+
+
 def relativize(obj, folder):
     """`obj` (a string, or lists/dicts of them) with every absolute path inside `folder` made relative to it
     ('<folder>/x' -> 'x', '<folder>' -> '.'). Used for files tracked in a Runbook (its Summary), which must not
@@ -163,25 +285,39 @@ def json_safe(obj):
     return obj
 
 
-def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=None, notes=None, relative_to=None):
+def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=None, notes=None, relative_to=None,
+                     argv=None, script=None):
     """Write <out_prefix>[.<kind>].provenance.json describing how the outputs were made. relative_to: a folder
-    (a Runbook) whose absolute paths are recorded relative to it, cwd included, for a file tracked there."""
+    (a Runbook) whose absolute paths are recorded relative to it, cwd included, for a file tracked there.
+    argv: the command line to record (default: this `cartoagent` command); script: {path, sha256} of a custom
+    script that made the outputs (cartoagent.record). Besides the original keys (record version 1) every record
+    carries record_version, code (full commit, uncommitted edits and their files), tool_versions, python (library
+    versions), output_checksums, and sha256 + size of every input dict naming a local `file`
+    (docs/reference/display-items-format.md)."""
     if _STATE["dry_run"]:
         return None
     path = Path(f"{out_prefix}{'.' + kind if kind else ''}.provenance.json")
     path.parent.mkdir(parents=True, exist_ok=True)
+    outputs = [str(o) for o in (outputs or [])]
     rec = {
         "cartoagent_version": __version__,
         "git_commit": git_commit(),
-        "argv": ["cartoagent"] + sys.argv[1:],
+        "argv": list(argv) if argv is not None else ["cartoagent"] + sys.argv[1:],
         "cwd": os.getcwd() if relative_to is None else _relative_cwd(relative_to),
         "time": _dt.datetime.now().isoformat(timespec="seconds"),
-        "inputs": inputs or {},
-        "outputs": [str(o) for o in (outputs or [])],
+        "inputs": _add_input_checksums(inputs or {}),
+        "outputs": outputs,
         "params": params or {},
         "external_commands": commands_run(),
         "notes": notes,
+        "record_version": RECORD_VERSION,
+        "code": code_version(),
+        "tool_versions": tool_versions(),
+        "python": python_versions(),
+        "output_checksums": output_checksums(outputs),
     }
+    if script is not None:
+        rec["script"] = script
     dsmod = sys.modules.get("cartoagent.dataset")   # label names this command read (Names tables, draft use)
     names = dsmod.session_names_summary() if dsmod is not None else {}
     if names:

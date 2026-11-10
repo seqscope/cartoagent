@@ -5,7 +5,8 @@ description: >
   default, personal (a Workspace's personal/) or group (a group repository cloned into its groups/) as the user
   says, shared with the group and copied into the public repository only when the user asks. Use when beginning a
   new analysis, choosing personal or group, sharing with a group, committing a group Runbook (the user pushes), saving
-  prompts, writing the README, exporting the session transcript, writing the Summary, checking sizes and paths, or promoting to public. Trigger phrases: "new
+  prompts, writing the README, exporting the session transcript, writing the Summary, checking sizes and paths,
+  keeping display items (items/) tracked and verified, or promoting to public. Trigger phrases: "new
   runbook", "start an analysis", "record this", "save the prompt", "export the transcript", "make this public",
   "promote", "is this ready to share", "private or public".
 ---
@@ -20,6 +21,8 @@ sections in detail: `docs/guides/writing-runbooks.md`.
 README.md  runbook.yaml  run.sh     record (tracked)
 prompts/   transcripts/             record (tracked; transcripts public only with consent)
 summary/                            the Summary: report.html + the images/tables the README shows (tracked)
+figures.yaml  items/<name>/         the figures manifest with its list of display items, one folder per item (tracked;
+                                    items/*/rebuilt/ is not)
 results/                            everything run.sh writes (never tracked)
 ```
 
@@ -81,6 +84,12 @@ Summary: the Summary is the `summary/` folder.
 - **Copy into `summary/` only what the README shows** (figures, small tables, `report.html`). Copy figures as
   lossless WebP, `cartoagent report image results/<figure>.png summary/x.webp` (every pixel kept, about half the
   size of the PNG), and link them relatively: `![…](summary/x.webp)`.
+- **Display items.** An image the user keeps as a result (a Summary image, a figure for a paper) becomes a
+  display item that anyone in the group can rebuild without an agent: `cartoagent figures add
+  <runbook>/results/<image>.png --runbook <name>`, then `cartoagent figures verify --runbook <name>` (skill
+  `display-items`, section 10). Its folder `items/<name>/` is tracked with the Runbook. Every step behind such
+  an image is a cartoagent command or a saved script in `scripts/` that calls `cartoagent.record.write`; never
+  `python -c`. Designate only the images the user names; offer it for the Summary's images.
 - **Write *Results*:** each finding marked confirmed, hypothesis or draft, with its numbers and the `summary/`
   figure or table that shows it, then a direct answer to each question of the prompt. If there is no clear
   answer, say so and give the numbers. Names stay DRAFT until the user approves them.
@@ -93,6 +102,10 @@ cartoagent runbook transcript <name>              # the user's messages from the
 cartoagent runbook transcript <name> --replies    # with the agent's replies
 cartoagent runbook check <name>                   # structure, README sections, sizes (10 MB warns, 100 MB fails)
 ```
+
+`runbook check` also warns about each display item that is not verified (`items/: display item <item>: not
+checked yet ...`, or how many pixels its rebuild differs by). These warnings never block: run `cartoagent figures
+verify --runbook <name>`, Read any `<item>.differences.png`, and tell the user each item's state.
 
 Then, for a group Runbook, offer to commit it; run it only when the user says so:
 
@@ -129,7 +142,9 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
 4. **Report what was copied.** Remind the user it is uncommitted: review with `git status` and `git diff`, then
    commit. The docs site shows the new page after `make docs`. The result lists `local_aliases` and
    `fic_route_outputs` (results whose provenance records the fic route): check that the README marks each of those
-   local-only, and tell the user which they are.
+   local-only, and tell the user which they are. It also lists `items`, each display item with its state
+   (`items/` is copied, `items/*/rebuilt/` is not): name every item that is not verified. Better: run
+   `cartoagent figures verify --runbook <name>` before promoting, so that every item arrives verified.
 
 ## Don'ts
 

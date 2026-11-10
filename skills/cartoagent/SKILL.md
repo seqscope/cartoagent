@@ -37,6 +37,9 @@ description: >
    factor: give the evidence and a recommendation, then wait. Names stay DRAFT until the user approves them;
    run `cartoagent names approve` only on the user's word.
 6. **Look at every figure you make** before reporting it, and check numbers against the source tables.
+7. **Make figures from recorded steps.** Every step behind a figure the user may keep is a cartoagent command or
+   a saved script that calls `cartoagent.record.write`, never `python -c`: only then can the figure become a
+   display item (`display-items` skill). Call a display item reproduced only after `figures verify` says verified.
 
 ## Before the first command
 
@@ -117,6 +120,10 @@ cartoagent --json info -d <ds> [-s <sample>]   # result.access (Access mode) and
   refused.
 - **Parameter file:** tuned gate values with their class and source, kept in the Runbook and read with
   `--params`; a command that needs a tuned value and gets none exits 4 and names it.
+- **Display item:** an image the user designates (a figure or a panel of one) that a person with cartoagent
+  installed must be able to rebuild without an agent; its tracked folder `items/<name>/` holds the image as
+  made, its record, a note, `rebuild.sh` and its inputs (`display-items` skill). Other images are not display
+  items.
 - **Runbook, Private/Public Runbook, Promotion, Transcript, Summary:** see the `runbooks` skill.
 
 Use these words exactly. If the user says "collection" for something with shared models, confirm whether it is a
@@ -162,7 +169,7 @@ Multi-sample dataset.
 | how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
 | match Factors across Models, Datasets or platforms; which published K to use | `compare-models` |
-| make a figure / panel / display item, print size, number or assemble figures, figure legends | `display-items` |
+| make a figure / panel / display item, print size, number or assemble figures, figure legends; make an image rebuildable without an agent (designate, verify, rename, remove a display item) | `display-items` |
 | local HTML Summary of the findings of a round | `session-report` |
 
 Most requests chain several skills: `find-datasets`, then `define-regions`, then the analysis skill, then
@@ -209,6 +216,7 @@ Exact options: `cartoagent <command> [<sub>] --help`. Never invent an option.
 | open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
 | a figure from the tables | `plot composition / crosstab / markers / de / similarity / panel / dotplot / marker-shares / ceiling / da / profile / verdicts`; `--names LAYER:TSV` relabels from a Names table (`--draft-names` adds draft rows; the caption must then say "draft names") |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
+| keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add` (then `figures verify`, `--from-source`, `--recompute`), `figures items / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |
 | the Summary of a round | `report init`, `report check`, `report build` |
 
 Every analysis command reads the Catalog where it lives, or on the fic route the Run directory's FICTURE2 output;

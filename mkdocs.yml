@@ -101,9 +101,11 @@ nav:
       - Multi-species FICTURE2 runs: guides/multispecies-ficture.md
       - Group repositories: guides/group-repositories.md
       - Writing a runbook: guides/writing-runbooks.md
+      - Reproducible display items: guides/reproducible-display-items.md
       - Writing the docs: guides/writing-docs.md
   - Reference:
       - CartoScope equivalents: reference/cartoscope-equivalents.md
       - CLI contract: reference/cli-contract.md
+      - Display items format: reference/display-items-format.md
       - Repository layout: reference/repository.md
       - Roadmap: reference/roadmap.md

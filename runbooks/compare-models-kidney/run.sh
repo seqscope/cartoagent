@@ -141,6 +141,22 @@ TITLES="t12-f48 (pixels),snRNA-seq scres1 (pixels),Xenium Ranger (pixel decode),
   --legend "scres1:$OUT/maps/infiltrate-sc.factors.legend.tsv:29" \
   --legend "xeniumranger:$OUT/maps/infiltrate-xr.factors.legend.tsv:23" -o "$OUT/figures/infiltrate.panel"
 
+# 11b. A magnified field of glom_05 (60 x 60 µm at 0.5 µm per pixel): t12-f48's three labels beside the transcripts
+#      of two marker genes per label in the same colours, with the glom_05 map of step 11 as locator.
+#      Display item glom_05-zoom; its legend is items/glom_05-zoom/glom_05-zoom.caption.md.
+ZBOX=1355,1995,1415,2055
+"$CA" draw factors -d "$D" -l t12-f48 --top-only --channels 31,5,27 --colors "$ROLE" --others "$GREY" $DN \
+  --bbox "$ZBOX" --scale 0.5 --fill-empty 2 -o "$OUT/maps/glom_05-zoom-t12"
+"$CA" draw genes -d "$D" -g PDPN,GPRC5A,EGFL7,RAMP2,IL1RL1,CRHBP \
+  --colors '#D55E00,#D55E00,#0072B2,#0072B2,#009E73,#009E73' --density-background --background-max 0.35 \
+  --bbox "$ZBOX" --scale 0.5 -o "$OUT/maps/glom_05-zoom-genes"
+"$CA" plot panel "$OUT/maps/glom_05-zoom-t12.t12-f48.png" "$OUT/maps/glom_05-zoom-genes.genes.png" -d "$D" --ncol 2 $DN \
+  --overview "$OUT/maps/glom_05-t12.t12-f48.png" --label-mode K:name \
+  --titles "t12-f48 factors (pixels),Transcripts of six marker genes" --title "glom_05, magnified (draft names)" \
+  --legend "t12-f48:$OUT/maps/glom_05-zoom-t12.factors.legend.tsv:31,5,27" \
+  --legend "genes:$OUT/maps/glom_05-zoom-genes.genes.legend.tsv" --legend-title "t12-f48 (draft names)" \
+  --legend-title "Marker genes (transcripts)" -o "$OUT/figures/glom_05.zoom"
+
 # 12. Flows of molecules between the labels of the three models, per region (top label per molecule), with the
 #     factor number on every node (K:name)
 SK=(--layers scres1,t12-f48,xeniumranger-cell --titles "snRNA-seq (scres1),t12-f48,Xenium Ranger cells" --hard

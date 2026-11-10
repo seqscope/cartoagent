@@ -37,9 +37,9 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
   belong in a Runbook. A skill's long reference material goes in `skills/<name>/reference/`.
   Check with `.venv/bin/python scripts/check-skills.py` (also run by the test suite).
 - **Use the glossary.** Dataset, Multi-sample dataset, Sample, Collection, Catalog, Run directory, FICTURE2 output,
-  Route, public copy, Access mode, Alias, Runbook, Promotion, Transcript, Summary, Skill, Guide, Names table, Labels
-  store, Parameter file mean exactly what `CONTEXT.md` says. When a new term or a hard-to-reverse
-  decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
+  Route, public copy, Access mode, Alias, Runbook, Promotion, Transcript, Summary, Display item, Item folder, Skill,
+  Guide, Names table, Labels store, Parameter file mean exactly what `CONTEXT.md` says. When a new term or a
+  hard-to-reverse decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
 - **Exit code 3 means ask the user.** Show the `choices` from the JSON result and wait.
 - **Bash commands must be checkable before they run.** Never start a command with `cd` (the session already runs
   in the repository root); use repository-relative or absolute paths; do not build file paths from variables or
@@ -53,6 +53,10 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
 - **Targeted iteration.** Change what was asked and show it. Ask before broad reruns when there is a real
   trade-off between turnaround and completeness.
 - **Look at every figure you produce** (Read the PNG) before reporting it.
+- **Display items** (`skills/display-items/SKILL.md`, section 10): only the images the user designates. Every
+  step behind them is a cartoagent command or a saved script that calls `cartoagent.record.write`, never
+  `python -c`. Run `cartoagent figures verify` before calling one reproduced or sharing it, Read any
+  `<name>.differences.png`, and never accept a difference silently; edit only `item.json`, then `figures refresh`.
 - **Report honestly.** Say when something is a hypothesis, a draft or unverified. Check numbers against the source
   tables. Names of factors and clusters stay DRAFT until the user approves them; run `cartoagent names approve`
   only for the rows the user approved in their own words (`--k` with exactly those rows; `--all` only when the

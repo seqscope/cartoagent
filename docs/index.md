@@ -47,6 +47,8 @@ It is built in four levels:
    or a group Runbook (in your group's private GitHub repository), as you say, and becomes public only when you
    promote it into the checkout's `runbooks/`.
 4. **Reproducible.** Every output has a `.provenance.json`; every Runbook has a `run.sh` that rebuilds its
-   results from the Catalogs.
+   results from the Catalogs. Each figure you keep as a result (a display item) gets its own folder that rebuilds
+   it without an agent, and a check that compares the rebuild with the original pixel by pixel
+   ([Reproducible display items](guides/reproducible-display-items.md)).
 5. **Ask when it is a scientific decision.** Skills give the evidence and a recommendation, then wait for you
    (exit code 3 means "ask the user").

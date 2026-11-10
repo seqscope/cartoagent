@@ -60,6 +60,7 @@ Group and public repositories track the same parts of a Runbook:
 | `prompts/`, `names/`, `params/` | yes | the key briefs verbatim, Names tables, Parameter files |
 | `transcripts/` | yes (public only with your consent) | exported Claude Code sessions |
 | `summary/` | yes | the Summary: `report.html` and the few images/tables the README shows |
+| `figures.yaml`, `items/` | yes | the figures manifest with its list of display items, and one folder per item: the image as made, its record, a note, `rebuild.sh` and its inputs ([Reproducible display items](../guides/reproducible-display-items.md)); `items/*/rebuilt/` is not tracked |
 | `results/` | **never** | everything `run.sh` produces |
 
 File sizes: anything over 10 MB draws a warning from `cartoagent runbook check`, and anything over 100 MB
@@ -82,7 +83,8 @@ Promotion:
    - no machine-specific absolute paths (`/Users/…`, `/home/…`) outside the transcripts
    - no references to personal or group Runbook folders (`personal/…`, `groups/…/runbooks`)
    - no file over 100 MB
-2. copies the record and `summary/` (never `results/`) into the checkout's `runbooks/<name>/`. Transcripts are
+2. copies the record, `summary/` and `items/` (never `results/` or `items/*/rebuilt/`) into the checkout's
+   `runbooks/<name>/`, and lists each display item with its state (a warning for each one not verified). Transcripts are
    copied only with `--transcripts`. Without either flag it asks interactively; under `--json` it exits 3 so the
    agent asks you.
 3. writes a `promoted:` block (date, tier it came from, group commit, transcripts yes/no) into the copied

@@ -1,0 +1,844 @@
+{
+  "format": "cartoagent display item",
+  "format_version": 1,
+  "name": "glom_05-panel",
+  "title": null,
+  "figure": null,
+  "added": "2026-11-10T08:04:55",
+  "image": {
+    "file": "glom_05-panel.png",
+    "rebuilt": "rebuilt/glom_05.panel.png"
+  },
+  "source": {
+    "image": "results/figures/glom_05.panel.png",
+    "record": "results/figures/glom_05.panel.plot.provenance.json",
+    "runbook": "compare-models-kidney"
+  },
+  "notes_files": {},
+  "data_sources": [
+    {
+      "name": "kidney-sc",
+      "where": "online Catalog",
+      "address": "s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml",
+      "id": "xenium-human-kidney-igan-bull2024-20260615-sc",
+      "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+      "dated_id": true,
+      "public_copy": null,
+      "route": "pmtiles",
+      "checksums": null,
+      "used_by": [
+        "s1",
+        "s3",
+        "s5",
+        "s7",
+        "s8",
+        "s9"
+      ]
+    }
+  ],
+  "data": {
+    "limit_mb": 20.0,
+    "total_mb": 9.518,
+    "saved": true,
+    "pieces": [
+      {
+        "path": "inputs/data/glom_05-t12.genes_all.tsv",
+        "kind": "export",
+        "from": "cache:extracts/xenium-human-kidney-igan-bull2024-20260615-sc-f286eb66/xenium-human-kidney-igan-bull2024-20260615-sc/947898ff10bb/genes_all.tsv",
+        "sha256": "a2aee0fcbdbd1cc2332da69132d4d20420046f71fb63c49c417b8730cfebbca2",
+        "size": 8594248,
+        "index": "inputs/data/glom_05-t12.genes_all.index"
+      },
+      {
+        "path": "inputs/data/glom_05-xrc.molecules.tsv",
+        "kind": "table",
+        "from": "molecule table (load_molecules) of the step's box",
+        "sha256": "a0f5299892e192f4911ed7ece5176e49366ad14797b450ec0defeb42df740939",
+        "size": 1385939,
+        "index": null
+      }
+    ]
+  },
+  "boxes": [
+    {
+      "step": "s3",
+      "image": "rebuilt/glom_05-t12.t12-f48.png",
+      "layer": "t12-f48",
+      "roi": "glom_05",
+      "bounds_um": [
+        1335.0,
+        1928.0,
+        1556.0,
+        2150.0
+      ],
+      "um_per_px": 1.0,
+      "size_px": [
+        221,
+        222
+      ],
+      "orient": "raw"
+    },
+    {
+      "step": "s5",
+      "image": "rebuilt/glom_05-sc.scres1.png",
+      "layer": "scres1",
+      "roi": "glom_05",
+      "bounds_um": [
+        1335.0,
+        1928.0,
+        1556.0,
+        2150.0
+      ],
+      "um_per_px": 1.0,
+      "size_px": [
+        221,
+        222
+      ],
+      "orient": "raw"
+    },
+    {
+      "step": "s7",
+      "image": "rebuilt/glom_05-xr.xeniumranger.png",
+      "layer": "xeniumranger",
+      "roi": "glom_05",
+      "bounds_um": [
+        1335.0,
+        1928.0,
+        1556.0,
+        2150.0
+      ],
+      "um_per_px": 1.0,
+      "size_px": [
+        221,
+        222
+      ],
+      "orient": "raw"
+    },
+    {
+      "step": "s8",
+      "image": "rebuilt/glom_05-xrc.xeniumranger-cell.png",
+      "layer": "xeniumranger-cell",
+      "roi": "glom_05",
+      "bounds_um": [
+        1335.0,
+        1928.0,
+        1556.0,
+        2150.0
+      ],
+      "um_per_px": 1.0,
+      "size_px": [
+        221,
+        222
+      ],
+      "orient": "raw"
+    }
+  ],
+  "rois": [
+    {
+      "name": "glom_05",
+      "file": "inputs/rois/glom.glom_05.geojson",
+      "hash": "d983d8a74c3b",
+      "sha256": "735a562a028b32dfa995907e8871febea726c45105843c66c5a00c9e68cddf4d",
+      "made_by": "s1"
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "what": "Find the regions (`roi detect`). Their outlines are kept in inputs/, so a rebuild uses the same outlines.",
+      "role": "choice",
+      "command": "cartoagent roi detect",
+      "record": "results/roi/glom.rois.provenance.json",
+      "ran": "2026-11-10T07:58:34",
+      "as_run": "cartoagent roi detect -d kidney-sc -m t12-f48 --target genes -g PDPN,GPRC5A,SNCA,IGF1,EGFL7,RAMP2,CD34,PECAM1,ECSCR --shape circle --sigma 12 --min-frac 0.15 --min-density 0.1 --min-mass 300 --min-radius 30 --max-radius 150 --name glom -o results/roi/glom",
+      "cwd": "../..",
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "after": [],
+      "comment": "",
+      "recompute": "cartoagent roi detect -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml -m t12-f48 --target genes -g PDPN,GPRC5A,SNCA,IGF1,EGFL7,RAMP2,CD34,PECAM1,ECSCR --shape circle --sigma 12 --min-frac 0.15 --min-density 0.1 --min-mass 300 --min-radius 30 --max-radius 150 --name glom -o rebuilt/recompute/s1/glom",
+      "saved_outputs": [
+        {
+          "saved": "inputs/rois/glom.glom_05.geojson",
+          "recomputed": "rebuilt/recompute/s1/glom.glom_05.geojson"
+        }
+      ],
+      "outputs": [
+        "inputs/rois/glom.glom_05.geojson"
+      ]
+    },
+    {
+      "id": "s2",
+      "what": "Kept as made by `cartoagent annotate apply`: inputs/names/kidney-sc.t12-f48.tsv.",
+      "role": "saved",
+      "command": "cartoagent annotate apply",
+      "record": "results/annotate/t12-f48.verified.annotations.provenance.json",
+      "ran": "2026-11-05T06:16:31",
+      "as_run": "cartoagent annotate apply annotations/t12-f48.verified.annotations.json --evidence results/annotate/t12-f48.evidence.json -o results/annotate/t12-f48.verified --annotator 'Claude Code agent (Annotator) + Verifier corrections' --names-out names/kidney-sc.t12-f48.tsv",
+      "cwd": "summary",
+      "code": {
+        "commit": "8669a48",
+        "uncommitted_edits": null,
+        "changed_files": []
+      },
+      "after": [],
+      "comment": "",
+      "outputs": [
+        "inputs/names/kidney-sc.t12-f48.tsv"
+      ]
+    },
+    {
+      "id": "s3",
+      "what": "Draw the map of t12-f48 (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.",
+      "role": "build",
+      "command": "cartoagent draw factors",
+      "record": "results/maps/glom_05-t12.factors.provenance.json",
+      "ran": "2026-11-10T07:58:36",
+      "as_run": "cartoagent draw factors -d kidney-sc --top-only --others '#3a3a3a' --draft-names -l t12-f48 --roi results/roi/glom.glom_05.geojson --pad 25 --channels 31,5,27 --colors '#D55E00,#0072B2,#009E73' -o results/maps/glom_05-t12",
+      "cwd": "../..",
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "after": [
+        "s1",
+        "s2"
+      ],
+      "comment": "",
+      "from_source": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l t12-f48 --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 31,5,27 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-t12 --scale 1 --names t12-f48:inputs/names/kidney-sc.t12-f48.tsv",
+      "data_piece": "inputs/data/glom_05-t12.genes_all.tsv",
+      "replay": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l t12-f48 --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 31,5,27 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-t12 --scale 1 --names t12-f48:inputs/names/kidney-sc.t12-f48.tsv --molecules inputs/data/glom_05-t12.genes_all.tsv",
+      "outputs": [
+        "rebuilt/glom_05-t12.t12-f48.png",
+        "rebuilt/glom_05-t12.t12-f48.png.json",
+        "rebuilt/glom_05-t12.factors.legend.tsv"
+      ]
+    },
+    {
+      "id": "s4",
+      "what": "Kept as made by `cartoagent annotate apply`: inputs/names/kidney-sc.scres1.tsv.",
+      "role": "saved",
+      "command": "cartoagent annotate apply",
+      "record": "results/annotate/scres1.verified.annotations.provenance.json",
+      "ran": "2026-11-05T06:16:49",
+      "as_run": "cartoagent annotate apply annotations/scres1.verified.annotations.json --evidence results/annotate/scres1.evidence.json -o results/annotate/scres1.verified --annotator 'Claude Code agent (Annotator) + Verifier corrections' --names-out names/kidney-sc.scres1.tsv",
+      "cwd": "summary",
+      "code": {
+        "commit": "8669a48",
+        "uncommitted_edits": null,
+        "changed_files": []
+      },
+      "after": [],
+      "comment": "",
+      "outputs": [
+        "inputs/names/kidney-sc.scres1.tsv"
+      ]
+    },
+    {
+      "id": "s5",
+      "what": "Draw the map of scres1 (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.",
+      "role": "build",
+      "command": "cartoagent draw factors",
+      "record": "results/maps/glom_05-sc.factors.provenance.json",
+      "ran": "2026-11-10T07:58:37",
+      "as_run": "cartoagent draw factors -d kidney-sc --top-only --others '#3a3a3a' --draft-names -l scres1 --roi results/roi/glom.glom_05.geojson --pad 25 --channels 17,25,19 --colors '#D55E00,#0072B2,#009E73' -o results/maps/glom_05-sc",
+      "cwd": "../..",
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "after": [
+        "s1",
+        "s4"
+      ],
+      "comment": "",
+      "from_source": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l scres1 --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 17,25,19 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-sc --scale 1 --names scres1:inputs/names/kidney-sc.scres1.tsv",
+      "data_piece": "inputs/data/glom_05-t12.genes_all.tsv",
+      "replay": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l scres1 --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 17,25,19 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-sc --scale 1 --names scres1:inputs/names/kidney-sc.scres1.tsv --molecules inputs/data/glom_05-t12.genes_all.tsv",
+      "outputs": [
+        "rebuilt/glom_05-sc.scres1.png",
+        "rebuilt/glom_05-sc.scres1.png.json",
+        "rebuilt/glom_05-sc.factors.legend.tsv"
+      ]
+    },
+    {
+      "id": "s6",
+      "what": "Kept as made by `cartoagent annotate apply`: inputs/names/kidney-sc.xeniumranger.tsv.",
+      "role": "saved",
+      "command": "cartoagent annotate apply",
+      "record": "results/annotate/xeniumranger.verified.annotations.provenance.json",
+      "ran": "2026-11-05T06:16:42",
+      "as_run": "cartoagent annotate apply annotations/xeniumranger.verified.annotations.json --evidence results/annotate/xeniumranger.evidence.json -o results/annotate/xeniumranger.verified --annotator 'Claude Code agent (Annotator) + Verifier corrections' --names-out names/kidney-sc.xeniumranger.tsv",
+      "cwd": "summary",
+      "code": {
+        "commit": "8669a48",
+        "uncommitted_edits": null,
+        "changed_files": []
+      },
+      "after": [],
+      "comment": "",
+      "outputs": [
+        "inputs/names/kidney-sc.xeniumranger.tsv"
+      ]
+    },
+    {
+      "id": "s7",
+      "what": "Draw the map of xeniumranger (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.",
+      "role": "build",
+      "command": "cartoagent draw factors",
+      "record": "results/maps/glom_05-xr.factors.provenance.json",
+      "ran": "2026-11-10T07:58:39",
+      "as_run": "cartoagent draw factors -d kidney-sc --top-only --others '#3a3a3a' --draft-names -l xeniumranger --roi results/roi/glom.glom_05.geojson --pad 25 --channels 12,19,22 --colors '#D55E00,#0072B2,#009E73' -o results/maps/glom_05-xr",
+      "cwd": "../..",
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "after": [
+        "s1",
+        "s6"
+      ],
+      "comment": "",
+      "from_source": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l xeniumranger --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 12,19,22 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-xr --scale 1 --names xeniumranger:inputs/names/kidney-sc.xeniumranger.tsv",
+      "data_piece": "inputs/data/glom_05-t12.genes_all.tsv",
+      "replay": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l xeniumranger --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 12,19,22 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-xr --scale 1 --names xeniumranger:inputs/names/kidney-sc.xeniumranger.tsv --molecules inputs/data/glom_05-t12.genes_all.tsv",
+      "outputs": [
+        "rebuilt/glom_05-xr.xeniumranger.png",
+        "rebuilt/glom_05-xr.xeniumranger.png.json",
+        "rebuilt/glom_05-xr.factors.legend.tsv"
+      ]
+    },
+    {
+      "id": "s8",
+      "what": "Draw the map of xeniumranger-cell (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.",
+      "role": "build",
+      "command": "cartoagent draw factors",
+      "record": "results/maps/glom_05-xrc.factors.provenance.json",
+      "ran": "2026-11-10T07:58:40",
+      "as_run": "cartoagent draw factors -d kidney-sc --top-only --others '#3a3a3a' --draft-names -l xeniumranger-cell --roi results/roi/glom.glom_05.geojson --pad 25 --channels 12,19,22 --colors '#D55E00,#0072B2,#009E73' -o results/maps/glom_05-xrc",
+      "cwd": "../..",
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "after": [
+        "s1",
+        "s6"
+      ],
+      "comment": "",
+      "from_source": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l xeniumranger-cell --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 12,19,22 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-xrc --scale 1 --names xeniumranger-cell:inputs/names/kidney-sc.xeniumranger.tsv",
+      "data_piece": "inputs/data/glom_05-xrc.molecules.tsv",
+      "replay": "cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l xeniumranger-cell --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 12,19,22 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-xrc --scale 1 --names xeniumranger-cell:inputs/names/kidney-sc.xeniumranger.tsv --molecules inputs/data/glom_05-xrc.molecules.tsv",
+      "outputs": [
+        "rebuilt/glom_05-xrc.xeniumranger-cell.png",
+        "rebuilt/glom_05-xrc.xeniumranger-cell.png.json",
+        "rebuilt/glom_05-xrc.factors.legend.tsv"
+      ]
+    },
+    {
+      "id": "s9",
+      "what": "Lay out the maps as one figure with titles, legends and scale bars.",
+      "role": "build",
+      "command": "cartoagent plot panel",
+      "record": "results/figures/glom_05.panel.plot.provenance.json",
+      "ran": "2026-11-10T07:58:42",
+      "as_run": "cartoagent plot panel results/maps/glom_05-t12.t12-f48.png results/maps/glom_05-sc.scres1.png results/maps/glom_05-xr.xeniumranger.png results/maps/glom_05-xrc.xeniumranger-cell.png -d kidney-sc --ncol 4 --draft-names --titles 't12-f48 (pixels),snRNA-seq scres1 (pixels),Xenium Ranger (pixel decode),Xenium Ranger (cells)' --label-mode K:name --title 'glom_05 (draft names)' --legend t12-f48:results/maps/glom_05-t12.factors.legend.tsv:31,5,27 --legend scres1:results/maps/glom_05-sc.factors.legend.tsv:17,25,19 --legend xeniumranger:results/maps/glom_05-xr.factors.legend.tsv:12,19,22 -o results/figures/glom_05.panel",
+      "cwd": "../..",
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "after": [
+        "s3",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "comment": "",
+      "from_source": "cartoagent plot panel rebuilt/glom_05-t12.t12-f48.png rebuilt/glom_05-sc.scres1.png rebuilt/glom_05-xr.xeniumranger.png rebuilt/glom_05-xrc.xeniumranger-cell.png -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --ncol 4 --draft-names --titles 't12-f48 (pixels),snRNA-seq scres1 (pixels),Xenium Ranger (pixel decode),Xenium Ranger (cells)' --label-mode K:name --title 'glom_05 (draft names)' --legend t12-f48:rebuilt/glom_05-t12.factors.legend.tsv:31,5,27 --legend scres1:rebuilt/glom_05-sc.factors.legend.tsv:17,25,19 --legend xeniumranger:rebuilt/glom_05-xr.factors.legend.tsv:12,19,22 -o rebuilt/glom_05.panel --names t12-f48:inputs/names/kidney-sc.t12-f48.tsv --names scres1:inputs/names/kidney-sc.scres1.tsv --names xeniumranger:inputs/names/kidney-sc.xeniumranger.tsv",
+      "replay": "cartoagent plot panel rebuilt/glom_05-t12.t12-f48.png rebuilt/glom_05-sc.scres1.png rebuilt/glom_05-xr.xeniumranger.png rebuilt/glom_05-xrc.xeniumranger-cell.png -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --ncol 4 --draft-names --titles 't12-f48 (pixels),snRNA-seq scres1 (pixels),Xenium Ranger (pixel decode),Xenium Ranger (cells)' --label-mode K:name --title 'glom_05 (draft names)' --legend t12-f48:rebuilt/glom_05-t12.factors.legend.tsv:31,5,27 --legend scres1:rebuilt/glom_05-sc.factors.legend.tsv:17,25,19 --legend xeniumranger:rebuilt/glom_05-xr.factors.legend.tsv:12,19,22 -o rebuilt/glom_05.panel --names t12-f48:inputs/names/kidney-sc.t12-f48.tsv --names scres1:inputs/names/kidney-sc.scres1.tsv --names xeniumranger:inputs/names/kidney-sc.xeniumranger.tsv",
+      "outputs": [
+        "rebuilt/glom_05.panel.pdf",
+        "rebuilt/glom_05.panel.png"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "inputs/rois/glom.glom_05.geojson",
+      "kind": "roi",
+      "source": "results/roi/glom.glom_05.geojson",
+      "sha256": "735a562a028b32dfa995907e8871febea726c45105843c66c5a00c9e68cddf4d",
+      "size": 6209
+    },
+    {
+      "path": "inputs/names/kidney-sc.t12-f48.tsv",
+      "kind": "names",
+      "source": "names/kidney-sc.t12-f48.tsv",
+      "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+      "size": 10681
+    },
+    {
+      "path": "inputs/names/kidney-sc.scres1.tsv",
+      "kind": "names",
+      "source": "names/kidney-sc.scres1.tsv",
+      "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+      "size": 7021
+    },
+    {
+      "path": "inputs/names/kidney-sc.xeniumranger.tsv",
+      "kind": "names",
+      "source": "names/kidney-sc.xeniumranger.tsv",
+      "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+      "size": 5910
+    },
+    {
+      "path": "inputs/data/glom_05-t12.genes_all.tsv",
+      "kind": "data",
+      "source": "cache:extracts/xenium-human-kidney-igan-bull2024-20260615-sc-f286eb66/xenium-human-kidney-igan-bull2024-20260615-sc/947898ff10bb/genes_all.tsv",
+      "sha256": "a2aee0fcbdbd1cc2332da69132d4d20420046f71fb63c49c417b8730cfebbca2",
+      "size": 8594248,
+      "index": "inputs/data/glom_05-t12.genes_all.index"
+    },
+    {
+      "path": "inputs/data/glom_05-xrc.molecules.tsv",
+      "kind": "data",
+      "source": "molecule table (load_molecules) of the step's box",
+      "sha256": "a0f5299892e192f4911ed7ece5176e49366ad14797b450ec0defeb42df740939",
+      "size": 1385939,
+      "index": null
+    }
+  ],
+  "outputs": [
+    {
+      "path": "glom_05-panel.png",
+      "sha256": "43e25776fbd2cf365eb58c52ca376470d4083c922a69a9e90c9eebe4288c6196",
+      "size": 193725,
+      "source": "results/figures/glom_05.panel.png",
+      "pixel_sha256": "e5b3e0fb5bb68224d86e94be0486dab2e5348db40915fde0772a5d5961f9fd76",
+      "size_px": [
+        1972,
+        794
+      ]
+    },
+    {
+      "path": "glom_05-panel.pdf",
+      "sha256": "6310f3d9d7285b94bfb918f9a9c98195df3657deccbb22f67e89d4dc7a842c06",
+      "size": 77533,
+      "source": "results/figures/glom_05.panel.pdf"
+    }
+  ],
+  "versions": {
+    "cartoagent": [
+      {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      {
+        "commit": "8669a48",
+        "uncommitted_edits": null,
+        "changed_files": []
+      }
+    ],
+    "tools": {
+      "punkst": "v0.1.2-47-g0294f8d",
+      "spatula": "v1.2.0-36-g1eabdb7",
+      "pmpoint": "v1.0.0-33-ge4960de",
+      "pmtiles": null
+    },
+    "python": {
+      "python": "3.12.14",
+      "matplotlib": "3.11.2",
+      "Pillow": "13.0.0",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1"
+    },
+    "recorded_by_all_steps": true
+  },
+  "good_to_know": [
+    "Draft names: some labels are draft names (`--draft-names`), not yet approved.",
+    "The cartoagent code had uncommitted edits when this was made (CONTEXT.md, cartoagent/commands/draw.py, cartoagent/commands/figures.py, cartoagent/figures.py, cartoagent/molecules.py, cartoagent/report/assets/report.css, cartoagent/report/render.py, cartoagent/report/spec.py, cartoagent/runbook.py, cartoagent/tools.py, docs/reference/cli-contract.md, docs/reference/repository.md, mkdocs.yml, skills/display-items/SKILL.md, skills/display-items/reference/item-conventions.md, tests/test_cli_parity.py)."
+  ],
+  "status": "verified",
+  "checks": [
+    {
+      "date": "2026-11-10T08:04:58",
+      "from_source": false,
+      "recompute": false,
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "short": "30fdeb3",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CLAUDE.md",
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/molecules.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/concepts/private-public.md",
+          "docs/getting-started.md",
+          "docs/guides/analysis-commands.md",
+          "docs/guides/writing-runbooks.md",
+          "docs/index.md",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/cartoagent/SKILL.md",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "skills/runbooks/SKILL.md",
+          "skills/session-report/SKILL.md",
+          "skills/session-report/reference/spec-format.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "tools": {
+        "punkst": "v0.1.2-47-g0294f8d",
+        "spatula": "v1.2.0-36-g1eabdb7",
+        "pmpoint": "v1.0.0-33-ge4960de",
+        "pmtiles": null
+      },
+      "python": {
+        "python": "3.12.14",
+        "matplotlib": "3.11.2",
+        "Pillow": "13.0.0",
+        "numpy": "2.5.4",
+        "pandas": "3.1.0",
+        "scipy": "1.18.1"
+      },
+      "log_tail": [
+        "[cartoagent INFO] frame: Frame((1335.0, 1928.0, 1556.0, 2150.0), scale=1, size=(221, 222))",
+        "[cartoagent WARNING] xenium-human-kidney-igan-bull2024-20260615-sc xeniumranger: draft names applied for K 0-23 (--draft-names): outputs and captions must say 'draft names'",
+        "[cartoagent INFO] frame: Frame((1335.0, 1928.0, 1556.0, 2150.0), scale=1, size=(221, 222))",
+        "[cartoagent WARNING] xenium-human-kidney-igan-bull2024-20260615-sc xeniumranger-cell: draft names applied for K 0-23 (--draft-names): outputs and captions must say 'draft names'",
+        "[cartoagent INFO] xeniumranger-cell: 33288/33361 molecules labelled in the frame (molecule table route)",
+        "[cartoagent WARNING] t12-f48: draft names applied for K 0-47 (--draft-names): the figure and its caption must say 'draft names'",
+        "[cartoagent WARNING] scres1: draft names applied for K 0-30 (--draft-names): the figure and its caption must say 'draft names'",
+        "[cartoagent WARNING] xeniumranger: draft names applied for K 0-23 (--draft-names): the figure and its caption must say 'draft names'"
+      ],
+      "size_original": [
+        1972,
+        794
+      ],
+      "size_rebuilt": [
+        1972,
+        794
+      ],
+      "pixels_total": 1565768,
+      "identical": true,
+      "same_size": true,
+      "pixels_differ": 0,
+      "result": "verified"
+    },
+    {
+      "date": "2026-11-10T08:05:37",
+      "from_source": true,
+      "recompute": true,
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "short": "30fdeb3",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CLAUDE.md",
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/items.py",
+          "cartoagent/molecules.py",
+          "cartoagent/record.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/concepts/private-public.md",
+          "docs/getting-started.md",
+          "docs/guides/analysis-commands.md",
+          "docs/guides/writing-runbooks.md",
+          "docs/index.md",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "skills/cartoagent/SKILL.md",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "skills/runbooks/SKILL.md",
+          "skills/session-report/SKILL.md",
+          "skills/session-report/reference/spec-format.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "tools": {
+        "punkst": "v0.1.2-47-g0294f8d",
+        "spatula": "v1.2.0-36-g1eabdb7",
+        "pmpoint": "v1.0.0-33-ge4960de",
+        "pmtiles": null
+      },
+      "python": {
+        "python": "3.12.14",
+        "matplotlib": "3.11.2",
+        "Pillow": "13.0.0",
+        "numpy": "2.5.4",
+        "pandas": "3.1.0",
+        "scipy": "1.18.1"
+      },
+      "recompute_results": [
+        {
+          "step": "s1",
+          "ok": true,
+          "outputs": [
+            {
+              "saved": "inputs/rois/glom.glom_05.geojson",
+              "same": true,
+              "how": "same outlines"
+            }
+          ]
+        }
+      ],
+      "choices_same": true,
+      "log_tail": [
+        "[cartoagent WARNING] xenium-human-kidney-igan-bull2024-20260615-sc xeniumranger: draft names applied for K 0-23 (--draft-names): outputs and captions must say 'draft names'",
+        "[cartoagent INFO] frame: Frame((1335.0, 1928.0, 1556.0, 2150.0), scale=1, size=(221, 222))",
+        "[cartoagent WARNING] xenium-human-kidney-igan-bull2024-20260615-sc xeniumranger-cell: draft names applied for K 0-23 (--draft-names): outputs and captions must say 'draft names'",
+        "[cartoagent INFO] xeniumranger-cell [bbox]: 33288/33361 molecules in a cell, 33288 labeled (99.8%); 0 in cells without a label",
+        "[cartoagent INFO] xeniumranger-cell: 33288/33361 molecules labelled in the frame (molecule table route)",
+        "[cartoagent WARNING] t12-f48: draft names applied for K 0-47 (--draft-names): the figure and its caption must say 'draft names'",
+        "[cartoagent WARNING] scres1: draft names applied for K 0-30 (--draft-names): the figure and its caption must say 'draft names'",
+        "[cartoagent WARNING] xeniumranger: draft names applied for K 0-23 (--draft-names): the figure and its caption must say 'draft names'"
+      ],
+      "size_original": [
+        1972,
+        794
+      ],
+      "size_rebuilt": [
+        1972,
+        794
+      ],
+      "pixels_total": 1565768,
+      "identical": true,
+      "same_size": true,
+      "pixels_differ": 0,
+      "result": "verified"
+    },
+    {
+      "date": "2026-11-10T09:47:13",
+      "from_source": false,
+      "recompute": false,
+      "code": {
+        "commit": "30fdeb367663e53ae0c83c5b09546abe498ea057",
+        "short": "30fdeb3",
+        "uncommitted_edits": true,
+        "changed_files": [
+          "CLAUDE.md",
+          "CONTEXT.md",
+          "cartoagent/commands/draw.py",
+          "cartoagent/commands/figures.py",
+          "cartoagent/figures.py",
+          "cartoagent/items.py",
+          "cartoagent/molecules.py",
+          "cartoagent/record.py",
+          "cartoagent/report/assets/report.css",
+          "cartoagent/report/render.py",
+          "cartoagent/report/spec.py",
+          "cartoagent/runbook.py",
+          "cartoagent/tools.py",
+          "docs/concepts/private-public.md",
+          "docs/getting-started.md",
+          "docs/guides/analysis-commands.md",
+          "docs/guides/writing-runbooks.md",
+          "docs/index.md",
+          "docs/reference/cli-contract.md",
+          "docs/reference/repository.md",
+          "mkdocs.yml",
+          "runbooks/compare-models-kidney/README.md",
+          "runbooks/compare-models-kidney/run.sh",
+          "skills/cartoagent/SKILL.md",
+          "skills/display-items/SKILL.md",
+          "skills/display-items/reference/item-conventions.md",
+          "skills/runbooks/SKILL.md",
+          "skills/session-report/SKILL.md",
+          "skills/session-report/reference/spec-format.md",
+          "tests/test_cli_parity.py"
+        ]
+      },
+      "tools": {
+        "punkst": "v0.1.2-47-g0294f8d",
+        "spatula": "v1.2.0-36-g1eabdb7",
+        "pmpoint": "v1.0.0-33-ge4960de",
+        "pmtiles": null
+      },
+      "python": {
+        "python": "3.12.14",
+        "matplotlib": "3.11.2",
+        "Pillow": "13.0.0",
+        "numpy": "2.5.4",
+        "pandas": "3.1.0",
+        "scipy": "1.18.1"
+      },
+      "log_tail": [
+        "[cartoagent INFO] frame: Frame((1335.0, 1928.0, 1556.0, 2150.0), scale=1, size=(221, 222))",
+        "[cartoagent WARNING] xenium-human-kidney-igan-bull2024-20260615-sc xeniumranger: draft names applied for K 0-23 (--draft-names): outputs and captions must say 'draft names'",
+        "[cartoagent INFO] frame: Frame((1335.0, 1928.0, 1556.0, 2150.0), scale=1, size=(221, 222))",
+        "[cartoagent WARNING] xenium-human-kidney-igan-bull2024-20260615-sc xeniumranger-cell: draft names applied for K 0-23 (--draft-names): outputs and captions must say 'draft names'",
+        "[cartoagent INFO] xeniumranger-cell: 33288/33361 molecules labelled in the frame (molecule table route)",
+        "[cartoagent WARNING] t12-f48: draft names applied for K 0-47 (--draft-names): the figure and its caption must say 'draft names'",
+        "[cartoagent WARNING] scres1: draft names applied for K 0-30 (--draft-names): the figure and its caption must say 'draft names'",
+        "[cartoagent WARNING] xeniumranger: draft names applied for K 0-23 (--draft-names): the figure and its caption must say 'draft names'"
+      ],
+      "size_original": [
+        1972,
+        794
+      ],
+      "size_rebuilt": [
+        1972,
+        794
+      ],
+      "pixels_total": 1565768,
+      "identical": true,
+      "same_size": true,
+      "pixels_differ": 0,
+      "result": "verified"
+    }
+  ],
+  "quick_check": {
+    "date": "2026-11-10T08:04:55",
+    "ok": true,
+    "problems": []
+  }
+}

@@ -65,6 +65,12 @@ Every command that writes analysis outputs also writes `<out>[.<kind>].provenanc
 - every external tool command that ran
 - which label names it read (`names`, the same object as in the `--json` result), when it read any
 - the genes_all checks it ran (`genes_all_kept`, the same object as in the `--json` result), when it ran any
+- the full code commit and whether the checkout had uncommitted edits (and in which files), the versions of punkst,
+  spatula, pmpoint, pmtiles and of Python and its plotting libraries, the checksum of each output and of each
+  input file it names (record version 2; keys in [Display items format](display-items-format.md))
+
+A custom script writes the same record with `cartoagent.record.write(...)`, so that `cartoagent figures add` can
+trace a display item through it.
 
 Commands that share an output prefix use different `<kind>`s, so they never overwrite each other's
 provenance.

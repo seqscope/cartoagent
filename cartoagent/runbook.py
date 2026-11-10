@@ -604,6 +604,8 @@ def _tracked_files(folder, include_transcripts=True):
         top = rel.parts[0]
         if top in UNTRACKED_PARTS:
             continue
+        if top == "items" and len(rel.parts) > 3 and rel.parts[2] == "rebuilt":   # a display item's rebuild output
+            continue
         if top == "transcripts" and not include_transcripts:
             continue
         yield p, rel
@@ -652,6 +654,9 @@ def check(folder, public=None, include_transcripts=True):
             _check_alias_paths(alias, e, folder, public, add)
     if not (folder / "run.sh").is_file():
         add(Issue("warning", "run.sh", "missing: the runbook cannot be reproduced"))
+    from cartoagent import items as itemsmod     # display items not verified: warned, never blocking
+    for w in itemsmod.warnings(folder):
+        add(Issue("warning", "items/", w))
     if meta or (folder / "names").is_dir():
         _check_names(folder, meta, add)
 
@@ -843,6 +848,8 @@ def promote(name, transcripts, remove_private=False, dry_run=False, today=None, 
               "removed_private": False, "removed_how": None, "dry_run": dry_run}
     # Aliases with local: (check() made sure each has public:): elsewhere run.sh falls back to the public copy,
     # whose PMTiles route can give slightly different numbers than the fic Route on the local Run directory.
+    from cartoagent import items as itemsmod
+    result["items"] = itemsmod.status_rows(src)
     result["local_aliases"] = local_aliases(load_meta(src))
     result["fic_route_outputs"] = fic_route_outputs(src)
     if result["local_aliases"]:

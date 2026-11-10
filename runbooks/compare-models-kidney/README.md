@@ -385,11 +385,21 @@ The numbered sections of `run.sh` have every command with its exact parameters (
 9. `pseudobulk --pool` and `markers --pseudobulk` (glomeruli), `markers --roi "$INF"`.
 10. `compare-models --models <a>,<b> --genes panel` for three pairs.
 11. `draw factors --top-only --channels ...` and `plot panel`: the maps.
+    **11b** `draw factors` and `draw genes` in a 60 µm box of glom_05 at 0.5 µm per pixel, `plot panel --overview`:
+    the magnified view.
 12. `sankey --layers scres1,t12-f48,xeniumranger-cell --hard --label-mode K:name`;
     **12b** `plot dotplot` per region; **12c** `composition --gene-sets marker-sets.<region>.tsv` and
     `plot marker-shares`; **12d** `plot crosstab --style dot`; **12e** `extract --bbox` per glomerulus,
     `radial.py`, `roi show -k 31,27`.
 13. `report image` and `cp`: the WebP figures and tables in `summary/`.
+
+**Display items.** Two figures can be rebuilt without running `run.sh` or any AI agent: the glomerulus maps
+(`items/glom_05-panel/`, the image of `summary/glomerulus-maps.webp`) and the magnified view of glom_05
+(`items/glom_05-zoom/`). Each folder holds the image as made, the small piece of data it needs, the glomerulus
+outline and the Names tables it used, `rebuild.sh` and a note (`<name>.reproduce.md`) that explains every command.
+`cartoagent figures verify --runbook compare-models-kidney` rebuilds both with the installed cartoagent and
+compares them pixel by pixel with the originals; both came out identical on 2026-11-10, from the saved data and
+from the online Catalog.
 
 ## Open questions
 

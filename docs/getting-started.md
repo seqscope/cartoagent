@@ -178,6 +178,13 @@ cartoagent runbook check igan-glomeruli          # warnings list what is unfinis
 cartoagent runbook transcript igan-glomeruli     # the session, into transcripts/
 ```
 
+**Keep a figure as a result.** When a figure is one you will show others (a Summary image, a panel for a paper),
+ask Claude to **"make this figure a display item"**. It runs `cartoagent figures add` on the image, which copies
+everything the figure needs into the Runbook's `items/<name>/` folder with a note and a `rebuild.sh`, and
+`cartoagent figures verify`, which rebuilds the figure and compares it with the original pixel by pixel. Anyone in
+your group with cartoagent installed can then rebuild it without an agent. See
+[Reproducible display items](guides/reproducible-display-items.md).
+
 A group Runbook is committed when you ask: *"commit igan-glomeruli"* runs
 `cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1"`, a local commit. You share it with the group
 yourself: `git -C groups/<repository> push` (and `git -C groups/<repository> pull --ff-only` brings in the others'

@@ -1484,6 +1484,87 @@ def coverage(df, layers):
     return pd.DataFrame(rows)
 
 
+# ---------------------------------------------------------------- saved molecule tables (display items)
+
+SAVED_ROUTE = "saved"      # df.attrs['route'] of a table read from a saved piece (draw --molecules)
+
+
+def saved_files(path):
+    """(tsv, index or None) of a saved molecule table given as FILE.tsv[.gz] or as its prefix FILE: a punkst
+    export (FILE.tsv + FILE.index, the cache's genes_all format) or a plain table written by write_saved."""
+    p = Path(path)
+    if not p.is_file() and Path(f"{p}.tsv").is_file():
+        p = Path(f"{p}.tsv")
+    if not p.is_file():
+        raise UserFixableError(f"--molecules {path}: no such file")
+    stem = str(p)[:-4] if p.name.endswith(".tsv") else None
+    idx = Path(f"{stem}.index") if stem is not None and Path(f"{stem}.index").is_file() else None
+    return p, idx
+
+
+def saved_layer_prefix(header, layer):
+    """The column prefix of `layer` in a saved table's header: its id ('<id>_K1'), else its decode id; None."""
+    hdr = {RENAME.get(h, h) for h in header}
+    for pre in (layer.id, getattr(layer, "decode_id", None)):
+        if pre and f"{pre}_K1" in hdr:
+            return pre
+    return None
+
+
+def read_saved(path, layers=(), genes=None):
+    """A load_molecules-shaped table (x y gene count cell_id roi + each Layer's columns, in the saved row order)
+    from a saved molecule table; a Layer's columns may be named by its id or its decode id. Exit 4 when a Layer or
+    a gene is missing. attrs: route 'saved', source ['saved'], layers, joins [], coord_mode 'saved'."""
+    tsv, _ = saved_files(path)
+    header = read_header(tsv)
+    lays = [] if _explicit_none(layers) else list(layers or [])
+    want, ren = list(BASE_COLS), {}
+    for ly in lays:
+        pre = saved_layer_prefix(header, ly)
+        if pre is None:
+            have = sorted({h[:-3] for h in header if h.endswith("_K1")})
+            raise UserFixableError(f"{tsv}: no columns for layer {ly.id} (has {have}); save the table with this "
+                                   "layer, or draw from the Dataset (leave out --molecules)")
+        norm = {RENAME.get(h, h) for h in header}
+        for c in ly.columns:
+            src = f"{pre}{c[len(ly.id):]}"
+            if src in norm:
+                want.append(src)
+                ren[src] = c
+    df = _read_base(tsv, list(dict.fromkeys(want)))
+    df = df.rename(columns=ren)
+    for ly in lays:
+        for c in ly.columns:
+            if c not in df.columns:
+                df[c] = np.full(len(df), -1, dtype=np.int16) if c[-2] == "K" else np.zeros(len(df), np.float32)
+    if genes:
+        bad = [g for g in genes if g not in set(df["gene"].astype(str))]
+        if bad:
+            raise UserFixableError(f"{tsv}: gene(s) not in the saved table: {', '.join(bad)}")
+        df = df[df["gene"].isin(genes)].reset_index(drop=True)
+        for c in ("gene", "cell_id"):
+            if isinstance(df[c].dtype, pd.CategoricalDtype):
+                df[c] = df[c].cat.remove_unused_categories()
+    df["roi"] = pd.Categorical.from_codes(np.zeros(len(df), dtype=np.int8), ["saved"])
+    out = df[BASE_COLS + ["roi"] + [c for ly in lays for c in ly.columns]].copy()
+    out.attrs.update({"layers": [ly.id for ly in lays], "route": SAVED_ROUTE, "source": [SAVED_ROUTE],
+                      "joins": [], "coord_mode": "saved", "saved_table": str(tsv)})
+    return out
+
+
+def write_saved(df, path):
+    """Write a load_molecules table as a saved piece that read_saved gives back exactly: every value at full
+    precision (shortest round-trip repr), the rows in their order, no `roi` column."""
+    cols = [c for c in df.columns if c != "roi"]
+    out = df[cols].copy()
+    for c in out.columns:
+        if isinstance(out[c].dtype, pd.CategoricalDtype):
+            out[c] = out[c].astype(str)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    out.rename(columns={"x": "#x"}).to_csv(path, sep="\t", index=False)
+    return Path(path)
+
+
 def load_decode(ds, layer, bbox=None, rois=None, refresh=False, source="auto"):
     """One decode layer: columns x y gene count roi <layer>_K1.._P3 (whole sample by default).
 
