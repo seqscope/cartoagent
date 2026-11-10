@@ -14,6 +14,11 @@ Pseudobulks are computed from the molecule table extracted from the Catalog's ge
 (cartoagent.molecules, cached per ROI) as sum(count * P) per (gene, K) over the top-k slots, K >= 0 (missing is
 never a column; '<cell>-cell' layers use count). ROI and whole-Sample pseudobulks therefore come from one
 source; the published pixel pseudobulk (`post`) is inflated relative to molecule counts and is never mixed in.
+--source auto|pmtiles|fic picks the Route (docs/adr/0010): on a local Run directory 'auto' reads a decode Layer
+from its FICTURE2 output (molecules.load_decode: the fic molecule table, every molecule of the region, unlabelled
+ones included, as load_molecules gives); 'pmtiles' reproduces the public numbers. Each pseudobulk is cached per ROI as
+pseudobulk.<layer>.<route>.tsv (+ .json: coverage, molecules), keyed on the concrete Route, never 'auto'; both ROIs
+of a comparison (and --rest's whole Sample) use one Route. Ported from miniagent commands/markers.py pseudobulk.
 A --pseudobulk/--compare file is `gene` (or `Feature`) then one column per K; `.gz` and spatula's `-1`
 (missing) column are handled.
 
@@ -27,6 +32,7 @@ Outputs (next to --out):
   <out>.markers.provenance.json
 """
 
+import json
 import logging
 import tempfile
 import time
@@ -100,6 +106,7 @@ def register(subparsers):
     p.add_argument("--top", type=int, default=20, help="keep the top N genes per label (0 = all) [20]")
     p.add_argument("--factors", "-k", help="comma list of labels K to report (default: all)")
     p.add_argument("--refresh", action="store_true", help="re-extract the molecules even when cached")
+    S.add_source_arg(p)
     p.set_defaults(func=run)
 
 
@@ -136,29 +143,87 @@ def write_pseudobulk(pb, path):
     return write_tsv(out.reset_index(), path, float_format="%.4f")
 
 
-def pseudobulk(ds, ly, roi=None, refresh=False):
+PB_SOURCE = {"pmtiles": "genes PMTiles molecules (sum count*P)",
+             "fic": "Run directory FICTURE2 output (sum count*P)"}
+
+
+def _empty_pb(n, route):
+    pb = pd.DataFrame(columns=range(n), dtype=float)
+    pb.index.name = "gene"
+    pb.attrs.update(source=route, route=route, coverage=float("nan"), n_molecules=0)
+    return pb
+
+
+def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     """gene x K pseudobulk (index gene, int columns 0..n-1) of a layer over one ROI (Roi) or the whole Sample
-    (roi=None), summed by summaries.pseudobulk from the molecule table. attrs: source, coverage, n_molecules.
-    Empty (no rows) in dry-run or when the ROI holds no molecules."""
-    df = M.load_molecules(ds, rois=[roi] if roi is not None else None, layers=[ly], refresh=refresh)
+    (roi=None), summed by summaries.pseudobulk. source: auto | pmtiles | fic (molecules.choose_source). A decode
+    Layer is read with molecules.load_decode (the molecule table restricted to the Layer, on either Route), a
+    '-cell' Layer with load_molecules. Cached as pseudobulk.<layer>.<route>.tsv (+ .json) in the region's cache
+    folder; refresh recomputes it. attrs: source and route (the concrete Route), coverage (labelled mass / count of
+    the molecules read), n_molecules, rows ('molecules'), cache.
+    Empty (no rows) in dry-run or when the ROI holds no molecules. Ported from miniagent commands/markers.py
+    pseudobulk (cache name, route key)."""
+    route = M.choose_source(ds, [ly], source)
     n = int(ly.n_labels)
+    reg = M.regions([roi] if roi is not None else None)[0]
+    path = None if tools.is_dry_run() else reg.dir(ds) / f"pseudobulk.{M.safe_name(ly.id)}.{route}.tsv"
+    meta_path = None if path is None else path.with_suffix(".json")
+    stamp = M.run_stamp(_run_sources(ds, ly)) if route == "fic" else None
+    meta = json.loads(meta_path.read_text()) if path is not None and path.exists() and meta_path.exists() else None
+    # a cache written from a .bin dump (rows 'decoded', before 2026-11-09) left unlabelled molecules out: rebuild
+    if (meta is not None and not refresh and meta.get("run_stamp") == stamp
+            and meta.get("rows", "molecules") == "molecules"):
+        pb = read_pseudobulk(path)
+        pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
+        meta.pop("run_stamp", None)
+        _record_reads(ds, ly, route, meta)
+        pb.attrs.update(meta, source=route, route=route, cache=str(path))
+        log.info("pseudobulk %s %s (%s): cached %s", ly.id, reg.name, route, path)
+        return pb
+    rois = [roi] if roi is not None else None
+    if ly.kind == "decode":
+        df = M.load_decode(ds, ly, rois=rois, refresh=refresh, source=route)
+    else:
+        df = M.load_molecules(ds, rois=rois, layers=[ly], refresh=refresh, source=route)
     if tools.is_dry_run() or len(df) == 0:
         if not tools.is_dry_run():
             log.warning("%s: no molecules in %s", ds.name, roi.name if roi is not None else "the Sample")
-        pb = pd.DataFrame(columns=range(n), dtype=float)
-        pb.index.name = "gene"
-        pb.attrs.update(source="pmtiles", coverage=float("nan"), n_molecules=0)
-        return pb
+        return _empty_pb(n, route)
     (t,) = S.pseudobulk(ds, df, ly, hard=ly.hard).values()
     pb = t.set_index("gene")
     pb.columns = [int(c) for c in pb.columns]
     pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0).astype(float)
     cov = M.coverage(df, [ly])
     c = float(cov["coverage"].iloc[0]) if len(cov) else float("nan")
-    log.info("pseudobulk %s %s: %d molecules, mass %.1f, coverage %.3f", ly.id,
-             roi.name if roi is not None else "whole Sample", len(df), float(pb.to_numpy().sum()), c)
-    pb.attrs.update(source="pmtiles", coverage=c, n_molecules=len(df))
+    rows = df.attrs.get("rows", "molecules")
+    log.info("pseudobulk %s %s (%s, %s rows): %d molecules, mass %.1f, coverage %.3f", ly.id,
+             reg.name, route, rows, len(df), float(pb.to_numpy().sum()), c)
+    meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows}
+    write_pseudobulk(pb, path)
+    meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
+    pb.attrs.update(meta, source=route, route=route, cache=str(path))
     return pb
+
+
+def _run_sources(ds, ly):
+    """The Run directory files a fic-Route pseudobulk of a Layer may rest on (their stamp invalidates the cache when
+    one is re-written in place); nothing is recorded for provenance here."""
+    if ly.kind == "decode":
+        return [ds.pixel_decode(ly.model, record=False), ds.tiled_prefix(record=False)]
+    return [ds.tiled_prefix(record=False), ds.cell_clusters(ly.model, record=False)]
+
+
+def _record_reads(ds, ly, route, meta):
+    """A cached pseudobulk of the fic Route still names the Run directory files it was built from in the provenance
+    (the Dataset hooks record them)."""
+    if route != "fic":
+        return
+    if ly.kind == "decode":
+        ds.pixel_decode(ly.model)
+        ds.tiled_prefix()
+    else:
+        ds.tiled_prefix()
+        ds.cell_clusters(ly.model)
 
 
 def rest_pseudobulk(whole, roi_pb):
@@ -369,8 +434,7 @@ def run(args):
     names = ly.names if ly is not None else {}
     outputs, inputs, notes = [], {}, {}
     if ds is not None:
-        inputs.update(dataset=ds.name, sample=ds.sample, model=ds.model, layer=layer_id,
-                      catalog=getattr(ds, "catalog_url", None))
+        inputs.update(dataset=None, sample=ds.sample, model=ds.model, layer=layer_id)
     rois = list(args.roi or [])
     min_gt = args.min_gene_total
     if min_gt is None:
@@ -433,7 +497,7 @@ def run(args):
                     if len(rois) > 1:
                         raise UserFixableError("1-vs-rest markers take one --roi; use --compare for two")
                     r = roimod.load_roi(rois[0])
-                    pb = pseudobulk(ds, ly, r, args.refresh)
+                    pb = pseudobulk(ds, ly, r, args.refresh, source=args.source)
                     if tools.is_dry_run():   # show de-chisq on the pseudobulk a real run would write
                         run_dechisq([f"{out}.pseudobulk.tsv"], f"{out}.dechisq.tsv", neighbors=args.neighbors,
                                     **thr)
@@ -442,8 +506,9 @@ def run(args):
                     write_pseudobulk(pb, f"{out}.pseudobulk.tsv")
                     outputs.append(f"{out}.pseudobulk.tsv")
                     inputs.update(roi={"name": r.name, "file": str(rois[0]), "hash": roimod.roi_hash(r)},
-                                  pseudobulk_source="genes PMTiles molecules (sum count*P)")
-                    notes.update(coverage=pb.attrs.get("coverage"), n_molecules=pb.attrs.get("n_molecules"))
+                                  pseudobulk_source=PB_SOURCE[pb.attrs["route"]], route=pb.attrs["route"])
+                    notes.update(coverage=pb.attrs.get("coverage"), n_molecules=pb.attrs.get("n_molecules"),
+                                 rows=pb.attrs.get("rows"))
                 res = run_dechisq([_punkst_input(pb, tmp, "in")], f"{out}.dechisq.tsv",
                                   neighbors=args.neighbors, **thr)
                 if tools.is_dry_run():
@@ -459,11 +524,13 @@ def run(args):
     outputs.append(f"{out}.markers.tsv")
     params["elapsed_s"] = round(time.time() - t0, 2)
     notes["n_rows"] = len(t)
+    if ds is not None:   # after the reads, so the Run directory files read are listed
+        inputs["dataset"] = S.dataset_record(ds, inputs.get("route"))
     prov = tools.write_provenance(out, kind="markers", inputs=inputs, outputs=outputs, params=params, notes=notes)
     summary = summarize(t, mode)
     _echo(ds, layer_id, mode, published, params, summary, outputs, prov)
     return {"dataset": ds.name if ds else None, "sample": ds.sample if ds else None, "layer": layer_id,
-            "mode": mode, "published_level": published if mode == "published" else None,
+            "mode": mode, "route": inputs.get("route"), "published_level": published if mode == "published" else None,
             "label_a": params.get("label_a"), "label_b": params.get("label_b"),
             "n_rows": int(len(t)), "outputs": [str(o) for o in outputs],
             "provenance": str(prov) if prov else None, "coverage": notes.get("coverage"),
@@ -497,25 +564,27 @@ def _compare_inputs(args, ds, ly, rois, outputs, inputs, notes):
     if ds is None:
         raise UserFixableError("--compare without files needs a Dataset and two --roi (or one with --rest)")
     rs = [roimod.load_roi(r) for r in rois]
+    route = M.choose_source(ds, [ly], getattr(args, "source", "auto"))   # one Route for both sides
     if args.rest:
         if len(rs) != 1:
             raise UserFixableError("--rest needs exactly one --roi")
-        whole_ref = ds.genes_pmtiles()
+        whole_ref = ds.genes_pmtiles() if route == "pmtiles" else None
         if whole_ref is not None and is_remote(whole_ref) and not args.allow_remote_whole and not tools.is_dry_run():
             raise UserFixableError("--rest extracts the whole Sample from the remote genes PMTiles (often 1-2 GB); "
                                    "pass --allow-remote-whole, or compare two ROIs (--compare with two --roi)")
-        a = pseudobulk(ds, ly, rs[0], args.refresh)
-        whole = pseudobulk(ds, ly, None, args.refresh)
+        a = pseudobulk(ds, ly, rs[0], args.refresh, source=route)
+        whole = pseudobulk(ds, ly, None, args.refresh, source=route)
         if tools.is_dry_run():
             return None, [M.safe_name(rs[0].name), "rest"]
         _check_nonempty(a, rs[0].name)
         pbs, labs = [a, rest_pseudobulk(whole, a)], [M.safe_name(rs[0].name), "rest"]
         notes["rest"] = "whole-Sample pseudobulk minus ROI pseudobulk (same molecule source), clamped at 0"
         notes["coverage"] = {labs[0]: a.attrs.get("coverage"), "whole": whole.attrs.get("coverage")}
+        notes["rows"] = {labs[0]: a.attrs.get("rows"), "whole": whole.attrs.get("rows")}
     else:
         if len(rs) != 2:
             raise UserFixableError("--compare without files needs exactly two --roi (A then B)")
-        pbs = [pseudobulk(ds, ly, r, args.refresh) for r in rs]
+        pbs = [pseudobulk(ds, ly, r, args.refresh, source=route) for r in rs]
         labs = [M.safe_name(r.name) for r in rs]
         if labs[0] == labs[1]:
             labs = [labs[0] + "_a", labs[1] + "_b"]
@@ -524,12 +593,13 @@ def _compare_inputs(args, ds, ly, rois, outputs, inputs, notes):
         for pb, r in zip(pbs, rs):
             _check_nonempty(pb, r.name)
         notes["coverage"] = {lab: pb.attrs.get("coverage") for lab, pb in zip(labs, pbs)}
+        notes["rows"] = {lab: pb.attrs.get("rows") for lab, pb in zip(labs, pbs)}
     pbs[0], pbs[1] = pbs[0].align(pbs[1], join="outer", fill_value=0.0)
     for pb, lab in zip(pbs, labs):
         write_pseudobulk(pb, f"{args.out}.{lab}.pseudobulk.tsv")
         outputs.append(f"{args.out}.{lab}.pseudobulk.tsv")
     inputs.update(rois=[{"name": r.name, "file": str(f), "hash": roimod.roi_hash(r)} for r, f in zip(rs, rois)],
-                  pseudobulk_source="genes PMTiles molecules (sum count*P)")
+                  pseudobulk_source=PB_SOURCE[route], route=route)
     return pbs, labs
 
 

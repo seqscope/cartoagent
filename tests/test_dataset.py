@@ -173,7 +173,7 @@ def test_local_catalog_file_and_errors(store, env):
     with pytest.raises(UserFixableError, match="not in toy-single"):
         open_dataset(str(store["single"]), model="t12-f99")
     (env / "empty").mkdir()
-    with pytest.raises(UserFixableError, match="no catalog.yaml or multi-catalog.yaml"):
+    with pytest.raises(UserFixableError, match="no catalog.yaml, multi-catalog.yaml or fic/samples here"):
         open_dataset(str(env / "empty"))
     with pytest.raises(UserFixableError, match="catalog not found"):
         open_dataset(str(env / "nope" / "catalog.yaml"))

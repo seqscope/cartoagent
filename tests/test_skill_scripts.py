@@ -279,7 +279,9 @@ def test_command_check_catches_mistakes():
     top = _subparsers(cli.build_parser())
     assert _check_span(top, "cartoagent profile axis --band 100 -o x") == []
     assert _check_span(top, "cartoagent profile along -o x") == ["unknown subcommand in `cartoagent profile along -o x`"]
-    assert _check_span(top, "draw molecules --source fic") == ["option --source of `draw molecules --source fic`"]
+    assert _check_span(top, "draw molecules --source fic") == []        # ADR 0010: the fic Route is an option
+    assert _check_span(top, "draw cells --source fic") == ["option --source of `draw cells --source fic`"]
+    assert _check_span(top, "draw molecules --remote") == ["option --remote of `draw molecules --remote`"]
     assert _check_span(top, "cartoagent nosuch --x") == ["unknown command in `cartoagent nosuch --x`"]
     assert _check_span(top, "--depth-range=-50,100") is None and _check_span(top, "profile") is None
     assert _check_span(top, "cartoagent draw") is None and _check_span(top, "composition table") is None
@@ -328,4 +330,33 @@ def test_skill_is_generic(skill):
     assert text.startswith("---\nname: ") or (REPO / "skills" / skill / "SKILL.md").read_text().startswith("---")
     assert not re.search(r"\bt\d+-f\d+\b", text)                # no model ids of a Dataset
     assert not re.search(r"\b[Ff]ig(ure)?\.? ?\d", text)         # no figure numbers
-    assert "bin/ma" not in text and "--source" not in text and "extra_decodes" not in text
+    assert "bin/ma" not in text and "extra_decodes" not in text and "extra_layers" not in text
+    assert not _old_route_options(text), _old_route_options(text)
+
+
+# ADR 0010: one --source auto|pmtiles|fic; miniagent's sub-route values and its --remote flag stay out of the skills.
+OLD_SOURCE_VALUES = {"bin", "tsv", "tiled"}
+
+
+def _old_route_options(text):
+    """miniagent route options a skill must not name: --remote, and --source with a bin, tsv or tiled value."""
+    bad = [m.group(0) for m in re.finditer(r"(?<![\w-])--remote\b(?!-)", text)]
+    for m in re.finditer(r"--source(?:=|\s+)`?([\w|,{}]+)", text):
+        values = {v for v in re.split(r"[|,{}]", m.group(1)) if v}
+        if values & OLD_SOURCE_VALUES:
+            bad.append(m.group(0))
+    return bad
+
+
+def test_no_skill_names_old_route_options():
+    pages = sorted((REPO / "skills").rglob("*.md"))
+    bad = [f"{p.relative_to(REPO)}: {b}" for p in pages for b in _old_route_options(p.read_text(encoding="utf-8"))]
+    assert not bad, "\n".join(bad)
+
+
+def test_old_route_options_are_caught():
+    assert _old_route_options("draw factors --source fic, then --source pmtiles; --source auto|pmtiles|fic") == []
+    assert _old_route_options("--allow-remote-whole and `--source` alone") == []
+    assert _old_route_options("draw factors --source bin") == ["--source bin"]
+    assert _old_route_options("--source {auto,tiled}") == ["--source {auto,tiled}"]
+    assert _old_route_options("--source=tsv and --remote") == ["--remote", "--source=tsv"]

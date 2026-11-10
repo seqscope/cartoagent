@@ -10,9 +10,16 @@ refuse it, so pass them the per-ROI files. punkst run directly on the file reads
 
 detect: the steps are DETECT_STEPS below (also in `cartoagent roi detect --help`).
 
+Molecule Route (detect, show; docs/adr/0010): --source auto (default) reads a local Run directory's FICTURE2
+output when it has the files (detect: molecules.load_decode, the fic molecule table; window fields: the run's
+results.tsv.gz hexagons or tiled molecules), pmtiles forces the Catalog (reproduces the public ROIs), fic exits 4
+when the fic Route is unavailable. The Route is recorded in the provenance (inputs.dataset.route).
+
 Overview maps (detect, show): the factor map behind the outlines comes from
  - punkst: `punkst draw-pixel-factors --result-set i` on the genes_all export of the drawn region (the same
-   cached export detect reads); needed to highlight factors (-k) or recolour them (--colors);
+   cached export detect reads), or, on the fic Route, `punkst draw-pixel-factors --in <decode> --binary --filter`
+   on the decode's own .bin (ported from miniagent commands/roi.py, route bin); needed to highlight factors (-k)
+   or recolour them (--colors);
  - raster: the model's own pixel raster PMTiles of the Catalog (what CartoScope shows), resampled with
    go-pmtiles + PIL; no molecules are read, so whole-Sample overviews are fast.
  --map auto (default) uses the raster when the model has one and nothing is highlighted or recoloured.
@@ -64,6 +71,9 @@ PALE = "#d9d9d9"
 log = logging.getLogger("cartoagent")
 
 MAP_SOURCES = ("auto", "punkst", "raster")
+SOURCE_HELP = ("where to read the molecules from: auto (default: a local Run directory's FICTURE2 output when it "
+               "has the files, else the Catalog's PMTiles), pmtiles (the Catalog's PMTiles; reproduces the public "
+               "ROIs), fic (only the FICTURE2 output; exit 4 when it is missing)")
 
 DETECT_STEPS = """\
  1. target factors: --factors, and/or --marker-genes. Each marker gene votes for the factor that holds the
@@ -71,8 +81,9 @@ DETECT_STEPS = """\
     the markers' weight (shares averaged over genes). With --target genes no factor is picked: the
     --marker-genes themselves are the target (model-free; use it when the ROIs will be used to compare models).
  2. molecules of one decode layer (molecules.load_decode: punkst export-pmtiles of the Catalog's genes_all
-    PMTiles, whole Sample or --bbox plus a margin); per molecule, target mass = sum of P over the top-3 slots
-    whose K is a target (--target genes: 1 for a molecule of a marker gene, else 0).
+    PMTiles, or the fic molecule table of a local Run directory; whole Sample or --bbox plus a margin); per
+    molecule, target mass = sum of P over the top-3 slots whose K is a target (--target genes: 1 for a molecule
+    of a marker gene, else 0).
  3. rasterize total and target mass on a --grid µm grid, gaussian-smooth both (--sigma µm),
     target fraction = smoothed target / smoothed total.
  4. mask = fraction >= --min-frac and smoothed density >= --min-density molecules/µm²; 8-connected components;
@@ -214,6 +225,7 @@ def register(subparsers):
     d.add_argument("--catalog-id", help="CartoScope catalogId written into the ROI files (default: the Catalog id)")
     d.add_argument("--scale", type=float, help="overview µm per pixel (default: auto, <= 4000 px on the long side)")
     d.add_argument("--no-overview", action="store_true", help="skip the overview PNG")
+    d.add_argument("--source", choices=M.SOURCES, default="auto", help=SOURCE_HELP)
     w = d.add_argument_group("--shape window")
     w.add_argument("--size", metavar="W,H",
                    help="window width and height in µm (required with --shape window; no default: the field a "
@@ -273,6 +285,11 @@ def register(subparsers):
                    help="factor map source: punkst (draw-pixel-factors on the molecules), raster (the model's raster "
                         "PMTiles; no highlighting or recolouring), auto (default: raster when the model has one and "
                         "nothing is highlighted or recoloured, else punkst)")
+    s.add_argument("--source", choices=M.SOURCES, default="auto",
+                   help="where a punkst map reads the molecules from: auto (default: the decode file in a local "
+                        "Run directory's FICTURE2 output when it exists, else the Catalog's genes PMTiles), "
+                        "pmtiles (the Catalog's PMTiles), fic (only the FICTURE2 output; exit 4 when it is "
+                        "missing). The raster map always comes from the Catalog")
     orientmod.add_args(s)
     s.set_defaults(func=run_show)
     register_subcommands(sub, "cartoagent.commands._roi")
@@ -393,11 +410,12 @@ def _result_set(prefix, decode_id):
 
 
 def _punkst_image(prefix, result_set, bounds, scale, out_png, colors=None, channels=None):
-    """punkst draw-pixel-factors of one result set of a genes_all export over bounds -> RGB array
-    (row 0 = ymin), or None in dry-run. colors: punkst --in-color table; channels: ([K], [hex])."""
+    """punkst draw-pixel-factors of one result set of a genes_all export (result_set None: a decode's own binary
+    .bin, fic Route) over bounds -> RGB array (row 0 = ymin), or None in dry-run. colors: punkst --in-color table;
+    channels: ([K], [hex])."""
     from PIL import Image
-    cmd = ["punkst", "draw-pixel-factors", "--in", prefix, "--filter", "--result-set", result_set,
-           "--suppress-kp-warnings", "--scale", scale,
+    src = (["--binary"] if result_set is None else ["--result-set", result_set, "--suppress-kp-warnings"])
+    cmd = ["punkst", "draw-pixel-factors", "--in", prefix, "--filter", *src, "--scale", scale,
            "--xmin", bounds[0], "--ymin", bounds[1], "--xmax", bounds[2], "--ymax", bounds[3], "--out", out_png]
     if channels is not None:
         cmd += ["--channel-list", *channels[0], "--color-list", *channels[1]]
@@ -437,19 +455,24 @@ def map_route(ds, ly, source="auto", highlight=False):
 
 
 def background(ds, ly, bounds, scale, factors=None, dim=0.4, color_table=None, others=None, source="auto",
-               export_bbox=None):
+               export_bbox=None, mol_route="pmtiles"):
     """RGB array of the factor map over bounds (row 0 = ymin) and the route used. With factors: the target factors
     at full brightness over the other labelled pixels, drawn in `others` (a hex colour) or, when None, the full
     map dimmed by `dim`. color_table: K/hex rows overriding the layer's colours. export_bbox: the region whose
-    genes_all export punkst draws from (None: the whole Sample; detect passes the bounds it loaded, a cache hit)."""
+    genes_all export punkst draws from (None: the whole Sample; detect passes the bounds it loaded, a cache hit).
+    mol_route: the concrete molecule Route of a punkst map (molecules.choose_source): 'fic' draws the decode's own
+    .bin (no export), 'pmtiles' the genes_all export."""
     route, ref = map_route(ds, ly, source, highlight=bool(factors) or color_table is not None)
     with tempfile.TemporaryDirectory(prefix="cartoagent-roi-") as td:
         if route == "raster":
             return _raster_image(ref, bounds, scale, Path(td) / "raster.png"), route
-        prefix = M.export_genes_all(ds, bbox=export_bbox, decode_ids=[ly.decode_id])
-        if prefix is None:   # dry-run: the planned commands are recorded
-            return None, route
-        rs = _result_set(prefix, ly.decode_id)
+        if mol_route == "fic":
+            prefix, rs = ds.pixel_decode(ly.model), None      # recorded for provenance_record
+        else:
+            prefix = M.export_genes_all(ds, bbox=export_bbox, decode_ids=[ly.decode_id])
+            if prefix is None:   # dry-run: the planned commands are recorded
+                return None, route
+            rs = _result_set(prefix, ly.decode_id)
         col = layer_colors(ds, ly.id, color_table)
         cmap = colmod.write_punkst_color_table(col, Path(td) / "cmap.tsv")
         full = _punkst_image(prefix, rs, bounds, scale, Path(td) / "full.png", colors=cmap)
@@ -888,7 +911,8 @@ def run_detect(args):
     bbox = parse_bbox(args.bbox)
     bounds = ds_bounds(ds, bbox)
     lb = load_bounds(ds, bbox, args.shape, args.max_radius, args.pad)
-    df = M.load_decode(ds, ly, bbox=lb)
+    mroute = M.choose_source(ds, [ly], args.source)
+    df = M.load_decode(ds, ly, bbox=lb, source=mroute)
     if tools.is_dry_run():   # the overview would draw from this same export
         return {"dry_run": True, "factors": factors, "genes": genes, "commands": tools.commands_run()}
     if genes:
@@ -918,11 +942,13 @@ def run_detect(args):
     if not args.no_overview:
         scale = args.scale or auto_scale(bounds)
         if genes:   # model-free target: draw the layer's own factor map (raster when it has one)
-            img, route = background(ds, ly, bounds, scale, None, export_bbox=lb, source="auto")
+            img, route = background(ds, ly, bounds, scale, None, export_bbox=lb, source="auto", mol_route=mroute)
             what = f"genes {','.join(genes)}" if len(genes) <= 6 else f"{len(genes)} marker genes"
             legend = None
-        else:       # punkst on the export detect just read (cached): highlights the target factors
-            img, route = background(ds, ly, bounds, scale, factors, export_bbox=lb, source="punkst")
+        else:       # punkst on the export detect just read (cached), or on the fic route the decode's .bin:
+                    # highlights the target factors
+            img, route = background(ds, ly, bounds, scale, factors, export_bbox=lb, source="punkst",
+                                    mol_route=mroute)
             what = f"factors {','.join(map(str, factors))}"
             legend = factor_legend(ds, ly.id, factors)
         title = (f"{where(ds)} {ly.id}: {len(rois)} {args.shape} ROI(s), {what}, min_frac {par['min_frac']}, "
@@ -939,13 +965,14 @@ def run_detect(args):
         echo(f"{len(table)} ROI(s) on {where(ds)} {ly.id}, factors {','.join(map(str, factors))} "
              f"({', '.join(str(names.get(k, k)) for k in factors)})")
     par["elapsed_s"] = round(time.time() - t0, 2)
-    inputs = {"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "layer": ly.id, "bbox": bounds,
-              "loaded_bounds": lb, "n_molecules": len(df), "marker_genes": _list(args.marker_genes),
-              "map": route}
+    inputs = {"dataset": ds.provenance_record(route=mroute), "layer": ly.id, "bbox": bounds,
+              "loaded_bounds": lb, "n_molecules": len(df), "rows": df.attrs.get("rows"),
+              "marker_genes": _list(args.marker_genes), "map": route}
     prov = tools.write_provenance(out, kind="rois", inputs=inputs, outputs=outputs, params=par, notes=notes)
     _echo_outputs(outputs, prov)
-    return {"dataset": ds.name, "sample": ds.sample, "layer": ly.id, "factors": factors, "genes": genes,
-            "factor_names": {int(k): names.get(int(k), str(k)) for k in factors}, "bounds": list(bounds),
+    return {"dataset": ds.name, "sample": ds.sample, "layer": ly.id, "route": mroute, "factors": factors,
+            "genes": genes, "factor_names": {int(k): names.get(int(k), str(k)) for k in factors},
+            "bounds": list(bounds),
             "n_molecules": len(df), "rois": table.to_dict("records"), "params": par,
             "marker_pick": notes.get("marker_pick"), "outputs": outputs, "provenance": str(prov) if prov else None}
 
@@ -1043,7 +1070,8 @@ def _window_sample(args, sample, out_prefix, gates, P, multi):
         if weights is not None and len(weights) != len(genes):
             raise UserFixableError(f"--gene-weights needs one weight per -g gene ({len(genes)}), got {len(weights)}")
         bounds = _search_bounds(ds, bbox)
-        df = M.load_molecules(ds, layers=[], bbox=bounds if bbox else None)
+        mroute = M.choose_source(ds, [], args.source)
+        df = M.load_molecules(ds, layers=[], bbox=bounds if bbox else None, source=mroute)
         if bounds is None and len(df):
             bounds = (float(df["x"].min()), float(df["y"].min()), float(df["x"].max()), float(df["y"].max()))
         if tools.is_dry_run():
@@ -1070,7 +1098,8 @@ def _window_sample(args, sample, out_prefix, gates, P, multi):
         factors = target_factors(ds, ly, args, out, outputs, notes)
         within = parse_factors(args.within_factors, ly.n_labels) or None
         bounds = _search_bounds(ds, bbox)
-        hexes = M.load_hexes(ds, model=ly.model, bbox=bounds if bbox else None)
+        hexes = M.load_hexes(ds, model=ly.model, bbox=bounds if bbox else None, source=args.source)
+        mroute = hexes.attrs.get("route") or "pmtiles"
         if tools.is_dry_run():
             return {"dry_run": True, "sample": ds.sample, "factors": factors, "commands": tools.commands_run()}
         n_in = len(hexes)
@@ -1087,7 +1116,8 @@ def _window_sample(args, sample, out_prefix, gates, P, multi):
     route = None
     if not args.no_overview and ly is not None:
         scale = args.scale or auto_scale(bounds)
-        img, route = background(ds, ly, bounds, scale, None, source="auto", export_bbox=bounds if bbox else None)
+        img, route = background(ds, ly, bounds, scale, None, source="auto", export_bbox=bounds if bbox else None,
+                                mol_route=M.choose_source(ds, [ly], args.source))
         what = (f"genes {','.join(genes)}" if genes else f"factors {','.join(map(str, factors))}"
                 + (f" within {','.join(map(str, within))}" if within else ""))
         title = (f"{where(ds)}: {len(rois)} window(s) of {gates['size'][0]:g} x {gates['size'][1]:g} µm, {what}")
@@ -1099,7 +1129,7 @@ def _window_sample(args, sample, out_prefix, gates, P, multi):
     echo(f"{len(table)} window(s) on {where(ds)}" + (f" from genes {','.join(genes)}" if genes else
                                                      f" {ly.id}, factors {','.join(map(str, factors))}"))
     info["elapsed_s"] = round(time.time() - t0, 2)
-    inputs = {"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "layer": ly.id if ly else None,
+    inputs = {"dataset": ds.provenance_record(route=mroute), "layer": ly.id if ly else None,
               "bbox": list(bounds), "n_inputs": n_in, "source": "molecules" if genes else "hexagons",
               "marker_genes": _list(args.marker_genes), "map": route}
     gates_rep = P.report()
@@ -1181,8 +1211,10 @@ def run_show(args):
     others = None if str(args.others).lower() in ("dim", "none", "") else args.others
     orient = orientmod.Orient.from_args(args)
     # punkst draws from the export of the drawn box (the whole Sample when nothing restricts it)
+    mroute = M.choose_source(ds, [ly], args.source)
     img, route = background(ds, ly, bounds, scale, factors, color_table=ctab, others=others,
-                            source=args.map_source, export_bbox=bbox and bounds)
+                            source=args.map_source, export_bbox=bbox and bounds, mol_route=mroute)
+    mroute = mroute if route == "punkst" else None    # a raster map reads no molecules
     if tools.is_dry_run():
         return {"dry_run": True, "map": route, "commands": tools.commands_run()}
     title = f"{where(ds)} {ly.id}" + (f", factors {','.join(map(str, factors))}" if factors else "")
@@ -1194,12 +1226,12 @@ def run_show(args):
     place = orient.place(bounds[0], bounds[1], scale, img.shape[1], img.shape[0]) if img is not None else None
     hl = {n: st["color"] for n, st in (styles or {}).items() if st["highlight"]}
     par = {"bounds": list(bounds), "scale": scale, "factors": factors, "title": title, "colors": args.colors,
-           "others": args.others, "map": route, "orient": orient.name, "highlight": hl or None,
+           "others": args.others, "map": route, "route": mroute, "orient": orient.name, "highlight": hl or None,
            "outline_colors": {n: st["color"] for n, st in styles.items()} if styles else None,
            "elapsed_s": round(time.time() - t0, 2)}
     prov = tools.write_provenance(
         out, kind="overview",
-        inputs={"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "layer": ly.id,
+        inputs={"dataset": ds.provenance_record(route=mroute), "layer": ly.id,
                 "rois": [str(p) for p in args.roi]},
         outputs=[png], params=par,
         notes={"orient": place.describe() if place is not None else None,

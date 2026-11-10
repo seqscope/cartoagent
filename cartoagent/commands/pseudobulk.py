@@ -18,6 +18,9 @@ factor); p1_sum (sum of count * P1 over the same molecules) is the posterior-wei
 not. --factors K,.. keeps only those labels, and a requested label without molecules in an ROI stays as one
 explicit row (gene '', count 0). See skills/compare-conditions/reference/cartoscope-conditional.md.
 --genes keeps only the listed genes (summaries.add_molecule_args).
+--source auto|pmtiles|fic picks the molecule Route (docs/adr/0010): on a local Run directory 'auto' reads its
+FICTURE2 output when the files are there; 'pmtiles' reproduces the public numbers. On the fic Route --verify reads
+the merged fic table (`tile-op --annotate-pts`) the molecule table came from. The Route is in the provenance.
 """
 
 import logging
@@ -139,6 +142,7 @@ def run(args):
         for r in empty.itertuples():
             log.info("%s: label %d has no molecules (explicit empty row in the long table)", r.roi, r.K)
     params = {"layer": lid, "hard": args.hard, "min_count": args.min_count, "genes_dropped": dropped,
+              "source": args.source, "route": inputs.get("route"),
               "long": args.long, "factors": S.parse_factors(args.factors),
               "long_count": ("count of molecules whose K1 is the label (CartoScope roi1Count rule)" if args.hard
                              else "sum of count * P over K1..K3") if args.long else None,
@@ -148,7 +152,8 @@ def run(args):
                                   notes={"joins": df.attrs.get("joins"), "spatula_check": check, "empty_rois": miss})
     for o in outputs:
         echo(str(o))
-    return {"dataset": ds.name, "sample": ds.sample, "layer": lid, "hard": args.hard, "pool": args.pool,
+    return {"dataset": ds.name, "sample": ds.sample, "layer": lid, "route": inputs.get("route"), "hard": args.hard,
+            "pool": args.pool,
             "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
             "spatula_check": check, "empty_rois": miss, "summary": summary,
             "long_rows": None if long_tab is None else int(len(long_tab)),

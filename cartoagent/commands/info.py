@@ -85,6 +85,34 @@ def gene_table(ds, genes):
     return rows
 
 
+def _input_lines(acc, cap):
+    """The 'input' and 'CartoScope' lines of `info`: what was opened, where molecules are read from, and whether
+    CartoScope can show it, in words (the Access mode name in parentheses, as in --json)."""
+    mode = acc.get("mode")
+    fic = "fic" in (cap.get("routes") or [])
+    folder = f" (FICTURE2 Sample folder fic/samples/{acc['fic_sample']})" if acc.get("fic_sample") else ""
+    if mode == "remote":
+        what = "a Catalog in a public bucket (remote): reads its PMTiles"
+    elif mode == "local-run":
+        what = ("a cartloader Run directory on this machine (local-run): "
+                + ("reads its FICTURE2 output" + folder + " by default (--source fic) or the Catalog's PMTiles "
+                   "(--source pmtiles)" if fic else "reads its Catalog's PMTiles (no FICTURE2 output for this Sample)"))
+    elif mode == "local-fic":
+        what = ("FICTURE2 output with no cartl/ Catalog (local-fic): reads the FICTURE2 output" + folder
+                + ", and the file list and factor tables of its public copy (the same Dataset online)")
+    else:
+        what = f"a Catalog on this machine ({mode}): reads its PMTiles"
+    copy_id = (acc.get("public_copy") or {}).get("id") or ""
+    if acc.get("launch_from") == "self":
+        browser = "yes"
+    elif acc.get("launch_from") == "public_copy":
+        browser = f"yes, through the public copy {copy_id} (the same Dataset online)".replace("copy  ", "copy ")
+    else:
+        browser = "no" + (f", no public copy found: {acc['public_copy_problem']}"
+                          if acc.get("public_copy_problem") else "")
+    return [f"input     {what}", f"CartoScope {browser}"]
+
+
 def _fmt_text(d, factors=None, genes=None, check=None):
     name = d["name"] + (f"  (= {d['id']})" if d.get("alias") else "")
     out = [f"dataset   {name}" + (f"  ({d['description']})" if d.get("description") else ""),
@@ -99,6 +127,9 @@ def _fmt_text(d, factors=None, genes=None, check=None):
             out.append(f"  sample catalog {d['sample_catalog']}")
     else:
         out.append(f"sample    {d['sample']}" + ("   (Multi-sample fit)" if d["multi_sample"] else ""))
+    acc, cap = d.get("access") or {}, d.get("capabilities") or {}
+    if acc:
+        out += _input_lines(acc, cap)
     cm = d["cell_model"] or (f"one of {', '.join(d['cell_models'])}: pass --cell-model"
                              if len(d.get("cell_models") or []) > 1 else "-")
     out.append(f"model     {d['model'] or '-'}   (cell model {cm})")

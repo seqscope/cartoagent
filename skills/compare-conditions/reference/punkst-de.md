@@ -33,7 +33,11 @@ the co-occurrence of labels of two Layers. It is not a DE test.
 ### conditional-de-region-pixel (`de region`)
 
 - Molecules come with their factor posteriors (top 3 K/P) straight from the Catalog's genes PMTiles; molecules in
-  each `--grid-size` square are summed per factor, weighted by P (`--min-prob`, punkst default 0.01).
+  each `--grid-size` square are summed per factor, weighted by P (`--min-prob`, punkst default 0.01). On a local
+  Run directory's fic route (`--source auto|fic`) punkst reads the decode's own `.bin` instead (`--anno <prefix>
+  --binary`, with `--pts` on the tiled molecules for a pixel-mode decode); `--source pmtiles` keeps the Catalog
+  input. Both give the same calls up to a few rows at the significance edge; a pixel-mode decode counts a few
+  percent more molecules on the fic route.
 - Per gene and factor: X ~ Binomial(N, pi), logit(pi) = a + y b, H0: b = 0; p from robust sandwich SEs, so
   unit-to-unit variation is part of the test. `--perm N` adds permutation p-values (`p_perm`) that calibrate beta.
 - cartoagent passes `--grid-size 20`, `--min-count 10` (factor-specific count per unit) and
@@ -57,7 +61,9 @@ the co-occurrence of labels of two Layers. It is not a DE test.
   least two factors reach punkst's `--max-pval-deconv` (0.05). A hit that shrinks or flips there is likely a
   neighbouring factor's gene.
 - Whole Samples from a remote Catalog stream the full genes PMTiles (1-2 GB each): `--allow-remote-whole`, after
-  asking the user. Prefer one ROI per Sample (`-r SAMPLE=roi.geojson`).
+  asking the user. Prefer one ROI per Sample (`-r SAMPLE=roi.geojson`). On a Run directory the contrast rows name
+  each Sample's decode `.bin` (`anno`, plus `pts` for a pixel-mode decode) instead of a PMTiles file; one run never
+  mixes the two kinds of row, and a `--contrast` file you write must use one kind throughout (mixed rows exit 4).
 
 ### multi-conditional-de-pois / -nb (`de samples --method pois|nb`)
 
@@ -74,6 +80,9 @@ the co-occurrence of labels of two Layers. It is not a DE test.
   estimate. Rows punkst could not test (dist2bd = 0 and log10p = 0) are dropped after the FDR unless
   `--keep-untestable`.
 - No ROIs and no contrast file: whole Samples only. A remote Catalog needs `--allow-remote-whole`.
+- On a Run directory (`--source auto|fic`) the units are the run's own hexagons and the model matrix is the run's,
+  but only when `--hex-size` equals the run's hexagon width; otherwise they are built as above. Results that rest on
+  the run's files are local-only: note it in the Runbook's *Reproduce* table.
 
 ## Tests punkst lacks (Python, `cartoagent/stats.py`)
 

@@ -106,7 +106,7 @@ def test_titles_mask_and_no_cli():
     feats = H.layer_outlines(x, y, lab, P, mask=lab != 3)
     assert [f["properties"]["region"] for f in feats] == [0, 1, 2]
     assert not hasattr(H, "main")
-    assert "fic" in H.__doc__ and "0001" in H.__doc__ and "not in a Catalog" in H.__doc__
+    assert "fic" in H.__doc__ and "0010" in H.__doc__ and "not in a Catalog" in H.__doc__
     assert issubclass(H.HexgridError, UserFixableError) and issubclass(H.HexgridError, ValueError)
 
 

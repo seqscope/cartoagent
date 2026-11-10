@@ -11,6 +11,11 @@
         --bookmark URL --layers L1,L2 [--allow-draft] [--check-only] -o .playwright-mcp/alias1/alias.js
     cartoagent cartoscope serve DIR [--port 8766]
 
+A local Dataset (Access mode local-run, local-catalog or local-fic, ADR 0010) has a browser only through its
+verified public copy: `url` and `script review-session` launch the public copy (layers it lacks are refused), `stage`
+records the Access mode and the public copy in the manifest and provenance (and still stages without one, for a later
+upload by hand), and `script alias-upload` checks the Bookmark's catalogId when the bookmark read is configured.
+
 Every command writes local files only. The Playwright scripts run in the user's own browser session through the
 Playwright MCP tool browser_run_code_unsafe; the review-session and alias-upload scripts never save anything, and
 the save-bookmark script is run once per bookmark the user approved, always Unlisted.
@@ -48,11 +53,16 @@ def register(subparsers):
                                 "set up a review session and save an approved bookmark, and a loopback file server. "
                                 "Nothing here contacts CartoScope or uploads anything.")
 
-    p = sub.add_parser("url", help="the CartoScope launch URL of a Dataset's Sample (a local Catalog exits 4)",
+    p = sub.add_parser("url", help="the CartoScope launch URL of a Dataset's Sample (a local Dataset: its verified "
+                                   "public copy, else exit 4)",
                        description="Print https://<host>/dataset?uri=<Catalog folder>, the zero-ROI session "
-                                   "CartoScope's 'Copy link to launch dataset' gives. A local Catalog has none (exit "
-                                   "4): CartoScope reads only public buckets. --bookmark also prints the bookmark "
-                                   "link https://<host>/dataset?bookmark=<id>.")
+                                   "CartoScope's 'Copy link to launch dataset' gives. CartoScope reads only public "
+                                   "buckets: a local Dataset (Run directory or local Catalog) gets the Launch URL of "
+                                   "its verified public copy (same id, models, bbox, catalog sha256; Alias public:, "
+                                   "metainfo source or CartoStore index), with a warning that the session shows the "
+                                   "public copy; without one it exits 4 and names the headless equivalents. "
+                                   "--bookmark also prints the bookmark link https://<host>/dataset?bookmark=<id>, "
+                                   "even when the Dataset has no launch URL.")
     _dataset_args(p)
     p.add_argument("--host", type=stripped, default=C.DEFAULT_HOST, help=HOST_HELP)
     p.add_argument("--bookmark", type=stripped, metavar="ID|URL",
@@ -163,7 +173,9 @@ def register(subparsers):
                                   "again with --check-only on the new Bookmark. The names come from a Names table "
                                   "(K name status ...): it must have one row for every Factor 0..K-1 of the Model "
                                   "(K from the Catalog), no empty and no rejected name, and draft names only with "
-                                  "--allow-draft. Writes FILE, FILE's alias TSV (index alias, CartoScope's Upload "
+                                  "--allow-draft. Local data needs its public copy (the same Dataset online), "
+                                  "checked like `cartoscope url`, model tables included, so that factor k here is "
+                                  "factor k in the session; otherwise exit 4. Writes FILE, FILE's alias TSV (index alias, CartoScope's Upload "
                                   "Alias format) and js/fiber.js beside it. The upload is a change to the CartoScope "
                                   "session: confirm the layers and the names with the user once before running it.")
     add_dataset_args(a, model=True, roi=False)
@@ -207,16 +219,33 @@ def register(subparsers):
 
 # ---------------------------------------------------------------- url
 
+def _target_fields(tgt):
+    return {"access_mode": tgt["access_mode"], "launch_from": tgt["launch_from"], "catalog_id": tgt["catalog_id"],
+            "public_copy": tgt["public_copy"]}
+
+
 def run_url(args):
     ds = open_from_args(args)
-    url = C.launch_url(ds, args.host)
-    out = {"dataset": ds.name, "sample": ds.sample, "host": C.normalize_host(args.host), "url": url,
-           "launch_url": url}
-    echo(url)
+    out = {"dataset": ds.name, "sample": ds.sample, "host": C.normalize_host(args.host)}
     if args.bookmark:
+        # the Bookmark link comes first and needs no launch URL: a Bookmark of a public copy is usable even when
+        # this (local) Dataset has none
         out["bookmark_id"] = C.bookmark_id(args.bookmark)
         out["bookmark_url"] = C.bookmark_url(args.bookmark, args.host)
+        try:
+            tgt = C.browser_target(ds, args.host)
+        except UserFixableError as e:
+            tgt = None
+            out.update(url=None, launch_url=None, access_mode=C._access(ds)["mode"], launch_from=None,
+                       no_browser=str(e))
+        if tgt:
+            out.update(url=tgt["launch_url"], launch_url=tgt["launch_url"], **_target_fields(tgt))
+            echo(tgt["launch_url"])
         echo(out["bookmark_url"])
+        return out
+    tgt = C.browser_target(ds, args.host)
+    out.update(url=tgt["launch_url"], launch_url=tgt["launch_url"], **_target_fields(tgt))
+    echo(tgt["launch_url"])   # stdout stays the URL alone; a public copy launch is announced by a warning
     return out
 
 
@@ -238,16 +267,24 @@ def run_stage(args):
     ds = open_from_args(args)
     out_dir = _stage_dir(args)
     res = C.stage_rois(ds, args.roi, out_dir, group=args.group, color=args.color, zoom=args.zoom)
-    tools.write_provenance(Path(out_dir) / "stage", inputs={"dataset": ds.name, "sample": ds.sample,
+    # provenance_record after stage_rois: the public copy lookup has run, so it carries public_copy
+    tools.write_provenance(Path(out_dir) / "stage", inputs={"dataset": _dataset_record(ds),
                                                              "rois": [str(p) for p in args.roi]},
                            outputs=res["files"] + [res["stage_js"], res["manifest"]] + res["js"],
                            params={"group": args.group, "color": args.color, "zoom": res["zoom"],
-                                   "catalog_id": res["catalog_id"], "playwright": args.playwright})
+                                   "catalog_id": res["catalog_id"], "playwright": args.playwright,
+                                   "access_mode": res["access_mode"], "launch_from": res["launch_from"],
+                                   "launch_url": res["launch_url"]})
     if args.playwright:   # after the provenance, so the copy carries it too
         dst = C.copy_to_playwright(out_dir, args.playwright)
         res["playwright_dir"] = str(dst)
     echo(f"staged {res['n']} ROI(s) for {ds.name}/{ds.sample} (catalogId {res['catalog_id'] or '(empty)'}, "
          f"zoomLevel {res['zoom']}) in {out_dir}")
+    if res["launch_from"] == "public_copy":
+        echo(f"for a session of the public copy {(res['public_copy'] or {}).get('id')}: {res['launch_url']}")
+    elif res["launch_url"] is None:
+        echo(f"no CartoScope launch URL for this {res['access_mode']} Dataset (no verified public copy): upload the "
+             "set by hand later, to a session of a public copy with this catalogId")
     if res.get("playwright_dir"):
         echo(f"copied to {res['playwright_dir']}")
     if res["over_limit"]:
@@ -266,19 +303,30 @@ def _write(path, text):
     return p
 
 
+def _dataset_record(ds):
+    """inputs.dataset of a provenance record: the Dataset's own record (Access mode, catalog, public_copy)."""
+    rec = getattr(ds, "provenance_record", None)
+    return rec() if rec else {"id": getattr(ds, "id", None), "sample": ds.sample}
+
+
 def run_review_session(args):
     ds = open_from_args(args)
     cfg = C.review_session_config(ds, args.rois, args.layers_under, args.genes_over, args.first_roi,
                                   zoom=args.zoom, host=args.host, roi_opacity=args.roi_opacity,
                                   gene_radius=args.gene_radius)
+    tgt = C.browser_target(ds, args.host, quiet=True)   # already checked (and announced) by the config
     out = _write(args.out, C.render_template("review_session.js", cfg))
-    tools.write_provenance(out, inputs={"dataset": ds.name, "sample": ds.sample, "rois": str(args.rois)},
-                           outputs=[out], params={"cfg": cfg})
+    tools.write_provenance(out, inputs={"dataset": _dataset_record(ds), "rois": str(args.rois)},
+                           outputs=[out], params={"cfg": cfg, **_target_fields(tgt)})
     echo(f"wrote {out}: {len(cfg['roiFiles'])} ROI(s), {len(cfg['layersUnderRois'])} layer(s) under, "
          f"{len(cfg['layersOverRois'])} gene group(s) over, first ROI {cfg['firstRoi']}")
+    if tgt["launch_from"] == "public_copy":
+        echo(f"the session opens the public copy {(tgt['public_copy'] or {}).get('id')}; the analysis reads local "
+             "files")
     echo(f"run it with browser_run_code_unsafe({{ filename: '{out}' }}); it saves nothing")
     return {"script": str(out), "launch_url": cfg["launchUrl"], "catalog_id": cfg["catalogId"],
-            "n_rois": len(cfg["roiFiles"]), "first_roi": cfg["firstRoi"], "cfg": cfg}
+            "n_rois": len(cfg["roiFiles"]), "first_roi": cfg["firstRoi"], "cfg": cfg,
+            **{k: v for k, v in _target_fields(tgt).items() if k != "catalog_id"}}
 
 
 def run_save_bookmark(args):
@@ -390,12 +438,84 @@ def _rel_to_cwd(path):
         return p.as_posix()
 
 
+def _expected_catalog_ids(ds, public_copy=True):
+    """The catalogIds a Bookmark of this Dataset can carry: the Dataset's own ids and, with `public_copy`, those of the
+    verified public copy of a local Dataset (browser_target: exit 4 when there is none or its models differ)."""
+    from cartoagent import roi as R
+    ids = [R.catalog_id(ds), getattr(ds, "id", None)]
+    try:
+        ids.append(ds.sample_id())
+    except Exception as e:   # noqa: BLE001 - an extra spelling only
+        log.debug("sample id lookup failed: %s", e)
+    if public_copy and C._access(ds).get("mode") != "remote":
+        tgt = C.browser_target(ds, quiet=True)
+        ids += [tgt["catalog_id"], (tgt["public_copy"] or {}).get("id")]
+    return [str(i) for i in dict.fromkeys(ids) if i]
+
+
+def check_bookmark_dataset(ds, bookmark):
+    """The Bookmark's dataset.catalogId against this Dataset, read through the opt-in AppSync bookmark read
+    (cartoagent.bookmark) when it is configured. Exit 4 on a mismatch. Not configured, or the read failed: not
+    checked, with a warning; the script's own guard is then only its layer check (a grid of K rows), so the
+    user should see 'Dataset ID: <id>' on the restored page before the upload.
+    -> {checked, catalog_id (the Bookmark's), expected, note}."""
+    from cartoagent import bookmark as B
+    from cartoagent.errors import CartoagentError
+    st = B.config_status()
+    expected = _expected_catalog_ids(ds, public_copy=bool(st.get("configured")))
+    rep = {"checked": False, "catalog_id": None, "expected": expected, "note": None}
+    if not st.get("configured"):
+        rep["note"] = ("not checked: the CartoScope bookmark read (AppSync) is not configured; confirm that the "
+                       f"restored page shows 'Dataset ID: {expected[0] if expected else '?'}' before the upload")
+        log.warning("Bookmark dataset %s", rep["note"])
+        return rep
+    try:
+        book = B.get_bookmark(C.bookmark_id(bookmark), B.load_config())
+    except (CartoagentError, OSError) as e:
+        rep["note"] = (f"not checked: the Bookmark read failed ({e}); confirm that the restored page shows "
+                       f"'Dataset ID: {expected[0] if expected else '?'}' before the upload")
+        log.warning("Bookmark dataset %s", rep["note"])
+        return rep
+    cid = str((book.get("dataset") or {}).get("catalogId") or "")
+    rep.update(checked=True, catalog_id=cid or None)
+    if cid not in expected:
+        err = UserFixableError(f"Bookmark {bookmark} is a session of catalogId {cid or '(none)'}, not of "
+                               f"{ds.name}/{ds.sample} ({', '.join(expected) or 'no id'}): its factor layers belong "
+                               "to another Dataset; give a Bookmark of this Dataset (or of its public copy)")
+        err.result = rep
+        raise err
+    return rep
+
+
+def _refuse_local_only(ds, mid):
+    """Exit 4 for a model no CartoScope session can hold: a local_only entry (a further decode, a model only in
+    fic/) or one the verified public copy lacks. A local Dataset's public copy is looked up here (public_copy() is
+    lazy), whether or not the bookmark read is configured."""
+    if C._access(ds).get("mode") in ("local-run", "local-catalog") and hasattr(ds, "public_copy"):
+        ds.public_copy()
+    public_local_only =(((C._access(ds).get("public_copy") or {}).get("checks") or {}).get("models") or {}
+                       ).get("local_only") or []
+    if ds.entry(mid).get("local_only") or mid in public_local_only:
+        raise UserFixableError(f"model {mid} of {ds.name}/{ds.sample} is local only (in the local files, not in the "
+                               "public Catalog), so no CartoScope session has its layers to upload names into")
+
+
+def _check_session_dataset(ds):
+    """A local Dataset's names go into a session of its public copy: exit 4 unless that copy is verified, its model
+    tables included (browser_target runs check_public_copy_models), so the local factor k names the session's
+    factor k. A remote Dataset is its own session."""
+    if C._access(ds).get("mode") != "remote":
+        C.browser_target(ds, quiet=True)
+
+
 def run_alias_upload(args):
     import hashlib
     import json
     import shutil
     ds = open_from_args(args)
     mid = ds.entry(args.model)["id"]
+    _refuse_local_only(ds, mid)
+    _check_session_dataset(ds)
     n = int(ds.n_factors(mid))
     want, drafts = alias_want(args.aliases, n, allow_draft=args.allow_draft)
     layers = [x.strip() for x in str(args.layers).split(",") if x.strip()]
@@ -412,6 +532,7 @@ def run_alias_upload(args):
     if args.roi_count is not None and args.roi_count < 0:
         raise UserFixableError(f"--roi-count {args.roi_count}: give a count >= 0")
     bookmark = _bookmark_link(args.bookmark, args.host)
+    ds_check = check_bookmark_dataset(ds, bookmark)
     fiber_src = C.JS_DIR / C.FIBER_JS
     if not fiber_src.is_file():
         raise UserFixableError(f"{fiber_src}: the browser module {C.FIBER_JS} is missing from the cartoagent package")
@@ -440,10 +561,11 @@ def run_alias_upload(args):
         "draftNames": bool(drafts),
     }
     _write(out, render_alias_upload(cfg, want))
-    tools.write_provenance(out, inputs={"dataset": ds.name, "sample": ds.sample, "model": mid,
+    tools.write_provenance(out, inputs={"dataset": _dataset_record(ds), "model": mid,
                                         "aliases": str(args.aliases), "bookmark": bookmark},
                            outputs=[out, alias_tsv, fiber],
-                           params={"cfg": cfg, "allow_draft": bool(args.allow_draft), "draft_k": drafts})
+                           params={"cfg": cfg, "allow_draft": bool(args.allow_draft), "draft_k": drafts,
+                                   "bookmark_dataset": ds_check})
     what = "checks" if args.check_only else "uploads"
     echo(f"wrote {out}: {what} {n} names of {mid} in {len(layers)} layer(s) of {bookmark}"
          + (f" (DRAFT names for K {_ranges(drafts)})" if drafts else ""))
@@ -452,9 +574,13 @@ def run_alias_upload(args):
     else:
         echo(f"run it with browser_run_code_unsafe({{ filename: '{out}' }}); after each file chooser, "
              f"browser_file_upload({{ paths: ['{cfg['aliasFile']}'] }}) and run it again. It saves nothing")
+    if ds_check["checked"]:
+        echo(f"the Bookmark is a session of catalogId {ds_check['catalog_id']} (checked through the bookmark read)")
+    else:
+        echo(f"Bookmark dataset {ds_check['note']}")
     return {"script": str(out), "alias_tsv": str(alias_tsv), "fiber_js": str(fiber), "bookmark": bookmark,
             "model": mid, "n_factors": n, "layers": layers, "mode": cfg["mode"], "draft_k": drafts,
-            "draft_names": bool(drafts), "cfg": cfg}
+            "draft_names": bool(drafts), "cfg": cfg, "bookmark_dataset": ds_check}
 
 
 # ---------------------------------------------------------------- serve

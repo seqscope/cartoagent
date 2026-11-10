@@ -76,7 +76,9 @@ cartoagent runbook promote kidney-first-look --transcripts   # or --no-transcrip
 Promotion:
 
 1. runs the public checks, and stops on any error:
-   - every Dataset is named by a CartoStore id or a public URL
+   - every Dataset is named by a CartoStore id or a public URL; an Alias with `local:` (a Run directory or Catalog
+     on your machine) also needs `public:`, and the result lists the outputs made from the FICTURE2 output read
+     directly (`--source fic`, or `auto` on a Run directory)
    - no machine-specific absolute paths (`/Users/…`, `/home/…`) outside the transcripts
    - no references to personal or group Runbook folders (`personal/…`, `groups/…/runbooks`)
    - no file over 100 MB

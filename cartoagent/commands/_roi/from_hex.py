@@ -24,6 +24,7 @@ import pandas as pd
 from cartoagent import hexgrid, molecules as M, roi as roimod, roi_build as RB, tools
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.dataset import open_from_args
+from cartoagent.summaries import add_source_arg, dataset_record
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import read_header, read_tsv, write_tsv
 
@@ -40,6 +41,10 @@ def register(sub):
     add_dataset_args(p, roi=True, positional=True)
     add_output_args(p)
     p.add_argument("--bbox", help="xmin,ymin,xmax,ymax in µm: only hexagons whose centre lies in this box")
+    add_source_arg(p, "hexagon Route of the model's hexagons: auto (a Run directory's <s>.<m>.results.tsv.gz when it "
+                      "has one, else the hexagon PMTiles), pmtiles (the Catalog route; reproduces the public "
+                      "numbers), fic (the run's results only; exit 4 when unavailable). The Route taken is in the "
+                      "provenance [auto]")
     p.add_argument("--factors", "-k", help="keep only these labels (comma list of K, or label values with --labels)")
     p.add_argument("--min-prob", type=float, default=None, metavar="P",
                    help="leave out hexagons whose top-factor posterior is below P (default: keep all)")
@@ -98,21 +103,24 @@ def _from_labels(args, region):
 
 
 def _from_model(args, ds, region, bbox):
-    """(x, y, labels, names, sections, prefix, inputs) from the model's hexagon PMTiles."""
+    """(x, y, labels, names, sections, prefix, inputs) from the model's hexagons (--source Route)."""
     mid = ds.entry(args.model)["id"]
+    src = getattr(args, "source", "auto")
     if region is None:
-        df = M.load_hexes(ds, model=mid)
+        df = M.load_hexes(ds, model=mid, source=src)
         pitch = None
     else:
-        first = M.load_hexes(ds, rois=[region], model=mid)        # its pitch sets the padding
+        first = M.load_hexes(ds, rois=[region], model=mid, source=src)        # its pitch sets the padding
         if tools.is_dry_run() or len(first) < 2:
             df, pitch = first, None
         else:
             pitch = hexgrid.sample_pitch(first[["x", "y"]].to_numpy(float))
             padded = roimod.buffer(region, pitch, name=f"{region.name}_pad")
-            df = M.load_hexes(ds, rois=[padded], model=mid)
+            df = M.load_hexes(ds, rois=[padded], model=mid, source=src)
+            att = dict(df.attrs)
             df = df[roimod.contains_xy(region, df["x"].to_numpy(float), df["y"].to_numpy(float))]
             df = df.reset_index(drop=True)
+            df.attrs.update(att)
     if tools.is_dry_run():
         return None
     codes = df["topK"].to_numpy(np.int64).copy() if len(df) else np.zeros(0, np.int64)
@@ -124,7 +132,8 @@ def _from_model(args, ds, region, bbox):
     fnames = ds.factor_names(mid)
     names = {int(k): str(int(k)) for k in np.unique(codes) if k >= 0}
     return (df["x"].to_numpy(float), df["y"].to_numpy(float), codes, names, None, args.prefix or mid,
-            {"model": mid, "hex_pmtiles": str(df.attrs.get("source")), "n_hexagons": len(df),
+            {"model": mid, "hexagons": str(df.attrs.get("source")), "route": df.attrs.get("route"),
+             "n_hexagons": len(df),
              "pad_pitch_um": pitch, "factor_names": {k: fnames.get(k, str(k)) for k in names}})
 
 
@@ -207,7 +216,7 @@ def run(args):
               "min_prob": args.min_prob, "factors": args.factors, "prefix": prefix, "catalog_id": cat_id,
               "zoom": zoom, "region": [str(p) for p in args.roi] or None, "bbox": bbox,
               "elapsed_s": round(time.time() - t0, 2)}
-    inputs.update(dataset=ds.name, dataset_id=ds.id, sample=ds.sample)
+    inputs.update(dataset=dataset_record(ds, inputs.get("route")), sample=ds.sample)
     prov = tools.write_provenance(out, kind="rois", inputs=inputs, outputs=outputs, params=params,
                                   notes={"holes_dropped": n_holes})
     for r in rows:

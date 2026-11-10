@@ -565,7 +565,11 @@ def open_located(loc):
     from cartoagent import runbook as rbmod
     from cartoagent.errors import AmbiguousError
     ds_map = (loc["meta"] or {}).get("datasets") or {}
-    ref = rbmod.alias_ref(ds_map.get(loc["alias"])) if isinstance(ds_map, dict) else None
+    entry = ds_map.get(loc["alias"]) if isinstance(ds_map, dict) else None
+    if isinstance(entry, dict) and entry.get("local"):    # local: when it exists on this machine, else public:
+        ref = D._alias_target(loc["alias"], entry, loc["folder"])[0]
+    else:
+        ref = rbmod.alias_ref(entry)
     if ref is None:
         raise UserFixableError(f"'{loc['alias']}' is not an Alias in {loc['folder'] / 'runbook.yaml'} datasets:")
     res = D.resolve_ref(str(ref).strip(), base=loc["folder"])

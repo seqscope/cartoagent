@@ -404,3 +404,45 @@ def test_roi_detect_window_every_sample(ca, tmp_path, monkeypatch):  # noqa: F81
         assert Path(f"{out}.{r['sample']}.rois.tsv").exists()
         assert json.loads(Path(f"{out}.{r['sample']}.{row['roi_id']}.geojson").read_text())["catalogId"] == \
             f"toy-multi-{r['sample']}"
+
+
+# ---------------------------------------------------------------- the fic Route of a Run directory (ADR 0010)
+
+@pytest.fixture
+def run_dir(tmp_path, monkeypatch):
+    """The synthetic Run directory (tests/data/run: local-run, fic Route), offline, own cache."""
+    from cartoagent import tools
+    from helpers import run as RUN
+    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (tmp_path / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(tmp_path / "noindex"))
+    for v in ("CARTOAGENT_RUNBOOK", "CARTOAGENT_LAMBDA", "AWS_LAMBDA_FUNCTION_NAME", "AWS_LAMBDA_RUNTIME_API"):
+        monkeypatch.delenv(v, raising=False)
+    tools.configure()
+    return RUN.copy_run(tmp_path)
+
+
+def test_roi_detect_and_show_fic_route(ca, fake_draw, run_dir, tmp_path):  # noqa: F811
+    """detect reads the decode through load_decode on the fic Route (tile-op, no PMTiles export) unless --source
+    pmtiles; the show overview's punkst map draws the decode's own .bin (--binary, no result set)."""
+    base = ("roi", "detect", "-d", run_dir, "-l", "t12-f3", "-k", "0", "--bbox", "0,0,60,30")
+    code, p = ca("--dry-run", *base, "-o", tmp_path / "dry")
+    assert code == 0, p.get("message")
+    cmds = p["result"]["commands"]
+    assert cmds and all("tile-op" in c and "export-pmtiles" not in c for c in cmds)
+    code, p = ca("--dry-run", *base, "--source", "pmtiles", "-o", tmp_path / "dry2")
+    assert code == 0 and "export-pmtiles" in p["result"]["commands"][0]
+    code, p = ca("--dry-run", "roi", "detect", "-d", run_dir, "-l", "t12-f3-res1", "-k", "0", "--source",
+                 "pmtiles", "-o", tmp_path / "dry3")
+    assert code == 4 and "only in the local FICTURE2 output" in p["message"]
+
+    roimod.write_roi(tmp_path / "a.geojson", roimod.circle(20, 20, 5), "a")
+    code, p = ca("roi", "show", "-d", run_dir, "-l", "t12-f3", "-r", tmp_path / "a.geojson", "-k", "1",
+                 "--bbox", "0,0,60,30", "-o", tmp_path / "s")
+    assert code == 0, p.get("message")
+    assert p["result"]["params"]["map"] == "punkst" and p["result"]["params"]["route"] == "fic"
+    assert fake_draw and all(c["result_set"] is None and c["prefix"].endswith("rep1.t12_f3_pixel") for c in fake_draw)
+    rec = json.loads((tmp_path / "s.overview.provenance.json").read_text())["inputs"]["dataset"]
+    assert rec["route"] == "fic" and rec["input_kind"] == "local-run" and "fic/samples/rep1/rep1.t12_f3_pixel" in \
+        rec["fic_files"]

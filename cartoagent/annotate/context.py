@@ -6,8 +6,9 @@ so it lands fenced exactly like the other additions: a "- cartoagent.<key>: ..."
 value under the trailing "cartoagent" key of each factor line, and nothing in cartloader's own lines. --no-extensions
 never calls them. The agent rules 14-16 are added to evidence.AGENT_RULES.
 
-All additions read one molecule table of the annotated Sample (molecules.load_molecules, from the Catalog's genes
-PMTiles), the context region:
+All additions read one molecule table of the annotated Sample (molecules.load_molecules: the Catalog's genes
+PMTiles, or on a local Run directory its FICTURE2 output; the command's --source picks the Route, recorded as
+context.route), the context region:
   sample   the whole Sample;
   rois     the union of the ROI groups given with -r (one extract per ROI, molecules in two ROIs counted once);
   none     no molecule-based addition;
@@ -91,7 +92,7 @@ NOTE_NB = ("- cartoagent.neighbours: spatial neighbours in {where}, from {um} um
            "Spatial "
            "neighbours help separate e.g. a structure's cell types or a lining from its interior.")
 NOTE_DECODED = ("- cartoagent.decoded_markers: further enriched genes of the factor in its per-molecule decode of "
-                "{where} (PMTiles pseudobulk, punkst de-chisq, ranked like marker_genes), listed only where they are "
+                "{where} (pseudobulk of its molecules, punkst de-chisq, ranked like marker_genes), listed only where they are "
                 "not already in marker_genes.")
 
 
@@ -249,24 +250,27 @@ def describe_plan(p):
 # molecules of the context region
 # =====================================================================================================
 
-def load_context(ds, ly, p, refresh=False):
+def load_context(ds, ly, p, refresh=False, source="auto"):
     """Molecule table of the context region with the annotated Layer and the context layers; one `roi` value
-    ('context') so per-ROI summaries treat it as one region. refresh: re-extract instead of reusing the cache."""
+    ('context') so per-ROI summaries treat it as one region. refresh: re-extract instead of reusing the cache.
+    source: the Route (molecules.choose_source); df.attrs['route'] is the one taken."""
     lays = [ly] + [c for c in p["layers"] if c.id != ly.id]
     if p["region"] == "sample":
-        df = M.load_molecules(ds, layers=lays, refresh=refresh)
+        df = M.load_molecules(ds, layers=lays, refresh=refresh, source=source)
     else:
         rois = []
         for g, rs in p["groups"].items():
             for r in rs:   # unique names across groups (molecules.regions refuses duplicates)
                 rois.append(roimod.Roi(f"{g}.{r.name}", r.geom, dict(r.props), r.source, r.tool_ok))
-        df = M.load_molecules(ds, rois=rois, layers=lays, refresh=refresh)
+        df = M.load_molecules(ds, rois=rois, layers=lays, refresh=refresh, source=source)
         if len(rois) > 1 and len(df):
             n0 = len(df)
             df = df.drop_duplicates(subset=["x", "y", "gene", "count"]).reset_index(drop=True)
             if len(df) < n0:
                 log.info("context region: %d molecules in more than one ROI counted once", n0 - len(df))
+    route = df.attrs.get("route")
     df = df.copy()
+    df.attrs["route"] = route
     df["roi"] = pd.Categorical.from_codes(np.zeros(len(df), dtype=np.int8), ["context"])
     log.info("%s/%s context region (%s): %d molecules", ds.name, ds.sample, p["region"], len(df))
     return df
@@ -558,10 +562,12 @@ def _state(ctx):
     p = plan(ctx.ds, ctx.layer, ctx.family, ctx.options)
     st = {"plan": p, "df": None, "n": int(ctx.layer.n_labels), "outputs": []}
     if p["region"] != "none" and (p["groups"] or p["layers"] or p["neighbor_um"] > 0 or p["decoded"]):
-        st["df"] = load_context(ctx.ds, ctx.layer, p, refresh=bool(ctx.options.get("refresh")))
+        st["df"] = load_context(ctx.ds, ctx.layer, p, refresh=bool(ctx.options.get("refresh")),
+                                source=ctx.options.get("source") or "auto")
     ctx._spatial = st
     info = describe_plan(p)
     info["n_molecules_read"] = int(len(st["df"])) if st["df"] is not None else 0
+    info["route"] = st["df"].attrs.get("route") if st["df"] is not None else None
     info["outputs"] = st["outputs"]
     ctx.evi["context"] = info
     return st

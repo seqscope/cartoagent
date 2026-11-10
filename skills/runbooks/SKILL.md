@@ -49,6 +49,18 @@ Summary: the Summary is the `summary/` folder.
    - The user says the analysis is public from the start: `--public`.
 3. **Save the prompt verbatim** as `prompts/<date>-<topic>.md`, and put it in the README's *Prompt* section
    (dated, when there are several).
+4. **Local data** (a Run directory or a local Catalog the user names): edit the Alias in `runbook.yaml` with the
+   Edit tool so it holds both places (`runbook new --dataset` writes only a single reference):
+   ```yaml
+   datasets:
+     <alias>:
+       local: <path relative to the Runbook folder>
+       public: <CartoStore id or Catalog URL of the public copy>   # ref: is a synonym
+   ```
+   Commands use `local:` where it exists on this machine and `public:` otherwise (with a warning), so `run.sh`
+   reruns anywhere. Ask the user for the public reference when you do not know it; an Alias with only `local:`
+   works in a Private Runbook (`runbook check` warns) but cannot be promoted. Details: skill `find-datasets`,
+   `reference/local-runs.md`.
 
 ## During the analysis
 
@@ -61,7 +73,11 @@ Summary: the Summary is the `summary/` folder.
 - **Keep the *Reproduce* section in step:** a table (part of the prompt -> skill -> command(s) -> outputs), then
   the commands in order, each with one line saying what it does.
 - **Keep `run.sh` in step** with the commands that produced the current results, so a fresh checkout can rerun
-  it. It must start from Catalogs, not from local-only files.
+  it. It must start from Aliases that reach a Catalog (`public:`), not from local-only files.
+- **Say the route.** On a Run directory most molecule commands read the FICTURE2 output (`--source auto`); each
+  `.provenance.json` records the route. In the *Reproduce* table mark a result **local-only** when only the fic
+  route makes it (a further decode Layer `<m>-<decode>`, `de samples --method pois` on the run's hexagons,
+  `sc mex` from the run's cell table) and say that `--source pmtiles` gives the public numbers.
 - **Copy into `summary/` only what the README shows** (figures, small tables, `report.html`). Copy figures as
   lossless WebP, `cartoagent report image results/<figure>.png summary/x.webp` (every pixel kept, about half the
   size of the PNG), and link them relatively: `![…](summary/x.webp)`.
@@ -99,7 +115,9 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
    cartoagent runbook check <name> --public
    ```
    Fix every error. Fix each machine path (`/Users/…`) or reference to a personal or group folder in the README, `run.sh` or
-   `summary/`. Replace any local Dataset path with a CartoStore id or public URL.
+   `summary/`. Replace any local Dataset path with a CartoStore id or public URL, or keep it as the `local:` of an
+   Alias that also has `public:` (relative to the Runbook folder; an absolute `local:` is an error under the public
+   rules). An Alias with only `local:` is refused.
 2. **Ask about transcripts:** "Should the transcripts become public too?" Transcript warnings list machine paths
    and remind the user to look for unpublished results.
 3. **Promote:**
@@ -109,7 +127,9 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
    It exits 3 under `--json` if neither flag is given. Add `--remove-private` only if the user wants the
    private copy removed.
 4. **Report what was copied.** Remind the user it is uncommitted: review with `git status` and `git diff`, then
-   commit. The docs site shows the new page after `make docs`.
+   commit. The docs site shows the new page after `make docs`. The result lists `local_aliases` and
+   `fic_route_outputs` (results whose provenance records the fic route): check that the README marks each of those
+   local-only, and tell the user which they are.
 
 ## Don'ts
 

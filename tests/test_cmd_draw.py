@@ -155,9 +155,16 @@ def test_parser():
     assert a.fill_empty == 3 and a.fill_dim == 0.5 and a.draw_command == "factors" and a.source == "auto"
     a = ps.parse_args(["draw", "cells", "-d", "x", "-o", "o", "--cell-model", "xeniumranger", "--edges", "fill"])
     assert a.cell_model == "xeniumranger" and a.edges == "fill"
+    # ADR 0010: the local FICTURE2 Route is 'fic' (one --source auto|pmtiles|fic; draw factors adds 'table')
+    for cmd, vals in ((["factors", "-l", "x"], ("fic", "pmtiles", "table")), (["genes", "-g", "A"], ("fic", "pmtiles")),
+                      (["hex"], ("fic", "pmtiles")), (["molecules"], ("fic", "pmtiles"))):
+        for v in vals:
+            assert ps.parse_args(["draw", *cmd, "-d", "x", "-o", "o", "--source", v]).source == v
     for bad in (["draw", "cells", "-d", "x", "-o", "o", "--fill-empty", "2"],     # fill is for molecule maps
-                ["draw", "factors", "-d", "x", "-o", "o", "--remote"],            # Catalog-only (ADR 0001)
-                ["draw", "factors", "-d", "x", "-o", "o", "--source", "bin"]):    # no local FICTURE2 decode
+                ["draw", "factors", "-d", "x", "-o", "o", "--remote"],            # the input decides (ADR 0010)
+                ["draw", "factors", "-d", "x", "-o", "o", "--source", "bin"],     # miniagent's bin is now 'fic'
+                ["draw", "genes", "-d", "x", "-o", "o", "-g", "A", "--source", "tiled"],   # ... and tiled too
+                ["draw", "cells", "-d", "x", "-o", "o", "--source", "fic"]):      # cells: Catalog only
         with pytest.raises(SystemExit):
             ps.parse_args(bad)
 
@@ -317,7 +324,9 @@ def test_cli_factors_synthetic(synth, fake_tools, tmp_path, run_json):
     assert set(leg[leg["layer"] == "t12-f4"]["K"]) == {0, 1, 2, 3}
     prov = json.loads(open(r["provenance"]).read())
     assert r["provenance"].endswith("box.factors.provenance.json")
-    assert prov["inputs"]["dataset"] == "synth" and prov["notes"]["images"][0]["layer"] == "t12-f4"
+    rec = prov["inputs"]["dataset"]
+    assert rec["id"] == "synth" and rec["input_kind"] == "local-catalog" and rec["route"] == "pmtiles"
+    assert prov["inputs"]["routes"] == ["pmtiles"] and prov["notes"]["images"][0]["layer"] == "t12-f4"
     # highlight two channels with their own colours; --others needs --channels
     code, res = run_json("draw", "factors", "-d", str(synth), *_box(), "-l", "t12-f4", "--channels", "1,3",
                          "--colors", "#00e5ff,#ff4fa3", "-o", str(out))
@@ -327,9 +336,82 @@ def test_cli_factors_synthetic(synth, fake_tools, tmp_path, run_json):
     code, res = run_json("draw", "factors", "-d", str(synth), *_box(), "-l", "t12-f4", "--others", "#404040",
                          "-o", str(out))
     assert code == 4 and "--channels" in res["message"]
+    # --source pmtiles = the Catalog Route: a '-cell' layer is the molecule table read from the PMTiles
     code, res = run_json("draw", "factors", "-d", str(synth), *_box(), "-l", "xr-cell", "--source", "pmtiles",
                          "-o", str(out))
-    assert code == 4 and "--source table" in res["message"]
+    assert code == 0, res.get("message")
+    (img,) = res["result"]["images"]
+    assert img["route"] == "table" and img["molecule_route"] == "pmtiles"
+    # a local Catalog has no fic Route: --source fic exits 4 and says why
+    code, res = run_json("draw", "factors", "-d", str(synth), *_box(), "-l", "t12-f4", "--source", "fic",
+                         "-o", str(out))
+    assert code == 4 and "local-catalog" in res["message"]
+
+
+@pytest.fixture
+def run_dir(tmp_path, monkeypatch):
+    """A private copy of the synthetic Run directory (tests/data/run: local-run, fic Route), offline, own cache."""
+    from helpers import run as RUN
+    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (tmp_path / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(tmp_path / "noindex"))
+    for v in ("CARTOAGENT_RUNBOOK", "CARTOAGENT_LAMBDA", "AWS_LAMBDA_FUNCTION_NAME", "AWS_LAMBDA_RUNTIME_API"):
+        monkeypatch.delenv(v, raising=False)
+    tools.configure()
+    return RUN.copy_run(tmp_path)
+
+
+RUN_BOX = ("--bbox", "0", "0", "60", "30", "--scale", "2")
+
+
+def test_cli_fic_route(run_dir, fake_tools, tmp_path, run_json):
+    """ADR 0010: on a Run directory, draw factors reads each decode's .bin (--binary, no export) and draw genes the
+    tiled molecules (genes checked against tiled.features, not the Catalog's gene bins); provenance records it."""
+    out = tmp_path / "o" / "f"
+    code, res = run_json("draw", "factors", "-d", str(run_dir), *RUN_BOX, "-l", "t12-f3,t12-f3-res1", "-o", str(out))
+    assert code == 0, res.get("message")
+    imgs = res["result"]["images"]
+    assert [i["route"] for i in imgs] == ["fic", "fic"] and [i["molecule_route"] for i in imgs] == ["fic", "fic"]
+    assert [i["decode_records"] for i in imgs] == ["molecules", "pixels"]     # single-molecule vs pixel-mode .bin
+    c = fake_tools[0]["cmd"]
+    assert c[1] == "draw-pixel-factors" and c[c.index("--in") + 1].endswith("rep1.t12_f3_pixel")
+    assert "--binary" in c and "--filter" in c and "--result-set" not in c
+    assert fake_tools[1]["cmd"][fake_tools[1]["cmd"].index("--in") + 1].endswith("rep1.t12_f3_res1")
+    rec = json.loads(open(res["result"]["provenance"]).read())["inputs"]["dataset"]
+    assert rec["input_kind"] == "local-run" and rec["route"] == "fic" and rec["fic_sample"] == "rep1"
+    assert "fic/samples/rep1/rep1.t12_f3_pixel" in rec["fic_files"]
+    assert "fic/samples/rep1/rep1.t12_f3_pixel.bin" in rec["fingerprint"]
+    # genes: the run's tiled molecules in place (headerless here: punkst column order)
+    code, res = run_json("draw", "genes", "-d", str(run_dir), *RUN_BOX, "-g", "NPHS1,UMOD", "-o", str(out))
+    assert code == 0, res.get("message")
+    c = fake_tools[-1]["cmd"]
+    assert c[1] == "draw-pixel-features" and c[c.index("--in-tsv") + 1].endswith("rep1.tiled.tsv")
+    assert c[c.index("--in-index") + 1].endswith("rep1.tiled.index") and c[c.index("--icol-feature") + 1] == "2"
+    assert res["result"]["images"][0]["route"] == "fic"
+    code, res = run_json("draw", "genes", "-d", str(run_dir), *RUN_BOX, "-g", "NPHS2", "-o", str(out))
+    assert code == 4 and "NPHS1" in res["message"]                           # suggestions from tiled.features
+    # a further decode exists only in fic/: the Catalog Route refuses it
+    code, res = run_json("draw", "factors", "-d", str(run_dir), *RUN_BOX, "-l", "t12-f3-res1", "--source",
+                         "pmtiles", "-o", str(out))
+    assert code == 4 and "only in the local FICTURE2 output" in res["message"]
+
+
+def test_factor_route(run_dir):
+    from cartoagent import layers as laymod
+    from cartoagent.dataset import open_dataset
+    ds = open_dataset(str(run_dir))
+    f3, cell = laymod.resolve(ds, "t12-f3"), laymod.resolve(ds, "seg-cell")
+    assert D.factor_route(ds, f3) == ("fic", "fic") and D.factor_route(ds, f3, "pmtiles") == ("pmtiles", "pmtiles")
+    assert D.factor_route(ds, f3, "table") == ("table", "fic") and D.factor_route(ds, cell) == ("table", "fic")
+    assert D.factor_route(ds, cell, "pmtiles") == ("table", "pmtiles")
+    (run_dir / "fic" / "samples" / "rep1" / "rep1.t12_f3_pixel.bin").unlink()
+    ds = open_dataset(str(run_dir))
+    assert D.factor_route(ds, laymod.resolve(ds, "t12-f3")) == ("pmtiles", "pmtiles")   # auto falls back
+    with pytest.raises(UserFixableError, match="no local .bin"):
+        D.factor_route(ds, laymod.resolve(ds, "t12-f3"), "fic")
+    with pytest.raises(UserFixableError, match="unknown source"):
+        D.factor_route(ds, f3, "bin")
 
 
 def test_cli_cells_square_model(synth, fake_tools, tmp_path, run_json):

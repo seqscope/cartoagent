@@ -1,5 +1,9 @@
 # Local punkst fits on Catalog Extracts
 
+**Amended** by [0010](0010-local-ficture2-route.md): fit prep and `de --method pois|nb` may reuse a local Run
+directory's hexagon units and model matrix when the requested width equals the run's; models only in its fic/ are
+not Catalog models.
+
 cartoagent analyses published Catalogs and, until now, did not fit models. The user decided (2026-11-04) that it may
 run new punkst topic-model fits locally, or write SLURM sbatch files for them, from Catalog Extracts.
 

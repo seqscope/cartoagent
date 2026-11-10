@@ -126,7 +126,9 @@ def test_reported_text_is_the_whole_token(cs):
     ("cartoagent profile along -o x", "unknown subcommand `cartoagent profile along`"),
     ("cartoagent annotate view publish S", "unknown subcommand `cartoagent annotate view publish`"),
     ("cartoagent draw molecules --remote", "`cartoagent draw molecules` has no option --remote"),
-    ("cartoagent composition -d D --from-molecules", "`cartoagent composition` has no option --from-molecules"),
+    ("cartoagent composition -d D --from-molecules", None),          # restored with the fic Route (ADR 0010)
+    ("cartoagent draw cells -d D --source fic", "`cartoagent draw cells` has no option --source"),
+    ("cartoagent composition -d D --extra-decodes x", "`cartoagent composition` has no option --extra-decodes"),
     ("cartoagent roi --help", None),
     ("cartoagent roi --bogus", "`cartoagent roi` has no option --bogus"),
     ("cartoagent annotate view --bogus", "`cartoagent annotate view` has no option --bogus"),

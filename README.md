@@ -6,8 +6,10 @@ Agentic skills and a CLI for analysing spatial-omics Datasets deployed in the
 cartoagent reads the PMTiles and tables that [cartloader](https://github.com/seqscope/cartloader) publishes to
 public S3 buckets, such as the hundreds of Datasets in CartoStore (`s3://cartostore/`). It extracts the regions a
 question needs and analyses them with [punkst](https://github.com/Yichen-Si/punkst), pmpoint, spatula and
-go-pmtiles. You or an agent ask scientific questions in Claude Code; skills tell the agent which `cartoagent`
-commands to chain, what to check, and when to ask you. Worked analyses are recorded as Runbooks.
+go-pmtiles. When the cartloader run that built a Dataset is on your machine, cartoagent can also read that Run
+directory, including its FICTURE2 output, which is faster. You or an agent ask scientific questions in Claude Code;
+skills tell the agent which `cartoagent` commands to chain, what to check, and when to ask you. Worked analyses are
+recorded as Runbooks.
 
 | Level | What | Where |
 |---|---|---|
@@ -72,8 +74,13 @@ pages are Markdown files in `docs/` if you prefer to read them on GitHub.
 
 ## Principles
 
-- **Read-only, public data.** Catalogs are read anonymously, nothing is written to S3, and every output is a local
-  file (`docs/adr/0001-public-catalogs-only.md`).
+- **Read-only data, public or your own.** Remote Catalogs are read anonymously, never with AWS credentials,
+  nothing is written to S3, and every output is a local file (`docs/adr/0001-public-catalogs-only.md`).
+- **The input decides what is possible.** With a public Catalog, cartoagent reads the published PMTiles and can
+  open the data in CartoScope. With a local Run directory it can also read the FICTURE2 output directly, which is
+  faster (`--source auto` does so, `--source pmtiles` reproduces the public numbers); CartoScope then shows the data
+  only through its public copy, the same Dataset deployed online and checked to match
+  (`docs/adr/0010-local-ficture2-route.md`).
 - **punkst first.** Tool priority is punkst > spatula > pmpoint, and statistics come from punkst whenever it can
   do them (`docs/adr/0002-four-tools-punkst-first.md`).
 - **Private by default.** Analyses start as personal or group Runbooks in your Workspace and become public by

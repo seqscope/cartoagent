@@ -10,8 +10,9 @@ from cartoagent import cli
 def pytest_collection_modifyitems(config, items):
     """Opt-in markers: `llm` tests need ANTHROPIC_API_KEY and CARTOAGENT_LLM_TESTS=1 (they spend API credit);
     `browser` tests need CARTOAGENT_BROWSER_TESTS=1; `appsync` tests (a live CartoScope Bookmark read) need
-    CARTOAGENT_APPSYNC_ENDPOINT, CARTOAGENT_COGNITO_IDENTITY_POOL and CARTOAGENT_TEST_BOOKMARK. Without them those
-    tests are skipped."""
+    CARTOAGENT_APPSYNC_ENDPOINT, CARTOAGENT_COGNITO_IDENTITY_POOL and CARTOAGENT_TEST_BOOKMARK; `localdata` tests
+    (a real local Run directory, ADR 0010) need CARTOAGENT_TEST_RUN_DIR naming one. Without them those tests are
+    skipped."""
     llm_on = bool(os.environ.get("ANTHROPIC_API_KEY")) and os.environ.get("CARTOAGENT_LLM_TESTS") == "1"
     browser_on = os.environ.get("CARTOAGENT_BROWSER_TESTS") == "1"
     appsync_on = all(os.environ.get(v) for v in ("CARTOAGENT_APPSYNC_ENDPOINT", "CARTOAGENT_COGNITO_IDENTITY_POOL",
@@ -20,7 +21,13 @@ def pytest_collection_modifyitems(config, items):
                                            "CARTOAGENT_COGNITO_IDENTITY_POOL and CARTOAGENT_TEST_BOOKMARK to run")
     skip_llm = pytest.mark.skip(reason="llm test: set ANTHROPIC_API_KEY and CARTOAGENT_LLM_TESTS=1 to run")
     skip_browser = pytest.mark.skip(reason="browser test: set CARTOAGENT_BROWSER_TESTS=1 to run")
+    run_dir = os.environ.get("CARTOAGENT_TEST_RUN_DIR")
+    localdata_on = bool(run_dir) and os.path.isdir(run_dir)
+    skip_localdata = pytest.mark.skip(reason="localdata test: set CARTOAGENT_TEST_RUN_DIR to a local Run directory "
+                                             "(fic/ and cartl/) to run")
     for item in items:
+        if item.get_closest_marker("localdata") and not localdata_on:
+            item.add_marker(skip_localdata)
         if item.get_closest_marker("llm") and not llm_on:
             item.add_marker(skip_llm)
         if item.get_closest_marker("browser") and not browser_on:

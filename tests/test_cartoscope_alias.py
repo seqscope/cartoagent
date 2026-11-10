@@ -1,7 +1,8 @@
 """`cartoagent cartoscope script alias-upload`: the alias-upload Playwright script rendered from a Names table.
 
-Offline: a toy local Catalog (t12-f3 with K = 3 from its id, seg with K = 2 from its colour table), synthetic Names
-tables, no browser. node --check runs on the rendered script when node is installed.
+Offline: a toy Catalog served as s3:// (t12-f3 with K = 3 from its id, seg with K = 2 from its colour table),
+synthetic Names tables, no browser. node --check runs on the rendered script when node is installed. A local Catalog
+with no public copy is refused (no session can be checked to hold its factors).
 """
 import json
 import shutil
@@ -12,6 +13,7 @@ import pytest
 
 from cartoagent import cartoscope as C
 from cartoagent.commands import cartoscope as CC
+from helpers.cartoscope import S3_CATALOG, bucket  # noqa: F401
 from helpers.catalogs import make_single
 
 TEMPLATE = Path(C.__file__).parent / "js" / "playwright" / "alias_upload.js"
@@ -20,16 +22,38 @@ HEADER = "K\tname\tstatus\tevidence_top_genes\tevidence_source\tnote\n"
 
 
 @pytest.fixture
-def toy(tmp_path, monkeypatch):
-    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
-    for v in ("CARTOAGENT_RUNBOOK", "CARTOAGENT_OFFLINE"):
-        monkeypatch.delenv(v, raising=False)
+def jsdir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     js = tmp_path / "pkgjs"
     js.mkdir()
     (js / "fiber.js").write_text("window._cartoFiber = {};\n")
     monkeypatch.setattr(C, "JS_DIR", js)
-    return make_single(tmp_path / "cat", id_="toy-single")
+    return js
+
+
+@pytest.fixture
+def toy(bucket, jsdir):   # noqa: F811 - the fixture imported above
+    return S3_CATALOG
+
+
+@pytest.fixture(autouse=True)
+def _no_appsync(monkeypatch):
+    from cartoagent import bookmark as B
+    monkeypatch.setattr(B, "config_status", lambda path=None: {"configured": False})
+
+
+def test_local_catalog_without_public_copy_refused(tmp_path, monkeypatch, jsdir, run_json):
+    """Names of local data go only into a session of its verified public copy: none here, so exit 4 and no files."""
+    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (tmp_path / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(tmp_path / "noindex"))
+    monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
+    local = make_single(tmp_path / "cat", id_="toy-single")
+    t = _names(tmp_path / "ok.tsv", [(0, "A", "approved"), (1, "B", "approved"), (2, "C", "approved")])
+    code, res = _run(run_json, local, t)
+    assert code == 4 and "no public copy" in res["message"], res
+    assert not Path(".playwright-mcp/al/alias.js").exists()
 
 
 def _names(path, rows):

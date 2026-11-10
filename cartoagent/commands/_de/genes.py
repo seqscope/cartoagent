@@ -22,7 +22,8 @@ Why Python and not punkst (checked on punkst 0294f8d, 2026-11-03):
   union slice of conditional-de-region-pixel (one row per gene, all factors pooled); this command then wraps it.
 
 Method (carto-ops-custom scripts/roi_story.py de, scripts/roi_bins.py, scripts/roi_de.py):
-  - molecules: the Sample's genes_all PMTiles read by molecules.load_molecules, no labels; a molecule counts in an
+  - molecules: molecules.load_molecules without labels, on the Route of --source (docs/adr/0010): the Sample's
+    genes_all PMTiles, or a local Run directory's tiled molecules (auto: those when present); a molecule counts in an
     ROI when it lies inside the polygon (edge points count, as punkst counts them). Control probes (Blank,
     NegControl, ..., the roi_de.py pattern) are dropped from the genes and the library sizes unless
     --keep-control-probes.
@@ -118,6 +119,11 @@ def register(sub):
     g.add_argument("--bg-label", default=BG_LABEL, help=f"name of the background group [{BG_LABEL}]")
     g.add_argument("--keep-control-probes", action="store_true",
                    help="keep control probes (Blank, NegControl, ...) as genes and in the library sizes")
+    g.add_argument("--source", choices=M.SOURCES, default="auto",
+                   help="where to read the molecules from: auto (a local Run directory's FICTURE2 output when it "
+                        "has the molecule file <s>.tiled.tsv, else the Catalog's genes PMTiles), pmtiles (the "
+                        "Catalog's PMTiles; reproduces the public numbers), fic (only the FICTURE2 output; exit 4 "
+                        "when it is missing)")
     g.set_defaults(func=run)
     return g
 
@@ -267,9 +273,9 @@ def _molecules(df):
             pd.to_numeric(df["count"], errors="coerce").fillna(0).to_numpy(float))
 
 
-def _roi_molecules(ds, roi):
-    """Molecules of one ROI (the genes_all export of the ROI), inside the polygon."""
-    df = M.load_molecules(ds, rois=[roi], layers=[])
+def _roi_molecules(ds, roi, route="pmtiles"):
+    """Molecules of one ROI (the export of the ROI on `route`), inside the polygon."""
+    df = M.load_molecules(ds, rois=[roi], layers=[], source=route)
     if len(df):
         df = df[roimod.contains_xy(roi, df["x"].to_numpy(float), df["y"].to_numpy(float))]
     return df
@@ -318,8 +324,10 @@ def run(args):
         raise UserFixableError("--bg-boxes must be >= 1")
     rois = [roimod.load_roi(r) for r in args.roi]
     dry = tools.is_dry_run()
-    inputs = {"dataset": ds.name, "sample": ds.sample, "catalog": ds.catalog_url,
-              "genes_pmtiles": str(ds.genes_pmtiles()) if ds.genes_pmtiles() is not None else None,
+    route = M.choose_source(ds, [], getattr(args, "source", "auto"))
+    inputs = {"dataset": None, "route": route,
+              "genes_pmtiles": (str(ds.genes_pmtiles()) if route == "pmtiles" and ds.genes_pmtiles() is not None
+                                else None),
               "rois": {r.name: str(r.source) for r in rois}}
     boxes_kept, tried, side = None, None, None
     if args.background is None:
@@ -327,7 +335,7 @@ def run(args):
         label_a, label_b = M.safe_name(a_roi.name), M.safe_name(b_roi.name)
         if label_a == label_b:
             label_a, label_b = f"{label_a}_a", f"{label_b}_b"
-        da, db = _roi_molecules(ds, a_roi), _roi_molecules(ds, b_roi)
+        da, db = _roi_molecules(ds, a_roi, route), _roi_molecules(ds, b_roi, route)
         if not dry:
             xa, ya, *_ = _molecules(da)
             xb, yb, *_ = _molecules(db)
@@ -341,23 +349,25 @@ def run(args):
         label_a = M.safe_name(args.bg_label)
         if label_a == label_b:
             raise UserFixableError(f"the ROI is named like the background ({label_a}); pass another --bg-label")
-        db = _roi_molecules(ds, b_roi)
+        db = _roi_molecules(ds, b_roi, route)
         side = box_side(args.bg_box_um, args.block_um)
         cands = candidate_boxes(ds.bbox(), side, args.seed)
         da, boxes_kept, tried = sample_background(
-            lambda box: M.load_molecules(ds, bbox=box, layers=[]), cands, args.bg_boxes, exclude=b_roi,
+            lambda box: M.load_molecules(ds, bbox=box, layers=[], source=route), cands, args.bg_boxes, exclude=b_roi,
             dry_run=dry)
         inputs["background"] = {"boxes_candidate": int(len(cands)), "boxes_tried": int(tried),
                                 "boxes_kept": len(boxes_kept), "box_um": side, "seed": args.seed}
     contrast = f"{label_a}_vs_{label_b}"
-    params = {"test": args.test, "block_um": args.block_um, "min_total": args.min_total,
+    inputs["dataset"] = ds.provenance_record(route=route)
+    params = {"test": args.test, "source": getattr(args, "source", "auto"), "route": route,
+              "block_um": args.block_um, "min_total": args.min_total,
               "background": args.background, "bg_boxes": args.bg_boxes if args.background else None,
               "bg_box_um": side, "seed": args.seed if args.background else None,
               "keep_control_probes": bool(args.keep_control_probes),
               "direction": f"log2fc > 0 means higher in {label_b}"}
     if dry:
         return {"dry_run": True, "commands": tools.commands_run(), "dataset": ds.name, "sample": ds.sample,
-                "contrast": contrast}
+                "contrast": contrast, "route": route}
     if args.background is not None and not boxes_kept:
         raise UserFixableError(f"no background box of {side:g} µm held molecules outside {label_b} after {tried} "
                                "tries; check the Sample's bbox and --bg-box-um")
@@ -387,7 +397,7 @@ def run(args):
     params["elapsed_s"] = round(time.time() - t0, 2)
     prov = tools.write_provenance(out, kind="de", inputs=inputs, outputs=outputs, params=params,
                                   notes={"summary": summary, "control_probe_rows_dropped": n_ctrl})
-    echo(f"de genes  {ds.name}  sample {ds.sample}  ({contrast}; log2fc > 0 = higher in {label_b})")
+    echo(f"de genes  {ds.name}  sample {ds.sample}  ({contrast}; log2fc > 0 = higher in {label_b}; route {route})")
     echo(f"  {label_a}: {summary['total_a']:,.0f} molecules in {summary['n_blocks_a']} blocks; {label_b}: "
          f"{summary['total_b']:,.0f} in {summary['n_blocks_b']} blocks of {args.block_um:g} µm; "
          f"{summary['genes_tested']} genes tested")
@@ -399,4 +409,4 @@ def run(args):
     for o in outputs + ([prov] if prov else []):
         echo(str(o))
     return {"outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
-            "dataset": ds.name, "sample": ds.sample, "contrast": contrast, "summary": summary}
+            "dataset": ds.name, "sample": ds.sample, "contrast": contrast, "summary": summary, "route": route}

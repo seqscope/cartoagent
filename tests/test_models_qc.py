@@ -140,7 +140,7 @@ def test_sweep_twins_noise_and_rules():
     k_low, why = MQ.suggest(T.reset_index(drop=True), "ari_mean", 0.05, 0.05, 0.25, 0.1)
     k_fine, why_f = MQ.suggest(T.reset_index(drop=True), "matched_frac", 0.1, 0.1, 0.25)
     assert (k_low, k_fine) == (4, 8), (why, why_f)
-    assert why[2].startswith("twin pairs 4 > max(1, 0.1 * K 8)") and "noise share > 0.25 from K=16" in why[3]
+    assert why[2].startswith("near-duplicate factor pairs 4 > max(1, 0.1 * K 8)") and "noise share > 0.25 from K=16" in why[3]
     # each planted noise layer carries exactly its own flag (seed 1, K = 16)
     want = {"real": (False, False, False), "artefact": (False, False, True), "tiny": (True, True, False),
             "scattered": (False, True, False)}
@@ -156,7 +156,7 @@ def test_sweep_twins_noise_and_rules():
     assert T3.loc[16, "noise"] == 7
     assert all(r["artefact"] is None and r["artefact_share"] is None for r in f3)
     assert all(r["noise"] == (r["tiny"] or r["incoherent"]) for r in f3)
-    assert "twin pairs (cosine >= 0.8) <= max(1, 0.1 * K)" in MQ.rule_text("ari_mean", 0.05, 0.05, 0.25, 0.8, 0.1)
+    assert "near-duplicate factor pairs (cosine >= 0.8) <= max(1, 0.1 * K)" in MQ.rule_text("ari_mean", 0.05, 0.05, 0.25, 0.8, 0.1)
 
 
 def test_suggest():
@@ -169,7 +169,7 @@ def test_suggest():
     assert k == 4 and why[1].startswith("ari_mean 0.700 < 0.850") and why[2].startswith("coherence 0.800 < 0.900")
     T3 = T.assign(noise=0, twins=[2, 2, 4, 8])
     k, why = MQ.suggest(T3, "ari_mean", 0.05, 0.05, 0.25, twin_max_share=0.1)
-    assert k is None and all(w.startswith("twin pairs") for w in why)
+    assert k is None and all(w.startswith("near-duplicate factor pairs") for w in why)
     T4 = pd.DataFrame([dict(base, k=k, noise=n) for k, n in ((3, 1), (6, 0), (12, 0), (24, 1))])
     k, why = MQ.suggest(T4, "ari_mean", 0.05, 0.05, 0.25)
     assert k == 24 and why == ["ok"] * 4                                # one noise layer never ends the walk
@@ -180,7 +180,7 @@ def test_suggest():
     T6 = pd.DataFrame([dict(base, k=20, noise=5, twins=2), dict(base, k=40, noise=10, twins=4)])
     assert MQ.suggest(T6, "ari_mean", 0.05, 0.05, 0.25, 0.1) == (40, ["ok", "ok"])   # boundaries pass (strict >)
     k, why = MQ.suggest(T6.assign(noise=[5, 10.5], twins=[2.5, 4]), "ari_mean", 0.05, 0.05, 0.25, 0.1)
-    assert k is None and why[0].startswith("twin pairs 2.5") and why[1] == "noise share > 0.25 from K=40"
+    assert k is None and why[0].startswith("near-duplicate factor pairs 2.5") and why[1] == "noise share > 0.25 from K=40"
     for bad in (float("nan"), float("inf"), -0.1, 1.5):
         with pytest.raises(UserFixableError, match="noise_max_share"):
             MQ.suggest(T, "ari_mean", 0.05, 0.05, bad)
@@ -201,7 +201,7 @@ def test_share_rules():
     assert MQ.suggest(T, "matched_frac", 0.1, 0.1, 0.25)[0] == 48
     assert MQ.suggest(T.assign(noise=0, twins=1), "ari_mean", 0.05, 0.05, 0.25, 0.1) == (96, ["ok"] * 4)
     k, why = MQ.suggest(T.assign(noise=0, twins=[1, 2, 10, 30]), "ari_mean", 0.05, 0.05, 0.25, 0.1)
-    assert k == 24 and why[2] == "twin pairs 10 > max(1, 0.1 * K 48)" and why[3].startswith("twin pairs 30")
+    assert k == 24 and why[2] == "near-duplicate factor pairs 10 > max(1, 0.1 * K 48)" and why[3].startswith("near-duplicate factor pairs 30")
     assert MQ.suggest(T.assign(noise=0, twins=[1, 2, 10, 30]), "matched_frac", 0.1, 0.1, 0.25)[0] == 96
 
 
@@ -218,7 +218,7 @@ def test_k_rules_region_and_programs():
     assert r["region"]["reasons"]["m48"].startswith("coherence 0.830 < 0.850")
     assert r["programs"]["reasons"]["m48"] == "ok"
     assert r["programs"]["reasons"]["m96"] == "noise share > 0.25 from K=96"
-    assert "twin pairs" in r["region"]["text"] and "twin" not in r["programs"]["text"]
+    assert "near-duplicate factor pairs" in r["region"]["text"] and "near-duplicate" not in r["programs"]["text"]
     assert "seed" not in r["region"]["text"] and "seed" not in r["programs"]["text"]
     r2 = MQ.k_rules(T.assign(seed_ari=[0.9, 0.9, 0.9, 0.9], seed_matched=[1.0, 0.95, 0.8, 0.8]), s)
     assert r2["programs"]["pick"] == "m24" and r2["programs"]["reasons"]["m48"].startswith("seed_matched 0.800")

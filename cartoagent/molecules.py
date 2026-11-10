@@ -1,17 +1,38 @@
-"""ROI molecule table and other ROI extracts (hexagons, cells, cell boundaries) from a Catalog.
+"""ROI molecule table and other ROI extracts (hexagons, cells, cell boundaries) from a Catalog or a Run directory.
 
     df = load_molecules(ds, rois=[roi], layers="t12-f48,xeniumranger-cell")
     # columns: x y gene count cell_id roi  <layer>_K1 <layer>_P1 .. (_K3/_P3 for decode layers)
 
-Base table: `punkst export-pmtiles --in genes_all.pmtiles --tile-size 500 [--extract-region-geojson roi]`
-on the genes PMTiles the Catalog references (a local Catalog directory, or a public bucket: punkst reads
-s3:// URLs directly and fetches only the tiles it needs). It carries every built-in decode as
-`<decode_id>_K1..P3`. With `genes` and no ROI, the smaller `genes_bin<N>.pmtiles` are used.
-Coordinates are quantized by the PMTiles encoding at the archive's max zoom (extent 4096): zoom 18 gives a
-0.0373 µm grid (the gene bins), zoom 19 a 0.0187 µm grid (genes_all of dense Catalogs, which cartloader's
-tippecanoe run extends to zoom 19). Raw FICTURE2 outputs are not read (docs/adr/0001).
+Two Routes (docs/adr/0010), picked by `source` (SOURCES: auto | pmtiles | fic; choose_source):
+- "pmtiles" (the Catalog route): `punkst export-pmtiles --in genes_all.pmtiles --tile-size 500
+  [--extract-region-geojson roi]` on the genes PMTiles the Catalog references (a local Catalog directory, or a
+  public bucket: punkst reads s3:// URLs directly and fetches only the tiles it needs). It carries every built-in
+  decode as `<decode_id>_K1..P3`. With `genes` and no ROI, the smaller `genes_bin<N>.pmtiles` are used.
+  Coordinates are quantized by the PMTiles encoding at the archive's max zoom (extent 4096): zoom 18 gives a
+  0.0373 µm grid (the gene bins), zoom 19 a 0.0187 µm grid (genes_all of dense Catalogs, which cartloader's
+  tippecanoe run extends to zoom 19). This is the route of public numbers.
+- "fic" (the FICTURE2 output of a local Run directory; ds.access['fic']): `punkst tile-op
+  --extract-region-geojson` on `<s>.tiled` and (`--binary`) on each decode `.bin`, then one `tile-op [--merge-emb
+  <other .bin> --merge-keep-all] --annotate-pts <tiled> --anno-keep-all --emb-prefix <decode ids>` pass
+  (single-molecule decodes first). Raw coordinates (2 decimals; coord_mode 'raw'). A pixel-mode decode (one record
+  per pixel, e.g. cell-cluster profiles decoded on a 0.5 µm grid) labels each molecule with the pixel holding it;
+  merged with a single-molecule main input it needs `--pixel-res-override 0.01` (PIXEL_RES_OVERRIDE). No PUNKST_DROP
+  problem: check_genes_all / check_export_labels do not apply.
+- "auto": fic when the Dataset has the fic route, `<s>.tiled` and a `.bin` for every decode Layer requested; else
+  pmtiles. Remote and local-catalog Datasets, and AWS Lambda, never take the fic route; an explicit 'fic' there
+  exits 4 saying why. Further decodes of a Run directory (Layers '<m>-<decode>', local_only) exist only as a .bin:
+  they need the fic route.
+Both routes give the same molecules and, for single-molecule decodes, the same per-(gene, K) masses (two bull2024
+rep1 Run directories, glomerulus ROI and whole Sample: max relative difference < 1e-15; the `localdata` test); only
+x, y differ (<= 0.03 µm), and molecules within ~0.1 µm of an ROI edge can fall on one side only (tile-op snaps a
+GeoJSON region to a grid, --extract-region-scale; seen up to 0.085 µm). A pixel-mode decode also differs at pixel
+edges: the published PMTiles lose the label of molecules lying exactly on a pixel edge (float32), the fic route
+keeps it (2.5% more labelled molecules in a glomerulus ROI; where both label a molecule, K1 agrees for 11,359 of
+11,361). So cached tables, maps and coordinate joins never mix routes: route files have their own cache names
+(fic.*), and df.attrs['route'] / ['coord_mode'] say which one was read.
 
-Joined afterwards: '<cell>-cell' layers on `cell_id` (the cells PMTiles `topK`), or by position (point
+Joined afterwards: '<cell>-cell' layers on `cell_id` (on the fic route the Run directory's
+`<s>.<c>.leiden.tsv.gz`; otherwise the cells PMTiles `topK`), or by position (point
 in polygon on the boundaries PMTiles, attach_polygon_layer) for square-bin models (SpaceRanger
 sq016/sq008) and for cell models of a Dataset whose molecules carry no cell ids (Visium HD). Match
 rates are logged and kept in `df.attrs["joins"]`. Missing labels are K = -1, P = 0.
@@ -23,7 +44,8 @@ from (zoom=18 or 19): keys of a zoom-19 genes_all export and of a zoom-18 gene-b
 
 Extracts are cached under <cache>/extracts/<dataset key>/<sample>/<key>/ (cache = paths.cache_dir(); dataset
 key = Sample id + hash of its catalog location (dataset_key); key = roi_hash, or 'all' for the whole sample): genes_all.tsv/.index and genes_bin<N>.*, <cell>-cells.*,
-<model>-hex.tsv, <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson.
+<model>-hex.tsv, <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson; on the fic
+route fic.tiled.*, fic.bin.<decode id>.* and fic.<decode ids>[.res0.01].* (fic_cache_name).
 Delete a directory (or call clear_cache) to re-extract; `refresh=True` re-runs the tools.
 
 PMTiles references go to punkst as s3:// URLs and to pmpoint as their public https:// form.
@@ -43,17 +65,19 @@ molecules.
 """
 
 import difflib
+import functools
 import hashlib
 import json
 import logging
 import os
 import shutil
+import struct
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from cartoagent import layers as laymod, paths, roi as roimod, tools
+from cartoagent import fic as ficmod, layers as laymod, paths, roi as roimod, tools
 from cartoagent.dataset import MAX_GENE_BINS, fetch, is_remote, offline, require_online, to_https, to_s3
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import read_header, read_tsv
@@ -67,7 +91,12 @@ LABEL_MIN_FRAC = 0.5        # below this labelled fraction a cells PMTiles' topK
 PMT_BOUND = 20037508.3428   # pmpoint EPSG_3857_bound
 PMT_ZOOM = 18               # default max zoom of genes PMTiles (gene bins; genes_all of dense Catalogs: 19)
 PMT_STEP = 2.0 * PMT_BOUND / 2 ** (PMT_ZOOM + 12)   # quantization step at zoom 18, extent 4096
-SOURCES = ("auto", "pmtiles")   # molecule table sources; only the Catalog's PMTiles remain (ADR 0001)
+ROUTES = ("pmtiles", "fic")     # the concrete Routes (docs/adr/0010): Catalog PMTiles, local FICTURE2 output
+SOURCES = ("auto",) + ROUTES    # the values of `source` / --source
+P_TINY = float(np.finfo(np.float32).tiny)   # smallest normal float32; smaller decode P are set to 0 (as in PMTiles)
+PIXEL_RES_OVERRIDE = 0.01       # µm lattice of raw-float molecules merged with pixel-mode decodes (= molecule_key 'raw')
+INDEX_HEADER_BYTES = 56         # punkst IndexHeader (src/tile_io.hpp), the fixed part before feature names / entries
+INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x i32, padded to 8 bytes
 SQUARE_TOL = 0.01           # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
 NO_CELL = ("UNASSIGNED", "", "nan", "NA", "-1")   # cell_id values meaning "not in a cell"
 POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
@@ -85,12 +114,18 @@ def dataset_key(ds):
     """Cache folder name of a Dataset Sample: '<Sample id>-<hash of its catalog.yaml location>'. Never a Runbook
     Alias (which may name different Datasets in different Runbooks); the location hash keeps two Catalogs with
     one id apart (e.g. a local cartloader re-run of a CartoStore Dataset), and a Sample opened by its own id or
-    through its Multi-sample dataset shares one folder."""
+    through its Multi-sample dataset shares one folder. A Run directory read through its public copy's Catalog
+    (Access mode local-fic) adds the run root to the hash: fic route files of two runs paired with one public copy stay
+    apart."""
     sid = ds.sample_id() if hasattr(ds, "sample_id") else (getattr(ds, "id", None) or ds.name)
     loc = ds.sample_catalog_url() if hasattr(ds, "sample_catalog_url") else getattr(ds, "catalog_url", None)
     if loc is None:
         return safe_name(sid)
-    loc = to_s3(loc) if is_remote(loc) else str(Path(loc).resolve())
+    remote = is_remote(loc)
+    loc = to_s3(loc) if remote else str(Path(loc).resolve())
+    run = getattr(ds, "run_root", None)
+    if remote and run is not None:
+        loc += "|run:" + str(Path(run).resolve())
     return f"{safe_name(sid)}-{hashlib.sha1(loc.encode()).hexdigest()[:8]}"
 
 
@@ -183,9 +218,38 @@ def _publish(tmp_prefix, prefix, exts):
         os.replace(f"{tmp_prefix}{e}", f"{prefix}{e}")
 
 
-def _cached_run(cmd_fn, prefix, exts=(".tsv", ".index"), refresh=False):
-    """Run cmd_fn(tmp_prefix) unless <prefix><ext> all exist. Returns False in dry-run."""
-    if _have(prefix, exts) and not refresh:
+STAMP_EXTS = ("", ".bin", ".index", ".tsv", ".json")
+
+
+def run_stamp(sources):
+    """{path: [size, mtime_ns]} of the Run directory files a fic-route cache was built from (a prefix expands to
+    its existing .bin/.index/.tsv/.json). A file re-written in place (e.g. a model re-decoded with the same
+    decode_id) changes the stamp, so the cache is rebuilt instead of reused."""
+    out = {}
+    for src in sources or ():
+        if src is None:
+            continue
+        for e in STAMP_EXTS:
+            f = Path(f"{src}{e}")
+            if f.is_file():
+                st = f.stat()
+                out[str(f)] = [st.st_size, st.st_mtime_ns]
+    return out
+
+
+def _stamp_ok(prefix, stamp):
+    try:
+        return json.loads(Path(f"{prefix}.src.json").read_text()) == stamp
+    except (OSError, ValueError):
+        return False
+
+
+def _cached_run(cmd_fn, prefix, exts=(".tsv", ".index"), refresh=False, sources=None):
+    """Run cmd_fn(tmp_prefix) unless <prefix><ext> all exist. Returns False in dry-run. sources: the Run directory
+    files the output is built from (fic route): their stamp (run_stamp) is kept in <prefix>.src.json and a
+    different stamp re-runs the command."""
+    stamp = run_stamp(sources) if sources is not None else None
+    if _have(prefix, exts) and not refresh and (stamp is None or _stamp_ok(prefix, stamp)):
         log.debug("cache hit: %s", prefix)
         return True
     tmp = f"{prefix}.tmp{os.getpid()}"
@@ -193,6 +257,8 @@ def _cached_run(cmd_fn, prefix, exts=(".tsv", ".index"), refresh=False):
     if tools.is_dry_run():
         return False
     _publish(tmp, prefix, exts)
+    if stamp is not None:
+        Path(f"{prefix}.src.json").write_text(json.dumps(stamp) + "\n")
     return True
 
 
@@ -725,6 +791,236 @@ def _base_pmtiles(ds, region, genes, refresh, decode_ids=()):
     return [(export_genes_all(ds, region, refresh=refresh), None)]
 
 
+# ---------------------------------------------------------------- the fic route (local FICTURE2 output, ADR 0010)
+
+def _check_source(source):
+    if source not in SOURCES:
+        raise UserFixableError(f"unknown molecule source '{source}' ({', '.join(SOURCES)}): 'pmtiles' reads the "
+                               "Catalog's genes PMTiles, 'fic' a local Run directory's FICTURE2 output "
+                               "(docs/adr/0010), 'auto' fic when it is available")
+
+
+def _fic_off(ds):
+    """Why this Dataset has no fic route at all (text), or None when it has one (ds.access['fic'])."""
+    a = getattr(ds, "access", None) or {}
+    if a.get("fic"):
+        return None
+    if a.get("lambda"):
+        return "AWS Lambda reads Catalogs only (FICTURE2 output is read only by the command line)"
+    mode = a.get("mode", "remote")
+    if mode == "remote":
+        return ("the Dataset is a remote Catalog (in a public bucket); FICTURE2 output is read only from a Run directory on "
+                "this machine (-d <run dir>)")
+    if mode == "local-catalog":
+        return ("the Dataset is a Catalog on this machine (local-catalog) with no FICTURE2 output beside it; pass "
+                "-d <run dir> (the folder holding fic/ and cartl/)")
+    return (f"Sample {getattr(ds, 'sample', '?')} has no FICTURE2 output (fic/samples/<sample>/ficture.params.json) "
+            f"in the Run directory {getattr(ds, 'run_root', None)}")
+
+
+def _local_only(ds, ly):
+    """True for a Layer that exists only in the Run directory's fic/ (a further decode '<m>-<decode>', or a model
+    the Catalog lacks): no genes PMTiles column carries it."""
+    try:
+        return bool(ds.entry(ly.model).get("local_only"))
+    except (UserFixableError, AttributeError):
+        return False
+
+
+def fic_unavailable(ds, layers=None):
+    """None when the fic route can build the molecule table for these Layers, else why not (text): no fic route
+    (Access mode, Lambda), no `<s>.tiled.tsv/.index`, no `.bin`/`.index` for a decode Layer, an unreadable or 3D
+    decode. Checks only (nothing is recorded for provenance). Ported from miniagent molecules.py fic_available."""
+    off = _fic_off(ds)
+    if off:
+        return off
+    decodes = [ly for ly in _layer_objs(ds, layers) if ly.kind == "decode"]
+    if ds.tiled_prefix(record=False) is None:
+        return f"no {ds.fic_sample}.tiled.tsv + .index in {ds.fic.sdir}"
+    missing, bad = [], []
+    for ly in decodes:
+        p = ds.pixel_decode(ly.model, record=False)
+        if p is None:
+            missing.append(ly.id)
+            continue
+        try:
+            info = ficmod.index_info(p)
+        except UserFixableError as e:
+            bad.append(f"{ly.id}: {e}")
+            continue
+        if info["three_d"]:
+            bad.append(f"{ly.id}: {p}.bin is a 3D decode (not supported)")
+    if missing:
+        return f"no local .bin + .index decode for {', '.join(missing)} in {ds.fic.sdir}"
+    if bad:
+        return "; ".join(bad)
+    return None
+
+
+def fic_available(ds, layers=None):
+    """True when the fic route can build the molecule table for these Layers (fic_unavailable is None)."""
+    return fic_unavailable(ds, layers) is None
+
+
+def choose_source(ds, layers=None, source="auto"):
+    """The concrete Route ('fic' or 'pmtiles') for reading these Layers (ids or Layer objects; None or []: molecules
+    only). 'auto': fic when available (fic_unavailable), else pmtiles. An explicit 'fic' that cannot be met, and a
+    local-only Layer (a further decode of a Run directory) on the pmtiles route, exit 4 saying why. Callers record
+    this value (provenance, cache names of derived tables), never 'auto'. Ported from miniagent molecules.py
+    choose_source."""
+    _check_source(source)
+    lays = _layer_objs(ds, layers)
+    decodes = [ly for ly in lays if ly.kind == "decode"]
+    why = fic_unavailable(ds, decodes) if source != "pmtiles" else None
+    if source == "auto":
+        route = "fic" if why is None else "pmtiles"
+    elif source == "fic" and why:
+        raise UserFixableError(f"source 'fic' is not available: {why}. Use --source pmtiles (or auto)")
+    else:
+        route = source
+    local = [ly.id for ly in decodes if _local_only(ds, ly)]
+    if route == "pmtiles" and local:
+        why = why if why is not None else fic_unavailable(ds, decodes)
+        raise UserFixableError(
+            f"layer(s) {', '.join(local)} exist only in the local FICTURE2 output (no genes PMTiles column): they "
+            "are read from the FICTURE2 output" + (f", which is not available: {why}" if why
+                                                    else "; use --source fic or auto"))
+    return route
+
+
+def fic_cache_name(decode_ids, pixel_res=None):
+    """Cache file stem of a merged fic-route table: 'fic.<id1>.<id2>..' (+ '.res0.01' with a pixel-resolution
+    override); 'fic.tiled' without decodes."""
+    ids = [safe_name(i) for i in decode_ids]
+    name = "fic." + (".".join(ids) if ids else "tiled")
+    return name + (f".res{pixel_res:g}" if pixel_res else "")
+
+
+def _tileop_extract(ds, region, in_prefix, name, binary, refresh=False):
+    """`punkst tile-op --extract-region-geojson` of a Run directory's tiled molecules (or, binary, of a decode .bin)
+    over an ROI -> cached <dir>/<name>.{tsv|bin}+.index; the whole Sample: the input prefix itself. None in
+    dry-run. Ported from miniagent molecules.py _tileop_extract."""
+    if region.roi is None:
+        return Path(in_prefix)
+    prefix = region.dir(ds) / name
+    ext = ".bin" if binary else ".tsv"
+
+    def cmd(out):
+        c = ["punkst", "tile-op", "--in", in_prefix, "--extract-region-geojson", region.geojson(ds), "--out", out]
+        return c + (["--binary"] if binary else [])
+
+    return prefix if _cached_run(cmd, prefix, exts=(ext, ".index"), refresh=refresh, sources=[in_prefix]) else None
+
+
+def _base_fic(ds, region, decodes, refresh):
+    """(prefix of the annotated molecule TSV of a region, meta) on the fic route; prefix None in dry-run.
+    Without decodes the tiled molecules themselves (an ROI extract, or the run's file for the whole Sample).
+    meta: {route, tiled, decodes {decode id: prefix}, pixel_res_override}. Records the run files read
+    (ds.tiled_prefix / ds.pixel_decode). Ported from miniagent molecules.py _base_fic."""
+    tiled = ds.tiled_prefix()
+    if tiled is None:
+        raise UserFixableError(f"{ds.name}/{ds.sample}: no molecule file {ds.fic_sample}.tiled.tsv in the FICTURE2 "
+                               "output; use --source pmtiles")
+    meta = {"route": "fic", "tiled": str(tiled), "decodes": {}, "pixel_res_override": None}
+    q = _tileop_extract(ds, region, tiled, "fic.tiled", binary=False, refresh=refresh)
+    if not decodes:
+        return q, meta
+    srcs = []
+    for ly in decodes:
+        pre = ds.pixel_decode(ly.model)
+        if pre is None:
+            raise UserFixableError(f"{ds.name}/{ds.sample}: no local .bin decode for {ly.id}")
+        info = ficmod.index_info(pre)
+        if info["three_d"]:
+            raise UserFixableError(f"{pre}.bin is a 3D decode; FICTURE2 output is read for 2D decodes only (use "
+                                   "--source pmtiles)")
+        srcs.append((not info["single_molecule"], ly.decode_id, pre, info["mode"]))
+        meta["decodes"][ly.decode_id] = str(pre)
+    srcs.sort(key=lambda s: s[0])     # single-molecule (feature-bearing) decodes first: the main input (punkst rule)
+    ex = [(_tileop_extract(ds, region, pre, f"fic.bin.{safe_name(did)}", binary=True, refresh=refresh), did)
+          for _, did, pre, _ in srcs]
+    # a raw-float single-molecule main input merged with pixel-mode decodes needs an explicit lattice: with punkst's
+    # 0.001 µm fallback, molecules just above a pixel edge (float32 rounding) lose the pixel's label (~2.3% on
+    # Visium HD). Molecules then take the label of the pixel holding them, floor(x / res). punkst allows the
+    # override only for raw float coordinates (mode without 0x2 scaled / 0x4 integer).
+    res = (PIXEL_RES_OVERRIDE if not srcs[0][0] and any(s[0] for s in srcs[1:]) and not srcs[0][3] & 0x6
+           else None)
+    meta["pixel_res_override"] = res
+    if q is None or any(p is None for p, _ in ex):
+        return None, meta   # dry-run
+    ids = [d for _, d in ex]
+    prefix = region.dir(ds) / fic_cache_name(ids, res)
+
+    def cmd(out):
+        c = ["punkst", "tile-op", "--in", ex[0][0], "--binary"]
+        if len(ex) > 1:
+            c += ["--merge-emb"] + [f"{p}.bin" for p, _ in ex[1:]] + ["--merge-keep-all"]
+        c += ["--annotate-pts", q, "--icol-x", 0, "--icol-y", 1, "--icol-feature", 2,
+              "--anno-keep-all", "--emb-prefix"] + ids
+        if res:
+            c += ["--pixel-res-override", res]
+        return c + ["--out", out, "--threads", tools.threads()]
+
+    return (prefix if _cached_run(cmd, prefix, refresh=refresh, sources=[tiled] + [pre for _, _, pre, _ in srcs])
+            else None), meta
+
+
+def _zero_tiny(df):
+    """float32 subnormal P (< P_TINY) -> 0, as the PMTiles export writes them."""
+    for c in df.columns:
+        if str(c).endswith(("_P1", "_P2", "_P3")):
+            v = df[c].to_numpy()
+            if (v < P_TINY).any():
+                df[c] = np.where(v < P_TINY, 0, v).astype(v.dtype)
+    return df
+
+
+def _index_rows(prefix):
+    """Number of records of a punkst TSV index (`<prefix>.index`: the sum of its tile entries' n), or None when the
+    file is not that layout (binary or feature-bearing indexes, other header sizes)."""
+    p = Path(f"{prefix}.index")
+    try:
+        b = p.read_bytes()
+    except OSError:
+        return None
+    if len(b) < INDEX_HEADER_BYTES or b[:8] != ficmod.INDEX_MAGIC:
+        return None
+    mode, = struct.unpack("<I", b[8:12])
+    n_feat, = struct.unpack("<I", b[32:36])
+    body = len(b) - INDEX_HEADER_BYTES
+    if mode & (ficmod.MODE_BINARY | ficmod.MODE_SINGLE_MOLECULE) or n_feat or body % INDEX_ENTRY_BYTES:
+        return None
+    return sum(struct.unpack("<I", b[o + 16:o + 20])[0]
+               for o in range(INDEX_HEADER_BYTES, len(b), INDEX_ENTRY_BYTES))
+
+
+@functools.lru_cache(maxsize=16)
+def _unit_counts_cached(tiled, features, stamp):
+    rows = _index_rows(tiled)
+    total = 0
+    for ln in Path(features).read_text().splitlines():
+        parts = ln.split("\t")
+        if len(parts) < 2:
+            continue
+        try:
+            total += float(parts[1])
+        except ValueError:   # a header line
+            continue
+    return rows is not None and rows > 0 and rows == round(total)
+
+
+def unit_counts(ds):
+    """True when every tiled molecule of the Sample has count 1 (the records of its tiled index equal the summed
+    counts of `<s>.tiled.features.tsv`); a single-molecule decode .bin (which carries no count) then gives every
+    record count 1. False when that cannot be shown."""
+    tiled = ds.tiled_prefix(record=False) if getattr(ds, "fic", None) is not None else None
+    feats = ds.fic.features() if tiled is not None else None
+    if tiled is None or feats is None:
+        return False
+    st = [Path(f).stat() for f in (f"{tiled}.index", feats)]
+    return _unit_counts_cached(str(tiled), str(feats), tuple((s.st_size, s.st_mtime_ns) for s in st))
+
+
 def _empty(cols):
     return pd.DataFrame({c: pd.Series(dtype="object") for c in cols})
 
@@ -785,12 +1081,13 @@ def _fill_from_boundaries(ds, cid, region, cell_ids, k, refresh):
     return k.fillna(pd.Series(np.asarray(cell_ids).astype(str)).map(lut)), lut, src
 
 
-def _cell_label_table(ds, layer, region, refresh):
-    """(DataFrame cell_id K, source description) for a '-cell' layer: a cell_id/topK table when the
-    Catalog references one (ds.cell_clusters), else the cells PMTiles over the region + CELL_MARGIN; when
-    those carry no labels (cartloader cells PMTiles have an empty topK), the boundaries PMTiles labels."""
+def _cell_label_table(ds, layer, region, refresh, route="pmtiles"):
+    """(DataFrame cell_id K, source description) for a '-cell' layer: on the fic route the Run directory's
+    cell_id/topK table (`<s>.<c>.leiden.tsv.gz`, ds.cell_clusters) when it has one; otherwise the cells PMTiles over
+    the region + CELL_MARGIN; when those carry no labels (cartloader cells PMTiles have an empty topK), the
+    boundaries PMTiles labels. The pmtiles route reads the Catalog only."""
     mid = layer.model
-    table = ds.cell_clusters(mid)
+    table = ds.cell_clusters(mid) if route == "fic" else None
     if table is not None:
         df = read_tsv(fetch(table), dtype={"cell_id": str})
         kcol = "topK" if "topK" in df.columns else df.columns[-1]
@@ -812,9 +1109,11 @@ def _cell_label_table(ds, layer, region, refresh):
                          "K": np.concatenate([k.to_numpy(dtype=float), lut.to_numpy(dtype=float)])}), str(src or ref)
 
 
-def attach_cell_layer(df, ds, layer, region, refresh=False):
-    """Add <layer>_K1/_P1 from the cell's own cluster (cell_id join). Returns join stats."""
-    lab, src = _cell_label_table(ds, layer, region, refresh)
+def attach_cell_layer(df, ds, layer, region, refresh=False, route=None):
+    """Add <layer>_K1/_P1 from the cell's own cluster (cell_id join). Returns join stats. route: the Route of the
+    molecule table (default: df.attrs['route'], else 'pmtiles'); 'fic' reads the Run directory's cluster table."""
+    route = route or df.attrs.get("route") or "pmtiles"
+    lab, src = _cell_label_table(ds, layer, region, refresh, route)
     lab = lab.dropna().drop_duplicates("cell_id")
     lut = pd.Series(pd.to_numeric(lab["K"], errors="coerce").values, index=lab["cell_id"].astype(str))
     cid = df["cell_id"].astype(str)
@@ -1053,12 +1352,6 @@ def _check_genes(ds, genes):
     return genes
 
 
-def _check_source(source):
-    if source not in SOURCES:
-        raise UserFixableError(f"unknown molecule source '{source}' ({', '.join(SOURCES)}); raw FICTURE2 "
-                               "outputs are not read by cartoagent (docs/adr/0001)")
-
-
 def _read_base(path, want):
     """read_table of a base extract; segmentation-free tables (no cell_id column, e.g. Visium HD) get
     an all-missing categorical cell_id so every downstream command sees the same columns."""
@@ -1072,27 +1365,47 @@ def _read_base(path, want):
     return read_table(path, want)
 
 
-def _load_region(ds, region, lays, genes, refresh):
+def _read_decoded(prefix, decodes, want):
+    """The base columns plus each decode's K/P columns of an exported or merged table; exit 4 when a decode's
+    columns are missing; a decode published with top-1 only (no _K2.._P3) gets empty other slots."""
+    hdr = [RENAME.get(h, h) for h in read_header(f"{prefix}.tsv")]
+    miss = [ly.decode_id for ly in decodes if f"{ly.decode_id}_K1" not in hdr]
+    if miss:
+        have = sorted({h[:-3] for h in hdr if h.endswith("_K1")})
+        raise UserFixableError(f"{prefix}.tsv has no decode columns for {miss}; has {have}")
+    return _read_base(f"{prefix}.tsv", [c for c in want if c in BASE_COLS or c in hdr])
+
+
+def _fill_slots(part, want):
+    for c in want:
+        if c not in part.columns:
+            part[c] = np.full(len(part), -1, dtype=np.int16) if c[-2] == "K" else np.zeros(len(part), np.float32)
+    return part[[c for c in want if c in part.columns]]
+
+
+def _load_region(ds, region, lays, genes, refresh, route="pmtiles"):
     decodes = [ly for ly in lays if ly.kind == "decode"]
     out_cols = BASE_COLS + [c for ly in lays for c in ly.columns]
     joins, parts = [], []
     want = BASE_COLS + [c for ly in decodes for c in laymod.k_cols(ly.decode_id)]
-    for prefix, _ in _base_pmtiles(ds, region, genes, refresh, [ly.decode_id for ly in decodes]):
+    if route == "fic":
+        # the tiled molecules annotated with every decode: no PUNKST_DROP, so no genes_all / export-label checks
+        prefix, meta = _base_fic(ds, region, decodes, refresh)
         if prefix is None:   # dry-run
             return _empty(out_cols + ["roi"]), joins
-        hdr = [RENAME.get(h, h) for h in read_header(f"{prefix}.tsv")]
-        miss = [ly.decode_id for ly in decodes if f"{ly.decode_id}_K1" not in hdr]
-        if miss:
-            have = sorted({h[:-3] for h in hdr if h.endswith("_K1")})
-            raise UserFixableError(f"{prefix}.tsv has no decode columns for {miss}; has {have}")
-        part = _read_base(f"{prefix}.tsv", [c for c in want if c in BASE_COLS or c in hdr])
-        # measured on the whole export, before any gene filter: empty K cells are a dropped tile or unlabelled
-        labelled = check_export_labels(ds, f"{prefix}.tsv", label_shares(part, [ly.decode_id for ly in decodes]))
-        for c in want:   # a decode published with top-1 only (no _K2.._P3): the other slots are empty
-            if c not in part.columns:
-                part[c] = np.full(len(part), -1, dtype=np.int16) if c[-2] == "K" else np.zeros(len(part), np.float32)
-        parts.append(part[[c for c in want if c in part.columns]])
-        joins.append({"how": "base", "source": f"{prefix}.tsv", **({"decode_labelled": labelled} if labelled else {})})
+        part = _zero_tiny(_read_decoded(prefix, decodes, want))
+        parts.append(_fill_slots(part, want))
+        joins.append({"how": "base", "source": f"{prefix}.tsv", **meta})
+    else:
+        for prefix, _ in _base_pmtiles(ds, region, genes, refresh, [ly.decode_id for ly in decodes]):
+            if prefix is None:   # dry-run
+                return _empty(out_cols + ["roi"]), joins
+            part = _read_decoded(prefix, decodes, want)
+            # measured on the whole export, before any gene filter: empty K cells are a dropped tile or unlabelled
+            labelled = check_export_labels(ds, f"{prefix}.tsv", label_shares(part, [ly.decode_id for ly in decodes]))
+            parts.append(_fill_slots(part, want))
+            joins.append({"how": "base", "route": "pmtiles", "source": f"{prefix}.tsv",
+                          **({"decode_labelled": labelled} if labelled else {})})
     has_ids = all(p.attrs.get("cell_ids", True) for p in parts)
     df = parts[0] if len(parts) == 1 else pd.concat(parts, ignore_index=True)
     df = df.rename(columns={f"{ly.decode_id}_{s}": f"{ly.id}_{s}" for ly in decodes
@@ -1101,7 +1414,7 @@ def _load_region(ds, region, lays, genes, refresh):
         if ly.kind == "cell" and cell_attach(ds, ly.model, has_ids) == "polygon":
             joins.append(attach_polygon_layer(df, ds, ly, region, refresh))
         elif ly.kind == "cell":
-            joins.append(attach_cell_layer(df, ds, ly, region, refresh))
+            joins.append(attach_cell_layer(df, ds, ly, region, refresh, route=route))
     if genes:
         df = df[df["gene"].isin(genes)].reset_index(drop=True)
         for c in ("gene", "cell_id"):
@@ -1122,24 +1435,28 @@ def load_molecules(ds, rois=None, layers=None, genes=None, bbox=None, source="au
     rois: Roi, list of Roi, or GeoJSON path(s); one extract per ROI, `roi` column = ROI name
     (a molecule inside two overlapping ROIs appears once per ROI). layers: comma list or list of
     ids / Layer objects (None: ds.model; an empty list: no layers, for gene-only or density tables).
-    genes: keep only these genes. bbox: (xmin, ymin, xmax, ymax). source: auto | pmtiles (both: the
-    Catalog's genes PMTiles; kept so callers can record it). refresh: re-extract even if cached.
-    df.attrs: 'layers' (ids), 'source', 'joins' (per-region join stats; base exports read for decode Layers carry
-    'decode_labelled', the labelled share measured by check_export_labels: exit 4 below 50%), 'coord_mode',
-    'genes_all_kept' (the check_genes_all record, when it ran).
+    genes: keep only these genes. bbox: (xmin, ymin, xmax, ymax). source: auto | pmtiles | fic (choose_source;
+    module docstring). refresh: re-extract even if cached.
+    df.attrs: 'layers' (ids), 'route' ('fic' | 'pmtiles', the concrete Route read: record it with
+    ds.provenance_record(route=...)), 'source' ([route], a list as before), 'joins' (per-region join stats; base
+    exports read for decode Layers on the pmtiles route carry 'decode_labelled', the labelled share measured by
+    check_export_labels: exit 4 below 50%; on the fic route the run files and 'pixel_res_override'), 'coord_mode'
+    ('raw' on the fic route, else 'pmtiles'), 'genes_all_kept' (the check_genes_all record, when it ran; pmtiles
+    route only).
     """
     _check_source(source)
     lays = [] if _explicit_none(layers) else laymod.resolve_many(ds, layers)
     genes = _check_genes(ds, genes)
+    route = choose_source(ds, lays, source)
     frames, joins = [], []
     for reg in regions(rois, bbox):
-        df, js = _load_region(ds, reg, lays, genes, refresh)
+        df, js = _load_region(ds, reg, lays, genes, refresh, route)
         frames.append(df)
         joins += [dict(j, roi=reg.name, region_key=reg.key) for j in js]
     out = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
-    out.attrs.update({"layers": [ly.id for ly in lays], "source": ["pmtiles"], "joins": joins,
-                      "coord_mode": "pmtiles"})
-    chk = getattr(ds, "_genes_all_check", None)
+    out.attrs.update({"layers": [ly.id for ly in lays], "route": route, "source": [route], "joins": joins,
+                      "coord_mode": "raw" if route == "fic" else "pmtiles"})
+    chk = getattr(ds, "_genes_all_check", None) if route == "pmtiles" else None
     if chk is not None:   # the completeness check ran (genes_all used or considered): callers can record it
         out.attrs["genes_all_kept"] = {k: chk.get(k) for k in ("kept", "decode_labelled", "decode_kept", "box",
                                                                "reason", "unchecked") if k in chk}
@@ -1167,16 +1484,22 @@ def coverage(df, layers):
     return pd.DataFrame(rows)
 
 
-def load_decode(ds, layer, bbox=None, rois=None, refresh=False):
-    """One decode layer: columns x y gene count roi <layer>_K1.._P3 of the molecule table (whole sample
-    by default). In miniagent this read a local FICTURE2 `.bin`; here it is load_molecules restricted
-    to that layer, kept so callers that need only one decode stay unchanged."""
+def load_decode(ds, layer, bbox=None, rois=None, refresh=False, source="auto"):
+    """One decode layer: columns x y gene count roi <layer>_K1.._P3 (whole sample by default).
+
+    The molecule table of load_molecules restricted to the layer, on either Route (choose_source): rows are every
+    molecule of the region, those the decode left unlabelled included (K = -1, P = 0), so load_decode and
+    load_molecules give the same rows. df.attrs as load_molecules, plus 'rows' = 'molecules'. Raw (fic)
+    coordinates do not join with PMTiles ones: compare attrs['coord_mode']. Ported from miniagent molecules.py
+    load_decode."""
     ly = layer if isinstance(layer, laymod.Layer) else laymod.resolve(ds, layer)
     if ly.kind != "decode":
         raise UserFixableError(f"load_decode needs a decode layer, not '{ly.id}' ({ly.kind})")
-    df = load_molecules(ds, rois=rois, layers=[ly], bbox=bbox, refresh=refresh)
+    route = choose_source(ds, [ly], source)
+    df = load_molecules(ds, rois=rois, layers=[ly], bbox=bbox, refresh=refresh, source=route)
     out = df[["x", "y", "gene", "count", "roi"] + ly.columns]
     out.attrs.update(df.attrs)
+    out.attrs["rows"] = "molecules"
     return out
 
 
@@ -1213,12 +1536,57 @@ def dedup_hex_fragments(df):
     return pd.DataFrame(rows, columns=attrs + ["x", "y", "area"])   # columns kept when no fragment came back
 
 
-def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False):
+@functools.lru_cache(maxsize=4)
+def _hex_results_table(path, stamp):
+    """A Run directory's `<s>.<m>.results.tsv.gz` read by column name (x y topK topP 0..K-1); stamp = (size,
+    mtime) so a rewritten file is read again."""
+    df = read_tsv(path)
+    df.columns = [str(c).lstrip("#") for c in df.columns]
+    miss = [c for c in ("x", "y", "topK", "topP") if c not in df.columns]
+    if miss:
+        raise UserFixableError(f"{path}: no {', '.join(miss)} column(s) (has {list(df.columns)[:8]} ..); not a "
+                               "FICTURE2 hexagon results table")
+    return df
+
+
+def _hex_route(ds, mid, source):
+    """(route, results path or None) of load_hexes: 'fic' with the Run directory's results table when available
+    (source auto | fic), else 'pmtiles'; explicit 'fic' without one exits 4."""
+    _check_source(source)
+    if source == "pmtiles":
+        return "pmtiles", None
+    why = _fic_off(ds)
+    path = ds.hex_results(mid, record=False) if why is None else None
+    if path is None and why is None:
+        why = f"no {ds.fic_sample}.<model>.results.tsv.gz for {mid} in {ds.fic.sdir}"
+    if path is None and source == "fic":
+        raise UserFixableError(f"source 'fic' is not available for the hexagons of {mid}: {why}. Use --source "
+                               "pmtiles (or auto)")
+    return ("fic", path) if path is not None else ("pmtiles", None)
+
+
+def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto"):
     """Hexagon results of a model with centre inside each ROI: roi x y topK topP 0..K-1.
-    pmpoint export-polygon on the Catalog's hex PMTiles, fragments merged (dedup_hex_fragments),
-    then filtered by centre."""
+    fic route (source auto | fic, Run directory): `<s>.<m>.results.tsv.gz` read by column name (exact theta, one
+    row per hexagon, its centre), filtered by centre. pmtiles route: pmpoint export-polygon on the Catalog's hex
+    PMTiles, fragments merged (dedup_hex_fragments), then filtered by centre. attrs: model, route, source (the
+    file read). Ported from miniagent molecules.py load_hexes."""
     mid = ds.entry(model)["id"]
     n = ds.n_factors(mid)
+    route, local = _hex_route(ds, mid, source)
+    if route == "fic":
+        ds.hex_results(mid)   # recorded for provenance_record
+        st = Path(local).stat()
+        table = _hex_results_table(str(local), (st.st_size, st.st_mtime_ns))
+        frames = []
+        for reg in regions(rois, bbox):
+            df = table[reg.contains(table["x"].to_numpy(float), table["y"].to_numpy(float))].copy()
+            df = _hex_columns(df.reset_index(drop=True), n)
+            df.insert(0, "roi", reg.name)
+            frames.append(df)
+        out = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
+        out.attrs.update(model=mid, route="fic", source=str(local))
+        return out
     ref = ds.hex_pmtiles(mid)
     if ref is None:
         raise UserFixableError(f"no hexagon PMTiles for {mid} in {ds.name}/{ds.sample}")
@@ -1249,20 +1617,39 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False):
         df.attrs["source"] = str(ref)
         frames.append(df)
     out = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
-    out.attrs["model"] = mid
+    out.attrs.update(model=mid, route="pmtiles")
+    if "source" not in out.attrs:
+        out.attrs["source"] = str(ref)
     return out
 
 
 # ---------------------------------------------------------------- cells
 
-def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False):
-    """Cell centroids inside each ROI: roi cell_id x y K name. Source: the cells PMTiles (punkst
-    export-pmtiles), else a cell_id/X/Y/topK table the Catalog references (ds.cell_xy), else (square
-    models, which have no centroid layer) the centres of the boundaries polygons."""
+def _cells_route(ds, cid, source):
+    """(route, centroid table path or None) of load_cells: 'fic' with the Run directory's
+    `<s>.<c>.leiden.xy.tsv.gz` when available (source auto | fic), else 'pmtiles'; explicit 'fic' without it exits 4."""
+    _check_source(source)
+    if source == "pmtiles":
+        return "pmtiles", None
+    why = _fic_off(ds)
+    path = ds.cell_xy(cid, record=False) if why is None else None
+    if path is None and source == "fic":
+        why = why or f"no {ds.fic_sample}.{cid}.leiden.xy.tsv.gz (cell_xy_path) in the FICTURE2 output"
+        raise UserFixableError(f"source 'fic' is not available for the cells of {cid}: {why}. Use --source pmtiles "
+                               "(or auto)")
+    return ("fic", path) if path is not None else ("pmtiles", None)
+
+
+def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False, source="auto"):
+    """Cell centroids inside each ROI: roi cell_id x y K name. fic route (source auto | fic, Run directory): the
+    `<s>.<c>.leiden.xy.tsv.gz` table (cell_id X Y topK; ds.cell_xy). pmtiles route: the cells PMTiles (punkst
+    export-pmtiles), else (square models, which have no centroid layer) the centres of the boundaries polygons.
+    attrs: cell_model, route, source."""
     cid = ds.cell_entry(cell_model)["id"]   # several cell models and none given: AmbiguousError (exit 3)
     names = ds.factor_names(f"{cid}-cell")
-    ref = ds.cells_pmtiles(cid)
-    xy = ds.cell_xy(cid) if ref is None else None
+    route, _ = _cells_route(ds, cid, source)
+    ref = ds.cells_pmtiles(cid) if route == "pmtiles" else None
+    xy = ds.cell_xy(cid) if route == "fic" else None   # recorded for provenance_record
     if ref is None and xy is None and ds.boundaries_pmtiles(cid) is not None:
         bnd = load_boundaries(ds, rois=rois, cell_model=cid, bbox=bbox, refresh=refresh)
         keep = np.zeros(len(bnd), dtype=bool)
@@ -1271,7 +1658,7 @@ def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False):
             keep[m] = reg.contains(bnd["x"].to_numpy()[m], bnd["y"].to_numpy()[m])
         res = bnd.loc[keep, ["roi", "cell_id", "x", "y", "K", "name"]].reset_index(drop=True)
         res["name"] = res["name"].where(res["K"] >= 0, "NA")
-        res.attrs.update(cell_model=cid, source=bnd.attrs.get("source"))
+        res.attrs.update(cell_model=cid, route="pmtiles", source=bnd.attrs.get("source"))
         return res
     frames = []
     for reg in regions(rois, bbox):
@@ -1296,7 +1683,7 @@ def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False):
     if not frames:
         return _empty(["roi", "cell_id", "x", "y", "K", "name"])
     res = pd.concat(frames, ignore_index=True)
-    res.attrs.update(cell_model=cid, source=str(ref if ref is not None else xy))
+    res.attrs.update(cell_model=cid, route=route, source=str(ref if ref is not None else xy))
     return res
 
 

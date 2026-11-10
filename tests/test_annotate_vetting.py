@@ -318,6 +318,33 @@ def test_dry_run_plans_the_hexagon_export(two_models, run_json):
     assert not Path(f"{out}.vetting.tsv").exists()
 
 
+def test_hex_posteriors_follow_the_route(env, monkeypatch):
+    """--vet's hexagon columns read the Route the command asked for: the Run directory's results.tsv.gz on fic /
+    auto, the hexagon PMTiles with --source pmtiles (review finding: load_hexes defaulted to auto)."""
+    from helpers import run as RUN
+    from cartoagent import dataset as D, molecules as M
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (env / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(env / "noindex"))
+    for v in ("CARTOAGENT_LAMBDA", "AWS_LAMBDA_FUNCTION_NAME", "AWS_LAMBDA_RUNTIME_API"):
+        monkeypatch.delenv(v, raising=False)
+    D._read_metainfo.cache_clear()
+    ds = D.open_dataset(str(RUN.copy_run(env)))
+    from cartoagent import layers as L
+    ly = L.resolve(ds, "t12-f3")
+    seen = []
+
+    def fake(ds_, model=None, refresh=False, source="auto", **kw):
+        seen.append(source)
+        return pd.DataFrame()
+
+    monkeypatch.setattr(M, "load_hexes", fake)
+    assert V.load_hex_posteriors(ds, ly, source="pmtiles")[0] is None
+    assert V.load_hex_posteriors(ds, ly, source="auto")[0] is None
+    assert seen == ["pmtiles", "fic"]
+    D._read_metainfo.cache_clear()
+
+
 def test_extension_registered_once():
     assert E.EXTENSIONS.count(V.ext_vetting) == 1
     V.register()

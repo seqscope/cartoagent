@@ -42,7 +42,7 @@ import logging
 import time
 from pathlib import Path
 
-from cartoagent import layers as laymod, params as parmod, tools
+from cartoagent import layers as laymod, params as parmod, summaries as S_, tools
 from cartoagent.annotate import context as C   # registers the spatial additions in E.EXTENSIONS
 from cartoagent.annotate import evidence as E, scheme as S
 from cartoagent.annotate import vetting as V   # registers the vetting extension after the spatial ones
@@ -115,7 +115,14 @@ def register(sub):
     g.add_argument("--sample-source", choices=E.SAMPLE_SOURCES, default="auto",
                    help="per-Sample profiles of a Multi-sample dataset: 'pixel' the Catalog's per-Sample pseudobulk "
                         "(post, cartloader's input), 'pmtiles' the Layer's pseudobulk from each Sample's genes "
-                        "PMTiles, 'auto' pixel when every Sample publishes it, else pmtiles. Never mixed [auto]")
+                        "PMTiles, 'fic' from each Sample's FICTURE2 output in a local Run directory, 'auto' pixel when "
+                        "every Sample publishes it, else the molecule pseudobulk on the --source Route (with --source "
+                        "auto: fic when every Sample has it, else pmtiles). Never mixed; fic or pmtiles here must not "
+                        "contradict --source [auto]")
+    S_.add_source_arg(p, "molecule Route of the spatial additions and of a Layer without published profiles: auto "
+                         "(a Run directory's FICTURE2 output when it has the files, else the Catalog's PMTiles), "
+                         "pmtiles (the Catalog route; reproduces the public numbers) or fic (exit 4 when unavailable). "
+                         "The Route taken is in the provenance [auto]")
     p.add_argument("--refresh", action="store_true",
                    help="re-extract the cached inputs (PMTiles pseudobulks, the context region's molecules, the "
                         "hexagons of --vet) instead of reusing them")
@@ -285,7 +292,7 @@ def run(args):
             context = C.describe_plan(cplan)
             if cplan["region"] != "none" and (cplan["groups"] or cplan["layers"] or cplan["neighbor_um"] > 0
                                               or cplan["decoded"]):
-                C.load_context(ds, ly, cplan)
+                C.load_context(ds, ly, cplan, source=args.source)
                 evi["commands"] = tools.commands_run()
         evi["context"] = context
         if options.get("_reference_plan") is not None:
@@ -294,7 +301,7 @@ def run(args):
             evi["sample_shares"] = {k: v for k, v in options["_scope_plan"].items()}
         if vplan is not None:
             evi["vetting"] = V.describe_plan(vplan)
-            _plan_hexes(ds, ly)
+            _plan_hexes(ds, ly, args.source)
             evi["commands"] = tools.commands_run()
         echo(f"dry run: {evi['layer']} ({evi['family']} family, mode {evi['mode']}); nothing written")
         if context and context["region"] != "none":
@@ -324,10 +331,11 @@ def run(args):
             used = []
         outputs += copy_to_runbook(used, getattr(ds, "runbook_dir", None))
     n_usable = len(evi["usable"])
+    route = _route(evi, ctx_info)
     prov = tools.write_provenance(
         out, kind="evidence",
-        inputs={"dataset": ds.name, "dataset_id": ds.id, "catalog": ds.catalog_url, "sample": ds.sample,
-                "layer": ly.id, "sources": evi["sources"], "candidates": evi["candidate_files"]},
+        inputs={"dataset": S_.dataset_record(ds, route), "sample": ds.sample, "layer": ly.id, "route": route,
+                "sources": evi["sources"], "candidates": evi["candidate_files"]},
         outputs=outputs,
         params=dict(evi["params"], mode=evi["mode"], mode_source=evi["mode_source"], closed=evi["closed"],
                     organism=evi["organism"], organism_source=evi["organism_source"], tissues=evi["tissues"],
@@ -375,15 +383,33 @@ def run(args):
 SPATIAL_KEYS = ("roi", "cell_context", "neighbours", "decoded_markers")
 
 
-def _plan_hexes(ds, ly):
-    """Dry run: list the hexagon export --vet would run (nothing is read or written)."""
+def _route(evi, ctx_info):
+    """The molecule Route the evidence read (the context region's, else the per-Sample or no-profile pseudobulks'),
+    or None when it read no molecules (published tables only)."""
+    if ctx_info and ctx_info.get("route"):
+        return ctx_info["route"]
+    kinds = {v.get("source") for v in (evi["sources"].get("samples") or {}).values()} & {"pmtiles", "fic"}
+    if len(kinds) == 1:
+        return kinds.pop()
+    es = evi["sources"].get("evidence_source") or ""
+    if es:
+        return "pmtiles" if "PMTiles pseudobulk" in es else "fic"
+    return None
+
+
+def _plan_hexes(ds, ly, source="auto"):
+    """Dry run: list the hexagon export --vet would run on the command's Route (nothing is read or written; the
+    fic Route reads the run's results.tsv.gz and exports nothing)."""
     from cartoagent import molecules as M
+    if not ly.model:
+        return
     try:
-        ref = ds.hex_pmtiles(ly.model) if ly.model else None
+        route, _ = M._hex_route(ds, ly.model, source)
+        ref = ds.hex_pmtiles(ly.model) if route == "pmtiles" else None
     except UserFixableError:
         ref = None
     if ref is not None:
-        M.load_hexes(ds, model=ly.model)
+        M.load_hexes(ds, model=ly.model, source="pmtiles")
 
 
 def _vetting_params(info):

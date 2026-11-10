@@ -17,8 +17,12 @@ Profiles by model family (dataset.model_family):
 
 Multi-sample distribution, found_in and markers_by_sample come from per-Sample profiles: the Sample's published
 pixel pseudobulk `post` (cartloader's own input; for a cell model the Sample's cluster pseudobulk), or the
-PMTiles pseudobulk of the Layer in each Sample (--sample-source pmtiles, or auto when a Sample has no `post`).
-The source is recorded per Sample, and the two kinds are never mixed within one statistic.
+molecule pseudobulk of the Layer in each Sample (commands.markers.pseudobulk): 'pmtiles' from the Catalog's genes
+PMTiles, 'fic' from a local Run directory's FICTURE2 output (the single-molecule `.bin`; docs/adr/0010). 'auto' is
+pixel when every Sample publishes `post`, else fic when every Sample has the fic Route, else pmtiles. The source
+is recorded per Sample, and the kinds are never mixed within one statistic. A Layer without published profiles
+uses the same molecule pseudobulk, on the Route --source picks (auto: fic when available). Ported in part from
+miniagent annotate.py sample_matrix (the 'bin' source, here 'fic').
 
 cartoagent's additions to a prompt (agent mode) are fenced as scheme.build_request's `ext`: one block under
 scheme.EXT_HEADING after cartloader's evidence notes, one trailing scheme.EXT_KEY key per factor line, and a
@@ -46,7 +50,8 @@ log = logging.getLogger("cartoagent")
 
 SCHEMA_VERSION = 2             # evidence JSON layout (annotate apply refuses older files)
 MAX_PANEL_LIST = 1000          # list the gene panel in the additions when it has at most this many genes
-SAMPLE_SOURCES = ("auto", "pixel", "pmtiles")
+SAMPLE_SOURCES = ("auto", "pixel", "pmtiles", "fic")
+MOLECULE_KINDS = ("pmtiles", "fic")   # per-Sample profiles summed from molecules (markers.pseudobulk Routes)
 ORGANISMS = ("human", "mouse")
 APPLY_COMMAND = "cartoagent annotate apply"
 
@@ -179,16 +184,17 @@ def write_matrix(pb, path):
     return Path(path)
 
 
-def pmtiles_pseudobulk(ds, ly_id, refresh=False):
-    """gene x K pseudobulk of a Layer over the whole Sample from the Catalog's genes PMTiles
-    (commands.markers.pseudobulk; logs the molecule count; empty in a dry run)."""
+def pmtiles_pseudobulk(ds, ly_id, refresh=False, source="pmtiles"):
+    """gene x K pseudobulk of a Layer over the whole Sample from its molecules (commands.markers.pseudobulk; logs the
+    molecule count; empty in a dry run). source: 'pmtiles' the Catalog's genes PMTiles, 'fic' a Run directory's
+    FICTURE2 output, 'auto' fic when available (molecules.choose_source); attrs['route'] is the Route taken."""
     from cartoagent import layers as laymod
     from cartoagent.commands import markers as mk
     ly = laymod.resolve(ds, ly_id)
-    if getattr(ds, "remote", False) and not tools.is_dry_run():
+    if getattr(ds, "remote", False) and source == "pmtiles" and not tools.is_dry_run():
         log.warning("%s/%s %s: extracting the whole Sample's molecules from the genes PMTiles (a remote archive, "
                     "often 1-2 GB; cached afterwards). --dry-run shows the commands first", ds.name, ds.sample, ly.id)
-    pb = mk.pseudobulk(ds, ly, None, refresh=refresh)
+    pb = mk.pseudobulk(ds, ly, None, refresh=refresh, source=source)
     n = int(ly.n_labels)
     out = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
     out.attrs.update(pb.attrs)
@@ -221,9 +227,11 @@ def sample_matrix(ds_s, ly_id, model, family, kind, out, pmtiles_cache=None, ref
         return S.read_gene_by_factor(p), {"source": "post", "what": what, "path": str(p)}
     pb = (pmtiles_cache or {}).get(ds_s.sample)
     if pb is None:
-        pb = pmtiles_pseudobulk(ds_s, ly_id, refresh=refresh)
+        pb = pmtiles_pseudobulk(ds_s, ly_id, refresh=refresh, source=kind)
+    route = pb.attrs.get("route", kind)
     path = write_matrix(pb, f"{out}.sample.{ds_s.sample}.pseudobulk.tsv")
-    return S.read_gene_by_factor(path), {"source": "pmtiles", "what": "PMTiles pseudobulk", "path": str(path),
+    what = "PMTiles pseudobulk" if route == "pmtiles" else "FICTURE2 output pseudobulk (Run directory)"
+    return S.read_gene_by_factor(path), {"source": route, "what": what, "path": str(path),
                                          "n_molecules": pb.attrs.get("n_molecules")}
 
 
@@ -394,20 +402,46 @@ def _read_inputs(mpath, dpath):
     return matrix, de
 
 
-def _sample_kind(datasets, model, family, sample_source):
-    """'pixel' when every Sample publishes its `post` (and --sample-source is auto or pixel), else 'pmtiles'.
-    Never mixed: one Sample without `post` sends every Sample to the PMTiles pseudobulk (auto) or exits 4 (pixel)."""
-    if sample_source == "pmtiles":
-        return "pmtiles"
+def _molecule_kind(datasets, ly_id, sample_source):
+    """'fic' or 'pmtiles': the one Route of every Sample's molecule pseudobulk (molecules.choose_source). An explicit
+    'fic' that a Sample cannot meet exits 4; 'auto' is fic only when every Sample has it (never mixed)."""
+    from cartoagent import layers as laymod, molecules as M
+    if sample_source in MOLECULE_KINDS:
+        for d in datasets.values():
+            M.choose_source(d, [laymod.resolve(d, ly_id)], sample_source)   # exit 4 when it cannot be met
+        return sample_source
+    routes = {s: M.choose_source(d, [laymod.resolve(d, ly_id)], "auto") for s, d in datasets.items()}
+    if set(routes.values()) == {"fic"}:
+        return "fic"
+    if "fic" in routes.values():
+        log.warning("Sample(s) %s have no FICTURE2 output for %s, so every Sample uses its Catalog's PMTiles "
+                    "pseudobulk (Samples are never mixed between the two)",
+                    ", ".join(s for s, r in routes.items() if r != "fic"), ly_id)
+    return "pmtiles"
+
+
+def _sample_kind(datasets, model, family, sample_source, ly_id=None, source="auto"):
+    """'pixel' when every Sample publishes its `post` (and --sample-source is auto or pixel), else the molecule
+    pseudobulk ('fic' or 'pmtiles', _molecule_kind on the command's --source Route, so `--source pmtiles` keeps
+    every per-Sample profile on the Catalog route). Never mixed: one Sample without `post` sends every Sample to
+    the molecule pseudobulk (auto) or exits 4 (pixel). An explicit --sample-source fic|pmtiles that contradicts an
+    explicit --source exits 4."""
+    source = source or "auto"
+    if sample_source in MOLECULE_KINDS:
+        if source not in ("auto", sample_source):
+            raise UserFixableError(f"--sample-source {sample_source} contradicts --source {source}: the Route is one "
+                                   "choice (ADR 0010); drop --sample-source or use the same value")
+        return _molecule_kind(datasets, ly_id or model, sample_source)
     missing = [s for s, d in datasets.items() if published_sample_profile(d, model, family) is None]
     if not missing:
         return "pixel"
     if sample_source == "pixel":
         raise UserFixableError(f"no published per-Sample pseudobulk (post) of {model} for Sample(s) "
-                               f"{', '.join(missing)}; use --sample-source pmtiles or auto")
-    log.warning("Sample(s) %s publish no per-Sample pseudobulk of %s: every Sample uses its PMTiles pseudobulk "
-                "(the two kinds are never mixed)", ", ".join(missing), model)
-    return "pmtiles"
+                               f"{', '.join(missing)}; use --sample-source pmtiles, fic or auto")
+    kind = _molecule_kind(datasets, ly_id or model, source)
+    log.warning("Sample(s) %s publish no per-Sample pseudobulk of %s: every Sample uses its %s pseudobulk "
+                "(the kinds are never mixed)", ", ".join(missing), model, kind)
+    return kind
 
 
 def build_evidence(ds, layer, out, organism=None, tissue=None, sample_tissue=None, open_sample=None,
@@ -448,11 +482,14 @@ def build_evidence(ds, layer, out, organism=None, tissue=None, sample_tissue=Non
             return open_dataset(ds.catalog_url, sample=s, model=ds.model)
     datasets = {s: (ds if s == ds.sample else open_sample(s)) for s in ds.samples} if multi else {ds.sample: ds}
     no_profiles = mpath is None and dpath is None
-    kind = _sample_kind(datasets, ly.model, family, sample_source) if multi else None
+    kind = (_sample_kind(datasets, ly.model, family, sample_source, ly.id, source=(options or {}).get("source"))
+            if multi else None)
     pmtiles_pbs = {}
-    if no_profiles or kind == "pmtiles":
+    if no_profiles or kind in MOLECULE_KINDS:
+        mkind = kind if kind in MOLECULE_KINDS else _molecule_kind(
+            datasets, ly.id, (options or {}).get("source") or "auto")
         for s, d in datasets.items():
-            pmtiles_pbs[s] = pmtiles_pseudobulk(d, ly.id, refresh=bool((options or {}).get("refresh")))
+            pmtiles_pbs[s] = pmtiles_pseudobulk(d, ly.id, refresh=bool((options or {}).get("refresh")), source=mkind)
     if tools.is_dry_run():
         plan = {"dry_run": True, "dataset": ds.name, "sample": ds.sample, "layer": ly.id, "family": family,
                 "mode": mode, "mode_source": mode_source, "organism": organism, "tissues": tissues,
@@ -473,7 +510,9 @@ def build_evidence(ds, layer, out, organism=None, tissue=None, sample_tissue=Non
         mpath = write_matrix(pb.reindex(columns=range(int(ly.n_labels)), fill_value=0.0), f"{out}.profiles.tsv")
         matrix = S.read_gene_by_factor(mpath)
         where = (f"summed over Samples {', '.join(datasets)}" if len(datasets) > 1 else f"Sample {ds.sample}")
-        evidence_source = (f"no published profiles: the PMTiles pseudobulk of layer {ly.id} ({where}, {n_mol} "
+        route = pmtiles_pbs[ds.sample].attrs.get("route", "pmtiles")
+        what = "PMTiles" if route == "pmtiles" else "FICTURE2 output (Run directory)"
+        evidence_source = (f"no published profiles: the {what} pseudobulk of layer {ly.id} ({where}, {n_mol} "
                            f"molecules), DE computed from it (cartloader compute_de, min_count 1)")
         log.info("%s", evidence_source)
     samples, raw_samples, sample_src = [], {}, {}

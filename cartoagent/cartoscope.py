@@ -3,9 +3,14 @@
 Nothing here contacts CartoScope or uploads anything. The functions write local files that a person, or a Claude
 Code agent driving the Playwright MCP browser in the user's own session, then uses:
 
-- `launch_url`: https://<host>/dataset?uri=<Catalog folder>, the zero-ROI session a review starts from (the URL the
-  CartoScope dataset card's "Copy link to launch dataset" gives). A local Catalog has none: CartoScope reads only
-  public buckets.
+- `launch_url` / `browser_target`: https://<host>/dataset?uri=<Catalog folder>, the zero-ROI session a review
+  starts from (the URL the CartoScope dataset card's "Copy link to launch dataset" gives). CartoScope reads only
+  public buckets, so the Access mode decides (ADR 0010): a remote Catalog launches itself; a local Dataset (a Run
+  directory, a local Catalog, or fic/ paired with a public Catalog) launches its verified public copy, with a
+  warning that the session shows the public copy while the analysis reads local files; without a verified public copy
+  the command exits 4 and names the headless equivalents. Local Catalogs are never served on loopback (the
+  loopback server has no HTTP Range support, which PMTiles reads need). In a public copy session only layers the public
+  copy holds can be added (`parse_layer` refuses local-only layers: further decodes, models only in fic/).
 - `stage_rois`: one CartoScope-native ROI object per file (`per_roi/NN_<title>.geojson`; the Upload input takes many
   files at once, but each file must hold ONE object, never an array), with the Dataset's catalogId and zoomLevel
   (CartoScope refuses a file whose catalogId differs from the loaded Dataset: "Mismatch dataset id"), plus
@@ -70,13 +75,121 @@ def normalize_host(host=None):
     return f"{u.scheme.lower()}://{u.netloc}"
 
 
-def launch_url(ds, host=None):
-    """https://<host>/dataset?uri=<Catalog folder> for the Dataset's Sample. A local Catalog exits 4."""
-    uri = ds.cartoscope_uri()
+#: What a person can do without the browser (skills/cartoscope-browser "Headless first"), named in the exit-4
+#: message of a local Dataset that has no verified public copy.
+HEADLESS = (
+    ("factor composition of an ROI (ROI Stats > Factor)", ("cartoagent composition -r ROI.geojson",)),
+    ("genes enriched in an ROI (ROI Stats > Gene)", ("cartoagent genes enrich -r ROI.geojson",)),
+    ("two ROIs compared (Comparison)", ("cartoagent markers --compare -r A -r B", "cartoagent de region -r A -r B")),
+    ("Comparison > Conditional counts", ("cartoagent pseudobulk --hard --long -r A -r B",)),
+    ("a map or a figure", ("cartoagent draw ...",)),
+    ("ROIs to upload later, to a session of a public copy", ("cartoagent cartoscope stage -r ROI.geojson -o DIR",)),
+)
+
+
+def _access(ds):
+    """ds.access, or a minimal one for a Dataset-like object without it (remote when it has a CartoScope uri)."""
+    a = getattr(ds, "access", None)
+    if a:
+        return a
+    remote = ds.cartoscope_uri() is not None
+    return {"mode": "remote" if remote else "local-catalog", "launch_from": "self" if remote else None,
+            "public_copy": None, "public_copy_problem": None}
+
+
+def _public_copy_summary(public_copy):
+    """The parts of a public copy dict worth recording (manifests, provenance, results)."""
+    if not public_copy:
+        return None
+    keep = ("id", "catalog_url", "sample_catalog_url", "sample", "matched_by", "checks")
+    return {k: public_copy.get(k) for k in keep if k in public_copy}
+
+
+def no_browser_message(ds, problem=None):
+    """Exit-4 text for a local Dataset with no verified public copy: why, how to supply one, the headless rows."""
+    a = _access(ds)
+    why = problem or a.get("public_copy_problem") or "no public copy known"
+    rows = "; ".join(f"{what}: " + " or ".join(f"`{c}`" for c in cmds) for what, cmds in HEADLESS)
+    where = {"local-run": "a cartloader Run directory", "local-fic": "FICTURE2 output with no cartl/ Catalog"
+             }.get(a["mode"], "a Catalog")
+    return (f"{ds.name}/{ds.sample} is read from this machine ({where}; {a['mode']}) and no public copy of it (the "
+            f"same Dataset deployed online) was found, so CartoScope cannot show it ({why}). CartoScope opens only "
+            "Catalogs in a public bucket, and a local Catalog is not served from this machine. To use the public "
+            "copy, give a Runbook Alias with `local:` and `public: <CartoStore id or s3:// Catalog URL>` (it is "
+            "checked: same id, models, area and Catalog checksum). Commands that do the same without a browser: "
+            f"{rows}")
+
+
+def _browser_dataset(ds, a):
+    """The Dataset whose Catalog the CartoScope page opens: ds itself (remote; local-fic, whose Catalog of record
+    is the public copy), or the opened public copy of a local-run / local-catalog (cached on ds)."""
+    if a["mode"] in ("remote", "local-fic") or not hasattr(ds, "_open_public_copy"):
+        return ds
+    cached = ds.__dict__.get("_cartoscope_public_copy_ds")
+    if cached is None:
+        cached = ds._open_public_copy(a["public_copy"]["catalog_url"])
+        if cached is None:   # public_copy() accepted only remote Catalogs; this guards a changed cache
+            raise UserFixableError(f"{ds.name}/{ds.sample}: the public copy {a['public_copy']['catalog_url']} is not "
+                                   "a Catalog in a public bucket")
+        ds.__dict__["_cartoscope_public_copy_ds"] = cached
+    return cached
+
+
+def browser_target(ds, host=None, quiet=False):
+    """Where a CartoScope session of this Dataset comes from (design: input-aware cartoagent, section 3):
+
+    {launch_url, host, access_mode, launch_from ('self' | 'public_copy'), public_copy (summary or None), catalog_id (the
+    catalogId the page shows and staged ROIs must carry), dataset (the Dataset whose Catalog the page opens),
+    local_catalog_id}.
+
+    remote: the Catalog itself. local-fic: the public copy is its Catalog of record, so its own Launch URL.
+    local-run / local-catalog: the verified public copy's Launch URL (ds.public_copy(): Alias public:, metainfo
+    source, CartoStore index; checked on id, models, bbox and sha256); none -> exit 4 with the headless
+    equivalents. For every local Dataset the public copy's model tables are then compared with the local ones
+    (ds.check_public_copy_models; recorded in public_copy.checks.model_values): a difference exits 4. A public copy
+    launch logs a warning that the session shows the public copy."""
+    from cartoagent import roi as R
+    a = _access(ds)
+    mode = a["mode"]
+    if mode in ("local-run", "local-catalog") and hasattr(ds, "public_copy"):
+        ds.public_copy()          # lazy lookup; updates ds.access
+        a = _access(ds)
+    if mode == "remote":
+        uri = ds.cartoscope_uri()
+    elif mode == "local-fic":
+        uri = ds.cartoscope_uri() if a.get("public_copy") else None
+    else:
+        uri = (a.get("public_copy") or {}).get("cartoscope_uri")
+    if uri is not None and mode != "remote" and hasattr(ds, "check_public_copy_models"):
+        ds.check_public_copy_models()    # the public copy's model tables must equal the local ones (exit 4 otherwise)
     if uri is None:
-        raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog is local ({ds.sample_catalog_url()}); CartoScope "
-                               "opens only Catalogs in a public bucket (an s3:// or https:// URL)")
-    return f"{normalize_host(host)}/dataset?uri={uri}"
+        err = UserFixableError(no_browser_message(ds))
+        err.result = {"access_mode": mode, "public_copy_problem": a.get("public_copy_problem"),
+                      "headless": [{"want": w, "use": list(c)} for w, c in HEADLESS]}
+        raise err
+    bds = _browser_dataset(ds, a) if mode != "remote" else ds
+    public_copy = _public_copy_summary(a.get("public_copy")) if mode != "remote" else None
+    local_cid = R.catalog_id(ds)
+    cid = R.catalog_id(bds) if bds is not ds else local_cid
+    if mode != "remote" and not quiet:
+        from cartoagent.dataset import found_through
+        log.warning("Launch URL of the public copy %s (the same Dataset online, found through %s): the analysis "
+                    "reads the files on this machine, the browser shows the public Catalog, so only layers it holds "
+                    "can be added", (public_copy or {}).get("id"),
+                    found_through((public_copy or {}).get("matched_by")))
+    if mode != "remote" and local_cid and cid and local_cid != cid and not quiet:
+        log.warning("%s/%s: the local Catalog id %s differs from the public copy's catalogId %s; staged ROIs carry "
+                    "the public one (CartoScope refuses a mismatch)", ds.name, ds.sample, local_cid, cid)
+    return {"launch_url": f"{normalize_host(host)}/dataset?uri={uri}", "host": normalize_host(host),
+            "access_mode": mode, "launch_from": "self" if mode == "remote" else "public_copy",
+            "public_copy": public_copy,
+            "catalog_id": cid, "local_catalog_id": local_cid, "dataset": bds}
+
+
+def launch_url(ds, host=None):
+    """https://<host>/dataset?uri=<Catalog folder> of the Dataset's Sample, or of its verified public copy for a
+    local Dataset (browser_target); a local Dataset without one exits 4 naming the headless equivalents."""
+    return browser_target(ds, host)["launch_url"]
 
 
 def bookmark_id(ref):
@@ -159,7 +272,14 @@ def stage_rois(ds, roi_paths, out_dir, group=None, color=None, zoom=None, js_dir
                                  "--group to tell sets apart")
         err.result = {"duplicates": {t: seen[t] for t in dups}}
         raise err
-    cid = R.catalog_id(ds)
+    try:   # a local Dataset without a verified public copy still stages (for a later upload by hand)
+        tgt, no_browser = browser_target(ds), None
+    except UserFixableError as e:
+        tgt, no_browser = None, (getattr(e, "result", None) or {}).get("public_copy_problem") or str(e)
+        log.warning("%s/%s: no CartoScope launch URL (%s); the set is staged with the local catalogId and can be "
+                    "uploaded only to a session of a public copy with that id", ds.name, ds.sample,
+                    _access(ds).get("public_copy_problem") or "local Catalog")
+    cid = tgt["catalog_id"] if tgt else R.catalog_id(ds)
     if not cid:
         log.warning("%s/%s: the Catalog has no id; the staged ROIs carry an empty catalogId, which CartoScope "
                     "refuses", ds.name, ds.sample)
@@ -197,13 +317,14 @@ def stage_rois(ds, roi_paths, out_dir, group=None, color=None, zoom=None, js_dir
     else:
         log.warning("no browser modules in %s: the staged set has no js/; the Playwright scripts need js/%s",
                     js_dir or JS_DIR, FIBER_JS)
-    try:
-        url = launch_url(ds)
-    except UserFixableError:
-        url = None
+    url = tgt["launch_url"] if tgt else None
+    a = _access(ds)
+    browser = {"catalog": getattr(ds, "catalog_url", None), "sample_catalog": _sample_catalog(ds),
+               "access_mode": a["mode"], "launch_from": tgt["launch_from"] if tgt else None,
+               "public_copy": tgt["public_copy"] if tgt else None, "no_browser": no_browser}
     manifest = {
         "dataset": ds.name, "dataset_id": getattr(ds, "id", None), "sample": ds.sample, "catalog_id": cid,
-        "zoom": z, "group": group, "launch_url": url,
+        "zoom": z, "group": group, "launch_url": url, **browser,
         "created": _dt.datetime.now().isoformat(timespec="seconds"),
         "rois": items, "stage_js": {"file": "stage_rois.js", "sha256": _sha256(stage_js),
                                     "bytes": stage_js.stat().st_size},
@@ -214,7 +335,15 @@ def stage_rois(ds, roi_paths, out_dir, group=None, color=None, zoom=None, js_dir
     return {"dir": str(out), "n": len(items), "titles": titles, "catalog_id": cid, "zoom": z, "group": group,
             "files": [str(out / it["file"]) for it in items], "stage_js": str(stage_js),
             "manifest": str(out / "manifest.json"), "js": [str(out / c) for c in copied], "over_limit": big,
-            "launch_url": url}
+            "launch_url": url, **browser}
+
+
+def _sample_catalog(ds):
+    try:
+        return str(ds.sample_catalog_url())
+    except Exception as e:   # noqa: BLE001 - a record field only
+        log.debug("sample catalog lookup failed: %s", e)
+        return None
 
 
 def read_manifest(stage_dir):
@@ -284,13 +413,39 @@ def _float(v, key, spec, lo, hi):
     return x
 
 
-def parse_layer(spec, ds=None):
+def _local_only_layer(spec, name, ds, page_ds, what):
+    """Exit 4 for a layer the CartoScope page cannot have: a local-only entry of ds (a further decode '<m>-<decode>'
+    or a model only in fic/), or one the public copy lacks (checks.models.local_only)."""
+    a = _access(ds)
+    public_copy = a.get("public_copy") or {}
+    where = (f"the public copy {public_copy.get('id')} the browser opens" if a.get("launch_from") == "public_copy"
+             else f"{page_ds.name}/{page_ds.sample}")
+    raise UserFixableError(f"--layers-under {spec!r}: {what} '{name}' is local only (in the local files, not in "
+                           f"{where}); the browser shows only the public Catalog's layers. Draw it headlessly "
+                           "(cartoagent draw ...) instead")
+
+
+def _entry_flag(ds, mid, key):
+    """ds.entry(mid)[key] as a bool; False for an unknown model or a Dataset-like object without entries."""
+    try:
+        return bool((ds.entry(mid) or {}).get(key))
+    except Exception:   # noqa: BLE001 - a flag lookup only; unknown models are reported by the caller
+        return False
+
+
+def parse_layer(spec, ds=None, page_ds=None):
     """One --layers-under SPEC -> a CFG layer, checked against the Dataset when given.
 
     bg:NAME                       a background raster (a basemap key of the Catalog: dapi, hne, sge ...);
     factor:MODEL                  a factor-set layer of a Model of the Sample;
     options: mode=CELLS|BOUNDARIES|RAW_PIXEL|RASTER|CELL&BOUND, radius=R, opacity=O, subset=K1+K2 (needs
-    mode=RAW_PIXEL; the Factor-drawer solo set), hide, label=TEXT (the exact Load-dialog text; the rest of SPEC)."""
+    mode=RAW_PIXEL; the Factor-drawer solo set), hide, label=TEXT (the exact Load-dialog text; the rest of SPEC).
+
+    page_ds: the Dataset whose Catalog the page opens (browser_target()["dataset"]), when it is not ds: the
+    public copy of a local Dataset. Layers are then checked against the public copy, and a local-only layer (an entry
+    marked local_only, a model in the public copy check's local_only list, a background only the local Catalog has) is
+    refused with exit 4. A local_only entry of ds is refused in every case (local-fic, whose page_ds is ds)."""
+    page_ds = page_ds if page_ds is not None else ds
     kind, name, o = _parse_opts(spec, "--layers-under")
     known = {"mode", "radius", "opacity", "subset", "hide", "label"}
     bad = sorted(set(o) - known)
@@ -300,11 +455,13 @@ def parse_layer(spec, ds=None):
     L = {"kind": kind, "name": name}
     if kind == "bg":
         if ds is not None:
-            names = ds.basemap_names()
+            names = page_ds.basemap_names()
             hit = [b for b in names if b.lower() == name.lower()]
             if not hit:
-                raise UserFixableError(f"--layers-under {spec!r}: no background '{name}' in {ds.name}/{ds.sample}; "
-                                       f"backgrounds: {', '.join(names) or '(none)'}")
+                if page_ds is not ds and any(b.lower() == name.lower() for b in ds.basemap_names()):
+                    _local_only_layer(spec, name, ds, page_ds, "background")
+                raise UserFixableError(f"--layers-under {spec!r}: no background '{name}' in "
+                                       f"{page_ds.name}/{page_ds.sample}; backgrounds: {', '.join(names) or '(none)'}")
             L["name"] = hit[0]
         L["match"] = {"exact": o.get("label"), "contains": L["name"]}
         if any(k in o for k in ("mode", "subset")):
@@ -314,12 +471,20 @@ def parse_layer(spec, ds=None):
         raw = name
         n_factors = None
         if ds is not None:
-            ents = {m["id"]: m for m in ds.models()}
             mid = canonical_model_id(name[:-5] if name.endswith("-cell") else name)
+            local = {m["id"]: m for m in ds.models()}
+            public_local_only = ((_access(ds).get("public_copy") or {}).get("checks", {}).get("models") or {}
+                               ).get("local_only") or []
+            if mid in local and (_entry_flag(ds, mid, "local_only") or mid in public_local_only):
+                _local_only_layer(spec, name, ds, page_ds, "model")
+            ents = {m["id"]: m for m in page_ds.models()} if page_ds is not ds else local
             if mid not in ents:
-                raise UserFixableError(f"--layers-under {spec!r}: no model '{name}' in {ds.name}/{ds.sample}; "
-                                       f"models: {', '.join(ents) or '(none)'}")
-            e = ds.entry(mid)
+                if mid in local:
+                    _local_only_layer(spec, name, ds, page_ds, "model")
+                raise UserFixableError(f"--layers-under {spec!r}: no model '{name}' in {page_ds.name}/"
+                                       f"{page_ds.sample}; models: "
+                                       f"{', '.join(m for m in ents if not _entry_flag(page_ds, m, 'local_only')) or '(none)'}")
+            e = page_ds.entry(mid)
             raw = str((e.get("cat") or {}).get("id") or mid)
             n_factors = ents[mid].get("n_factors")
             L["name"] = mid
@@ -411,12 +576,14 @@ def find_title(manifest, title):
 def review_session_config(ds, stage_dir, layers_under, genes_over, first_roi, zoom=20, host=None, roi_opacity=0.3,
                           gene_radius=0.6, base=None):
     """The CFG of js/playwright/review_session.js (checked against the Dataset and the staged set)."""
-    from cartoagent import roi as R
     man = read_manifest(stage_dir)
-    cid = R.catalog_id(ds)
+    tgt = browser_target(ds, host)   # exit 4 for a local Dataset without a verified public copy
+    cid = tgt["catalog_id"]
     if man.get("catalog_id") != cid:
-        raise UserFixableError(f"{stage_dir} was staged for catalogId {man.get('catalog_id')!r}, the Dataset's is "
+        raise UserFixableError(f"{stage_dir} was staged for catalogId {man.get('catalog_id')!r}, the page of "
+                               f"{'the public copy' if tgt['launch_from'] == 'public_copy' else 'the Dataset'} shows "
                                f"{cid!r} (CartoScope refuses a mismatch); stage again with this Dataset")
+    page_ds = tgt["dataset"]
     fiber = Path(stage_dir) / "js" / FIBER_JS
     if not fiber.is_file():
         raise UserFixableError(f"{stage_dir}: no js/{FIBER_JS}; the browser modules (package data "
@@ -425,15 +592,15 @@ def review_session_config(ds, stage_dir, layers_under, genes_over, first_roi, zo
     if PLAYWRIGHT_ROOT not in Path(stage_dir).resolve().parts:
         log.warning("%s is not under %s/: the Playwright MCP runner may not read it (stage with --playwright NAME)",
                     stage_dir, PLAYWRIGHT_ROOT)
-    under = [parse_layer(s, ds) for s in layers_under or []]
-    over = [parse_gene_group(s, gene_radius, ds) for s in genes_over or []]
+    under = [parse_layer(s, ds, page_ds) for s in layers_under or []]
+    over = [parse_gene_group(s, gene_radius, page_ds) for s in genes_over or []]
     groups = [g["group"] for g in over]
     if len(set(groups)) != len(groups):
         raise UserFixableError(f"--genes-over: group names must be unique ({', '.join(groups)})")
     if roi_opacity is not None and not 0 <= float(roi_opacity) <= 1:
         raise UserFixableError(f"--roi-opacity {roi_opacity}: give a value in 0..1")
     return {
-        "launchUrl": launch_url(ds, host),
+        "launchUrl": tgt["launch_url"],
         "catalogId": cid,
         "fiberJs": _rel(fiber, base),
         "roiDir": _rel(Path(stage_dir) / "per_roi", base),

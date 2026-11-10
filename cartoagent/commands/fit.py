@@ -29,6 +29,7 @@ from cartoagent import fitprep, hexgrid, params, paths, tools
 from cartoagent.cli import add_dataset_args, add_group, echo
 from cartoagent.dataset import open_from_args
 from cartoagent.errors import UserFixableError
+from cartoagent.summaries import add_source_arg
 from cartoagent.tsv import read_header
 
 TEMPLATE = paths.PACKAGE_DIR / "templates" / "fit" / "punkst_fit.sbatch.template"
@@ -41,13 +42,16 @@ def register(subparsers):
 
     p = sub.add_parser(
         "prep", help="punkst-format prep directory (hex.txt, hex.json, <model>.results.tsv, <model>.model.tsv) "
-                     "from Catalog data",
-        description="Write a punkst-format prep directory from Catalog data only: the Sample's genes_all molecules "
-                    "assigned to the centres of the model's hexagon PMTiles (hex.txt, hex.json, "
-                    "hex.feature.stats.tsv), the PMTiles' theta in the same row order (<model>.results.tsv; rounded "
-                    "and sparse, as the PMTiles store it) and the Catalog's model matrix (<model>.model.tsv). The "
-                    "hexagon lattice must match the model's t<w> pitch. Without hexagon PMTiles: punkst pts2tiles + "
-                    "tiles2hex at the model's pitch, then punkst lda-transform with the Catalog model.")
+                     "from a Run directory's FICTURE2 output or from Catalog data",
+        description="Write a punkst-format prep directory (hex.txt, hex.json, hex.feature.stats.tsv, "
+                    "<model>.results.tsv, <model>.model.tsv) on one Route (--source). fic, in a Run directory with "
+                    "the model's hexagon units and results: the run's own <s>.hex_<N> units, its exact theta "
+                    "(<s>.<m>.results.tsv.gz) in the same row order and fic/<m>.model.tsv. pmtiles (Catalog data "
+                    "only): the Sample's genes_all molecules assigned to the centres of the model's hexagon PMTiles, "
+                    "the PMTiles' theta in the same row order (rounded and sparse, as the PMTiles store it) and the "
+                    "Catalog's model matrix; the hexagon lattice must match the model's t<w> pitch; without hexagon "
+                    "PMTiles: punkst pts2tiles + tiles2hex at the model's pitch, then punkst lda-transform with the "
+                    "Catalog model. The Route taken is in the result and the provenance.")
     add_dataset_args(p, model=True, roi=True, positional=True)
     p.add_argument("--out", "-o", required=True, metavar="DIR", help="prep directory to write (created)")
     p.add_argument("--allow-remote-whole", action="store_true",
@@ -57,6 +61,9 @@ def register(subparsers):
                    help="seed of the hexagons' random keys (punkst's first hex.txt column, which shuffles training "
                         "order; CONVENTION: punkst's recipe uses 1)")
     p.add_argument("--refresh", action="store_true", help="re-export molecules and hexagons even when cached")
+    add_source_arg(p, "where to read the data from: auto (a Run directory's hexagon units and results when it has "
+                      "them, else the Catalog), pmtiles (the Catalog's data only; reproduces the public numbers), "
+                      "fic (only the run's files; exit 4 when they are missing) [auto]")
     p.set_defaults(func=run_prep)
 
     p = sub.add_parser(
@@ -139,22 +146,26 @@ def run_prep(args):
     ds = open_from_args(args)
     out = Path(args.out)
     res = fitprep.write_prep(ds, args.model or ds.model, out, rois=args.roi or None,
-                             allow_remote_whole=args.allow_remote_whole, refresh=args.refresh, seed=args.seed)
+                             allow_remote_whole=args.allow_remote_whole, refresh=args.refresh, seed=args.seed,
+                             source=getattr(args, "source", "auto"))
     if res.get("dry_run"):
         return res
     outputs = list(res["files"].values())
-    inputs = {"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "catalog": ds.sample_catalog_url(),
-              "model": res["model"], "rois": [str(r) for r in (args.roi or [])]}
+    route = res.get("source_route")
+    inputs = {"dataset": res.get("dataset_record") or ds.provenance_record(route=route), "route": route,
+              "dataset_id": ds.id, "sample": ds.sample, "model": res["model"],   # dataset_id: read by subfactorize
+              "rois": [str(r) for r in (args.roi or [])]}
     prov = tools.write_provenance(out / "fit", kind="prep", inputs=inputs, outputs=outputs,
                                   params={"seed": args.seed, "allow_remote_whole": args.allow_remote_whole},
-                                  notes={k: v for k, v in res.items() if k not in ("files",)})
+                                  notes={k: v for k, v in res.items() if k not in ("files", "dataset_record")})
     echo(f"{res['route']}: {res.get('n_hexagons')} hexagons at pitch {res['pitch']:g}"
          + (f" (measured {res['measured_pitch']:g})" if "measured_pitch" in res else "")
          + (f"; {res.get('molecules_assigned'):,} of {res.get('molecules'):,} molecules assigned"
             if "molecules" in res else ""))
     if res.get("theta_row_sum"):
         t = res["theta_row_sum"]
-        echo(f"theta row sums (PMTiles, rounded and sparse): min {t['min']} median {t['median']} max {t['max']}")
+        how = "PMTiles, rounded and sparse" if route == "pmtiles" else "the run's results"
+        echo(f"theta row sums ({how}): min {t['min']} median {t['median']} max {t['max']}")
     for o in outputs + ([str(prov)] if prov else []):
         echo(str(o))
     return dict(res, dataset=ds.name, sample=ds.sample, outputs=outputs, provenance=str(prov) if prov else None)

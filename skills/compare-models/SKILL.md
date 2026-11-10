@@ -77,9 +77,9 @@ matched colours (`draw factors --colors <B>:<out>.colors/B_by_A.colors.tsv`, ski
 ## Which K (`models qc`)
 
 `models qc` reads every factor Model of one hexagon width (exit 3 lists the widths when there are several). Per
-Model it reports coherence (block and 6-NN), noise layers, twins, xk (best sqrt gene-profile cosine to the
+Model it reports coherence (block and 6-NN), noise layers, near-duplicate factor pairs, xk (best sqrt gene-profile cosine to the
 neighbouring K: a cross-K stability proxy, not refit recovery) and best r against the neighbouring K on the same
-hexagons, and two K rules: the region rule (K_low: coherence, twin pairs; the K for tissue regions) and the
+hexagons, and two K rules: the region rule (K_low: coherence, near-duplicate pairs; the K for tissue regions) and the
 programs rule (K_fine: coherence only, looser tolerance; the K for programs). Without `--cells` the accepted K is
 the programs rule's pick; report the region rule's pick beside it. With `--cells` (one molecule Extract with every
 decode Layer and the cell ids; sample tiles with `-r` or `--bbox` and lower `--min-cells` for a small region) each

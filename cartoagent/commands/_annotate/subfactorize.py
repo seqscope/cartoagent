@@ -99,6 +99,9 @@ def _check_prep(prep, mid, ds, K):
         inp = (json.loads(pv.read_text()) or {}).get("inputs") or {}
     except (OSError, ValueError) as e:
         raise UserFixableError(f"cannot read {pv}: {e}") from e
+    rec = inp.get("dataset") if isinstance(inp.get("dataset"), dict) else {}   # the Dataset record (newer preps)
+    inp = {**inp, "dataset_id": inp.get("dataset_id") or rec.get("id"),
+           "sample": inp.get("sample") or rec.get("sample")}
     errs = []
     if inp.get("model") not in (None, mid):
         errs.append(f"model {inp.get('model')!r}, the store's is {mid!r}")

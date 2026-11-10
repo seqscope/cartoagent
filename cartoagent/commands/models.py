@@ -56,10 +56,11 @@ FLAGS = {"min_gain": "--min-gain", "max_lost": "--max-lost", "max_ghost": "--max
 def register(subparsers):
     sub = add_group(subparsers, "models", help="quality of a Dataset's factor Models; choosing among published K")
     p = sub.add_parser(
-        "qc", help="per-Model quality and what each step to a larger K buys (coherence, noise, twins, xk, cells)",
+        "qc", help="per-Model quality and what each step to a larger K buys (coherence, noise, near-duplicate factors, xk, cells)",
         description="Compare the published factor Models (t{w}-f{n}) of one Dataset to choose K. Per Model: "
                     "coherence (variance surviving block averaging, and 6-NN agreement of the hexagon labels), "
-                    "noise layers (tiny, incoherent, artefact), twins (look-alike factor pairs), xk (best gene-profile "
+                    "noise layers (tiny, incoherent, artefact), near-duplicate factor pairs (two factors with almost the same gene "
+                    "profile), xk (best gene-profile "
                     "cosine to the other Models) and best r against the neighbouring K on the same hexagons, with two "
                     "K rules: the region rule (K_low, tissue regions) and the programs rule (K_fine). Per step "
                     "to a larger K, with --cells: on segmented cells, each substantial factor is KEPT, SPLIT (into "
@@ -70,9 +71,9 @@ def register(subparsers):
                     "Multi-sample dataset is read and pooled (its jointly fitted Models).",
         epilog="Rules. Both K rules (hexagons) stop at the first K whose noise layers exceed "
                "max(1, noise_max_share * K) and pick the largest passing K. Region rule (K_low): 6-NN coherence >= "
-               "best - low_coh_tol, twin pairs <= max(1, twin_max_share * K) and, with --seed-groups, seed ARI >= "
+               "best - low_coh_tol, near-duplicate pairs <= max(1, twin_max_share * K) and, with --seed-groups, seed ARI >= "
                "best - low_stab_tol. Programs rule (K_fine): 6-NN coherence >= best - fine_coh_tol and, with "
-               "--seed-groups, seed matched share >= best - fine_stab_tol; no twin rule. Coherence and twins get "
+               "--seed-groups, seed matched share >= best - fine_stab_tol; no near-duplicate rule. Coherence and near-duplicates get "
                "worse as K grows, so the region rule usually picks the smaller K. Without --cells the accepted K is "
                "the programs rule's pick and the region rule's pick is reported next to it. Step rule (--cells): walk "
                "up from the smallest K, each larger K against the last accepted one; accept it when real gain (new "
@@ -93,6 +94,10 @@ def register(subparsers):
                    help="Models to compare: auto (default) = every factor Model (t{w}-f{n}) of the Dataset; when "
                         "they were fitted on different hexagon widths, exit 3 lists the groups")
     p.add_argument("--bbox", help="restrict hexagons and molecules to xmin,ymin,xmax,ymax (um)")
+    S.add_source_arg(p, "Route of the hexagons and (--cells) molecules: auto (a Run directory's FICTURE2 output when "
+                        "it has the files, else the Catalog's PMTiles), pmtiles (the Catalog route; reproduces the "
+                        "public numbers), fic (the local output only; exit 4 when unavailable). The Routes taken are "
+                        "in the provenance [auto]")
     p.add_argument("--cells", action="store_true",
                    help="also read one molecule Extract with every Model's decode Layer and the cell ids, and judge "
                         "each step on segmented cells (the step rule). Use -r / --bbox to sample tiles of a large "
@@ -121,9 +126,9 @@ def register(subparsers):
                    help=_h("noise_max_share", "K rules: the walk stops at the first K whose noise layers / K "
                                               "exceed this"))
     g.add_argument("--twin-max-share", type=float, default=None,
-                   help=_h("twin_max_share", "region rule: at most this many twin pairs per factor"))
+                   help=_h("twin_max_share", "region rule: at most this many near-duplicate factor pairs per factor"))
     g.add_argument("--distinct-max", type=float, default=None,
-                   help=_h("distinct_max", "beta cosine at or above which two factors of one Model are twins"))
+                   help=_h("distinct_max", "beta cosine at or above which two factors of one Model count as near-duplicates"))
     g.add_argument("--low-coh-tol", type=float, default=None,
                    help=_h("low_coh_tol", "region rule (K_low): 6-NN coherence within this of the best"))
     g.add_argument("--low-stab-tol", type=float, default=None,
@@ -356,6 +361,7 @@ def run(args):
 
     # ---- hexagons: coherence, noise, twins, best r, kept / split / lost / new
     hexc = fstats = None
+    routes = set()   # the concrete Routes of the hexagon / molecule reads (provenance)
     seed_stab = {}
     labels_all = {m: [] for m in mids}
     if args.quick:
@@ -365,7 +371,11 @@ def run(args):
         hexc = MQ.HexCompare(reps, Ks, B, s["block_um"])
         nbrs, off = [], 0
         for d in dss:
-            frames = {m: MQ.hex_frame(M.load_hexes(d, rois=rois, model=m, bbox=bbox), Ks[m]) for m in mids}
+            frames = {}
+            for m in mids:
+                hx = M.load_hexes(d, rois=rois, model=m, bbox=bbox, source=args.source)
+                routes.add(hx.attrs.get("route"))
+                frames[m] = MQ.hex_frame(hx, Ks[m])
             if any(len(f[0]) == 0 for f in frames.values()):
                 log.warning("models qc: %s/%s has no hexagons in the region; skipped", d.name, d.sample)
                 continue
@@ -418,7 +428,8 @@ def run(args):
         cells, smp, labs = [], [], {m: [] for m in reps}
         off = 0
         for i, d in enumerate(dss):
-            df = M.load_molecules(d, rois=rois, layers=list(reps), bbox=bbox)
+            df = M.load_molecules(d, rois=rois, layers=list(reps), bbox=bbox, source=args.source)
+            routes.add(df.attrs.get("route"))
             c, sm, lb = MQ.molecule_labels(df, reps, i, off)
             off = int(c.max()) + 1 if len(c) else off
             cells.append(c)
@@ -503,9 +514,13 @@ def run(args):
               "seed_stability": {m: seed_stab.get(m) or MQ.SEED_NOT_MEASURED for m in mids},
               "not_measured": not_measured, "never_used": ["tissue owned (share of hexagons a factor dominates)"],
               "rois": args.roi, "bbox": args.bbox, "gates": gates}
+    routes.discard(None)
+    route = routes.pop() if len(routes) == 1 else None
+    records = {d.sample: S.dataset_record(d, route) for d in dss}   # after the reads: the run files they used
     prov = tools.write_provenance(
-        f"{out}.models-qc", inputs={"dataset": ds0.name, "samples": sample_names, "models": mids,
-                                    "catalog": getattr(ds0, "catalog_url", None), "rois": args.roi,
+        f"{out}.models-qc", inputs={"dataset": records[ds0.sample] if len(dss) == 1 else records,
+                                    "route": route, "routes": sorted(routes | ({route} - {None})),
+                                    "samples": sample_names, "models": mids, "rois": args.roi,
                                     "bbox": args.bbox, "controls": args.controls},
         outputs=outputs, params={"gates": gates, "quick": args.quick, "cells": args.cells, "artefact": art,
                                  "gate_k_rule": args.gate_k_rule,

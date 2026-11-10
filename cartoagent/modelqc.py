@@ -277,7 +277,7 @@ def rule_text(stab, stab_tol, coh_tol, noise_max_share, distinct_max=None, twin_
     s = ("largest K with "
          + (f"{stab} >= best - {stab_tol:g}, " if stab else "")
          + f"coherence >= best - {coh_tol:g}"
-         + (f", twin pairs (cosine >= {distinct_max:g}) <= max(1, {twin_max_share:g} * K)"
+         + (f", near-duplicate factor pairs (cosine >= {distinct_max:g}) <= max(1, {twin_max_share:g} * K)"
             if twin_max_share is not None else "")
          + f", below the first K whose noise layers exceed max(1, {noise_max_share:g} * K)")
     return s
@@ -307,7 +307,7 @@ def suggest(T, stab, stab_tol, coh_tol, noise_max_share, twin_max_share=None):
         if r.coherence < best_c - coh_tol:
             fail.append(f"coherence {r.coherence:.3f} < {best_c - coh_tol:.3f}")
         if twin_max_share is not None and r.twins > max(1.0, twin_max_share * r.k):
-            fail.append(f"twin pairs {r.twins:g} > max(1, {twin_max_share:g} * K {r.k:g})")
+            fail.append(f"near-duplicate factor pairs {r.twins:g} > max(1, {twin_max_share:g} * K {r.k:g})")
         if stop_at is not None:
             fail.append(f"noise share > {noise_max_share:g} from K={stop_at}")
         out.append("; ".join(fail) or "ok")

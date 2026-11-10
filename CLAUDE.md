@@ -25,8 +25,9 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
   only when the user says it is public. Commit a group Runbook (`runbook commit`, local) only when asked. In a
   Workspace never run `git clone`, `fetch`, `pull` or `push`: the user runs them; give the exact commands, with
   `https://github.com/...` URLs. Never commit or push the checkout unless asked.
-- **Public data only.** Read Catalogs anonymously (CartoStore or another public bucket); never ask for or use
-  AWS credentials (`docs/adr/0001-public-catalogs-only.md`).
+- **Public data only.** Remote Catalogs are read anonymously (CartoStore or another public bucket), never with AWS
+  credentials (`docs/adr/0001-public-catalogs-only.md`). A local Run directory the user gives may also be read,
+  with its FICTURE2 output (`docs/adr/0010-local-ficture2-route.md`).
 - **punkst first.** Tool priority punkst > spatula > pmpoint. Statistical tests come from punkst whenever it can do
   them; a test punkst lacks may be implemented in Python in one place and should be proposed to the punkst
   developers (`docs/adr/0002-four-tools-punkst-first.md`). Python otherwise only aggregates tool output.
@@ -35,8 +36,9 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
 - **Skills are generic, by request type.** No Dataset ids, factor ids or figure numbers inside `skills/`; those
   belong in a Runbook. A skill's long reference material goes in `skills/<name>/reference/`.
   Check with `.venv/bin/python scripts/check-skills.py` (also run by the test suite).
-- **Use the glossary.** Dataset, Multi-sample dataset, Sample, Collection, Catalog, Alias, Runbook, Promotion,
-  Transcript, Summary, Skill, Guide, Names table, Labels store, Parameter file mean exactly what `CONTEXT.md` says. When a new term or a hard-to-reverse
+- **Use the glossary.** Dataset, Multi-sample dataset, Sample, Collection, Catalog, Run directory, FICTURE2 output,
+  Route, public copy, Access mode, Alias, Runbook, Promotion, Transcript, Summary, Skill, Guide, Names table, Labels
+  store, Parameter file mean exactly what `CONTEXT.md` says. When a new term or a hard-to-reverse
   decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
 - **Exit code 3 means ask the user.** Show the `choices` from the JSON result and wait.
 - **Bash commands must be checkable before they run.** Never start a command with `cd` (the session already runs

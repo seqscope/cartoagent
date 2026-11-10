@@ -7,7 +7,8 @@ cartoagent/                       Python package
   errors.py                       error kinds with stable exit codes (3 ambiguous, 4 user-fixable, 5 tool failure)
   paths.py                        where things live: checkout, Workspace, Runbook tiers, cache
   tools.py                        locate and run punkst > spatula > pmpoint and go-pmtiles; record provenance
-  dataset.py                      Dataset resolver (Alias, local Catalog, URL, CartoStore id -> files); Model families
+  dataset.py                      Dataset resolver (Alias, Run directory, local Catalog, URL, CartoStore id -> files); Access mode, public copy, provenance record; Model families
+  fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (ADR 0010)
   cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
   roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection
   roi_build.py                    ROIs from cell boundaries and hexagon labels, bookmark upload packs, anchor concordance
@@ -33,7 +34,7 @@ cartoagent/                       Python package
   genesets_fetch.py               MSigDB gene-set downloads (`genesets fetch msigdb`): release and collection names, HTTPS download, sha256 manifest and cache, licence note
   singlecell.py                   cells as single-cell data: 10x MEX I/O, per-cell accumulation, DE sample groups
   compare.py                      correspondence between two Models (compare-models; descriptive)
-  modelqc.py                      choosing among published K: coherence, noise layers, twins, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
+  modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
   sections.py                     Tissue sections: mask, components, gap merge, row-major ids, review figure, pin, catalog; point-lattice and hexagon paths
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs

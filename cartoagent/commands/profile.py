@@ -28,6 +28,10 @@ Outputs (also in the result's `outputs`):
   <out>.zones.rois.geojson, <out>.<zoneNN>.geojson, <out>.zones.tsv   (--write-zones)
   <out>.profile.provenance.json
 ROI files carry the Dataset's Catalog id as catalogId (so CartoScope accepts them) unless --catalog-id is given.
+
+profile axis, distance and band take --source auto|pmtiles|fic (the molecule Route, docs/adr/0010: on a local Run
+directory 'auto' reads its FICTURE2 output when the files are there; 'pmtiles' reproduces the public numbers), and
+axis-options the same for its hexagons; the Route taken is in each provenance (inputs.dataset, inputs.route).
 Draw the tables with `cartoagent plot profile`.
 
 profile distance: gene trends with the distance to a structure (cartoagent/profile_distance.py, module doc).
@@ -163,6 +167,7 @@ def _register_axis(sub):
                    help="catalogId written into the band and zone ROI files (default: the Dataset's Catalog id)")
     p.add_argument("--bbox", help="xmin,ymin,xmax,ymax in um (clips the ROIs, or replaces them)")
     p.add_argument("--refresh", action="store_true", help="re-extract even when cached")
+    S.add_source_arg(p)
     _allow_negative_lists(p)
     p.set_defaults(func=run_axis)
 
@@ -253,10 +258,9 @@ def run_axis(args):
     ext = extract_region(band, rois)
     log.info("axis: %d vertices, length %.1f um; d in [%g, %g]; extract region %.0f um2", len(axis.coords),
              axis.length, dmin, dmax, ext.area)
-    df = M.load_molecules(ds, rois=[ext], layers=load, refresh=args.refresh)
-    inputs = {"dataset": ds.name, "sample": ds.sample, "model": ds.model,
-              "catalog": getattr(ds, "catalog_url", None), "source": df.attrs.get("source"),
-              "axis": axis.source, "rois": [str(r) for r in args.roi],
+    df = M.load_molecules(ds, rois=[ext], layers=load, refresh=args.refresh, source=args.source)
+    inputs = {"dataset": S.dataset_record(ds, df.attrs.get("route")), "sample": ds.sample, "model": ds.model,
+              "route": df.attrs.get("route"), "axis": axis.source, "rois": [str(r) for r in args.roi],
               "extract": {"bounds": [round(v, 3) for v in ext.bounds], "hash": roimod.roi_hash(ext)}}
     if tools.is_dry_run():
         log.info("dry-run: would write %s.profile.{tsv,summary.tsv,axis.geojson,band.geojson}", out)
@@ -459,6 +463,7 @@ def _register_distance(sub):
                        help=f"{prov.split(': ', 1)[1]}. No default (a value tuned on one dataset); or "
                             f"{PD.MOD}.{key} in --params")
     p.add_argument("--refresh", action="store_true", help="re-extract the molecules even when cached")
+    S.add_source_arg(p)
     params.add_params_arg(p)
     p.set_defaults(func=run_distance)
 
@@ -590,9 +595,10 @@ def _distance_sample(PD, ds, args, vals, spec, prefix):
     genes = M._check_genes(ds, spec["genes"]) or []
     excl = M._check_genes(ds, spec["excl"]) or []
     rois = [r for path in args.roi for r in roimod.load_rois(path)]
-    df = M.load_molecules(ds, rois=rois or None, layers=lays, refresh=args.refresh)
-    inputs = {"dataset": ds.name, "sample": ds.sample, "catalog": getattr(ds, "catalog_url", None),
-              "source": df.attrs.get("source"), "rois": [str(r) for r in args.roi],
+    df = M.load_molecules(ds, rois=rois or None, layers=lays, refresh=args.refresh,
+                          source=getattr(args, "source", "auto"))
+    inputs = {"dataset": S.dataset_record(ds, df.attrs.get("route")), "sample": ds.sample,
+              "route": df.attrs.get("route"), "rois": [str(r) for r in args.roi],
               "layers": [ly.id for ly in lays]}
     if tools.is_dry_run():
         return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
@@ -843,6 +849,7 @@ def _register_band(sub):
     p.add_argument("--catalog-id", default=None, help="catalogId of the band ROI file (default: the Dataset's)")
     p.add_argument("--bbox", help="xmin,ymin,xmax,ymax in um (clips the ROIs, or replaces them)")
     p.add_argument("--refresh", action="store_true", help="re-extract even when cached")
+    S.add_source_arg(p)
     _allow_negative_lists(p)
     p.set_defaults(func=run_band)
 
@@ -872,9 +879,9 @@ def run_band(args):
     load = lays + [m for m in mask_lays if m.id not in {ly.id for ly in lays}]
     genes = M._check_genes(ds, genes) or []
     rois = _rois(args)
-    df = M.load_molecules(ds, rois=rois or None, layers=load, refresh=args.refresh)
-    inputs = {"dataset": ds.name, "sample": ds.sample, "model": ds.model, "catalog": getattr(ds, "catalog_url", None),
-              "source": df.attrs.get("source"), "rois": [str(r) for r in args.roi]}
+    df = M.load_molecules(ds, rois=rois or None, layers=load, refresh=args.refresh, source=args.source)
+    inputs = {"dataset": S.dataset_record(ds, df.attrs.get("route")), "sample": ds.sample, "model": ds.model,
+              "route": df.attrs.get("route"), "rois": [str(r) for r in args.roi]}
     if tools.is_dry_run():
         return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
     sel = np.ones(len(df), bool)
@@ -1133,6 +1140,9 @@ def _register_axis_options(sub):
     p.add_argument("--max-chains", type=int, default=AO.MAX_CHAINS,
                    help=f"chains drawn and offered per panel (default {AO.MAX_CHAINS}; the table lists all)")
     p.add_argument("--refresh", action="store_true", help="re-extract the hexagons even when cached")
+    S.add_source_arg(p, "Route of the hexagons: auto (a Run directory's <s>.<model>.results.tsv.gz when it is "
+                        "there, else the Catalog's hexagon PMTiles), pmtiles (the Catalog route) or fic (exit 4 when "
+                        "unavailable) [auto]")
     params.add_params_arg(p)
     p.set_defaults(func=run_axis_options)
 
@@ -1169,7 +1179,7 @@ def run_axis_options(args):
     if bad:
         raise UserFixableError(f"--factors {bad} outside 0..{K - 1} of {mid}")
     rois = [r for path in args.roi for r in roimod.load_rois(path)]
-    hexes = M.load_hexes(ds, rois=rois or None, model=mid, refresh=args.refresh)
+    hexes = M.load_hexes(ds, rois=rois or None, model=mid, refresh=args.refresh, source=args.source)
     if tools.is_dry_run():
         return {"dry_run": True, "dataset": ds.name, "sample": ds.sample, "model": mid}
     if hexes is None or not len(hexes):
@@ -1211,7 +1221,9 @@ def run_axis_options(args):
     jpath = Path(f"{out}.options.json")
     jpath.write_text(json.dumps(meta, indent=1) + "\n")
     outs += [npz, jpath]
-    prov = tools.write_provenance(f"{out}.options", inputs={"dataset": ds.name, "sample": ds.sample, "model": mid,
+    prov = tools.write_provenance(f"{out}.options", inputs={"dataset": S.dataset_record(ds, hexes.attrs.get("route")),
+                                                            "sample": ds.sample, "model": mid,
+                                                            "route": hexes.attrs.get("route"),
                                                             "hexagons": hexes.attrs.get("source")},
                                   outputs=outs, params={**meta, "elapsed_s": round(time.time() - t0, 2)},
                                   notes={"gates": gates, "values": P.report()})

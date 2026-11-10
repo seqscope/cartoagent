@@ -137,7 +137,7 @@ not the Sample's. Report it as a pilot.
 
 ## Known risks (open, kept as ported)
 
-- **The peel's per-round gate is slide-wide.** On serial sections with near-identical twins, a residue round's gap
+- **The peel's per-round gate is slide-wide.** On serial sections that are near-identical copies of each other, a residue round's gap
   rule can find no cut, block every new bed and send the rest of the tissue to the residue after the empty rounds.
 - **Descended kits and batch-split classes.** Floor descent can unblock the cut on a Sample of small pieces without
   making the classes tissue classes: classes may split by chip or batch. Read `class_sections.tsv` and

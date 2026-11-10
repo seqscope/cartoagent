@@ -1,8 +1,13 @@
 """`cartoagent extract`: molecule table for ROI(s) and layers, plus optional hexagons, cells, raster crops.
 
-Every table comes from the Catalog's PMTiles (cartoagent.molecules): the molecule table from punkst
-export-pmtiles of genes_all (or the genes_bin<N> files for a few genes on the whole Sample), '-cell' layers joined
-from the cells PMTiles, hexagons and cell boundaries from pmpoint export-polygon, rasters from go-pmtiles.
+On the pmtiles Route every table comes from the Catalog's PMTiles (cartoagent.molecules): the molecule table from
+punkst export-pmtiles of genes_all (or the genes_bin<N> files for a few genes on the whole Sample), '-cell' layers
+joined from the cells PMTiles, hexagons and cell boundaries from pmpoint export-polygon, rasters from go-pmtiles.
+On the fic Route (a local Run directory, docs/adr/0010; --source auto picks it when the files are there) the
+molecule table comes from its FICTURE2 output (punkst tile-op on <s>.tiled and the decode .bin files; raw
+coordinates, coord_mode 'raw'), hexagons from <s>.<model>.results.tsv.gz, cell centroids from the leiden.xy table;
+cell boundaries and rasters stay on the Catalog. --source pmtiles reproduces the public tables. The Route of each
+table is in the provenance (params.routes) and the result.
 Extracts are cached per Sample and ROI (molecules.cache_root()); --refresh re-runs the tools.
 
 Outputs (next to --out):
@@ -21,7 +26,7 @@ import time
 
 import numpy as np
 
-from cartoagent import molecules as M, tools
+from cartoagent import molecules as M, summaries as S, tools
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.commands.raster import add_crop_args, crop_regions, raster_list
 from cartoagent.dataset import open_from_args
@@ -37,8 +42,9 @@ def register(subparsers):
         description="Extract the per-molecule table of a Sample for ROI(s) (or a --bbox, or the whole Sample) with "
                     "the requested annotation layers (one row per molecule and ROI; a missing label is K -1, P 0) "
                     "and its label coverage per layer; optionally also hexagon results, cell centroids and "
-                    "boundaries, and raster crops of the same ROIs. Reads only the Catalog's PMTiles (anonymous, "
-                    "only the tiles needed); extracts are cached, so later commands on the same ROI are fast.")
+                    "boundaries, and raster crops of the same ROIs. Reads the Catalog's PMTiles (anonymous, only the "
+                    "tiles needed), or on a local Run directory its FICTURE2 output (--source); extracts are "
+                    "cached, so later commands on the same ROI are fast.")
     add_dataset_args(p)
     add_output_args(p)
     p.add_argument("--layers", "-l", help="comma list of layers (default: the model), e.g. "
@@ -54,6 +60,9 @@ def register(subparsers):
                         "(default: --cell-model, or the Sample's only cell model)")
     add_crop_args(p)
     p.add_argument("--refresh", action="store_true", help="re-extract even when cached")
+    S.add_source_arg(p, "Route of the molecule table, hexagons and cell centroids: auto (a Run directory's "
+                        "FICTURE2 output when it has the files, else the Catalog's PMTiles), pmtiles (the Catalog "
+                        "route; reproduces the public tables) or fic (exit 4 when unavailable) [auto]")
     p.set_defaults(func=run)
 
 
@@ -77,10 +86,12 @@ def run(args):
     genes = [g.strip() for g in args.genes.split(",") if g.strip()] if args.genes else None
     regs = M.regions(args.roi, bbox)
     roi_args = [r.roi for r in regs if r.roi is not None] or None
-    outputs, params, notes, result = [], {}, {}, {}
+    outputs, params, notes, result, routes = [], {}, {}, {}, {}
 
     if not args.no_molecules:
-        df = M.load_molecules(ds, rois=roi_args, layers=args.layers, genes=genes, refresh=args.refresh)
+        df = M.load_molecules(ds, rois=roi_args, layers=args.layers, genes=genes, refresh=args.refresh,
+                              source=args.source)
+        routes["molecules"] = df.attrs.get("route")
         if not tools.is_dry_run():
             path = f"{out}.molecules.tsv" + (".gz" if args.gz else "")
             write_molecules(df, path)
@@ -95,7 +106,8 @@ def run(args):
                 echo(f"{r.roi:<16} {r.layer:<20} {r.n_molecules:>9,} molecules  coverage {r.coverage:.3f}")
 
     if args.hex is not None:
-        hx = M.load_hexes(ds, rois=roi_args, model=args.hex or None, refresh=args.refresh)
+        hx = M.load_hexes(ds, rois=roi_args, model=args.hex or None, refresh=args.refresh, source=args.source)
+        routes["hexagons"] = hx.attrs.get("route")
         if not tools.is_dry_run():
             write_tsv(hx, f"{out}.hex.tsv")
             outputs.append(f"{out}.hex.tsv")
@@ -105,8 +117,9 @@ def run(args):
 
     if args.cells is not None:
         cm = args.cells or None
-        cells = M.load_cells(ds, rois=roi_args, cell_model=cm, refresh=args.refresh)
+        cells = M.load_cells(ds, rois=roi_args, cell_model=cm, refresh=args.refresh, source=args.source)
         bnd = M.load_boundaries(ds, rois=roi_args, cell_model=cm, refresh=args.refresh)
+        routes.update(cells=cells.attrs.get("route"), boundaries="pmtiles")
         if not tools.is_dry_run():
             write_tsv(cells, f"{out}.cells.tsv")
             write_tsv(bnd, f"{out}.boundaries.tsv")
@@ -126,13 +139,12 @@ def run(args):
 
     if tools.is_dry_run():
         return {"dry_run": True, "commands": tools.commands_run()}
-    inputs = {"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "model": ds.model,
-              "catalog": ds.sample_catalog_url(),
-              "rois": [{"name": r.name, "hash": r.key, "file": str(r.roi.source) if r.roi and r.roi.source else None}
-                       for r in regs]}
-    params.update(genes=genes, bbox=bbox, rasters=names, elapsed_s=round(time.time() - t0, 2))
+    route = next((r for r in routes.values() if r in M.ROUTES), None)   # the molecules', else the first table's
+    inputs = S.dataset_inputs(ds, route, regs)
+    params.update(genes=genes, bbox=bbox, rasters=names, source=args.source, routes=routes,
+                  elapsed_s=round(time.time() - t0, 2))
     prov = tools.write_provenance(out, kind="extract", inputs=inputs, outputs=outputs, params=params, notes=notes)
     for o in outputs + ([str(prov)] if prov else []):
         echo(str(o))
-    return dict(result, dataset=ds.name, sample=ds.sample, regions=[r.name for r in regs], outputs=outputs,
-                provenance=str(prov) if prov else None)
+    return dict(result, dataset=ds.name, sample=ds.sample, regions=[r.name for r in regs], routes=routes,
+                outputs=outputs, provenance=str(prov) if prov else None)

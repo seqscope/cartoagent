@@ -46,6 +46,8 @@ is the baseline only for figures.
 |---|---|
 | a command on an ROI of a few hundred µm | seconds |
 | a whole Sample, first time, remote Catalog | tens of seconds to minutes; often 1–2 GB streamed |
+| a whole Sample, first time, local Catalog (Catalog route) | about ten seconds for a few million molecules |
+| a whole Sample, first time, Run directory (fic route) | a few seconds; a whole-Sample composition of a single-molecule decode about 1 s (punkst marginals) |
 | the same whole Sample again | seconds (cached) |
 | `crosstab` with p-values on a whole Sample | several times slower than `--no-pvalue` |
 | `compare-models --spatial` | extracts both decodes: restrict it to an ROI or `--bbox` |
@@ -53,13 +55,18 @@ is the baseline only for figures.
 - Prefer ROIs for questions about a region; use the whole Sample for reference numbers (Sample-wide shares,
   colour matching) and say which you used.
 - `--bbox` limits detection and drawing to a box for a quick look before a whole-Sample run.
-- Ask before a whole-Sample run on a remote Catalog when the command needs `--allow-remote-whole`.
+- Ask before a whole-Sample run on a remote Catalog when the command needs `--allow-remote-whole`. Local files
+  (a Run directory, a local Catalog) never need it; a `local-fic` run reading its public copy's PMTiles
+  (`--source pmtiles`) does.
+- On a Run directory, `--source auto` already takes the faster fic route where the files exist; force
+  `--source pmtiles` only to reproduce the public Catalog's numbers ([local-runs.md](local-runs.md)).
 
 ## The cache
 
 - Extracts live under the cache folder (`CARTOAGENT_CACHE`, by default `<workspace>/cache`;
   `cartoagent doctor` prints it), in `extracts/<Sample id>-<hash of the Catalog location>/<sample>/<ROI hash or
-  all>/`. A Sample opened by its own id or through its Multi-sample dataset shares one folder; an Alias never
+  all>/`. A local copy and its public Catalog are different locations, so they never share extracts; within one
+  folder the fic route's files (`fic.*`) sit beside the Catalog route's and are never mixed. A Sample opened by its own id or through its Multi-sample dataset shares one folder; an Alias never
   enters the key, so two Runbooks share extracts of the same Catalog.
 - The ROI key is a hash of the geometry rounded to 0.01 µm: the ROI's name, colour, ring start and orientation do
   not change it. A renamed copy (`roi make --from ... --name`) reuses the extract; a buffered, re-detected or

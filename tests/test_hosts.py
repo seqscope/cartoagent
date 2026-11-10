@@ -1,6 +1,7 @@
 """Whole-signal hosts, compartment means and gene hosts (cartoagent/hosts.py) and `cartoagent hosts`."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -148,8 +149,41 @@ def test_hosts_command_factors_groups_genes(toy, env, monkeypatch, run_json):
         assert gh[gh["gene"] == g]["gene_count"].iloc[0] == pytest.approx(pb.loc[g].sum())
     prov = json.loads((env / "res" / "h.hosts.provenance.json").read_text())
     assert "co-location" in prov["notes"]["reading"]
+    assert prov["inputs"]["dataset"]["input_kind"] == "local-catalog" and calls["hexes"][0]["source"] == "auto"
     assert any(g["key"] == "high_posterior" for g in r["gates"])
     assert "not the same cell" in r["note"]
+
+
+def test_hosts_records_the_hexagon_route(env, monkeypatch, run_json):
+    """On a Run directory the hexagons may come from the fic Route: --source reaches load_hexes and the provenance
+    names the Route and the Dataset record (review finding: it named the hexagon PMTiles)."""
+    from helpers import run as RUN
+    from cartoagent import runbook
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (env / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(env / "noindex"))
+    run = RUN.copy_run(env)
+    seen = []
+
+    def hexes(ds, *a, **kw):
+        seen.append(kw.get("source"))
+        df = _hex_table([(0.7, 0.2, 0.1)] * 5)
+        df.attrs.update(route="fic" if kw.get("source") != "pmtiles" else "pmtiles", source="x.results.tsv.gz")
+        return df
+
+    patch_loaders(monkeypatch, hexes=hexes)
+    for src, route in (("auto", "fic"), ("pmtiles", "pmtiles")):
+        out = env / "res" / src
+        code, js = run_json("hosts", str(run), "-l", "t12-f3", "-k", "0", "--source", src, "-o", str(out))
+        assert code == 0, js
+        prov = json.loads(Path(f"{out}.hosts.provenance.json").read_text())
+        assert prov["inputs"]["route"] == route and prov["inputs"]["dataset"]["input_kind"] == "local-run"
+    assert seen == ["auto", "pmtiles"]
+    (env / "rb" / "results").mkdir(parents=True)
+    for src in ("auto", "pmtiles"):
+        (env / "rb" / "results" / f"{src}.hosts.provenance.json").write_text(
+            (env / "res" / f"{src}.hosts.provenance.json").read_text())
+    assert runbook.fic_route_outputs(env / "rb") == ["results/auto.hosts.provenance.json"]
 
 
 def test_hosts_needs_factors_or_genes(toy, env, run_json):

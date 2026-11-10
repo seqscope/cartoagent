@@ -3,8 +3,9 @@
     cartoagent hosts DATASET -l MODEL -k K,K [--sample S|all] [--top 5] [--group NAME=K,K ..] [--roi R] -o OUT
     cartoagent hosts DATASET -l MODEL --genes G,G [--sample S|all] -o OUT
 
-Factor mode (-k) reads the model's hexagons (molecules.load_hexes: pmpoint export-polygon of the Catalog's hexagon
-PMTiles; the whole Sample unless --roi) and writes, per Sample (and ROI):
+Factor mode (-k) reads the model's hexagons (molecules.load_hexes on the --source Route: a Run directory's
+<s>.<m>.results.tsv.gz, or pmpoint export-polygon of the Catalog's hexagon PMTiles; the whole Sample unless --roi;
+the provenance records the Route) and writes, per Sample (and ROI):
   <out>.hosts.tsv          factor name sample roi n_hex share lead lead_name fraction hex_fraction enrichment
                            lead_hexes rank: k's posterior summed by each hexagon's lead Factor (k excluded from its
                            own lead), with enrichment over the lead's own hexagon frequency (cartoagent.hosts)
@@ -24,6 +25,7 @@ from cartoagent.commands.composition import num
 from cartoagent.dataset import open_from_args
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.genestats import match_genes
+from cartoagent import summaries as S
 from cartoagent.summaries import parse_genes
 from cartoagent.tsv import write_tsv
 
@@ -62,6 +64,10 @@ def register(subparsers):
                    help="posterior at or above which a hexagon counts in n_hex_high (default 0.3, as carto-ops "
                         "ms_hex_compartments reported it; or hosts.high_posterior in --params)")
     p.add_argument("--refresh", action="store_true", help="re-extract the hexagons even when cached")
+    S.add_source_arg(p, "hexagon Route of --factors: auto (a Run directory's <s>.<m>.results.tsv.gz when it has one, "
+                        "else the hexagon PMTiles), pmtiles (the Catalog route; reproduces the public numbers), fic "
+                        "(the run's results only; exit 4 when unavailable). The Route taken is in the provenance "
+                        "[auto]")
     params.add_params_arg(p)
     p.set_defaults(func=run)
 
@@ -95,21 +101,24 @@ def _open(args, sample):
     return ds, mid
 
 
-def _factor_units(ds, mid, factors, groups_spec, high, rois, refresh, top):
-    """Whole-signal hosts and compartments of one Sample: (host rows, group rows, summaries)."""
+def _factor_units(ds, mid, factors, groups_spec, high, rois, refresh, top, source="auto"):
+    """Whole-signal hosts and compartments of one Sample: (host rows, group rows, summaries, {route, source} of the
+    hexagons read)."""
     K = ds.n_factors(mid)
     bad = [k for k in factors if not 0 <= k < K]
     if bad:
         raise UserFixableError(f"Factor(s) {bad} outside 0..{K - 1} of {mid}")
     groups = H.parse_groups(groups_spec, K)
     names = ds.factor_names(mid)
-    hexes = M.load_hexes(ds, rois=rois or None, model=mid, refresh=refresh)
+    hexes = M.load_hexes(ds, rois=rois or None, model=mid, refresh=refresh, source=source)
     host_rows, group_rows, summary = [], [], []
+    attrs = getattr(hexes, "attrs", {})
+    read = {"route": attrs.get("route"), "source": attrs.get("source")}
     if tools.is_dry_run():   # the export command is listed; nothing was read
-        return host_rows, group_rows, summary
+        return host_rows, group_rows, summary, read
     if hexes is None or not len(hexes):
         log.warning("%s/%s: no hexagons for %s%s", ds.name, ds.sample, mid, " in the ROI(s)" if rois else "")
-        return host_rows, group_rows, summary
+        return host_rows, group_rows, summary, read
     for roi, g in hexes.groupby("roi", sort=False):
         P = H.posterior_matrix(g)
         for k in factors:
@@ -133,7 +142,7 @@ def _factor_units(ds, mid, factors, groups_spec, high, rois, refresh, top):
                                          "enrichment_vs_other": num(r["enrichment_vs_other"]),
                                          "signal_share": num(r["signal_share"])} for r in c.to_dict("records")]
             summary.append(summ)
-    return host_rows, group_rows, summary
+    return host_rows, group_rows, summary, read
 
 
 def _gene_units(ds, mid, genes, top):
@@ -179,18 +188,22 @@ def run(args):
         log.warning("--roi does not apply to gene hosts (the Catalog's pseudobulk covers the whole Sample)")
     host_rows, group_rows, gene_rows = [], [], []
     summary = {"factors": [], "genes": []}
-    missing, inputs = {}, {"dataset": None, "samples": [], "pseudobulk": {}, "hexagons": {}}
-    mid = None
+    missing, inputs = {}, {"dataset": None, "samples": [], "pseudobulk": {}, "hexagons": {}, "route": None}
+    mid, name, records, routes = None, None, {}, {}
     for key in sample_keys(args):
         ds, mid = _open(args, key)
-        inputs["dataset"] = ds.name
+        name = ds.name
         inputs["samples"].append(ds.sample)
+        route = None
         if factors:
-            hr, gr, sm = _factor_units(ds, mid, factors, args.group, high, args.roi, args.refresh, args.top)
+            hr, gr, sm, read = _factor_units(ds, mid, factors, args.group, high, args.roi, args.refresh, args.top,
+                                             source=args.source)
             host_rows += hr
             group_rows += gr
             summary["factors"] += sm
-            inputs["hexagons"][ds.sample] = str(ds.hex_pmtiles(mid))
+            route = read["route"]
+            routes[ds.sample] = route
+            inputs["hexagons"][ds.sample] = read["source"] or str(ds.hex_pmtiles(mid))
         if genes and not tools.is_dry_run():   # gene mode reads a published table: no tool command to list
             rows, sm, miss, path = _gene_units(ds, mid, genes, args.top)
             gene_rows += rows
@@ -198,8 +211,12 @@ def run(args):
             inputs["pseudobulk"][ds.sample] = path
             if miss:
                 missing[ds.sample] = miss
+        records[ds.sample] = S.dataset_record(ds, route)   # after the reads: the run files they used
+    inputs["dataset"] = next(iter(records.values())) if len(records) == 1 else records
+    rset = set(routes.values())
+    inputs["route"] = rset.pop() if len(rset) == 1 else (routes or None)
     if tools.is_dry_run():   # list the commands; write no TSV or provenance (a real result may sit at --out)
-        return {"dry_run": True, "dataset": inputs["dataset"], "samples": inputs["samples"], "model": mid,
+        return {"dry_run": True, "dataset": name, "samples": inputs["samples"], "model": mid,
                 "factors": factors, "genes": genes, "commands": tools.commands_run()}
     if genes and not gene_rows:
         raise UserFixableError(f"none of the genes {', '.join(genes)} is in the {mid} pseudobulk")
@@ -225,7 +242,7 @@ def run(args):
                                                     "a hexagon, not the same cell"})
     for o in outputs:
         echo(str(o))
-    return {"dataset": inputs["dataset"], "samples": inputs["samples"], "model": mid, "factors": factors,
+    return {"dataset": name, "samples": inputs["samples"], "model": mid, "factors": factors, "route": inputs["route"],
             "genes": genes, "missing_genes": missing, "summary": summary, "gates": P.report(),
             "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
             "note": "co-location within hexagons, not the same cell"}

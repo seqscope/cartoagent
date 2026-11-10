@@ -3,15 +3,15 @@
 cartoagent answers scientific questions about spatial-omics Datasets deployed in the
 [CartoScope](https://main.cartoscope.app/summary/) ecosystem. It reads the PMTiles and tables that
 [cartloader](https://github.com/seqscope/cartloader) publishes to public S3 buckets, such as the hundreds of
-Datasets in CartoStore (`s3://cartostore/`). It extracts the regions a question needs and analyses them with
-fast C++ tools.
+Datasets in CartoStore (`s3://cartostore/`), or the cartloader Run directory itself when it is on your machine.
+It extracts the regions a question needs and analyses them with fast C++ tools.
 
 It is built in four levels:
 
 <figure markdown="1">
 ![cartoagent in four levels: you and the agent; Skills and Runbooks; the cartoagent CLI; the tools in extern/. Public Catalogs on the right are read-only; every output is a local file.](assets/architecture-light.svg#only-light)
 ![cartoagent in four levels: you and the agent; Skills and Runbooks; the cartoagent CLI; the tools in extern/. Public Catalogs on the right are read-only; every output is a local file.](assets/architecture-dark.svg#only-dark)
-<figcaption>You ask the agent, the agent follows a Skill, the Skill chains <code>cartoagent</code> commands, and the commands run the tools on public Catalogs and write local files only.</figcaption>
+<figcaption>You ask the agent, the agent follows a Skill, the Skill chains <code>cartoagent</code> commands, and the commands run the tools on public Catalogs (or your local Run directory) and write local files only.</figcaption>
 </figure>
 
 | Level | What | Where |
@@ -38,8 +38,9 @@ It is built in four levels:
 
 ## Principles
 
-1. **Read-only, public data.** cartoagent reads Catalogs anonymously and never writes to S3; every output is a
-   local file. It never asks for or uses AWS credentials.
+1. **Read-only data.** cartoagent reads remote Catalogs anonymously and never writes to S3; every output is a
+   local file. It never asks for or uses AWS credentials. A local Run directory you give it is read too, with its
+   FICTURE2 output: [Which input allows what](concepts/datasets.md#which-input-allows-what).
 2. **punkst first.** When several tools can do a job, the priority is punkst > spatula > pmpoint. Statistical
    tests come from punkst whenever it can do them.
 3. **Private by default.** Every new analysis starts in your Workspace, as a personal Runbook (this machine only)

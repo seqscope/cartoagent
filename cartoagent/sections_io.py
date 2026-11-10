@@ -176,7 +176,8 @@ def rasterise(x, y, um_per_bin, pad_bins=PAD_BINS, weights=None):
 
 
 def hex_input(ds, model):
-    """The model's hexagon centres for the whole Sample (point path). pitch: median nearest-neighbour spacing."""
+    """The model's hexagon centres for the whole Sample (point path), on the auto Route (a Run directory's
+    results.tsv.gz when it has one; the Route is in the inputs). pitch: median nearest-neighbour spacing."""
     from cartoagent import hexgrid
     df = M.load_hexes(ds, model=model)
     if tools.is_dry_run():
@@ -186,8 +187,8 @@ def hex_input(ds, model):
     xy = df[["x", "y"]].to_numpy(float)
     pitch = hexgrid.sample_pitch(xy)
     return SectionInput("points", f"hex:{model}", xy=xy, pitch_um=pitch,
-                        inputs={"model": model, "hex_pmtiles": str(df.attrs.get("source")), "n_hexagons": len(df),
-                                "pitch_um": pitch})
+                        inputs={"model": model, "hexagons": str(df.attrs.get("source")),
+                                "route": df.attrs.get("route"), "n_hexagons": len(df), "pitch_um": pitch})
 
 
 def raster_intensity(png, brightfield=False):
@@ -236,7 +237,7 @@ def raster_input(ds, name, um_per_bin, out_png, pad_bins=PAD_BINS):
 
 
 def cells_input(ds, cell_model, um_per_bin, pad_bins=PAD_BINS):
-    """Cell centroids of the whole Sample counted per bin."""
+    """Cell centroids of the whole Sample counted per bin (auto Route; the Route is in the inputs)."""
     df = M.load_cells(ds, cell_model=cell_model)
     if tools.is_dry_run():
         return None
@@ -245,7 +246,7 @@ def cells_input(ds, cell_model, um_per_bin, pad_bins=PAD_BINS):
     dens, origin = rasterise(df["x"].to_numpy(float), df["y"].to_numpy(float), um_per_bin, pad_bins)
     return SectionInput("raster", f"cells:{cell_model}", density=dens, um_per_bin=float(um_per_bin), origin_um=origin,
                         inputs={"cell_model": cell_model, "cells_source": str(df.attrs.get("source")),
-                                "n_cells": len(df)})
+                                "route": df.attrs.get("route"), "n_cells": len(df)})
 
 
 def npz_input(path, key=None, um_per_bin=None, cores=None):

@@ -5,17 +5,26 @@ grid, W = (xmax-xmin)/scale and H likewise. Pixel (i, j) covers x in [xmin + i*s
 row 0 = ymin (punkst orientation). So images of the same ROI/box/pad/scale are pixel aligned and the same size,
 whatever tool drew them (tool outputs are cropped or padded to W x H; spatula/lowres sample pixel centres).
 
-Everything is read from the Dataset's Catalog (local directory or public bucket; docs/adr/0001). Routes
-(punkst > spatula > pmpoint):
+Everything is read from the Dataset's Catalog (local directory or public bucket; docs/adr/0001), or, for a local
+Run directory, from its FICTURE2 output (docs/adr/0010): --source auto (factors, genes, hex, molecules) takes the
+fic Route when the run has the files (molecules.choose_source), pmtiles forces the Catalog, fic exits 4 when the
+fic Route is unavailable. Routes (punkst > spatula > pmpoint):
   factors  punkst draw-pixel-factors on
+           - fic:      the decode's own `<s>.<m>_pixel.bin` (--in <prefix> --binary --filter; a pixel-mode decode
+                       draws its pixels) [decode layers of a Run directory; ported from miniagent
+                       commands/draw.py factor_route / draw_factors, route 'bin']
            - pmtiles:  the genes_all.pmtiles export of the frame (--result-set i: the layer's decode columns)
                        [decode layers]
            - table:    the molecule table written as '#x y K1 P1 [.. K3 P3]'            ['-cell' layers; any layer]
-  genes    punkst draw-pixel-features on the genes PMTiles export of the frame
+                       (molecules.load_molecules on the Route --source picks)
+  genes    punkst draw-pixel-features on the genes PMTiles export of the frame, or (fic Route) on the run's tiled
+           molecules `<s>.tiled.tsv` + .index, the genes checked against `<s>.tiled.features.tsv` instead of the
+           Catalog's gene bins (ported from miniagent commands/draw.py draw_genes, route 'tiled')
   cells    pmpoint export-polygon (molecules.load_boundaries: cells merged by cell_id, squares deduplicated by
            barcode) -> NDJSON -> spatula draw-polygons (--scale = µm per pixel); polygons without a cluster
            (topK NA) grey (--unlabeled none hides them)
-  hex      molecules.load_hexes (pmpoint export-polygon of the hex PMTiles) -> '#x y topK topP 0..K-1' TSV ->
+  hex      molecules.load_hexes (pmpoint export-polygon of the hex PMTiles; fic Route: the run's
+           `<s>.<m>.results.tsv.gz`) -> '#x y topK topP 0..K-1' TSV ->
            punkst draw-lowres-factors (--offset 4, --radius = hex side)
            --heat K: numpy, the nearest hexagon centre within --radius of each pixel centre, coloured by its
            posterior for K on HEAT_STOPS (0 .. vmax; every hexagon opaque, unlike CartoScope's heatmap, which
@@ -59,6 +68,7 @@ K name color) and <out>.<what>.provenance.json, so draws of different kinds can 
 (<sample> only with `hex --heat K --sample all`).
 """
 
+import difflib
 import json
 import logging
 import math
@@ -71,8 +81,8 @@ import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
 
-from cartoagent import colors as colmod, groups as grpmod, layers as laymod, molecules as M, raster as rastmod
-from cartoagent import orient as orientmod, points as ptsmod, roi as roimod, tools
+from cartoagent import colors as colmod, fic as ficmod, groups as grpmod, layers as laymod, molecules as M
+from cartoagent import orient as orientmod, points as ptsmod, raster as rastmod, roi as roimod, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.colors import layer_override, split_colors
 from cartoagent.dataset import canonical_model_id, open_from_args
@@ -88,6 +98,10 @@ MAX_DENSITY_SCALE = 2.0     # density_scale never goes coarser than this
 AUTO_SCALES = (0.5, 1, 2, 4, 5, 10, 20, 50, 100)
 MAX_PIXELS = 16_000_000
 UNLABELED = "#4d4d4d"
+FACTOR_SOURCES = M.SOURCES + ("table",)   # draw factors --source: the Routes plus the molecule-table input
+SOURCE_HELP = ("where to read the molecules from: auto (default: a local Run directory's FICTURE2 output when it "
+               "has the files, else the Catalog's PMTiles), pmtiles (the Catalog's PMTiles; reproduces the public "
+               "numbers and maps), fic (only the FICTURE2 output; exit 4 when it is missing)")
 
 
 # ---------------------------------------------------------------- frame
@@ -415,21 +429,25 @@ def _result_set(prefix, decode_id):
 
 # ---------------------------------------------------------------- factors
 
-def factor_route(lay, source="auto"):
-    """pmtiles | table for a layer (see the module doc)."""
-    if source not in ("auto", "pmtiles", "table"):
-        raise UserFixableError(f"unknown source '{source}' (auto, pmtiles, table)")
-    if source == "auto":
-        return "pmtiles" if lay.kind == "decode" else "table"
-    if source == "pmtiles" and lay.kind != "decode":
-        raise UserFixableError(f"layer '{lay.id}' ({lay.kind}) has no decode columns in the genes PMTiles; "
-                               "use --source table")
-    return source
+def factor_route(ds, lay, source="auto"):
+    """(input, Route) of one layer for draw factors. input: 'fic' (the decode's own .bin), 'pmtiles' (its columns
+    in the genes PMTiles export) or 'table' (the molecule table); Route: the concrete molecule Route ('fic' |
+    'pmtiles', molecules.choose_source) the input comes from. A decode layer takes its Route's own input; any other
+    layer (e.g. '<cell>-cell') the molecule table read on the Route. source 'table' = the molecule table on the
+    auto Route. An explicit 'fic' that cannot be met, and a local-only layer on 'pmtiles', exit 4 (choose_source).
+    Ported from miniagent commands/draw.py factor_route (bin -> fic; no tsv/extra layers, ADR 0010)."""
+    if source not in FACTOR_SOURCES:
+        raise UserFixableError(f"unknown source '{source}' ({', '.join(FACTOR_SOURCES)})")
+    route = M.choose_source(ds, [lay], "auto" if source == "table" else source)
+    if source == "table" or lay.kind != "decode":
+        return "table", route
+    return route, route
 
 
-def _write_kp_table(ds, lay, frame, path, refresh=False):
-    """'#x y K1 P1 [.. K3 P3]' TSV of the layer's labelled molecules in the frame (table route)."""
-    df = M.load_molecules(ds, bbox=None if frame.whole else frame.bounds, layers=[lay], refresh=refresh)
+def _write_kp_table(ds, lay, frame, path, refresh=False, route="auto"):
+    """'#x y K1 P1 [.. K3 P3]' TSV of the layer's labelled molecules in the frame (table input, on `route`)."""
+    df = M.load_molecules(ds, bbox=None if frame.whole else frame.bounds, layers=[lay], refresh=refresh,
+                          source=route)
     if tools.is_dry_run():
         return 0
     keep = df[f"{lay.id}_K1"].to_numpy() >= 0
@@ -453,14 +471,22 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
     that recolours the layer (labels it lacks keep their colour). Returns an info dict (+ 'legend' rows), or
     None in dry-run when the input is not cached."""
     lay = layer if isinstance(layer, laymod.Layer) else laymod.resolve(ds, layer)
-    route = factor_route(lay, source)
+    route, mroute = factor_route(ds, lay, source)
     ctab = _apply_override(lay.colors, color_table, lay.id)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    info = {"path": str(out_png), "kind": "factors", "layer": lay.id, "route": route}
+    info = {"path": str(out_png), "kind": "factors", "layer": lay.id, "route": route, "molecule_route": mroute}
     with tempfile.TemporaryDirectory(prefix="cartoagent-draw-") as td:
         cmd = ["punkst", "draw-pixel-factors"]
-        if route == "pmtiles":
+        if route == "fic":
+            pre = ds.pixel_decode(lay.model)      # recorded for provenance_record
+            idx = ficmod.index_info(pre)
+            if idx["three_d"]:
+                raise UserFixableError(f"{pre}.bin is a 3D decode; draw factors reads 2D decodes only")
+            cmd += ["--in", pre, "--binary", "--filter"]
+            info["input"] = f"{pre}.bin"
+            info["decode_records"] = "molecules" if idx["single_molecule"] else "pixels"
+        elif route == "pmtiles":
             pre = _genes_export(ds, frame, refresh=refresh, decode_ids=[lay.decode_id])
             if pre is None:
                 return None
@@ -469,9 +495,9 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
             info["input"] = f"{pre}.tsv"
         else:
             tsv = Path(td) / f"{M.safe_name(lay.id)}.kp.tsv"
-            info["n_labeled"] = _write_kp_table(ds, lay, frame, tsv, refresh)
+            info["n_labeled"] = _write_kp_table(ds, lay, frame, tsv, refresh, route=mroute)
             cmd += ["--in-data", tsv, "--suppress-kp-warnings"]
-            info["input"] = "molecule table"
+            info["input"] = f"molecule table ({mroute} Route)"
         if channels:
             ks = [int(k) for k in channels]
             by_k = dict(zip(ctab["K"], ctab["hex"]))
@@ -515,20 +541,61 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
 
 # ---------------------------------------------------------------- genes
 
+def _fic_genes(ds):
+    """Genes of the Run directory's tiled molecules (`<s>.tiled.features.tsv`, gene and count, no header), or None
+    when the file is missing."""
+    p = ds.fic.features() if getattr(ds, "fic", None) is not None else None
+    if p is None:
+        return None
+    t = pd.read_csv(p, sep="\t", header=None, usecols=[0], dtype=str, comment="#")
+    return set(t[0].astype(str))
+
+
+def check_genes(ds, genes, route="pmtiles"):
+    """Unknown genes exit 4 with suggestions: on the pmtiles Route against the Catalog's gene bins
+    (Dataset.gene_bins), on the fic Route against the run's `<s>.tiled.features.tsv` (a Run directory need not
+    publish gene bins; miniagent checked gene bins on every route). No check when the fic list is missing."""
+    if route != "fic":
+        ds.gene_bins(genes)
+        return
+    known = _fic_genes(ds)
+    if known is None:
+        log.info("no %s.tiled.features.tsv: genes not checked", ds.fic_sample)
+        return
+    bad = [g for g in genes if g not in known]
+    if bad:
+        hints = {g: difflib.get_close_matches(g, sorted(known), n=3) for g in bad}
+        raise UserFixableError("unknown gene(s): not in the Run directory's molecule file (<s>.tiled.features.tsv): "
+                               + "; ".join(
+            g + (f" (did you mean {', '.join(h)}?)" if h else "") for g, h in hints.items()))
+
+
 def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False, background_max=None,
-               density_quantile=None, refresh=False):
-    """punkst draw-pixel-features for selected genes (+ optional grey density background) on the genes
-    PMTiles export of the frame."""
+               density_quantile=None, refresh=False, source="auto"):
+    """punkst draw-pixel-features for selected genes (+ optional grey density background) on the genes PMTiles
+    export of the frame (pmtiles Route), or on the Run directory's tiled molecules `<s>.tiled` (fic Route, read in
+    place with its index). Ported from miniagent commands/draw.py draw_genes (route 'tiled' -> fic)."""
     genes = _gene_list(genes)
     if not genes:
         raise UserFixableError("no genes given (--genes G1,G2)")
-    ds.gene_bins(genes)          # unknown gene -> UserFixableError with suggestions
+    route = M.choose_source(ds, [], source)
+    check_genes(ds, genes, route)          # unknown gene -> UserFixableError with suggestions
     hexes = _color_list(colors, len(genes), colmod.palette(len(genes)))
-    pre = _genes_export(ds, frame, genes=genes, refresh=refresh)
-    if pre is None:
-        return None
+    if route == "fic":
+        pre = ds.tiled_prefix()            # recorded for provenance_record
+    else:
+        pre = _genes_export(ds, frame, genes=genes, refresh=refresh)
+        if pre is None:
+            return None
     tsv, idx = f"{pre}.tsv", f"{pre}.index"
-    ix, iy, ig, ic = _cols(tsv, ["x", "y", "gene", "count"]) if Path(tsv).exists() else (0, 1, 2, 3)  # dry-run
+    ix, iy, ig, ic = 0, 1, 2, 3            # dry-run; punkst's tiled column order (x y feature count)
+    if Path(tsv).exists():
+        try:
+            ix, iy, ig, ic = _cols(tsv, ["x", "y", "gene", "count"])
+        except UserFixableError:
+            if route != "fic":
+                raise
+            log.info("%s has no x/y/gene/count header: columns 0-3 (punkst tiled order)", tsv)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["punkst", "draw-pixel-features", "--in-tsv", tsv, "--in-index", idx, "--icol-x", ix, "--icol-y", iy,
@@ -542,7 +609,8 @@ def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False,
             cmd += ["--density-adjust-quantile", density_quantile]
     cmd += frame.punkst_args() + ["--threads", tools.threads(), "--out", out_png]
     tools.run(cmd)
-    info = {"path": str(out_png), "kind": "genes", "genes": genes, "route": "pmtiles", "input": tsv,
+    info = {"path": str(out_png), "kind": "genes", "genes": genes, "route": route, "molecule_route": route,
+            "input": tsv,
             "legend": _legend(out_png, "genes", list(range(len(genes))), genes, hexes)}
     if not tools.is_dry_run():
         info["tool_size"] = list(fit_image(out_png, frame))
@@ -709,8 +777,10 @@ def hex_model(ds):
                          choices=cands)
 
 
-def draw_hex(ds, frame, out_png, model=None, top_only=True, radius=None, refresh=False, color_table=None):
-    """Hexagon factor map: load_hexes over the frame (+ radius margin) -> punkst draw-lowres-factors."""
+def draw_hex(ds, frame, out_png, model=None, top_only=True, radius=None, refresh=False, color_table=None,
+             source="auto"):
+    """Hexagon factor map: load_hexes over the frame (+ radius margin; `source` picks its Route) -> punkst
+    draw-lowres-factors."""
     mid = canonical_model_id(model) if model else hex_model(ds)
     side = hex_side(mid)
     radius = float(radius) if radius else (round(side * 1.01, 3) if side else None)
@@ -721,10 +791,12 @@ def draw_hex(ds, frame, out_png, model=None, top_only=True, radius=None, refresh
     n = ds.n_factors(mid)
     b = frame.bounds
     hx = M.load_hexes(ds, model=mid, bbox=None if frame.whole else
-                      (b[0] - radius, b[1] - radius, b[2] + radius, b[3] + radius), refresh=refresh)
+                      (b[0] - radius, b[1] - radius, b[2] + radius, b[3] + radius), refresh=refresh, source=source)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    info = {"path": str(out_png), "kind": "hex", "layer": mid, "route": "pmpoint export-polygon + punkst "
+    hroute = hx.attrs.get("route") or "pmtiles"
+    info = {"path": str(out_png), "kind": "hex", "layer": mid, "molecule_route": hroute,
+            "route": ("fic results.tsv.gz" if hroute == "fic" else "pmpoint export-polygon") + " + punkst "
             "draw-lowres-factors", "input": hx.attrs.get("source") or str(ds.hex_pmtiles(mid)),
             "radius": radius, "n_hexagons": int(len(hx)),
             "legend": _legend(out_png, f"{mid}-hex", ctab["K"].tolist(), ctab["name"].tolist(), ctab["hex"].tolist())}
@@ -783,17 +855,18 @@ def _hex_radius(mid, radius=None):
     return radius
 
 
-def _hexes_in(ds, mid, frame, radius, refresh=False):
+def _hexes_in(ds, mid, frame, radius, refresh=False, source="auto"):
     """load_hexes over the frame plus a radius margin (the whole Sample for a whole frame)."""
     b = frame.bounds
     return M.load_hexes(ds, model=mid, bbox=None if frame.whole else
-                        (b[0] - radius, b[1] - radius, b[2] + radius, b[3] + radius), refresh=refresh)
+                        (b[0] - radius, b[1] - radius, b[2] + radius, b[3] + radius), refresh=refresh,
+                        source=source)
 
 
-def heat_values(ds, frame, k, model=None, radius=None, refresh=False):
+def heat_values(ds, frame, k, model=None, radius=None, refresh=False, source="auto"):
     """Posterior of factor k of the hexagons whose centre lies in the frame (what heat_vmax pools per Sample)."""
     mid = canonical_model_id(model) if model else hex_model(ds)
-    hx = _hexes_in(ds, mid, frame, _hex_radius(mid, radius), refresh)
+    hx = _hexes_in(ds, mid, frame, _hex_radius(mid, radius), refresh, source)
     if tools.is_dry_run() or not len(hx):
         return np.zeros(0)
     x, y = hx["x"].to_numpy(float), hx["y"].to_numpy(float)
@@ -801,7 +874,8 @@ def heat_values(ds, frame, k, model=None, radius=None, refresh=False):
     return np.nan_to_num(hx[k].to_numpy(float)[inside])
 
 
-def draw_hex_heat(ds, frame, out_png, k, vmax, model=None, radius=None, refresh=False, background="#000000"):
+def draw_hex_heat(ds, frame, out_png, k, vmax, model=None, radius=None, refresh=False, background="#000000",
+                  source="auto"):
     """One factor's hexagon posterior on the HEAT_STOPS ramp (0 .. vmax), every hexagon opaque: each pixel whose
     centre lies within `radius` of a hexagon centre takes the colour of the nearest hexagon's posterior for K;
     other pixels are `background`. No external tool (numpy + a k-d tree): the colour is continuous, which punkst
@@ -814,12 +888,15 @@ def draw_hex_heat(ds, frame, out_png, k, vmax, model=None, radius=None, refresh=
     k = int(k)
     if not 0 <= k < n:
         raise UserFixableError(f"--heat {k}: '{mid}' has factors 0..{n - 1}")
-    hx = _hexes_in(ds, mid, frame, radius, refresh)
+    hx = _hexes_in(ds, mid, frame, radius, refresh, source)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     name = lay.names.get(k, str(k)) if lay.names else str(k)
+    hroute = hx.attrs.get("route") or "pmtiles"
     info = {"path": str(out_png), "kind": "hex-heat", "layer": mid, "factor": k, "factor_name": name,
-            "route": "pmpoint export-polygon + numpy (nearest hexagon centre within --radius)",
+            "molecule_route": hroute,
+            "route": ("fic results.tsv.gz" if hroute == "fic" else "pmpoint export-polygon")
+            + " + numpy (nearest hexagon centre within --radius)",
             "input": hx.attrs.get("source") or str(ds.hex_pmtiles(mid)), "radius": radius,
             "n_hexagons": int(len(hx)), "vmax": float(vmax),
             "ramp": [[round(t * float(vmax), 5), c] for t, c in HEAT_STOPS],
@@ -970,7 +1047,8 @@ def draw_raster(ds, name, frame, out_png, zoom=None, resample=None, background=N
 
 # ---------------------------------------------------------------- molecules (jittered points)
 
-def molecule_points(ds, frame, lays, genes=None, jitter=0.8, seed=0, expand=True, refresh=False, point_um=None):
+def molecule_points(ds, frame, lays, genes=None, jitter=0.8, seed=0, expand=True, refresh=False, point_um=None,
+                    source="auto"):
     """Molecule records of the frame (+ jitter margin) with the layers' K1/P1, expanded to points and jittered
     (cartoagent/points.py), as pixel ids of the frame. genes: keep only these genes (gene-only maps). Returns a
     dict: df (records), rec / pix (record index and pixel id per point inside the frame) and info (counts for
@@ -983,9 +1061,10 @@ def molecule_points(ds, frame, lays, genes=None, jitter=0.8, seed=0, expand=True
     disc = point_um is not None
     m = jitter + (float(point_um) / 2 + frame.scale if disc else 0.0) + 1e-6
     bbox = None if frame.whole else (frame.xmin - m, frame.ymin - m, frame.xmax + m, frame.ymax + m)
-    df = M.load_molecules(ds, bbox=bbox, layers=lays, genes=genes, refresh=refresh)
+    df = M.load_molecules(ds, bbox=bbox, layers=lays, genes=genes, refresh=refresh, source=source)
     if tools.is_dry_run():
-        return {"df": df, "rec": np.zeros(0, dtype=np.int64), "pix": np.zeros(0, dtype=np.int64), "info": {}}
+        return {"df": df, "rec": np.zeros(0, dtype=np.int64), "pix": np.zeros(0, dtype=np.int64),
+                "info": {"route": df.attrs.get("route")}}
     t0 = time.time()
     x, y = df["x"].to_numpy(dtype=float), df["y"].to_numpy(dtype=float)
     keep = (x >= frame.xmin - m) & (x < frame.xmax + m) & (y >= frame.ymin - m) & (y < frame.ymax + m)
@@ -1007,7 +1086,7 @@ def molecule_points(ds, frame, lays, genes=None, jitter=0.8, seed=0, expand=True
     info = {"n_records": int(len(df)), "n_points": int(n.sum()), "n_points_in_frame": int((pix >= 0).sum()),
             "expand": bool(expand), "jitter_um": jitter, "seed": int(seed),
             "source": src[0] if isinstance(src, list) and len(src) == 1 else src,
-            "points_s": round(time.time() - t0, 2)}
+            "route": df.attrs.get("route"), "points_s": round(time.time() - t0, 2)}
     log.info("%d records -> %d points (%s, jitter +-%g um, seed %d); %d in the frame (%.1f s)",
              info["n_records"], info["n_points"], "one per UMI" if expand else "one per record", jitter, seed,
              info["n_points_in_frame"], info["points_s"])
@@ -1135,7 +1214,7 @@ def draw_molecules(ds, item, frame, out_png, pts, channels=None, colors=None, ot
     Image.fromarray(img.reshape(frame.height, frame.width, 3), "RGB").save(out_png, compress_level=rastmod.PNG_COMPRESS)
     info.update(n_pixels_with_points=int((dens > 0).sum()), density_full_scale=vmax,
                 alpha_by_density=bool(alpha_by_density), raster_s=round(time.time() - t0, 2), **_point_summary(pts),
-                molecule_source=pts["info"].get("source"))
+                molecule_source=pts["info"].get("source"), molecule_route=pts["info"].get("route"))
     info["sidecar"] = {"jitter_um": pts["info"]["jitter_um"], "seed": pts["info"]["seed"],
                        "expand": pts["info"]["expand"], "molecule_source": pts["info"].get("source")}
     return info
@@ -1223,7 +1302,8 @@ def _draw_discs(item, frame, out_png, pts, info, channels=None, colors=None, oth
     info.update(n_points_painted=int(len(order)), n_points_fg=int(fg.sum()), n_points_dim=int(dim.sum()),
                 pixel_rule="discs of diameter point_um at the exact jittered positions; a pixel shows the last "
                            "disc covering its centre (no averaging)", disc=dict(disc, **st),
-                raster_s=round(time.time() - t0, 2), **_point_summary(pts), molecule_source=pts["info"].get("source"))
+                raster_s=round(time.time() - t0, 2), **_point_summary(pts), molecule_source=pts["info"].get("source"),
+                molecule_route=pts["info"].get("route"))
     info["sidecar"] = {"jitter_um": pts["info"]["jitter_um"], "seed": pts["info"]["seed"],
                        "expand": pts["info"]["expand"], "molecule_source": pts["info"].get("source"),
                        "point_um": float(point_um), "point_edge_um": float(point_edge_um),
@@ -1295,7 +1375,8 @@ def register(subparsers):
     sub = add_group(
         subparsers, "draw", help="pixel-aligned PNG maps of a Dataset: factors, genes, cells, hex, raster, molecules",
         description="Draw PNG maps of an ROI (its bounding box + --pad), a --bbox, or the whole Sample of a "
-                    "Dataset, read from its Catalog. All images of one frame (box, pad, scale) are pixel aligned "
+                    "Dataset, read from its Catalog (or a local Run directory's FICTURE2 output: --source). All "
+                    "images of one frame (box, pad, scale) are pixel aligned "
                     "and the same size, whatever tool drew them, so they overlay and compare pixel for pixel. "
                     "Each run writes <out>[.<roi>].<what>.png, a <png>.json sidecar (µm -> pixel map), "
                     "<out>.<what>.legend.tsv and <out>.<what>.provenance.json. On a Multi-sample dataset pass "
@@ -1305,8 +1386,9 @@ def register(subparsers):
                                        "draw-pixel-factors)",
                        description="Per-pixel factor map: each pixel is coloured by the labels of the molecules in "
                                    "it (P-weighted blend of the top labels, or --top-only). Decode layers (a "
-                                   "model id) come from the genes PMTiles; '<cell>-cell' layers (each molecule's "
-                                   "cell cluster) from the molecule table. Black = no molecule or no label.")
+                                   "model id) come from the genes PMTiles, or from the decode's .bin in a local Run "
+                                   "directory (fic Route); '<cell>-cell' layers (each molecule's cell cluster) from "
+                                   "the molecule table. Black = no molecule or no label.")
     _common(q)
     q.add_argument("--layers", "-l", help="comma list of layers (default: --model; required when the Dataset has "
                                           "several models), e.g. t12-f48,xeniumranger,xeniumranger-cell "
@@ -1326,9 +1408,13 @@ def register(subparsers):
     q.add_argument("--fill-empty-islands", action="store_true", help="with --island-smooth: fill enclosed empty pixels")
     q.add_argument("--min-prob", type=float, help="punkst --min-prob: ignore labels below this probability "
                                                   "(punkst default 1e-3)")
-    q.add_argument("--source", choices=("auto", "pmtiles", "table"), default="auto",
-                   help="input: 'pmtiles' = the decode columns of the genes PMTiles export (decode layers), "
-                        "'table' = the molecule table (any layer); auto picks pmtiles for decode layers")
+    q.add_argument("--source", choices=FACTOR_SOURCES, default="auto",
+                   help="input of each layer: 'fic' = a decode layer's own .bin in a local Run directory's FICTURE2 "
+                        "output (exit 4 when unavailable), 'pmtiles' = the Catalog (a decode layer's columns in the "
+                        "genes PMTiles export; reproduces the public maps), 'table' = the molecule table on the "
+                        "auto Route (any layer); auto (default) = fic when the Run directory has the .bin, else "
+                        "pmtiles. Layers without decode columns ('<cell>-cell') always use the molecule table, read "
+                        "on the fic or pmtiles Route as given")
     q.add_argument("--groups", metavar="GROUPS.tsv",
                    help="colour each layer by label group (a groups file; see `cartoagent groups draft`); "
                         "background groups dim grey, missing black. Not with --channels/--colors")
@@ -1341,8 +1427,10 @@ def register(subparsers):
     q = sub.add_parser("genes", help="selected genes, one colour each (punkst draw-pixel-features)",
                        description="Gene map: each pixel takes the colour of the listed genes' molecules in it, "
                                    "optionally over a grey density of all molecules. Read from the genes PMTiles "
-                                   "export of the frame.")
+                                   "export of the frame, or from a local Run directory's tiled molecules (fic "
+                                   "Route).")
     _common(q)
+    q.add_argument("--source", choices=M.SOURCES, default="auto", help=SOURCE_HELP)
     q.add_argument("--genes", "-g", required=True, help="comma list of genes, e.g. PTGDS,PECAM1 (check the panel "
                                                         "with `cartoagent info -g`)")
     q.add_argument("--colors", help="comma list of hex colours, one per gene (default: Okabe-Ito)")
@@ -1389,6 +1477,10 @@ def register(subparsers):
                                    "this one does not), with --sample all for every Sample of a Multi-sample "
                                    "dataset at one scale and one shared top of the ramp.")
     _common(q)
+    q.add_argument("--source", choices=M.SOURCES, default="auto",
+                   help="hexagon Route: auto (default: the Run directory's <s>.<m>.results.tsv.gz when it exists, "
+                        "else the Catalog's hexagon PMTiles), pmtiles (the Catalog), fic (the run's results only; "
+                        "exit 4 when unavailable)")
     q.add_argument("--soft", action="store_true", help="P-weighted colour blend instead of the top factor")
     q.add_argument("--colors", action="append", default=[], metavar="LAYER:TSV",
                    help="recolour the model from a K/hex table")
@@ -1432,6 +1524,7 @@ def register(subparsers):
                                    "share the same points. Suited to binned data (Visium HD 2 um bins) and to "
                                    "individual-molecule views with --point-um.")
     _common(q)
+    q.add_argument("--source", choices=M.SOURCES, default="auto", help=SOURCE_HELP)
     q.add_argument("--layers", "-l", help="comma list of layers: one map each, majority K1 per pixel, e.g. "
                                           "t12-f48,xeniumranger-cell (default: --model, unless --genes/--density "
                                           "are given)")
@@ -1576,8 +1669,9 @@ def _run(args, what, draw_one):
         legend_path = f"{out}.{kind}.legend.tsv"
         write_tsv(pd.DataFrame(legend), legend_path)
         outputs.append(legend_path)
-    inputs = {"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "catalog": ds.catalog_url,
-              "model": ds.model, "cell_model": ds.cell_model,
+    routes = sorted({i["molecule_route"] for i in infos if i.get("molecule_route")})
+    inputs = {"dataset": ds.provenance_record(route=routes[0] if len(routes) == 1 else None),
+              "routes": routes, "model": ds.model, "cell_model": ds.cell_model,
               "expansion": {k: v for k, v in ds.expansion_info.items() if k != "warning"},
               "rois": [{"name": r.name, "hash": roimod.roi_hash(r), "file": str(r.source) if r.source else None}
                        for _, _, _, rs in frames for r in rs]}
@@ -1643,7 +1737,8 @@ def run_genes(args):
     genes = _gene_list(args.genes)
     return _run(args, lambda ds: [(genes, "genes")], lambda ds, g, fr, png: draw_genes(
         ds, g, fr, png, colors=args.colors, density_background=args.density_background,
-        background_max=args.background_max, density_quantile=args.density_quantile, refresh=args.refresh))
+        background_max=args.background_max, density_quantile=args.density_quantile, refresh=args.refresh,
+        source=args.source))
 
 
 def run_cells(args):
@@ -1726,7 +1821,8 @@ def run_hex_heat(args):
             if scale is not None and any(abs(fr.scale - scale) > 1e-12 for fr in frs):
                 frs = drawn_frames(ds, scale)
             values[ds.sample] = np.concatenate([heat_values(ds, fr, k, model=mid, radius=args.radius,
-                                                            refresh=args.refresh) for fr in frs] or [np.zeros(0)])
+                                                            refresh=args.refresh, source=args.source)
+                                                for fr in frs] or [np.zeros(0)])
         vmax, quant = heat_vmax(values)
         log.info("--vmax auto: %g (per-Sample %.0f%% quantiles: %s)", vmax, HEAT_QUANTILE * 100,
                  ", ".join(f"{s} {v:.3f}" if v is not None else f"{s} -" for s, v in quant.items()))
@@ -1738,7 +1834,7 @@ def run_hex_heat(args):
             a.out = f"{args.out}.{M.safe_name(ds.sample)}"
         results.append(_run(a, lambda d, mid=mid: [(mid, f"{M.safe_name(mid)}-hex-heat-{k}")],
                             lambda d, m, fr, png: draw_hex_heat(d, fr, png, k, vmax, model=m, radius=args.radius,
-                                                                refresh=args.refresh)))
+                                                                refresh=args.refresh, source=args.source)))
     if tools.is_dry_run():
         return results[0] if not multi else {"dry_run": True, "results": results}
     mid = plan[0][2]
@@ -1774,7 +1870,7 @@ def run_hex(args):
         return [(mid, f"{M.safe_name(mid)}-hex")]
     return _run(args, what, lambda ds, m, fr, png: draw_hex(
         ds, fr, png, model=m, top_only=not args.soft, radius=args.radius, refresh=args.refresh,
-        color_table=layer_override(tables, m)))
+        color_table=layer_override(tables, m), source=args.source))
 
 
 def run_raster(args):
@@ -1811,8 +1907,9 @@ def run_molecules(args):
     def what(ds):
         lays = laymod.resolve_many(ds, args.layers) if (args.layers or not (genes or args.density)) else []
         _check_overrides(tables, lays)
+        state["route"] = M.choose_source(ds, lays, args.source)   # one Route for every map of the run
         if genes:
-            ds.gene_bins(genes)       # unknown gene -> UserFixableError with suggestions
+            check_genes(ds, genes, state["route"])   # unknown gene -> UserFixableError with suggestions
         state["lays"] = lays
         return ([(("layer", ly), f"{M.safe_name(ly.id)}-molecules") for ly in lays]
                 + ([(("genes", genes), "genes-molecules")] if genes else [])
@@ -1826,7 +1923,7 @@ def run_molecules(args):
             full = state["lays"] or args.density or args.density_background or args.alpha_by_density
             state["pts"] = molecule_points(ds, fr, state["lays"], genes=None if full else genes,
                                            jitter=args.jitter, seed=args.seed, expand=not args.no_expand,
-                                           refresh=args.refresh, point_um=pu)
+                                           refresh=args.refresh, point_um=pu, source=state["route"])
         return draw_molecules(ds, item, fr, png, state["pts"], channels=ch,
                               colors=hexes if (ch or item[0] == "genes") else None, others=args.others,
                               color_table=layer_override(tables, item[1].id) if item[0] == "layer" else None,

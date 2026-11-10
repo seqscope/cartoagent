@@ -145,7 +145,16 @@ Start with the Dataset and the question, and ask for a Runbook:
 > Find the glomeruli and show which t12-f48 factors mark them.
 
 A Dataset can be a Catalog URL like this one, a CartoStore id, or a CartoScope link; ask "which kidney Datasets
-are there?" if you do not have one. What happens next:
+are there?" if you do not have one.
+
+!!! tip "Your own cartloader run"
+    If the cartloader run that built the Dataset is on this machine, give its Run directory instead (the folder
+    holding `fic/` and `cartl/`). Commands then read its FICTURE2 output directly, which is faster and keeps every
+    decode of the run; say "use the public numbers" (`--source pmtiles`) when a result must match the public copy.
+    CartoScope can show such a Dataset only through its deployed public copy. See
+    [Which input allows what](concepts/datasets.md#which-input-allows-what).
+
+What happens next:
 
 - **Claude creates the Runbook** where you said: "personal Runbook" → `personal/igan-glomeruli/`, "group Runbook in
   cartoagent-seqscope" → `groups/cartoagent-seqscope/runbooks/igan-glomeruli/`. If you do not say and the Workspace
@@ -331,3 +340,4 @@ All optional.
 | `CARTOAGENT_DOCS_PRIVATE` | include the personal and group Runbooks of `CARTOAGENT_WORKSPACE` in a docs build (forced into its `site/`) | unset |
 | `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) | only for API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`); read by the Anthropic SDK (`pip install -e '.[llm]'`), never by cartoagent | unset |
 | `CARTOAGENT_LLM_TESTS` | `1` runs the tests marked `llm` (they call the Claude API and spend credit; also need `ANTHROPIC_API_KEY`) | unset |
+| `CARTOAGENT_TEST_RUN_DIR` | a local Run directory: runs the tests marked `localdata`, which compare the fic and Catalog routes on it | unset |

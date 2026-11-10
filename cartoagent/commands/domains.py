@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import domains as D, molecules as M, orient as orimod, params, roi as roimod, tools
+from cartoagent import domains as D, molecules as M, orient as orimod, params, roi as roimod, summaries as S, tools
 from cartoagent.cli import add_dataset_args, add_group, echo, stripped
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import write_tsv
@@ -52,6 +52,10 @@ def register(subparsers):
                     "PREFIX.metrics.json and PREFIX.map.png. Class labels are DRAFT until the user approves them. "
                     "The metrics advise; they do not pick a run. Follow every partition with `domains subfloor`.")
     add_dataset_args(p, roi=True, positional=True)
+    S.add_source_arg(p, "where to read the hexagons from: auto (a Run directory's <s>.<m>.results.tsv.gz when it "
+                        "has one, else the hexagon PMTiles), pmtiles (the Catalog's PMTiles; reproduces the public "
+                        "numbers), fic (only the run's results; exit 4 when they are missing). The choice made is "
+                        "recorded in the provenance [auto]")
     p.add_argument("--smooth", type=int, default=None, metavar="N",
                    help=f"majority-vote rounds (tuned on one dataset: no default; 10 on {PUP}, chosen against "
                         "hand-drawn organ ROIs; or domains.smooth in --params)")
@@ -188,11 +192,11 @@ def run_partition(args):
     labels = D.read_labels(args.labels)[0] if args.labels else None
     out = tools.ensure_parent(args.out)
     region = _region(args.roi)
-    df = M.load_hexes(ds, rois=[region] if region is not None else None, model=mid)
+    df = M.load_hexes(ds, rois=[region] if region is not None else None, model=mid, source=args.source)
     if tools.is_dry_run():
         echo("dry-run: would export the model's hexagons and partition them")
         return {"dry_run": True, "commands": tools.commands_run()}
-    hex_source = str(df.attrs.get("source"))
+    hex_source, hex_route = str(df.attrs.get("source")), df.attrs.get("route")
     df = df.reset_index(drop=True)
     xy, Pm, fids, lab0 = D.hex_arrays(df)
     if len(xy) <= D.KNN_K:
@@ -262,8 +266,9 @@ def run_partition(args):
     fp["metrics"].write_text(json.dumps(tools.json_safe(met), indent=2) + "\n")
     outputs = [str(fp[k]) for k in ("geojson", "assignments", "classes", "metrics")] + ([map_png] if map_png else [])
     prov = tools.write_provenance(out, kind="partition",
-                                  inputs={"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "model": mid,
-                                          "hex_pmtiles": hex_source, "labels": args.labels,
+                                  inputs={"dataset": S.dataset_record(ds, hex_route),
+                                          "route": hex_route, "sample": ds.sample, "model": mid,
+                                          "hexagons": hex_source, "labels": args.labels,
                                           "region": [str(p) for p in args.roi] or None},
                                   outputs=outputs,
                                   params={k: met[k] for k in ("smooth", "min_hex", "min_area_um2", "alpha",

@@ -128,8 +128,9 @@ Then load `http://127.0.0.1:8080/catalog.yaml` in CartoScope (`main.cartoscope.a
 On a cluster, run the server on the compute node and reach it through an SSH tunnel
 (`ssh -L 8080:127.0.0.1:8080 <node>`), so the files are not exposed on the cluster network.
 
-`cartoagent cartoscope url` makes launch links only for Catalogs in a public bucket; for a local Catalog it exits 4.
-Type the local URL into CartoScope yourself. `cartoagent cartoscope serve` is meant for staged ROI files: it does
+`cartoagent cartoscope url` makes launch links for Catalogs in a public bucket, and for a local Catalog only through
+its verified public copy (the deployed copy); a local Catalog without one exits 4. For the served directory, type the
+local URL into CartoScope yourself. `cartoagent cartoscope serve` is meant for staged ROI files: it does
 not answer the byte-range requests that PMTiles need, so use `http-server` (or another server with range support)
 for a Catalog.
 
@@ -148,6 +149,12 @@ cartoagent info /path/to/catalog-dir
 takes the same path as `--dataset` (or as an Alias in a Runbook), so you can analyse the Catalog without serving it.
 `cartoagent info /path/to/catalog-dir --check-genes-all` also checks that `genes_all.pmtiles` keeps the molecules
 and decode labels of the gene-bin PMTiles over one small box.
+
+The directory opens as a local Catalog: commands read its PMTiles on this machine. Reading the FICTURE2 output
+directly, which is faster, needs a cartloader Run directory (`fic/samples/<s>/ficture.params.json` beside a
+`cartl/` Catalog); when one exists for the same data, point `-d` at it instead. `cartoagent cartoscope url` gives a
+CartoScope link for local data only through its public copy (the same Dataset deployed online, checked to match),
+so before the data is deployed, serving the directory yourself, as above, is how you look at it ([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
 
 ## Caveats
 

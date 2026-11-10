@@ -4,12 +4,13 @@ description: >
   Work in CartoScope itself, in the user's own browser, for the few things that need it: viewing a Dataset or a
   Bookmark, getting the ROIs of a live session out as GeoJSON, putting ROIs in (upload), renaming or deleting
   them, burst-drawing many ROIs, uploading factor names (aliases), and saving the session as an Unlisted Bookmark.
-  Covers choosing the driver (Claude in Chrome or the Playwright MCP), session setup (`cartoscope url`, the
-  browser modules, window._cartoCatalog), the permission gates (reads free; upload, rename, delete, burst draw and
-  alias upload confirmed once per batch; every Bookmark approved on its own, always Unlisted; never sign in for
-  the user), and which browser statistics have a headless command instead. Use for "open this in CartoScope",
-  "download the ROIs I drew", "upload these ROIs", "rename / delete ROIs", "burst draw", "save a bookmark",
-  "load this bookmark", "ROI Stats", "upload aliases", "set up CartoScope", "Playwright", "Claude in Chrome".
+  Covers whether the Dataset opens there (remote, or local via a verified public copy; else headless), the driver
+  (Claude in Chrome or Playwright MCP), session setup (`cartoscope url`, browser modules, window._cartoCatalog),
+  the permission gates (reads free; session changes confirmed once per batch; each Bookmark approved on its own,
+  always Unlisted; never sign in for the user), and which browser numbers have a headless command. Use for "open
+  this in CartoScope", "download the ROIs I drew", "upload these ROIs", "rename / delete ROIs", "burst draw",
+  "save a bookmark", "load this bookmark", "ROI Stats", "upload aliases", "set up CartoScope", "Playwright",
+  "Claude in Chrome".
 ---
 
 # CartoScope in the browser
@@ -18,6 +19,26 @@ CartoScope runs in the user's browser and keeps its state in one tab: the Datase
 view. Nothing in that tab is saved until a Bookmark is saved. cartoagent drives that tab only in the user's own
 browser profile, which the user signed into themselves (`docs/adr/0007-driving-cartoscope-in-the-browser.md`).
 Setup for a person: `docs/guides/cartoscope-browser.md`.
+
+## Step 0: can this Dataset open in CartoScope?
+
+CartoScope reads only Catalogs in a public bucket. Before anything else:
+
+```bash
+cartoagent --json info -d <ds> [-s <sample>]     # result.capabilities.browser, result.access
+```
+
+| `capabilities.browser` | Meaning | What you do |
+|---|---|---|
+| `self` | a remote Catalog (`access.mode` remote) | proceed |
+| `public_copy` | local data (a Run directory or a local Catalog) with a verified **public copy** (same id, shared Models, bbox and checksum agree), or a `local-fic` run, which uses its public copy as its Catalog | proceed, and tell the user that the session shows the public copy (`access.public_copy.id`), not the local files; only Layers the public copy holds can be added (`capabilities.local_only_layers` are refused); numbers from the browser are the public Catalog's, while headless commands on the run may read the FICTURE2 output |
+| `false` | local data with no verified public copy (`access.public_copy_problem` says why) | stop: no browser. Offer the Headless first rows below, and `cartoagent cartoscope stage` so the ROIs are ready to upload by hand later. If the user knows the public Catalog of this data, add it as the Alias `public:` (skill `find-datasets`) and check again |
+
+`cartoagent cartoscope url` follows the same rule: the public copy's Launch URL with a warning, or exit 4 whose
+`result.headless` lists the commands to use instead. Asking for the browser (alias upload included) also compares
+the model tables of local data with the public copy's (same genes, number of Factors and values up to file rounding); a difference exits 4
+naming the Model and how it differs (`result.model_values`): the public copy would show other factors, so treat it as no
+public copy. Never serve a local Catalog to CartoScope.
 
 ## Headless first
 
@@ -77,14 +98,15 @@ Ask which one when it is not clear. Harness limits and tricks for both: [referen
 
 1. **Open the session.** `cartoagent cartoscope url -d <ds> -s <sample>` prints the launch URL: a new session with
    no ROIs, which opens a dialog whose confirm button is **Load**. A Bookmark link opens a saved session instead.
-   A local Catalog has no launch URL (exit 4): CartoScope opens only Catalogs in a public bucket.
+   A local Dataset gets its public copy's launch URL (a warning says so) or none (exit 4; step 0).
 2. **Wait for the Dataset.** A large session takes 10 to 30 s or more; do not judge the first snapshot. A 404 for
    the Bookmark URL in the console while it loads is expected.
 3. **Load the browser modules** (Playwright: `addScriptTag({ path })`), in this order: `js/fiber.js`, `js/ui.js`,
    `js/roi_io.js`, `js/flows.js`, then `js/burst.js` when burst drawing. `cartoagent cartoscope stage` copies them
    into `<set>/js/`. Load them again after every navigation or reload: script tags do not survive it.
 4. **Declare the Dataset**, from the staged `manifest.json` (`catalog_id`, `zoom`) or from `cartoagent info`
-   (`sample_id`, the Catalog's id):
+   (`sample_id`, the Catalog's id; for a public copy session the public copy's id, which `cartoscope stage` writes as
+   `catalog_id`):
    ```javascript
    () => { window._cartoCatalog = { catalogId: '<catalog id>', zoomLevel: <zoom> }; return 'set'; }
    ```
@@ -184,7 +206,7 @@ user's own words: [reference/cartoscope-ui.md](reference/cartoscope-ui.md).
 - [reference/harness.md](reference/harness.md): Playwright MCP and Claude in Chrome limits, reading large results
 - [reference/bookmarks.md](reference/bookmarks.md): save, restore, record, what a Bookmark holds
 - [reference/upload.md](reference/upload.md): the ROI upload format and measured behaviour
-- [reference/roi-stats.md](reference/roi-stats.md): ROI Stats and Comparison in the browser, and their headless twins
+- [reference/roi-stats.md](reference/roi-stats.md): ROI Stats and Comparison in the browser, and the commands that do the same without the browser
 - [reference/burst-draw.md](reference/burst-draw.md): burst draw with the exact Web-Mercator transform
 - [reference/cartoscope-ui.md](reference/cartoscope-ui.md): the CartoScope screens, from the user manual
 - [reference/compat.md](reference/compat.md): build facts, per-function live checks, headless parity
