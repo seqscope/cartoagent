@@ -1,0 +1,40 @@
+{
+ "in_sge": {
+  "in_tiled": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.tiled",
+  "in_feature": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.tiled.features.hdr.tsv",
+  "in_minmax": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.tiled.coord_range.tsv"
+ },
+ "train_params": [
+  {
+   "model_type": "lda",
+   "model_id": "t12_f3",
+   "train_width": 12,
+   "n_factor": 3,
+   "cmap": "cartostore/2026_05/toy-collection/toy-run/fic/t12_f3.cmap.tsv",
+   "model_path": "cartostore/2026_05/toy-collection/toy-run/fic/t12_f3.model.tsv",
+   "fit_path": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.t12_f3.results.tsv.gz",
+   "de_path": "cartostore/2026_05/toy-collection/toy-run/fic/t12_f3.bulk_chisq.tsv",
+   "info_path": "cartostore/2026_05/toy-collection/toy-run/fic/t12_f3.factor.info.tsv",
+   "decode_params": [
+    {
+     "decode_id": "t12_f3_pixel",
+     "fit_width": 12,
+     "anchor_res": 6,
+     "pixel_bin_prefix": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.t12_f3_pixel",
+     "pixel_res": "0",
+     "decode_scale": "1",
+     "info_tsv_path": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.t12_f3_pixel.factor.info.tsv"
+    },
+    {
+     "decode_id": "t12_f3_res1",
+     "fit_width": 12,
+     "anchor_res": 6,
+     "pixel_bin_prefix": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.t12_f3_res1",
+     "pixel_res": "1",
+     "decode_scale": "1",
+     "info_tsv_path": "cartostore/2026_05/toy-collection/toy-run/fic/samples/rep1/rep1.t12_f3_res1.factor.info.tsv"
+    }
+   ]
+  }
+ ]
+}

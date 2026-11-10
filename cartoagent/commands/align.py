@@ -139,17 +139,19 @@ def _load(ds, ly, source, groups):
     if source == "hex":
         if ly is not None and ly.kind != "decode":
             raise UserFixableError(f"--source hex needs a factor model layer, not '{ly.id}'")
+        # the auto Route (fic in a Run directory when it has the results): the provenance records it
         df = M.load_hexes(ds, model=ly.model if ly is not None else None)
         ks = [c for c in df.columns if isinstance(c, (int, np.integer))]
         return {"kind": "hex", "x": df["x"].to_numpy(float), "y": df["y"].to_numpy(float),
-                "probs": df[ks].to_numpy(float) if ks else None}, lut
+                "probs": df[ks].to_numpy(float) if ks else None, "route": df.attrs.get("route")}, lut
     df = M.load_molecules(ds, layers=[ly] if ly is not None else [])
     kc = [f"{ly.id}_K{i}" for i in range(1, ly.top_k + 1)] if ly is not None else []
     kc = [c for c in kc if c in df.columns]
     return {"kind": "molecules", "x": df["x"].to_numpy(float), "y": df["y"].to_numpy(float),
             "w": df["count"].to_numpy(float) if "count" in df.columns else np.ones(len(df)),
             "K": df[kc].to_numpy() if kc else None,
-            "P": df[[c.replace("_K", "_P") for c in kc]].to_numpy(float) if kc else None}, lut
+            "P": df[[c.replace("_K", "_P") for c in kc]].to_numpy(float) if kc else None,
+            "route": df.attrs.get("route")}, lut
 
 
 def _bounds(ds, pts):
@@ -321,7 +323,13 @@ def run_search(args):
     with open(rig_path, "w") as fh:
         fh.write(json.dumps(tools.json_safe(doc), indent=1, default=float, allow_nan=False) + "\n")
     outputs = [rig_path, str(cand_path), *plots, overlay, f"{overlay}.json"]
+    from cartoagent.summaries import dataset_record
+    routes = {fpts.get("route"), mpts.get("route")}
+    route = routes.pop() if len(routes) == 1 else None
     tools.write_provenance(out, kind="align", inputs={"fixed": args.fixed, "moving": args.moving,
+                                                      "fixed_dataset": dataset_record(fds, fpts.get("route")),
+                                                      "moving_dataset": dataset_record(mds, mpts.get("route")),
+                                                      "route": route,
                                                       "groups": args.groups}, outputs=outputs, params=params,
                            notes="image matching of coarse density images; no statistics")
 

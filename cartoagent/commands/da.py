@@ -94,7 +94,13 @@ def register(subparsers):
                    help="test over square blocks of UM µm of each Sample's hexagons instead of over Samples "
                         "(block share = mean hexagon posterior). Blocks are regions of the same sections, not "
                         "replicates: q then says the difference is consistent across the tissue ('within-section'), "
-                        "not that it generalises. Reads the hexagon PMTiles of every Sample (slow when remote)")
+                        "not that it generalises. Reads the hexagons of every Sample on the --source Route (the "
+                        "hexagon PMTiles: slow when remote)")
+    from cartoagent.summaries import add_source_arg
+    add_source_arg(p, "hexagon Route of --blocks: auto (a Run directory's <s>.<m>.results.tsv.gz when it has one, "
+                      "else the hexagon PMTiles), pmtiles (the Catalog route; reproduces the public numbers), fic "
+                      "(the run's results only; exit 4 when unavailable). The Route taken is in the provenance "
+                      "[auto]")
     p.add_argument("--block-min-hex", type=int, default=None,
                    help="drop blocks with fewer hexagons than this (default 20, the carto-ops-custom author's "
                         "choice; or da.block_min_hex in --params)")
@@ -351,12 +357,14 @@ def run_samples(args):
                 "only")
         if args.blocks:
             BWs, BGs, per = [], [], {}
+            hex_routes = {}
             for k in used:
-                hx = _load_hexes(ds_of(k), ly.model)
+                hx = _load_hexes(ds_of(k), ly.model, getattr(args, "source", "auto"))
                 if hx is None:          # --dry-run: the export commands were printed
                     return {"dry_run": True, "dataset": ds0.name, "layer": ly.id, "samples": used}
                 B = SS.block_shares(hx, n_fac, args.blocks, gt["block_min_hex"])
                 per[k] = int(len(B))
+                hex_routes[k] = hx.attrs.get("route")
                 BWs.append(B)
                 BGs += [gmap[k]] * len(B)
             empty = [k for k, v in per.items() if v == 0]
@@ -365,6 +373,8 @@ def run_samples(args):
                                        f"Sample(s) {', '.join(empty)}: use smaller blocks or --block-min-hex")
             blocks = (np.vstack(BWs), np.asarray(BGs))
             inputs["blocks_per_sample"] = per
+            rset = set(hex_routes.values())
+            inputs["route"] = rset.pop() if len(rset) == 1 else hex_routes
             test_label = f"within-section blocks {args.blocks:g}um"
         tab = SS.abundance_shift(W, groups, order, names, n_perm=args.n_perm, seed=args.seed, blocks=blocks,
                                  descriptive=args.descriptive, q_max=gt["q_max"], min_log2fc=gt["min_log2fc"],
@@ -431,6 +441,9 @@ def run_samples(args):
              "pairs": {v: list(p) for v, p in pairs.items()}, "names_note": names_note,
              "test": ("descriptive: no test" if args.descriptive else
                       test_label or "rank-sum permutation over Samples (one Sample = one observation)")}
+    from cartoagent.summaries import dataset_record
+    route = inputs.get("route") if isinstance(inputs.get("route"), str) else None
+    inputs["datasets"] = {k: dataset_record(d, route) for k, d in opened.items()}   # after the reads
     prov = tools.write_provenance(out, kind="da", inputs=inputs, outputs=outputs, params=pr, notes=notes)
     _echo(ds0, ly, order, n, summary, tab, rep_tab, args, names_note, gt)
     for o in outputs:
@@ -441,9 +454,9 @@ def run_samples(args):
             "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None}
 
 
-def _load_hexes(ds, model):
+def _load_hexes(ds, model, source="auto"):
     from cartoagent import molecules as M
-    hx = M.load_hexes(ds, model=model)
+    hx = M.load_hexes(ds, model=model, source=source)
     if tools.is_dry_run():
         return None
     return hx

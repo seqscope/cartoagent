@@ -3,6 +3,11 @@
 A synthetic single-sample Catalog is served for https://toy-bucket.s3.amazonaws.com/<key> by a patched urlopen
 (as in test_dataset_links.py), so the Dataset has an s3:// Catalog and a CartoScope launch URL. The browser modules
 come from a temporary package-data folder. No browser, no network, no CartoScope.
+
+Local Datasets (ADR 0010) use the synthetic Run directory tests/data/run (helpers/run.py) with its public copy seeded
+into the download cache (offline): local-run with and without a verified public copy, local-catalog, local-fic and
+remote; local-only layers refused in a public copy session; the alias-upload catalogId check with a stubbed bookmark
+read.
 """
 
 import http.client
@@ -14,13 +19,16 @@ import urllib.parse
 from pathlib import Path
 
 import pytest
+import yaml
 
 from cartoagent import cartoscope as C, dataset as D, roi as R
 from cartoagent.dataset import open_dataset
 from cartoagent.errors import UserFixableError
 
+from helpers import run as RUN
 from helpers.cartoscope import BUCKET, HOST, S3_CATALOG, bucket  # noqa: F401  (fixture)
 from helpers.cartoscope import script_cfg as _cfg
+from helpers.catalogs import make_single
 
 TEMPLATES = Path(C.__file__).parent / "js" / "playwright"
 
@@ -62,9 +70,37 @@ def test_url_for_an_s3_catalog(bucket, run_json):
     assert D.parse_cartoscope_link(out["result"]["url"])["url"] == f"s3://{BUCKET}/data/single"
 
 
-def test_url_local_catalog_exits_4(bucket, run_json):
+def test_url_local_catalog_with_public_copy_by_index(bucket, run_json):
+    """A local copy of a deployed Catalog (same id in the CartoStore index, same models and bbox) launches its
+    public copy, with a warning that the browser shows the public copy."""
     code, out = run_json("cartoscope", "url", "-d", str(bucket["single"]))
-    assert code == 4 and "local" in out["message"]
+    assert code == 0, out
+    r = out["result"]
+    enc = urllib.parse.quote(f"s3/{BUCKET}/data/single", safe="")
+    assert r["url"] == f"https://main.cartoscope.app/dataset?uri={enc}"
+    assert r["access_mode"] == "local-catalog" and r["launch_from"] == "public_copy" and r["catalog_id"] == "toy-single"
+    assert r["public_copy"]["matched_by"] == "index-id" and r["public_copy"]["id"] == "toy-single"
+    assert any("public copy toy-single" in w and "files on this machine" in w
+               and "found through the CartoStore index" in w for w in out["warnings"])
+
+
+def test_url_local_catalog_exits_4(bucket, tmp_path, run_json):
+    other = make_single(tmp_path / "other", id_="toy-other")   # not in the index, no metainfo source
+    code, out = run_json("cartoscope", "url", "-d", str(other))
+    assert code == 4, out
+    msg = out["message"]
+    assert "local-catalog" in msg and "no public copy" in msg and "without a browser" in msg
+    assert "cartoagent composition" in msg and "public:" in msg and "cartoscope stage" in msg
+    assert out["result"]["access_mode"] == "local-catalog" and out["result"]["headless"]
+
+
+def test_url_bookmark_needs_no_launch_url(bucket, tmp_path, run_json):
+    other = make_single(tmp_path / "other", id_="toy-other")
+    code, out = run_json("cartoscope", "url", "-d", str(other), "--bookmark", "ab-12")
+    assert code == 0, out
+    r = out["result"]
+    assert r["bookmark_url"] == "https://main.cartoscope.app/dataset?bookmark=ab-12"
+    assert r["url"] is None and r["launch_from"] is None and "no public copy" in r["no_browser"]
 
 
 def test_bookmark_id_and_host():
@@ -214,10 +250,361 @@ def test_review_session_checks_layers(bucket, jsdir, tmp_path, monkeypatch, run_
 
 def test_review_session_local_catalog_exits_4(bucket, jsdir, tmp_path, monkeypatch, run_json):
     stage = _staged(tmp_path, monkeypatch)
-    # same catalogId, but a local Catalog has no launch URL
-    code, out = run_json("cartoscope", "script", "review-session", "-d", str(bucket["single"]), "--rois", str(stage),
+    # a local Catalog with no verified public copy has no launch URL
+    other = make_single(tmp_path / "other", id_="toy-other")
+    code, out = run_json("cartoscope", "script", "review-session", "-d", str(other), "--rois", str(stage),
                          "--first-roi", "A", "-o", str(stage / "s.js"))
-    assert code == 4
+    assert code == 4 and "without a browser" in out["message"]
+    assert not (stage / "s.js").exists()
+
+
+def test_review_session_local_copy_uses_public_copy(bucket, jsdir, tmp_path, monkeypatch, run_json):
+    stage = _staged(tmp_path, monkeypatch)   # staged from the s3:// Catalog: catalogId toy-single
+    code, out = run_json("cartoscope", "script", "review-session", "-d", str(bucket["single"]), "--rois", str(stage),
+                         "--layers-under", "bg:dapi", "--layers-under", "factor:t12-f3",
+                         "--first-roi", "A", "-o", str(stage / "s.js"))
+    assert code == 0, out
+    r = out["result"]
+    assert r["launch_from"] == "public_copy" and r["access_mode"] == "local-catalog"
+    assert r["cfg"]["launchUrl"].endswith(urllib.parse.quote(f"s3/{BUCKET}/data/single", safe=""))
+    prov = json.loads((stage / "s.js.provenance.json").read_text())
+    assert prov["inputs"]["dataset"]["input_kind"] == "local-catalog"
+    assert prov["inputs"]["dataset"]["public_copy"]["id"] == "toy-single"
+
+
+# ---------------------------------------------------------------- local Run directories (ADR 0010)
+
+@pytest.fixture
+def runenv(tmp_path, monkeypatch, jsdir):
+    """Offline, an isolated cache, an empty CartoStore index, not in Lambda, and a copy of tests/data/run."""
+    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (tmp_path / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(tmp_path / "noindex"))
+    for v in ("CARTOAGENT_RUNBOOK", "CARTOAGENT_LAMBDA", "AWS_LAMBDA_FUNCTION_NAME", "AWS_LAMBDA_RUNTIME_API",
+              "CARTOAGENT_S3_REGION", "CARTOAGENT_APPSYNC_ENDPOINT", "CARTOAGENT_COGNITO_IDENTITY_POOL"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.chdir(tmp_path)
+    D._read_metainfo.cache_clear()   # the public copy's metainfo is keyed by its (shared) s3:// folder
+    yield RUN.copy_run(tmp_path)
+    D._read_metainfo.cache_clear()
+
+
+PUBLIC_COPY_URI = urllib.parse.quote("s3/toybucket/toy-collection/toy-run", safe="")
+
+
+def test_run_dir_public_copy_launch_url(runenv, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    code, out = run_json("cartoscope", "url", "-d", str(runenv))
+    assert code == 0, out
+    r = out["result"]
+    assert r["url"] == f"https://main.cartoscope.app/dataset?uri={PUBLIC_COPY_URI}"
+    assert r["access_mode"] == "local-run" and r["launch_from"] == "public_copy" and r["catalog_id"] == "toy-run"
+    t = r["public_copy"]
+    assert t["matched_by"] == "metainfo" and t["checks"]["sha256"]["ok"] and "cartoscope_uri" not in t
+    assert any("public copy toy-run" in w for w in out["warnings"])
+
+
+def _mt(rows, cols=("0", "1", "2")):
+    """A model table (genes x factors) as model_value_checks takes it."""
+    import pandas as pd
+    return pd.DataFrame([r[1:] for r in rows], index=[r[0] for r in rows], columns=list(cols), dtype=float)
+
+
+def test_model_value_checks_synthetic():
+    """Same genes (any order), same number of factors, values within the file-rounding tolerance: ok; a gene, a
+    factor or a value off: refused, naming the model and the difference; a missing table: not compared."""
+    base = _mt([("NPHS1", 5.0, 1.0, 0.0), ("UMOD", 0.0, 9.123, 1.0)])
+    ok, probs = D.model_value_checks({"m": base}, {"m": _mt([("UMOD", 0.0, 9.1234, 1.0), ("NPHS1", 5.0, 1.0, 0.0)])})
+    assert ok["ok"] is True and not probs and ok["models"]["m"]["n_differ"] == 0
+    assert ok["models"]["m"]["max_abs_diff"] == pytest.approx(4e-4) and ok["atol"] == D.PUBLIC_COPY_MODEL_ATOL
+    big = _mt([("NPHS1", 123456.789, 1.0, 0.0), ("UMOD", 0.0, 9.0, 1.0)])
+    ok, _ = D.model_value_checks({"m": big}, {"m": _mt([("NPHS1", 123456.8, 1.0, 0.0), ("UMOD", 0.0, 9.0, 1.0)])})
+    assert ok["ok"] is True                           # float32 printing of a large value: within the relative part
+    res, probs = D.model_value_checks({"m": base}, {"m": _mt([("NPHS1", 5.0, 1.0, 0.0), ("UMOD", 0.0, 9.2, 1.0)])})
+    assert res["ok"] is False and res["models"]["m"]["worst"] == {"gene": "UMOD", "factor": "1", "local": 9.123,
+                                                                   "public_copy": 9.2}
+    assert probs == ["model m: 1 of 6 values differ by more than 0.001 + 1e-06 x value (largest: gene UMOD, factor "
+                     "1: 9.123 here, 9.2 in the public copy)"]
+    res, probs = D.model_value_checks({"m": base}, {"m": _mt([("NPHS1", 5.0, 1.0, 0.0), ("PODXL", 0.0, 9.1, 1.0)])})
+    assert res["ok"] is False and "1 gene(s) only in the local table (UMOD)" in probs[0]
+    assert "1 gene(s) only in the public copy (PODXL)" in probs[0]
+    res, probs = D.model_value_checks({"m": base}, {"m": _mt([("NPHS1", 5.0, 1.0), ("UMOD", 0.0, 9.1)], ("0", "1"))})
+    assert res["ok"] is False and probs == ["model m: 3 factors in the local table, 2 in the public copy"]
+    res, probs = D.model_value_checks({"m": base, "n": None}, {"m": base, "n": base})
+    assert res["ok"] is True and res["models"]["n"] == {"ok": None, "reason": "no model table in the local data"}
+    res, _ = D.model_value_checks({"n": base}, {"n": None})
+    assert res["ok"] is None
+
+
+def test_run_dir_public_copy_model_mismatch_exits_4(runenv, run_json, tmp_path):
+    """A public copy whose model table differs from the local FICTURE2 one is refused for the browser (exit 4,
+    naming the model and the difference); the check runs only when the browser is asked for."""
+    RUN.seed_public_copy(runenv.parent / "cache", runenv,
+                  tables={"t12-f3-model.tsv": "gene\t0\t1\t2\nNPHS1\t5\t1\t0\nUMOD\t0\t9.5\t1\n"})
+    ds = open_dataset(str(runenv))
+    assert ds.public_copy() is not None and "model_values" not in ds.access["public_copy"]["checks"]   # info's lookup
+    code, out = run_json("cartoscope", "url", "-d", str(runenv))
+    assert code == 4, out
+    assert "model t12-f3: 1 of 6 values differ" in out["message"] and "gene UMOD, factor 1: 9 here, 9.5" in \
+        out["message"]
+    mv = out["result"]["model_values"]
+    assert mv["ok"] is False and mv["models"]["t12-f3"]["local_table"] == "fic" and mv["models"]["seg"]["ok"]
+    # stage still writes the ROI set, without a Launch URL, and records why
+    code, out = run_json("cartoscope", "stage", "-d", str(runenv), "-r", str(_rois(tmp_path)), "-o",
+                         str(tmp_path / "st"))
+    assert code == 0, out
+    man = json.loads((tmp_path / "st" / "manifest.json").read_text())
+    assert man["launch_url"] is None and "model tables do not match" in man["no_browser"]
+
+
+def test_run_dir_public_copy_models_checked_and_recorded(runenv, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    code, out = run_json("cartoscope", "url", "-d", str(runenv))
+    assert code == 0, out
+    mv = out["result"]["public_copy"]["checks"]["model_values"]
+    assert mv["ok"] is True and set(mv["models"]) == {"t12-f3", "seg"} and mv["problems"] == []
+    assert all(r["ok"] and r["local_table"] == "fic" and r["n_differ"] == 0 for r in mv["models"].values())
+
+
+def test_run_dir_public_copy_without_model_tables_exits_4(runenv, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv, tables={"t12-f3-model.tsv": None, "seg-pseudobulk.tsv": None})
+    code, out = run_json("cartoscope", "url", "-d", str(runenv))
+    assert code == 4 and "no model table could be compared" in out["message"]
+
+
+def test_run_dir_without_public_copy_exits_4(runenv, run_json):
+    code, out = run_json("cartoscope", "url", "-d", str(runenv))   # offline, no index, public copy not cached
+    assert code == 4 and "local-run" in out["message"] and "without a browser" in out["message"]
+    assert out["result"]["public_copy_problem"]
+
+
+def test_run_dir_public_copy_check_failure_exits_4(runenv, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv,
+                         size={"xmin": "5", "ymin": "0.1", "xmax": "99.6", "ymax": "49.7"})
+    code, out = run_json("cartoscope", "url", "-d", str(runenv))
+    # the failed check is named, never a silent launch
+    assert code == 4 and "outside the public copy" in out["message"]
+
+
+def test_run_dir_layers_refused_when_local_only(runenv, tmp_path, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    rois = _rois(tmp_path)
+    code, out = run_json("cartoscope", "stage", "-d", str(runenv), "-r", str(rois), "--playwright", "rr")
+    assert code == 0, out
+    stage = Path(".playwright-mcp") / "rr"
+    base = ("cartoscope", "script", "review-session", "-d", str(runenv), "--rois", str(stage), "--first-roi", "A",
+            "-o", str(stage / "s.js"))
+    # t12-f3-res1: a further decode of the FICTURE2 output, a Layer of the local files only
+    code, out = run_json(*base, "--layers-under", "factor:t12-f3-res1")
+    assert code == 4 and "local only" in out["message"] and "public copy toy-run" in out["message"]
+    code, out = run_json(*base, "--layers-under", "factor:t12-f3,mode=RAW_PIXEL,subset=0+2")
+    assert code == 0, out
+    cfg = _cfg((stage / "s.js").read_text())
+    assert cfg["catalogId"] == "toy-run" and cfg["launchUrl"].endswith(PUBLIC_COPY_URI)
+    assert cfg["layersUnderRois"][0]["match"]["id"] == "t12-f3"
+
+
+def test_run_dir_public_copy_lacking_a_model(runenv, tmp_path, monkeypatch):
+    """A model the local Catalog has and the public copy lacks is refused (checked against the public copy, not the
+    local)."""
+    meta = runenv / "cartl" / "samples" / "rep1" / "metainfo.yaml"
+    m = yaml.safe_load(meta.read_text())
+    m.pop("source")                       # found by index id instead, so the public copy's catalog may differ
+    meta.write_text(yaml.safe_dump(m))
+    cat = yaml.safe_load((runenv / "cartl" / "samples" / "rep1" / "catalog.yaml").read_text())
+    cat["assets"]["factors"] = [f for f in cat["assets"]["factors"] if f["id"] != "seg"]
+    RUN.seed_public_copy(tmp_path / "cache", runenv, catalog_text=yaml.safe_dump(cat))
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(RUN.write_index(tmp_path / "metadb")))
+    ds = open_dataset(str(runenv))
+    tgt = C.browser_target(ds)
+    assert tgt["launch_from"] == "public_copy" and tgt["public_copy"]["matched_by"] == "index-id"
+    assert "seg" in tgt["public_copy"]["checks"]["models"]["local_only"]
+    with pytest.raises(UserFixableError, match="local only"):
+        C.parse_layer("factor:seg,mode=CELLS", ds, tgt["dataset"])
+    assert C.parse_layer("factor:t12-f3", ds, tgt["dataset"])["name"] == "t12-f3"
+    with pytest.raises(UserFixableError, match="no model 'nope'"):
+        C.parse_layer("factor:nope", ds, tgt["dataset"])
+
+
+def test_run_dir_stage_records_access(runenv, tmp_path, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    out_dir = tmp_path / "st"
+    code, out = run_json("cartoscope", "stage", "-d", str(runenv), "-r", str(_rois(tmp_path)), "-o", str(out_dir))
+    assert code == 0, out
+    man = json.loads((out_dir / "manifest.json").read_text())
+    assert man["access_mode"] == "local-run" and man["launch_from"] == "public_copy" and man["catalog_id"] == "toy-run"
+    assert man["catalog"].endswith("cartl/samples/rep1/catalog.yaml") and man["public_copy"]["id"] == "toy-run"
+    assert man["launch_url"].endswith(PUBLIC_COPY_URI)
+    prov = json.loads((out_dir / "stage.provenance.json").read_text())
+    d = prov["inputs"]["dataset"]
+    assert d["input_kind"] == "local-run" and d["catalog"] == "cartl/samples/rep1/catalog.yaml"
+    assert d["public_copy"]["id"] == "toy-run" and prov["params"]["launch_from"] == "public_copy"
+
+
+def test_run_dir_stage_without_public_copy(runenv, tmp_path, run_json):
+    out_dir = tmp_path / "st"
+    code, out = run_json("cartoscope", "stage", "-d", str(runenv), "-r", str(_rois(tmp_path)), "-o", str(out_dir))
+    assert code == 0, out   # staged for a later upload by hand
+    man = json.loads((out_dir / "manifest.json").read_text())
+    assert man["launch_url"] is None and man["access_mode"] == "local-run" and man["public_copy"] is None
+    assert man["catalog_id"] == "toy-run" and man["no_browser"]
+    assert any("no CartoScope launch URL" in w for w in out["warnings"])
+
+
+def test_local_fic_launches_its_catalog_of_record(runenv):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    shutil.rmtree(runenv / "cartl" / "samples")       # fic/ only: the public copy is the Catalog of record
+    res = D.resolve_ref(str(runenv), public=RUN.PUBLIC_COPY_URL)
+    ds = D.Dataset(None, res["catalog"], run=res["run"])
+    assert "model_values" not in ds.access["public_copy"]["checks"]   # opening for analysis does not check models
+    tgt = C.browser_target(ds, "test.cartoscope.app")
+    assert tgt["access_mode"] == "local-fic" and tgt["launch_from"] == "public_copy" and tgt["dataset"] is ds
+    assert tgt["public_copy"]["checks"]["model_values"]["ok"] is True
+    assert tgt["launch_url"] == f"https://test.cartoscope.app/dataset?uri={PUBLIC_COPY_URI}"
+    assert tgt["public_copy"]["matched_by"] == "alias" and tgt["catalog_id"] == "toy-run"
+    with pytest.raises(UserFixableError, match="local only"):
+        C.parse_layer("factor:t12-f3-res1", ds)
+    assert C.parse_layer("factor:t12-f3", ds)["name"] == "t12-f3"
+
+
+def test_remote_launch_unchanged(runenv):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    ds = open_dataset(RUN.PUBLIC_COPY_URL)
+    tgt = C.browser_target(ds)
+    assert tgt["access_mode"] == "remote" and tgt["launch_from"] == "self" and tgt["public_copy"] is None
+    assert C.launch_url(ds) == f"https://main.cartoscope.app/dataset?uri={PUBLIC_COPY_URI}"
+
+
+def test_no_loopback_serving_of_a_catalog():
+    """CartoScope reads a Catalog by HTTP Range requests; the loopback server has none, so a local Catalog is never
+    offered through it: browser_target has no loopback branch."""
+    import inspect
+    src = inspect.getsource(C.browser_target)
+    assert "127.0.0.1" not in src and "make_server" not in src and "LOOPBACK" not in src
+
+
+# ---------------------------------------------------------------- alias-upload: the Bookmark's Dataset
+
+NAMES_HEADER = "K\tname\tstatus\tevidence_top_genes\tevidence_source\tnote\n"
+
+
+def _names_table(path):
+    path.write_text(NAMES_HEADER + "".join(f"{k}\tN{k}\tapproved\tG1\tmarkers\t\n" for k in range(3)))
+    return path
+
+
+def _alias_args(table, out, model="t12-f3", dataset=S3_CATALOG):
+    return ("cartoscope", "script", "alias-upload", "-d", dataset, "-m", model, "--aliases", str(table),
+            "--bookmark", "https://main.cartoscope.app/dataset?bookmark=bk-1", "--layers", model, "-o", str(out))
+
+
+@pytest.fixture
+def appsync(monkeypatch):
+    """The bookmark read 'configured', with getBookmark answering from `book` (no network)."""
+    from cartoagent import bookmark as B
+    book = {"dataset": {"catalogId": "toy-single"}}
+    calls = []
+    monkeypatch.setattr(B, "config_status", lambda path=None: {"configured": True})
+    monkeypatch.setattr(B, "load_config", lambda path=None: {"endpoint": "x", "identity_pool_id": "us-east-1:x"})
+
+    def get_bookmark(bid, config=None, creds=None):
+        calls.append(bid)
+        return book
+    monkeypatch.setattr(B, "get_bookmark", get_bookmark)
+    return {"book": book, "calls": calls}
+
+
+def test_alias_upload_checks_bookmark_catalog_id(bucket, jsdir, tmp_path, monkeypatch, appsync, run_json):
+    monkeypatch.chdir(tmp_path)
+    t = _names_table(tmp_path / "n.tsv")
+    code, out = run_json(*_alias_args(t, ".playwright-mcp/al/a.js"))
+    assert code == 0, out
+    chk = out["result"]["bookmark_dataset"]
+    assert chk["checked"] and chk["catalog_id"] == "toy-single" and appsync["calls"] == ["bk-1"]
+    appsync["book"]["dataset"]["catalogId"] = "someone-else"
+    code, out = run_json(*_alias_args(t, ".playwright-mcp/al/b.js"))
+    assert code == 4 and "someone-else" in out["message"] and "toy-single" in out["message"]
+    assert not Path(".playwright-mcp/al/b.js").exists()
+
+
+def test_alias_upload_unchecked_without_appsync(bucket, jsdir, tmp_path, monkeypatch, run_json):
+    from cartoagent import bookmark as B
+    monkeypatch.setattr(B, "config_status", lambda path=None: {"configured": False})
+    monkeypatch.setattr(B, "get_bookmark", lambda *a, **k: pytest.fail("no bookmark read when not configured"))
+    monkeypatch.chdir(tmp_path)
+    code, out = run_json(*_alias_args(_names_table(tmp_path / "n.tsv"), ".playwright-mcp/al/a.js"))
+    assert code == 0, out
+    chk = out["result"]["bookmark_dataset"]
+    assert chk["checked"] is False and "Dataset ID: toy-single" in chk["note"]
+    assert any("not checked" in w for w in out["warnings"])
+
+
+def test_alias_upload_refuses_local_only_model(runenv, tmp_path, run_json):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    code, out = run_json(*_alias_args(_names_table(tmp_path / "n.tsv"), ".playwright-mcp/al/a.js",
+                                      model="t12-f3-res1", dataset=str(runenv)))
+    assert code == 4 and "local only" in out["message"]
+
+
+def test_alias_upload_refuses_model_the_public_copy_lacks_without_appsync(runenv, tmp_path, monkeypatch, run_json):
+    """A local Catalog model the verified public copy lacks is refused even when the bookmark read is not configured
+    (the lazy public copy lookup used to run only for the bookmark check)."""
+    from cartoagent import bookmark as B
+    monkeypatch.setattr(B, "config_status", lambda path=None: {"configured": False})
+    cat = (runenv / "cartl" / "samples" / "rep1" / "catalog.yaml").read_text()
+    public_copy = cat[:cat.index("  - id: seg")]                     # the public copy has t12-f3 only
+    RUN.seed_public_copy(runenv.parent / "cache", runenv, catalog_text=public_copy)
+    import hashlib
+    meta = runenv / "cartl" / "samples" / "rep1" / "metainfo.yaml"
+    m = yaml.safe_load(meta.read_text())
+    m["source"]["sha256"] = hashlib.sha256(public_copy.encode()).hexdigest()   # the local copy came from that build
+    meta.write_text(yaml.safe_dump(m))
+    code, out = run_json(*_alias_args(_names_table(tmp_path / "n.tsv"), ".playwright-mcp/al/a.js",
+                                      model="seg", dataset=str(runenv)))
+    assert code == 4 and "local only" in out["message"], out
+
+
+SWAPPED_MODEL = "gene\t0\t1\t2\nNPHS1\t1\t5\t0\nUMOD\t9\t0\t1\n"   # factors 0 and 1 of the local table swapped
+
+
+def test_alias_upload_refuses_public_copy_with_other_models(runenv, tmp_path, monkeypatch, run_json):
+    """The alias upload checks the public copy's model tables like `cartoscope url`, with or without the bookmark
+    read: a public copy whose factor 0 is the local factor 1 would get the wrong names (exit 4, nothing written)."""
+    from cartoagent import bookmark as B
+    monkeypatch.setattr(B, "config_status", lambda path=None: {"configured": False})
+    RUN.seed_public_copy(runenv.parent / "cache", runenv, tables={"t12-f3-model.tsv": SWAPPED_MODEL})
+    code, out = run_json(*_alias_args(_names_table(tmp_path / "n.tsv"), ".playwright-mcp/al/a.js",
+                                      dataset=str(runenv)))
+    assert code == 4 and "model t12-f3" in out["message"] and "values differ" in out["message"], out
+    assert not Path(".playwright-mcp/al/a.js").exists() and not Path(".playwright-mcp/al/a.alias.tsv").exists()
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)          # the matching public copy: rendered
+    code, out = run_json(*_alias_args(_names_table(tmp_path / "n.tsv"), ".playwright-mcp/al/b.js",
+                                      dataset=str(runenv)))
+    assert code == 0, out
+
+
+def test_local_fic_analysis_checks_public_copy_models(runenv):
+    """local-fic: the factor tables come from the public copy and the decodes from fic/, so reading a model, DE or
+    info table first checks the public copy's model tables (exit 4 on a difference); opening alone does not."""
+    RUN.seed_public_copy(runenv.parent / "cache", runenv, tables={"t12-f3-model.tsv": SWAPPED_MODEL})
+    shutil.rmtree(runenv / "cartl" / "samples")
+    res = D.resolve_ref(str(runenv), public=RUN.PUBLIC_COPY_URL)
+    ds = D.Dataset(None, res["catalog"], run=res["run"])
+    assert ds.access["mode"] == "local-fic" and "model_values" not in ds.access["public_copy"]["checks"]
+    assert ds.pixel_decode("t12-f3") is not None                     # the local decode alone: no check needed
+    with pytest.raises(UserFixableError, match="factor numbers would not match: model t12-f3"):
+        ds.table_path("t12-f3", "model")
+    assert ds.access["public_copy"]["checks"]["model_values"]["ok"] is False
+
+
+def test_local_fic_analysis_reads_matching_public_copy(runenv):
+    RUN.seed_public_copy(runenv.parent / "cache", runenv)
+    shutil.rmtree(runenv / "cartl" / "samples")
+    res = D.resolve_ref(str(runenv), public=RUN.PUBLIC_COPY_URL)
+    ds = D.Dataset(None, res["catalog"], run=res["run"])
+    assert ds.table_path("t12-f3", "model") is not None
+    assert ds.access["public_copy"]["checks"]["model_values"]["ok"] is True
 
 
 def test_label_option_takes_the_rest():

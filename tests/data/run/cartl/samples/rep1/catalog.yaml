@@ -1,0 +1,22 @@
+id: toy-run
+assets:
+  sge:
+    all: genes_all.pmtiles
+    counts: genes_bin_counts.json
+    bins:
+    - genes_bin1.pmtiles
+  factors:
+  - id: t12-f3
+    model_id: t12-f3
+    decode_id: t12-f3-pixel
+    rgb: t12-f3-rgb.tsv
+    model: t12-f3-model.tsv
+    pmtiles:
+      hex: t12-f3.pmtiles
+  - id: seg
+    decode_id: seg
+    cells_id: seg
+    post: seg-pseudobulk.tsv
+    pmtiles:
+      cells: seg-cells.pmtiles
+      boundaries: seg-boundaries.pmtiles

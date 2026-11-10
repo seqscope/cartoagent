@@ -10,7 +10,7 @@ with tests and docs.
 - `extern/` submodules (punkst, pmpoint, spatula), go-pmtiles installer, `scripts/setup.sh`, `scripts/build-tools.sh`
 - Dockerfile (amd64 + arm64; CLI and Lambda entrypoints), smoke test, Lambda local test
 - Docs site with generated glossary, CLI reference, skill and runbook pages
-- `cartoagent doctor`, `runbook new/list/check/promote/transcript` (`private init/status` later became Workspaces with `repo add|list|pull`, `runbook share|commit`, ADR 0009)
+- `cartoagent doctor`, `runbook new/list/check/promote/transcript` (`private init/status` later became Workspaces with `repo list`, `runbook share|commit`, ADR 0009)
 - Skills: `cartoagent` (core rules) and `runbooks`
 
 ## Tier 1: the analysis core on Catalogs (from miniagent; this release)
@@ -49,7 +49,7 @@ id ([Datasets and Catalogs](../concepts/datasets.md)). The commands are grouped 
 | skills `display-items`, `visium-hd`, `register-dataset` | figure packaging, Visium HD specifics, deploying a Dataset | `display-items` landed (`figures`, `plot panel --print-width-mm`); `visium-hd` landed; `register-dataset` Tier 4 (the deploy guides landed) |
 | `align.py` (`Rigid`, `search_rigid`) | rigid alignment of serial sections | landed (foundations): `align search / apply` |
 | skill scripts `resolution_summary.py` (compare-annotations), `composition_shift.py` (compare-conditions) | per-ROI resolution summaries (effective number of labels, label splits) from composition and crosstab tables; per-Factor composition fold changes between two conditions | `composition_shift.py`: landed as `da samples --descriptive`; `resolution_summary.py`: landed as a compare-annotations skill script |
-| the `fic` route (raw FICTURE2 outputs) | reading a fit's local binary outputs | not planned (cartoagent reads only public Catalogs); the miniagent options dropped with it are listed in [CartoScope equivalents](cartoscope-equivalents.md) |
+| the `fic` route (raw FICTURE2 outputs) | reading a fit's local binary outputs | first left out; landed later as the fic route of a local Run directory ([below](#the-local-ficture2-route-landed)) |
 
 ## Foundations for Tiers 2 and 3 (landed)
 
@@ -144,9 +144,10 @@ Tiers 2 and 3 are complete apart from these items:
 
 | Item | Source | Why |
 |---|---|---|
-| the `fic` route (`--source fic\|bin\|tsv`, `de pois --hex`) and `--remote` | miniagent | cartoagent reads only public Catalogs (`docs/adr/0001-public-catalogs-only.md`); reading the Catalog is now the only mode. The dropped options are listed in [CartoScope equivalents](cartoscope-equivalents.md) |
+| `--source bin\|tsv\|tiled` and `--remote` | miniagent | one `--source auto\|pmtiles\|fic` replaces them, and the input decides the Access mode ([CartoScope equivalents](cartoscope-equivalents.md#options-miniagent-had-that-cartoagent-does-not)) |
+| `extra_decodes`, `extra_layers` (another run's decode or a TSV labelling, from a spec file) | miniagent | deferred: a Run directory exposes every decode of its own run, nothing else |
 | `--datasets`, `report init --use-case` | miniagent | replaced by Catalogs, Aliases and Runbooks |
-| `composition --from-molecules`, `de pois --nb`, `draw raster --model` | miniagent | now the default, `de samples --method nb`, and `draw raster --raster` |
+| `de pois --nb`, `de pois --hex`, `draw raster --model` | miniagent | `de samples --method nb`, `de samples --method pois --source fic` (the Run directory's hexagons, when `--hex-size` equals their width), and `draw raster --raster` |
 | `annotate apply --require-verified` | the port plan | deliberately not added: `annotate verify --merge` writes the verdicts into the Labels store instead |
 | browser Compare > Conditional | carto-ops | use `de region` (punkst conditional DE) |
 | the K_low consensus of annotview's region evidence, and its `join_min` / `layer_min` / `spec_share_min` profile keys | carto-ops | the review page reads one Model (the Labels store's), and its joins are strict: every row must land |
@@ -156,6 +157,31 @@ Known gaps in what landed:
 
 - The CartoScope browser modules have not been checked live on main.cartoscope.app
   (`skills/cartoscope-browser/reference/compat.md` lists every row as `main: pending`).
+
+## The local FICTURE2 route (landed)
+
+A local cartloader Run directory can be named as a Dataset, and the input decides what is possible
+([Which input allows what](../concepts/datasets.md#which-input-allows-what)):
+
+- Access modes `remote`, `local-run`, `local-catalog` and `local-fic`, reported by `info --json` (`mode`, `access`,
+  `capabilities`); all five `-d` forms of a Run directory open the same Dataset
+- `--source auto|pmtiles|fic` on every command that reads molecules, decodes, hexagons or cells (`auto` takes the
+  fic route when the Run directory has the files; `pmtiles` reproduces the public numbers), except
+  `align search` and `sections detect`, whose own `--source` names the input kind (molecules or hexagons; hex:, cells:, raster:, npz:), read on the `auto` route and record the route taken; every decode in the Run directory is a Layer
+- Fast paths on the fic route: punkst `tile-op` extracts and merges, `--prob-dot` composition, `draw-pixel-factors` / `draw-pixel-features` on the Run directory's files, `de region` / `de samples`
+  on `--anno` inputs, the Run directory's hexagons for `de samples --method pois|nb` and `fit prep`, `sc mex` from
+  its cell × gene table; `composition --from-molecules` is back for the fic route
+- Public copies: a local Dataset opens in CartoScope only through a verified public copy (id, Models, bbox,
+  checksum, and the model tables value by value when the browser is asked for); local-only Layers are refused
+  there
+- A provenance record of the Dataset in every output (`inputs.dataset`: Access mode, Catalog, route, FICTURE2 files
+  read with fingerprints, public copy)
+- Runbook Aliases with `local:` and `public:`; Promotion requires `public:`
+- AWS Lambda never takes the fic route
+
+Known gaps: `align search` and `sections detect` have no route choice (their `--source` is the input kind; they
+read on the `auto` route and record it); without the Bookmark read configured, `cartoscope script alias-upload` cannot check that a Bookmark shows the same Dataset and
+asks you to confirm it on the page.
 
 ## Tier 4: the rest
 

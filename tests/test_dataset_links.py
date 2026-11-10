@@ -168,6 +168,18 @@ def test_local_catalog_has_no_cartoscope_uri(bucket):
     assert open_dataset(str(bucket["single"])).cartoscope_uri() is None
 
 
+def test_local_catalog_public_copy_by_index_id(bucket):
+    """A local copy of an indexed Dataset: no Launch URL of its own, its verified public copy's instead (ADR 0010)."""
+    ds = open_dataset(str(bucket["single"]))
+    assert ds.access["mode"] == "local-catalog" and not ds.access["browser"]
+    public_copy = ds.public_copy()
+    assert public_copy["matched_by"] == "index-id"
+    assert public_copy["catalog_url"] == f"s3://{BUCKET}/data/single/catalog.yaml"
+    assert public_copy["checks"]["models"]["ok"] and public_copy["checks"]["bbox"]["ok"]
+    assert public_copy["cartoscope_uri"] == _enc(f"s3/{BUCKET}/data/single")
+    assert ds.access["launch_from"] == "public_copy" and ds.cartoscope_uri() is None
+
+
 def test_collection_link_exact_name(bucket):
     base = "https://main.cartoscope.app/datasets?collections="
     # exact name (case and '+' ignored) wins over its '(v0)' near-duplicate; two members -> ask

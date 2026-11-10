@@ -1,15 +1,16 @@
-"""`cartoagent repo add | list | pull`: the group repositories of a Workspace.
+"""`cartoagent repo list`: the group repositories of a Workspace, and the git commands to keep them in sync.
 
-A group repository is a private GitHub repository of one group or project, cloned into
-<workspace>/groups/<repo>/. Its Runbooks are in runbooks/<name>/. cartoagent clones and pulls it; commits and
-pushes happen only through `runbook commit [--push]`, when the user asks.
+A group repository is a private GitHub repository of one group or project, which the user clones into
+<workspace>/groups/<repo>/ (`git clone https://github.com/<org>/<repo>.git groups/<repo>`); its Runbooks are in
+runbooks/<name>/. cartoagent never contacts GitHub: it does not clone, fetch, pull or push. The user runs those
+git commands; `repo list` prints them for each repository. `runbook commit` makes local commits only.
 """
 
 import re
 import subprocess
 
 from cartoagent import cli, paths
-from cartoagent.errors import ToolFailure, UserFixableError
+from cartoagent.errors import UserFixableError
 
 
 def _git(repo, *args):
@@ -74,31 +75,21 @@ def status(repo):
     return st
 
 
-def cmd_add(args):
-    ws = _need_workspace()
-    name = args.name or repo_name(args.url)
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
-        raise UserFixableError(f"--name '{name}': use letters, digits, '.', '_' and '-' (one folder under groups/)")
-    dest = ws / "groups" / name
-    if dest.exists():
-        st = status(dest)
-        if st["remote"] == args.url:
-            added = ensure_gitignore(dest)
-            cli.echo(f"already attached: {dest}" + (f" (added ignore lines: {', '.join(added)})" if added else ""))
-            return {**st, "created": False, "gitignore_added": added}
-        raise UserFixableError(f"{dest} already exists (remote: {st['remote'] or 'none'}); pass --name")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(["git", "clone", "-q", args.url, str(dest)], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise ToolFailure(f"git clone {args.url} failed: {r.stderr.strip()}")
-    added = ensure_gitignore(dest)
-    st = status(dest)
-    cli.echo(f"cloned {args.url} into {dest} ({st['runbooks']} Runbooks)")
-    if added:
-        cli.echo("  added ignore lines to its .gitignore (committed with the first `runbook commit`): "
-                 + ", ".join(added))
-    cli.echo(f"New group Runbooks: `cartoagent runbook new <name> --group {name}`")
-    return {**st, "created": True, "gitignore_added": added}
+def clone_command(ws, url="https://github.com/<org>/<repository>.git"):
+    """The command the user runs to attach a group repository (cartoagent does not run it)."""
+    name = repo_name(url) if "<" not in url else "<repository>"
+    return f"git clone {url} {ws / 'groups' / name}"
+
+
+def push_command(repo):
+    """`git push`, with `-u origin HEAD` while the branch has no upstream yet (a fresh clone of an empty repo)."""
+    upstream = _git(repo, "rev-parse", "--abbrev-ref", "@{u}").returncode == 0
+    return f"git -C {repo} push" + ("" if upstream else " -u origin HEAD")
+
+
+def sync_commands(repo):
+    """The git commands the user runs to bring in the group's work and to share theirs (cartoagent does not)."""
+    return {"pull": f"git -C {repo} pull --ff-only", "push": push_command(repo)}
 
 
 def _describe(st):
@@ -106,56 +97,44 @@ def _describe(st):
     if st["uncommitted"]:
         parts.append(f"{len(st['uncommitted'])} uncommitted")
     if st["unpushed"]:
-        parts.append(f"{st['unpushed']} not pushed")
+        parts.append(f"{st['unpushed']} commits not pushed")
     if st["behind"]:
-        parts.append(f"{st['behind']} to pull")
+        parts.append(f"{st['behind']} to pull (as of your last pull)")
     return f"{st['name']:<32} " + ", ".join(parts)
 
 
 def cmd_list(args):
-    _need_workspace()
+    ws = _need_workspace()
     rows = []
     for g in paths.group_names():
         repo = paths.group_repo(g)
-        if args.fetch and (repo / ".git").exists():
-            _git(repo, "fetch", "-q")
-        rows.append(status(repo))
+        st = status(repo)
+        st["commands"] = sync_commands(repo)
+        rows.append(st)
     if not rows:
-        cli.echo("no group repositories (attach one with `cartoagent repo add <git URL>`)")
+        cli.echo("no group repositories in this Workspace. To attach one, run yourself (cartoagent does not "
+                 "contact GitHub):")
+        cli.echo(f"  {clone_command(ws)}")
     for st in rows:
         cli.echo(_describe(st))
-    return {"groups": rows}
-
-
-def cmd_pull(args):
-    _need_workspace()
-    names = [args.repo] if args.repo else paths.group_names()
-    out = []
-    for g in names:
-        repo = paths.group_repo(g)
-        if not (repo / ".git").exists():
-            raise UserFixableError(f"no group repository '{g}' in this Workspace")
-        r = _git(repo, "pull", "-q", "--ff-only")
-        ok = r.returncode == 0
-        out.append({"name": g, "ok": ok, "detail": (r.stderr or r.stdout).strip()})
-        cli.echo(f"{g}: " + ("up to date" if ok else f"not pulled ({out[-1]['detail']})"))
-    return {"pulled": out}
+        cli.echo(f"    bring in the group's work: {st['commands']['pull']}")
+        cli.echo(f"    share your commits:        {st['commands']['push']}")
+    cli.echo("cartoagent never clones, pulls or pushes; run these git commands yourself.")
+    return {"workspace": str(ws), "groups": rows, "clone_command": clone_command(ws)}
 
 
 def register(subparsers):
-    sub = cli.add_group(subparsers, "repo", help="group repositories of the Workspace (groups/<repo>/)",
+    sub = cli.add_group(subparsers, "repo", help="group repositories of the Workspace (groups/<repo>/); local only",
                         description="A group repository is a private GitHub repository of one group or project, "
-                                    "cloned into <workspace>/groups/<repo>/; its Runbooks are in runbooks/<name>/. "
-                                    "Commit and push with `runbook commit NAME [--push]`, only when asked.")
-    p = sub.add_parser("add", help="clone a group repository into the Workspace's groups/",
-                       description="Clone URL into <workspace>/groups/<repo>/ (the repository's name, or --name) and "
-                                   "add the cartoagent ignore lines to its .gitignore (uncommitted).")
-    p.add_argument("url", help="the repository (e.g. git@github.com:<org>/<repo>.git or an https URL)")
-    p.add_argument("--name", help="folder name under groups/ (default: the repository name)")
-    p.set_defaults(func=cmd_add)
-    p = sub.add_parser("list", help="each group repository: Runbooks, remote, uncommitted and unpushed work")
-    p.add_argument("--fetch", action="store_true", help="fetch first, to also count commits to pull")
+                                    "cloned by the user into <workspace>/groups/<repo>/ with `git clone "
+                                    "https://github.com/<org>/<repo>.git groups/<repo>`; its Runbooks are in "
+                                    "runbooks/<name>/. cartoagent never clones, fetches, pulls or pushes: the user "
+                                    "runs those git commands. `runbook commit NAME` makes a local commit on "
+                                    "request.")
+    p = sub.add_parser("list", help="each group repository: Runbooks, remote, uncommitted and unpushed work, and the "
+                                    "git commands to pull and push yourself",
+                       description="Local status of each git clone under <workspace>/groups/ (no network: the "
+                                   "counts of commits to pull are as of the user's last pull or fetch), with the "
+                                   "git commands the user runs to pull and push. With none, the `git clone` "
+                                   "command that attaches one.")
     p.set_defaults(func=cmd_list)
-    p = sub.add_parser("pull", help="update group repositories from their remotes (fast-forward only)")
-    p.add_argument("repo", nargs="?", help="one group repository (default: all)")
-    p.set_defaults(func=cmd_pull)

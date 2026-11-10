@@ -59,6 +59,8 @@ read one more remote source, CartoScope's Bookmark API, anonymously and only whe
 
 ## Consequences
 
+- A local Dataset (a Run directory or a local Catalog) has no Launch URL of its own: the browser opens its verified
+  public copy, or is not available ([0010](0010-local-ficture2-route.md)).
 - Browser routes need a person at a browser: they are not available in Docker or AWS Lambda, and the Bookmark read
   is CLI only in practice, since Lambda never has its configuration.
 - An Unlisted Bookmark is readable by anyone who has its id: Unlisted means not listed, not private.

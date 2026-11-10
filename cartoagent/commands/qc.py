@@ -28,7 +28,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from cartoagent import molecules as M, params, qc as Q, raster as rastmod, roi as roimod, tools
+from cartoagent import molecules as M, params, qc as Q, raster as rastmod, roi as roimod, summaries as S, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo, stripped
 from cartoagent.dataset import open_from_args
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -93,6 +93,7 @@ def register(subparsers):
                    help="step of the shift grid, µm (default 0.5, a convention; or qc.nuclear_step_um in --params)")
     n.add_argument("--zoom", type=int, help="raster zoom (default: max zoom = native resolution)")
     n.add_argument("--refresh", action="store_true", help="re-extract the cached molecules")
+    S.add_source_arg(n)
     params.add_params_arg(n)
     n.set_defaults(func=run_nuclear)
 
@@ -154,6 +155,7 @@ def register(subparsers):
                    help="<out>.lawn.tsv lists genes with at least N counts on + off tissue (default 1, every gene "
                         "seen; or qc.artefact_lawn_min_counts in --params)")
     a.add_argument("--refresh", action="store_true", help="re-extract the cached molecules")
+    S.add_source_arg(a)
     params.add_params_arg(a)
     a.set_defaults(func=run_artefact)
 
@@ -275,7 +277,8 @@ def run_nuclear(args):
     ref = raster_ref(ds, name)
     crop_box, frame = frame_check(ds, ref, reg.bounds(shift_um))
     _check_size(ref, crop_box, args.zoom)
-    df = M.load_molecules(ds, rois=[reg.roi], layers=[], refresh=args.refresh)
+    route = M.choose_source(ds, None, args.source)
+    df = M.load_molecules(ds, rois=[reg.roi], layers=[], refresh=args.refresh, source=route)
     crop = Q.stain_crop(ref, crop_box, args.zoom)
     if tools.is_dry_run() or crop is None:
         return {"dry_run": True, "commands": tools.commands_run()}
@@ -318,7 +321,7 @@ def run_nuclear(args):
     outputs = [str(tsv), png, side]
     gates = P.report()
     prov = tools.write_provenance(out, kind="qc-nuclear", inputs={
-        "dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "catalog": ds.catalog_url,
+        "dataset": S.dataset_record(ds, route), "route": route, "sample": ds.sample,
         "raster": str(ref), "rois": _rois_info([reg])}, outputs=outputs,
         params={"genes": genes, "anchor": anchor, "contrast": contrast, "shift_um": shift_um, "step_um": step_um,
                 "zoom": args.zoom, "gates": gates},
@@ -341,12 +344,12 @@ def run_nuclear(args):
 
 # ---------------------------------------------------------------- qc artefact
 
-def _load_without(ds, regs, exclude, refresh):
+def _load_without(ds, regs, exclude, refresh, source="auto"):
     """Molecules of each region, each molecule once: rows inside an earlier region or inside an `exclude` ROI are
-    left out."""
+    left out. source: a concrete Route (molecules.choose_source) or auto."""
     frames, seen = [], []
     for reg in regs:
-        df = M.load_molecules(ds, rois=[reg.roi], layers=[], refresh=refresh)
+        df = M.load_molecules(ds, rois=[reg.roi], layers=[], refresh=refresh, source=source)
         if df is None or not len(df):
             seen.append(reg.roi)
             continue
@@ -403,8 +406,9 @@ def run_artefact(args):
     if any(r.roi is None for r in tissue + lawn_regs):
         raise UserFixableError("-r and --off-roi need ROI files")
     classes, class_names = (_classes(args.classes) if args.classes else (None, []))
-    on = _load_without(ds, tissue, [], args.refresh)
-    off = _load_without(ds, lawn_regs, [r.roi for r in tissue], args.refresh)
+    route = M.choose_source(ds, None, args.source)
+    on = _load_without(ds, tissue, [], args.refresh, route)
+    off = _load_without(ds, lawn_regs, [r.roi for r in tissue], args.refresh, route)
     if tools.is_dry_run():
         return {"dry_run": True, "commands": tools.commands_run()}
     frame = {}
@@ -435,7 +439,7 @@ def run_artefact(args):
     summary = {k: info[k] for k in ("n_bins", "n_on", "n_off", "lawn", "r_floor", "r_art_min", "r_margin",
                                     "controls", "controls_absent", "proliferation", "proliferation_absent")}
     prov = tools.write_provenance(out, kind="qc-artefact", inputs={
-        "dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "catalog": ds.catalog_url,
+        "dataset": S.dataset_record(ds, route), "route": route, "sample": ds.sample,
         "tissue_rois": _rois_info(tissue), "off_rois": _rois_info(lawn_regs),
         "classes": {"file": args.classes, "names": class_names} if args.classes else None}, outputs=outputs,
         params={"query": query, "reference": reference, "proliferation": prolif, "controls": controls,

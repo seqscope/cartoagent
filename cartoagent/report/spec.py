@@ -476,6 +476,7 @@ def check_spec(spec, pr, tables=None):
                 pr.error(f"{where}: reference {{{{{kind}:{rid}}}}} is not defined")
     _warn_typed_percentages(spec, pr)
     _warn_draft_names(spec, pr)
+    _warn_display_items(spec, pr)
     nums = resolve_numbers(spec, tables, pr)
     return nums
 
@@ -539,6 +540,34 @@ def _warn_draft_names(spec, pr):
                 pr.warn(f"item {it['id']}: drawn with draft names ({Path(f).name}) but its caption does not say "
                         "\"draft names\"")
                 break
+
+
+def _warn_display_items(spec, pr):
+    """In a Runbook, every image a Summary shows should be a display item (`cartoagent figures add`), and every
+    display item verified. Warnings only."""
+    base = Path(spec.base)
+    if not (base / "runbook.yaml").is_file():
+        return
+    from cartoagent import items as I
+    items = I.list_items(base)
+    for it in spec.items:
+        img = it.get("path") if it.get("kind") == "image" else it.get("png")     # e.g. a Sankey's static image
+        if not img:
+            continue
+        p = spec.resolve(img)
+        if not p.is_file():
+            continue
+        d = I.item_for_image(base, p, items)
+        if d is None:
+            pr.warn(f"item {it['id']}: {img} is not a display item; make it one with `cartoagent figures add "
+                    "<its source image>` so that it can be rebuilt without an agent")
+        elif not I.image_matches(d, p):
+            pr.warn(f"item {it['id']}: {img} was drawn again after it became display item {d['name']}, so the "
+                    f"item keeps an older image; add it again (`{I._cmd('remove', d)}`, then `cartoagent figures "
+                    f"add {(d.get('source') or {}).get('image')} --name {d['name']}`) or restore the image")
+        elif d.get("status") != "verified":
+            pr.warn(f"item {it['id']}: display item {d['name']} is {d.get('status', 'unchecked')} "
+                    f"(`{I._cmd('verify', d)}`)")
 
 
 def check(path, base=None):

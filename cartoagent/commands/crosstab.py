@@ -29,7 +29,12 @@ the same in every Sample: a jointly fitted Model of the Multi-sample dataset (li
 or marked multi-sample / with shared_* tables in each Sample's catalog), or the same external model (the
 same projection, same id and number of labels) in every Sample. A layer fitted on each Sample alone exits 3
 with the Samples as choices (run crosstab per Sample). Regions: -r SAMPLE=roi.geojson per Sample, or none
-(whole Samples); --bbox and --sample are refused (each Sample has its own frame).
+(whole Samples); --bbox and --sample are refused (each Sample has its own frame). The pooled Samples share one
+Route: with --source auto, fic only when every Sample has it, else pmtiles for all.
+
+--source auto|pmtiles|fic picks the molecule Route (docs/adr/0010; summaries.add_molecule_args): on a local Run
+directory 'auto' reads its FICTURE2 output when the files are there, 'pmtiles' reproduces the public numbers. The
+provenance records the Route taken (inputs.dataset, inputs.route).
 """
 
 import logging
@@ -184,6 +189,21 @@ def _sample_rois(specs, keys, ds):
     return out
 
 
+def pooled_route(dss, lays, source):
+    """One molecule Route for every pooled Sample (molecules.choose_source): 'auto' gives fic only when every Sample
+    has it, else pmtiles for all (a pooled table never mixes Routes); an explicit Route must hold for each."""
+    from cartoagent import molecules as M   # lazy: data layer
+    routes = [M.choose_source(d, ly, source) for d, ly in zip(dss, lays)]
+    if len(set(routes)) > 1:
+        log.warning("Samples %s have no FICTURE2 output for this layer, so every Sample is read from its Catalog's "
+                    "PMTiles (Samples are never mixed between the two)",
+                    ", ".join(d.sample for d, r in zip(dss, routes) if r != "fic"))
+        for d, ly in zip(dss, lays):
+            M.choose_source(d, ly, "pmtiles")   # exit 4 for a Layer only the fic Route has
+        return "pmtiles"
+    return routes[0]
+
+
 def run_pooled(args, out, t0):
     """crosstab of several Samples pooled (--samples + --pool-samples); see the module doc."""
     from cartoagent.dataset import open_from_args   # lazy: data layer
@@ -222,10 +242,11 @@ def run_pooled(args, out, t0):
             log.warning("%s is an external model: pooling assumes the same projection (same reference and "
                         "labels) was run on every Sample", lid)
     rois = _sample_rois(args.roi, keys, dss[0])
-    frames, inputs = [], {"dataset": dss[0].name, "catalog": dss[0].catalog_url, "samples": keys,
-                          "sample_ids": [d.sample_id() for d in dss], "per_sample": {}}
+    route = pooled_route(dss, lays, args.source)
+    frames, inputs = [], {"samples": keys, "sample_ids": [d.sample_id() for d in dss], "route": route,
+                          "per_sample": {}}
     for d, k in zip(dss, keys):
-        _, df_k, inp = S.load_for(args, [args.a, args.b], ds=d, rois=rois.get(k, []))
+        _, df_k, inp = S.load_for(args, [args.a, args.b], ds=d, rois=rois.get(k, []), source=route)
         inputs["per_sample"][k] = inp
         if df_k is not None:
             require_molecules(d, df_k, inp)
@@ -275,16 +296,18 @@ def run_pooled(args, out, t0):
         echo(f"  Sample {s['sample']:<12} total {s['total'] or 0:.1f}, labeled in both {cov}")
     _echo_summary(summary)
     params = {"a": a, "b": b, "hard": args.hard, "groups": args.groups, "samples": keys,
+              "source": args.source, "route": route,
               "pool_samples": args.pool_samples, "layer_scope": scopes, "pseudocount_log2oe": S.PSEUDO,
               "genes": next(iter(inputs["per_sample"].values())).get("genes"),
               "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot on the concatenated molecules",
               "elapsed_s": round(time.time() - t0, 2)}
+    inputs = {"dataset": S.dataset_record(ds, route), **inputs}   # the Multi-sample dataset; per_sample: each Sample
     prov = tools.write_provenance(out, kind="crosstab", inputs=inputs, outputs=[path], params=params,
                                   notes={"joins": {k: f.attrs.get("joins") for k, f in zip(keys, frames)},
                                          "probdot_check": check, "pool_check": pool_check, "per_sample": per_sample,
                                          "group_map": maps})
     echo(str(path))
-    return {"dataset": ds.name, "samples": keys, "pool_samples": args.pool_samples, "a": a, "b": b,
+    return {"dataset": ds.name, "samples": keys, "route": route, "pool_samples": args.pool_samples, "a": a, "b": b,
             "hard": args.hard, "groups": args.groups, "outputs": [str(path)],
             "provenance": str(prov) if prov else None, "probdot_check": check, "pool_check": pool_check,
             "per_sample": per_sample, "summary": summary}
@@ -337,6 +360,7 @@ def run(args):
          + ")")
     _echo_summary(summary)
     params = {"a": a, "b": b, "hard": args.hard, "bbox": args.bbox, "groups": args.groups,
+              "source": args.source, "route": inputs.get("route"),
               "genes": inputs.get("genes"),
               "pseudocount_log2oe": S.PSEUDO,
               "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot on merged indexed TSV",
@@ -345,6 +369,7 @@ def run(args):
                                   notes={"joins": df.attrs.get("joins"), "probdot_check": check,
                                          "group_map": maps, "empty_rois": miss})
     echo(str(path))
-    return {"dataset": ds.name, "sample": ds.sample, "a": a, "b": b, "hard": args.hard, "groups": args.groups,
+    return {"dataset": ds.name, "sample": ds.sample, "route": inputs.get("route"), "a": a, "b": b, "hard": args.hard,
+            "groups": args.groups,
             "outputs": [str(path)], "provenance": str(prov) if prov else None, "probdot_check": check,
             "empty_rois": miss, "summary": summary}

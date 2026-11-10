@@ -28,10 +28,12 @@ Library only; no command line. Four parts:
      <model>.results.tsv    `#random_key x y 0 .. K-1`: one row per hexagon, in hex.txt row order (a fit may drop
                             rows, never reorder them), the K posteriors
      <model>.model.tsv      `Feature 0 .. K-1`: gene x factor pseudo-counts
-   These readers are used only on prep directories that cartoagent wrote (from Catalog data, or by running punkst on
-   them); they are never pointed at raw FICTURE2 / punkst fit outputs of the `fic` route, which cartoagent does not
-   support (docs/adr/0001-public-catalogs-only.md). Per-hexagon gene counts are not in a Catalog: `fit prep` builds
-   them by assigning Catalog molecules to hexagon centres (`assign_to_centres`, `count_matrix`).
+   These readers are used on prep directories that cartoagent wrote: from Catalog data, by running punkst on them,
+   or, on the fic route of a local Run directory (docs/adr/0010-local-ficture2-route.md, which amends
+   docs/adr/0005), with the run's own `<s>.hex_<N>.txt/.json` copied in and its theta and model matrix rewritten
+   in these layouts (cartoagent.fitprep). Per-hexagon gene counts are not in a Catalog: on the pmtiles route `fit
+   prep` builds them by assigning Catalog molecules to hexagon centres (`assign_to_centres`, `count_matrix`); a
+   Run directory has them already.
 
 4. `assign_to_centres(mx, my, cx, cy, pitch)`: the nearest hexagon centre of each point within pitch / sqrt(3) (the
    hexagon's circumradius, so every point inside a hexagon reaches its centre), -1 when none is that close.

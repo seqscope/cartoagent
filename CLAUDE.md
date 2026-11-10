@@ -22,10 +22,12 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
   (`runbook new <name> --personal`, `<workspace>/personal/`) or a group Runbook (`--group <repo>`,
   `<workspace>/groups/<repo>/runbooks/`), as the user says; when they did not say and the Workspace has a group
   repository, ask (exit 3). Use the folder `runbook new` prints. Create a Public Runbook (`--public`) or promote one
-  only when the user says it is public. Commit or push a group Runbook (`runbook commit [--push]`) only when asked;
-  never commit or push the checkout unless asked.
-- **Public data only.** Read Catalogs anonymously (CartoStore or another public bucket); never ask for or use
-  AWS credentials (`docs/adr/0001-public-catalogs-only.md`).
+  only when the user says it is public. Commit a group Runbook (`runbook commit`, local) only when asked. In a
+  Workspace never run `git clone`, `fetch`, `pull` or `push`: the user runs them; give the exact commands, with
+  `https://github.com/...` URLs. Never commit or push the checkout unless asked.
+- **Public data only.** Remote Catalogs are read anonymously (CartoStore or another public bucket), never with AWS
+  credentials (`docs/adr/0001-public-catalogs-only.md`). A local Run directory the user gives may also be read,
+  with its FICTURE2 output (`docs/adr/0010-local-ficture2-route.md`).
 - **punkst first.** Tool priority punkst > spatula > pmpoint. Statistical tests come from punkst whenever it can do
   them; a test punkst lacks may be implemented in Python in one place and should be proposed to the punkst
   developers (`docs/adr/0002-four-tools-punkst-first.md`). Python otherwise only aggregates tool output.
@@ -34,9 +36,10 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
 - **Skills are generic, by request type.** No Dataset ids, factor ids or figure numbers inside `skills/`; those
   belong in a Runbook. A skill's long reference material goes in `skills/<name>/reference/`.
   Check with `.venv/bin/python scripts/check-skills.py` (also run by the test suite).
-- **Use the glossary.** Dataset, Multi-sample dataset, Sample, Collection, Catalog, Alias, Runbook, Promotion,
-  Transcript, Summary, Skill, Guide, Names table, Labels store, Parameter file mean exactly what `CONTEXT.md` says. When a new term or a hard-to-reverse
-  decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
+- **Use the glossary.** Dataset, Multi-sample dataset, Sample, Collection, Catalog, Run directory, FICTURE2 output,
+  Route, public copy, Access mode, Alias, Runbook, Promotion, Transcript, Summary, Display item, Item folder, Skill,
+  Guide, Names table, Labels store, Parameter file mean exactly what `CONTEXT.md` says. When a new term or a
+  hard-to-reverse decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
 - **Exit code 3 means ask the user.** Show the `choices` from the JSON result and wait.
 - **Bash commands must be checkable before they run.** Never start a command with `cd` (the session already runs
   in the repository root); use repository-relative or absolute paths; do not build file paths from variables or
@@ -50,6 +53,10 @@ the glossary `CONTEXT.md` and the decisions in `docs/adr/`.
 - **Targeted iteration.** Change what was asked and show it. Ask before broad reruns when there is a real
   trade-off between turnaround and completeness.
 - **Look at every figure you produce** (Read the PNG) before reporting it.
+- **Display items** (`skills/display-items/SKILL.md`, section 10): only the images the user designates. Every
+  step behind them is a cartoagent command or a saved script that calls `cartoagent.record.write`, never
+  `python -c`. Run `cartoagent figures verify` before calling one reproduced or sharing it, Read any
+  `<name>.differences.png`, and never accept a difference silently; edit only `item.json`, then `figures refresh`.
 - **Report honestly.** Say when something is a hypothesis, a draft or unverified. Check numbers against the source
   tables. Names of factors and clusters stay DRAFT until the user approves them; run `cartoagent names approve`
   only for the rows the user approved in their own words (`--k` with exactly those rows; `--all` only when the

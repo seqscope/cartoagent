@@ -1,8 +1,15 @@
-"""Punkst-format fit inputs from Catalog data: `fit prep` directories, hexagon units, and the punkst fit commands.
+"""Punkst-format fit inputs: `fit prep` directories, hexagon units, and the punkst fit commands.
 
-Library behind `cartoagent fit` (cartoagent/commands/fit.py). Every input comes from a Catalog (docs/adr/0001): the
-Sample's genes_all.pmtiles (molecules.export_genes_all, cached) and a model's hexagon PMTiles and model matrix. Raw
-FICTURE2 / punkst outputs of the `fic` route are never read.
+Library behind `cartoagent fit` (cartoagent/commands/fit.py) and `de samples --method pois|nb`. Inputs come from one of
+two Routes (`source`: auto | pmtiles | fic; docs/adr/0010, which amends docs/adr/0005):
+  pmtiles  a Catalog: the Sample's genes_all.pmtiles (molecules.export_genes_all, cached) and a model's hexagon
+           PMTiles and model matrix (sections 1 and 2 below);
+  fic      a local Run directory's FICTURE2 output, reused only when the hexagon width asked for (the model's t<w>
+           for a prep, --hex-size for de) equals the run's own `<s>.hex_<N>` (the width is never taken from the run,
+           docs/adr/0006): `<s>.hex_<N>.txt/.json` (the per-hexagon counts), `<s>.<m>.results.tsv.gz` (theta, one row
+           per hex.txt row, same order; checked by centre) and `fic/<m>.model.tsv` (the punkst model matrix).
+  auto (default) is fic when every one of those files exists, else pmtiles. Results record the concrete route
+  (`source_route`) and the Dataset's provenance record (`dataset_record`, Dataset.provenance_record).
 
 1. `write_prep(ds, model, out_dir, rois=None)`: a prep directory in punkst format (names: hexgrid.prep_paths)
      hex.txt, hex.json, hex.feature.stats.tsv   per-hexagon gene counts: the Catalog's molecules assigned to the
@@ -23,9 +30,15 @@ FICTURE2 / punkst outputs of the `fic` route are never read.
    ROI's bounding box grown by one pitch, so a hexagon cut by the ROI edge still gets all its molecules. A hexagon in
    two ROIs is written once.
 
+   fic route (`_prep_from_fic`): hex.txt and hex.json copied from the run (ROIs: the rows whose centre lies in an
+   ROI, rewritten by hexgrid.write_hex in run order), hex.feature.stats.tsv copied from the run's sidecar when it has
+   one (whole Sample), else computed from those counts,
+   <model>.results.tsv from the run's theta and <model>.model.tsv from fic/<m>.model.tsv.
+
 2. `hex_units(ds, sample, hex_size)`: punkst hexagon units `<s>.hex_<N>.txt` / `.json` (+ `.feature.stats.tsv`) of a
-   whole Sample, the input of punkst multi-conditional-de-pois. It reuses (1) when an LDA model of the Sample has
-   hexagon PMTiles at that pitch, else runs pts2tiles + tiles2hex. Results are cached under the extract cache
+   whole Sample, the input of punkst multi-conditional-de-pois. On the fic route the run's own files, read in place;
+   else it reuses (1) when an LDA model of the Sample has hexagon PMTiles at that pitch, else runs pts2tiles +
+   tiles2hex. Results of the pmtiles route are cached under the extract cache
    (<cache>/extracts/<dataset key>/<sample>/hexunits_<N>/).
 
 3. `topic_model(...)`, `lda_transform(...)`: the punkst calls of `fit lda` and `fit transform`; `epochs(...)` is the
@@ -207,6 +220,99 @@ def write_catalog_model(ds, mid, path, K):
     return "rewritten"
 
 
+# ---------------------------------------------------------------- the fic route (a Run directory's own files)
+
+def fic_units_unavailable(ds, model, hex_size, results=False):
+    """None when a Run directory Sample has hexagon units at exactly `hex_size` (`<s>.hex_<N>.txt/.json`) and, with
+    `model`, its `fic/<m>.model.tsv` (and, results=True, `<s>.<m>.results.tsv.gz`); else why not (text). Checks only:
+    nothing is recorded for provenance. Ported from miniagent commands/de.py hex_units / model_file."""
+    why = M._fic_off(ds)
+    if why:
+        return why
+    tag = size_tag(hex_size)
+    if ds.hex_units(float(hex_size), record=False) is None:
+        have = sorted(p.name[:-len(".json")] for p in ds.fic.sdir.glob(f"{ds.fic_sample}.hex_*.json"))
+        return (f"no {ds.fic_sample}.hex_{tag}.txt + .json in {ds.fic.sdir} (the run's hexagon units are reused only "
+                f"at their own width)" + (f"; the run has {', '.join(have)}" if have else ""))
+    if model is not None:
+        mid = ds.entry(model)["id"]
+        if ds.fic.model_tsv(mid) is None:
+            return f"no model matrix fic/{ds.fic.stem(mid)}.model.tsv for {mid}"
+        if results and ds.hex_results(mid, record=False) is None:
+            return f"no {ds.fic_sample}.{ds.fic.stem(mid)}.results.tsv.gz (hexagon theta) for {mid}"
+    return None
+
+
+def units_route(dss, model, hex_size, source="auto", results=False):
+    """The Route of hexagon units ('fic' | 'pmtiles') for every Dataset in `dss` (one run never mixes them): 'auto' is
+    fic when every Sample has the run's units at hex_size (fic_units_unavailable), else pmtiles; an explicit 'fic'
+    that a Sample cannot meet exits 4 saying why."""
+    M._check_source(source)
+    if source == "pmtiles":
+        return "pmtiles"
+    whys = [(d, fic_units_unavailable(d, model, hex_size, results)) for d in dss]
+    bad = [(d, w) for d, w in whys if w]
+    if not bad:
+        return "fic"
+    if source == "fic":
+        raise FitPrepError("source 'fic' is not available for the hexagon units: "
+                           + "; ".join(f"{d.sample}: {w}" for d, w in bad) + ". Use --source pmtiles (or auto)")
+    return "pmtiles"
+
+
+def fic_model_matrix(ds, mid):
+    """The Run directory's model matrix of `mid` (fic/<m>.model.tsv) as model_matrix() returns a Catalog one: genes x
+    int factor columns. Returns (DataFrame, path)."""
+    import pandas as pd
+    path = ds.fic.model_tsv(mid) if ds.fic is not None else None
+    if path is None:
+        raise FitPrepError(f"{ds.name}/{ds.sample}: no fic model matrix for {mid}")
+    genes, beta = hexgrid.read_model(path)
+    hdr = read_header(path)
+    ks = [int(c) for c in hdr[1:] if c.strip().lstrip("-").isdigit()]
+    return pd.DataFrame(beta, index=pd.Index(genes, name="gene"), columns=ks), path
+
+
+def write_fic_model(ds, mid, path, K):
+    """fic/<m>.model.tsv as a punkst model.tsv (`Feature 0 .. K-1`): copied byte for byte when its header already
+    reads so, else rewritten. Returns ('copied' | 'rewritten', source path)."""
+    mm, src = fic_model_matrix(ds, mid)
+    want = ["Feature"] + [str(k) for k in range(K)]
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if read_header(src) == want:
+        shutil.copyfile(src, path)
+        return "copied", src
+    if sorted(mm.columns) != list(range(K)):
+        raise FitPrepError(f"{src}: factor columns {list(mm.columns)[:6]}.. are not 0..{K - 1}")
+    hexgrid.write_model(path, list(map(str, mm.index)), mm[list(range(K))].to_numpy(float))
+    return "rewritten", src
+
+
+def write_feature_stats(path, counts, names):
+    """A punkst feature.stats.tsv sidecar (the tiles2hex format hexgrid.write_hex writes) for a (hexagons x features)
+    count matrix whose columns are `names`."""
+    from scipy import sparse
+    m = sparse.csr_matrix(counts, dtype=np.int64)
+    with open(path, "w") as fh:
+        fh.write("#feature\ttotal_count\tn_units_present\tn_units_count_gt1\tn_units_count_gt2\t"
+                 "n_units_count_gt_mean\tidf\tinfo_weight\n")
+        for name, total, present, gt1, gt2, gtm, idf, info in hexgrid._feature_stats(m, list(names)):
+            fh.write(f"{name}\t{total}\t{present}\t{gt1}\t{gt2}\t{gtm}\t{idf:.6f}\t{info:.6f}\n")
+    return Path(path)
+
+
+def read_fic_results(path, K):
+    """(x, y, theta (N, K)) of a Run directory's `<s>.<m>.results.tsv.gz` (columns x y topK topP 0..K-1, by name)."""
+    want = ["x", "y"] + [str(k) for k in range(K)]
+    hdr = read_header(path)
+    miss = [c for c in want if c not in hdr]
+    if miss:
+        raise FitPrepError(f"{path}: no column(s) {', '.join(miss[:4])} (expected x y topK topP 0..{K - 1})")
+    df = read_tsv(path, usecols=want, dtype={c: "float64" for c in want})
+    return df["x"].to_numpy(float), df["y"].to_numpy(float), df[[str(k) for k in range(K)]].to_numpy(float)
+
+
 # ---------------------------------------------------------------- units of a prep (whole Sample, or ROIs)
 
 def _units(rois, pitch):
@@ -231,9 +337,11 @@ def _check_remote_whole(ds, units, allow_remote_whole):
 # ---------------------------------------------------------------- 1. write_prep
 
 def write_prep(ds, model, out_dir, rois=None, allow_remote_whole=False, refresh=False, seed=HEX_SEED,
-               units_only=False, chunk=CHUNK):
-    """Write a punkst-format prep directory from Catalog data (see the module docstring). Returns a summary dict
-    (route, files, counts, theta row sums); {'dry_run': True, ...} under --dry-run."""
+               units_only=False, chunk=CHUNK, source="auto"):
+    """Write a punkst-format prep directory (see the module docstring). Returns a summary dict (route: hexagon-pmtiles
+    | punkst-tiles2hex | fic; source_route: the Route, pmtiles | fic; files, counts, theta row sums; dataset_record:
+    Dataset.provenance_record); {'dry_run': True, ...} under --dry-run. source: auto | pmtiles | fic (the fic route
+    needs the run's `<s>.hex_<N>` units at the model's own t<w> pitch, its results and its model matrix)."""
     e = ds.entry(model)
     mid = e["id"]
     if e["kind"] != "lda":
@@ -243,16 +351,86 @@ def write_prep(ds, model, out_dir, rois=None, allow_remote_whole=False, refresh=
     out_dir = Path(out_dir)
     paths = hexgrid.prep_paths(out_dir, mid)
     units = _units(rois, pitch)
-    _check_remote_whole(ds, units, allow_remote_whole)
-    if ds.hex_pmtiles(mid) is None:
-        return _prep_by_punkst(ds, mid, K, pitch, out_dir, paths, units, refresh, units_only)
-    return _prep_from_pmtiles(ds, mid, K, pitch, out_dir, paths, units, refresh, seed, units_only, chunk)
+    if units_route([ds], mid, pitch, source, results=not units_only) == "fic":
+        res = _prep_from_fic(ds, mid, K, pitch, out_dir, paths, units, units_only)
+    else:
+        _check_remote_whole(ds, units, allow_remote_whole)
+        if ds.hex_pmtiles(mid) is None:
+            res = _prep_by_punkst(ds, mid, K, pitch, out_dir, paths, units, refresh, units_only)
+        else:
+            res = _prep_from_pmtiles(ds, mid, K, pitch, out_dir, paths, units, refresh, seed, units_only, chunk)
+        res["source_route"] = "pmtiles"
+    if not res.get("dry_run") and hasattr(ds, "provenance_record"):
+        res["dataset_record"] = ds.provenance_record(route=res["source_route"],
+                                                     files=res.pop("_fic_extra", None))
+    return res
+
+
+def _prep_from_fic(ds, mid, K, pitch, out_dir, paths, units, units_only):
+    """The fic route of write_prep: the Run directory's own hexagon units, theta and model matrix (module docstring).
+    Ported from miniagent commands/de.py hex_units / model_file (there for de pois only)."""
+    h = ds.hex_units(pitch)                       # recorded for provenance
+    res_path = None if units_only else ds.hex_results(mid)
+    files = {k: str(v) for k, v in paths.items() if k in ("hex", "meta", "features")}
+    if not units_only:
+        files.update(results=str(paths["results"]), model=str(paths["model"]))
+    if tools.is_dry_run():
+        return {"dry_run": True, "route": "fic", "source_route": "fic", "model": mid, "files": files,
+                "fic": {"hex": str(h["txt"]), "results": str(res_path) if res_path else None},
+                "commands": tools.commands_run()}
+    hx = hexgrid.read_hex(h["txt"])
+    keys = np.asarray(hx.keys, dtype=object)
+    measured = check_lattice(hx.x, hx.y, pitch)
+    whole = units[0][1] is None
+    sel = np.ones(len(hx.x), bool)
+    if not whole:
+        sel[:] = False
+        for reg, _ in units:
+            sel |= reg.contains(hx.x, hx.y)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if whole:
+        shutil.copyfile(h["txt"], paths["hex"])
+        shutil.copyfile(h["json"], paths["meta"])
+        stats = hexgrid.features_path(h["txt"])
+        if stats.exists():   # the run's own tiles2hex sidecar
+            shutil.copyfile(stats, paths["features"])
+        else:
+            write_feature_stats(paths["features"], hx.counts, hx.features)
+    else:
+        hexgrid.write_hex(paths["hex"], hx.x[sel], hx.y[sel], hx.counts[sel], hx.features, pitch, keys=keys[sel],
+                          sort_keys=False, decimals=hexgrid.coord_decimals(pitch, 4))
+    nmol = int(hx.nmol[sel].sum())
+    res = {"route": "fic", "source_route": "fic", "model": mid, "K": K, "pitch": pitch,
+           "measured_pitch": round(measured, 4), "n_hexagons": int(sel.sum()), "n_features": len(hx.features),
+           "molecules": nmol, "molecules_assigned": nmol, "files": files,
+           "fic": {"hex": str(h["txt"]), "meta": str(h["json"])}}
+    if not whole:
+        res["outside_roi"] = int((~sel).sum())
+    if units_only:
+        return res
+    rx, ry, theta = read_fic_results(res_path, K)
+    tol = hexgrid.join_tol(pitch)
+    if len(rx) != len(hx.x) or (len(rx) and max(np.abs(rx - hx.x).max(), np.abs(ry - hx.y).max()) > tol):
+        raise FitPrepError(f"{res_path}: its rows are not the hexagons of {h['txt']} in the same order ({len(rx)} vs "
+                           f"{len(hx.x)} rows, or centres more than {tol:g} apart); use --source pmtiles")
+    hexgrid.write_results(paths["results"], keys[sel], hx.x[sel], hx.y[sel], theta[sel],
+                          decimals=hexgrid.coord_decimals(pitch, 4))
+    res["model_file"], msrc = write_fic_model(ds, mid, paths["model"], K)
+    rs = theta[sel].sum(1) if sel.any() else np.zeros(0)
+    res["theta_row_sum"] = ({"min": round(float(rs.min()), 4), "median": round(float(np.median(rs)), 4),
+                             "max": round(float(rs.max()), 4)} if len(rs) else None)
+    res["theta_note"] = ("theta from the Run directory's own hexagon decode (<s>.<m>.results.tsv.gz, written as "
+                         "stored), one row per hex.txt row")
+    res["fic"].update(results=str(res_path), model=str(msrc))
+    res["_fic_extra"] = [str(msrc)]
+    return res
 
 
 def _prep_from_pmtiles(ds, mid, K, pitch, out_dir, paths, units, refresh, seed, units_only, chunk):
     hex_frames, exports = [], []
     for reg, box in units:
-        hx = M.load_hexes(ds, model=mid, bbox=box, refresh=refresh)
+        # the hexagon PMTiles, never the run's results.tsv.gz: this is the pmtiles Route (source_route)
+        hx = M.load_hexes(ds, model=mid, bbox=box, refresh=refresh, source="pmtiles")
         pre = M.export_genes_all(ds, bbox=box, refresh=refresh)
         hex_frames.append((reg, hx))
         exports.append(pre)
@@ -408,11 +586,14 @@ def _union_box(boxes):
 
 # ---------------------------------------------------------------- 2. hex_units
 
-def hex_units(ds, sample=None, hex_size=None, model=None, refresh=False, allow_remote_whole=False):
+def hex_units(ds, sample=None, hex_size=None, model=None, refresh=False, allow_remote_whole=False, source="auto"):
     """Whole-Sample punkst hexagon units at pitch `hex_size` for punkst multi-conditional-de-pois: returns
-    {txt, json, features, route, hex_size, model, cached}. Files `<s>.hex_<N>.txt`, `.json`, `.feature.stats.tsv`
-    under the extract cache (<s>: the Sample key). Reuses write_prep when an LDA model of the Sample (`model` first)
-    has hexagon PMTiles at this pitch; else punkst pts2tiles + tiles2hex. Cached: a second call reads the files."""
+    {txt, json, features, route, source_route, hex_size, model, cached}. fic route (source auto | fic; units_route):
+    the Run directory's own `<s>.hex_<N>.txt/.json`, read in place (features: its .feature.stats.tsv or None).
+    pmtiles route: files
+    `<s>.hex_<N>.txt`, `.json`, `.feature.stats.tsv` under the extract cache (<s>: the Sample key); reuses write_prep
+    when an LDA model of the Sample (`model` first) has hexagon PMTiles at this pitch, else punkst pts2tiles +
+    tiles2hex. Cached: a second call reads the files."""
     if hex_size is None:
         raise FitPrepError("hex_units: give the hexagon size (pitch, Catalog coordinate units)")
     hex_size = float(hex_size)
@@ -421,17 +602,25 @@ def hex_units(ds, sample=None, hex_size=None, model=None, refresh=False, allow_r
     sds = ds
     if sample is not None and sample != ds.sample:
         sds = open_dataset(ds.catalog_url, sample=sample, model=ds.model)
+    if units_route([sds], model, hex_size, source) == "fic":
+        h = sds.hex_units(hex_size)               # recorded for provenance
+        stats = hexgrid.features_path(h["txt"])
+        return {"txt": str(h["txt"]), "json": str(h["json"]),
+                "features": str(stats) if stats.exists() else None, "hex_size": hex_size,
+                "sample": sds.sample, "cached": False, "route": "fic", "source_route": "fic", "model": model}
     tag = size_tag(hex_size)
     d = M.cache_root() / M.dataset_key(sds) / M.safe_name(sds.sample) / f"hexunits_{tag}"
     stem = f"{M.safe_name(sds.sample)}.hex_{tag}"
     out = {"txt": d / f"{stem}.txt", "json": d / f"{stem}.json", "features": d / f"{stem}.feature.stats.tsv"}
     info = {"hex_size": hex_size, "sample": sds.sample}
     if not refresh and all(p.exists() for p in out.values()):
-        return {**{k: str(v) for k, v in out.items()}, **info, "cached": True, "route": "cache", "model": None}
+        return {**{k: str(v) for k, v in out.items()}, **info, "cached": True, "route": "cache",
+                "source_route": "pmtiles", "model": None}
     pick = _lattice_model(sds, hex_size, model)
     work = d / "prep"
     if pick is not None:
-        res = write_prep(sds, pick, work, allow_remote_whole=allow_remote_whole, refresh=refresh, units_only=True)
+        res = write_prep(sds, pick, work, allow_remote_whole=allow_remote_whole, refresh=refresh, units_only=True,
+                         source="pmtiles")
     else:
         units = _units(None, hex_size)
         _check_remote_whole(sds, units, allow_remote_whole)
@@ -440,12 +629,13 @@ def hex_units(ds, sample=None, hex_size=None, model=None, refresh=False, allow_r
                                                                         work / "work")}
     if tools.is_dry_run():
         return {**{k: str(v) for k, v in out.items()}, **info, "dry_run": True, "route": res["route"],
-                "model": pick, "cached": False}
+                "source_route": "pmtiles", "model": pick, "cached": False}
     src = hexgrid.prep_paths(work)
     for key, p in (("hex", out["txt"]), ("meta", out["json"]), ("features", out["features"])):
         os.replace(src[key], p)
     shutil.rmtree(work, ignore_errors=True)
-    return {**{k: str(v) for k, v in out.items()}, **info, "cached": False, "route": res["route"], "model": pick}
+    return {**{k: str(v) for k, v in out.items()}, **info, "cached": False, "route": res["route"],
+            "source_route": "pmtiles", "model": pick}
 
 
 def _lattice_model(ds, hex_size, model=None):

@@ -10,7 +10,7 @@ cartoagent/                          the checkout: public repository (github.com
 my-workspace/                        a Workspace: where you start Claude Code (cartoagent workspace init)
   personal/<name>/                   PERSONAL Runbooks: this machine only, never pushed by cartoagent
   groups/<repository>/               a clone of a group repository (a private GitHub repository)
-    runbooks/<name>/                 GROUP Runbooks: shared with the group when you commit and push
+    runbooks/<name>/                 GROUP Runbooks: shared when you commit and then push with git
   cache/                             downloads and Extracts (untracked)
   .gitignore                         personal/*/results/  cache/  groups/  site/ ...
   .claude/                           skill links and settings written by workspace init (untracked)
@@ -22,7 +22,8 @@ touching any private work. Why: `../adr/0009-workspace-keeps-its-own-work.md`.
 - **Personal:** for work that is yours alone. cartoagent never tracks it; keep `personal/` in git yourself if you
   like (the Workspace's `.gitignore` already leaves out results, caches and the group clones).
 - **Group:** for a group or project. Each group repository is a private GitHub repository cloned under `groups/`
-  ([Group repositories](../guides/group-repositories.md)); cartoagent commits and pushes there only when you ask.
+  ([Group repositories](../guides/group-repositories.md)); cartoagent commits there only when you ask and never
+  pulls or pushes: you run `git pull` and `git push` yourself.
 - **Public:** in the cartoagent repository itself, by Promotion.
 
 ## Choosing the tier
@@ -42,7 +43,7 @@ Moving between tiers:
 - personal or group → public: `runbook promote X` (below).
 
 `runbook new` refuses a name that exists in any tier, and `runbook list` shows each Runbook's tier and folder. A
-name can still appear twice: after a Promotion the private copy stays (unless `--remove-private`), and `repo pull`
+name can still appear twice: after a Promotion the private copy stays (unless `--remove-private`), and a `git pull`
 can bring a colleague's Runbook with a name you also use. Commands then act on the private copy over the public
 one, and when two private copies share the name they stop (exit 3) and ask which (`--location personal` or
 `--location group:<repo>`).
@@ -59,6 +60,7 @@ Group and public repositories track the same parts of a Runbook:
 | `prompts/`, `names/`, `params/` | yes | the key briefs verbatim, Names tables, Parameter files |
 | `transcripts/` | yes (public only with your consent) | exported Claude Code sessions |
 | `summary/` | yes | the Summary: `report.html` and the few images/tables the README shows |
+| `figures.yaml`, `items/` | yes | the figures manifest with its list of display items, and one folder per item: the image as made, its record, a note, `rebuild.sh` and its inputs ([Reproducible display items](../guides/reproducible-display-items.md)); `items/*/rebuilt/` is not tracked |
 | `results/` | **never** | everything `run.sh` produces |
 
 File sizes: anything over 10 MB draws a warning from `cartoagent runbook check`, and anything over 100 MB
@@ -75,11 +77,14 @@ cartoagent runbook promote kidney-first-look --transcripts   # or --no-transcrip
 Promotion:
 
 1. runs the public checks, and stops on any error:
-   - every Dataset is named by a CartoStore id or a public URL
+   - every Dataset is named by a CartoStore id or a public URL; an Alias with `local:` (a Run directory or Catalog
+     on your machine) also needs `public:`, and the result lists the outputs made from the FICTURE2 output read
+     directly (`--source fic`, or `auto` on a Run directory)
    - no machine-specific absolute paths (`/Users/…`, `/home/…`) outside the transcripts
    - no references to personal or group Runbook folders (`personal/…`, `groups/…/runbooks`)
    - no file over 100 MB
-2. copies the record and `summary/` (never `results/`) into the checkout's `runbooks/<name>/`. Transcripts are
+2. copies the record, `summary/` and `items/` (never `results/` or `items/*/rebuilt/`) into the checkout's
+   `runbooks/<name>/`, and lists each display item with its state (a warning for each one not verified). Transcripts are
    copied only with `--transcripts`. Without either flag it asks interactively; under `--json` it exits 3 so the
    agent asks you.
 3. writes a `promoted:` block (date, tier it came from, group commit, transcripts yes/no) into the copied
@@ -97,5 +102,6 @@ errors, so that you review them rather than have them silently rejected.
 
 - An agent creates a group Runbook only when you name a group (or choose one when asked), and a Public Runbook only
   when you say the analysis is public.
-- It commits or pushes a group Runbook only when you ask, and never commits the public checkout.
+- It commits a group Runbook only when you ask, never clones, pulls or pushes (it gives you the git commands), and
+  never commits the public checkout.
 - If it is unsure where something belongs, it asks you.

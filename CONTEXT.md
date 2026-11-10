@@ -10,7 +10,8 @@ ecosystem, by extracting and analysing regions of their published PMTiles and ta
 **Dataset**:
 One cartloader output, named by its id (its CartoStore id, or its URL when it is not in CartoStore). A
 single-sample Dataset (`catalog.yaml`) holds one Sample; a Multi-sample dataset (`multi-catalog.yaml`) holds one
-single-sample Dataset per Sample.
+single-sample Dataset per Sample. It is opened from a Catalog or from a Run directory, and its Access mode says
+which.
 _Avoid_: sample (for a Multi-sample dataset), registry entry
 
 **Multi-sample dataset**:
@@ -52,12 +53,47 @@ _Avoid_: multi-sample dataset, study, project
 
 **Catalog**:
 The cartloader file describing a Dataset (`catalog.yaml`, or `multi-catalog.yaml` for a Multi-sample dataset) together
-with the files it references, reachable by an anonymous public URL (`s3://` or `https://`) or a local directory path.
+with the files it references, reachable by an anonymous public URL (`s3://` or `https://`) or a local directory path
+(for example the `cartl/` folder of a Run directory).
 _Avoid_: dataset folder, deployment, registry entry
+
+**Run directory**:
+The output root of one cartloader run on this machine: its FICTURE2 output in `fic/` and, usually, the Catalog
+built from it in `cartl/`. Given as the folder itself, its `fic/` or `cartl/` folder, or a Sample's Catalog in it.
+_Avoid_: local dataset, data folder, run (alone)
+
+**FICTURE2 output**:
+The `fic/` folder of a Run directory: per Sample, the molecules, the decodes of every Model and the per-cell
+tables, described by one parameter file per Sample. It exists only where the run was made; it is not part of a
+Catalog.
+_Avoid_: fic files, raw output, binaries (alone)
+
+**Route**:
+Where the molecules and their Layers of one command are read from: the Catalog route (the Catalog's PMTiles) or the
+fic route (the FICTURE2 output of a Run directory). For single-molecule decodes both give the same masses per gene
+and Factor; for pixel-mode decodes the fic route labels a few percent more molecules (the PMTiles lose molecules on
+pixel edges), so composition, markers and DE differ slightly. The fic route also keeps every decode of the run. A
+command records the route it took; never mix routes in one comparison.
+_Avoid_: source (except as the option name), backend, mode
+
+**Public copy**:
+The online copy of a local Dataset: the same Dataset deployed as a Catalog on CartoStore or another public bucket.
+It is accepted only when it has the same id and its Models, bbox and (when recorded) checksum agree with the local
+data; when the browser is asked for, its model tables must also have the same genes, Factors and values. A local
+Dataset opens in CartoScope only through its public copy, and only Layers the public copy holds can be shown.
+_Avoid_: remote copy, mirror, deployed version
+
+**Access mode**:
+What the input of a Dataset allows, decided when it opens: `remote` (a public Catalog: Catalog route, CartoScope),
+`local-run` (a Run directory with its Catalog: both routes, CartoScope only through a public copy), `local-catalog`
+(a local Catalog: Catalog route, CartoScope only through a public copy) or `local-fic` (a Run directory without a
+Catalog, paired with its public copy).
+_Avoid_: remote/local (alone), input type
 
 **Alias**:
 A short name a Runbook gives to a Dataset it uses, valid only inside that Runbook. It may also carry the Dataset's
-Expansion factor and Sample sheet.
+Expansion factor and Sample sheet, and, for local data, both a local path (used where it exists) and the id or URL
+of its public copy.
 _Avoid_: dataset name, nickname
 
 **CartoStore**:
@@ -251,14 +287,16 @@ _Avoid_: object, ROI (a Structure is found from the signal, not drawn)
 
 **Extract**:
 The molecules (with the requested Layers), hexagons, cells or raster crops of an ROI or a whole Sample, pulled from
-a Catalog's files and kept locally so that later analyses of the same ROI do not read the Catalog again.
+a Catalog's files or a Run directory's FICTURE2 output (by Route) and kept locally so that later analyses of the
+same ROI do not read them again.
 _Avoid_: download, subset, export
 
 **Cell matrix**:
 The cells x genes counts of one Sample, summed from the molecules of its Catalog and kept with a cells table
 (position, label, counts): one column per segmented cell, or per fixed-size square pseudo-cell for a Dataset whose
 molecules carry no cell ids. Built from tiles below the archive's maximum zoom it holds a subsample of the
-molecules and is not for per-cell differential expression.
+molecules and is not for per-cell differential expression. On a Run directory it may instead come from the
+per-cell table FICTURE2 made, which keeps only the genes and cells that passed that run's count filter.
 _Avoid_: sptsv, count matrix (alone), single-cell object
 
 **Rigid alignment**:
@@ -316,7 +354,7 @@ _Avoid_: workspace, project, view (alone)
 
 **Launch URL**:
 The CartoScope link that opens one Sample of a Dataset as a new CartoScope session, with no ROIs and no saved
-state. Only a Catalog in a Public bucket has one.
+state. Only a Catalog in a Public bucket has one; local data has the Launch URL of its public copy, or none.
 _Avoid_: dataset link (alone), share link
 
 **Bookmark**:
@@ -350,12 +388,12 @@ _Avoid_: local runbook, scratch runbook
 
 **Group Runbook**:
 A Private Runbook in a Group repository (`<workspace>/groups/<repo>/runbooks/<name>/`), shared with the group when
-the user asks to commit and push it.
+the user commits it (on request, through cartoagent) and pushes it (with git, themselves).
 _Avoid_: shared runbook, team runbook
 
 **Group repository**:
 A private GitHub repository through which one group or project shares its Group Runbooks, cloned into a Workspace's
-`groups/<repo>/` (`cartoagent repo add`).
+`groups/<repo>/` by the user with `git clone`; cartoagent never clones, pulls or pushes it.
 _Avoid_: private repository (alone), team repo
 
 **Public Runbook**:
@@ -377,6 +415,21 @@ The small, self-contained part of a Runbook's results that is kept under version
 images or tables it shows); everything else the Runbook produces is regenerated by its script. The `summary:` key
 of `runbook.yaml` (and of a report spec) is not the Summary: it is a one-paragraph description.
 _Avoid_: report (alone), results, outputs
+
+**Display item**:
+An image the user designates (a figure or a panel of one) that a person must be able to rebuild without an agent:
+it has its own tracked folder `items/<name>/` in the Runbook with the image as made, a complete record, a note for
+people, a rebuild script and the inputs it needs; `figures verify` rebuilds it and compares. Other images are not
+display items. Its state is unchecked, verified (the rebuild is identical), differs or failed.
+_Avoid_: final figure, deliverable, bundle, package
+
+**Item folder**:
+The folder `items/<name>/` of one Display item: the image as made, `item.json` (the complete record, the one file
+edited by hand), the note `<name>.reproduce.md` and `rebuild.sh` (both written from `item.json`), and `inputs/`
+and `scripts/` with what the rebuild needs, including the part of the data the image reads when it is small (at
+most 20 MB).
+It is enough on its own to rebuild the image; its `rebuilt/` subfolder is never tracked.
+_Avoid_: bundle, package, item bundle
 
 **Guide**:
 A procedure a person follows that is not an analysis request, such as building the tools or deploying a Catalog.

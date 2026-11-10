@@ -44,7 +44,9 @@ def _fake_load_molecules(ds, rois=None, layers=None, genes=None, bbox=None, sour
     for c in COLS[4:]:
         df[c] = df[c].astype(int if "_K" in c else float)
     df["count"] = df["count"].astype(int)
-    df.attrs.update({"layers": [ly.id for ly in lays], "source": ["pmtiles"], "joins": [], "coord_mode": "pmtiles"})
+    route = M.choose_source(ds, lays, source)   # as load_molecules: the concrete Route (pmtiles on a Catalog)
+    df.attrs.update({"layers": [ly.id for ly in lays], "route": route, "source": [route], "joins": [],
+                     "coord_mode": "pmtiles"})
     return df
 
 
@@ -80,7 +82,10 @@ def test_composition(run_json, fake):
     r = p["result"]
     assert r["layers"] == ["t12-f3", "seg-cell"] and r["outputs"] == [f"{out}.composition.tsv"]
     prov = json.loads((fake["out"] / "c.composition.provenance.json").read_text())
-    assert prov["params"]["layers"] == ["t12-f3", "seg-cell"] and prov["inputs"]["dataset"] == "toy-single"
+    assert prov["params"]["layers"] == ["t12-f3", "seg-cell"] and prov["inputs"]["dataset"]["name"] == "toy-single"
+    assert prov["inputs"]["route"] == "pmtiles" and prov["inputs"]["dataset"]["route"] == "pmtiles"
+    assert prov["inputs"]["dataset"]["input_kind"] == "local-catalog" and r["route"] == "pmtiles"
+    assert prov["params"]["method"] == "molecule table"
     c = _read(f"{out}.composition.tsv")
     a = c[(c.roi == "r1") & (c.layer == "t12-f3")].set_index("K")
     assert a["mass"].tolist() == pytest.approx([2.8, 0.8, 0.4])          # posterior-weighted over K1..K3

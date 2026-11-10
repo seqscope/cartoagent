@@ -12,6 +12,10 @@ CartoStore (s3://cartostore/)            the public bucket, with a searchable in
       ├── single sample                  catalog.yaml + the files it references (PMTiles, tables)
       └── Multi-sample dataset           multi-catalog.yaml: Models in it fitted jointly, projected onto every Sample
            └── Sample …                  its own CartoStore id and catalog.yaml: the joint Models, plus any of its own
+
+Run directory (on your machine)          the output of the cartloader run that built a Dataset
+ ├── fic/                                FICTURE2 output: molecules, every decode, hexagons, cells
+ └── cartl/                              the Catalog built from it; its public copy is the one deployed in CartoStore
 ```
 
 - A **Dataset** is what you name in a question: `xenium-human-kidney-igan-bull2024-20260516`, or a Catalog URL
@@ -21,13 +25,19 @@ CartoStore (s3://cartostore/)            the public bucket, with a searchable in
   factor models and their pixel decodes, cell segmentation (`*-cells.pmtiles`, `*-boundaries.pmtiles`), raster
   basemaps, and model tables (`*-model.tsv`, `*-de.tsv`, `*-info.tsv`).
 - Buckets need not allow listing. cartoagent reaches every file through a path the Catalog references. It reads
-  only public Catalogs, anonymously, and never writes to S3.
+  remote Catalogs only anonymously, and never writes to S3.
+- A **Run directory** you have on this machine can be named instead. Its FICTURE2 output gives a second **Route**
+  for the molecules and their Layers, the fic route, which is faster and keeps every decode in it; the Catalog
+  (PMTiles) route stays available and reproduces the public numbers. The input sets the **Access mode** (`remote`,
+  `local-run`, `local-catalog` or `local-fic`): which Routes a command may take, and whether CartoScope can show
+  the Dataset, which for local data needs a verified **public copy**. See
+  [Which input allows what](datasets.md#which-input-allows-what).
 - In a **Multi-sample dataset** a Factor of a jointly fitted Model (one listed in `multi-catalog.yaml`) means the
   same thing in every Sample, so conditions can be compared across Samples. A Model listed only in one Sample's
   `catalog.yaml`, such as the platform's own cell clustering, was fitted on that Sample alone: its Factor K in one
   Sample is unrelated to Factor K in another. In a **Collection**, each Dataset has its own models.
 
-How a reference (Alias, path, URL, CartoStore id) resolves, and what is cached, is in
+How a reference (Alias, Run directory or Catalog path, URL, CartoStore id) resolves, and what is cached, is in
 [Datasets and Catalogs](datasets.md).
 
 ## Models: what labels the molecules
@@ -54,7 +64,8 @@ Dataset / Sample
 
 An **ROI** is a region of one Sample, in µm, saved as CartoScope GeoJSON so that CartoScope and every tool read the
 same shape. The first command on an ROI pulls its **Extract** (the molecules with their Layers, and the cells,
-hexagons or raster crops it needs) from the Catalog and caches it, so every later command on that ROI is fast. The
+hexagons or raster crops it needs) from the Catalog, or on the fic route from the Run directory, and caches it, so
+every later command on that ROI is fast. The
 [Analysis commands](../guides/analysis-commands.md) guide shows a typical chain.
 
 ## Knowledge: skills, runbooks, guides
@@ -73,6 +84,6 @@ belong in a Runbook, not in the skill.
 ## Work: private first, public on request
 
 Every analysis starts as a **Private Runbook** in your Workspace: a **Personal Runbook** (this machine only) or a
-**Group Runbook** (in a Group repository, shared when you ask to commit and push). **Promotion** copies it to the
+**Group Runbook** (in a Group repository, shared when you commit it and push it with git). **Promotion** copies it to the
 public repository when you ask. An analysis you say is public from the start can be created there directly
 (`runbook new --public`). See [Personal, group and public Runbooks](private-public.md).

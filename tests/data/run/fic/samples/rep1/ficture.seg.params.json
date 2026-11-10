@@ -1,0 +1,15 @@
+{
+ "cell_params": {
+  "model_type": "lda",
+  "model_id": "seg",
+  "cmap": "/net/elsewhere/toy-run/fic/samples/rep1/rep1.seg.leiden.pseudobulk.cmap.tsv",
+  "cluster_pseudobulk": "/net/elsewhere/toy-run/fic/samples/rep1/rep1.seg.leiden.pseudobulk.tsv",
+  "shared_cluster_pseudobulk": "/net/elsewhere/toy-run/fic/seg.leiden.pseudobulk.tsv",
+  "sptsv_prefix": "/net/elsewhere/toy-run/fic/samples/rep1/rep1.seg.sptsv",
+  "cell_xy_path": "/net/elsewhere/toy-run/fic/samples/rep1/rep1.seg.leiden.xy.tsv.gz",
+  "cluster_path": "/net/elsewhere/toy-run/fic/samples/rep1/rep1.seg.leiden.tsv.gz",
+  "pixel_bin_prefix": "/net/elsewhere/toy-run/fic/samples/rep1/rep1.seg.pixel",
+  "pixel_res": "0.5",
+  "decode_scale": "1"
+ }
+}

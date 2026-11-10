@@ -281,7 +281,8 @@ def synthetic(seed=0, n_genes=60):
 
 
 def fake_ref(mat, name="dsA", model="t1-f4"):
-    ds = SimpleNamespace(name=name, sample=name, is_multi_sample=False, catalog_url=f"/x/{name}")
+    ds = SimpleNamespace(name=name, sample=name, is_multi_sample=False, catalog_url=f"/x/{name}",
+                         provenance_record=lambda route=None: {"id": name, "catalog": f"/x/{name}", "route": route})
     hexes = colmod.palette(mat.shape[1])
     return C.ModelRef(ds, model, mat, {k: f"{model}-{k}" for k in mat.columns},
                       {k: hexes[k] for k in mat.columns})

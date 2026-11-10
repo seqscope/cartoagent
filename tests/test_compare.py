@@ -100,3 +100,39 @@ def test_spatial_tables(models):
     agr = C.spatial_agreement(m2)
     assert agr["n_agree"] >= 2 and 0 < agr["mass_share_agree"] <= 1
     assert C.safe_label("a b:c/d") == "a_b_c_d"
+
+
+# ---------------------------------------------------------------- one molecule Route for both sides (ADR 0010)
+
+@pytest.fixture
+def run_ds(tmp_path, monkeypatch):
+    """The synthetic Run directory (tests/data/run: local-run, fic Route), offline."""
+    from cartoagent import tools
+    from cartoagent.dataset import open_dataset
+    from helpers import run as RUN
+    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (tmp_path / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(tmp_path / "noindex"))
+    for v in ("CARTOAGENT_RUNBOOK", "CARTOAGENT_LAMBDA", "AWS_LAMBDA_FUNCTION_NAME", "AWS_LAMBDA_RUNTIME_API"):
+        monkeypatch.delenv(v, raising=False)
+    tools.configure()
+    return open_dataset(str(RUN.copy_run(tmp_path)))
+
+
+def test_joint_route(run_ds):
+    """Raw FICTURE2 and PMTiles coordinates do not join: both decodes take one Route, or exit 4."""
+    from cartoagent import layers as laymod
+    ds = run_ds
+    f3, res1 = laymod.resolve(ds, "t12-f3"), laymod.resolve(ds, "t12-f3-res1")
+    a = SimpleNamespace(ds=ds, label="run:t12-f3")
+    remote = SimpleNamespace(ds=SimpleNamespace(access={"mode": "remote", "fic": False, "lambda": False}),
+                             label="public:t12-f3")
+    assert C.joint_route(a, f3, a, res1) == "fic"                        # both sides of the run: fic
+    assert C.joint_route(a, f3, a, f3, "pmtiles") == "pmtiles"
+    assert C.joint_route(a, f3, remote, f3) == "pmtiles"                 # auto Routes differ: both from PMTiles
+    with pytest.raises(UserFixableError, match="different Routes"):
+        C.joint_route(a, res1, remote, f3)                               # a fic-only decode against a Catalog
+    with pytest.raises(UserFixableError, match="remote Catalog"):
+        C.joint_route(a, f3, remote, f3, "fic")
+    assert ds.fic_files_used() == []                                     # route checks are not reads

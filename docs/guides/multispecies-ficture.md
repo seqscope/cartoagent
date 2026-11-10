@@ -266,6 +266,10 @@ cartoagent info /path/to/run/cartl/<sample-id>
 cartoagent info /path/to/run/cartl/<sample-id> -g human.SOX2,quail.SOX2   # both species' copies are separate features
 ```
 
+On this machine, point `-d` at the Run directory itself (`/path/to/run`, which holds `fic/` and `cartl/`) to use the
+fic route: commands read the FICTURE2 output directly, which is faster, and `--source pmtiles` reads the Catalog
+instead ([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
+
 Uploading the Catalog to S3 is not a step of this guide: cartoagent never writes to S3
 (`docs/adr/0001-public-catalogs-only.md`). If you publish it, you do so yourself, with your own credentials.
 

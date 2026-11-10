@@ -2,12 +2,13 @@
 name: cartoagent
 description: >
   Core skill for cartoagent: answering scientific questions about spatial-omics Datasets deployed in the
-  CartoScope ecosystem (CartoStore s3://cartostore/ or another public bucket) with the `cartoagent` CLI and
-  punkst / pmpoint / spatula / go-pmtiles. Load it first for any cartoagent request: it sets the ground rules
-  (public read-only data, private-by-default Runbooks, punkst-first statistics), the environment check, the
-  vocabulary, the exit-code contract, and routes to the request-type skills. Trigger phrases: "cartoagent",
-  "CartoStore", "CartoScope dataset", "catalog.yaml", "analyse this dataset", "which datasets have",
-  "look at this region".
+  CartoScope ecosystem (CartoStore s3://cartostore/ or another public bucket), or about a local cartloader Run
+  directory and its FICTURE2 output, with the `cartoagent` CLI and punkst / pmpoint / spatula / go-pmtiles. Load
+  it first for any cartoagent request: it sets the ground rules (read-only data: public Catalogs or the user's
+  Run directory; private-by-default Runbooks; punkst-first statistics), the environment check, a check of what the
+  input allows (`info --json`: whether FICTURE2 output can be read and whether CartoScope can show it), the
+  vocabulary, the exit-code contract, and points to the request-type skills. Trigger phrases: "cartoagent", "CartoStore", "CartoScope dataset", "catalog.yaml", "run directory",
+  "fic/", "analyse this dataset", "which datasets have", "look at this region".
 ---
 
 # cartoagent (core)
@@ -21,11 +22,14 @@ description: >
    approval for that Bookmark and is always Unlisted.
 2. **Private by default; the user states the tier.** Work happens in a Private Runbook in the Workspace: personal
    (`personal/<name>`) or group (`groups/<repo>/runbooks/<name>`), as the user says. Never create a Public Runbook
-   or promote one unless the user says the analysis is public; never commit or push unless asked; ask when unsure.
+   or promote one unless the user says the analysis is public; commit only when asked; never run `git clone`,
+   `fetch`, `pull` or `push` (give the user the commands, with `https://github.com/...` URLs); ask when unsure.
    **`<runbook>`** in every skill is the Runbook's folder as `cartoagent runbook new` or `runbook list` prints it;
    write it out literally in commands.
-3. **Public data, read-only.** Datasets are reached anonymously through their Catalog. Never ask for or use
-   credentials.
+3. **Read-only data: public Catalogs, or the user's own Run directory.** Remote Catalogs are read anonymously;
+   never ask for or use credentials. A local Run directory the user names (cartloader output with `fic/` and,
+   usually, `cartl/`) is read too, including its FICTURE2 output (`docs/adr/0010-local-ficture2-route.md`).
+   Never write into a Catalog or a Run directory: outputs go under the Runbook.
 4. **punkst first.** Use punkst for extraction and statistics whenever it can do them (its conditional DE
    corrects for inflation). Python only aggregates tool output, except for a test punkst lacks; flag such a test
    to the user as a candidate for punkst.
@@ -33,6 +37,9 @@ description: >
    factor: give the evidence and a recommendation, then wait. Names stay DRAFT until the user approves them;
    run `cartoagent names approve` only on the user's word.
 6. **Look at every figure you make** before reporting it, and check numbers against the source tables.
+7. **Make figures from recorded steps.** Every step behind a figure the user may keep is a cartoagent command or
+   a saved script that calls `cartoagent.record.write`, never `python -c`: only then can the figure become a
+   display item (`display-items` skill). Call a display item reproduced only after `figures verify` says verified.
 
 ## Before the first command
 
@@ -48,23 +55,55 @@ cartoagent runbook list      # existing Runbooks: tier and folder
 - **No Workspace** (`doctor` says so; `runbook new` exits 4): Claude Code runs in the checkout or a plain folder.
   Ask the user to run `cartoagent workspace init <folder>` and restart Claude Code there; only a Public Runbook can
   be made without one.
-- **A group repository is named but not attached:** ask for its git URL and run `cartoagent repo add <URL>` (a
-  clone; nothing is pushed).
+- **A group repository is named but not in the Workspace:** give the user the command to run themselves:
+  `git clone https://github.com/<org>/<repository>.git <workspace>/groups/<repository>` (cartoagent never clones).
 - **`doctor` shows a checkout the user did not expect** (for example a test copy): tell them; moving to another
   checkout is `scripts/setup.sh` there plus `cartoagent workspace init` in the Workspace, and the old one is removed
   with `cartoagent uninstall` (Getting started, section 7). Never run `uninstall` without being asked.
 
+**Then open the Dataset once and read what its input allows:**
+
+```bash
+cartoagent --json info -d <ds> [-s <sample>]   # result.access (Access mode) and result.capabilities
+```
+
+| `access.mode` | Given as | Routes (`capabilities.routes`) | CartoScope (`capabilities.browser`) |
+|---|---|---|---|
+| `remote` | CartoStore id, `s3://` / `https://` Catalog URL, CartoScope link | `pmtiles` | `self` |
+| `local-run` | a Run directory (`<dir>`, `<dir>/fic`, `<dir>/cartl`, a Sample's `catalog.yaml` in it) | `fic`, `pmtiles` | `public_copy` (a verified public copy) or `false` |
+| `local-catalog` | a local `catalog.yaml` / folder with no `fic/` | `pmtiles` (local files) | `public_copy` or `false` |
+| `local-fic` | a Run directory with `fic/` and no `cartl/` Catalog, paired with its public copy | `fic`, `pmtiles` (the public copy's) | `public_copy` |
+
+- **Route.** Molecule commands take `--source auto|pmtiles|fic`. `auto` takes the fic route wherever the FICTURE2
+  output has the files (faster; every decode of the run; no labels lost on export), else the Catalog's PMTiles.
+  `--source pmtiles` reproduces the numbers of the public Catalog; say which route a result used (its provenance
+  records it). Never mix routes in one comparison: fic coordinates are raw, PMTiles ones quantized.
+- **Browser.** `capabilities.browser` false: no CartoScope for this Dataset; use the headless commands
+  (skill `cartoscope-browser`, Headless first). `public_copy`: the page shows the public copy, so Layers in
+  `capabilities.local_only_layers` cannot be shown there.
+- **Exit 4 when opening a Run directory** names what is missing: a FICTURE2 output nested one level deeper (pass
+  the folder the message names), or a Run directory without a `cartl/` Catalog and no public copy (give an Alias
+  `public:`, skill `find-datasets`). Details: `skills/find-datasets/reference/local-runs.md`.
+
 ## Vocabulary (CONTEXT.md)
 
-- **Dataset:** what `-d` names: the deployed data and models one Catalog describes, either a single sample
-  (`catalog.yaml`) or a Multi-sample dataset (`multi-catalog.yaml`); named by its CartoStore id or Catalog URL.
+- **Dataset:** what `-d` names: the data and models one Catalog describes, either a single sample
+  (`catalog.yaml`) or a Multi-sample dataset (`multi-catalog.yaml`); named by its CartoStore id or Catalog URL, or
+  opened from a local Run directory.
 - **Multi-sample dataset:** several Samples under one `multi-catalog.yaml`. Only the Models that file lists were
   fitted jointly and mean the same in every Sample; a Model only in one Sample's `catalog.yaml` (e.g. the
   platform's cell clustering) was fitted on that Sample alone and its Factors do not carry over.
 - **Sample:** one member of a Multi-sample dataset (`--sample`); its own id also names it as a single-sample Dataset.
 - **Collection:** independent Datasets grouped together, with no shared models.
 - **Catalog:** `catalog.yaml` / `multi-catalog.yaml` plus the files it references.
-- **Alias:** a Runbook-local short name for a Dataset.
+- **Alias:** a Runbook-local short name for a Dataset; for local data it may hold `local:` (used where it exists)
+  and `public:` (the public copy).
+- **Run directory:** one cartloader run on this machine: the FICTURE2 output `fic/` and, usually, its Catalog
+  `cartl/`. **FICTURE2 output:** that `fic/` folder; it is not part of a Catalog.
+- **Route:** where a command reads molecules and Layers: the Catalog route (PMTiles) or the fic route.
+- **Access mode:** what the input allows (`remote`, `local-run`, `local-catalog`, `local-fic`; table above).
+- **Public copy:** the public Catalog of the same Dataset as local data, checked (id, Models, bbox, checksum); the
+  only way a local Dataset opens in CartoScope.
 - **Model:** a fitted annotation in a Catalog. Its family says how to read its labels: pixel-level LDA `t{w}-f{n}`
   (programs), Cell model (cell types), external (either; check the source). `cartoagent info` prints the family.
 - **Factor:** one label K of a Model; K means nothing outside its Model, and means the same in every Sample
@@ -73,13 +112,18 @@ cartoagent runbook list      # existing Runbooks: tier and folder
   `<cell>-cell` Layer (each molecule takes its cell's cluster). Unlabelled molecules are missing, not a Factor.
 - **Cell model:** a Model whose Factors are clusters of segmented cells.
 - **ROI:** a region of interest on one Sample, as CartoScope GeoJSON in µm.
-- **Extract:** the molecules, hexagons, cells or raster crops of an ROI pulled from a Catalog (cached locally).
+- **Extract:** the molecules, hexagons, cells or raster crops of an ROI pulled from a Catalog or, on the fic route,
+  from the FICTURE2 output (cached locally, per route).
 - **Names table:** the Runbook's own names for one Model's Factors, each with its label status (draft, approved,
   rejected). Approved names replace the Catalog's in every command; draft names only with `--draft-names`.
 - **Labels store:** the record of every naming pass over one Model, beside its Names table; a refitted Model is
   refused.
 - **Parameter file:** tuned gate values with their class and source, kept in the Runbook and read with
   `--params`; a command that needs a tuned value and gets none exits 4 and names it.
+- **Display item:** an image the user designates (a figure or a panel of one) that a person with cartoagent
+  installed must be able to rebuild without an agent; its tracked folder `items/<name>/` holds the image as
+  made, its record, a note, `rebuild.sh` and its inputs (`display-items` skill). Other images are not display
+  items.
 - **Runbook, Private/Public Runbook, Promotion, Transcript, Summary:** see the `runbooks` skill.
 
 Use these words exactly. If the user says "collection" for something with shared models, confirm whether it is a
@@ -98,7 +142,7 @@ Multi-sample dataset.
   |---|---|---|
   | 2 | usage error | fix the call |
   | 3 | ambiguous | ask the user, showing `choices` |
-  | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles or decode labels lost on export: `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads them anyway, only if the user accepts partial counts or labels, and the report must say so |
+  | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles or decode labels lost on export: on a `local-run` or `local-fic` Dataset rerun with `--source fic` (the FICTURE2 output has neither problem); otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads them anyway, only if the user accepts partial counts or labels, and the report must say so. Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
   | 5 | a tool failed | read the tool's stderr tail in the message |
 
 - `--dry-run` prints the tool commands without running them, which is useful to show the user a plan.
@@ -110,10 +154,10 @@ Multi-sample dataset.
 | Request | Skill |
 |---|---|
 | start, record, check or promote an analysis; export a transcript | `runbooks` |
-| find Datasets (also from CartoScope dataset or gallery links); describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue and Sample sheet in runbook.yaml | `find-datasets` |
+| find Datasets (also from CartoScope dataset or gallery links); open a local Run directory; describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue, Sample sheet and `local:`/`public:` Aliases in runbook.yaml | `find-datasets` |
 | ROIs: make from coordinates, detect structures or fields, copy, buffer, rings, choose, review, export; the ROIs of a saved Bookmark; one ROI per Tissue section (route), domain ROI sets (`domains compose`), staging ROIs for CartoScope (`cartoscope stage`) | `define-regions` |
-| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark; which browser numbers have a headless command | `cartoscope-browser` |
-| cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back | `review-in-cartoscope` |
+| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
+| cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `review-in-cartoscope` |
 | Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
 | tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |
 | maps of Factors, genes, cells, hexagons, rasters, molecules; locators; is DAPI / H&E on the transcripts (`raster register`) | `spatial-maps` |
@@ -125,7 +169,7 @@ Multi-sample dataset.
 | how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
 | match Factors across Models, Datasets or platforms; which published K to use | `compare-models` |
-| make a figure / panel / display item, print size, number or assemble figures, figure legends | `display-items` |
+| make a figure / panel / display item, print size, number or assemble figures, figure legends; make an image rebuildable without an agent (designate, verify, rename, remove a display item) | `display-items` |
 | local HTML Summary of the findings of a round | `session-report` |
 
 Most requests chain several skills: `find-datasets`, then `define-regions`, then the analysis skill, then
@@ -169,13 +213,14 @@ Exact options: `cartoagent <command> [<sub>] --help`. Never invent an option.
 | the Runbook's names for a Model's Factors: show, approve or reject one row (on the user's word), check, export | `names show / approve / reject / check / export / merge / release` |
 | tuned gate values for a Dataset: print them, or start a Parameter file from another | `params show`, `params init` |
 | show it on the tissue | `draw factors / genes / cells / hex / raster / molecules`; `colors` for colour tables; `raster register` before overlaying on DAPI / H&E |
-| open this Dataset in CartoScope; stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
+| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
 | a figure from the tables | `plot composition / crosstab / markers / de / similarity / panel / dotplot / marker-shares / ceiling / da / profile / verdicts`; `--names LAYER:TSV` relabels from a Names table (`--draft-names` adds draft rows; the caption must then say "draft names") |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
+| keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add` (then `figures verify`, `--from-source`, `--recompute`), `figures items / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |
 | the Summary of a round | `report init`, `report check`, `report build` |
 
-Every analysis command reads the Catalog where it lives; ROI Extracts are cached, so later commands on the same
-ROI are fast. On a Multi-sample dataset pass `--sample` to per-Sample commands (exit 3 lists the choices);
+Every analysis command reads the Catalog where it lives, or on the fic route the Run directory's FICTURE2 output;
+ROI Extracts are cached per route, so later commands on the same ROI are fast. On a Multi-sample dataset pass `--sample` to per-Sample commands (exit 3 lists the choices);
 `de samples` names its Samples with `--samples A,B` instead and refuses `--sample`.
 
 ## Bash discipline

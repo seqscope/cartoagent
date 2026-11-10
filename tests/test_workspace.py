@@ -211,3 +211,21 @@ def test_uninstall_keeps_a_link_to_another_installation(run_json, checkout, tmp_
     code, payload = run_json("uninstall")
     assert code == 0 and payload["result"]["command_link"]["action"] == "keep"
     assert (bindir / "cartoagent").is_symlink()
+
+
+def test_doctor_warns_when_another_cartoagent_comes_first_on_path(tmp_path, monkeypatch):
+    import os
+    import sys
+    from pathlib import Path
+    ours_dir = str(Path(sys.executable).parent)
+    old = tmp_path / "oldvenv" / "bin"
+    old.mkdir(parents=True)
+    (old / "cartoagent").write_text("#!/bin/sh\n")
+    (old / "cartoagent").chmod(0o755)
+    shadowed = doctor.command_on_path(os.pathsep.join([str(old), ours_dir]))
+    assert shadowed["first"] == str(old / "cartoagent") and not shadowed["is_ours"] and shadowed["ours_on_path"]
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "oldvenv"))
+    assert "pip uninstall cartoagent" in doctor._shadow_advice(shadowed)
+    fine = doctor.command_on_path(os.pathsep.join([ours_dir, str(old)]))
+    assert fine["is_ours"]
+    assert doctor.command_on_path(str(tmp_path / "nothing"))["first"] is None

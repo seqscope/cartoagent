@@ -1,5 +1,5 @@
 """`cartoagent sc mex`: segmented cells (or square pseudo-cells) of a Dataset as single-cell data (10x MEX), built
-from the molecules of its Catalog.
+from the molecules of its Catalog, or (fic route) from a local Run directory's cell x gene sparse TSV.
 
 Per Sample, in OUT/<sample>/:
   barcodes.tsv.gz features.tsv.gz matrix.mtx.gz   genes x cells integer counts (barcode = cell_id, or '<ix>_<iy>'
@@ -27,10 +27,29 @@ Checks: the summed cell counts equal the counts of the molecules in cells, and t
 equals the counts of the kept cells (cells with fewer than --min-tx counts are dropped and reported); a mismatch
 is exit 5. The export zoom is recorded; below the archive's max zoom the molecules are a subsample, the run warns
 and the matrix is marked not for per-cell DE (singlecell.require_full_resolution).
-The fic sptsv / `spatula sptsv2mex` route of miniagent is not ported (docs/adr/0001).
+Routes (--source, docs/adr/0010; `route` in summary.tsv and the provenance):
+  pmtiles  the molecule chunks above (every -r / --whole / --bin-um / --zoom / -l combination).
+  fic      the sptsv route of a Run directory: `spatula sptsv2mex --tsv <s>.<c>.sptsv.tsv --json <s>.<c>.sptsv.json`
+           (the cell x gene counts FICTURE2's cell pipeline wrote), then the same MEX layout (barcodes and genes
+           sorted, genes without counts dropped, cells below --min-tx dropped), labels from `<s>.<c>.leiden.tsv.gz`
+           (the cluster of each cell, which every molecule of the cell carries in '<c>-cell'), x, y from
+           `<s>.<c>.sptsv.cell.metadata.tsv` (the mean molecule position, as the molecule route) or else the
+           `<s>.<c>.leiden.xy.tsv.gz` centroid. Checks: the matrix sums to the sptsv cell totals and, when present,
+           to `<s>.<c>.sptsv.feature.counts.tsv` per gene (exit 5 otherwise). Whole Samples of real cells only.
+           The sptsv is the per-cell table FICTURE2 made, and it holds only the cells and genes that passed its
+           filter (spatula pixel2sptsv: genes under --min-feature-count counts in cells dropped first, then cells
+           under --min-cell-count counts over the kept genes). The values are read from the command in the run's
+           own Makefiles (FicSample.sptsv_filter; 'filter unknown' when it is not there) and stated in the output,
+           the provenance (notes.sptsv_filter) and summary, with the cells and genes of the table against every cell
+           with molecules in `<s>.tiled.tsv` and every gene in `<s>.tiled.features.tsv`. The counts of every cell it
+           has are the molecule route's (checked on a Xenium run: identical per cell x gene); --source pmtiles
+           builds the table from every cell.
+  auto (default) is fic for `--whole` without --bin-um, --zoom or -l when the Run directory has the sptsv, else
+  pmtiles. (Ported from miniagent commands/sc.py; labels and checks as there.)
 """
 
 import gzip
+import json
 import logging
 import os
 import time
@@ -39,7 +58,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import layers as laymod, molecules as M, raster, roi as roimod, singlecell as SC, tools
+from cartoagent import fic as ficmod, layers as laymod, molecules as M, raster, roi as roimod
+from cartoagent import singlecell as SC, tools
 from cartoagent.cli import add_group, echo, stripped
 from cartoagent.dataset import is_remote, open_from_args, require_online
 from cartoagent.errors import AmbiguousError, CartoagentError, ToolFailure, UserFixableError
@@ -51,7 +71,7 @@ AUTO_BIN_UM = 8.0       # pseudo-cell side when the molecules carry no cell_id (
 STRIP_PAD = 1.0         # µm added around each strip export; the strip filter is exact
 LABEL = "__label__"     # accumulator key of the label layer
 NOT_FOR_DE = "not for per-cell DE"
-SUMMARY_COLS = ["sample", "mode", "cell_model", "bin_um", "region", "n_cells", "n_genes", "counts", "n_labelled",
+SUMMARY_COLS = ["sample", "mode", "route", "cell_model", "bin_um", "region", "n_cells", "n_genes", "counts", "n_labelled",
                 "frac_labelled", "molecules_in_cell", "molecules_not_in_cell", "cells_below_min_tx",
                 "counts_below_min_tx", "molecule_rows", "export_zoom", "max_zoom", "subsampled", "for_per_cell_de",
                 "catalog_total_count", "status", "dir"]
@@ -71,7 +91,8 @@ def register(subparsers):
                     "is checked against the molecule counts (exit 5 on a mismatch).")
     g = p.add_argument_group("dataset")
     ref_help = ("Dataset: an Alias of the active Runbook, a CartoStore Dataset or Multi-sample dataset id, a local "
-                "catalog.yaml / multi-catalog.yaml (or its directory), or an s3:// / https:// Catalog URL")
+                "catalog.yaml / multi-catalog.yaml (or its directory), a local Run directory (fic/ and cartl/), or an "
+                "s3:// / https:// Catalog URL")
     g.add_argument("dataset_pos", nargs="?", metavar="DATASET", type=stripped, help=ref_help)
     g.add_argument("--dataset", "-d", type=stripped, help="the Dataset, as an option (same forms as DATASET)")
     g.add_argument("--samples", "--sample", "-s", dest="samples", default="all", type=stripped,
@@ -109,6 +130,13 @@ def register(subparsers):
                    help="export this zoom level of genes_all.pmtiles (default: its max zoom, every molecule). Below "
                         "the max zoom the molecules are a subsample: quick per-cell factor composition only, "
                         "marked not for per-cell DE")
+    p.add_argument("--source", choices=M.SOURCES, default="auto",
+                   help="where the cell x gene counts come from: auto (for --whole on segmented cells without "
+                        "--bin-um, --zoom or -l, the per-cell table FICTURE2 made in a Run directory, when it has "
+                        "one: it keeps only the cells and genes that passed its count filter, as the output states; "
+                        "otherwise the Catalog's molecules), pmtiles (the Catalog's molecules, every cell; "
+                        "reproduces the public numbers), fic (only FICTURE2's per-cell table; exit 4 when it is "
+                        "missing)")
     p.add_argument("--force", action="store_true", help="rebuild Samples whose OUT/<sample>/ already holds a MEX")
     p.add_argument("--refresh", action="store_true", help="re-run the exports even when cached")
     p.add_argument("--out", "-o", required=True, help="output folder (one sub-folder per Sample)")
@@ -377,22 +405,43 @@ def _clear(d):
             p.unlink()
 
 
+def _saved_filter_text(d):
+    """The filter statement an earlier fic-route build of OUT/<sample>/ recorded in its provenance."""
+    try:
+        note = ((json.loads((Path(d) / SC.PROVENANCE).read_text()).get("notes") or {}).get("sptsv_filter")
+                or {}).get("note")
+    except (OSError, ValueError) as e:
+        log.info("%s: no recorded filter (%s)", d, e)
+        note = None
+    return note or ("This per-cell table was made by FICTURE2 with a filter that was not recorded (filter unknown); "
+                    "--force rebuilds it and states the filter. --source pmtiles builds the table from every cell.")
+
+
 def convert_sample(ds, args, lays, out):
     """Build OUT/<sample>/; returns (summary row, label counts table, outputs) or (None, None, []) in dry-run."""
     t0 = time.time()
     d = Path(out) / M.safe_name(ds.sample)
     rois = M.regions(args.roi) if not args.whole else []
     settings = _settings(args, lays, rois)
+    route = mex_route(ds, args, lays)
+    if route == "fic":
+        settings["route"] = "fic"
     if SC.mex_complete(d) and not args.force:
         meta = SC.mex_meta(d)
         if meta.get("settings") == tools.json_safe(settings) and (d / "summary.tsv").exists():
             row = pd.read_csv(d / "summary.tsv", sep="\t").iloc[0].to_dict()
             row["status"] = "skipped (exists)"
+            if route == "fic":   # the per-cell table's filter is stated again (from the Sample's provenance)
+                row["sptsv_filter"] = _saved_filter_text(d)
+                echo(f"  {ds.sample}: {row['sptsv_filter']}")
+                log.warning("%s: %s", ds.sample, row["sptsv_filter"])
             lc = pd.read_csv(d / "label_counts.tsv", sep="\t") if (d / "label_counts.tsv").exists() else None
             echo(f"  {ds.sample}: {d} already holds this MEX (--force rebuilds it)")
             return row, lc, []
         raise UserFixableError(f"{d} holds a MEX made with other settings ({meta.get('settings')}); pass --force "
                                "to rebuild it or choose another --out")
+    if route == "fic":
+        return convert_sample_sptsv(ds, args, d, settings, t0)
     genes_ref = ds.genes_pmtiles()
     if genes_ref is None:
         raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
@@ -462,7 +511,8 @@ def convert_sample(ds, args, lays, out):
     if args.whole and n_cat is not None and not subsampled and b.total != n_cat:
         log.warning("%s: the strips hold %d counts, the Catalog's metainfo %d (molecules outside its bbox?)",
                     ds.sample, b.total, n_cat)
-    row = {"sample": ds.sample, "mode": b.mode, "cell_model": b.cell_model, "bin_um": b.bin_um, "region": region,
+    row = {"sample": ds.sample, "mode": b.mode, "route": "pmtiles", "cell_model": b.cell_model, "bin_um": b.bin_um,
+           "region": region,
            "n_cells": len(barcodes), "n_genes": len(res["genes"]), "counts": written, "n_labelled": n_lab,
            "frac_labelled": round(n_lab / len(barcodes), 6) if len(barcodes) else None,
            "molecules_in_cell": b.in_cell, "molecules_not_in_cell": b.total - b.in_cell,
@@ -479,7 +529,9 @@ def convert_sample(ds, args, lays, out):
     write_tsv(pd.DataFrame([row], columns=SUMMARY_COLS), d / "summary.tsv")
     write_tsv(lc, d / "label_counts.tsv")
     outputs += [d / "summary.tsv", d / "label_counts.tsv"]
-    params = dict(settings=tools.json_safe(settings), mode=b.mode, bin_um=b.bin_um, cell_model=b.cell_model,
+    params = dict(settings=tools.json_safe(settings), mode=b.mode, route="pmtiles",
+                  source=getattr(args, "source", "auto"),
+                  bin_um=b.bin_um, cell_model=b.cell_model,
                   label_layer=b.label_layer.id if b.label_layer else None, min_tx=args.min_tx,
                   export_zoom=export_zoom, max_zoom=max_zoom, subsampled=subsampled, for_per_cell_de=not subsampled,
                   strip_um=args.strip_um if args.whole else None, elapsed_s=round(time.time() - t0, 2))
@@ -492,7 +544,7 @@ def convert_sample(ds, args, lays, out):
              "label_name": "the Catalog's factor names (AI aliases stay DRAFT until approved)",
              "warning": (f"zoom-{export_zoom} tiles below the max zoom {max_zoom}: subsampled molecules, {NOT_FOR_DE}"
                          if subsampled else None)}
-    inputs = {"dataset": ds.name, "sample": ds.sample, "genes_pmtiles": str(genes_ref),
+    inputs = {"dataset": ds.provenance_record(route="pmtiles"), "sample": ds.sample, "genes_pmtiles": str(genes_ref),
               "rois": [str(r) for r in args.roi]}
     prov = tools.write_provenance(d / "sc_mex", inputs=inputs, outputs=outputs, params=params, notes=notes)
     if prov:
@@ -500,6 +552,299 @@ def convert_sample(ds, args, lays, out):
     echo(f"  {ds.sample}: {row['n_cells']} {'cells' if b.mode == 'cells' else 'pseudo-cells'} x {row['n_genes']} "
          f"genes, {written} counts, {n_lab} labelled; {row['molecules_not_in_cell']} counts not in a cell"
          + (f"; SUBSAMPLED (zoom {export_zoom}), {NOT_FOR_DE}" if subsampled else ""))
+    return row, lc, outputs
+
+
+# ---------------------------------------------------------------- the fic route (sptsv)
+
+def sptsv_unavailable(ds, args, lays):
+    """None when the sptsv route can build this Sample's matrix (a Run directory's `<s>.<c>.sptsv.tsv/.json` for a
+    --whole real-cell run without --bin-um, --zoom or -l), else why not (text). Checks only: records nothing."""
+    why = M._fic_off(ds)
+    if why:
+        return why
+    if not args.whole:
+        return "FICTURE2's per-cell table covers whole Samples only; with -r the cells are counted from the molecules"
+    if args.bin_um is not None:
+        return "--bin-um pseudo-cells are built from molecules"
+    if args.zoom is not None:
+        return "--zoom reads the genes PMTiles"
+    if lays:
+        return "-l per-cell factor counts are built from molecules"
+    try:
+        cm = ds.cell_entry(args.cell_model)["id"]
+    except AmbiguousError:
+        raise
+    except UserFixableError as e:
+        return str(e)
+    if ds.sptsv_prefix(cm, record=False) is None:
+        return (f"no FICTURE2 per-cell table for {cm} ({ds.fic_sample}.<cell model>.sptsv.tsv + .json) in "
+                f"{ds.fic.sdir}")
+    return None
+
+
+def mex_route(ds, args, lays):
+    """The Route of one Sample's MEX: 'fic' (sptsv) or 'pmtiles' (molecule chunks). auto: fic when
+    sptsv_unavailable is None; an explicit fic that cannot be met exits 4 saying why."""
+    source = getattr(args, "source", "auto") or "auto"
+    M._check_source(source)
+    if source == "pmtiles":
+        return "pmtiles"
+    why = sptsv_unavailable(ds, args, lays)
+    if why is None:
+        return "fic"
+    if source == "fic":
+        raise UserFixableError(f"--source fic (FICTURE2's per-cell table) is not available for "
+                               f"{ds.name}/{ds.sample}: {why}. Use --source pmtiles (or auto)")
+    return "pmtiles"
+
+
+def _feature_counts(path):
+    """{gene: count} of a two-column feature.counts.tsv (gene, count; no header), or None when it is absent."""
+    if path is None or not Path(path).exists():
+        return None
+    t = pd.read_csv(path, sep="\t", header=None, dtype={0: str})
+    t = t[pd.to_numeric(t[1], errors="coerce").notna()]
+    return dict(zip(t[0].astype(str), t[1].astype(float)))
+
+
+def _cells_xy(ds, cm, pre, barcodes):
+    """(x, y, source) per barcode: the sptsv cell metadata (X, Y = mean molecule position), else the leiden.xy
+    centroid, else NaN."""
+    meta = Path(f"{pre}.cell.metadata.tsv")
+    src, t = None, None
+    if meta.exists():
+        t, src = pd.read_csv(meta, sep="\t", dtype={"cell_id": str}, usecols=["cell_id", "X", "Y"]), str(meta)
+    else:
+        xy = ds.cell_xy(cm)
+        if xy is not None:
+            t, src = pd.read_csv(xy, sep="\t", dtype={"cell_id": str}, usecols=["cell_id", "X", "Y"]), str(xy)
+    if t is None:
+        nan = np.full(len(barcodes), np.nan)
+        return nan, nan, None
+    t = t.drop_duplicates("cell_id").set_index("cell_id")
+    return t["X"].reindex(barcodes).to_numpy(float), t["Y"].reindex(barcodes).to_numpy(float), src
+
+
+def _cluster_labels(ds, cm, barcodes):
+    """(label per barcode as int64, -1 = none; cells in the cluster file; of them not in the matrix; path) from the
+    Run directory's `<s>.<c>.leiden.tsv.gz` (cell_id, topK). Without the file every label is -1 (logged)."""
+    cl = ds.cell_clusters(cm)
+    if cl is None:
+        log.warning("%s/%s: no %s.leiden.tsv.gz cluster file; the cells are left without labels", ds.name, ds.sample,
+                    cm)
+        return np.full(len(barcodes), -1, np.int64), None, None, None
+    t = pd.read_csv(cl, sep="\t", dtype={"cell_id": str})
+    kcol = "topK" if "topK" in t.columns else t.columns[1]
+    k = pd.to_numeric(t[kcol], errors="coerce")
+    lut = dict(zip(t["cell_id"], k))
+    lab = np.array([lut.get(b, np.nan) for b in barcodes], float)
+    lab = np.where(np.isfinite(lab), lab, -1).astype(np.int64)
+    have = set(barcodes)
+    return lab, int(len(t)), int((~t["cell_id"].isin(have)).sum()), str(cl)
+
+
+def sptsv_filter_text(filt, sizes):
+    """Plain description of the filter of a run's per-cell table (FicSample.sptsv_filter, or None) and of how much
+    it kept (sizes: {cells, genes, cells_all, genes_all}; the *_all values may be None)."""
+    if filt is None:
+        what = ("This per-cell table was made by FICTURE2 with a filter that is not recorded in the run's Makefiles "
+                "(filter unknown)")
+    else:
+        dflt = set(filt.get("defaulted") or [])
+        parts = [f"genes with fewer than {filt['min_feature_count']} counts in cells were left out first, then "
+                 f"cells with fewer than {filt['min_cell_count']} counts over the remaining genes"
+                 + (" (spatula's default)" if dflt & {"min_cell_count", "min_feature_count"} else "")]
+        for key, text in (("include_feature_list", "only the genes listed in {} were counted"),
+                          ("exclude_feature_list", "the genes listed in {} were not counted"),
+                          ("include_feature_regex", "only genes matching {} were counted"),
+                          ("exclude_feature_regex", "genes matching {} were not counted"),
+                          ("include_feature_substr", "only genes whose name contains {} were counted"),
+                          ("exclude_feature_substr", "genes whose name contains {} were not counted"),
+                          ("include_id_list", "only the cells listed in {} were kept"),
+                          ("exclude_id_list", "the cells listed in {} were left out")):
+            if filt.get(key):
+                parts.append(text.format(filt[key]))
+        what = (f"This per-cell table was made by FICTURE2 (spatula pixel2sptsv in {Path(filt['makefile']).name}): "
+                + "; ".join(parts))
+    have = f"it has {sizes['cells']:,} cells and {sizes['genes']:,} genes"
+    if sizes.get("cells_all") is not None:
+        have = f"it has {sizes['cells']:,} of the {sizes['cells_all']:,} cells with molecules"
+        have += (f" and {sizes['genes']:,} of the {sizes['genes_all']:,} genes" if sizes.get("genes_all") is not None
+                 else f" and {sizes['genes']:,} genes")
+    return f"{what}; {have}. --source pmtiles builds the table from every cell."
+
+
+def _all_cells(ds, filt, chunk=5_000_000):
+    """What the run's tiled molecules (`<s>.tiled.tsv`, read in chunks) hold for the whole Sample, before any filter:
+    {cells_all: distinct cell ids other than the filter's --ignore-ids (spatula's default when the filter is unknown),
+    genes_all: genes of `<s>.tiled.features.tsv`, in_cell / not_in_cell: counts with and without a cell id
+    (molecules.NO_CELL, the meaning of these columns on the molecule route)}; a value is None when it cannot be read."""
+    out = {"cells_all": None, "genes_all": None, "in_cell": None, "not_in_cell": None}
+    feats = ds.fic.features() if ds.fic is not None else None
+    if feats is not None:
+        out["genes_all"] = len(_feature_counts(feats))
+    if ds.tiled_prefix(record=False) is None:
+        return out
+    pre = ds.tiled_prefix()
+    path = Path(f"{pre}.tsv")
+    try:
+        cols = [c.lstrip("#") for c in read_header(path)]
+        if "cell_id" not in cols:
+            return out
+        use = ["cell_id"] + (["count"] if "count" in cols else [])
+        per_cell = None
+        for df in pd.read_csv(path, sep="\t", comment=None, header=0, names=cols, usecols=use,
+                              dtype={"cell_id": str}, keep_default_na=False, chunksize=chunk):
+            cnt = df["count"] if "count" in df.columns else pd.Series(1, index=df.index)
+            g = cnt.groupby(df["cell_id"]).sum()
+            per_cell = g if per_cell is None else per_cell.add(g, fill_value=0)
+    except (OSError, ValueError, pd.errors.ParserError, pd.errors.EmptyDataError) as e:
+        log.info("%s: cells with molecules not counted (%s)", path, e)
+        return out
+    if per_cell is None:
+        return out
+    ids = per_cell.index.astype(str)
+    ignore = set(str((filt or {}).get("ignore_ids") or ficmod.SPTSV_IGNORE_IDS).split(","))
+    out["cells_all"] = int(sum(i not in ignore for i in ids))
+    no_cell = ids.isin(M.NO_CELL)
+    out["in_cell"] = int(round(float(per_cell[~no_cell].sum())))
+    out["not_in_cell"] = int(round(float(per_cell[no_cell].sum())))
+    return out
+
+
+def convert_sample_sptsv(ds, args, d, settings, t0):
+    """OUT/<sample>/ from the Run directory's sptsv (spatula sptsv2mex); returns (summary row, label counts,
+    outputs), or (None, None, []) in dry-run. Ported from miniagent commands/sc.py convert_sample / _cell_table /
+    _verify (here: barcodes and genes sorted, genes without counts and cells below --min-tx dropped, mismatches are
+    exit 5)."""
+    cm = ds.cell_entry(args.cell_model)["id"]
+    pre = ds.sptsv_prefix(cm)
+    tmp = Path(d) / ".sptsv2mex"
+    if not tools.is_dry_run():
+        d.mkdir(parents=True, exist_ok=True)
+        _clear(d)
+        if tmp.exists():
+            for f in tmp.iterdir():
+                f.unlink()
+    tools.run(["spatula", "sptsv2mex", "--tsv", f"{pre}.tsv", "--json", f"{pre}.json", "--out-dir", tmp])
+    if tools.is_dry_run():
+        return None, None, []
+    X0, bc0, genes0 = SC.read_mex(tmp)
+    for f in tmp.iterdir():
+        f.unlink()
+    tmp.rmdir()
+    X0 = X0.tocsr()
+    X0.data = np.rint(X0.data)
+    n_counts0 = np.asarray(X0.sum(1)).ravel().astype(np.int64)
+    in_cell = int(n_counts0.sum())
+    # checks: per cell against the sptsv cell metadata, per gene against its feature.counts
+    meta = Path(f"{pre}.cell.metadata.tsv")
+    if meta.exists():
+        mt = pd.read_csv(meta, sep="\t", dtype={"cell_id": str}, usecols=["cell_id", "counts"])
+        lut = dict(zip(mt["cell_id"], mt["counts"].astype(np.int64)))
+        want = np.array([lut.get(b, -1) for b in bc0], np.int64)
+        if (want != n_counts0).any():
+            raise ToolFailure(f"{ds.sample}: {int((want != n_counts0).sum())} cells of the MEX from {pre}.tsv differ "
+                              f"from their counts in {meta.name}")
+    fc = _feature_counts(f"{pre}.feature.counts.tsv")
+    gsum = dict(zip(genes0, np.asarray(X0.sum(0)).ravel()))
+    gene_diff = (max(abs(gsum.get(g, 0.0) - fc.get(g, 0.0)) for g in set(fc) | set(gsum)) if fc is not None
+                 else None)
+    if gene_diff is not None and gene_diff > 0.5:
+        raise ToolFailure(f"{ds.sample}: MEX gene sums differ from {pre}.feature.counts.tsv by up to {gene_diff:g}")
+    # the layout of the molecule route: barcodes and genes sorted, genes without counts dropped, --min-tx
+    order = np.argsort(np.asarray(bc0, dtype=object).astype(str), kind="stable")
+    gtot = np.asarray(X0.sum(0)).ravel()
+    gkeep = [i for i in np.argsort(np.asarray(genes0, dtype=object).astype(str), kind="stable") if gtot[i] > 0]
+    keepc = n_counts0[order] >= args.min_tx
+    idx = order[keepc]
+    X = X0[idx][:, gkeep].tocsr()
+    barcodes = [bc0[i] for i in idx]
+    genes = [genes0[i] for i in gkeep]
+    dropped = int(n_counts0[order][~keepc].sum())
+    names = _names(ds, cm)
+    lab, n_cluster, cluster_not_in_mex, cl_path = _cluster_labels(ds, cm, barcodes)
+    x, y, xy_src = _cells_xy(ds, cm, pre, barcodes)
+    outputs = SC.write_mex(d, X, barcodes, genes)
+    label = pd.array(np.where(lab >= 0, lab, 0), dtype="Int64")
+    label[lab < 0] = pd.NA
+    cells = pd.DataFrame({"barcode": barcodes, "x": x, "y": y, "label": label,
+                          "label_name": [names.get(int(k), str(int(k))) if k >= 0 else "NA" for k in lab],
+                          "n_counts": np.asarray(X.sum(1)).ravel().astype(np.int64), "n_genes": np.diff(X.indptr)})
+    cells.to_csv(d / SC.CELLS_FILE, sep="\t", index=False, na_rep="NA", float_format="%.3f")
+    outputs.append(d / SC.CELLS_FILE)
+    back = SC.read_mtx(d / "matrix.mtx.gz")
+    written = int(round(float(back.sum())))
+    if written != in_cell - dropped:
+        raise ToolFailure(f"{ds.sample}: matrix.mtx.gz sums to {written} counts, the per-cell table's cells kept to "
+                          f"{in_cell - dropped} ({in_cell} in cells, {dropped} in cells below --min-tx)")
+    feats = ds.fic.features() if ds.fic is not None else None
+    total = int(round(sum(_feature_counts(feats).values()))) if feats is not None else None
+    n_lab = int((lab >= 0).sum())
+    filt = ds.fic.sptsv_filter(cm) if ds.fic is not None else None
+    allc = _all_cells(ds, filt)
+    cells_all, genes_all = allc["cells_all"], allc["genes_all"]
+    sizes = {"cells": len(bc0), "genes": len(genes0), "cells_all": cells_all, "genes_all": genes_all}
+    # molecules_in_cell / not_in_cell mean what they mean on the molecule route: counts with and without a cell id
+    # in the run's molecules, before the per-cell table's filter (None when the molecules carry no cell id)
+    mol_in, mol_out = allc["in_cell"], allc["not_in_cell"]
+    filt_text = sptsv_filter_text(filt, sizes)
+    row = {"sample": ds.sample, "mode": "cells", "route": "fic", "cell_model": cm, "bin_um": None, "region": "whole",
+           "n_cells": len(barcodes), "n_genes": len(genes), "counts": written, "n_labelled": n_lab,
+           "frac_labelled": round(n_lab / len(barcodes), 6) if len(barcodes) else None,
+           "molecules_in_cell": mol_in, "molecules_not_in_cell": mol_out,
+           "cells_below_min_tx": int((~keepc).sum()), "counts_below_min_tx": dropped, "molecule_rows": None,
+           "export_zoom": None, "max_zoom": None, "subsampled": False, "for_per_cell_de": True,
+           "catalog_total_count": ds.n_molecules(), "status": "converted", "dir": str(d)}
+    lc = cells[cells["label"].notna()].groupby("label").size().rename("n_cells").reset_index()
+    lc.insert(0, "sample", ds.sample)
+    lc["name"] = [names.get(int(k), str(k)) for k in lc["label"]]
+    lc = lc[["sample", "label", "name", "n_cells"]]
+    write_tsv(pd.DataFrame([row], columns=SUMMARY_COLS), d / "summary.tsv")
+    write_tsv(lc, d / "label_counts.tsv")
+    outputs += [d / "summary.tsv", d / "label_counts.tsv"]
+    params = dict(settings=tools.json_safe(settings), mode="cells", route="fic",
+                  source=getattr(args, "source", "auto"), bin_um=None, cell_model=cm,
+                  label_layer=f"{cm}-cell" if cl_path else None, min_tx=args.min_tx, export_zoom=None,
+                  max_zoom=None, subsampled=False, for_per_cell_de=True, strip_um=None,
+                  elapsed_s=round(time.time() - t0, 2))
+    notes = {"verify": {"counts_in_table": in_cell, "counts_below_min_tx": dropped, "matrix_sum": written,
+                        "gene_sums_max_abs_diff": gene_diff, "cell_metadata_checked": meta.exists()},
+             "molecules": {"in_cell": mol_in, "not_in_cell": mol_out, "total": total,
+                           "in_cells_left_out_of_table": (mol_in - in_cell) if mol_in is not None else None,
+                           "source": "the run's tiled molecules (<s>.tiled.tsv), cell ids not in "
+                                     + ",".join(M.NO_CELL)},
+             "cluster_file": {"cells": n_cluster, "not_in_matrix": cluster_not_in_mex},
+             "sptsv_filter": {"known": filt is not None,
+                              **({k: filt.get(k) for k in (*ficmod.SPTSV_FILTER_OPTS.values(), "ignore_ids_used",
+                                                           "defaulted")} if filt else {}),
+                              "makefile": (str(Path(filt["makefile"]).relative_to(ds.run_root))
+                                           if filt and ds.run_root is not None else None),
+                              "cells_in_table": sizes["cells"], "genes_in_table": sizes["genes"],
+                              "cells_with_molecules": cells_all, "genes_in_run": genes_all,
+                              "smallest_cell_counts": int(n_counts0.min()) if len(n_counts0) else None,
+                              "note": filt_text},
+             "barcodes": "cell_id of FICTURE2's per-cell table (spatula sptsv2mex without the random key)",
+             "label": f"the cell's cluster in {Path(cl_path).name}" if cl_path else "none",
+             "xy": xy_src,
+             "label_name": "the Catalog's factor names (AI aliases stay DRAFT until approved)"}
+    extra = [str(p) for p in (meta, Path(f"{pre}.feature.counts.tsv")) if p.exists()]
+    extra += [filt["makefile"]] if filt else []
+    inputs = {"dataset": ds.provenance_record(route="fic", files=extra), "sample": ds.sample,
+              "sptsv": str(pre), "cell_model": cm}
+    prov = tools.write_provenance(d / "sc_mex", inputs=inputs, outputs=outputs, params=params, notes=notes)
+    if prov:
+        outputs.append(prov)
+    echo(f"  {ds.sample}: {row['n_cells']} cells x {row['n_genes']} genes, {written} counts, {n_lab} labelled "
+         f"(from FICTURE2's per-cell table)")
+    echo(f"  {ds.sample}: {filt_text}")
+    if filt is None or (cells_all is not None and cells_all > sizes["cells"]):
+        log.warning("%s: %s", ds.sample, filt_text)
+    if cluster_not_in_mex:
+        log.warning("%s: %d of the %d clustered cells are not in the per-cell table", ds.sample, cluster_not_in_mex,
+                    n_cluster)
+    row = dict(row, sptsv_filter=filt_text)
     return row, lc, outputs
 
 
@@ -565,13 +910,18 @@ def run_mex(args):
     n_lab = int(summ["n_labelled"].sum())
     warning = (f"Samples {', '.join(map(str, sub))}: tiles below max zoom (subsampled molecules); the matrix is "
                f"{NOT_FOR_DE}" if sub else None)
+    # Samples read from a run's per-cell table (sptsv route): the filter that table used, in plain words
+    filters = {str(r["sample"]): r["sptsv_filter"] for r in rows if r.get("sptsv_filter")}
     prov = tools.write_provenance(out / "sc_mex", inputs={"dataset": args.dataset or args.dataset_pos,
                                                           "samples": samples, "rois": list(args.roi)},
                                   outputs=[*top, *outputs],
                                   params={"whole": args.whole, "bin_um": args.bin_um, "cell_model": args.cell_model,
+                                          "source": getattr(args, "source", "auto"),
+                                          "routes": {str(r["sample"]): r.get("route") for r in rows},
                                           "layers": _layer_spec(args) or None, "min_tx": args.min_tx,
                                           "zoom": args.zoom, "elapsed_s": round(time.time() - t0, 2)},
-                                  notes={"warning": warning, "subsampled_samples": sub})
+                                  notes={"warning": warning, "subsampled_samples": sub,
+                                         "per_cell_table_filter": filters or None})
     for o in top + ([prov] if prov else []):
         echo(str(o))
     return {"dataset": args.dataset or args.dataset_pos, "out": str(out),
@@ -580,6 +930,7 @@ def run_mex(args):
             "frac_labelled": round(n_lab / n_cells, 6) if n_cells else None,
             "molecules_not_in_cell": int(summ["molecules_not_in_cell"].sum()),
             "subsampled": bool(sub), "for_per_cell_de": not sub, "warning": warning,
+            "per_cell_table_filter": filters or None,
             "summary": str(top[0]), "label_counts": str(top[1]), "provenance": str(prov) if prov else None}
 
 

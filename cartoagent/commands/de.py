@@ -3,9 +3,19 @@
 Plugins of this group live in commands/_de/: `de cells` (segmented cells, cells.py) and `de genes` (label-free
 gene DE between two regions, genes.py).
 
-The pixel tests (`de region`, and `de samples` with the default --method pixel) read the per-molecule factor posteriors (top-3 K/P) that the Catalog's genes PMTiles carry for each
-pixel-level decode (`<decode_id>_K1..P3`), straight from the archive (punkst fetches only the tiles that meet the
-regions; s3:// archives are read anonymously). Molecules are binned into --grid-size µm units per factor
+The pixel tests (`de region`, and `de samples` with the default --method pixel) read per-molecule factor
+posteriors on one of two Routes (--source, docs/adr/0010):
+  pmtiles  the top-3 K/P that the Catalog's genes PMTiles carry for each pixel-level decode
+           (`<decode_id>_K1..P3`), straight from the archive (punkst fetches only the tiles that meet the regions;
+           s3:// archives are read anonymously);
+  fic      a local Run directory's punkst decode `<s>.<decode>.bin/.index` (`--anno <prefix> --binary`); a pixel-mode
+           decode (no per-molecule records) also needs the tiled molecules (`--pts <s>.tiled --icol-*`). punkst
+           reads both through the same options (script/multi_cde_region_pixel.cpp; multi_cde_pixel.cpp reads `anno`
+           and `pts` columns per contrast row, so `de samples` takes the route too).
+  auto (default) is fic when the Run directory has the files of every Sample, else pmtiles: one run never mixes
+  the two. Both routes get the same --features list (the Catalog's panel) and --K. The fic route avoids the
+  PMTiles' label loss on pixel edges, so a pixel-mode decode can test slightly more molecules than pmtiles.
+Molecules are binned into --grid-size µm units per factor
 (soft, weighted by P); per gene punkst fits a binomial GLM with robust standard errors, so the test accounts
 for unit-to-unit variation instead of treating every molecule as independent (the inflation de-chisq on a
 pseudobulk suffers from).
@@ -17,8 +27,10 @@ pseudobulk suffers from).
            or one -r for every Sample) become region rows of a punkst contrast file.
   samples --method pois|nb
            punkst multi-conditional-de-pois (or -nb, negative binomial) on hexagon units: each Sample's whole
-           molecules cut into --hex-size hexagons (fitprep.hex_units: the model's hexagon PMTiles lattice when it
-           has one at that pitch, else punkst pts2tiles + tiles2hex on the genes_all export), plus the Catalog's
+           molecules cut into --hex-size hexagons (fitprep.hex_units: on the fic route a Run directory's own
+           `<s>.hex_<N>.txt/.json` when N equals --hex-size, with the run's `fic/<m>.model.tsv`; else the model's
+           hexagon PMTiles lattice when it has one at that pitch, else punkst pts2tiles + tiles2hex on the
+           genes_all export), plus the Catalog's
            model matrix written as a punkst model TSV (`Feature 0..K-1`). punkst re-estimates each unit's theta
            from that matrix and fits, per gene and factor, a mixture Poisson regression
            lambda = sum_k theta_k g^-1(eta0 + x b) with x = -1 for A and +1 for B (--link log1p or log).
@@ -46,7 +58,8 @@ Outputs (next to --out):
         punkst's pseudocount, shared by every such gene of the factor)
   <out>.<A>_vs_<B>.da.tidy.tsv   differential abundance: contrast K name count_a count_b fc log10p
         n_units_a n_units_b low_n direction
-  <out>.features.txt (the genes tested), [<out>.contrast.tsv], <out>.de.provenance.json
+  <out>.features.txt (the genes tested), [<out>.contrast.tsv], <out>.de.provenance.json (inputs.dataset: the
+        Dataset record of Dataset.provenance_record with the concrete route and the Run directory files read)
 samples --contrast FILE: <A>_vs_<B> becomes each contrast column's name, A its -1 rows and B its +1 rows
 (named by their `label`, 'l1+l2' for several rows; count_*, n_units_* and factor_count_* summed over them).
 fdr is Benjamini-Hochberg over all rows of the contrast (from punkst log10p; log10p = inf counts as the
@@ -77,12 +90,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import fitprep, layers as laymod, molecules as M, roi as roimod, stats as ST, tools
+from cartoagent import fic as ficmod, fitprep, layers as laymod, molecules as M, roi as roimod, stats as ST, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.dataset import is_remote, open_from_args, require_online
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.plugins import register_subcommands
-from cartoagent.tsv import read_tsv, write_tsv
+from cartoagent.tsv import read_header, read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
 
@@ -100,7 +113,8 @@ def register(subparsers):
     sub = add_group(
         subparsers, "de", help="conditional DE within each factor (punkst): ROI vs ROI, Samples vs Samples",
         description="Conditional differential expression within each factor of a pixel-level decode, with punkst "
-                    "on the Catalog's genes PMTiles: `de region` (two ROIs, or the whole Sample vs one ROI, in "
+                    "on the Catalog's genes PMTiles or, for a local Run directory, its FICTURE2 decode files "
+                    "(--source): `de region` (two ROIs, or the whole Sample vs one ROI, in "
                     "one Sample) and `de samples` (Samples of a Multi-sample dataset on their shared model). "
                     "Contrast A_vs_B: beta > 0 means higher in B. Two more subcommands do not use punkst: `de "
                     "genes` (label-free gene DE between two regions of one Sample, a spatial block test from "
@@ -145,7 +159,9 @@ def register(subparsers):
     _pixel_args(d, mgt_default="30 with ROIs or a --contrast file with a region column, 100 for whole Samples "
                                "and for pois/nb (the gene's total count over both groups)", pois=True)
     d.add_argument("--contrast", metavar="TSV",
-                   help="a ready punkst contrast file (`pmtiles region label <contrast>...`; -1 = A, +1 = B); "
+                   help="a ready punkst contrast file (`pmtiles region label <contrast>...`, or `anno pts region "
+                        "label <contrast>...` naming a Run directory's decode prefixes and tiled molecules; one "
+                        "kind for every row; -1 = A, +1 = B); "
                         "overrides --roi (--samples only picks the Sample whose layer is used); each contrast "
                         "column is tidied like the -r route, A and B named by their rows' labels ('l1+l2' for "
                         "several rows)")
@@ -193,6 +209,12 @@ def _pixel_args(p, mgt_default, pois=False):
                         + (" (pois/nb: when fewer hexagons hold the gene)" if pois else "") + " [10]")
     p.add_argument("--allow-remote-whole", action="store_true",
                    help="allow a whole-Sample input from a remote Catalog (streams the full genes PMTiles)")
+    p.add_argument("--source", choices=M.SOURCES, default="auto",
+                   help="where to read the molecules from: auto (a local Run directory's FICTURE2 output when "
+                        "every Sample has the files, else the Catalog's PMTiles), pmtiles (the Catalog's PMTiles; "
+                        "reproduces the public numbers), fic (only the FICTURE2 output: the decode file"
+                        + (", or for pois/nb the run's <s>.hex_<N> units and model matrix" if pois else "")
+                        + "; exit 4 when unavailable)")
 
 
 # ---------------------------------------------------------------- tidy
@@ -394,6 +416,90 @@ def pmtiles_flags(ly, features):
             "--pmtiles-factor-prefix", ly.decode_id, "--K", int(ly.n_labels), "--features", features]
 
 
+#: Column names of a Run directory's tiled molecules (`<s>.tiled.tsv`, header `#X Y gene count ...`) that punkst
+#: --pts reads (format names, case-insensitive; the first match wins).
+PTS_NAMES = {"x": ("x",), "y": ("y",), "feature": ("gene", "feature"), "val": ("count", "counts")}
+
+
+def pts_columns(tiled):
+    """punkst --icol-x/-y/-feature/-val of a tiled molecule TSV, read from its header; a file without a header
+    (its first field a number) has FICTURE2's tiled layout x y gene count. UserFixableError when a named column is
+    missing."""
+    path = f"{tiled}.tsv"
+    hdr = [h.lstrip("#").strip().lower() for h in read_header(path)] if Path(path).exists() else []
+    try:
+        float(hdr[0])
+        hdr = []
+    except (IndexError, ValueError):
+        pass
+    if not hdr:
+        hdr = ["x", "y", "gene", "count"]
+    out = []
+    for key, names in PTS_NAMES.items():
+        hit = [i for i, h in enumerate(hdr) if h in names]
+        if not hit:
+            raise UserFixableError(f"{path}: no {'/'.join(names)} column in the header {hdr[:8]}")
+        out += [f"--icol-{key}", hit[0]]
+    return out
+
+
+def pixel_input(ds, ly, route, features):
+    """How punkst reads one Sample's decode on a Route: {route, ref (genes PMTiles or decode prefix), pts (tiled
+    prefix for a pixel-mode decode, else None), single_molecule, flags (Route options: --pmtiles-* or --binary, plus
+    --K and --features)}. Records the Run directory files read (ds hooks) on the fic route.
+    Ported from miniagent commands/de.py pixel_input (fic: `--anno <prefix> --binary [--pts <tiled> --icol-*]`)."""
+    if route == "pmtiles":
+        ref = genes_ref(ds, decode_ids=[ly.decode_id])
+        return {"route": "pmtiles", "ref": ref, "pts": None, "single_molecule": None,
+                "flags": pmtiles_flags(ly, features)}
+    pre = ly.pixel_decode()
+    if pre is None:
+        raise UserFixableError(f"{ds.name}/{ds.sample}: no local .bin + .index decode for {ly.id} (source fic)")
+    info = ficmod.index_info(pre)
+    if info["three_d"]:
+        raise UserFixableError(f"{pre}.bin is a 3D decode; conditional pixel DE reads 2D decodes only")
+    K = int(ly.n_labels)
+    if info["k"] and int(info["k"]) != K:
+        raise UserFixableError(f"{pre}.index holds K = {info['k']}, but layer {ly.id} has {K} labels")
+    pts = None
+    flags = ["--binary", "--K", K, "--features", features]
+    if not info["single_molecule"]:   # pixel grid: the molecules come from the tiled file (punkst requires --pts)
+        pts = ds.tiled_prefix()
+        if pts is None:
+            raise UserFixableError(f"{ly.id}: the pixel-mode decode {pre} needs the local {ds.fic_sample}.tiled "
+                                   "molecules (--pts), which the Run directory lacks; use --source pmtiles")
+    return {"route": "fic", "ref": pre, "pts": pts, "single_molecule": bool(info["single_molecule"]),
+            "flags": flags}
+
+
+def _pts_flags(inps):
+    """--icol-* for the tiled files of the inputs that carry --pts ([] when none does)."""
+    pts = [i["pts"] for i in inps if i.get("pts") is not None]
+    return pts_columns(pts[0]) if pts else []
+
+
+def choose_route(dss, lys, source):
+    """One Route for every Sample (a run never mixes inputs): M.choose_source per Sample; with 'auto', pmtiles for
+    all when any Sample lacks the fic files (logged). An explicit 'fic' that a Sample cannot meet exits 4."""
+    routes = [M.choose_source(d, [ly], source) for d, ly in zip(dss, lys)]
+    if len(set(routes)) == 1:
+        return routes[0]
+    log.warning("--source auto: Samples %s have FICTURE2 output on this machine and %s do not, so every Sample is "
+                "read from its Catalog's PMTiles (Samples are never mixed between the two)",
+                ", ".join(d.sample for d, r in zip(dss, routes) if r == "fic"),
+                ", ".join(d.sample for d, r in zip(dss, routes) if r != "fic"))
+    for d, ly in zip(dss, lys):
+        M.choose_source(d, [ly], "pmtiles")   # exit 4 for a local-only layer
+    return "pmtiles"
+
+
+def _dataset_records(dss, route):
+    """inputs.dataset of a run: one Dataset.provenance_record, or {sample: record} for several Samples."""
+    if len(dss) == 1:
+        return dss[0].provenance_record(route=route)
+    return {d.sample: d.provenance_record(route=route) for d in dss}
+
+
 def _min_gene_total(args, default):
     return args.min_gene_total if args.min_gene_total is not None else default
 
@@ -413,8 +519,9 @@ def _common_flags(args, min_gene_total):
     return c
 
 
-def _params(args, mgt, direction):
-    return {"method": "pixel", "grid_size": _grid_size(args), "min_count": _pixel_min_count(args),
+def _params(args, mgt, direction, route=None):
+    return {"method": "pixel", "source": getattr(args, "source", "auto"), "route": route,
+            "grid_size": _grid_size(args), "min_count": _pixel_min_count(args),
             "min_gene_total": mgt,
             "min_prob": args.min_prob, "perm": args.perm, "seed": args.seed if args.perm else None,
             "min_units": args.min_units, "max_pval": args.max_pval, "direction": direction}
@@ -527,31 +634,37 @@ def run_region(args):
     if not 1 <= len(args.roi) <= 2:
         raise UserFixableError("de region needs one --roi (vs the whole Sample) or two (A then B)")
     rs = [roimod.load_roi(r) for r in args.roi]
-    ref = genes_ref(ds, decode_ids=[ly.decode_id])
+    route = M.choose_source(ds, [ly], getattr(args, "source", "auto"))
+    feats, n_genes = write_features([ds], f"{out}.features.txt")
+    inp = pixel_input(ds, ly, route, feats)
     if len(rs) == 1:
-        if is_remote(ref) and not args.allow_remote_whole:
+        if route == "pmtiles" and is_remote(inp["ref"]) and not args.allow_remote_whole:
             raise UserFixableError(f"de region with one --roi uses the whole Sample as reference: {REMOTE_WHOLE}; "
                                    "give a second --roi as reference, or pass --allow-remote-whole")
         rs = [roimod.Roi(M.safe_name(args.ref_label), _sample_rect(ds))] + rs
     labels = _labels([r.name for r in rs])
     geos = [roimod.tool_geojson(r) for r in rs]
-    feats, n_genes = write_features([ds], f"{out}.features.txt")
     mgt = _min_gene_total(args, 30)
-    cmd = ["punkst", "conditional-de-region-pixel", "--pmtiles", ref, *pmtiles_flags(ly, feats),
+    src = ["--pmtiles", inp["ref"]] if route == "pmtiles" else ["--anno", inp["ref"]]
+    if inp["pts"] is not None:
+        src += ["--pts", inp["pts"], *pts_columns(inp["pts"])]
+    cmd = ["punkst", "conditional-de-region-pixel", *src, *inp["flags"],
            "--region-neg", geos[0], "--region-pos", geos[1],
            "--region-label-neg", labels[0], "--region-label-pos", labels[1],
            *_common_flags(args, mgt), "--out", out]
     tools.run(cmd)
     if tools.is_dry_run():
-        return _dry({"dataset": ds.name, "sample": ds.sample, "layer": ly.id})
+        return _dry({"dataset": ds.name, "sample": ds.sample, "layer": ly.id, "route": route})
     outputs = [str(feats)]
     summary = _write_outputs(out, [(labels[0], labels[1])], ly.names, args.min_units, outputs, args.max_pval)
-    inputs = {"dataset": ds.name, "sample": ds.sample, "catalog": ds.catalog_url, "layer": ly.id,
-              "decode_id": ly.decode_id, "genes_pmtiles": ref, "n_genes": n_genes,
+    inputs = {"dataset": ds.provenance_record(route=route), "layer": ly.id, "decode_id": ly.decode_id,
+              "route": route, "input": str(inp["ref"]), "pts": str(inp["pts"]) if inp["pts"] else None,
+              "n_genes": n_genes,
               "regions": {lab: (str(r.source) if r.source else "Sample bbox") for lab, r in zip(labels, rs)}}
-    res = _finish(out, t0, inputs, outputs, _params(args, mgt, f"beta > 0 means higher in {labels[1]}"), summary,
-                  f"de region  {ds.name}  sample {ds.sample}  layer {ly.id}  ({labels[0]} vs {labels[1]})")
-    return dict(res, dataset=ds.name, sample=ds.sample, layer=ly.id, labels=labels)
+    res = _finish(out, t0, inputs, outputs, _params(args, mgt, f"beta > 0 means higher in {labels[1]}", route),
+                  summary, f"de region  {ds.name}  sample {ds.sample}  layer {ly.id}  ({labels[0]} vs {labels[1]}; "
+                  f"route {route})")
+    return dict(res, dataset=ds.name, sample=ds.sample, layer=ly.id, labels=labels, route=route)
 
 
 # ---------------------------------------------------------------- samples
@@ -645,46 +758,63 @@ def run_samples(args):
     ks = {int(ly.n_labels) for ly in lys}
     if len(ks) != 1:
         raise UserFixableError(f"the Samples disagree on K for {lys[0].id}: {sorted(ks)}")
-    refs = [genes_ref(d, decode_ids=[ly.decode_id]) for d, ly in zip(dss, lys)]
+    route = choose_route(dss, lys, getattr(args, "source", "auto"))
+    feats, n_genes = write_features(dss, f"{out}.features.txt")
+    inps = [pixel_input(d, ly, route, feats) for d, ly in zip(dss, lys)]
+    refs = [i["ref"] for i in inps]
+    if route == "fic" and any(i["pts"] is not None for i in inps):
+        for d, i in zip(dss, inps):   # punkst ignores --pts for single-molecule rows; every row gets its tiled file
+            if i["pts"] is None:
+                i["pts"] = d.tiled_prefix()
+        if any(i["pts"] is None for i in inps):
+            raise UserFixableError("this decode labels 0.5 µm pixels, not single molecules, so DE also needs each "
+                                   "Sample's molecule file <s>.tiled.tsv (punkst --pts); some Samples lack it. Use "
+                                   "--source pmtiles")
     rois = _parse_sample_rois(args.roi, keys, _sample_aliases(dss[0], keys, samples))
     if rois:
         missing = [s for s in keys if s not in rois]
         if missing:
             raise UserFixableError(f"no --roi for Sample(s) {', '.join(missing)}; give one per Sample or one for all")
-    elif any(is_remote(r) for r in refs) and not args.allow_remote_whole:
+    elif route == "pmtiles" and any(is_remote(r) for r in refs) and not args.allow_remote_whole:
         raise UserFixableError(f"de samples without --roi compares whole Samples: {REMOTE_WHOLE}; give one --roi per "
                                "Sample (SAMPLE=roi.geojson) or pass --allow-remote-whole")
     labels = _labels(keys)
-    feats, n_genes = write_features(dss, f"{out}.features.txt")
     mgt = _min_gene_total(args, 30 if rois else 100)
     pairs = [(i, j) for i in range(len(keys)) for j in range(i + 1, len(keys))]
     contrasts = [(labels[i], labels[j]) for i, j in pairs]
     outputs = [str(feats)]
+    has_pts = any(i["pts"] is not None for i in inps)
     if rois:
         cf = Path(f"{out}.contrast.tsv")
-        lines = ["\t".join(["pmtiles", "region", "label"] + [f"{a}_vs_{b}" for a, b in contrasts])]
-        for idx, (s, ref) in enumerate(zip(keys, refs)):
+        cols = ["pmtiles"] if route == "pmtiles" else ["anno", "pts"]
+        lines = ["\t".join(cols + ["region", "label"] + [f"{a}_vs_{b}" for a, b in contrasts])]
+        for idx, (s, inp) in enumerate(zip(keys, inps)):
             signs = [str(-1 if i == idx else 1 if j == idx else 0) for i, j in pairs]
-            lines.append("\t".join([str(ref), str(roimod.tool_geojson(rois[s])), labels[idx]] + signs))
+            src = [str(inp["ref"])] if route == "pmtiles" else [str(inp["ref"]), str(inp["pts"] or "")]
+            lines.append("\t".join(src + [str(roimod.tool_geojson(rois[s])), labels[idx]] + signs))
         if not tools.is_dry_run():
             cf.write_text("\n".join(lines) + "\n")
         cmd = ["punkst", "multi-conditional-de-pixel", "--contrast", cf]
         outputs.append(str(cf))
-    else:
+    elif route == "pmtiles":
         cmd = ["punkst", "multi-conditional-de-pixel", "--pmtiles", *refs, "--labels", *labels]
-    tools.run(cmd + pmtiles_flags(lys[0], feats) + _common_flags(args, mgt) + ["--out", out])
+    else:
+        cmd = ["punkst", "multi-conditional-de-pixel", "--anno", *refs]
+        cmd += (["--pts", *[i["pts"] for i in inps]] if has_pts else []) + ["--labels", *labels]
+    tools.run(cmd + inps[0]["flags"] + _pts_flags(inps) + _common_flags(args, mgt) + ["--out", out])
     if tools.is_dry_run():
-        return _dry({"dataset": dss[0].name, "samples": keys, "layer": lys[0].id})
+        return _dry({"dataset": dss[0].name, "samples": keys, "layer": lys[0].id, "route": route})
     summary = _write_outputs(out, contrasts, lys[0].names, args.min_units, outputs, args.max_pval)
-    inputs = {"dataset": dss[0].name, "catalog": dss[0].catalog_url, "samples": keys,
+    inputs = {"dataset": _dataset_records(dss, route), "samples": keys,
               "sample_ids": [d.sample_id() for d in dss], "layer": lys[0].id, "decode_id": lys[0].decode_id,
-              "genes_pmtiles": dict(zip(keys, refs)), "n_genes": n_genes,
-              "rois": {s: str(r.source) for s, r in rois.items()}}
-    res = _finish(out, t0, inputs, outputs, _params(args, mgt, "contrast A_vs_B: beta > 0 means higher in B"),
+              "route": route, "inputs": {k: str(r) for k, r in zip(keys, refs)},
+              "pts": {k: str(i["pts"]) for k, i in zip(keys, inps) if i["pts"] is not None} or None,
+              "n_genes": n_genes, "rois": {s: str(r.source) for s, r in rois.items()}}
+    res = _finish(out, t0, inputs, outputs, _params(args, mgt, "contrast A_vs_B: beta > 0 means higher in B", route),
                   summary, f"de samples  {dss[0].name}  layer {lys[0].id}  ({', '.join(keys)}"
                   + ("; ROIs " + ", ".join(f"{s}={r.name}" for s, r in rois.items()) if rois else "; whole Samples")
-                  + ")")
-    return dict(res, dataset=dss[0].name, samples=keys, layer=lys[0].id, labels=labels)
+                  + f"; route {route})")
+    return dict(res, dataset=dss[0].name, samples=keys, layer=lys[0].id, labels=labels, route=route)
 
 
 # ---------------------------------------------------------------- samples --method pois|nb
@@ -791,18 +921,25 @@ def run_pois(args, out, t0):
             hex_size = fitprep.model_pitch(mid)
         except fitprep.FitPrepError:
             raise UserFixableError(f"model {mid}: its id names no hexagon size; pass --hex-size") from None
-    tables = [d.table_path(mid, "model") for d in dss]
-    if any(p is None for p in tables):
-        raise UserFixableError(f"no model matrix for {mid} in the Catalog of Sample(s) "
-                               + ", ".join(k for k, p in zip(keys, tables) if p is None))
+    route = fitprep.units_route(dss, mid, hex_size, getattr(args, "source", "auto"))
+    if route == "fic":   # the Run directory's own matrix (fic/<m>.model.tsv), with its own hexagon units
+        tables = [d.fic.model_tsv(mid) for d in dss]
+        mm = fitprep.fic_model_matrix(dss[0], mid)[0]
+    else:
+        tables = [d.table_path(mid, "model") for d in dss]
+        if any(p is None for p in tables):
+            raise UserFixableError(f"no model matrix for {mid} in the Catalog of Sample(s) "
+                                   + ", ".join(k for k, p in zip(keys, tables) if p is None))
+        mm = dss[0].model_matrix(mid)
     if not _same_tables(tables):
         log.warning("the Samples' model tables for %s differ byte for byte; using %s's (a joint fit publishes one "
                     "matrix for all Samples)", mid, keys[0])
-    check_pseudo_counts(dss[0].model_matrix(mid), mid)
+    check_pseudo_counts(mm, mid)
     units = []
     for d in dss:
         try:
-            units.append(fitprep.hex_units(d, None, hex_size, model=mid, allow_remote_whole=args.allow_remote_whole))
+            units.append(fitprep.hex_units(d, None, hex_size, model=mid, allow_remote_whole=args.allow_remote_whole,
+                                           source=route))
         except fitprep.FitPrepError as err:
             if "--allow-remote-whole" in str(err):
                 raise UserFixableError(f"de samples --method {args.method} builds hexagon units from every molecule "
@@ -810,7 +947,12 @@ def run_pois(args, out, t0):
                                        "cached afterwards)") from None
             raise
     mfile = Path(f"{out}.model.tsv")
-    model_how = None if tools.is_dry_run() else fitprep.write_catalog_model(dss[0], mid, mfile, K)
+    if tools.is_dry_run():
+        model_how = None
+    elif route == "fic":
+        model_how = fitprep.write_fic_model(dss[0], mid, mfile, K)[0]
+    else:
+        model_how = fitprep.write_catalog_model(dss[0], mid, mfile, K)
     labels = _labels(keys)
     cmd = ["punkst", tool, "--in-data", *[u["txt"] for u in units], "--in-meta", *[u["json"] for u in units],
            "--labels", *labels, "--model", mfile, "--link", args.link, "--out", out, "--threads", tools.threads(),
@@ -825,7 +967,7 @@ def run_pois(args, out, t0):
     tools.run(cmd)
     if tools.is_dry_run():
         return _dry({"dataset": dss[0].name, "samples": keys, "model": mid, "method": args.method,
-                     "hex_size": hex_size, "units": {k: u["route"] for k, u in zip(keys, units)}})
+                     "hex_size": hex_size, "route": route, "units": {k: u["route"] for k, u in zip(keys, units)}})
     names = dss[0].factor_names(mid)
     outputs, summary = [str(mfile)], {}
     for i in range(len(keys)):
@@ -840,11 +982,15 @@ def run_pois(args, out, t0):
             extra = [f"{out}.{raw_c}.eta0.tsv"] + ([f"{out}.{raw_c}.dispersion.tsv"] if args.method == "nb" else [])
             outputs += [str(raw), *[e for e in extra if Path(e).exists()], f"{out}.{c}.tidy.tsv"]
             summary[c] = summarize_pois(t, a, b, n_all, dropped)
-    inputs = {"dataset": dss[0].name, "catalog": dss[0].catalog_url, "samples": keys,
+    model_read = [str(tables[0])] if route == "fic" else None
+    inputs = {"dataset": ({d.sample: d.provenance_record(route=route, files=model_read) for d in dss}
+                          if len(dss) > 1 else dss[0].provenance_record(route=route, files=model_read)),
+              "samples": keys, "route": route,
               "sample_ids": [d.sample_id() for d in dss], "model": mid, "model_table": str(tables[0]),
               "model_file": model_how, "units": {k: {"txt": u["txt"], "json": u["json"], "route": u["route"],
                                                       "cached": u.get("cached")} for k, u in zip(keys, units)}}
-    params = {"method": args.method, "tool": tool, "hex_size": hex_size, "link": args.link,
+    params = {"method": args.method, "tool": tool, "source": getattr(args, "source", "auto"), "route": route,
+              "hex_size": hex_size, "link": args.link,
               "se_method": args.se_method, "min_count": min_count, "min_gene_total": mgt,
               "min_units_per_feature": args.min_units_per_feature, "min_units": args.min_units, "seed": args.seed,
               "keep_untestable": bool(args.keep_untestable), "max_pval": args.max_pval,
@@ -854,7 +1000,7 @@ def run_pois(args, out, t0):
     prov = tools.write_provenance(out, kind="de", inputs=inputs, outputs=outputs, params=params,
                                   notes={"summary": summary})
     echo(f"de samples --method {args.method}  {dss[0].name}  model {mid}  ({', '.join(keys)}; hexagons "
-         f"{hex_size:g} µm; link {args.link})")
+         f"{hex_size:g} µm; link {args.link}; route {route})")
     for c, s in summary.items():
         echo(f"  {c}: {s['rows']} rows ({s['rows_low_n']} low_n, {s['rows_untestable']} untestable"
              f"{' kept' if args.keep_untestable else ' dropped'}), {s['rows_fdr05_not_low_n']} with fdr < 0.05 and "
@@ -865,7 +1011,8 @@ def run_pois(args, out, t0):
     for o in outputs + ([prov] if prov else []):
         echo(str(o))
     return {"outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None, "contrasts": summary,
-            "dataset": dss[0].name, "samples": keys, "model": mid, "method": args.method, "labels": labels}
+            "dataset": dss[0].name, "samples": keys, "model": mid, "method": args.method, "labels": labels,
+            "route": route}
 
 
 CONTRAST_META ={"anno", "anno_prefix", "pts", "pts_prefix", "pmtiles", "region", "label", "confusion"}
@@ -874,8 +1021,9 @@ CONTRAST_META ={"anno", "anno_prefix", "pts", "pts_prefix", "pmtiles", "region",
 def read_contrast_file(path):
     """Parse a punkst contrast file as punkst does (multi_cde_pixel readContrastDesignFile): tab-separated
     when the header has `region` or an empty cell, else tabs or spaces; '#' and empty rows skipped; a row's
-    label is its `label` cell or, empty, its row index. Returns {"has_region", "labels",
-    "contrasts": {name: (labels of the -1 rows (A), labels of the +1 rows (B))}}."""
+    label is its `label` cell or, empty, its row index. Returns {"has_region", "labels", "inputs" (per row:
+    'pmtiles' when its pmtiles cell is set, else 'anno'), "contrasts": {name: (labels of the -1 rows (A), labels of
+    the +1 rows (B))}}."""
     p = Path(path)
     if not p.is_file():
         raise UserFixableError(f"--contrast {path}: no such file")
@@ -897,7 +1045,7 @@ def read_contrast_file(path):
                                f"{', '.join(sorted(CONTRAST_META & set(hdr)))}")
     names = [hdr[i] or str(n) for n, i in enumerate(ccols)]
     has_region = "region" in col
-    labels, signs = [], []
+    labels, signs, kinds = [], [], []
     for line in lines[1:]:
         if not line or line.startswith("#"):
             continue
@@ -907,6 +1055,7 @@ def read_contrast_file(path):
                                    f"{line}")
         lab = tok[col["label"]] if "label" in col else ""
         labels.append(lab or str(len(labels)))
+        kinds.append("pmtiles" if "pmtiles" in col and tok[col["pmtiles"]] else "anno")
         try:
             signs.append([int(tok[i]) for i in ccols])
         except ValueError:
@@ -922,7 +1071,8 @@ def read_contrast_file(path):
                                    "+1 row (B)")
         contrasts[name] = (a, b)
         excluded[name] = [lab for lab, s in zip(labels, signs) if s[j] == 0]
-    return {"has_region": has_region, "labels": labels, "contrasts": contrasts, "excluded": excluded}
+    return {"has_region": has_region, "labels": labels, "inputs": kinds, "contrasts": contrasts,
+            "excluded": excluded}
 
 
 def _group_label(rows):
@@ -934,12 +1084,26 @@ def _run_contrast(args, out, t0):
     """A ready punkst contrast file: the layer flags come from the first Sample; each contrast column is
     tidied like the -r route (A = the -1 rows, B = the +1 rows; nobs/sums summed over each group's rows)."""
     design = read_contrast_file(args.contrast)
+    kinds = set(design["inputs"])
+    if len(kinds) != 1:
+        raise UserFixableError(f"--contrast {args.contrast}: rows mix pmtiles and anno inputs; one run reads one "
+                               "Route (give every row a pmtiles cell, or every row anno/pts cells)")
+    route = "pmtiles" if kinds == {"pmtiles"} else "fic"
+    source = getattr(args, "source", "auto")
+    if source != "auto" and source != route:
+        raise UserFixableError(f"--source {source}, but the rows of --contrast {args.contrast} name "
+                               + ("genes PMTiles" if route == "pmtiles" else "decode files (anno)")
+                               + ": the contrast file sets the inputs")
     samples = [x.strip() for x in (args.samples or "").split(",") if x.strip()] or dataset_samples(args)
     ds = open_from_args(args, sample=samples[0])
     ly = decode_layer(ds, args.layer)
     feats, n_genes = write_features([ds], f"{out}.features.txt")
     mgt = _min_gene_total(args, 30 if design["has_region"] else 100)
-    tools.run(["punkst", "multi-conditional-de-pixel", "--contrast", args.contrast, *pmtiles_flags(ly, feats),
+    # anno rows: the user's files; --icol-* for a pts column follow the tiled layout of a Run directory
+    flags = (pmtiles_flags(ly, feats) if route == "pmtiles"
+             else ["--binary", "--K", int(ly.n_labels), "--features", feats, "--icol-x", 0, "--icol-y", 1,
+                   "--icol-feature", 2, "--icol-val", 3])
+    tools.run(["punkst", "multi-conditional-de-pixel", "--contrast", args.contrast, *flags,
                *_common_flags(args, mgt), "--out", out])
     names = list(design["contrasts"])
     if tools.is_dry_run():
@@ -958,11 +1122,11 @@ def _run_contrast(args, out, t0):
         contrasts.append((_group_label(a), _group_label(b), c, a, b))
     outputs = [str(feats)]
     summary = _write_outputs(out, contrasts, ly.names, args.min_units, outputs, args.max_pval)
-    inputs = {"contrast": str(args.contrast), "dataset": ds.name, "catalog": ds.catalog_url, "layer": ly.id,
-              "decode_id": ly.decode_id, "n_genes": n_genes, "rows": design["labels"],
+    inputs = {"contrast": str(args.contrast), "dataset": ds.provenance_record(route=route), "layer": ly.id,
+              "decode_id": ly.decode_id, "route": route, "n_genes": n_genes, "rows": design["labels"],
               "groups": {c: {"a": a, "b": b} for c, (a, b) in design["contrasts"].items()}}
     params = _params(args, mgt, "contrast file: -1 rows are group 0 (A), +1 rows group 1 (B); beta > 0 = higher "
-                                "in B")
+                                "in B", route)
     res = _finish(out, t0, inputs, outputs, params, summary,
                   f"de samples  {ds.name}  layer {ly.id}  (contrast file {args.contrast}: {', '.join(names)}; "
                   + ("region rows" if design["has_region"] else "whole rows") + ")")

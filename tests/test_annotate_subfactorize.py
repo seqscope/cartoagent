@@ -468,6 +468,12 @@ def test_cli_params_file_and_refusals(toy, run_json, monkeypatch):
     code, js = run_json("annotate", "subfactorize", str(sp), "--prep", str(prep), "-k", "4", "--k-child", "2",
                         "-o", str(out), "--params", str(pf))
     assert code == 4 and "prep of another Model" in js["message"], js
+    # a newer prep keeps the Dataset in a record (inputs.dataset = {id, sample, ...}): still checked
+    (prep / "fit.prep.provenance.json").write_text(json.dumps(
+        {"inputs": {"model": TOY_MODEL, "dataset": {"id": "another-dataset", "sample": None}}}))
+    code, js = run_json("annotate", "subfactorize", str(sp), "--prep", str(prep), "-k", "4", "--k-child", "2",
+                        "-o", str(out), "--params", str(pf))
+    assert code == 4 and "Dataset 'another-dataset'" in js["message"], js
     (prep / "fit.prep.provenance.json").write_text(json.dumps({"inputs": {"model": TOY_MODEL}}))
     code, js = run_json("annotate", "subfactorize", str(sp), "--prep", str(prep), "-k", "4", "--k-child", "2",
                         "-o", str(out), "--params", str(pf))

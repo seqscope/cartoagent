@@ -24,9 +24,10 @@ def cmd_new(args):
     note = None
     if loc == "personal" and not args.personal:
         note = ("Personal Runbook: this Workspace has no group repository, so it stays on this machine. To make it "
-                "a group Runbook later: `cartoagent repo add <git URL of the group repository>`, then "
+                "a group Runbook later: clone the group repository yourself into this Workspace (`git clone "
+                "https://github.com/<org>/<repository>.git groups/<repository>`), then "
                 f"`cartoagent runbook share {args.name} --group <repo>` (and `cartoagent runbook commit "
-                f"{args.name} --push` to publish it to the group).")
+                f"{args.name}`, then `git -C groups/<repository> push` yourself to share it).")
         cli.echo(note)
     return {"runbook": args.name, "location": loc, "path": str(folder), "note": note}
 
@@ -40,14 +41,15 @@ def cmd_share(args):
 
 
 def cmd_commit(args):
-    res = runbook.commit(args.name, message=args.message, push=args.push, dry_run=args.dry_run,
+    res = runbook.commit(args.name, message=args.message, dry_run=args.dry_run,
                          location=args.location or "group")
     if args.dry_run:
         cli.echo(f"would commit {len(res['changes'])} change(s) in {res['repo']}: {res['message']}"
-                 + (" and push" if args.push else ""))
+                 )
     else:
         cli.echo((f"committed {res['commit']} in {res['repo']}: {res['message']}" if res["commit"]
-                  else f"nothing to commit for {args.name}") + ("; pushed" if res["pushed"] else ""))
+                  else f"nothing to commit for {args.name}"))
+        cli.echo(f"Not pushed: cartoagent never pushes. To share with the group, run yourself: {res['push_command']}")
     return res
 
 
@@ -161,15 +163,14 @@ def register(subparsers):
                    help="the group repository (default: the only one; exit 3 lists them when there are several)")
     p.set_defaults(func=cmd_share)
 
-    p = sub.add_parser("commit", help="commit a group Runbook in its group repository, and push with --push",
+    p = sub.add_parser("commit", help="commit a group Runbook in its group repository (local; never pushes)",
                        description="Run `runbook check` and commit the Runbook's tracked files (results/ and "
                                    "cache/ stay ignored) plus the group's .gitignore when it changed, in its group "
-                                   "repository; --push pushes the branch (setting the upstream the first time). "
+                                   "repository, locally. cartoagent never pushes: it prints the `git push` command for the user. "
                                    "Only for group Runbooks, and only when the user asked. --dry-run lists the "
                                    "changes.")
     p.add_argument("name")
     p.add_argument("-m", "--message", help="commit message (default: '<name>: update')")
-    p.add_argument("--push", action="store_true", help="push after committing")
     p.add_argument("--location", type=runbook.validate_location, metavar="group:REPO",
                    help="which group's copy, when two group repositories hold a Runbook of this name")
     p.set_defaults(func=cmd_commit)

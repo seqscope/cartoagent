@@ -5,7 +5,7 @@ has no API, so cartoagent recomputes them from the Catalog. Use the headless com
 read the browser grids only when the user asks for CartoScope's own numbers, or for ROIs that exist only in the
 live session (download them first and the headless route works too).
 
-## What each view is, and its headless twin
+## What each view is, and the command that does the same without the browser
 
 | Browser view | What it shows | Headless | Same numbers? |
 |---|---|---|---|

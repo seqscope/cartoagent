@@ -1,5 +1,6 @@
 import subprocess
 
+import json
 import pytest
 import yaml
 
@@ -211,6 +212,161 @@ def test_promote_refuses_existing_public(checkout, run_json):
     (checkout / "runbooks" / "twice").mkdir()
     code, payload = run_json("runbook", "promote", "twice", "--no-transcripts")
     assert code == 4 and "already exists" in payload["message"]
+
+
+# ---------------------------------------------------------------- local: / public: Aliases (ADR 0010)
+
+def _set_datasets(d, datasets):
+    meta = yaml.safe_load((d / "runbook.yaml").read_text())
+    meta["datasets"] = datasets
+    runbook.write_meta(d, meta)
+
+
+def _msgs(issues):
+    return " ".join(i.message for i in issues)
+
+
+def test_alias_keys_local_and_public_are_read():
+    meta = {"datasets": {"kidney": {"local": "../../data/run", "public": KIDNEY, "expansion": 1},
+                         "old": {"ref": KIDNEY},
+                         "both": {"ref": KIDNEY, "public": KIDNEY, "local": "~/data/run"},
+                         "only": {"local": "../run"},
+                         "plain": KIDNEY}}
+    entries, probs = runbook.dataset_entries(meta)
+    assert not probs, probs
+    assert entries["kidney"] == {"ref": KIDNEY, "local": "../../data/run", "public": KIDNEY, "expansion": 1.0,
+                                 "samples": None}
+    assert entries["old"]["ref"] == KIDNEY and entries["old"]["local"] is None and entries["old"]["public"] is None
+    assert entries["both"]["ref"] == KIDNEY                      # ref: is a synonym of public:
+    assert entries["only"]["ref"] is None and entries["only"]["local"] == "../run"
+    assert entries["plain"]["ref"] == KIDNEY
+    assert runbook.alias_ref(meta["datasets"]["kidney"]) == KIDNEY
+    assert runbook.alias_ref(meta["datasets"]["only"]) == "../run"
+    assert runbook.local_aliases(meta) == {"kidney": {"local": "../../data/run", "public": KIDNEY},
+                                           "both": {"local": "~/data/run", "public": KIDNEY},
+                                           "only": {"local": "../run", "public": None}}
+
+
+@pytest.mark.parametrize("entry, needle", [
+    ({"ref": KIDNEY, "public": "other-id"}, "ref: is a synonym of public:"),
+    ({"public": "../data/run"}, "put the path under local:"),
+    ({"public": "/abs/catalog.yaml"}, "put the path under local:"),
+    ({"local": "../run", "ref": "./cartl/catalog.yaml"}, "ref: is the public reference"),
+    ({"local": "s3://bucket/x/catalog.yaml"}, "local: is a folder or Catalog on this machine"),
+    ({"local": ["a", "b"], "public": KIDNEY}, "expected one reference"),
+    ({"expansion": 2}, "no Dataset reference (ref:, public: or local:)"),
+    ({"lokal": "../run", "public": KIDNEY}, "unknown key(s) lokal"),
+])
+def test_alias_keys_validation(entry, needle):
+    _, probs = runbook.dataset_entries({"datasets": {"k": entry}})
+    assert any(level == "error" and needle in msg for level, msg in probs), probs
+
+
+def test_write_meta_orders_alias_keys(checkout, run_json):
+    run_json("runbook", "new", "order")
+    d = checkout.parent / "ws" / "personal" / "order"
+    _set_datasets(d, {"kidney": {"samples": {"rep1": {"x": 1, "basis": "b"}}, "public": KIDNEY,
+                                 "local": "../run"}})
+    text = (d / "runbook.yaml").read_text()
+    assert text.index("local:") < text.index("public:") < text.index("samples:")
+
+
+def test_check_local_only_alias_warns_private_errors_public(checkout, run_json):
+    run_json("runbook", "new", "localonly")
+    d = checkout.parent / "ws" / "personal" / "localonly"
+    _set_datasets(d, {"kidney": {"local": "../../data/run"}})
+    priv = runbook.check(d)
+    assert not priv.errors and "local path only" in _msgs(priv.warnings)
+    pub = runbook.check(d, public=True)
+    assert "local path only" in _msgs(pub.errors) and "add public:" in _msgs(pub.errors)
+
+
+def test_check_local_and_public_alias_is_accepted(checkout, run_json):
+    run_json("runbook", "new", "paired")
+    d = checkout.parent / "ws" / "personal" / "paired"
+    for local in ("../../data/run", "~/data/run", "/Users/someone/data/run"):
+        _set_datasets(d, {"kidney": {"local": local, "public": KIDNEY}})
+        assert not [i for i in runbook.check(d).issues if i.path == "runbook.yaml"], local    # private: any path
+    _set_datasets(d, {"kidney": {"local": "../../data/run", "public": KIDNEY},
+                      "brain": {"local": "~/data/brain", "ref": "s3://cartostore/data/x/catalog.yaml"}})
+    assert not runbook.check(d, public=True).errors           # public rules: relative or ~ is fine
+    _set_datasets(d, {"kidney": {"local": "/data/lab/run", "public": KIDNEY}})
+    errs = runbook.check(d, public=True).errors
+    assert any("absolute path" in i.message and "relative to the Runbook folder" in i.message for i in errs)
+
+
+def test_check_bare_relative_ref_on_disk_is_a_local_path(checkout, run_json):
+    run_json("runbook", "new", "bare", "--dataset", "kidney=mydata")
+    d = checkout.parent / "ws" / "personal" / "bare"
+    assert not [i for i in runbook.check(d).issues if i.path == "runbook.yaml"]   # an id-shaped name: CartoStore id
+    (d / "mydata").mkdir()                                     # ... until a folder of that name exists
+    assert "is a local path (mydata)" in _msgs(runbook.check(d).warnings)
+    assert "is a local path (mydata)" in _msgs(runbook.check(d, public=True).errors)
+    assert runbook.is_local_ref("mydata", d) and not runbook.is_local_ref("mydata", d / "results")
+    assert not runbook.is_local_ref("s3://b/k/catalog.yaml", d) and runbook.is_local_ref("../x", None)
+
+
+def test_alias_resolution_prefers_local_then_public(checkout, run_json, capsys):
+    from cartoagent import dataset as D
+    run_json("runbook", "new", "resolve")
+    d = checkout.parent / "ws" / "personal" / "resolve"
+    _set_datasets(d, {"kidney": {"local": "run", "public": KIDNEY}})
+    aliases, name, folder = D.runbook_aliases("resolve")
+    assert aliases == {"kidney": KIDNEY} and name == "resolve"
+    _, entries, _, _ = D._runbook_context("resolve")
+    e = entries["kidney"]
+    assert D._alias_target("kidney", e, folder) == (KIDNEY, None)          # local missing: public, with a warning
+    assert "not found on this machine" in capsys.readouterr().err
+    (d / "run").mkdir()
+    assert D._alias_target("kidney", e, folder) == (str(d / "run"), KIDNEY)  # local exists: public: hints the public copy
+
+
+def test_promote_requires_public_for_local_aliases(checkout, run_json):
+    run_json("runbook", "new", "fromrun")
+    src = checkout.parent / "ws" / "personal" / "fromrun"
+    _set_datasets(src, {"kidney": {"local": "../../data/run"}})
+    code, payload = run_json("runbook", "promote", "fromrun", "--no-transcripts")
+    assert code == 4 and "public checks" in payload["message"] and "add public:" in payload["message"]
+    assert not (checkout / "runbooks" / "fromrun").exists()
+    _set_datasets(src, {"kidney": {"local": "../../data/run", "public": KIDNEY}})
+    (src / "results").mkdir()
+    (src / "results" / "comp.provenance.json").write_text(
+        '{"inputs": {"dataset": {"input_kind": "local-run", "route": "fic"}}}')
+    (src / "results" / "other.provenance.json").write_text('{"inputs": {"dataset": {"route": "pmtiles"}}}')
+    code, payload = run_json("runbook", "promote", "fromrun", "--no-transcripts")
+    assert code == 0, payload
+    res = payload["result"]
+    assert res["local_aliases"] == {"kidney": {"local": "../../data/run", "public": KIDNEY}}
+    assert res["fic_route_outputs"] == ["results/comp.provenance.json"]
+    assert any("local-only" in w and "kidney" in w for w in res["warnings"])
+    meta = yaml.safe_load((checkout / "runbooks" / "fromrun" / "runbook.yaml").read_text())
+    assert meta["datasets"]["kidney"] == {"local": "../../data/run", "public": KIDNEY}
+
+
+def test_fic_route_outputs_catch_mixed_routes(tmp_path):
+    """A draw that mixes Routes records route None and routes [...]; a local record with fic files read counts too."""
+    res = tmp_path / "results"
+    res.mkdir()
+    (res / "a.factors.provenance.json").write_text(json.dumps(
+        {"inputs": {"dataset": {"input_kind": "local-run", "route": None, "fic_files": ["fic/x"]},
+                    "routes": ["fic", "pmtiles"]}}))
+    (res / "b.provenance.json").write_text(json.dumps(
+        {"inputs": {"dataset": {"input_kind": "local-run", "route": None, "fic_files": ["fic/samples/s/s.tiled"]}}}))
+    (res / "c.provenance.json").write_text(json.dumps(
+        {"inputs": {"dataset": {"input_kind": "local-run", "route": "pmtiles", "fic_files": []}}}))
+    assert runbook.fic_route_outputs(tmp_path) == ["results/a.factors.provenance.json", "results/b.provenance.json"]
+
+
+def test_public_rules_catch_run_root_on_any_mount(checkout, run_json):
+    """A Dataset record's run_root (or catalog) under /Volumes, /mnt, /data ... is a machine path too."""
+    run_json("runbook", "new", "mounts")
+    d = checkout.parent / "ws" / "personal" / "mounts"
+    (d / "summary").mkdir(exist_ok=True)
+    (d / "summary" / "comp.provenance.json").write_text(json.dumps(
+        {"inputs": {"dataset": {"input_kind": "local-run", "run_root": "/Volumes/lab-data/runs/kidney-run",
+                                "catalog": "cartl/samples/rep1/catalog.yaml"}}}))
+    errs = _msgs(runbook.check(d, public=True).errors)
+    assert "run_root: /Volumes/lab-data/runs/kidney-run" in errs and "catalog: cartl" not in errs
 
 
 def test_transcript_export(checkout, run_json, tmp_path):

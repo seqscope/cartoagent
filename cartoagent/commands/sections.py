@@ -406,7 +406,8 @@ def run_detect(args):
                   "elapsed_s": round(time.time() - t0, 2)}
     inputs = dict(inp.inputs, source=inp.source)
     if ds is not None:
-        inputs.update(dataset=ds.name, dataset_id=getattr(ds, "id", None), sample=ds.sample)
+        rec = ds.provenance_record(route=inputs.get("route")) if hasattr(ds, "provenance_record") else ds.name
+        inputs.update(dataset=rec, sample=ds.sample)
     prov = tools.write_provenance(out, kind="sections", inputs=inputs, outputs=outputs, params=run_params,
                                   notes={"status": status, "n_flags": len(flags), "catalog_id": cat_id})
 

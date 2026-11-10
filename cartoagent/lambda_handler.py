@@ -13,6 +13,8 @@ and `annotate candidates --api` (and `annotate verify --annotator api` when it l
 (or ANTHROPIC_AUTH_TOKEN) from the Lambda environment; cartoagent never reads, logs or stores it. The request goes to
 the Claude API (docs/adr/0004); nothing else is uploaded. `fit lda`, `fit sbatch` and `tissue-domains` are not run in
 the Lambda.
+Lambda reads Catalogs only: the local FICTURE2 route (docs/adr/0010-local-ficture2-route.md) is off while a command
+runs here (CARTOAGENT_LAMBDA=1, also implied by the AWS Lambda environment; cartoagent.fic.route_allowed).
 """
 
 import contextlib
@@ -51,8 +53,16 @@ def handler(event, context=None):
     os.makedirs(WORKDIR, exist_ok=True)
     os.chdir(WORKDIR)
     out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code, payload = cli.invoke(argv)
+    prev = os.environ.get("CARTOAGENT_LAMBDA")
+    os.environ["CARTOAGENT_LAMBDA"] = "1"
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code, payload = cli.invoke(argv)
+    finally:
+        if prev is None:
+            os.environ.pop("CARTOAGENT_LAMBDA", None)
+        else:
+            os.environ["CARTOAGENT_LAMBDA"] = prev
     payload = dict(payload)
     payload["argv"] = ["cartoagent"] + argv
     text = err.getvalue().strip()

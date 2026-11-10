@@ -5,8 +5,8 @@ array job, and how to get verdicts back from a sweep of many fits rather than a 
 
 Everything here stays local. `cartoagent fit` reads Catalogs anonymously, writes files on your disk, and renders
 sbatch files; it never uploads anything and never submits a job. The fit commands run on the command line only, not
-in the AWS Lambda image. Raw FICTURE2 or punkst outputs of a Catalog's build are never read: the inputs are Catalog
-Extracts and `fit prep` directories.
+in the AWS Lambda image. The inputs are Catalog Extracts and `fit prep` directories; on a local Run directory,
+`fit prep` may instead reuse the run's own hexagons and model matrix (below).
 
 ## The commands
 
@@ -42,6 +42,12 @@ Points to keep in mind:
   take hours. It needs `--allow-remote-whole`; otherwise give ROIs. Exports are cached.
 - **Without hexagon PMTiles** the prep runs punkst itself: `pts2tiles` and `tiles2hex` on the molecule export at the
   model's pitch, then `lda-transform` with the Catalog's model matrix.
+- **On a local Run directory** (the fic route;
+  [Which input allows what](../concepts/datasets.md#which-input-allows-what)) the prep copies the Run directory's
+  own `hex.txt` / `hex.json` and feature statistics, takes theta from its `<s>.<model>.results.tsv.gz` (not the
+  PMTiles' rounded, sparse copy) after checking that its rows follow `hex.txt`, and the model matrix from
+  `fic/<model>.model.tsv`. This happens only when the Run directory's hexagon width equals the model's pitch;
+  otherwise the prep rebuilds the files as above. The result records which route it took (`source_route`).
 
 The same machinery gives whole-Sample hexagon units at any size for `punkst multi-conditional-de-pois`
 (`cartoagent.fitprep.hex_units`): it reuses a model's lattice when the size matches and runs `pts2tiles` +

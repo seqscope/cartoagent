@@ -1,5 +1,9 @@
 # Read-only access to public Catalogs; no FICTURE2 binary route
 
+**Partly superseded** by [0010](0010-local-ficture2-route.md): its clause on the FICTURE2 (`fic`) route is
+replaced, since a local Run directory's FICTURE2 output is now read directly. Anonymous reads, no AWS credentials and
+no S3 writes stand.
+
 cartoagent reads only cartloader-deployed Catalogs that are publicly readable (CartoStore or another public bucket,
 anonymous requests, no AWS credentials) or given as a local directory with the same layout, and it never writes to
 S3: every output is a local file. Raw FICTURE2/punkst binary outputs (miniagent's `fic` route) are not supported:

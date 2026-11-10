@@ -55,7 +55,8 @@ def add_dataset_args(p, model=True, roi=True, positional=False, required=True, c
     neither cells nor Factor names."""
     g = p.add_argument_group("dataset")
     ref_help = ("Dataset: an Alias of the active Runbook, a CartoStore Dataset or Multi-sample dataset id, a local "
-                "catalog.yaml / multi-catalog.yaml (or its directory), or an s3:// / https:// Catalog URL")
+                "catalog.yaml / multi-catalog.yaml (or its directory), a local cartloader Run directory (fic/ and "
+                "cartl/; its FICTURE2 output is read directly), or an s3:// / https:// Catalog URL")
     if positional:
         g.add_argument("dataset_pos", nargs="?", metavar="DATASET", type=stripped, help=ref_help)
     g.add_argument("--dataset", "-d", required=required and not positional, type=stripped,

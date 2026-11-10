@@ -5,9 +5,9 @@ description: >
   record is (one gene in one 2 µm bin, with a UMI count, at the bin centre), SpaceRanger square-bin models (8 and
   16 µm) and SpaceRanger cells as `-cell` layers attached by position, the H&E raster (zooms and µm per pixel,
   `raster show`, `draw raster`, `raster crop`), jittered molecule maps (`draw molecules --jitter`), pixel-mode vs
-  single-molecule decodes of one fit when the Catalog holds both, the top-3 coverage truncation of
-  single-molecule decodes, genes_all completeness (`info --check-genes-all`), and square pseudo-cells for
-  single-cell work (`sc mex`). Use for "Visium HD", "SpaceRanger", "2 µm bins", "square bins", "sq008 / sq016",
+  single-molecule decodes of one fit when the Catalog or a local Run directory holds both, the top-3 coverage
+  truncation of single-molecule decodes, genes_all completeness (`info --check-genes-all`; on a Run directory the
+  fic route), and square pseudo-cells for single-cell work (`sc mex`). Use for "Visium HD", "SpaceRanger", "2 µm bins", "square bins", "sq008 / sq016",
   "H&E", "jitter", "bin-sized blocks in the map", "pixel mode vs single-molecule mode", "FICTURE1 vs FICTURE2
   mode", "why is coverage below 1".
 ---
@@ -109,9 +109,11 @@ One fitted model can be decoded two ways by punkst `pixel-decode`:
 - **pixel mode** (FICTURE1 mode): posteriors per pixel on a fixed grid (for example 0.5 µm); each record takes
   the label of the pixel that holds it. On 2 µm bins this is close to one hard label per bin.
 
-Compare them **only when the Catalog holds both** as models of the same Sample (two model ids in `info`, each with
-its own decode layer). Check first that they are decodes of one fit: same K, and `compare-models --a <m1> --b <m2>`
-gives a near-perfect one-to-one match. Then:
+Compare them **only when the Dataset holds both** for the same Sample: two model ids in `info`, each with its own
+decode layer, or, on a local Run directory, one Model whose FICTURE2 output holds two decodes (the one the Catalog names is the Model's Layer, the
+other is the Layer `<m>-<decode>`, listed in `capabilities.local_only_layers` of `cartoagent --json info`; it is read on the fic
+route only, so these commands run with the default `--source auto` or `--source fic`). Check first that they are
+decodes of one fit: same K, and `compare-models --a <m1> --b <m2>` gives a near-perfect one-to-one match. Then:
 ```bash
 cartoagent composition -d <ds> -s <sample> -r <roi>.geojson -l <m1>,<m2> -o <out>
 cartoagent crosstab -d <ds> -s <sample> -r <roi>.geojson --a <m1> --b <m2> --no-pvalue -o <out>.soft
@@ -127,7 +129,9 @@ cartoagent draw molecules -d <ds> -s <sample> -r <roi>.geojson -l <m1>,<m2> -o <
 - When the other mode exists only as a separate Dataset, its records are not in this Catalog's molecule table:
   there is no per-molecule crosstab. Tell the user, and offer composition on the same ROI file in each Dataset
   (only if `info` shows the same bounds, i.e. the same SpaceRanger run). cartoagent does not attach decodes from
-  outside the Catalog.
+  outside the Catalog or the Run directory.
+- A pixel-mode decode read on the fic route labels the records on pixel edges that the Catalog's PMTiles lose, so
+  its coverage and shares differ slightly from `--source pmtiles`. Read both decodes on one route, and say which.
 
 ## Coverage and top-3 truncation
 
@@ -147,7 +151,9 @@ cartoagent info -d <ds> -s <sample> --check-genes-all
 ```
 It reports the share of records genes_all keeps and, per decode, the share of records with a label. Below 95%
 commands warn; below 50% commands that read genes_all exit 4. Report the share with any count or coverage. Pass
-`--box x0,x1,y0,y1` to check a box in the region you analyse.
+`--box x0,x1,y0,y1` to check a box in the region you analyse. On a local Run directory (`access.mode` `local-run`
+or `local-fic`) the fic route reads the FICTURE2 output instead, which keeps every record and label: run the
+molecule commands with `--source fic` (the default `auto` does where the files exist) and report the route.
 
 ## Single-cell views: square pseudo-cells
 

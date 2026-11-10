@@ -111,7 +111,9 @@ Details, titles and the upload size limit: [reference/partition.md](reference/pa
    [--seeds N] [--regions peel|tree] -o <dir>`. It runs `fit prep` into `<dir>/prep` (the Sample's molecules on the
    fine Model's hexagons, its theta and model matrix), writes `<dir>/config.json`, and prints the `fit lda` lines
    still needed. The peel needs at least 2 seed fits; the tree accepts 1. A whole-Sample prep of a remote Catalog
-   needs `--allow-remote-whole`: ask first (slow and large). For a pilot on part of the Sample, crop by space, never
+   needs `--allow-remote-whole`: ask first (slow and large). On a local Run directory the prep reads the run's
+   FICTURE2 output instead (its hexagons, theta and model matrix, when the fine Model's width matches) and needs no
+   such flag; the prep's notes record the route, and the result is then local-only in the Runbook. For a pilot on part of the Sample, crop by space, never
    by rows: `cartoagent fit prep <ds> -m <fine model> -r <roi>.geojson -o <pilot>/prep`, then a copy of the config in
    `<pilot>/` with `prep` pointing at it ([reference/pipeline.md](reference/pipeline.md), "A pilot on an ROI").
 2. **Seed fits.** Locally: `cartoagent fit lda <dir>/prep --k <K> --seeds 1,2,3 --params <pf>`. On a cluster: one

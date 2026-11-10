@@ -1179,7 +1179,7 @@ def run_arrays(xy, P, factor_ids, coarse_dom, coarse_lab, cos, floor, out_dir, n
         _gate(f"{key or 'flank label'} [{k}] ({tp.cls(key) if key else '-'}): fails {summary['rejected_by'][k]} of "
               f"{len(units)} candidates")
     _gate(f"own_half_body={tp['own_half_body']} ({tp.cls('own_half_body')}): {summary['overlap_dropped']} candidates "
-          f"dropped as overlap; {summary['twins'][0]} twins; {len(adm)} admitted ({summary['admitted_hex']} hexagons)")
+          f"dropped as overlap; {summary['twins'][0]} duplicates of an admitted unit; {len(adm)} admitted ({summary['admitted_hex']} hexagons)")
     ladder_vals = tp.optional("c1_ladder")  # report-only: the admitted set along a ladder of C1 floors (no nulls)
     if ladder_vals is None:
         summary["sensitivity_c1_abs_admitted_hex"] = NM

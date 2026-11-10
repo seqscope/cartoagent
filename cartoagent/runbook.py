@@ -36,10 +36,21 @@ expansion, samples, names, skills, promoted. `datasets:` maps an Alias to a Data
     tissue: {kidney: kidney, brain/s1: hippocampus}
 
 `expansion:` and `samples:` may also be top-level maps keyed by Alias (not both places for one Alias).
+An Alias of a local Run directory or Catalog pairs it with its public Catalog (ADR 0010):
+
+    datasets:
+      kidney:
+        local: ../../data/kidney-run          # this machine: relative to the Runbook folder, or ~/...
+        public: xenium-human-kidney-...       # the public copy (CartoStore id or public Catalog URL)
+
+Commands use `local:` when that folder exists and `public:` otherwise, with a warning (dataset._alias_target,
+as miniagent's open_dataset did); `ref:` is a synonym of `public:`. A local-only Alias warns in Private Runbooks
+and is an error under the public rules; Promotion needs `public:` for every Alias with `local:`.
 dataset_entries() parses and validates them; check() reports the problems.
 """
 
 import datetime as _dt
+import json
 import os
 import re
 import shutil
@@ -234,17 +245,61 @@ def load_meta(folder):
 
 # ---------------------------------------------------------------- Dataset settings (datasets, expansion, samples)
 
-ALIAS_KEYS = ("ref", "expansion", "samples")          # keys of a mapping Alias entry, in write order
+ALIAS_KEYS = ("ref", "local", "public", "expansion", "samples")   # keys of a mapping Alias entry, in write order
 CONTEXT_KEYS = ("organism", "tissue")                 # top-level maps '<alias>' or '<alias>/<sample>' -> text
 SAMPLE_SCALARS = (str, int, float, bool)
+_REMOTE_PREFIXES = ("s3://", "https://", "http://")
+_WIN_ABS_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def _text(v):
+    """A stripped non-empty string of a scalar value, else None."""
+    if v is None or isinstance(v, (dict, list, tuple)):
+        return None
+    v = str(v).strip()
+    return v or None
 
 
 def alias_ref(value):
-    """The Dataset reference of a `datasets:` entry: the value itself, or its `ref` (None when missing)."""
+    """The Dataset reference of a `datasets:` entry: the value itself, or its `ref`, else `public`, else `local`
+    (None when it has none). To pick between `local:` and `public:` on this machine use dataset._alias_target."""
     if isinstance(value, dict):
-        v = value.get("ref")
-        return str(v).strip() if v is not None and str(v).strip() else None
+        for k in ("ref", "public", "local"):
+            v = _text(value.get(k))
+            if v:
+                return v
+        return None
     return str(value).strip() if value is not None else None
+
+
+def is_remote_ref(ref):
+    """True for an s3://, https:// or http:// reference (a Catalog URL or a CartoScope link)."""
+    return str(ref).strip().startswith(_REMOTE_PREFIXES)
+
+
+def _path_shaped(ref):
+    """True when a reference can only be a local path: not a URL and not shaped like a CartoStore id."""
+    ref = str(ref).strip()
+    return not is_remote_ref(ref) and not _ID_RE.match(ref)
+
+
+def is_local_ref(ref, folder=None):
+    """True when `ref` names a local path: path-shaped, or a bare name that exists on disk (relative to `folder`,
+    the Runbook folder, as dataset.resolve_ref resolves it) and so would be opened as a folder, not by CartoStore id."""
+    ref = str(ref).strip()
+    if is_remote_ref(ref):
+        return False
+    if _path_shaped(ref):
+        return True
+    p = Path(os.path.expanduser(ref))
+    if folder is not None and not p.is_absolute():
+        p = Path(folder) / p
+    return p.exists()
+
+
+def _is_absolute(path):
+    s = str(path).strip()
+    return not s.startswith("~") and (Path(s).is_absolute() or bool(_WIN_ABS_RE.match(s)))
 
 
 def _check_expansion(v):
@@ -273,30 +328,55 @@ def _check_samples(v):
 
 
 def dataset_entries(meta):
-    """({alias: {ref, expansion, samples}}, problems) of runbook.yaml. Each problem is (level, message); the
-    entries hold what could be read (expansion None and samples None when not set)."""
+    """({alias: {ref, local, public, expansion, samples}}, problems) of runbook.yaml. Each problem is (level,
+    message); the entries hold what could be read. `ref` is the public reference (`ref:`, else `public:`; the
+    plain value of a scalar Alias), None for an Alias with only `local:`; `local` and `public` are the keys as
+    written (None when not set); expansion and samples are None when not set."""
     meta = meta or {}
     probs = []
     ds = meta.get("datasets") or {}
     if not isinstance(ds, dict):
         return {}, [("error", "datasets must map Alias -> CartoStore id or Catalog URL (or {ref: .., expansion: .., "
-                              "samples: ..})")]
+                              "samples: ..}, or {local: .., public: ..})")]
     out = {}
     for alias, v in ds.items():
         alias = str(alias)
-        e = {"ref": alias_ref(v), "expansion": None, "samples": None}
+        e = {"ref": None, "local": None, "public": None, "expansion": None, "samples": None}
         if isinstance(v, dict):
             extra = [k for k in v if k not in ALIAS_KEYS]
             if extra:
                 probs.append(("error", f"datasets.{alias}: unknown key(s) {', '.join(map(str, extra))} (allowed: "
                                        f"{', '.join(ALIAS_KEYS)})"))
+            for k in ("ref", "local", "public"):
+                if k in v and v[k] is not None and _text(v[k]) is None:
+                    probs.append(("error", f"datasets.{alias}.{k}: expected one reference (text), not "
+                                           f"{type(v[k]).__name__ if isinstance(v[k], (dict, list)) else 'empty'}"))
+            ref, local, pub = _text(v.get("ref")), _text(v.get("local")), _text(v.get("public"))
+            if ref and pub and ref != pub:
+                probs.append(("error", f"datasets.{alias}: ref: ({ref}) and public: ({pub}) differ; ref: is a "
+                                       "synonym of public:, keep one"))
+            if pub and _path_shaped(pub):
+                probs.append(("error", f"datasets.{alias}.public: '{pub}' is a local path; public: names the "
+                                       "public copy (a CartoStore id or a public Catalog URL): put the path under "
+                                       "local:"))
+            if local and ref and _path_shaped(ref):
+                probs.append(("error", f"datasets.{alias}.ref: '{ref}' is a local path; with local: set, ref: is "
+                                       "the public reference (a CartoStore id or a public Catalog URL)"))
+            if local and is_remote_ref(local):
+                probs.append(("error", f"datasets.{alias}.local: '{local}' is a URL; local: is a folder or Catalog "
+                                       "on this machine (relative to the Runbook folder, or ~/...): put a public "
+                                       "Catalog under public:"))
+            e.update(ref=pub or ref, local=local, public=pub)
             for k in ("expansion", "samples"):
                 if k in v:
                     e[k] = v[k]
         elif isinstance(v, (list, tuple)):
-            probs.append(("error", f"datasets.{alias}: expected a reference or a mapping with ref:"))
-        if not e["ref"]:
-            probs.append(("error", f"datasets.{alias}: no Dataset reference (ref:)"))
+            probs.append(("error", f"datasets.{alias}: expected a reference or a mapping with ref: (or local: and "
+                                   "public:)"))
+        else:
+            e["ref"] = alias_ref(v) or None
+        if not e["ref"] and not e["local"]:
+            probs.append(("error", f"datasets.{alias}: no Dataset reference (ref:, public: or local:)"))
         out[alias] = e
     for k in ("expansion", "samples"):
         top = meta.get(k)
@@ -379,14 +459,13 @@ def choose_location(public=False, group=None, personal=False, ask=True):
         if len(have) == 1:
             return f"group:{have[0]}"
         if not have:
-            raise UserFixableError("this Workspace has no group repository: attach one with "
-                                   "`cartoagent repo add <git URL>`")
+            raise UserFixableError("this Workspace has no group repository: clone it yourself into this Workspace's groups/ (cartoagent does not contact GitHub): `git clone https://github.com/<org>/<repository>.git groups/<repository>`")
         choices = [f"--group {g}" for g in have]
         raise AmbiguousError("which group repository? Ask the user, then run again with one of: "
                              + ", ".join(choices), choices=choices)
     if group not in have:
         raise UserFixableError(f"no group repository '{group}' in this Workspace (have: {', '.join(have) or 'none'})"
-                               f"; attach it with `cartoagent repo add <git URL>`")
+                               "; clone it yourself into this Workspace's groups/ (cartoagent does not contact GitHub): `git clone https://github.com/<org>/<repository>.git groups/<repository>`")
     return f"group:{group}"
 
 
@@ -525,6 +604,8 @@ def _tracked_files(folder, include_transcripts=True):
         top = rel.parts[0]
         if top in UNTRACKED_PARTS:
             continue
+        if top == "items" and len(rel.parts) > 3 and rel.parts[2] == "rebuilt":   # a display item's rebuild output
+            continue
         if top == "transcripts" and not include_transcripts:
             continue
         yield p, rel
@@ -570,14 +651,12 @@ def check(folder, public=None, include_transcripts=True):
         for level, msg in probs + ctx_probs:
             add(Issue(level, "runbook.yaml", msg))
         for alias, e in entries.items():
-            ref = e["ref"]
-            if ref is None or ref.startswith(("s3://", "https://", "http://")) or _ID_RE.match(ref):
-                continue
-            level = "error" if public else "warning"
-            add(Issue(level, "runbook.yaml", f"dataset '{alias}' is a local path ({ref}); a Public Runbook must "
-                                             "name a CartoStore id or a public Catalog URL"))
+            _check_alias_paths(alias, e, folder, public, add)
     if not (folder / "run.sh").is_file():
         add(Issue("warning", "run.sh", "missing: the runbook cannot be reproduced"))
+    from cartoagent import items as itemsmod     # display items not verified: warned, never blocking
+    for w in itemsmod.warnings(folder):
+        add(Issue("warning", "items/", w))
     if meta or (folder / "names").is_dir():
         _check_names(folder, meta, add)
 
@@ -604,6 +683,10 @@ def check(folder, public=None, include_transcripts=True):
                 if m:
                     add(Issue("warning" if in_transcript else "error", str(rel),
                               f"reference to private work (a personal or group Runbook) '{m.group(0)}'", i))
+            if p.name.endswith(".provenance.json"):
+                for key, val in _record_local_paths(p):
+                    add(Issue("error", str(rel), f"machine-specific absolute path in the Dataset record ({key}: "
+                                                 f"{val}); rerun with a Runbook Alias, or remove the output"))
     if public:
         for p in sorted(folder.rglob("*")):
             rel = p.relative_to(folder)
@@ -613,6 +696,29 @@ def check(folder, public=None, include_transcripts=True):
     if public and include_transcripts and any((folder / "transcripts").glob("*.md")):
         add(Issue("warning", "transcripts", "transcripts will be public: review them for unpublished results"))
     return rep
+
+
+def _check_alias_paths(alias, e, folder, public, add):
+    """Local paths of one Alias entry (dataset_entries): a local-only Alias (`local:` without `public:`, or a `ref:`
+    that is a local path) warns in Private Runbooks and is an error under the public rules; with `public:` set,
+    `local:` must be relative to the Runbook folder or start with ~ under the public rules."""
+    level = "error" if public else "warning"
+    ref, local = e.get("ref"), e.get("local")
+    if local:
+        if not ref:
+            add(Issue(level, "runbook.yaml", f"dataset '{alias}' is a local path only (local: {local}); add public: "
+                                             "with its CartoStore id or public Catalog URL (the public copy) so the "
+                                             "Runbook runs on other machines; a Public Runbook needs it"))
+        elif public and _is_absolute(local):
+            add(Issue("error", "runbook.yaml", f"dataset '{alias}': local: {local} is an absolute path; a Public "
+                                              "Runbook may keep local: only relative to the Runbook folder or as ~/..."))
+        if ref and _path_shaped(ref):
+            return                                     # reported by dataset_entries
+    if ref is None or (e.get("public") and _path_shaped(ref)) or not is_local_ref(ref, folder):
+        return
+    add(Issue(level, "runbook.yaml", f"dataset '{alias}' is a local path ({ref}); a Public Runbook must name a "
+                                     "CartoStore id or a public Catalog URL (keep the path as local: next to "
+                                     "public:)"))
 
 
 def _check_names(folder, meta, add, coverage=True):
@@ -634,6 +740,83 @@ def _repo_of(loc):
     """The git repository that tracks a tier's Runbooks: the group clone, or None for personal."""
     g = group_of(loc)
     return paths.group_repo(g) if g else None
+
+
+def local_aliases(meta):
+    """{alias: {local, public}} of the Aliases with a `local:` path (dataset_entries)."""
+    entries, _ = dataset_entries(meta)
+    return {a: {"local": e["local"], "public": e["ref"]} for a, e in entries.items() if e.get("local")}
+
+
+_RECORD_PATH_KEYS = ("run_root", "catalog", "sample_catalog", "fic_files")
+
+
+def _dataset_records(obj):
+    """Every Dataset record (Dataset.provenance_record: a dict with `input_kind`) inside a provenance JSON."""
+    if isinstance(obj, dict):
+        if "input_kind" in obj:
+            yield obj
+        for v in obj.values():
+            yield from _dataset_records(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _dataset_records(v)
+
+
+def _record_local_paths(path):
+    """[(key, value)] of absolute local paths (any mount: /Volumes, /mnt, /data, C:\\ ...) in the Dataset records
+    of a provenance file: run_root, catalog, sample_catalog, fic_files. _ABS_PATH_RE knows only the usual home
+    and scratch roots."""
+    try:
+        rec = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for d in _dataset_records(rec):
+        for k in _RECORD_PATH_KEYS:
+            vals = d.get(k)
+            for v in (vals if isinstance(vals, list) else [vals]):
+                if isinstance(v, str) and not is_remote_ref(v) and (v.startswith(("/", "~"))
+                                                                    or re.match(r"^[A-Za-z]:[\\/]", v)):
+                    out.append((k, v))
+    return out
+
+
+def _routes(obj):
+    """Every `route` value and every entry of a `routes` list inside a provenance record (nested dicts and lists;
+    a draw that mixes Routes records route None and routes [...])."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == "route" and isinstance(v, str):
+                yield v
+            elif k == "routes" and isinstance(v, list):
+                yield from (x for x in v if isinstance(x, str))
+            else:
+                yield from _routes(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _routes(v)
+
+
+def fic_route_outputs(folder):
+    """Outputs of a Runbook made through the fic Route (local FICTURE2 output, ADR 0010): the relative paths of the
+    *.provenance.json files under results/ and summary/ whose inputs record route 'fic' or a local Access mode with
+    fic files read. A rerun on the public Catalog (`--source pmtiles`) may give slightly different numbers."""
+    folder = Path(folder)
+    out = []
+    for part in ("summary", "results"):
+        d = folder / part
+        if not d.is_dir():
+            continue
+        for p in sorted(d.rglob("*.provenance.json")):
+            try:
+                rec = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            inputs = rec.get("inputs") if isinstance(rec, dict) else rec
+            if "fic" in set(_routes(inputs)) or any(d.get("fic_files") for d in _dataset_records(inputs)):
+                out.append(str(p.relative_to(folder)))
+    return out
 
 
 def promote(name, transcripts, remove_private=False, dry_run=False, today=None, location=PRIVATE):
@@ -663,6 +846,19 @@ def promote(name, transcripts, remove_private=False, dry_run=False, today=None, 
     result = {"runbook": name, "from": str(src), "from_location": loc, "to": str(dest), "transcripts": transcripts,
               "files": [str(f) for f in files], "warnings": [str(i) for i in rep.warnings],
               "removed_private": False, "removed_how": None, "dry_run": dry_run}
+    # Aliases with local: (check() made sure each has public:): elsewhere run.sh falls back to the public copy,
+    # whose PMTiles route can give slightly different numbers than the fic Route on the local Run directory.
+    from cartoagent import items as itemsmod
+    result["items"] = itemsmod.status_rows(src)
+    result["local_aliases"] = local_aliases(load_meta(src))
+    result["fic_route_outputs"] = fic_route_outputs(src)
+    if result["local_aliases"]:
+        result["warnings"].append(
+            "warning: runbook.yaml: Alias(es) " + ", ".join(result["local_aliases"]) + " use a local Run directory "
+            "here and their public: Catalog on other machines; mark results made from the FICTURE2 output as "
+            "local-only in the README's Reproduce table (`--source pmtiles` reproduces the public numbers)"
+            + (f"; made from the FICTURE2 output: {', '.join(result['fic_route_outputs'])}"
+               if result["fic_route_outputs"] else ""))
     if dry_run:
         return result
     for rel in files:
@@ -711,19 +907,19 @@ def share(name, group, dry_run=False):
     return res
 
 
-def commit(name, message=None, push=False, dry_run=False, location="group"):
-    """Commit a group Runbook's tracked files (and the group's .gitignore when it changed) in its group repository;
-    with push, push the branch. Only ever called when the user asked for it. results/ and cache/ are never
+def commit(name, message=None, dry_run=False, location="group"):
+    """Commit a group Runbook's tracked files (and the group's .gitignore when it changed) in its group repository,
+    locally: cartoagent never pushes (the result carries the `git push` command for the user). Only ever called
+    when the user asked for it. results/ and cache/ are never
     committed: the clone's .gitignore gets cartoagent's ignore lines first, and the pathspec excludes them too."""
-    from cartoagent.commands.repo import ensure_gitignore
+    from cartoagent.commands.repo import ensure_gitignore, push_command
     loc, folder = find(name, location)
     if not loc.startswith("group:"):
         raise UserFixableError(f"'{name}' is a {loc} Runbook: only group Runbooks are committed by cartoagent")
     repo = _repo_of(loc)
     top = _git(repo, "rev-parse", "--show-toplevel").stdout.strip()
     if not top or Path(top).resolve() != repo.resolve():
-        raise UserFixableError(f"{repo} is not a git repository of its own: attach the group with "
-                               "`cartoagent repo add <git URL>`")
+        raise UserFixableError(f"{repo} is not a git repository of its own: clone it yourself into this Workspace's groups/ (cartoagent does not contact GitHub): `git clone https://github.com/<org>/<repository>.git groups/<repository>`")
     rep = check(folder)
     if rep.errors:
         raise UserFixableError("the runbook fails its checks, so it is not committed:\n  " +
@@ -738,8 +934,9 @@ def commit(name, message=None, push=False, dry_run=False, location="group"):
                .stdout.splitlines() if x.strip()]
     msg = message or f"{name}: update"
     res = {"runbook": name, "group": group_of(loc), "repo": str(repo), "changes": changes, "message": msg,
-           "commit": None, "pushed": False, "dry_run": dry_run}
+           "commit": None, "push_command": None, "dry_run": dry_run}
     if dry_run:
+        res["push_command"] = push_command(repo)
         return res
     if changes:
         r = _git(repo, "add", "-A", "--", *pathspec)       # .gitignore (ensured above) keeps results/, cache/ out
@@ -755,12 +952,7 @@ def commit(name, message=None, push=False, dry_run=False, location="group"):
         if r.returncode != 0:
             raise UserFixableError(f"git commit failed: {(r.stderr or r.stdout).strip()}")
         res["commit"] = _git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
-    if push:
-        has_upstream = _git(repo, "rev-parse", "--abbrev-ref", "@{u}").returncode == 0
-        r = _git(repo, "push", "-q") if has_upstream else _git(repo, "push", "-q", "-u", "origin", "HEAD")
-        if r.returncode != 0:
-            raise UserFixableError(f"git push failed: {r.stderr.strip()}")
-        res["pushed"] = True
+    res["push_command"] = push_command(repo)
     return res
 
 

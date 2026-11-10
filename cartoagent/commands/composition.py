@@ -11,6 +11,15 @@ The molecule table is extracted from the Catalog's genes PMTiles by punkst (`exp
 cartoagent/molecules.py); '<cell>-cell' layers are joined from the cells (or boundaries) PMTiles. Python
 only sums. The `sample` and `dataset` columns let tables of several Samples be concatenated.
 
+--source auto|pmtiles|fic picks the Route (docs/adr/0010): on a local Run directory 'auto' reads its FICTURE2
+output (fic) when the files are there; 'pmtiles' reproduces the public numbers. On the fic Route the composition of
+decode Layers comes from punkst itself, without a molecule table (summaries.composition_punkst: `tile-op --prob-dot`
+marginals of each single-molecule `.bin`, totals from `<s>.tiled`; a whole-Sample '<cell>-cell' Layer from the
+Run directory's cluster pseudobulk); n_molecules is then NA. --groups, --hard, --genes, --seg-metrics and
+--from-molecules (and a Layer or Run directory it cannot serve: a pixel-mode decode, molecule counts other than 1)
+sum the molecule table instead. The provenance records the Route and how the masses were made (params.method).
+Ported from miniagent commands/composition.py _run_punkst.
+
 --groups FILE (cartoagent/groups.py): labels are first mapped to their groups in the molecule table (slots
 of one molecule that land in the same group are merged, P summed), then the same composition runs on
 groups: K = group number (table order), name = group, color = group colour, plus the columns `groups`
@@ -75,6 +84,10 @@ def register(subparsers):
                    help="comma list of layers (default: the --model), e.g. t12-f48,xeniumranger,xeniumranger-cell; "
                         "'<model>' is the per-molecule decode, '<cell model>-cell' each molecule's cell cluster")
     S.add_molecule_args(p)
+    p.add_argument("--from-molecules", action="store_true",
+                   help="when reading a Run directory's FICTURE2 output, add up the molecule table instead of "
+                        "using the per-factor totals punkst computes directly from the decode (adds the n_molecules "
+                        "column; the masses are the same)")
     p.add_argument("--groups", metavar="GROUPS.tsv",
                    help="report label groups instead of labels (a groups file; see `cartoagent groups draft`)")
     p.add_argument("--top-factors", type=int, metavar="N",
@@ -240,6 +253,44 @@ def run_marker_shares(args, t0, out):
             "empty_rois": miss, "marker_shares": result_rows}
 
 
+PROBDOT = "punkst tile-op --prob-dot marginals"
+MOLECULES = "molecule table"
+
+
+def _punkst_composition(args):
+    """(ds, comp, inputs, method) of the fic Route through summaries.composition_punkst, or (ds, None, None, method)
+    when the molecule table is summed instead (method['punkst_skipped'] says why; ds None when no Dataset was
+    opened). Off with --groups, --hard, --genes, --seg-metrics, --from-molecules and in a dry run. Ported from
+    miniagent commands/composition.py _run_punkst."""
+    off = [o for o, on in (("--groups", args.groups), ("--hard", args.hard), ("--genes", args.genes),
+                           ("--seg-metrics", args.seg_metrics), ("--from-molecules", args.from_molecules),
+                           ("--dry-run", tools.is_dry_run())) if on]
+    if off:
+        return None, None, None, {"method": MOLECULES, "punkst_skipped": f"{', '.join(off)} given"}
+    from cartoagent import molecules as M   # lazy: data layer
+    from cartoagent.dataset import open_from_args
+    ds = open_from_args(args)
+    lays = laymod.resolve_many(ds, args.layers)
+    route = M.choose_source(ds, lays, args.source)   # exit 4 when --source fic cannot be met
+    if route != "fic":
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": "pmtiles Route"}
+    regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+    why = S.punkst_composition_unavailable(ds, lays, regs)
+    if why:
+        log.info("composition from the molecule table: %s", why)
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": why}
+    comp = S.composition_punkst(ds, lays, regs, refresh=args.refresh)
+    attrs = dict(comp.attrs)
+    empty = {str(r) for r, g in comp.groupby("roi", sort=False) if not (g["total_count"] > 0).any()}
+    if empty:   # an ROI without molecules has no rows (as in the molecule table)
+        comp = comp[~comp["roi"].astype(str).isin(empty)].reset_index(drop=True)
+    comp.attrs.update(attrs, layers=[ly.id for ly in lays])
+    inputs = S.dataset_inputs(ds, "fic", regs, files=attrs.get("files"))
+    if not len(comp):
+        S.require_molecules(ds, comp, inputs)
+    return ds, comp, inputs, {"method": PROBDOT}
+
+
 def run(args):
     t0 = time.time()
     out = tools.ensure_parent(args.out)
@@ -254,17 +305,22 @@ def run(args):
         raise UserFixableError("--top-factors must be at least 1")
     if args.with_genes is not None and args.groups:
         raise UserFixableError("--with-genes names the marker genes of labels, not of label groups; drop one")
-    ds, df, inputs = S.load_for(args, args.layers)
-    if df is None:   # --dry-run: the extraction commands were printed
-        return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
-    require_molecules(ds, df, inputs)
-    maps = None
-    if args.groups:
-        groups = G.load_groups(args.groups)
-        gdf, glays, maps = G.remap_table(df, laymod.resolve_many(ds, df.attrs["layers"]), groups)
-        comp = G.annotate_composition(S.composition(ds, gdf, glays, hard=args.hard), groups, maps)
+    ds, comp, inputs, method = _punkst_composition(args)
+    df, maps = None, None
+    if comp is not None:   # the fic Route through punkst prob-dot (no molecule table)
+        layer_ids = list(comp.attrs["layers"])
     else:
-        comp = S.composition(ds, df, df.attrs["layers"], hard=args.hard)
+        ds, df, inputs = S.load_for(args, args.layers, ds=ds)
+        if df is None:   # --dry-run: the extraction commands were printed
+            return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
+        require_molecules(ds, df, inputs)
+        layer_ids = df.attrs["layers"]
+        if args.groups:
+            groups = G.load_groups(args.groups)
+            gdf, glays, maps = G.remap_table(df, laymod.resolve_many(ds, df.attrs["layers"]), groups)
+            comp = G.annotate_composition(S.composition(ds, gdf, glays, hard=args.hard), groups, maps)
+        else:
+            comp = S.composition(ds, df, df.attrs["layers"], hard=args.hard)
     miss = missing_rois(inputs, comp["roi"].unique() if len(comp) else [])
     path = write_tsv(comp, f"{out}.composition.tsv")
     outputs = [path]
@@ -273,12 +329,13 @@ def run(args):
         seg = seg_metrics(ds, df, inputs)
         outputs.append(write_tsv(seg, f"{out}.seg_metrics.tsv"))
     if args.top_factors:
-        genes = _top_genes(ds, df.attrs["layers"], args.with_genes) if args.with_genes else None
-        summ = S.composition_summary(comp, df, top=args.top_factors, genes=genes, n_genes=args.with_genes or 5)
+        genes = _top_genes(ds, layer_ids, args.with_genes) if args.with_genes else None
+        summ = S.composition_summary(comp, df, top=args.top_factors, genes=genes, n_genes=args.with_genes or 5,
+                                     roi_genes=comp.attrs.get("n_genes"))
         outputs.append(write_tsv(summ, f"{out}.summary.tsv"))
     summary = summarize(comp)
     echo(f"composition  {ds.name}  sample {ds.sample}  ({'hard K1' if args.hard else 'decode layers posterior-weighted over K1..K3'}"
-         + (f", groups {args.groups}" if args.groups else "") + ")")
+         + (f", groups {args.groups}" if args.groups else "") + f"; route {inputs['route']}, {method['method']})")
     for s in summary:
         cov = "NA" if s["coverage"] is None else f"{s['coverage']:.3f}"
         echo(f"  {s['roi']:<12} {s['layer']:<20} coverage {cov}  top: "
@@ -289,16 +346,19 @@ def run(args):
     for r in (seg[seg["metric"] != "unsegmented_share_by_factor"].itertuples() if seg is not None else []):
         echo(f"  seg {r.roi:<12} {r.cell_layer:<20} {r.metric:<18} "
              + ("NA" if pd.isna(r.value) else f"{r.value:.4g}") + (f"  ({r.note})" if r.note else ""))
-    params = {"layers": df.attrs["layers"], "hard": args.hard, "bbox": args.bbox, "groups": args.groups,
+    params = {"layers": layer_ids, "hard": args.hard, "bbox": args.bbox, "groups": args.groups,
               "genes": inputs.get("genes"), "top_factors": args.top_factors, "with_genes": args.with_genes,
-              "seg_metrics": args.seg_metrics,
+              "seg_metrics": args.seg_metrics, "source": args.source, "route": inputs["route"], **method,
               "weights": "count" if args.hard else "count*P over K1..K3", "elapsed_s": round(time.time() - t0, 2)}
     prov = tools.write_provenance(out, kind="composition", inputs=inputs, outputs=outputs, params=params,
-                                  notes={"joins": df.attrs.get("joins"), "group_map": maps, "empty_rois": miss})
+                                  notes={"joins": df.attrs.get("joins") if df is not None else None,
+                                         "layer_sources": comp.attrs.get("sources"), "group_map": maps,
+                                         "empty_rois": miss})
     for o in outputs:
         echo(str(o))
-    res = {"dataset": ds.name, "sample": ds.sample, "layers": df.attrs["layers"], "hard": args.hard,
-           "groups": args.groups, "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
+    res = {"dataset": ds.name, "sample": ds.sample, "layers": layer_ids, "hard": args.hard,
+           "groups": args.groups, "route": inputs["route"], "method": method["method"],
+           "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
            "empty_rois": miss, "summary": summary}
     if summ is not None:
         res["top_factors"] = [{k: (num(v) if isinstance(v, float) else v) for k, v in r.items()}

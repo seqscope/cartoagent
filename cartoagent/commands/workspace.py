@@ -3,8 +3,8 @@
 Claude Code loads skills from the folder it starts in. A Workspace is such a folder: its `.claude/skills/` links to
 the checkout's skills, its `.claude/settings.local.json` sets the cartoagent environment for every session started
 there, and a short CLAUDE.md says to load the core skill first. Work done there stays there, whichever checkout the
-tools come from: personal Runbooks in `personal/`, clones of group repositories in `groups/` (`cartoagent repo
-add`), the cache in `cache/`. Re-running init refreshes the skill links and changes only the settings given.
+tools come from: personal Runbooks in `personal/`, clones of group repositories in `groups/` (the user clones
+them with git), the cache in `cache/`. Re-running init refreshes the skill links and changes only the settings given.
 `workspace remove` undoes init and keeps the Runbooks, the group clones and the cache.
 
 Each initialised Workspace is listed in <checkout>/.claude/workspaces.json (untracked), so `cartoagent uninstall`
@@ -34,11 +34,21 @@ CLAUDE_MD = """# cartoagent Workspace
   the other skills.
 - Work stays in this folder: personal Runbooks in `personal/`, group repositories in `groups/<repo>/runbooks/`,
   the cache in `cache/`. Public Runbooks exist only in the checkout, by Promotion.
+- Never run `git clone`, `fetch`, `pull` or `push` here: the user does, with `https://github.com/...` URLs; give
+  them the commands. `cartoagent runbook commit` (local) only when asked.
 - The cartoagent checkout is {home}. Read its docs there; do not edit it from this folder.
 - Exact options: `cartoagent <command> --help`; never invent one.
 """
 # Earlier templates, recognised so that init can refresh (and remove can delete) a CLAUDE.md nobody edited.
 _OLD_CLAUDE_MD = ("""# cartoagent Workspace
+
+- Spatial analyses here use cartoagent: load the `cartoagent` skill first; it sets the ground rules and routes to
+  the other skills.
+- Work stays in this folder: personal Runbooks in `personal/`, group repositories in `groups/<repo>/runbooks/`,
+  the cache in `cache/`. Public Runbooks exist only in the checkout, by Promotion.
+- The cartoagent checkout is {home}. Read its docs there; do not edit it from this folder.
+- Exact options: `cartoagent <command> --help`; never invent one.
+""", """# cartoagent Workspace
 
 - Spatial analyses here use cartoagent: load the `cartoagent` skill first; it sets the ground rules and routes to
   the other skills.
@@ -227,7 +237,7 @@ def cmd_init(args):
     cli.echo(f"  .claude/{SETTINGS}: " + ", ".join(f"{k}={v}" for k, v in env.items()))
     groups = sorted(d.name for d in (folder / "groups").iterdir() if d.is_dir())
     cli.echo(f"  personal Runbooks: {folder / 'personal'}   group repositories: {folder / 'groups'} "
-             f"({', '.join(groups) if groups else 'none yet: cartoagent repo add <git URL>'})   "
+             f"({', '.join(groups) if groups else 'none yet: git clone https://github.com/<org>/<repository>.git groups/<repository>'})   "
              f"cache: {folder / 'cache'}")
     cli.echo(f"  CLAUDE.md: {md}")
     for w in warnings:
@@ -343,7 +353,7 @@ def register(subparsers):
         description="Make DIR a Workspace: link the checkout's skills into DIR/.claude/skills/, set the cartoagent "
                     f"environment in DIR/.claude/{SETTINGS} (personal, not committed), and write a short "
                     "DIR/CLAUDE.md if there is none. The Workspace holds its own work: personal Runbooks in "
-                    "DIR/personal/, group repositories in DIR/groups/ (`cartoagent repo add`), the cache in "
+                    "DIR/personal/, group repositories in DIR/groups/ (cloned there by the user with git), the cache in "
                     "DIR/cache/. Re-running "
                     "refreshes the skill links after skills are added or renamed, switches the Workspace to the "
                     "checkout it is run from, and changes only the settings given; an empty value removes one. "

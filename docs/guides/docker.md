@@ -72,6 +72,8 @@ Limits to keep in mind:
   whole-sample extracts of large Datasets and model refits do not. `fit lda`, `fit transform`, `fit sbatch`,
   `tissue-domains init` and `tissue-domains run` refuse to run in Lambda (exit 4).
 - **Only `/tmp` is writable.** Write outputs there and return or copy them yourself; cartoagent uploads nothing.
+- **Catalogs only.** Lambda never reads FICTURE2 output directly: `--source auto` reads the Catalog's PMTiles
+  there, and `--source fic` exits 4.
 
 Test the Lambda path locally with the AWS runtime interface emulator:
 

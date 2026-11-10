@@ -3,8 +3,9 @@
     cartoagent sankey DATASET -l xeniumranger-cell,t12-f48 -r glom.geojson -o results/glom
     cartoagent sankey DATASET -s SAMPLE -l t12-f24,t12-f48,cartloader-cell --bbox 800,3900,1100,4200 -o results/box
 
-Mass (per ROI, from the molecule table extracted from the Catalog's PMTiles; every molecule carries its full
-`count` through every column):
+Mass (per ROI, from the molecule table extracted from the Catalog's PMTiles, or on a local Run directory from
+its FICTURE2 output: --source auto|pmtiles|fic, docs/adr/0010, the Route taken in the provenance and the JSON; every
+molecule carries its full `count` through every column):
 - soft (default): each layer's top-k posteriors are renormalised per molecule to sum to 1 over
   its slots (P_i / sum P; FICTURE2 top-3 sums are ~0.999, so this only closes the books). The flow
   between consecutive layers A -> B is sum over molecules of count * P_A(k) * P_B(l), the same
@@ -739,8 +740,8 @@ def run(args):
         files = {"png": paths[1], "pdf": paths[0], "html": html_path,
                  "tsv": f"{out}.sankey.tsv", "nodes": f"{out}.sankey.nodes.tsv"}
         js = {"kind": "sankey", "version": 1, "title": title, "subtitle": sub, "roi": str(roi),
-              "dataset": ds.name, "sample": ds.sample, "layers": [ly.id for ly in lays], "titles": titles,
-              "mode": "hard" if args.hard else "soft", "drop_unlabeled": args.drop_unlabeled,
+              "dataset": ds.name, "sample": ds.sample, "route": inputs.get("route"),
+              "layers": [ly.id for ly in lays], "titles": titles, "mode": "hard" if args.hard else "soft", "drop_unlabeled": args.drop_unlabeled,
               "groups": args.groups, "group_mode": args.group_mode if args.groups else None,
               "coverage": dict(zip([ly.id for ly in lays], res["coverage"])),
               "all_layers_coverage": res["all_coverage"], "total": res["total"],
@@ -760,6 +761,7 @@ def run(args):
     nt = write_tsv(pd.concat(all_nodes, ignore_index=True), f"{out}.sankey.nodes.tsv")
     outputs = [str(ft), str(nt)] + outputs
     params = {"layers": [ly.id for ly in lays], "titles": titles, "hard": args.hard, "bbox": args.bbox,
+              "source": args.source, "route": inputs.get("route"),
               "groups": args.groups, "drop_unlabeled": args.drop_unlabeled, "min_node": min_node,
               "order": how, "pool": args.pool, "pool_duplicates_dropped": pool_dups, "label_mode": args.label_mode, "min_label": args.min_label,
               "colors": args.colors, "group_mode": args.group_mode if args.groups else None,
@@ -773,8 +775,8 @@ def run(args):
                                          "descriptive": "sums of count*P; no tests or p-values"})
     for o in outputs + ([str(prov)] if prov else []):
         echo(o)
-    return {"dataset": ds.name, "sample": ds.sample, "layers": [ly.id for ly in lays], "titles": titles,
-            "mode": "hard" if args.hard else "soft", "drop_unlabeled": args.drop_unlabeled, "rois": summary,
+    return {"dataset": ds.name, "sample": ds.sample, "route": inputs.get("route"),
+            "layers": [ly.id for ly in lays], "titles": titles, "mode": "hard" if args.hard else "soft", "drop_unlabeled": args.drop_unlabeled, "rois": summary,
             "outputs": outputs, "provenance": str(prov) if prov else None,
             "group_mode": args.group_mode if args.groups else None,
             "group_flow_check": checks or None}

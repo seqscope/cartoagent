@@ -1,0 +1,11 @@
+source:
+  catalog: s3://toybucket/toy-collection/toy-run/catalog.yaml
+  sha256: 0cc5a5b70f947051133a5c33325d5faa92b5c782169304e05f6ebd206c2d6e2e
+size:
+  xmin: '0.20'
+  ymin: '0.10'
+  xmax: '99.60'
+  ymax: '49.70'
+N:
+  n_genes: 2
+  n_count: 30.0

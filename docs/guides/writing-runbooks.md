@@ -25,6 +25,10 @@ summary/         report.html + the few images (WebP) and TSV files the README sh
 results/         everything run.sh writes (never tracked)
 ```
 
+Two more parts appear once you keep figures as results: `figures.yaml`, the figures manifest with its list of
+display items, and `items/<name>/`, one tracked folder per display item that rebuilds that one image without an
+agent ([Reproducible display items](reproducible-display-items.md)).
+
 Use `--public` only when you have decided the analysis is public from the start.
 
 ### `runbook.yaml` Datasets and context
@@ -48,6 +52,21 @@ tissue: {kidney: kidney, brain/s1: hippocampus}
 Sample sheet's keys must be Samples of the Dataset, and its values are never presented as Catalog facts. A key
 repeated in one mapping of `runbook.yaml` is an error (exit 4 for every command that reads the Runbook, and an
 error in `runbook check`), and so is an Alias with no reference.
+
+**Local data.** An Alias for a Run directory or Catalog on your machine takes two keys:
+
+```yaml
+datasets:
+  kidney:
+    local: ../../data/kidney-run                             # relative to the Runbook folder, or ~/...
+    public: xenium-human-kidney-igan-bull2024-20260516       # its public copy (ref: is a synonym)
+```
+
+Commands use `local:` when that path exists on this machine and `public:` otherwise, with a warning, so `run.sh` also
+runs where the local data is absent. `public:` also names the public copy that CartoScope shows. An Alias with only
+`local:` is a warning in a private Runbook and an error under the public rules; under those rules `local:` must be
+relative or start with `~`. Promotion needs `public:` for every Alias with `local:`
+([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
 
 ## The README, section by section
 
@@ -107,6 +126,11 @@ First a table that decomposes the prompt into operations:
 Then the commands in order, each with one line saying what it does. `run.sh` runs the same commands, so
 `bash run.sh` rebuilds `results/`.
 
+When a Dataset is a local Run directory, mark each output that only its FICTURE2 output can make as *local-only*
+(the run's further decodes, hexagon units reused by `de samples --method pois|nb` or `fit prep`, `sc mex` from the
+run's cell × gene table). Elsewhere `run.sh` falls back to the public Catalog, and `--source pmtiles` gives the
+public numbers. `runbook promote` lists the outputs whose provenance records the fic route.
+
 ### Open questions
 
 What the analysis could not settle, and what would settle it.
@@ -121,16 +145,19 @@ What the analysis could not settle, and what would settle it.
 
 ## Make `run.sh` honest
 
-- Start from the Catalogs (CartoStore ids or URLs), never from files only you have.
+- Start from the Catalogs (CartoStore ids or URLs), never from files only you have. Local data goes through an
+  Alias with `local:` and `public:`, so the public Catalog stands in elsewhere.
 - Write only under `results/` (`OUT="$HERE/results"`).
 - Use the same `cartoagent` commands as the Reproduce section, in the same order.
 
 ## Check, commit, promote
 
 ```bash
-cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes
+cartoagent figures verify --runbook kidney-glomeruli # rebuild every display item and compare with the original
+cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes; items not verified
 cartoagent runbook check kidney-glomeruli --public   # also the public rules
-cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1" --push   # group Runbooks, when you ask
+cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1"   # group Runbooks: a local commit
+git -C groups/<repository> push                                                # sharing it is yours to do
 cartoagent runbook promote kidney-glomeruli --no-transcripts      # when you decide it is public
 ```
 
@@ -140,4 +167,6 @@ cartoagent runbook promote kidney-glomeruli --no-transcripts      # when you dec
 - **Explain before listing.** The reader should understand the analysis from *How the prompt was handled*
   without reading the commands.
 - **Show the evidence.** Every finding cites a Summary figure or table and its numbers.
+- **Make every Summary image a display item** (`cartoagent figures add`, then `figures verify`), so that a
+  reader can rebuild it from `items/` alone; `cartoagent report check` warns about each one that is not.
 - **Stay small.** The Summary is what a reader needs to see, not every intermediate.

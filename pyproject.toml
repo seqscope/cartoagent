@@ -52,4 +52,5 @@ markers = [
     "llm: calls the Anthropic API; runs only with ANTHROPIC_API_KEY set and CARTOAGENT_LLM_TESTS=1",
     "browser: drives a browser (CartoScope); opt-in, runs only with CARTOAGENT_BROWSER_TESTS=1",
     "appsync: reads a CartoScope Bookmark live; runs only with CARTOAGENT_APPSYNC_ENDPOINT, CARTOAGENT_COGNITO_IDENTITY_POOL and CARTOAGENT_TEST_BOOKMARK set",
+    "localdata: reads a real local Run directory (fic/ + cartl/, ADR 0010) with punkst; runs only with CARTOAGENT_TEST_RUN_DIR set to one",
 ]

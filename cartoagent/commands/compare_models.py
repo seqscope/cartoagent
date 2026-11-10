@@ -4,8 +4,9 @@
     cartoagent compare-models -d DATASET --models t12-f24,t12-f48 --spatial -r glom.geojson -o cmp/f24_vs_f48
 
 Method: cartoagent/compare.py (genes, per-factor gene distributions, transform, metric, ranks,
-Hungarian matching; optional spatial co-occurrence on molecules decoded by both models, extracted from the
-Catalogs' genes PMTiles; --pvalue adds punkst prob-dot tests to the spatial crosstab).
+Hungarian matching; optional spatial co-occurrence on molecules decoded by both models, read on one molecule
+Route for both sides (--source: the Catalogs' genes PMTiles, or a local Run directory's decode .bin; exit 4
+when no common Route exists); --pvalue adds punkst prob-dot tests to the spatial crosstab).
 
 Outputs:
   <out>.compare-models.tsv          every factor pair: K_a name_a K_b name_b similarity rank_in_a
@@ -28,7 +29,7 @@ import logging
 import time
 from types import SimpleNamespace
 
-from cartoagent import compare as C, roi as roimod, summaries as S, tools
+from cartoagent import compare as C, molecules as M, roi as roimod, summaries as S, tools
 from cartoagent.cli import add_output_args, echo, stripped
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import write_tsv
@@ -85,6 +86,10 @@ def register(subparsers):
                         "it the models do not decode the same molecules (exit 4)")
     g.add_argument("--pvalue", action="store_true",
                    help="fill log10p of the spatial crosstab with punkst prob-dot (as `cartoagent crosstab`)")
+    g.add_argument("--source", choices=M.SOURCES, default="auto",
+                   help="molecule Route of BOTH decodes (raw FICTURE2 and PMTiles coordinates do not join): auto "
+                        "(default: the local FICTURE2 output when both sides have it, else both from the "
+                        "Catalogs' PMTiles), pmtiles, fic (a local Run directory only; exit 4 when a side lacks it)")
     q = p.add_argument_group("heatmap")
     q.add_argument("--no-plot", action="store_true", help="skip <out>.similarity.{pdf,png}")
     q.add_argument("--label-mode", choices=("K", "name", "K:name"), default="K:name",
@@ -137,16 +142,18 @@ def run(args):
               "metric": args.metric, "transform": args.transform}
     outputs = []
     out = None if tools.is_dry_run() else tools.ensure_parent(args.out)
+    route = None                     # the molecule Route of --spatial (both sides); None: model matrices only
     if args.spatial:
         rois = [r for path in args.roi for r in roimod.load_rois(path)] or None
         bbox = S.parse_bbox(args.bbox)
         if rois is None and bbox is None:
             log.warning("--spatial without --roi/--bbox extracts both decodes of the whole Sample")
-        df, st = C.joined_decodes(a, b, rois=rois, bbox=bbox)
+        df, st = C.joined_decodes(a, b, rois=rois, bbox=bbox, source=args.source)
+        route = st["route"]
         if tools.is_dry_run():
-            return dict(result, dry_run=True, commands=tools.commands_run())
-        log.info("spatial join: %d of %d (A) / %d (B) molecules matched on (x, y, gene) (%.4f / %.4f)",
-                 st["n_joined"], st["n_a"], st["n_b"], st["match_a"], st["match_b"])
+            return dict(result, dry_run=True, route=route, commands=tools.commands_run())
+        log.info("spatial join (%s Route): %d of %d (A) / %d (B) molecules matched on (x, y, gene) (%.4f / %.4f)",
+                 route, st["n_joined"], st["n_a"], st["n_b"], st["match_a"], st["match_b"])
         notes["spatial_join"] = st
         if min(st["match_a"], st["match_b"]) < args.min_join:
             raise UserFixableError(
@@ -170,6 +177,7 @@ def run(args):
             log.info("empty factors (no decoded mass here; their pairs are not correspondences): A %s, B %s",
                      notes["empty_factors"]["a"] or "-", notes["empty_factors"]["b"] or "-")
         result["spatial_join"] = st
+        result["route"] = route
         result["spatial_agreement"] = agr
         if agr["n_matched"]:
             echo(f"spatial agreement: {agr['n_agree']} of {agr['n_matched']} matched pairs are also the spatial "
@@ -193,10 +201,8 @@ def run(args):
     params = {"a": a.label, "b": b.label, "genes": args.genes, "metric": args.metric, "transform": args.transform,
               "min_similarity": args.min_similarity, "spatial": args.spatial, "rois": args.roi, "bbox": args.bbox,
               "min_join": args.min_join, "pvalue": args.pvalue, "elapsed_s": round(time.time() - t0, 2)}
-    inputs = {"a": {"dataset": a.ds.name, "sample": a.ds.sample, "model": a.model,
-                    "fit_level": a.fit_level, "catalog": getattr(a.ds, "catalog_url", None)},
-              "b": {"dataset": b.ds.name, "sample": b.ds.sample, "model": b.model,
-                    "fit_level": b.fit_level, "catalog": getattr(b.ds, "catalog_url", None)}}
+    inputs = {side: {"dataset": ref.ds.provenance_record(route=route), "model": ref.model,
+                     "fit_level": ref.fit_level} for side, ref in (("a", a), ("b", b))}
     notes["order_a"], notes["order_b"] = info["order_a"], info["order_b"]
     notes["genes_used"] = info["genes_used"]
     prov = tools.write_provenance(f"{out}.compare-models", inputs=inputs, outputs=outputs, params=params, notes=notes)

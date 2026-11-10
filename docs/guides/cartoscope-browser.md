@@ -68,6 +68,12 @@ the tab loses them.
 The agent uses `https://main.cartoscope.app` unless you say otherwise. Say "use test.cartoscope.app" for the test
 deployment (it also runs multi-sample sessions); the commands take `--host test.cartoscope.app`.
 
+**Local data shows its public copy.** A Dataset read from your machine (a Run directory or a local Catalog) opens in
+CartoScope only through its verified public copy: `cartoagent cartoscope url` then gives the public copy's link and
+warns that the page shows the public copy. Layers only the local data holds cannot be added to the page. Without a
+public copy there is no browser session; the agent offers the commands that need none
+([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
+
 **Bookmarks do not cross domains.** A Bookmark saved on `test.cartoscope.app` does not open on
 `main.cartoscope.app`, and the reverse. To look at the same Dataset on the other host, open its launch link there
 (`cartoagent cartoscope url -d <dataset> --host <host>`).

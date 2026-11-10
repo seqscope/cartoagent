@@ -5,12 +5,13 @@ The expected options come from frozen tables, so a dropped option fails here ins
 - MINIAGENT_OPTIONS: the options of miniagent's CLI (`ma`, commit fb32def) that this port keeps, keyed by the
   cartoagent command that now carries them (`ma de pois` is `de samples`, `ma profile` is `profile axis`, and
   `--json` moved to the root parser). The options it did not keep are in MINIAGENT_NOT_PORTED with the reason
-  (the fic route and --remote under ADR 0001, plus a few renamed ones). MINIAGENT_CHOICES keeps miniagent's
-  choice sets minus the fic-route values (fic, bin, tsv, tiled).
+  (--remote under ADR 0001, plus a few renamed ones). The fic route came back with ADR 0010 as one option,
+  `--source auto|pmtiles|fic`: MINIAGENT_CHOICES keeps miniagent's choice sets with its bin and tiled values
+  named fic and its tsv value (extra-layer TSVs, deferred) dropped.
 - PLAN_OPTIONS / PLAN_CHOICES / PLAN_COMMANDS: the options, choices and subcommands that the wave specs of this
   port named for cartoagent commands.
-- BASELINE_OPTIONS: every option shown in `cartoagent <command> --help` on 2026-11-05, after the port. It catches
-  an option dropped from a command that neither miniagent nor the plan covers.
+- BASELINE_OPTIONS: every option shown in `cartoagent <command> --help` on 2026-11-08, after the port and the fic
+  route (ADR 0010). It catches an option dropped from a command that neither miniagent nor the plan covers.
 
 An option or a command may be added freely (a new command is guarded once its row is in BASELINE_OPTIONS). To
 drop or rename one on purpose, remove it from the table it is in (and say why in MINIAGENT_NOT_PORTED when it came
@@ -38,7 +39,7 @@ MINIAGENT_OPTIONS = {
         '--max-factors-per-call --max-pval --min-count --min-fc --min-gene-total '
         '--min-marker-gene-count --min-markers --mode --model --neighbor-um --no-extensions '
         '--no-sample-markers --no-specificity --organism --out --primary-rank --refresh --roi --sample '
-        '--sample-source --sample-tissue --secondary-rank --single-sample --tissue --top-n'
+        '--sample-source --sample-tissue --secondary-rank --single-sample --source --tissue --top-n'
     ),
     'colors match': (
         '--dataset --include-ref --layer-a --layer-b --min-score --out --ref-colors --reverse --roi '
@@ -49,8 +50,13 @@ MINIAGENT_OPTIONS = {
         '--min-join --min-similarity --models --no-plot --out --pvalue --roi --sample --spatial '
         '--top-genes --transform'
     ),
-    'composition': '--bbox --dataset --groups --hard --layers --model --out --refresh --roi --sample',
-    'crosstab': '--a --b --bbox --dataset --groups --hard --model --no-pvalue --out --refresh --roi --sample',
+    'composition': (
+        '--bbox --dataset --from-molecules --groups --hard --layers --model --out --refresh --roi --sample '
+        '--source'
+    ),
+    'crosstab': (
+        '--a --b --bbox --dataset --groups --hard --model --no-pvalue --out --refresh --roi --sample --source'
+    ),
     'de cells': (
         '--cell-model --compare --dataset --fc-version --groups --groups-tsv --label --low-spec --methods '
         '--mex --min-cells-per-sample --min-count --min-pct --min-samples --norm --out --rscript '
@@ -83,7 +89,7 @@ MINIAGENT_OPTIONS = {
     'draw genes': (
         '--background-max --bbox --colors --dataset --density-background --density-quantile --fill-dim '
         '--fill-empty --genes --model --no-scalebar-label --orient --out --outline --outline-width --pad '
-        '--refresh --roi --rotate-deg --sample --scale --scale-bar --scalebar'
+        '--refresh --roi --rotate-deg --sample --scale --scale-bar --scalebar --source'
     ),
     'draw hex': (
         '--bbox --colors --dataset --model --no-scalebar-label --orient --out --outline --outline-width '
@@ -94,7 +100,7 @@ MINIAGENT_OPTIONS = {
         '--dataset --density --density-background --density-max --density-quantile --fill-dim '
         '--fill-empty --genes --jitter --layers --model --no-expand --no-scalebar-label --orient '
         '--others --out --outline --outline-width --pad --point-edge --point-um --refresh --roi '
-        '--rotate-deg --sample --scale --scale-bar --scalebar --seed --unlabeled'
+        '--rotate-deg --sample --scale --scale-bar --scalebar --seed --source --unlabeled'
     ),
     'draw raster': (
         '--background --bbox --dataset --no-scalebar-label --orient --out --outline --outline-width '
@@ -103,7 +109,7 @@ MINIAGENT_OPTIONS = {
     ),
     'extract': (
         '--background --bbox --cells --dataset --genes --gz --hex --layers --model --no-molecules --out '
-        '--pad --raster --refresh --roi --sample --zoom'
+        '--pad --raster --refresh --roi --sample --source --zoom'
     ),
     'groups draft': '--background --color --dataset --fallback --layers --model --no-k-match --out --rule --sample',
     'groups show': '--dataset --layers --model --out --sample',
@@ -111,7 +117,7 @@ MINIAGENT_OPTIONS = {
     'markers': (
         '--compare --dataset --factors --labels --layer --layers --max-pval --min-count --min-factor-total '
         '--min-fc --min-gene-total --model --neighbors --out --pseudobulk --published --rank-by --refresh '
-        '--rest --roi --sample --top'
+        '--rest --roi --sample --source --top'
     ),
     'plot composition': (
         '--colors --dataset --dpi --font-size --group-by --groups --keep --label-mode --layers '
@@ -149,11 +155,11 @@ MINIAGENT_OPTIONS = {
     'profile axis': (
         '--axis --axis-file --band --bbox --bin --catalog-id --dataset --depth-bin --depth-range '
         '--genes --hard --layers --mask --model --out --peak-min-count --refresh --roi --sample '
-        '--weight --write-zones'
+        '--source --weight --write-zones'
     ),
     'pseudobulk': (
         '--bbox --dataset --hard --layer --layers --min-count --model --out --pool --refresh --roi '
-        '--sample --verify --write-punkst'
+        '--sample --source --verify --write-punkst'
     ),
     'raster show': '--dataset --raster --sample',
     'report build': (
@@ -175,69 +181,68 @@ MINIAGENT_OPTIONS = {
     'sankey': (
         '--band-color --bbox --bold-labels --colors --column-title-size --dataset --dpi --drop-unlabeled '
         '--font-size --footer-size --groups --hard --height --label-mode --layers --min-label --min-node '
-        '--model --no-html --no-title --node-outline --order --out --pool --refresh --roi --sample --title '
-        '--titles --width'
+        '--model --no-html --no-title --node-outline --order --out --pool --refresh --roi --sample --source '
+        '--title --titles --width'
     ),
     'sc mex': '--cell-model --dataset --force --out --sample',
 }
 
 # miniagent options deliberately not ported: (miniagent command, option) -> reason.
-FIC_SOURCE = "fic route (miniagent's local fit outputs), dropped by ADR 0001: molecules come from the Catalog PMTiles"
 REMOTE = "S3-only mode is now the only mode: Catalogs are read anonymously (ADR 0001)"
 MINIAGENT_NOT_PORTED = {
     ('', '--datasets'): 'datasets.yaml registry replaced by Catalogs and Runbook Aliases',
-    ('annotate evidence', '--source'): FIC_SOURCE,
-    ('composition', '--from-molecules'): 'counting from molecules is now the default',
     ('composition', '--remote'): REMOTE,
-    ('composition', '--source'): FIC_SOURCE,
     ('crosstab', '--remote'): REMOTE,
-    ('crosstab', '--source'): FIC_SOURCE,
     ('de datasets', '--remote'): REMOTE,
-    ('de pois', '--hex'): ("fic route (miniagent's local hexagon files), dropped by ADR 0001; hexagon units now "
-                         "come from the Catalog hexagon PMTiles (--hex-size)"),
+    ('de pois', '--hex'): ("now `de samples --method pois --source fic --hex-size N`: a Run directory's own "
+                         "<s>.hex_<N> files are reused when N equals --hex-size (ADR 0010), else hexagon units "
+                         "come from the Catalog"),
     ('de pois', '--nb'): 'now `de samples --method nb`',
     ('de region', '--remote'): REMOTE,
     ('draw cells', '--remote'): REMOTE,
     ('draw factors', '--remote'): REMOTE,
     ('draw genes', '--remote'): REMOTE,
-    ('draw genes', '--source'): FIC_SOURCE,
     ('draw hex', '--remote'): REMOTE,
     ('draw molecules', '--remote'): REMOTE,
-    ('draw molecules', '--source'): FIC_SOURCE,
     ('draw raster', '--model'): 'a raster is named by --raster; draw raster reads no model',
     ('draw raster', '--remote'): REMOTE,
     ('extract', '--remote'): REMOTE,
-    ('extract', '--source'): FIC_SOURCE,
     ('info', '--remote'): REMOTE,
     ('markers', '--remote'): REMOTE,
-    ('markers', '--source'): FIC_SOURCE,
     ('profile', '--remote'): REMOTE,
-    ('profile', '--source'): FIC_SOURCE,
     ('pseudobulk', '--remote'): REMOTE,
-    ('pseudobulk', '--source'): FIC_SOURCE,
     ('raster show', '--remote'): REMOTE,
     ('report init', '--use-case'): 'replaced by Runbooks',
     ('sankey', '--remote'): REMOTE,
-    ('sankey', '--source'): FIC_SOURCE,
 }
 
-# miniagent choice sets (fic-route values removed) that the cartoagent option must still accept.
+# miniagent choice sets that the cartoagent option must still accept. The fic route (ADR 0010) is one value, fic:
+# miniagent's `bin` (a decode .bin; markers, annotate evidence, draw factors) and `tiled` (draw genes) are named
+# fic, and draw factors' `tsv` (extra-layer TSVs) is dropped with extra_layers (deferred). Every molecule
+# --source is narrowed to auto pmtiles fic (draw factors adds table).
 MINIAGENT_CHOICES = {
     ('annotate candidates', '--mode'): 'cell_type either program',
     ('annotate evidence', '--mode'): 'cell_type either program',
-    ('annotate evidence', '--sample-source'): 'auto pixel',
+    ('annotate evidence', '--sample-source'): 'auto fic pixel',
+    ('annotate evidence', '--source'): 'auto fic pmtiles',
     ('colors match', '--score'): 'auto frac similarity spatial_frac',
     ('compare-models', '--label-mode'): 'K K:name name',
     ('compare-models', '--metric'): 'cosine pearson spearman',
     ('compare-models', '--transform'): 'clr enrich log none sqrt',
+    ('composition', '--source'): 'auto fic pmtiles',
+    ('crosstab', '--source'): 'auto fic pmtiles',
     ('de cells', '--fc-version'): '4 5',
     ('de cells', '--norm'): 'TMM none',
     ('de samples', '--link'): 'log log1p',
     ('de samples', '--se-method'): '1 2 3',
-    ('draw factors', '--source'): 'auto pmtiles table',
+    ('draw factors', '--source'): 'auto fic pmtiles table',
+    ('draw genes', '--source'): 'auto fic pmtiles',
+    ('draw molecules', '--source'): 'auto fic pmtiles',
     ('draw raster', '--resample'): 'bicubic bilinear box lanczos nearest',
+    ('extract', '--source'): 'auto fic pmtiles',
     ('markers', '--published'): 'model sample',
     ('markers', '--rank-by'): 'fc log10p',
+    ('markers', '--source'): 'auto fic pmtiles',
     ('plot composition', '--group-by'): 'layer roi',
     ('plot composition', '--label-mode'): 'K K:name name',
     ('plot composition', '--segment-labels'): 'K name none',
@@ -259,11 +264,14 @@ MINIAGENT_CHOICES = {
     ('plot similarity', '--label-mode'): 'K K:name name',
     ('plot similarity', '--order'): 'K matched',
     ('plot similarity', '--value'): 'similarity spatial_frac_of_a spatial_frac_of_b spatial_log2oe',
+    ('profile axis', '--source'): 'auto fic pmtiles',
     ('profile axis', '--weight'): 'posterior top',
+    ('pseudobulk', '--source'): 'auto fic pmtiles',
     ('roi detect', '--shape'): 'blob circle',
     ('sankey', '--band-color'): 'grey source target',
     ('sankey', '--label-mode'): 'K K:name name',
     ('sankey', '--order'): 'auto barycenter groups mass',
+    ('sankey', '--source'): 'auto fic pmtiles',
 }
 
 # options the wave specs of this port named for cartoagent commands.
@@ -420,7 +428,7 @@ marker-ceiling raster/register
 plot/dotplot plot/marker-shares plot/ceiling plot/profile plot/verdicts plot/presence plot/da
 """
 
-# every option shown in --help on 2026-11-05, after wave 7 (regenerate: python tests/test_cli_parity.py).
+# every option shown in --help on 2026-11-08, after the fic route (ADR 0010) (regenerate: python tests/test_cli_parity.py).
 BASELINE_OPTIONS = {
     '': '--dry-run --json --threads --verbose --version',
     'align': '',
@@ -449,7 +457,7 @@ BASELINE_OPTIONS = {
         '--neighbors --neighbours --no-call --no-extensions --no-sample-markers --no-sample-shares '
         '--no-specificity --organism --out --params --partition --primary-rank --ref --ref-name '
         '--reference --reference-name --refresh --roi --runbook --sample --sample-sheet '
-        '--sample-source --sample-tissue --scope-unit --secondary-rank --single-sample '
+        '--sample-source --sample-tissue --scope-unit --secondary-rank --single-sample --source '
         '--stability-models --tissue --top-n --vet --xk-bands'
     ),
     'annotate gate': '',
@@ -526,23 +534,23 @@ BASELINE_OPTIONS = {
     'compare-models': (
         '--a --b --bbox --cell-mm --dataset --dpi --font-size --genes --label-mode --metric '
         '--min-join --min-similarity --models --no-plot --out --pvalue --roi --runbook --sample '
-        '--spatial --top-genes --transform'
+        '--source --spatial --top-genes --transform'
     ),
     'composition': (
-        '--bbox --cell-model --dataset --draft-names --gene-set --gene-sets --genes --groups --hard '
-        '--layers --model --names --out --per --refresh --roi --runbook --sample --seg-metrics --soft '
-        '--top-factors --with-genes'
+        '--bbox --cell-model --dataset --draft-names --from-molecules --gene-set --gene-sets --genes '
+        '--groups --hard --layers --model --names --out --per --refresh --roi --runbook --sample '
+        '--seg-metrics --soft --source --top-factors --with-genes'
     ),
     'crosstab': (
         '--a --b --bbox --cell-model --dataset --draft-names --genes --groups --hard --model --names '
-        '--no-pvalue --out --pool-samples --refresh --roi --runbook --sample --samples --top'
+        '--no-pvalue --out --pool-samples --refresh --roi --runbook --sample --samples --source --top'
     ),
     'da': '',
     'da samples': (
         '--block-min-hex --blocks --composition --composition-roi --covariate --covariate-r --dataset '
         '--descriptive --draft-names --group-by --icc-min --icc-p --icc-perm --layer --min-fold '
         '--min-log2fc --min-share --model --n-perm --names --order --out --pair-by --params --q-max '
-        '--replicate-min-pct --replicates-by --runbook --sample-sheet --section-fold --seed'
+        '--replicate-min-pct --replicates-by --runbook --sample-sheet --section-fold --seed --source'
     ),
     'datasets': '',
     'datasets collections': '--multisample --no-multisample --refresh',
@@ -562,22 +570,22 @@ BASELINE_OPTIONS = {
         '--allow-remote-whole --cell-model --contrast --dataset --draft-names --grid-size --hex-size '
         '--keep-untestable --labels --layer --layers --link --max-pval --method --min-count '
         '--min-gene-total --min-prob --min-units --min-units-per-feature --model --names --out --perm '
-        '--roi --runbook --sample --samples --se-method --seed'
+        '--roi --runbook --sample --samples --se-method --seed --source'
     ),
     'de genes': (
         '--background --bg-box-um --bg-boxes --bg-label --block-um --dataset --draft-names '
-        '--keep-control-probes --min-total --names --out --roi --runbook --sample --seed --test'
+        '--keep-control-probes --min-total --names --out --roi --runbook --sample --seed --source --test'
     ),
     'de region': (
         '--allow-remote-whole --cell-model --dataset --draft-names --grid-size --layer --layers --max-pval '
         '--min-count --min-gene-total --min-prob --min-units --model --names --out --perm --ref-label '
-        '--roi --runbook --sample --seed'
+        '--roi --runbook --sample --seed --source'
     ),
     'de samples': (
         '--allow-remote-whole --cell-model --contrast --dataset --draft-names --grid-size --hex-size '
         '--keep-untestable --labels --layer --layers --link --max-pval --method --min-count '
         '--min-gene-total --min-prob --min-units --min-units-per-feature --model --names --out --perm '
-        '--roi --runbook --sample --samples --se-method --seed'
+        '--roi --runbook --sample --samples --se-method --seed --source'
     ),
     'doctor': '--offline --strict',
     'domains': '',
@@ -585,7 +593,7 @@ BASELINE_OPTIONS = {
     'domains partition': (
         '--alpha --catalog-id --cell-model --cos-cut --dataset --draft-names --labels '
         '--link-factor --min-area-um2 --min-hex --model --names --orient --out --params --roi '
-        '--rotate-deg --runbook --sample --smooth'
+        '--rotate-deg --runbook --sample --smooth --source'
     ),
     'domains subfloor': '--factors --floor --out --prep --top',
     'domains tree': '--cut --group-cut --labels --out --params --supergroups',
@@ -599,28 +607,28 @@ BASELINE_OPTIONS = {
     'draw factors': (
         '--bbox --cell-model --channels --colors --dataset --draft-names --fill-dim --fill-empty '
         '--fill-empty-islands --group-background --groups --island-smooth --layers --min-prob --model '
-        '--names --no-scalebar-label --orient --others --out --outline --outline-width --pad --refresh '
-        '--rigid --roi --rotate-deg --runbook --sample --scale --scale-bar --scalebar --source '
-        '--top-only'
+        '--molecules --names --no-scalebar-label --orient --others --out --outline --outline-width '
+        '--pad --refresh --rigid --roi --rotate-deg --runbook --sample --scale --scale-bar --scalebar '
+        '--source --top-only'
     ),
     'draw genes': (
         '--background-max --bbox --cell-model --colors --dataset --density-background --density-quantile '
-        '--draft-names --fill-dim --fill-empty --genes --model --names --no-scalebar-label --orient --out '
-        '--outline --outline-width --pad --refresh --rigid --roi --rotate-deg --runbook --sample --scale '
-        '--scale-bar --scalebar'
+        '--draft-names --fill-dim --fill-empty --genes --model --molecules --names --no-scalebar-label '
+        '--orient --out --outline --outline-width --pad --refresh --rigid --roi --rotate-deg --runbook '
+        '--sample --scale --scale-bar --scalebar --source'
     ),
     'draw hex': (
         '--bbox --cell-model --colors --dataset --draft-names --heat --model --names --no-scalebar-label '
         '--orient --out --outline --outline-width --pad --radius --refresh --rigid --roi --rotate-deg '
-        '--runbook --sample --scale --scale-bar --scalebar --soft --vmax'
+        '--runbook --sample --scale --scale-bar --scalebar --soft --source --vmax'
     ),
     'draw molecules': (
         '--alpha-by-density --background-color --background-max --bbox --cell-model --channels --cmap '
         '--colors --dataset --density --density-background --density-max --density-quantile '
-        '--draft-names --fill-dim --fill-empty --genes --jitter --layers --model --names --no-expand '
-        '--no-scalebar-label --orient --others --out --outline --outline-width --pad --point-edge '
-        '--point-um --refresh --rigid --roi --rotate-deg --runbook --sample --scale --scale-bar '
-        '--scalebar --seed --unlabeled'
+        '--draft-names --fill-dim --fill-empty --genes --jitter --layers --model --molecules --names '
+        '--no-expand --no-scalebar-label --orient --others --out --outline --outline-width --pad '
+        '--point-edge --point-um --refresh --rigid --roi --rotate-deg --runbook --sample --scale '
+        '--scale-bar --scalebar --seed --source --unlabeled'
     ),
     'draw raster': (
         '--background --bbox --dataset --draft-names --names --no-scalebar-label --orient --out '
@@ -629,16 +637,23 @@ BASELINE_OPTIONS = {
     ),
     'extract': (
         '--background --bbox --cell-model --cells --dataset --draft-names --genes --gz --hex --layers '
-        '--model --names --no-molecules --out --pad --raster --refresh --roi --runbook --sample --zoom'
+        '--model --names --no-molecules --out --pad --raster --refresh --roi --runbook --sample --source '
+        '--zoom'
     ),
     'figures': '',
+    'figures add': '--figure --manifest --max-data-mb --name --runbook',
     'figures assemble': '--manifest --out --proof --proof-dpi --runbook --scheme-all',
     'figures build': '--force --manifest --runbook --stale',
     'figures check': '--manifest --runbook --use',
+    'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
     'figures legends': '--manifest --out --runbook',
     'figures record': '--manifest --runbook',
+    'figures refresh': '--manifest --runbook',
+    'figures remove': '--manifest --runbook',
+    'figures rename': '--manifest --runbook',
     'figures status': '--manifest --runbook --write',
+    'figures verify': '--from-source --keep --manifest --recompute --runbook',
     'fit': '',
     'fit lda': (
         '--exclude-feature-regex --features --k --min-count-per-feature --min-count-train --min-epochs '
@@ -647,7 +662,7 @@ BASELINE_OPTIONS = {
     ),
     'fit prep': (
         '--allow-remote-whole --cell-model --dataset --draft-names --model --names --out --refresh --roi '
-        '--runbook --sample --seed'
+        '--runbook --sample --seed --source'
     ),
     'fit sbatch': '--out --params --template',
     'fit transform': '--model --model-file --out-name --overwrite',
@@ -673,7 +688,7 @@ BASELINE_OPTIONS = {
     'groups show': '--cell-model --dataset --draft-names --layers --model --names --out --runbook --sample',
     'hosts': (
         '--cell-model --dataset --draft-names --factors --genes --group --high --layer --model --names --out '
-        '--params --refresh --roi --runbook --sample --top'
+        '--params --refresh --roi --runbook --sample --source --top'
     ),
     'info': (
         '--box --cell-model --check-genes-all --dataset --draft-names --factors --full --genes --model --names '
@@ -687,14 +702,14 @@ BASELINE_OPTIONS = {
         '--allow-remote-whole --cell-model --compare --dataset --draft-names --factors --labels --layer '
         '--layers --max-pval --min-count --min-factor-total --min-fc --min-gene-total --model --names '
         '--neighbors --out --pseudobulk --published --rank-by --refresh --rest --roi --runbook --sample '
-        '--top'
+        '--source --top'
     ),
     'models': '',
     'models qc': (
         '--art-share --artefact --bbox --cells --controls --dataset --distinct-max --draft-names '
         '--fine-coh-tol --fine-stab-tol --gate-k-rule --low-coh-tol --low-stab-tol --max-ghost --max-lost '
         '--min-cells --min-coverage --min-gain --models --names --noise-max-share --out --params --quick '
-        '--roi --runbook --sample --seed-groups --twin-max-share'
+        '--roi --runbook --sample --seed-groups --source --twin-max-share'
     ),
     'names': '',
     'names approve': '--all --by --k --no-store --note',
@@ -776,42 +791,42 @@ BASELINE_OPTIONS = {
     'profile axis': (
         '--axis --axis-file --band --bbox --bin --catalog-id --cell-model --dataset --depth-bin '
         '--depth-range --draft-names --genes --hard --layers --mask --model --names --out '
-        '--peak-min-count --refresh --roi --runbook --sample --weight --write-zones'
+        '--peak-min-count --refresh --roi --runbook --sample --source --weight --write-zones'
     ),
     'profile axis-options': (
         '--cell-model --dataset --draft-names --factors --links --max-chains --min-points '
         '--min-posterior --model --names --out --params --refresh --roi --runbook --sample '
-        '--sections --sections-gap-um --sections-min-mm2 --sections-small-slide-share'
+        '--sections --sections-gap-um --sections-min-mm2 --sections-small-slide-share --source'
     ),
     'profile axis-pick': '--chains --link --out --reverse --section',
     'profile band': (
         '--angle-bins --arc-bin --band-mask --bbox --catalog-id --cell-model --center --dataset --depth '
         '--draft-names --genes --layers --model --names --out --quantiles --refresh --roi --runbook '
-        '--sample --theta --weight'
+        '--sample --source --theta --weight'
     ),
     'profile distance': (
         '--all-genes --bands --cell-model --covariate --covariate-min-density '
         '--covariate-min-fraction --dataset --draft-names --exclude-genes --genes --host-factors '
         '--host-min-fraction --min-unit-count --model --names --null --out --params --per-roi '
-        '--refresh --roi --runbook --sample --seed --size-classes --structure-factors '
+        '--refresh --roi --runbook --sample --seed --size-classes --source --structure-factors '
         '--structure-genes --structure-min-area --structure-min-count --structure-min-density '
         '--structure-min-fraction --structure-sigma --units'
     ),
     'profile meta': '--donor-field --far --min-units --out --params --rim --sample-sheet',
     'pseudobulk': (
         '--bbox --cell-model --dataset --draft-names --factors --genes --hard --layer --layers --long '
-        '--min-count --model --names --out --pool --refresh --roi --runbook --sample --verify '
+        '--min-count --model --names --out --pool --refresh --roi --runbook --sample --source --verify '
         '--write-punkst'
     ),
     'qc': '',
     'qc artefact': (
         '--classes --controls --dataset --draft-names --grid-um --lawn-min-counts --min-class-bins '
         '--names --off-roi --out --params --proliferation --query --r-art-min --r-margin --reference '
-        '--refresh --roi --runbook --sample --smooth-um'
+        '--refresh --roi --runbook --sample --smooth-um --source'
     ),
     'qc nuclear': (
         '--anchor --contrast --dataset --draft-names --genes --names --out --params --raster --refresh '
-        '--roi --runbook --sample --shift-step-um --shift-um --zoom'
+        '--roi --runbook --sample --shift-step-um --shift-um --source --zoom'
     ),
     'raster': '',
     'raster crop': (
@@ -820,13 +835,11 @@ BASELINE_OPTIONS = {
     ),
     'raster register': (
         '--bbox --dataset --draft-names --min-corr --molecules --names --out --raster --refresh '
-        '--roi --runbook --sample --search --smooth --step --um-per-px --window --zoom'
+        '--roi --runbook --sample --search --smooth --source --step --um-per-px --window --zoom'
     ),
     'raster show': '--dataset --draft-names --names --raster --runbook --sample',
     'repo': '',
-    'repo add': '--name',
-    'repo list': '--fetch',
-    'repo pull': '',
+    'repo list': '',
     'report': '',
     'report build': (
         '--base --history-dir --keep-going --max-image-mb --max-px --no-cdn --no-history --out '
@@ -841,8 +854,8 @@ BASELINE_OPTIONS = {
         '--bbox --catalog-id --cell-model --color --dataset --draft-names --factors --gene-weights --grid '
         '--layer --layers --marker-genes --max-radius --max-ratio --min-density --min-frac --min-host '
         '--min-mass --min-radius --min-tissue --model --name --names --no-overview --out --pad --params '
-        '--pick-min-share --runbook --sample --scale --shape --sigma --size --step-um --target --top '
-        '--within-factors'
+        '--pick-min-share --runbook --sample --scale --shape --sigma --size --source --step-um --target '
+        '--top --within-factors'
     ),
     'roi export': (
         '--asks --cell-model --dataset --draft-names --force --limitations --model --names --out --roi '
@@ -857,7 +870,7 @@ BASELINE_OPTIONS = {
     'roi from-hex': (
         '--bbox --catalog-id --cell-model --color --dataset --draft-names --factors --label-col '
         '--labels --min-hex --min-prob --model --names --out --prefix --roi --runbook --sample '
-        '--sections-col --simplify'
+        '--sections-col --simplify --source'
     ),
     'roi make': (
         '--box --buffer --catalog-id --circle --color --dataset --draft-names --from --from-name --name '
@@ -873,12 +886,12 @@ BASELINE_OPTIONS = {
     'roi show': (
         '--bbox --cell-model --colors --dataset --draft-names --factors --highlight --highlight-colors '
         '--layer --layers --map --model --names --no-labels --orient --others --out --pad --roi '
-        '--rotate-deg --runbook --sample --scale --title --zoom'
+        '--rotate-deg --runbook --sample --scale --source --title --zoom'
     ),
     'runbook': '',
     'runbook check': '--location --public',
+    'runbook commit': '--location --message',
     'runbook list': '--location',
-    'runbook commit': '--location --message --push',
     'runbook new': '--dataset --group --personal --public --title',
     'runbook promote': '--check-only --location --no-transcripts --remove-private --transcripts',
     'runbook share': '--group',
@@ -893,12 +906,12 @@ BASELINE_OPTIONS = {
         '--draft-names --drop-unlabeled --font-size --footer-size --genes --group-headers --group-mode '
         '--groups --hard --height --label-mode --layers --max-members --min-label --min-node --model '
         '--name-genes --names --no-html --no-title --node-outline --order --out --pool --refresh --roi '
-        '--runbook --sample --title --titles --width'
+        '--runbook --sample --source --title --titles --width'
     ),
     'sc': '',
     'sc mex': (
         '--allow-remote-whole --bin-um --cell-model --dataset --force --keep-strips --layers --min-tx --out '
-        '--refresh --roi --runbook --sample --samples --strip-um --whole --zoom'
+        '--refresh --roi --runbook --sample --samples --source --strip-um --whole --zoom'
     ),
     'sections': '',
     'sections catalog': '--mapping --out --rois --sections',
@@ -1018,14 +1031,66 @@ def test_miniagent_tables_do_not_overlap():
     assert not both, both
 
 
-def test_no_fic_route_is_reachable(tree):
-    """ADR 0001: no option accepts a fic-route source (local fit outputs) any more."""
+ROUTE_VALUES = {"auto", "pmtiles", "fic", "table"}
+
+
+def test_fic_route_is_one_source_value(tree):
+    """ADR 0010: the fic route is one value, `--source fic`. No option accepts miniagent's bin, tsv or tiled
+    values, and no command has --remote (ADR 0001)."""
     bad = []
     for path, (p, _) in tree.items():
         for a in p._actions:
-            if a.option_strings and a.choices and "-source" in max(a.option_strings, key=len):
-                bad += [(path, a.option_strings[-1], c) for c in a.choices if str(c) in {"fic", "bin", "tsv"}]
+            if not a.option_strings:
+                continue
+            if "--remote" in a.option_strings:
+                bad.append((path, "--remote"))
+            if a.choices and "-source" in max(a.option_strings, key=len):
+                vals = {str(c) for c in a.choices}
+                bad += [(path, a.option_strings[-1], c) for c in sorted(vals & {"bin", "tsv", "tiled"})]
+                if "fic" in vals and "--source" in a.option_strings:     # --sample-source adds pixel
+                    bad += [(path, a.option_strings[-1], c) for c in sorted(vals - ROUTE_VALUES)]
     assert not bad, bad
+
+
+@pytest.fixture
+def fic_run(tmp_path, monkeypatch):
+    """The synthetic Run directory (tests/data/run), offline, its public copy seeded in an isolated cache."""
+    from helpers import run as RUN
+    from cartoagent import dataset as D
+    monkeypatch.setenv("CARTOAGENT_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("CARTOAGENT_OFFLINE", "1")
+    (tmp_path / "noindex").mkdir()
+    monkeypatch.setenv("CARTOAGENT_INDEX_URL", str(tmp_path / "noindex"))
+    for v in ("CARTOAGENT_RUNBOOK", "CARTOAGENT_LAMBDA", "AWS_LAMBDA_FUNCTION_NAME", "AWS_LAMBDA_RUNTIME_API"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.chdir(tmp_path)
+    D._read_metainfo.cache_clear()
+    root = RUN.copy_run(tmp_path)
+    RUN.seed_public_copy(tmp_path / "cache", root)
+    yield tmp_path, root, RUN.PUBLIC_COPY_URL
+    D._read_metainfo.cache_clear()
+
+
+def test_fic_route_unreachable_in_lambda_and_remote(fic_run, monkeypatch):
+    """ADR 0010: `--source fic` exits 4 saying why in AWS Lambda (even on a Run directory) and on a remote Catalog;
+    `--source auto` there is the pmtiles Route. On the same Run directory outside Lambda auto is fic."""
+    from cartoagent import lambda_handler
+    from cartoagent import molecules as M
+    from cartoagent.dataset import open_dataset
+    tmp, root, public_copy = fic_run
+    monkeypatch.setattr(lambda_handler, "WORKDIR", str(tmp / "work"))
+    cmds = {"composition": ["--layers", "t12-f3"], "extract": ["--bbox", "0,0,10,10"]}
+    for cmd, extra in cmds.items():
+        out = lambda_handler.handler({"argv": [cmd, "-d", str(root), "--source", "fic", "--out",
+                                               str(tmp / "lambda" / cmd), *extra]})
+        assert out["exit_code"] == 4 and "Lambda" in out["message"], out
+        code, payload = cli.invoke(["--json", cmd, "-d", public_copy, "--source", "fic",
+                                    "--out", str(tmp / "remote" / cmd), *extra])
+        assert code == 4 and "remote Catalog" in payload["message"], payload
+    assert M.choose_source(open_dataset(str(root)), "t12-f3") == "fic"
+    assert M.choose_source(open_dataset(public_copy), "t12-f3") == "pmtiles"
+    monkeypatch.setenv("CARTOAGENT_LAMBDA", "1")
+    assert M.choose_source(open_dataset(str(root)), "t12-f3") == "pmtiles"
 
 
 def test_plan_options_are_present(tree):
@@ -1051,7 +1116,7 @@ def test_choices_are_kept(tree, table):
 
 def test_baseline_options_are_kept(tree):
     missing = _missing(BASELINE_OPTIONS, tree)
-    assert not missing, ("options shown in --help on 2026-11-05 are gone (if on purpose, remove them from "
+    assert not missing, ("options shown in --help on 2026-11-08 are gone (if on purpose, remove them from "
                          "BASELINE_OPTIONS, or regenerate it with `python tests/test_cli_parity.py`):\n"
                          + _fmt(missing))
 

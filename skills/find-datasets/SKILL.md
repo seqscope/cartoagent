@@ -3,22 +3,40 @@ name: find-datasets
 description: >
   Find and open spatial-omics Datasets for cartoagent: search the CartoStore index by tissue, platform, organism,
   disease or free text; list Collections and Multi-sample datasets; open a Catalog by CartoStore id, s3:// or https://
-  URL, local path, or CartoScope dataset or gallery link; describe it (Samples, models, layers, factors, panel genes,
-  rasters, cells, Expansion factor, genes_all completeness); pick the Sample, the model (K, `models qc`) and the
-  Layer; give the Dataset an Alias in a Runbook with organism, tissue, Expansion factor and Sample sheet (`samples
-  profile`). Use for "which datasets have X", "find a kidney / Xenium / Visium HD dataset", "open this catalog", "open
-  this CartoScope link", "what is in this dataset", "is gene X on the panel", "which sample", "which model / K",
-  "which layer", "what are these samples", "add this dataset to the runbook", or when a command fails with "unknown
-  dataset" or exit 3 asking for --sample or --layers.
+  URL, local path, local cartloader Run directory (fic/ + cartl/), or CartoScope link; read its Access mode, routes
+  and public copy; describe it (Samples, models, layers, factors, panel genes, rasters, cells, Expansion factor,
+  genes_all completeness); pick the Sample, the model (K, `models qc`) and the Layer; give it an Alias in a Runbook
+  (local:/public:, organism, tissue, Expansion factor, Sample sheet). Use for "which datasets have X", "find a
+  kidney / Xenium / Visium HD dataset", "open this catalog", "open this run directory", "open this CartoScope
+  link", "what is in this dataset", "is gene X on the panel", "which sample", "which model / K", "which layer",
+  "add this dataset to the runbook", or when a command fails with "unknown dataset" or exit 3 asking for --sample.
 ---
 
 # Find and open Datasets
 
 A **Dataset** is reached through its **Catalog** (`catalog.yaml`, or `multi-catalog.yaml` for a **Multi-sample
 dataset**). Every command takes `-d` as: a Runbook **Alias**, a CartoStore id, an `s3://` or `https://` Catalog URL
-(a file, or a folder holding one), a local Catalog file or directory, or a CartoScope link. Data is read
-anonymously, never written. Layers, costs and the cache in detail:
-[reference/layers-and-cost.md](reference/layers-and-cost.md).
+(a file, or a folder holding one), a local Catalog file or directory, a local cartloader **Run directory**
+(`<dir>`, `<dir>/fic`, `<dir>/cartl`, or a Sample's `catalog.yaml` in it), or a CartoScope link. Remote data is
+read anonymously; nothing is ever written into a Catalog or a Run directory. Layers, costs and the cache in detail:
+[reference/layers-and-cost.md](reference/layers-and-cost.md); Run directories (what works with which files, the
+routes, the public copy): [reference/local-runs.md](reference/local-runs.md).
+
+## 0. What the input allows
+
+```bash
+cartoagent --json info -d <ref>        # result.access.mode, result.capabilities {routes, browser, local_only_layers}
+```
+- `remote` (CartoStore id, URL, link): the Catalog's PMTiles; CartoScope available.
+- `local-run` (a Run directory with its `cartl/` Catalog): molecule commands read the **FICTURE2 output** by
+  default (`--source auto`; `--source pmtiles` reproduces the public numbers); CartoScope only through a verified
+  **public copy** (`capabilities.browser` = `public_copy`, else false).
+- `local-catalog` (a local Catalog, no `fic/`): the local PMTiles; CartoScope only through a public copy.
+- `local-fic` (a Run directory without a `cartl/` Catalog): needs its public Catalog (Alias `public:`, the run's
+  `metainfo.yaml` source, or its id in the CartoStore index). Exit 4 names these; ask the user which public Catalog
+  it is. A nested `<dir>/fic/fic` exits 4 with the folder to pass instead.
+
+Tell the user the mode and the route you will use before the first analysis.
 
 ## 1. Search
 
@@ -46,8 +64,10 @@ cartoagent datasets show <id|LINK>                                         # ind
   link, or read the Bookmark's ROIs with `roi from-bookmark` (opt-in; skill `define-regions`). A link with both
   `uri=` and `bookmark=` opens the Dataset and ignores the Bookmark (logged).
 - **Back to CartoScope:** `cartoagent cartoscope url -d <ds> -s <sample>` prints the launch link to give the user
-  (default host `main.cartoscope.app`; `--host test.cartoscope.app` only when the user says so). A local Catalog
-  has none (exit 4): CartoScope opens only Catalogs in a public bucket.
+  (default host `main.cartoscope.app`; `--host test.cartoscope.app` only when the user says so). CartoScope opens
+  only Catalogs in a public bucket: a local Dataset gets the Launch URL of its verified public copy, with a warning
+  that the page shows the public copy (Layers only the run holds cannot be added); with no public copy it exits 4 and
+  lists the headless commands. Branch on `capabilities.browser` first (section 0).
 
 ## 3. Describe
 
@@ -68,7 +88,9 @@ How to read `info`:
 - Factor names in the Catalog are **AI-generated**: present them as DRAFT and check the top genes against them.
   `--factors` shows where each name comes from (`runbook` Names table, `catalog_alias`, `alias_ai`, `K`).
 - `assets` tells you what works: no `cells_pmtiles` = no cell polygons; `rasters` lists DAPI/H&E/model rasters.
-  A Catalog without H&E has none: never imply one.
+  A Catalog without H&E has none: never imply one. On a Run directory `assets.fic` lists the FICTURE2 files (tiled
+  molecules, one decode per Layer, hexagon results); further decodes of a Model appear as Layers `<m>-<decode>`
+  in `capabilities.local_only_layers` (fic route only, never in CartoScope).
 - Genes `NO` on the panel come with close spellings; never assume a marker is measured.
 - Across Datasets: `cartoagent genes count --collection <C> -g <G1,G2> -o <out>` lists each gene's count in every
   Dataset of a Collection; `cartoagent genes score <ds> [<ds> ...] -g <G1,G2> -o <out>` adds how localized each gene
@@ -85,7 +107,10 @@ expansion platform cartoagent does not know, ask the user for the factor and rec
 
 ### Is genes_all complete?
 
-Run `info --check-genes-all` once per Dataset before whole-Sample counts (cached; `--refresh` measures again).
+Run `info --check-genes-all` once per Dataset before whole-Sample counts on the Catalog route (cached; `--refresh`
+measures again). On a `local-run` or `local-fic` Dataset the fic route reads the FICTURE2 output, which has neither
+problem below: use `--source fic` (the default `auto` already does where the files exist) and keep the check for
+`--source pmtiles` runs.
 - Exit 4 "genes_all.pmtiles keeps only": molecule counts read from genes_all are partial. Restrict to a few
   genes (`--genes` / `-g`), which read the gene bins.
 - Exit 4 "have no decode label": punkst dropped the labels on export for the tiles of that region, so there is no
@@ -131,11 +156,15 @@ Run `info --check-genes-all` once per Dataset before whole-Sample counts (cached
 - ROI commands take seconds. A whole Sample (no `-r`) streams every molecule of the Sample once: tens of
   seconds to minutes from a remote Catalog (often 1–2 GB), a few seconds once cached. Use whole Samples for
   reference numbers and colour matching (`crosstab --no-pvalue`); answer region questions on ROIs.
+- On a Run directory the fic route reads whole Samples in seconds, and whole-Sample composition of a
+  single-molecule decode comes from punkst marginals; it is also complete (no genes_all gaps). Numbers can differ
+  slightly from the public Catalog's (pixel-mode decodes, cells the Catalog left unlabelled): say the route, and
+  rerun with `--source pmtiles` when the user needs the public numbers.
 - Commands that would stream a whole remote Sample for one result refuse without `--allow-remote-whole`
   (`de region`, `de samples`, `markers --rest`, `sc mex --whole`, `fit prep`, `tissue-domains init`). Ask the user
-  before adding it.
-- Extracts are cached per Sample and per ROI geometry: every later command on the same ROI file, any model or
-  Layer, reuses them. Renaming an ROI keeps its cache; `--buffer`, a new detection or a moved vertex makes a new
+  before adding it. Local files (a Run directory or a local Catalog) never need it.
+- Extracts are cached per Sample, per route and per ROI geometry: every later command on the same ROI file, any
+  model or Layer, reuses them. Renaming an ROI keeps its cache; `--buffer`, a new detection or a moved vertex makes a new
   extract. `--refresh` re-extracts; `cartoagent doctor` shows where the cache is.
 - `--dry-run` prints the tool commands without running them: show it before a long whole-Sample run.
 
@@ -166,6 +195,17 @@ tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's ti
   `expansion:` and `samples:` may instead be top-level maps keyed by Alias (not both places for one Alias). The
   Sample sheet's keys must be Samples of the `multi-catalog.yaml`. `da samples` and other group comparisons
   read their groups from it.
+- **Local data:** give the Alias both a local path and its public reference, so the Runbook reruns anywhere:
+  ```yaml
+  datasets:
+    <alias>:
+      local: <Run directory or Catalog, relative to the Runbook folder>
+      public: <CartoStore id or Catalog URL of the public copy>    # ref: is a synonym
+  ```
+  The local path is used where it exists, else the public one with a warning. `public:` also names the
+  public copy for CartoScope and pairs a Run directory that has no `cartl/` Catalog. An Alias with only `local:` works
+  in a Private Runbook (`runbook check` warns); Promotion needs `public:`. Never write a machine path into a Runbook
+  meant for the group or the public: keep it relative.
 - **No Sample sheet yet?** `cartoagent samples profile <alias> -o <out>.profile` gives per-Sample marker levels,
   enriched genes, Sample similarity and a XIST / Y-gene sex check. Write what you conclude into `samples:` with
   its basis (for example "samples profile: XIST high, no Y genes") and show it to the user.
@@ -187,4 +227,7 @@ tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's ti
   over between Datasets of the same tissue section; factor lists do not.
 - A model can exist in only one entry of a tissue (e.g. projected labels only in the Multi-sample fit): run
   `info -s <sample>` on each entry to find it.
-- `--json` gives `samples`, `models`, `layers` for scripting; exit 4 "unknown dataset" lists close ids.
+- `--json` gives `samples`, `models`, `layers`, `access` and `capabilities` for scripting; exit 4 "unknown
+  dataset" lists close ids.
+- A Run directory and its public copy are the same Dataset but not always the same numbers: report the route
+  (`--source`) with every result, and never join tables of two routes on coordinates.

@@ -30,6 +30,8 @@ Requirements: a cartoagent checkout with the tools built (`cartoagent doctor`).
 |---|---|---|---|
 |  |  |  |  |
 
+When a Dataset is a local Run directory (an Alias with `local:` and `public:` in `runbook.yaml`), mark each output that only its FICTURE2 output can make as *local-only*; elsewhere `run.sh` uses the public Catalog, and `--source pmtiles` gives its numbers.
+
 Steps, in order (`bash run.sh` runs them all and writes `results/`, which is not tracked):
 
 1. `cartoagent ...`: what this step does.

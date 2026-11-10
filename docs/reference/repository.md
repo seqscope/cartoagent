@@ -7,7 +7,8 @@ cartoagent/                       Python package
   errors.py                       error kinds with stable exit codes (3 ambiguous, 4 user-fixable, 5 tool failure)
   paths.py                        where things live: checkout, Workspace, Runbook tiers, cache
   tools.py                        locate and run punkst > spatula > pmpoint and go-pmtiles; record provenance
-  dataset.py                      Dataset resolver (Alias, local Catalog, URL, CartoStore id -> files); Model families
+  dataset.py                      Dataset resolver (Alias, Run directory, local Catalog, URL, CartoStore id -> files); Access mode, public copy, provenance record; Model families
+  fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (ADR 0010)
   cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
   roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection
   roi_build.py                    ROIs from cell boundaries and hexagon labels, bookmark upload packs, anchor concordance
@@ -33,7 +34,7 @@ cartoagent/                       Python package
   genesets_fetch.py               MSigDB gene-set downloads (`genesets fetch msigdb`): release and collection names, HTTPS download, sha256 manifest and cache, licence note
   singlecell.py                   cells as single-cell data: 10x MEX I/O, per-cell accumulation, DE sample groups
   compare.py                      correspondence between two Models (compare-models; descriptive)
-  modelqc.py                      choosing among published K: coherence, noise layers, twins, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
+  modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
   sections.py                     Tissue sections: mask, components, gap merge, row-major ids, review figure, pin, catalog; point-lattice and hexagon paths
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
@@ -50,6 +51,8 @@ cartoagent/                       Python package
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   dotplot.py                      multi-method marker dot plot (`plot dotplot`): share within method, punkst fold change else rate ratio
   images.py                       compact images for Summaries and reports (lossless WebP)
+  items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
+  record.py                       records (.provenance.json) for custom scripts, so display items can trace through them
   tsv.py                          TSV helpers (read by header name)
   runbook.py                      Runbook create, check, promote
   transcript.py                   Claude Code session transcript (JSONL) -> Markdown
@@ -98,7 +101,7 @@ cartoagent/                       Python package
                                   a group (plot, roi, de, draw, annotate) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
     doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
-    repo.py                       `repo add|list|pull`: group repositories cloned into a Workspace's groups/
+    repo.py                       `repo list`: group repositories the user cloned into a Workspace's groups/ (local only)
     uninstall.py                  `uninstall`: remove the command link and the Workspace setup that use this checkout
     workspace.py                  `workspace init|remove`: a folder outside the checkout made ready for Claude Code
     runbook.py                    `runbook new|list|check|share|commit|promote|transcript`
@@ -121,7 +124,8 @@ cartoagent/                       Python package
     pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs
     sc.py                         `sc mex`: cells x genes counts (10x MEX) and a cells table per Sample, from the molecules
     sankey.py                     `sankey`: label flows across several Layers within ROIs
-    figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml
+    figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml;
+                                  `figures add|remove|rename|verify|refresh|items`: display items
     groups.py                     `groups draft|show`: label groups across Layers
     names.py                      `names show|approve|reject|check|export|merge|release`: a Runbook's Names tables and the Label release
     colors.py                     `colors`: colour tables (K name hex) for the labels of a Layer
@@ -150,7 +154,8 @@ cartoagent/                       Python package
                                   subfactorize)
     _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
 skills/<name>/SKILL.md            Claude Code skills (+ reference/, scripts/); linked into .claude/skills/
-runbooks/<name>/                  Public Runbooks (results/ untracked)
+runbooks/<name>/                  Public Runbooks (results/ and items/*/rebuilt/ untracked); items/<name>/ = one display
+                                  item each (docs/guides/reproducible-display-items.md)
 private/                          left by versions before Workspaces held private work (ignored here); see ADR 0009
 docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = decision records (not on the site);
                                   docs/reference/params/ = example Parameter files (starting values, not shipped in the package)
@@ -173,6 +178,8 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 |---|---|---|
 | `private/` | no | an earlier version's nested private repository; private work now lives in Workspaces |
 | `runbooks/*/results/` | no | rebuilt by each `run.sh` |
+| `runbooks/*/items/` | yes | display items: the image as made, its record, note, `rebuild.sh` and inputs |
+| `runbooks/*/items/*/rebuilt/` | no | written by `rebuild.sh` and `figures verify` (its own `.gitignore`) |
 | `cache/`, `.cache/`, `.venv/`, `site/` | no | per machine |
 | `.playwright-mcp/` | no | Playwright scripts and ROI upload sets staged for one browser session |
 | `extern/<tool>/build`, `bin/` | no (`ignore = dirty`) | built per machine |

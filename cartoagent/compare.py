@@ -27,9 +27,10 @@ kidney data (two fits of the same tissue): the most similar B factor agreed with
 co-occurring one more often than with the other transforms.
 
 Spatial co-occurrence (optional): when both models decode the same molecules (same Dataset and
-Sample, or two Datasets built from the same tissue), both decodes are extracted from the genes PMTiles
-of their Catalogs (`molecules.load_decode`) and joined on (x, y, gene) (+ occurrence index for
-repeated keys; the match rate is logged and must be >= --min-join). The joint mass
+Sample, or two Datasets built from the same tissue), both decodes are read on one molecule Route
+(`joint_route`, `molecules.load_decode`: the genes PMTiles of their Catalogs, or the fic molecule table of a local
+Run directory, docs/adr/0010; raw and PMTiles-quantized coordinates never meet) and joined on (x, y, gene)
+(+ occurrence index for repeated keys; the match rate is logged and must be >= --min-join). The joint mass
 joint(k, l) = sum count * P_a(k) * P_b(l) over the top-3 slots is the same quantity as `cartoagent crosstab`
 (summaries.joint_matrix), written in the crosstab table format.
 """
@@ -400,24 +401,58 @@ def _same_tissue_key(df):
     return k
 
 
-def joined_decodes(a, b, rois=None, bbox=None):
+def joint_route(a, la, b, lb, source="auto"):
+    """The one molecule Route both decodes are read on (docs/adr/0010): raw FICTURE2 coordinates (fic Route) and
+    PMTiles-quantized ones do not join on (x, y, gene). source 'fic' / 'pmtiles' applies to both sides
+    (molecules.choose_source exits 4 for a side that cannot take it). 'auto': each side's auto Route when they
+    agree; when they differ (e.g. a Run directory against a remote Catalog), both sides on 'pmtiles' (logged),
+    and exit 4 when one side cannot be read from PMTiles (a decode found only in a Run directory's fic/).
+    New in cartoagent: miniagent compare.py joined_decodes read each side on its own default route."""
+    from cartoagent import molecules as M   # lazy: data layer
+    if source != "auto":
+        M.choose_source(a.ds, [la], source)
+        M.choose_source(b.ds, [lb], source)
+        return source
+    ra, rb = M.choose_source(a.ds, [la], "auto"), M.choose_source(b.ds, [lb], "auto")
+    if ra == rb:
+        return ra
+    try:
+        M.choose_source(a.ds, [la], "pmtiles")
+        M.choose_source(b.ds, [lb], "pmtiles")
+    except UserFixableError as e:
+        raise UserFixableError(
+            f"the decodes take different Routes ({a.label}: {ra}, {b.label}: {rb}) and cannot both be read from "
+            f"PMTiles ({e}); raw FICTURE2 and PMTiles coordinates do not join on (x, y, gene): drop --spatial, or "
+            "compare decodes that share a Route") from e
+    log.info("decode Routes differ (%s: %s, %s: %s): both read from the Catalogs' PMTiles", a.label, ra, b.label, rb)
+    return "pmtiles"
+
+
+def joined_decodes(a, b, rois=None, bbox=None, source="auto"):
     """Molecule table with columns x y gene count roi a_K1..a_P3 b_K1..b_P3 for the molecules present
-    in both decodes (each extracted from its Catalog's genes PMTiles). Returns (df, stats)."""
+    in both decodes (both read on one Route, joint_route: each Catalog's genes PMTiles, or each Run directory's
+    fic molecule table). Returns (df, stats); stats carries the Route ('route') and both decodes' row sets
+    ('rows_a', 'rows_b': 'molecules', every molecule of the region with unlabelled ones as K = -1)."""
     from cartoagent import layers as laymod, molecules as M   # lazy: data layer
     la = laymod.resolve(a.ds, a.model)
     lb = laymod.resolve(b.ds, b.model)
     for ly, ref in ((la, a), (lb, b)):
         if ly.kind != "decode":
             raise UserFixableError(f"{ref.label}: spatial comparison needs a decode layer, not {ly.kind}")
-    da = M.load_decode(a.ds, la, bbox=bbox, rois=rois)
-    db = M.load_decode(b.ds, lb, bbox=bbox, rois=rois)
+    route = joint_route(a, la, b, lb, source)
+    da = M.load_decode(a.ds, la, bbox=bbox, rois=rois, source=route)
+    db = M.load_decode(b.ds, lb, bbox=bbox, rois=rois, source=route)
+    ca, cb = da.attrs.get("coord_mode"), db.attrs.get("coord_mode")
+    if ca != cb:   # a guard: joint_route makes this impossible unless a reader changes
+        raise UserFixableError(f"{a.label} ({ca} coordinates) and {b.label} ({cb}) cannot be joined on (x, y, gene)")
     ka, kb = _same_tissue_key(da), _same_tissue_key(db)
     on = list(ka.columns)
     ka["_ia"] = np.arange(len(ka))
     kb["_ib"] = np.arange(len(kb))
     j = ka.merge(kb, on=on, how="inner")
     stats = {"n_a": len(da), "n_b": len(db), "n_joined": len(j),
-             "match_a": len(j) / len(da) if len(da) else 0.0, "match_b": len(j) / len(db) if len(db) else 0.0}
+             "match_a": len(j) / len(da) if len(da) else 0.0, "match_b": len(j) / len(db) if len(db) else 0.0,
+             "route": route, "coord_mode": ca, "rows_a": da.attrs.get("rows"), "rows_b": db.attrs.get("rows")}
     ia, ib = j["_ia"].to_numpy(), j["_ib"].to_numpy()
     out = pd.DataFrame({"x": j["x"].to_numpy(), "y": j["y"].to_numpy(), "gene": j["gene"].to_numpy()})
     cnt = da["count"].to_numpy()[ia] if "count" in da.columns else np.ones(len(j))

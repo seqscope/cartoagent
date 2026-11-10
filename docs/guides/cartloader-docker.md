@@ -146,6 +146,15 @@ cartoagent info /path/to/outputs/cartl/<sample-id>
 
 Every cartoagent command takes the same directory as `--dataset`, or as an Alias in a Runbook.
 
+On this machine, if the run also kept its FICTURE2 output in cartloader's Run directory layout
+(`<run>/fic/samples/<s>/ficture.params.json` beside `<run>/cartl/`), the Catalog folder belongs to that Run
+directory: `-d <run>`, `-d <run>/cartl` and `-d <run>/cartl/samples/<s>` all open it as a Run directory, so
+commands read its FICTURE2 output directly (faster) by default; `--source pmtiles` reads the Catalog's PMTiles. Only
+a Catalog folder outside a Run directory (copied elsewhere, or a run without `fic/`) opens as a plain local Catalog,
+read through its PMTiles. `cartoagent info -d <dir>` says which it is. Either way CartoScope shows it only through
+its public copy (the same Dataset deployed online, checked to match), once deployed
+([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
+
 ## Sources of truth
 
 - Upstream code: `seqscope/cartloader` (check PRs #33 and #37 and the current flag names).

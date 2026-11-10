@@ -94,12 +94,12 @@ cartoagent workspace init ~/carto-work      # links the skills, writes its setti
   cache/                               downloads and Extracts
 ```
 
-**If you work with a group**, attach its repository (a private GitHub repository the group shares, for example
-`seqscope/cartoagent-seqscope`):
+**If you work with a group**, clone its repository (a private GitHub repository the group shares, for example
+`seqscope/cartoagent-seqscope`) into the Workspace's `groups/` yourself; cartoagent never clones, pulls or pushes:
 
 ```bash
 cd ~/carto-work
-cartoagent repo add git@github.com:<org>/<repository>.git
+git clone https://github.com/<org>/<repository>.git groups/<repository>
 ```
 
 See [Group repositories](guides/group-repositories.md) and
@@ -145,7 +145,16 @@ Start with the Dataset and the question, and ask for a Runbook:
 > Find the glomeruli and show which t12-f48 factors mark them.
 
 A Dataset can be a Catalog URL like this one, a CartoStore id, or a CartoScope link; ask "which kidney Datasets
-are there?" if you do not have one. What happens next:
+are there?" if you do not have one.
+
+!!! tip "Your own cartloader run"
+    If the cartloader run that built the Dataset is on this machine, give its Run directory instead (the folder
+    holding `fic/` and `cartl/`). Commands then read its FICTURE2 output directly, which is faster and keeps every
+    decode of the run; say "use the public numbers" (`--source pmtiles`) when a result must match the public copy.
+    CartoScope can show such a Dataset only through its deployed public copy. See
+    [Which input allows what](concepts/datasets.md#which-input-allows-what).
+
+What happens next:
 
 - **Claude creates the Runbook** where you said: "personal Runbook" → `personal/igan-glomeruli/`, "group Runbook in
   cartoagent-seqscope" → `groups/cartoagent-seqscope/runbooks/igan-glomeruli/`. If you do not say and the Workspace
@@ -169,10 +178,18 @@ cartoagent runbook check igan-glomeruli          # warnings list what is unfinis
 cartoagent runbook transcript igan-glomeruli     # the session, into transcripts/
 ```
 
-A group Runbook is shared when you ask: *"commit and push igan-glomeruli"* runs
-`cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1" --push`. A personal Runbook stays on your
-machine (track `personal/` in git yourself if you like); *"share igan-glomeruli with cartoagent-seqscope"* moves it
-into the group.
+**Keep a figure as a result.** When a figure is one you will show others (a Summary image, a panel for a paper),
+ask Claude to **"make this figure a display item"**. It runs `cartoagent figures add` on the image, which copies
+everything the figure needs into the Runbook's `items/<name>/` folder with a note and a `rebuild.sh`, and
+`cartoagent figures verify`, which rebuilds the figure and compares it with the original pixel by pixel. Anyone in
+your group with cartoagent installed can then rebuild it without an agent. See
+[Reproducible display items](guides/reproducible-display-items.md).
+
+A group Runbook is committed when you ask: *"commit igan-glomeruli"* runs
+`cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1"`, a local commit. You share it with the group
+yourself: `git -C groups/<repository> push` (and `git -C groups/<repository> pull --ff-only` brings in the others'
+work). A personal Runbook stays on your machine (track `personal/` in git yourself if you like); *"share
+igan-glomeruli with cartoagent-seqscope"* moves it into the group.
 
 Your next prompt continues the same Runbook ("In igan-glomeruli, now compare …"). For a group Runbook, commit
 each round when you ask; earlier rounds then stay in the group repository's history.
@@ -236,6 +253,7 @@ checkout and are left alone.
 | `doctor` in a Workspace says "out of date" | run `cartoagent workspace init` there and restart `claude` |
 | "personal and group Runbooks live in a Workspace" | you are in the checkout or a folder that is not a Workspace: `cartoagent workspace init <folder>` (step 3), then start `claude` there |
 | `runbook new` exits 3 asking `--personal` or `--group` | say which: a personal Runbook, or a group Runbook in which repository |
+| `ModuleNotFoundError: No module named 'cartoagent'`, or `doctor` warns that a terminal runs another `cartoagent` | an older `cartoagent` comes earlier on PATH, often in a virtual environment that VS Code activates in every terminal (`python.defaultInterpreterPath`). Remove it: `<that environment>/bin/python -m pip uninstall cartoagent`, then `hash -r`; `which cartoagent` should print `~/.local/bin/cartoagent` |
 | `cartoagent` uses the wrong checkout (a test copy) | run `bash scripts/setup.sh` in the right one and `cartoagent workspace init` in your Workspace; see section 7 |
 | `/skills` also lists `carto-ops:*` skills | the carto-ops plugin is installed too; its skills overlap cartoagent's (e.g. `tissue-domains`). Name the cartoagent skill in your prompt, or `claude plugin disable carto-ops` while you work with cartoagent |
 
@@ -329,3 +347,4 @@ All optional.
 | `CARTOAGENT_DOCS_PRIVATE` | include the personal and group Runbooks of `CARTOAGENT_WORKSPACE` in a docs build (forced into its `site/`) | unset |
 | `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) | only for API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`); read by the Anthropic SDK (`pip install -e '.[llm]'`), never by cartoagent | unset |
 | `CARTOAGENT_LLM_TESTS` | `1` runs the tests marked `llm` (they call the Claude API and spend credit; also need `ANTHROPIC_API_KEY`) | unset |
+| `CARTOAGENT_TEST_RUN_DIR` | a local Run directory: runs the tests marked `localdata`, which compare the fic and Catalog routes on it | unset |

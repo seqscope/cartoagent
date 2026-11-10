@@ -291,23 +291,26 @@ def band(x, stable, low):
 # hexagon columns (conc_top1, focus, class shares, neighbours)
 # =====================================================================================================
 
-def load_hex_posteriors(ds, ly, refresh=False):
-    """(xy (N,2), P (N,F), factor ids (F,), source) of the model's hexagon Layer for the whole Sample, or
-    (None, reason). Hexagons only: a pixel decode is never read here. refresh: re-extract instead of the cache."""
+def load_hex_posteriors(ds, ly, refresh=False, source="auto"):
+    """(xy (N,2), P (N,F), factor ids (F,), source, route) of the model's hexagon Layer for the whole Sample, or
+    (None, reason). Hexagons only: a pixel decode is never read here. refresh: re-extract instead of the cache.
+    source: the command's --source (auto | pmtiles | fic): the Run directory's results.tsv.gz on the fic Route,
+    the hexagon PMTiles on the pmtiles Route (molecules.load_hexes)."""
     from cartoagent import domains as D, molecules as M
     if not ly.model:
         return None, f"{ly.id} has no model"
     try:
-        ref = ds.hex_pmtiles(ly.model)
+        route, _ = M._hex_route(ds, ly.model, source)
+        ref = ds.hex_pmtiles(ly.model) if route == "pmtiles" else None
     except UserFixableError as e:
         return None, str(e)
-    if ref is None:
+    if route == "pmtiles" and ref is None:
         return None, f"no hexagon PMTiles for {ly.model}"
-    df = M.load_hexes(ds, model=ly.model, refresh=refresh)
+    df = M.load_hexes(ds, model=ly.model, refresh=refresh, source=route)
     if not len(df):
         return None, f"no hexagons read for {ly.model}"
     xy, P, ids, _lab = D.hex_arrays(df)
-    return (xy, P.astype(np.float64), ids, str(df.attrs.get("source", ref))), None
+    return (xy, P.astype(np.float64), ids, str(df.attrs.get("source", ref)), route), None
 
 
 def concentration(P, frac=CONC_FRAC):
@@ -490,7 +493,8 @@ def plan(ds, ly, family, options):
         raise UserFixableError("--hotspot-frac must be in (0, 1] and --neighbours >= 1")
     return {"stability": models, "stability_note": note, "explicit": explicit, "bands": bands, "empty_frac": empty,
             "focus": focus, "focus_frac": ffrac, "partition": part, "class_floor": floor, "class_top": top,
-            "hotspot_frac": frac, "neighbours": nn, "params": P, "refresh": bool(_opt(options, "refresh", False))}
+            "hotspot_frac": frac, "neighbours": nn, "params": P, "refresh": bool(_opt(options, "refresh", False)),
+            "source": _opt(options, "source", "auto")}
 
 
 def describe_plan(p):
@@ -571,7 +575,7 @@ def compute(ds, ly, family, factors, matrix, p):
             rows[f]["xk_min"] = rows[f]["xk_band"] = NOT_MEASURED
             vals[f]["xk"] = f"{NOT_MEASURED} ({why})"
     # ---- hexagons
-    hx, why = load_hex_posteriors(ds, ly, refresh=bool(p.get("refresh")))
+    hx, why = load_hex_posteriors(ds, ly, refresh=bool(p.get("refresh")), source=p.get("source") or "auto")
     hex_cols = ("conc_top1", "neighbours", "cited_by") + (("focus_enrich", "focus_neighbours", "focus_cited_by")
                                                           if p["focus"] else ()) + \
         (("class_shares", "unassigned") if p["partition"] else ())
@@ -582,9 +586,9 @@ def compute(ds, ly, family, factors, matrix, p):
                 rows[f][c] = NOT_MEASURED
             vals[f]["hexagons"] = f"{NOT_MEASURED} ({why})"
         return list(rows.values()), info, vals, n_genes
-    xy, P, ids, source = hx
+    xy, P, ids, source, route = hx
     col = {str(int(i)): j for j, i in enumerate(ids)}
-    info["hexagons"] = {"n": int(len(xy)), "source": source, "layer": ly.model}
+    info["hexagons"] = {"n": int(len(xy)), "source": source, "layer": ly.model, "route": route}
     conc = concentration(P)
     nbs, cited, n_lists = hex_neighbours(P, ids, p["hotspot_frac"], p["neighbours"])
     cited_id = {int(ids[j]): int(cited[j]) for j in range(len(ids))}

@@ -36,6 +36,18 @@ Weights per molecule and label slot i (i = 1..3, or 1 only with hard=True):
 - composition_summary: one row per (roi, layer): the top labels as 'K:name=pct%' (pct = 100 * fraction of
   the classified mass), the classified and UNASSIGNED shares of the total count, and optionally the top
   genes of those labels (Dataset.top_genes).
+- composition_punkst: the same composition table on the fic Route (a local Run directory, docs/adr/0010)
+  without a molecule table: per decode Layer the marginals of `punkst tile-op --prob-dot` on its
+  single-molecule `.bin` (an ROI: on its `--extract-region-geojson` extract), the total count from `<s>.tiled`
+  (an ROI: its extract; the whole Sample: `<s>.tiled.features.tsv`). Decode Layers only, and only when every
+  molecule has count 1 (molecules.unit_counts: a `.bin` record carries no count) and the `.bin` keeps at most
+  the table's 3 slots; otherwise None and the caller sums the molecule table. A '<cell>-cell' Layer always
+  needs the molecule table: the Run directory's cluster pseudobulk counts other molecules (on bull2024 rep1
+  3,036,020 vs the 3,226,500 the leiden table labels), so miniagent's whole-Sample shortcut is not ported.
+
+Molecule tables come from either Route (molecules.choose_source): the Catalog's PMTiles or a Run directory's
+FICTURE2 output. load_for takes --source (add_molecule_args) and records the concrete Route in the provenance
+(dataset_inputs: Dataset.provenance_record under inputs.dataset).
 """
 
 import logging
@@ -151,15 +163,16 @@ def composition(ds, df, layers=None, hard=False):
 SUMMARY_COLS = ["roi", "layer", "top_factors", "classified_pct", "unassigned_pct", "total_count", "n_genes"]
 
 
-def composition_summary(comp, df=None, top=3, genes=None, n_genes=5):
+def composition_summary(comp, df=None, top=3, genes=None, n_genes=5, roi_genes=None):
     """One row per (roi, layer) of a composition table: top_factors = the `top` labels by mass as
     'K:name=pct%' joined by ' | ' (pct = 100 * fraction, i.e. of the classified mass; zero-mass labels left
     out), classified_pct = 100 * coverage and unassigned_pct = 100 - classified_pct (shares of the ROI's
     total count; UNASSIGNED = molecules the layer does not label), total_count, n_genes (distinct genes of
-    the ROI in df, when given). genes: {layer: {K: [genes]}} (Dataset.top_genes) adds top_genes =
-    'K: g1,g2 | K: ..' for the same labels, n_genes genes each."""
+    the ROI in df, when given; else roi_genes {roi: n}, e.g. composition_punkst's attrs['n_genes']).
+    genes: {layer: {K: [genes]}} (Dataset.top_genes) adds top_genes = 'K: g1,g2 | K: ..' for the same labels,
+    n_genes genes each."""
     ngen = ({str(r): int(g["gene"].nunique()) for r, g in df.groupby("roi", sort=False, observed=True)}
-            if df is not None and len(df) else {})
+            if df is not None and len(df) else {str(k): v for k, v in (roi_genes or {}).items()})
     rows = []
     for (roi, lid), g in comp.groupby(["roi", "layer"], sort=False):
         t = g[g["mass"] > 0].sort_values(["mass", "K"], ascending=[False, True]).head(top)
@@ -176,6 +189,130 @@ def composition_summary(comp, df=None, top=3, genes=None, n_genes=5):
         rows.append(row)
     cols = SUMMARY_COLS + (["top_genes"] if genes is not None else [])
     return pd.DataFrame(rows, columns=cols)
+
+
+# ---------------------------------------------------------------- composition on the fic Route (punkst prob-dot)
+
+SLOTS = 3   # label slots of a molecule table (layers.k_cols): a .bin keeping more would weigh more mass
+
+
+def _bin_topk(prefix):
+    """Label slots per record of a punkst index (IndexHeader.topK, extern/punkst src/tile_io.hpp: offset 24; the
+    high bit marks the packed 'n sets x t' form), or None when unreadable."""
+    try:
+        with open(f"{prefix}.index", "rb") as fh:
+            b = fh.read(28)
+    except OSError:
+        return None
+    if len(b) < 28 or b[:8] != INDEX_MAGIC:
+        return None
+    t, = struct.unpack("<I", b[24:28])
+    return int(t & 0xFFFF) if t & (1 << 31) else int(t)
+
+
+def punkst_composition_unavailable(ds, layers, regs):
+    """None when composition_punkst can build the composition of these Layers (resolved) over these Regions
+    (molecules.regions), else why not (text). Checks only: nothing is recorded for provenance."""
+    from cartoagent import fic as ficmod, molecules as M   # lazy: data layer
+    why = M.fic_unavailable(ds, [ly for ly in layers if ly.kind == "decode"])
+    if why:
+        return why
+    if not M.unit_counts(ds):
+        return "the tiled molecules do not all have count 1 (a .bin record carries no count)"
+    for ly in layers:
+        if ly.kind == "decode":
+            pre = ds.pixel_decode(ly.model, record=False)
+            if not ficmod.is_single_molecule(pre):
+                return f"{ly.id}: the .bin is a pixel-mode decode (one record per pixel, not per molecule)"
+            top = _bin_topk(pre)
+            if top is None or top > SLOTS:
+                return f"{ly.id}: the .bin keeps {top} labels per molecule (the molecule table keeps {SLOTS})"
+        else:   # the cluster pseudobulk is not the '-cell' layer's molecules (module doc)
+            return f"{ly.id}: a {ly.kind} Layer needs the molecule table"
+    if ds.fic.features() is None:
+        return f"no {ds.fic_sample}.tiled.features.tsv in {ds.fic.sdir}"
+    return None
+
+
+def _probdot_marginal(ds, reg, pre, did, refresh=False):
+    """{K: mass} from `punkst tile-op --prob-dot` on a single-molecule decode `.bin` (the sum of its top-k
+    posteriors per K), cached as fic.probdot.<decode id>.marginal.tsv in the region's cache folder. {} in dry-run.
+    Ported from miniagent summaries.py _probdot_marginal."""
+    from cartoagent import molecules as M
+    from cartoagent.tsv import read_tsv
+    prefix = reg.dir(ds) / f"fic.probdot.{M.safe_name(did)}"
+
+    def cmd(out):
+        return ["punkst", "tile-op", "--prob-dot", "--in", pre, "--binary", "--out", out, "--prob-digits", 10,
+                "--threads", tools.threads()]
+
+    if not M._cached_run(cmd, prefix, exts=(".marginal.tsv", ".joint.tsv"), refresh=refresh, sources=[pre]):
+        return {}
+    m = read_tsv(f"{prefix}.marginal.tsv")
+    if not len(m):
+        return {}
+    return dict(zip(m.iloc[:, 0].astype(int), m.iloc[:, 1].astype(float)))
+
+
+def _features_total(path):
+    """(total count, genes with count > 0) of a `<s>.tiled.features.tsv` (gene, count; no header)."""
+    total, genes = 0.0, 0
+    for ln in Path(path).read_text().splitlines():
+        parts = ln.split("\t")
+        try:
+            c = float(parts[1])
+        except (IndexError, ValueError):   # a header line
+            continue
+        total += c
+        genes += c > 0
+    return total, genes
+
+
+def composition_punkst(ds, layers, regs, refresh=False):
+    """Composition (COMPOSITION_COLS + total_count labeled_mass sample dataset) of decode Layers from `punkst tile-op
+    --prob-dot` marginals on the fic Route, without a molecule table; None when punkst_composition_unavailable says
+    why not. Whole Sample: prob-dot on each decode `.bin`, total = summed `<s>.tiled.features.tsv`. ROI: prob-dot on
+    the `.bin`'s `--extract-region-geojson` extract, total from the `<s>.tiled` extract (the same cached extracts the
+    molecule table of the fic Route uses). n_molecules is NA (a marginal is a mass; --from-molecules counts them).
+    attrs: n_genes {roi: genes with molecules}, files (Run directory files read without a Dataset hook, for
+    provenance_record), sources {layer: 'punkst prob-dot'}. Reads are recorded through the Dataset hooks. Ported
+    from miniagent summaries.py composition_punkst (without its cluster-pseudobulk '-cell' shortcut)."""
+    from cartoagent import molecules as M
+    if punkst_composition_unavailable(ds, layers, regs) is not None:
+        return None
+    whole = len(regs) == 1 and regs[0].roi is None
+    tiled = ds.tiled_prefix()
+    feats = ds.fic.features()
+    files, sources, ngen, rows = [str(feats)] if whole else [], {}, {}, []
+    for reg in regs:
+        if whole:
+            total, ngen[reg.name] = _features_total(feats)
+        else:
+            tx = M._tileop_extract(ds, reg, tiled, "fic.tiled", binary=False, refresh=refresh)
+            if tx is None:   # dry-run
+                continue
+            t = M.read_table(f"{tx}.tsv", columns=["gene", "count"])
+            total = float(t["count"].sum())
+            ngen[reg.name] = int(t.loc[t["count"] > 0, "gene"].nunique())
+        for ly in layers:
+            pre = ds.pixel_decode(ly.model)
+            src = M._tileop_extract(ds, reg, pre, f"fic.bin.{M.safe_name(ly.decode_id)}", binary=True,
+                                    refresh=refresh)
+            mk = _probdot_marginal(ds, reg, src, ly.decode_id, refresh) if src is not None else {}
+            sources[ly.id] = "punkst prob-dot"
+            n = max([ly.n_labels or 0] + [k + 1 for k in mk if k >= 0])
+            mass = np.array([mk.get(k, 0.0) for k in range(n)])
+            lab = mass.sum()
+            names, colors = _names_colors(ly, n)
+            rows.append(pd.DataFrame({
+                "roi": reg.name, "layer": ly.id, "K": np.arange(n), "name": names, "color": colors,
+                "mass": mass, "n_molecules": pd.array([pd.NA] * n, dtype="Int64"),
+                "fraction": mass / lab if lab > 0 else np.nan,
+                "coverage": lab / total if total > 0 else np.nan, "total_count": float(total), "labeled_mass": lab,
+                **_identity(ds)}))
+    out = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=COMPOSITION_COLS)
+    out.attrs.update(n_genes=ngen, files=files, sources=sources)
+    return out
 
 
 # ---------------------------------------------------------------- segmentation metrics
@@ -644,9 +781,24 @@ def verify_pseudobulk(ds, df, layer, pbs, hard=False, workdir=None):
 
 # ---------------------------------------------------------------- shared CLI plumbing
 
+SOURCE_HELP = ("where to read the molecules from: auto (a local Run directory's FICTURE2 output when it has the "
+               "files, else the Catalog's PMTiles), pmtiles (the Catalog's PMTiles; reproduces the public numbers), "
+               "fic (only the FICTURE2 output; exit 4 when it is missing). The choice made is recorded in the "
+               "provenance [auto]")
+
+
+def add_source_arg(p, text=None):
+    """--source auto|pmtiles|fic (molecules.SOURCES): the Route of the molecule (or hexagon, cell) reads; text
+    replaces the help."""
+    from cartoagent.molecules import SOURCES   # lazy: data layer
+    p.add_argument("--source", choices=SOURCES, default="auto", help=text or SOURCE_HELP)
+
+
 def add_molecule_args(p):
-    """Options shared by composition / crosstab / pseudobulk (molecule table extracted from the Catalog)."""
+    """Options shared by composition / crosstab / pseudobulk / sankey (the molecule table, from the Catalog's PMTiles
+    or a Run directory's FICTURE2 output)."""
     p.add_argument("--bbox", help="xmin,ymin,xmax,ymax in um (clips the ROIs, or replaces them)")
+    add_source_arg(p)
     p.add_argument("--hard", action="store_true", help="use K1 only with weight = count (default: "
                                                        "posterior-weighted over K1..K3)")
     p.add_argument("--refresh", action="store_true", help="re-extract even when cached")
@@ -711,11 +863,42 @@ def missing_rois(inputs, present):
     return miss
 
 
-def load_for(args, layers, ds=None, rois=None):
+def dataset_record(ds, route=None, files=None):
+    """ds.provenance_record(route, files) (the Dataset part of a provenance: Access mode, Catalog, Route, Run
+    directory files read, fingerprints, public copy), plus `name` (the Alias or id the command used). A stand-in
+    Dataset without provenance_record gets {name, id, sample, catalog, route}. Call it after the reads."""
+    rec_fn = getattr(ds, "provenance_record", None)
+    if rec_fn is None:
+        return {"name": getattr(ds, "name", None), "id": getattr(ds, "id", None),
+                "sample": getattr(ds, "sample", None), "catalog": getattr(ds, "catalog_url", None), "route": route}
+    return {"name": getattr(ds, "name", None), **rec_fn(route=route, files=files)}
+
+
+def region_inputs(regs):
+    """The provenance entry of molecules.regions: [{name, hash, file, area_um2}]."""
+    return [{"name": r.name, "hash": r.key, "file": str(r.roi.source) if r.roi is not None and r.roi.source else None,
+             "area_um2": float(r.roi.area) if r.roi is not None else None} for r in regs]
+
+
+def dataset_inputs(ds, route, regs=None, genes=None, files=None):
+    """Provenance inputs of a summary command: {dataset: dataset_record (route = the concrete Route), sample, model,
+    route[, rois][, genes]}. Call it after the reads, so the Run directory files read are all listed."""
+    inputs = {"dataset": dataset_record(ds, route, files), "sample": getattr(ds, "sample", None),
+              "model": getattr(ds, "model", None), "route": route}
+    if regs is not None:
+        inputs["rois"] = region_inputs(regs)
+    if genes:
+        inputs["genes"] = genes
+    return inputs
+
+
+def load_for(args, layers, ds=None, rois=None, source=None):
     """(ds, molecule table, provenance inputs) for a summary command; df is None in dry-run.
     ds: an opened Dataset (default: open_from_args(args)); rois: ROI specs in place of args.roi (e.g. one
     Sample's ROI when a command reads several Samples). --genes (args.genes) is checked against the
-    Dataset's gene list (unknown genes exit 4) and filters the table."""
+    Dataset's gene list (unknown genes exit 4) and filters the table. source: the Route (default args.source,
+    else 'auto'; molecules.choose_source); the concrete Route is df.attrs['route'] and inputs['route'], and
+    inputs['dataset'] is the Dataset's provenance record (dataset_inputs)."""
     from cartoagent import molecules as M
     from cartoagent.dataset import open_from_args
     # the options of cli.add_dataset_args: DATASET or --dataset, --sample, --model, --runbook, and --out (a
@@ -724,13 +907,7 @@ def load_for(args, layers, ds=None, rois=None):
     regs = M.regions(args.roi if rois is None else rois, parse_bbox(args.bbox))
     roi_objs = [r.roi for r in regs if r.roi is not None] or None
     genes = M._check_genes(ds, parse_genes(getattr(args, "genes", None)))
-    df = M.load_molecules(ds, rois=roi_objs, layers=layers, genes=genes, refresh=args.refresh)
-    inputs = {"dataset": ds.name, "sample": ds.sample, "model": ds.model,
-              "catalog": getattr(ds, "catalog_url", None), "source": df.attrs.get("source"),
-              "rois": [{"name": r.name, "hash": r.key,
-                        "file": str(r.roi.source) if r.roi is not None and r.roi.source else None,
-                        "area_um2": float(r.roi.area) if r.roi is not None else None}
-                       for r in regs]}
-    if genes:
-        inputs["genes"] = genes
+    source = source or getattr(args, "source", None) or "auto"
+    df = M.load_molecules(ds, rois=roi_objs, layers=layers, genes=genes, refresh=args.refresh, source=source)
+    inputs = dataset_inputs(ds, df.attrs.get("route"), regs, genes)
     return ds, (None if tools.is_dry_run() else df), inputs

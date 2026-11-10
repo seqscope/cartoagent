@@ -31,6 +31,7 @@ import math
 import numpy as np
 
 from cartoagent import molecules as M, raster as rastmod, tools
+from cartoagent.summaries import add_source_arg, dataset_record
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.dataset import open_from_args
 from cartoagent.errors import UserFixableError
@@ -105,6 +106,7 @@ def register(subparsers):
     r.add_argument("--zoom", type=int, help="raster zoom to read (default: the coarsest zoom finer than "
                                             "--um-per-px)")
     r.add_argument("--refresh", action="store_true", help="re-extract the cached molecules")
+    add_source_arg(r)
     r.set_defaults(func=run_register)
 
 
@@ -305,7 +307,8 @@ def run_register(args):
         raise UserFixableError(f"the grid would be {W} x {H} px at {p:g} um/px; pass an ROI or --bbox, or "
                                f"--um-per-px {math.ceil(fit):g} or coarser")
     grid_bounds = (origin[0], origin[1], origin[0] + W * p, origin[1] + H * p)
-    df = M.load_molecules(ds, bbox=None if whole else region, layers=[], refresh=args.refresh)
+    route = M.choose_source(ds, None, args.source)
+    df = M.load_molecules(ds, bbox=None if whole else region, layers=[], refresh=args.refresh, source=route)
     img_png = f"{out}.register.{M.safe_name(name)}.png"
     kind = rastmod.raster_kind(ds, name)
     info = rastmod.raster_resample(ref, grid_bounds, (W, H), img_png, zoom=args.zoom, resample="box",
@@ -335,7 +338,7 @@ def run_register(args):
         fh.write("\n")
     outputs = [str(tsv), jpath, img_png, overlay] + sidecars
     prov = tools.write_provenance(out, kind="register", inputs={
-        "dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "catalog": ds.catalog_url, "raster": str(ref),
+        "dataset": dataset_record(ds, route), "route": route, "sample": ds.sample, "raster": str(ref),
         "rois": [{"name": r.name, "hash": r.key, "file": str(r.roi.source) if r.roi and r.roi.source else None}
                  for r in regs if r.roi is not None]},
         outputs=outputs, params={k: v for k, v in vars(args).items() if k != "func" and not k.startswith("_")},

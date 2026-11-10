@@ -21,7 +21,10 @@ the verdicts back onto the analysis table.
 
 Browser rules (driver, setup, permission gates) are in `skills/cartoscope-browser/SKILL.md`; read it first. In
 short: reads are free; the ROI upload and an alias upload are each confirmed once per batch; the Bookmark is
-approved on its own and is always Unlisted; never sign in for the user.
+approved on its own and is always Unlisted; never sign in for the user. Check its step 0 first
+(`capabilities.browser` of `cartoagent --json info`): local data opens only through its verified public copy, which
+shows the public copy and refuses Layers only the local run holds; with no public copy there is no browser review: offer
+maps of each ROI instead (`roi show`, `draw factors`, `draw cells`; skill `spatial-maps`) for the user to judge.
 
 ## 1. Choose and record the rule
 

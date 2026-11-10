@@ -126,9 +126,17 @@ cartoagent plot de <out>.AvB.<A>_vs_<B>.tidy.tsv -d <ds> -l <model> -k <K,K> --s
 - Whole Samples from S3 stream 1–2 GB each and need `--allow-remote-whole`: ask first, prefer ROIs.
 - `--method pois|nb` compares whole Samples only (no `-r`, no `--contrast`); it needs an LDA model (`-m`) whose
   Catalog matrix holds pseudo-counts. Hexagon units are built once per Sample at the model's pitch (`--hex-size`) and
-  cached. Rows with a small `dist2bd` are unstable. `low_n` matters only when `--min-units-per-feature` is lowered
+  cached; on a Run directory the run's own hexagon units and model matrix are reused, but only when `--hex-size`
+  equals the width the run built (the width is never taken from the run). Rows with a small `dist2bd` are unstable. `low_n` matters only when `--min-units-per-feature` is lowered
   (punkst already drops genes held by few units). Untestable rows (dist2bd = 0 and log10p = 0) are dropped after
   the FDR unless `--keep-untestable`.
+- **On a local Run directory** (`access.mode` `local-run` or `local-fic`; skill `find-datasets`): `de region`,
+  `de samples`, `de genes`, `markers` and `sc mex` take `--source auto|pmtiles|fic`. `auto` reads the run's
+  FICTURE2 output (the decode `.bin` goes to punkst with `--anno`), which is faster and needs no
+  `--allow-remote-whole`; `--source pmtiles` reproduces the public Catalog's numbers. One route serves every Sample
+  and both sides of a comparison (`auto` falls back to `pmtiles` for all when one Sample lacks the files). A
+  pixel-mode decode tests a few percent more molecules on the fic route (pixel edges the PMTiles lose), so its DE
+  differs slightly from the public numbers: report the route with every table (its provenance records it).
 - `de genes` reports two tests: `log10p_block` (quasi-Poisson over `--block-um` squares; the one to report) and
   `log10p_pooled` (every molecule independent; inflated for genes that cluster in space). Control probes are left
   out. With `--background sampled` the background is a seeded random sample of tissue squares outside the ROI
@@ -156,6 +164,12 @@ cartoagent sc mex <ds> --samples <s1>,<s2>,<s3>,<s4> --whole [--allow-remote-who
 cartoagent sc mex <ds> --samples <s1> -r <roi of s1>.geojson -o <out>.mex     # repeat for <s2>, <s3>, <s4>
 cartoagent de cells -d <ds> --mex <out>.mex --groups 'A:<s1>,<s2>;B:<s3>,<s4>' -k <K> -o <out>.cells
 ```
+- On a Run directory, `sc mex --whole` on real cells takes the per-cell table FICTURE2 made by default (spatula
+  `sptsv2mex`; `--source auto`). That table keeps only the genes and cells that passed the run's count filter, so
+  it has fewer cells than the molecule route, with identical counts for each kept cell. The command prints the
+  filter it found in the run's Makefiles (or "filter unknown") and the cells and genes kept against every cell
+  with molecules (`per_cell_table_filter` in the result). Tell the user which filter the numbers rest on, and
+  pass `--source pmtiles` when every cell is needed; the `route` column of `summary.tsv` shows which route ran.
 - `sc mex` first: it sums each Sample's molecules per segmented cell (or per square pseudo-cell on a platform
   without cell ids) into a 10x MEX folder per Sample (`<out>.mex/<sample>/`) and checks the sum against the
   molecule counts. `-r` with more than one Sample exits 4: ROIs belong to one Sample. Read `label_counts.tsv` to

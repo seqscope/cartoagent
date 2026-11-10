@@ -1,0 +1,9 @@
+figures: []
+
+# Display items (cartoagent figures add | remove | rename | verify): each has its folder items/<name>/;
+# paths relative to this file's folder.
+items:
+- name: glom_05-panel
+  image: results/figures/glom_05.panel.png
+- name: glom_05-zoom
+  image: results/figures/glom_05.zoom.panel.png

@@ -21,7 +21,7 @@ How to drive the browser for the browser-only rows: `skills/cartoscope-browser/S
 | ROIs of a saved Bookmark | `roi from-bookmark <id or link> -o <prefix>` (opt-in: inert until `CARTOAGENT_APPSYNC_ENDPOINT` and `CARTOAGENT_COGNITO_IDENTITY_POOL` are set; exit 4 otherwise), or download them in the browser | carto-ops read 582 of 582 ROIs of one Bookmark identical, coordinate for coordinate, to what the page sent when saving. cartoagent's implementation is pending its first live read. |
 | ROIs of the live session, drawn and not saved | none: download them in the browser | **Browser-only**: an unsaved ROI exists only in the page. |
 | Xenium Ranger (or any cell model's) boundaries as ROIs: one ROI per segmented cell | `roi from-cells -r <parent>.geojson [--exclude <rois>.geojson] -o <prefix>` | The polygons come from the Catalog's boundaries PMTiles (pmpoint `export-polygon`), the same file CartoScope draws; not compared vertex by vertex with the browser. |
-| The launch link of a Dataset, or a Bookmark link | `cartoscope url -d <ds> [--host test.cartoscope.app] [--bookmark ID]` | The same URL CartoScope's "Copy link to launch dataset" gives. Public Catalogs only. |
+| The launch link of a Dataset, or a Bookmark link | `cartoscope url -d <ds> [--host test.cartoscope.app] [--bookmark ID]` | The same URL CartoScope's "Copy link to launch dataset" gives. A local Dataset gets its verified public copy's link, or exit 4 with the commands that need no browser. |
 
 Edge convention: CartoScope's point-in-polygon test and cartoagent's disagree only for molecules within about 0.006
 µm of an ROI edge (about 0.04% of a single-cell ROI's bounding-box diagonal, under 0.07% of its width): at most one molecule, in either direction.
@@ -30,19 +30,33 @@ What stays in the browser: looking at the tissue with the user, ROIs that exist 
 drawing (burst draw), putting ROIs or factor names into a session, saving a Bookmark, and the browser's own
 fold-change and p-value columns.
 
+## Local data and the browser
+
+The table holds for every input. On a local Run directory the commands may read its FICTURE2 output instead of
+the PMTiles (`--source auto`); pass `--source pmtiles` when a number must match what CartoScope computes from the
+public copy. A local Dataset opens in CartoScope only through its verified public copy, and the page then shows the
+public copy: Layers only the local run holds cannot be added there
+([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
+
 ## Options miniagent had that cartoagent does not
 
-cartoagent reads only Catalogs (`docs/adr/0001-public-catalogs-only.md`), so the miniagent options that chose a
-molecule source other than the Catalog's PMTiles, or that pointed at raw FICTURE2 outputs, were dropped with that
-route: `--source auto|fic|pmtiles` (`extract`, `draw`, the summaries), `--source auto|bin|pmtiles|fic` (`markers`,
-`annotate evidence`), `draw factors --source auto|bin|pmtiles|tsv|table` and `draw genes --source
-auto|tiled|pmtiles`; `--remote` (every Catalog read is now the same, local directory or URL); the global
-`--datasets FILE` spec files and their `extra_decodes` (another run's decode of the same molecules, read from local
-`.bin` files), which Runbook Aliases and local Catalog directories replace; and the fic route's pixel-resolution
-override for joining a pixel decode to single molecules. Three other options went for reasons of their own:
-`composition --from-molecules` (composition is now always counted from molecules, so nothing is lost),
-`raster show --header-json` / `--json` (`raster show` was rebuilt, and `raster crop` added) and `report init
---use-case` (Runbooks replace use cases). Where a dropped source fed a computation, the computation was rewired to
-Catalog data: decoded markers use the PMTiles pseudobulk plus punkst `de-chisq` (`annotate evidence
---decoded-markers`), and hexagon units for refits come from `fit prep` ([Fit sweeps](../guides/fit-sweeps.md)). To
-read raw FICTURE2 binaries on the machine that ran the fit, use miniagent.
+miniagent chose a molecule source with several option values. cartoagent keeps one option, `--source
+auto|pmtiles|fic`, on every command that reads molecules, decodes, hexagons or cells (except `align search` and
+`sections detect`, whose `--source` names the input kind; they read on the `auto` route); the input decides what is
+possible, and provenance records the route taken:
+
+| miniagent | cartoagent |
+|---|---|
+| `--source auto\|fic\|pmtiles` (`extract`, `draw`, the summaries) | the same values |
+| `--source bin` (`markers`, `annotate evidence`), `draw factors --source bin`, `draw genes --source tiled` | `--source fic`; `draw factors` keeps `table` |
+| `draw factors --source tsv` (a tiled TSV of an extra Layer) | not ported, with `extra_layers` (below) |
+| `--remote` | none: an `s3://` or `https://` input is remote, a local path is local |
+| `de pois --hex` (local hexagon files) | `de samples --method pois --source fic`, reused when `--hex-size` equals the run's width |
+| the fic route's pixel-resolution override for joining a pixel decode to single molecules | applied by the fic route itself when a single-molecule base meets a pixel-mode decode |
+
+Still not ported: the global `--datasets FILE` spec files and their `extra_decodes` and `extra_layers` (another
+run's decode of the same molecules, or a TSV labelling), which Runbook Aliases, local Catalog directories and the
+decodes of a Run directory replace for now; `raster show --header-json` / `--json` (`raster show` was rebuilt, and
+`raster crop` added); and `report init --use-case` (Runbooks replace use cases). `composition --from-molecules` is
+back: when composition reads a Run directory's FICTURE2 output it otherwise uses the per-factor totals punkst
+`tile-op --prob-dot` computes from the decode itself; the flag adds up the molecule table instead.

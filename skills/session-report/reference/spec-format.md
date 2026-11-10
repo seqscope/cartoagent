@@ -53,7 +53,10 @@ provenance: ["results/**/*.provenance.json"]
 
 - `image`: a PNG or WebP (embedded; PNGs over 100 KB as lossless WebP, scaled down to `--max-px` 2000 only when
   that makes them smaller, lossy WebP only past `--max-image-mb` 2.5; `pdf:` is linked).
-  Click to enlarge; tick several to compare side by side.
+  Click to enlarge; tick several to compare side by side. In a Runbook, an image that is a display item
+  (`cartoagent figures add`; its `path` inside `items/<name>/`, its original image under `results/`, or a copy
+  with the same pixels such as its WebP in `summary/`) gets a mark below it: verified with the date of the
+  check, unchecked, differs or failed. `report check` warns about every other image.
 - `sankey`: `spec:` the `<out>[.<roi>].sankey.json` from `cartoagent sankey` (interactive; plotly.js from a
   pinned CDN, or a built-in SVG renderer with `--no-cdn`) and/or `png:` as static fallback. Hand-written JSON:
   `{"nodes":[{"id","label","color","stage"}], "links":[{"source","target","value"}], "stages":[...],
