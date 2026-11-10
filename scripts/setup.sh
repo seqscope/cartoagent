@@ -31,12 +31,50 @@ if [[ "${SKIP_BUILD:-0}" != 1 ]]; then
 fi
 extern/pmtiles/install.sh || say "note: could not download go-pmtiles (needed for raster basemaps only)"
 
-if command -v uv >/dev/null; then
-  [[ -d .venv ]] || uv venv --python 3.12 .venv
-  uv pip install --python .venv/bin/python -e '.[dev,docs]'
+# Python environment. uv resolves the dependencies in seconds and fetches Python 3.12 when the machine has no
+# Python 3.11+. Plain pip can spend a very long time trying older versions of packages ("pip is looking at
+# multiple versions of ..."), especially an old pip such as the one a system Python's venv starts with.
+# Without uv on PATH, install it into extern/.uv (a private environment, nothing system-wide), then use it.
+py_ok() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; }
+# A script does not see shell aliases or functions, nor PATH entries added only for interactive shells, so also
+# look where the uv installer puts it.
+UV="$(command -v uv 2>/dev/null || true)"
+for c in "${UV_INSTALL_DIR:-}/uv" "${XDG_BIN_HOME:-}/uv" "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" "$ROOT/extern/.uv/bin/uv"; do
+  if [[ -z "$UV" && -x "$c" ]]; then UV="$c"; fi
+done
+if [[ -n "$UV" ]]; then say "uv: $UV"; fi
+if [[ -z "$UV" && "${CARTOAGENT_NO_UV:-0}" != 1 ]]; then
+  say "uv not found from this script (a shell alias or an interactive-only PATH entry is not visible here);"
+  say "  installing it into extern/.uv (CARTOAGENT_NO_UV=1 to use plain pip instead)"
+  if python3 -m venv extern/.uv && extern/.uv/bin/python -m pip install -q --upgrade pip uv; then
+    UV="$ROOT/extern/.uv/bin/uv"
+  else
+    say "could not install uv (python3 -m venv needs the python3-venv package on Ubuntu); using plain pip"
+    rm -rf extern/.uv
+  fi
+fi
+if [[ -d .venv ]] && ! py_ok .venv/bin/python; then
+  say "ERROR: .venv uses $(.venv/bin/python --version 2>&1 || echo 'a broken Python'); cartoagent needs Python 3.11 or newer."
+  say "  Remove it (rm -rf $ROOT/.venv) and run scripts/setup.sh again."
+  exit 1
+fi
+if [[ -n "$UV" ]]; then
+  [[ -d .venv ]] || "$UV" venv --python 3.12 .venv
+  "$UV" pip install --python .venv/bin/python -e '.[dev,docs]'
 else
-  say "uv not found; falling back to python3 -m venv + pip (install uv: https://docs.astral.sh/uv/)"
-  [[ -d .venv ]] || python3 -m venv .venv
+  if [[ ! -d .venv ]]; then
+    PY=""
+    for c in python3.13 python3.12 python3.11 python3; do
+      if command -v "$c" >/dev/null && py_ok "$(command -v "$c")"; then PY="$(command -v "$c")"; break; fi
+    done
+    if [[ -z "$PY" ]]; then
+      say "ERROR: no Python 3.11 or newer found (python3 is $(python3 --version 2>&1)). Install uv"
+      say "  (https://docs.astral.sh/uv/getting-started/installation/), which brings its own Python, and run setup again."
+      exit 1
+    fi
+    "$PY" -m venv .venv
+  fi
+  .venv/bin/python -m pip install -q --upgrade pip   # an old pip resolves far more slowly
   .venv/bin/pip install -e '.[dev,docs]'
 fi
 
