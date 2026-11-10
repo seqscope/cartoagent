@@ -2,7 +2,7 @@
 
 **What it shows.** Glomerulus glom_05, magnified: t12-f48 factors beside the transcripts of their marker genes (draft names). The image as made is `glom_05-zoom.png`; its legend is `glom_05-zoom.caption.md`.
 
-**Checked.** Checked on 2026-11-10: rebuilt from the saved data with cartoagent 30fdeb3, it is identical to the original `glom_05-zoom.png` kept in this folder (0 of 1892380 pixels differ).
+**Checked.** Checked on 2026-11-10: rebuilt from the saved data with cartoagent ec08f22, it is identical to the original `glom_05-zoom.png` kept in this folder (0 of 1892380 pixels differ).
 
 ## Where the data came from
 

@@ -2,7 +2,7 @@
 
 **What it shows.** The image `glom_05-panel.png` (made as `results/figures/glom_05.panel.png` in the Runbook).
 
-**Checked.** Checked on 2026-11-10: rebuilt from the saved data with cartoagent 30fdeb3, it is identical to the original `glom_05-panel.png` kept in this folder (0 of 1565768 pixels differ).
+**Checked.** Checked on 2026-11-10: rebuilt from the saved data with cartoagent ec08f22, it is identical to the original `glom_05-panel.png` kept in this folder (0 of 1565768 pixels differ).
 
 ## Where the data came from
 
