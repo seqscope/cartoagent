@@ -28,6 +28,9 @@ ends with a check. Plan about 30 minutes; the first build of the tools takes a f
     curl -LsSf https://astral.sh/uv/install.sh | sh
     ```
 
+    On Ubuntu 20.04, `libtbb-dev` is too old for punkst; `setup.sh` then builds a newer TBB itself
+    (see [Building the tools](guides/building-tools.md#tbb)).
+
 Prefer not to build anything? The [Docker image](guides/docker.md) has everything inside; this page assumes a
 local install.
 
@@ -43,7 +46,8 @@ bash scripts/setup.sh
 
 1. fetches the C++ tools (`extern/punkst`, `extern/pmpoint`, `extern/spatula`) and builds the ones not yet built;
 2. downloads go-pmtiles into `extern/pmtiles/bin/`;
-3. creates `.venv` with uv (or `python3 -m venv` without uv) and installs cartoagent into it;
+3. creates `.venv` with uv and installs cartoagent into it. Without uv on PATH it first installs uv into
+   `extern/.uv/` (plain pip can take a very long time to work out the package versions);
 4. links the skills into `.claude/skills/`, so Claude Code started in the checkout finds them;
 5. links the `cartoagent` command into `~/.local/bin`, so every terminal finds it. Only that command is linked;
    the venv's `python3` stays out of your PATH.
