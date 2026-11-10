@@ -38,6 +38,38 @@ each submodule; `.gitmodules` sets `ignore = dirty`, so they do not show up as c
 | libcurl, OpenSSL | `libcurl4-openssl-dev libssl-dev` | (system) |
 | libdeflate | `libdeflate-dev` | `libdeflate` |
 
+## TBB
+
+punkst needs oneTBB 2021 or newer. Older TBB has no `tbb/parallel_pipeline.h`, so the build stops with
+`fatal error: tbb/parallel_pipeline.h: No such file or directory`. Ubuntu 20.04's `libtbb-dev` (TBB 2020) and
+CentOS/RHEL 7–8's `tbb-devel` are too old. Ubuntu 22.04 and newer, and Homebrew's `tbb`, are fine.
+
+`scripts/build-tools.sh` checks this before building punkst. It compiles a small test program against the TBB that
+CMake finds:
+
+- If the program compiles, punkst uses that TBB.
+- If not, the script says what it found and builds oneTBB from source together with punkst. This uses punkst's
+  `-DFETCH_TBB=ON`, needs git and internet access, and adds a few minutes. The oneTBB library then lives in
+  `extern/punkst/build/`, so keep that folder.
+
+`PUNKST_TBB=system` or `PUNKST_TBB=fetch` forces one of the two. To use a oneTBB you installed yourself, without
+root, do one of these, then run `scripts/build-tools.sh punkst`:
+
+```bash
+# oneTBB release package (x86_64 Linux; the version punkst's own guide uses); source its vars.sh in the same shell before building
+wget https://github.com/uxlfoundation/oneTBB/releases/download/v2023.0.0/oneapi-tbb-2023.0.0-lin.tgz
+tar -xzf oneapi-tbb-2023.0.0-lin.tgz
+source oneapi-tbb-2023.0.0/env/vars.sh
+
+# or conda / mamba
+conda install -c conda-forge tbb-devel
+export PUNKST_CMAKE_FLAGS="-DCMAKE_PREFIX_PATH=$CONDA_PREFIX"
+```
+
+If an earlier build of punkst failed, the script starts its configuration again when the TBB choice changes. You do
+not need to delete `extern/punkst/build/` yourself. If the build fails during link-time optimisation and you did
+not set `ENABLE_LTO`, the script builds once more with `-DENABLE_LTO=OFF`.
+
 ## CPU portability
 
 punkst defaults to `-march=native` (`ENABLE_NATIVE_ARCH=ON`), so a binary built on one machine can crash with
