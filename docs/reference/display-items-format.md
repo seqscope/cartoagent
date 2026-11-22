@@ -1,14 +1,82 @@
-# Display items: the file format (version 1)
+# Display items: the file format
 
 A **display item** is an image the author of an analysis designates (a figure, or a panel of one) that a person
 must be able to rebuild without an AI agent, with the tool installed. Images that are not designated are untouched.
-This page defines the folder of one item, the fields of its `item.json`, its note and its `rebuild.sh`.
+This page defines the folder of one item, the fields of its `item.json` and its `rebuild.sh`.
 
-cartoagent and miniagent write this same format, each with its own code: `cartoagent figures add|remove|rename|
-verify|refresh|items` and `ma figures add|remove|rename|verify|refresh|items|status`. This page is kept identical in
-both repositories (cartoagent `docs/reference/display-items-format.md`, the reference copy, and miniagent
-`docs/reference/display-items-format.md`). Where the tools differ, the text says "cartoagent:" and "miniagent:";
-the full list is in [What differs between the two tools](#what-differs-between-the-two-tools).
+There are two versions of the format, told apart by `format_version` in `item.json`:
+
+- **Version 2**, for a Runbook made of notebooks: the item is a notebook that draws the image. It is described
+  first, in [Items of the notebook layout](#items-of-the-notebook-layout-version-2). `cartoagent figures add`
+  writes this version in every Runbook that has a `common/` folder, which every new Runbook has.
+- **Version 1**, for a Runbook of the earlier layout (`run.sh` and one top-level `results/`): the item folder
+  holds a copy of what the image needs, a note and a script. Everything from
+  [The list and the folder](#the-list-and-the-folder) on describes it. Such items keep working unchanged.
+
+## Items of the notebook layout (version 2)
+
+```text
+items/<NN>-<name>/
+  item.json                          the record of the item; written by cartoagent
+  rebuild.sh                         one line that runs the notebook
+  notebooks/<NN>-<name>.ipynb        the notebook that draws the image (exactly one)
+  notebooks/<NN>-<name>.run.json     what its last runs read and wrote
+  scripts/                           the item's own saved scripts
+  results/                           the kept files: the image, its PDF or SVG, caption, table, and the record
+                                     of the step that wrote the image
+  cache/                             working files; cache/rebuilt/ holds the newest rebuild; never tracked
+```
+
+The folder holds no copy of the data. The notebook reads the Dataset and the files its needs list names (results
+of common groups, Names tables), so an item is rebuilt inside its Runbook. The notebook file, its first code cell
+and the run file are described in the [Notebooks reference](notebooks.md).
+
+The manifest's `items:` list names each item with `name`, `image` (the kept image, relative to the Runbook, for
+example `items/01-glom-panel/results/glom.panel.png`) and optionally `figure`.
+
+### `item.json` (version 2)
+
+Written by cartoagent. Only `title` and `figure` are meant to be edited by hand; everything else changes
+through the commands.
+
+| Field | Content |
+|---|---|
+| `format`, `format_version` | `"cartoagent display item"`, `2` |
+| `name`, `title`, `figure`, `added` | the folder name; a title or null; the manifest figure id or null; when it was added |
+| `notebook` | `notebooks/<NN>-<name>.ipynb` |
+| `image` | the kept image: `{file, sha256, pixel_sha256, size_px}` |
+| `files` | the other kept files: `[{path, sha256}]` |
+| `status` | `unchecked`, `verified`, `differs`, `failed`, or `kept-changed` (the image in `results/` is not the one `image` records: it was replaced without `figures accept`) |
+| `made_from` | what the kept image was made from: `{code_sha256, reads, needs, datasets}`, the hash of the notebook's code cells and of every file and Dataset it read |
+| `record` | the record of the step that wrote the kept image |
+| `checks` | the last ten checks: `{date, result, pixels_differ, pixels_total, common ("on disk" or "re-run"), code, tools, python, side_by_side}` |
+| `accepted` | one entry each time a rebuilt image was taken as the kept image: `{date, by, pixel_sha256, code, tools, python}` |
+
+### The commands on a version 2 item
+
+| Command | What it does |
+|---|---|
+| `figures add --item NAME` | runs the notebook of `items/NAME/` in a fresh session. When the run gives the image already in `results/` with no pixel different, the item is kept as `verified`. With no image there yet it is written as `unchecked` and the command exits 3 |
+| `figures add IMAGE` | for an image made while exploring: follows the records from the image back to the data, writes the item folder with a notebook that holds one cell for each recorded command (only the paths changed), runs it, and keeps the folder only when no pixel differs. Exit 4, listing what is missing, when a step has no record or needs a file that no notebook makes |
+| `figures verify [NAME ...]` | runs the notebook in a fresh session; the new files go to `cache/rebuilt/` and the image is compared with the kept one, pixel by pixel (RGBA). `results/` is never changed. A difference image (kept, rebuilt, differing pixels in magenta) goes to `cache/<name>.differences.png`. Exit 4 when an item is not verified, 3 when a step needs a decision. When something the item needs is out of date, nothing runs and the message names the notebooks to run; `--from-source` runs them first. A check that finds what the newest stored check found (verified again, same versions of the tools) is not written: `item.json` stays as it is, and the printed line gives the date of the stored check |
+| `figures accept NAME` | copies the files of `cache/rebuilt/` over `results/` and records them as the kept image. Refused unless the rebuild came from a run of the whole notebook as it is now, with the inputs as they are now |
+| `figures items` | one row per item with its state, the date of the last check and, in the last column, why it is out of date (its notebook was edited, a file it needs changed, it was last run cell by cell). An item can be `verified` and out of date at once |
+| `figures collect --out DIR [--flat]` | copies every item's `results/` into `DIR/<item>/` and writes `DIR/items.tsv` |
+| `figures rename OLD NEW`, `figures remove NAME` | rename the folder and its files; delete the folder, with its notebook and kept image |
+| `figures refresh [NAME ...]` | writes `rebuild.sh` again |
+
+`--recompute`, `--keep` and `--max-data-mb` belong to version 1 and answer with one line on a version 2 item.
+
+`rebuild.sh` of a version 2 item is one line: it changes to its own folder and runs `cartoagent notebook run
+notebooks/<NN>-<name>.ipynb`. It needs cartoagent with the notebook extra first on PATH.
+
+## Version 1: items of the earlier layout
+
+The rest of this page describes version 1. cartoagent and miniagent both write it, each with its own code:
+`cartoagent figures add|remove|rename|verify|refresh|items` and
+`ma figures add|remove|rename|verify|refresh|items|status`. Where the tools differ, the text says "cartoagent:"
+and "miniagent:"; the full list is in
+[What differs between the two tools](#what-differs-between-the-two-tools).
 
 ## The list and the folder
 
@@ -242,9 +310,10 @@ cartoagent: `../` paths the commands name (a local Run directory beside the Runb
 folder, so they resolve there as they do from the item folder.
 
 Nothing ever blocks: `figures items` (miniagent also `figures status`, the same list), cartoagent's `runbook
-check`, `runbook promote` and `report check` warn about items that are not verified. A cartoagent Summary page
-marks each image that is a display item (verified, unchecked, differs, failed), also a Sankey's static image, and
-flags an image drawn again after it became a display item.
+check`, `runbook promote`, `report check` and `report export` warn about items that are not verified. A
+cartoagent Report marks each image that is a display item (verified, unchecked, differs, failed), and a display
+item that is not verified makes `report export` write a Draft report. A page built from a `report.yaml` also
+marks a Sankey's static image and flags an image drawn again after it became a display item.
 
 ## What differs between the two tools
 

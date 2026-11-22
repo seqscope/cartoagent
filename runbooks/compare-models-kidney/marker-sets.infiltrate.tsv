@@ -1,8 +1,0 @@
-set	gene	match
-T cell	TRAC,CD3E,CD3D,CD2,CD247,IL7R,CCR7,CD28	t12-f48:13,22;scres1:29;xeniumranger:23;xeniumranger-cell:23
-Cytotoxic T / NK	CD8A,GZMK,GZMA,CCL5,NKG7,GNLY,KLRD1,PRF1	t12-f48:22,43
-B cell	MS4A1,CD79A,CD19,BANK1,TCL1A,TNFRSF13B	t12-f48:17;xeniumranger:23;xeniumranger-cell:23
-Plasma cell	MZB1,TNFRSF17,DERL3,FKBP11,PRDM1,SLAMF7,TENT5C	t12-f48:23;xeniumranger:23;xeniumranger-cell:23
-Macrophage / monocyte	CD68,CD163,CD14,MRC1,FCGR3A,MS4A6A,MS4A4A,VSIG4,MPEG1	t12-f48:10,15,37;scres1:29;xeniumranger:23;xeniumranger-cell:23
-Dendritic cell	CD1C,FCER1A,CLEC10A,LAMP3	t12-f48:25
-Mast cell	CPA3,MS4A2,CTSG,HPGDS	t12-f48:41;xeniumranger:22;xeniumranger-cell:22

@@ -70,7 +70,7 @@ def register(sub):
         "call", help="send the annotation request of an evidence JSON to the Claude API (API mode, opt-in)",
         description="API mode: send cartloader's exact annotation request (annotate_factors_with_llm.py, joint.v2) "
                     "for every batch of <out>.evidence.json to the Claude API and write <out>.annotations.json "
-                    "(or <out>.batchNN.annotations.json per batch), the files the Claude Code agent writes in agent "
+                    "(or <out>.batchNN.annotations.json per batch), the files the agent writes in agent "
                     "mode; then run `cartoagent annotate apply`. Needs ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) "
                     "and the anthropic SDK (pip install -e '.[llm]'); the key is never printed or stored. Responses "
                     "are saved in <out>.llm/ (reused unless --no-reuse; local, untracked). Evidence built with "

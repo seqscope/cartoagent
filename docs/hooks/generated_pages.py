@@ -3,9 +3,16 @@
 - CONTEXT.md                           -> concepts/glossary.md
 - the argparse definitions             -> cli.md (every command, subcommand and option)
 - skills/<name>/SKILL.md               -> skills/<name>.md            (+ skills/index.md)
-- runbooks/<name>/README.md            -> runbooks/<name>.md          (+ runbooks/index.md); summary/ files are copied
-- a Workspace's personal/<name>/README.md and groups/<repo>/runbooks/<name>/README.md -> runbooks/<name>.md, ONLY
-  when CARTOAGENT_DOCS_PRIVATE=1 and CARTOAGENT_WORKSPACE names the Workspace (`make docs-private WORKSPACE=...`).
+- a Runbook's pages for the web browser, which cartoagent writes: index.html (the Front page), prompt.html (the
+  Prompt page) and summary/results/report.html (the Report) -> the same places under runbooks/<name>/, with the
+  files they link to or show (up to 2 MB each; never a notebook, a cache/ or backups/ file, the words file of the
+  Report or its facts file). On the copy, a link or picture whose file is not on the site becomes its plain path,
+  the top bar of the Front page and the Prompt page gets a link back to the list of Runbooks, and the guide is
+  linked as a page of the site instead of being named by its path. No README.md is read.
+- runbooks/index.md lists the Runbooks by the title and summary of their runbook.yaml, each linked to its Front
+  page on the site.
+- a Workspace's personal/<name>/ and groups/<repo>/runbooks/<name>/ are included the same way ONLY when
+  CARTOAGENT_DOCS_PRIVATE=1 and CARTOAGENT_WORKSPACE names the Workspace (`make docs-private WORKSPACE=...`).
   Such a build is forced into <workspace>/site/ so that no private page can reach the public site/.
 
 Files under docs/ that mkdocs.yml's exclude_docs drops (hooks/, adr/) are not pages, so a code span naming one stays
@@ -16,22 +23,26 @@ other repo files become inline code. In every page, an inline code span that is 
 page (`docs/getting-started.md`, `skills/<name>/SKILL.md`, ...) becomes a link. Lists right after a paragraph get
 a blank line (GitHub vs Python-Markdown) and placeholders such as <PATH> outside code are escaped.
 
-mkdocs.yml names `skills/index.md` and `runbooks/index.md` as single nav entries; on_config expands them so a new
-skill or runbook appears without editing mkdocs.yml.
+mkdocs.yml names `skills/index.md` and `runbooks/index.md` as single nav entries; on_config expands the skills one
+so a new skill appears without editing mkdocs.yml. A Runbook is reached from runbooks/index.md (its pages are HTML
+files, not pages of the site).
 """
 from __future__ import annotations
 
 import argparse
+import html
 import os
 import posixpath
 import re
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import yaml
 from mkdocs.structure.files import File
 
 _PAGES: dict[str, tuple[str, str | None]] = {}   # docs uri -> (markdown, repo-relative source)
 _STATIC: dict[str, Path] = {}                     # docs uri -> absolute source path of a copied file
+_HTML: dict[str, str] = {}                        # docs uri -> text of a copied page of a Runbook, links adjusted
 _SRC2URI: dict[str, str] = {}                     # repo-relative source path -> docs uri
 _REPO: Path | None = None
 
@@ -106,7 +117,8 @@ def _rewrite_links(md: str, src: str, uri: str) -> str:
         path, _, anchor = target.partition("#")
         repo_path = posixpath.normpath(posixpath.join(src_dir, path))
         if repo_path.endswith("/") or (_REPO and (_REPO / repo_path).is_dir()):
-            for cand in (posixpath.join(repo_path, "README.md"), posixpath.join(repo_path, "SKILL.md")):
+            for cand in (posixpath.join(repo_path, "README.md"), posixpath.join(repo_path, "SKILL.md"),
+                         posixpath.join(repo_path, _FRONT_PAGE)):
                 if cand in _SRC2URI:
                     repo_path = cand
                     break
@@ -276,9 +288,161 @@ def _runbook_meta(folder: Path) -> dict:
     return meta if isinstance(meta, dict) else {}
 
 
+# the names are those of cartoagent/pages (FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE) and cartoagent/report/shapes.py
+# (CLAIMS_FILE, CHECKED_FILE, DRAFT_HTML, DRAFT_RECORD_FILE, REPORT_HTML), under summary/
+_FRONT_PAGE, _PROMPT_PAGE = "index.html", "prompt.html"
+_REPORT_PAGE = "results/report.html"
+_RUNBOOK_PAGES = (_FRONT_PAGE, _PROMPT_PAGE, "summary/" + _REPORT_PAGE)
+_REPORT_WORKING_FILES = ("claims.yaml", "claims.checked.json", "results/report.draft.html",
+                         "results/report.draft.report.provenance.json")
+# the facts file of the Report (cartoagent/pages: SOURCES_FILE, there with "summary/" in front)
+_SOURCES_FILE = "sources.json"
+_LINKED_RESULT_MAX_BYTES = 2_000_000
+_NOT_COPIED_DIRS = {"cache", "backups", ".ipynb_checkpoints"}
+
+
+def _summary_working_file(rel: Path) -> bool:
+    """A file under a Runbook's summary/ that is never copied to the site, even when a page links to it: the
+    working files of its notebook (cache/), the notebook's run file (notebooks/<name>.run.json), the words file
+    of the Report and the record of its re-checks (claims.yaml, claims.checked.json), a Draft report with its
+    Record, and the facts file of the pages (sources.json)."""
+    return (rel.parts[0] == "cache" or (rel.parts[0] == "notebooks" and rel.name.endswith(".run.json"))
+            or rel.as_posix() in _REPORT_WORKING_FILES or rel.as_posix() == _SOURCES_FILE)
+
+
+# ---------------------------------------------------------------- the pages of a Runbook for the browser
+
+_NOT_ON_SITE = "not on this site; it is in the Runbook folder"
+_SKIPPED = re.compile(r"(<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->)", re.S | re.I)
+_IMG_TAG = re.compile(r'<img\b[^>]*?\ssrc="([^"]*)"[^>]*>', re.S)
+_A_TAG = re.compile(r'<a\b[^>]*?\shref="([^"]*)"[^>]*>(.*?)</a>', re.S)
+_SRC_ATTR = re.compile(r'<(?:source|video|audio|embed|iframe)\b[^>]*?\ssrc="([^"]*)"', re.S)
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _browser_pages(folder: Path) -> dict[str, str]:
+    """{path relative to the Runbook: text} of the pages for the web browser in a Runbook folder that are there:
+    the Front page, the Prompt page and the Report. A Draft report, a guide.html and a page beside a notebook,
+    which earlier versions wrote, are not among them."""
+    out = {}
+    for rel in _RUNBOOK_PAGES:
+        try:
+            out[rel] = (folder / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+    return out
+
+
+def _target(page: str, address: str) -> str | None:
+    """The file an address on the page `page` names, as a path from the Runbook folder ("" for the folder
+    itself); None for an address that is not a file of the Runbook (a place on the same page, http:, mailto:, a
+    path that leaves the folder)."""
+    address = html.unescape(address)
+    if not address or address.startswith(("#", "/", "?")) or _SCHEME.match(address):
+        return None
+    path = unquote(address.partition("#")[0].partition("?")[0])
+    rel = posixpath.normpath(posixpath.join(posixpath.dirname(page), path))
+    if rel == ".." or rel.startswith("../"):
+        return None
+    return "" if rel == "." else rel
+
+
+def _outside_scripts(text: str, fn) -> str:
+    parts = _SKIPPED.split(text)
+    return "".join(part if i % 2 else fn(part) for i, part in enumerate(parts))
+
+
+def _copyable(rel: str, folder: Path) -> bool:
+    """Whether a file a page links to is copied to the site: a file of the Runbook of at most 2 MB that is not a
+    notebook, not a page that earlier versions wrote (guide.html, a page beside a notebook), not a README.md of
+    an earlier layout, in no cache/ or backups/ folder, and not a working file of summary/."""
+    parts = rel.split("/")
+    if not rel or posixpath.normpath(rel) != rel or ".." in parts or _NOT_COPIED_DIRS & set(parts[:-1]):
+        return False
+    low = rel.lower()
+    if low.endswith(".ipynb") or (low.endswith((".html", ".htm")) and "notebooks" in parts[:-1]):
+        return False
+    if rel in ("guide.html", "README.md") or (parts[0] == "summary" and len(parts) > 1
+                                              and _summary_working_file(Path(*parts[1:]))):
+        return False
+    f = folder / rel
+    return f.is_file() and not f.is_symlink() and f.stat().st_size <= _LINKED_RESULT_MAX_BYTES
+
+
+def _linked_files(texts: dict[str, str], folder: Path) -> list[str]:
+    """The files the pages link to or show (links, pictures, media), as paths from the Runbook folder, that are
+    copied to the site (`_copyable`). The pages themselves are not among them. Anything else is not copied; the
+    page then prints its path."""
+    found = set()
+    for page, text in texts.items():
+        for part in _SKIPPED.split(text)[::2]:
+            for address in [m.group(1) for m in _A_TAG.finditer(part)] + _IMG_TAG.findall(part) \
+                    + _SRC_ATTR.findall(part):
+                rel = _target(page, address)
+                if rel and rel not in texts:
+                    found.add(rel)
+    return sorted(rel for rel in found if _copyable(rel, folder))
+
+
+# Two fixed marks in the pages cartoagent writes (cartoagent/pages/style.py BAR_END, front_page.py GUIDE_OPEN and
+# GUIDE_CLOSE): the end of the top bar, and the sentence that names the guide by its path in the checkout.
+_BAR_END = "<!--cartoagent:bar-end-->"
+_GUIDE_MARK = re.compile(r"<!--cartoagent:guide-->.*?<!--/cartoagent:guide-->", re.S)
+_GUIDE_PAGE = "guides/working-with-an-agent"       # a page of this site (docs/guides/working-with-an-agent.md)
+_LIST_PAGE = "runbooks/index.html"
+
+
+def _site_marks(text: str, uri: str, guide: bool) -> str:
+    """What only the site's copy of a page gets, at the two marks: a link "All Runbooks" at the end of the top
+    bar (the site's list of Runbooks; the local page has no such list to go back to), and, when the site has
+    the guide, a link to it in place of its path in the checkout. `uri`: the page on the site."""
+    up = posixpath.relpath(".", posixpath.dirname(uri) or ".")
+    text = text.replace(_BAR_END, f'<a href="{html.escape(up + "/" + _LIST_PAGE)}">All Runbooks</a>', 1)
+    if guide:
+        link = (f'<a href="{html.escape(up + "/" + _GUIDE_PAGE + ".html")}">How to work with an agent on a '
+                "Runbook</a>.")
+        text = _GUIDE_MARK.sub(lambda m: link, text, count=1)
+    return text
+
+
+def _page_for_site(text: str, page: str, copied: set[str], uri: str | None = None, guide: bool = False) -> str:
+    """A page of a Runbook as it is copied to the site.
+
+    page      the page, as a path from the Runbook folder
+    copied    the files of the Runbook that are on the site (the pages included), as paths from the Runbook folder
+    uri       where the page is on the site ("runbooks/<name>/index.html"); when given, the page gets the link
+              back to the site's list of Runbooks and, with `guide`, the link to the guide (`_site_marks`)
+
+    A link or a picture whose file is not on the site becomes its plain path with the words "not on this site":
+    a reader of the site never clicks into nothing. Scripts, styles and comments are left as they are."""
+
+    def plain(rel: str, inner: str = "") -> str:
+        path = html.escape(rel or ".")
+        words = _TAG.sub("", inner).strip()
+        lead = "" if not words or html.unescape(words) == (rel or ".") else inner + " "
+        return (f'{lead}<span class="nolink"><code>{path}</code> '
+                f'<span class="why">({_NOT_ON_SITE})</span></span>')
+
+    def img(m: re.Match) -> str:
+        rel = _target(page, m.group(1))
+        return m.group(0) if rel is None or rel in copied else plain(rel)
+
+    def a(m: re.Match) -> str:
+        rel = _target(page, m.group(1))
+        if rel is None or rel in copied:
+            return m.group(0)
+        if _NOT_ON_SITE in m.group(2):      # a picture inside the link was already turned into its path
+            return m.group(2)
+        return plain(rel, m.group(2))
+
+    out = _outside_scripts(text, lambda part: _A_TAG.sub(a, _IMG_TAG.sub(img, part)))
+    return _site_marks(out, uri, guide) if uri else out
+
+
 def _collect(repo: Path, docs_dir: Path, exclude=None):
     _PAGES.clear()
     _STATIC.clear()
+    _HTML.clear()
     _SRC2URI.clear()
     for p in sorted(docs_dir.rglob("*.md")):
         uri = p.relative_to(docs_dir).as_posix()
@@ -310,7 +474,7 @@ def _collect(repo: Path, docs_dir: Path, exclude=None):
         _SRC2URI[src] = uri
 
     # ---- runbooks: public, then private (local builds only)
-    runbooks = []   # (name, location, title, summary, status, src, uri)
+    runbooks = []   # (name, location, title, summary, status, folder, uri of the Front page or None)
     sources = [("public", repo / "runbooks", "runbooks")]
     if private_enabled():
         ws = private_workspace()
@@ -320,20 +484,24 @@ def _collect(repo: Path, docs_dir: Path, exclude=None):
     for loc, root, rel_root in sources:
         if not root.is_dir():
             continue
-        for d in sorted(x for x in root.iterdir() if (x / "README.md").is_file()):
-            meta = _runbook_meta(d)
-            src, uri = f"{rel_root}/{d.name}/README.md", f"runbooks/{d.name}.md"
-            if uri in [r[6] for r in runbooks]:
+        for d in sorted(x for x in root.iterdir() if (x / "runbook.yaml").is_file()):
+            if d.name in [r[0] for r in runbooks]:
                 continue   # a name exists in both places: the public one wins
-            _SRC2URI[src] = uri
-            for f in sorted((d / "summary").rglob("*")) if (d / "summary").is_dir() else []:
-                if f.is_file() and f.name != ".gitkeep":
-                    furi = f"runbooks/{d.name}/summary/{f.relative_to(d / 'summary').as_posix()}"
-                    _STATIC[furi] = f
-                    _SRC2URI[f"{rel_root}/{d.name}/summary/{f.relative_to(d / 'summary').as_posix()}"] = furi
-            body = (d / "README.md").read_text(encoding="utf-8")
-            runbooks.append((d.name, loc, meta.get("title") or _h1(body) or d.name, meta.get("summary") or "",
-                             meta.get("status") or "", src, uri))
+            meta = _runbook_meta(d)
+            base, texts = f"runbooks/{d.name}/", _browser_pages(d)
+            for rel in _linked_files(texts, d):
+                _STATIC[base + rel] = d / rel
+                _SRC2URI[f"{rel_root}/{d.name}/{rel}"] = base + rel
+            for rel in texts:
+                _SRC2URI[f"{rel_root}/{d.name}/{rel}"] = base + rel
+            copied = {u[len(base):] for u in _STATIC if u.startswith(base)} | set(texts)
+            for rel, text in texts.items():
+                _HTML[base + rel] = _page_for_site(text, rel, copied, uri=base + rel,
+                                                   guide=(docs_dir / (_GUIDE_PAGE + ".md")).is_file())
+            front = base + _FRONT_PAGE if _FRONT_PAGE in texts else None
+            summary = " ".join(str(meta.get("summary") or "").split())
+            runbooks.append((d.name, loc, str(meta.get("title") or d.name), summary, str(meta.get("status") or ""),
+                             f"{rel_root}/{d.name}", front))
 
     # ---- skill pages
     for name, desc, src, uri, body in skills:
@@ -341,7 +509,7 @@ def _collect(repo: Path, docs_dir: Path, exclude=None):
         note = (f'!!! abstract "Skill `{name}`"\n'
                 + "".join(f"    {ln}\n" for ln in (desc.strip() or "(no description)").split("\n"))
                 + f"\n    Source: `{src}` (generated page; edit the source). "
-                f"In Claude Code: `/{name}` or the Skill tool.\n")
+                f"Your agent loads it by its name; an agent that did not load it reads this file.\n")
         md = (re.sub(r"^# .+$", lambda m: m.group(0) + "\n\n" + note, body, count=1, flags=re.M)
               if title else f"# {name}\n\n{note}\n{body}")
         _PAGES[uri] = (_rewrite_links(md, src, uri), src)
@@ -349,35 +517,36 @@ def _collect(repo: Path, docs_dir: Path, exclude=None):
                      for n, d, _, u, _ in skills)
     _PAGES["skills/index.md"] = (
         "# Skills\n\n"
-        "Claude Code skills, one per *type of request*, parameterised by Dataset, regions, layers and factors; "
+        "Skills for the agent, one per *type of request*, parameterised by Dataset, regions, layers and factors; "
         "they name no specific Dataset or figure. Each page is generated from `skills/<name>/SKILL.md`; the "
-        "description in the box is what Claude Code uses to decide when to load the skill. Run "
+        "description in the box is what a coding agent uses to decide when to load the skill, and "
+        "`cartoagent agents skills` prints the list with each file's path. Run "
         "`scripts/link-skills.sh` after adding, renaming or removing one.\n\n"
         + ("| Skill | Use for |\n|---|---|\n" + rows + "\n" if rows else "*No skills yet.*\n"), None)
 
-    # ---- runbook pages
-    for name, loc, title, summary, status, src, uri in runbooks:
-        body = _split_front((repo / src).read_text(encoding="utf-8"))[1]
-        badge = ("!!! warning \"Private Runbook (local build only)\"\n    Source: `" + src + "`. This page exists only in "
-                 "the Workspace's `site/`; promote the runbook with `cartoagent runbook promote " + name + "` to publish it.\n"
-                 if loc == "private" else f"*Source: `{src}` (generated page). Reproduce with `bash run.sh` in that folder.*\n")
-        md = (re.sub(r"^# .+$", lambda m: m.group(0) + "\n\n" + badge, body, count=1, flags=re.M)
-              if _h1(body) else f"# {title}\n\n{badge}\n{body}")
-        _PAGES[uri] = (_rewrite_links(md, src, uri), src)
+    # ---- the list of Runbooks
     lines = ["# Runbooks", "",
-             "Each Runbook is one worked analysis of named Datasets: the question, the commands, the Summary "
-             "figures and how to reproduce it. Pages are generated from `runbooks/<name>/README.md`.", ""]
+             "Each Runbook is one worked analysis of named Datasets. Its Front page gives the answer, the prompt, "
+             "the findings, how the analysis was done and how to run it again; the Report holds the figures and "
+             "the evidence.", ""]
     for loc, head in (("public", "Public runbooks"), ("private", "Private runbooks (local build only)")):
         sel = [r for r in runbooks if r[1] == loc]
         if loc == "private" and not private_enabled():
             continue
         lines += [f"## {head}", ""]
+        if loc == "private":
+            lines += ["These pages exist only in the Workspace's `site/`. To publish one: "
+                      "`cartoagent runbook promote NAME`.", ""]
         if not sel:
             lines += ["*None yet.*", ""]
             continue
         lines += ["| Runbook | Summary | Status |", "|---|---|---|"]
-        lines += [f"| [{t}]({posixpath.basename(u)}) | {str(s).replace('|', '/')} | {st} |"
-                  for n, _, t, s, st, _, u in sel] + [""]
+        for n, _, t, summ, st, _, front in sel:
+            title = t.replace("|", "/").replace("[", "(").replace("]", ")")
+            name = f"[{title}]({posixpath.relpath(front, 'runbooks')})" if front else \
+                f"{title} (no pages yet: `cartoagent runbook index {n}`)"
+            lines.append(f"| {name} | {summ.replace('|', '/')} | {st} |")
+        lines.append("")
     _PAGES["runbooks/index.md"] = ("\n".join(lines), None)
     return skills, runbooks
 
@@ -391,10 +560,6 @@ def _expand_nav(nav, skills, runbooks):
             (title, val), = item.items()
             if val == "skills/index.md":
                 item = {title: ["skills/index.md"] + [{n: u} for n, _, _, u, _ in skills]}
-            elif val == "runbooks/index.md":
-                pub = [{t: u} for n, loc, t, _, _, _, u in runbooks if loc == "public"]
-                priv = [{t: u} for n, loc, t, _, _, _, u in runbooks if loc == "private"]
-                item = {title: ["runbooks/index.md"] + pub + ([{"Private (local only)": priv}] if priv else [])}
             elif isinstance(val, list):
                 item = {title: _expand_nav(val, skills, runbooks)}
         out.append(item)
@@ -416,6 +581,9 @@ def on_config(config):
 
 def on_files(files, config):
     for uri, (content, _src) in _PAGES.items():
+        if files.get_file_from_path(uri) is None:
+            files.append(File.generated(config, uri, content=content))
+    for uri, content in _HTML.items():
         if files.get_file_from_path(uri) is None:
             files.append(File.generated(config, uri, content=content))
     for uri, path in _STATIC.items():

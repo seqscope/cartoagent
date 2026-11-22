@@ -65,6 +65,34 @@ def _local(p, base):
     return tools.relativize(str(p), root) if root is not None else str(p)
 
 
+def _source_file(p, base=None):
+    """The file a path under evi["sources"] names, or None. Evidence written in a notebook step has no folder of
+    this machine: a cache file is `<cache>/...` (tools.unmask_machine_path) and a file of the Runbook is relative
+    to the Runbook, so `p` is tried as it is, against `base` and against the Runbook holding `base`."""
+    from cartoagent import tools
+    if not p:
+        return None
+    real = tools.unmask_machine_path(p)
+    cands = [Path(real)]
+    if base and not Path(real).is_absolute():
+        root = _runbook_root(base)
+        cands += [Path(base) / real] + ([root / real] if root is not None else [])
+    return next((c for c in cands if c.is_file()), None)
+
+
+def _masked(p):
+    from cartoagent import tools
+    return isinstance(p, str) and tools.unmask_machine_path(p) != p
+
+
+def _local_source(p, base):
+    """_local for a path of evi["sources"]: a masked path (`<cache>/...`) stays as written, and a path relative
+    to the Runbook is first found (_source_file)."""
+    if _masked(p):
+        return p
+    return _local(_source_file(p, base) or p, base)
+
+
 def _is_path(v, key=None):
     """True when a sources value names a file. The model and per-Sample paths are always files; 'de' may be a
     note ('computed from the factor model (compute_de)'), so it is a file only when it looks like one. Spaces are
@@ -85,14 +113,14 @@ def source_refs(evi, base):
     for key in ("model", "de"):
         v = src.get(key)
         if _is_path(v, key):
-            src[key] = catalog_ref(evi, key) if published else _local(v, base)
+            src[key] = catalog_ref(evi, key) if published else _local_source(v, base)
     samples = {}
     for s, rec in (src.get("samples") or {}).items():
         rec = dict(rec) if isinstance(rec, dict) else {"what": rec}
         if rec.get("source") == "post" and evi.get("catalog"):
             rec["path"] = catalog_ref(evi, "post", sample=s)
         elif _is_path(rec.get("path"), "path"):
-            rec["path"] = _local(rec["path"], base)
+            rec["path"] = _local_source(rec["path"], base)
         samples[s] = rec
     if samples:
         src["samples"] = samples
@@ -105,9 +133,9 @@ def report_matrix(evi, base=None):
     """The gene x factor matrix behind the evidence, or None: the recorded local file when it is still there, else
     the Catalog's model table re-fetched through the Dataset cache (open_dataset(catalog, sample).table_path)."""
     p = (evi.get("sources") or {}).get("model")
-    for cand in ([p] if p else []) + ([Path(base) / p] if p and base and not Path(p).is_absolute() else []):
-        if Path(cand).exists():
-            return S.read_gene_by_factor(cand)
+    found = _source_file(p, base)
+    if found is not None:
+        return S.read_gene_by_factor(found)
     src = evi.get("sources") or {}
     if not src.get("evidence_source") and evi.get("catalog") and evi.get("model"):
         try:

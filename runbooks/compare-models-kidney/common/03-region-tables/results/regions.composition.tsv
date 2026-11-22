@@ -1,0 +1,763 @@
+roi	layer	K	name	color	mass	n_molecules	fraction	coverage	total_count	labeled_mass	sample	dataset
+glom_01	t12-f48	0	Thick ascending limb to distal convoluted tubule (UMOD+ PPP1R1A+)	#ff6565	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	1	Interstitial fibroblasts (C7+ KCNK3+)	#edee00	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	2	Proximal tubule (SLC22A8+ TMEM174+ MCF2L+)	#65ff65	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	3	Proximal tubule (GLYATL1+ NAT8+ ACE2+)	#65feff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	4	Collecting duct principal cells	#6565ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	5	Capillary endothelium (CD34+ SOX18+ BTNL9+)	#ff65fe	2901	2901	0.386079	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	6	Distal convoluted tubule (PVALB+ KNG1+)	#ffb265	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	7	Interstitial fibroblasts (PDGFRA+ TAC1+ PGR+)	#b2ff65	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	8	Proximal tubule (DPEP1+ SMIM24+ GPC3+)	#00df5f	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	9	Injured proximal tubule (MET+ CXCL6+ SCGN+)	#65b2ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	10	Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	151	151	0.0200958	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	11	Thick ascending limb (MEST+ CA4+ FGL2+)	#ff99cc	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	12	Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	13	T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	14	Injured tubular epithelium (KRT7+ EHF+ MET+)	#009900	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	15	Classical monocytes (FCN1+ RETN+)	#009999	4	4	0.00053234	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	16	Proximal tubule (GATM+ RIDA+ S100A1+)	#3232cc	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	17	Naive B cells	#990099	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	18	Matrix-producing fibroblasts (SFRP4+ THBS2+ VCAN+)	#994c00	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	19	Type A intercalated cells	#4c9900	1	1	0.000133085	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	20	Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	21	Pericytes (HIGD1B+ STEAP4+)	#327fcc	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	22	Cytotoxic CD8 T cells (GZMK+)	#7f32cc	27	27	0.00359329	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	23	Plasma cells	#993366	2	2	0.00026617	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	24	Arteriolar smooth muscle (RERGL+)	#ff9898	3	3	0.000399255	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	25	Conventional type 2 dendritic cells (CD1C+ CLEC10A+)	#ffff98	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	26	Tubular injury stress program (ADAMTS1+ SST+ EDN1+)	#98ff98	16	16	0.00212936	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	27	Glomerular tuft program (IL1RL1+ CRHBP+, endothelial/mesangial)	#98ffff	3442	3442	0.458078	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	28	Vascular smooth muscle (DES+ MYH11+ CNN1+)	#9898ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	29	Proximal tubule PCP4+ CFB+ state	#ff98ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	30	Injured distal tubule (FGFBP1+ CAPN8+ KRT7+)	#ffe598	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	31	Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+)	#e5ff98	913	913	0.121507	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	32	Proximal tubule minor program (THY1+ GPX2+)	#33ffb2	4	4	0.00053234	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	33	Distal tubule TMEM52B+ minor program	#98e5ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	34	Thick ascending limb and peritubular mixed program (UMOD+ HEMGN+)	#e598ff	2	2	0.00026617	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	35	Diffuse proximal tubule and stromal mixed program (CYP2B6+ STC2+)	#ffccff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	36	Acute inflammatory myeloid program (S100A12+ CXCL2+ SELE+)	#ff00ff	1	1	0.000133085	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	37	Non-classical CD16+ monocytes	#00ffff	14	14	0.00186319	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	38	Cell-cycle proliferation program	#ffff00	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	39	Venular endothelium (VWF+ ACKR1+)	#ff5400	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	40	Interferon-gamma inflammatory niche (CXCL9+ CXCL10+, Treg)	#00ff54	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	41	Mast cells	#5400ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	42	Adipocytes	#aa00aa	11	11	0.00146393	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	43	NK cells (GNLY+ FGFBP2+)	#00aaaa	17	17	0.00226244	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	44	Unresolved (SNTN+ FCGR1A+)	#aaaa00	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	45	Unresolved (CYP4B1+ C6orf118+)	#ff007f	4	4	0.00053234	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	46	Unresolved (AGER+ ALAS2+)	#7fff00	1	1	0.000133085	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	t12-f48	47	Unresolved (MTRNR2L11+ ASCL3+)	#007fff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	0	Distal nephron epithelium catch-all (mito/Y-gene-high reference profile)	#ff6565	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	1	Thick ascending limb CLDN16+ CASR+	#edee00	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	2	Thick ascending limb UMOD+ EGF+ ESRRB+	#65ff65	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	3	Proximal tubule CUBN+ NLGN1+	#65feff	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	4	Proximal tubule SLC4A4+ CYP24A1+	#6565ff	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	5	Thick ascending limb GP2+ SIM2+	#ff65fe	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	6	Proximal tubule high-abundance transcripts	#ffb265	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	7	Thick ascending limb ERBB4+ GPC5+	#b2ff65	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	8	Principal cell PDE10A+ MECOM+	#00df5f	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	9	Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	2	2	0.000266383	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	10	Distal convoluted tubule	#b265ff	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	11	Injured proximal tubule ITGB8+ DLGAP1+	#ff99cc	2	2	0.000266383	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	12	Proximal tubule SLC5A12+ KCNG2+	#990000	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	13	Connecting tubule SLC8A1+	#999900	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	14	Proximal tubule SORCS1+ MME+	#009900	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	15	Intercalated cell type A	#009999	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	16	Peritubular capillary endothelium	#3232cc	1	1	0.000133191	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	17	Podocyte	#990099	589	589	0.0784497	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	18	Doublet or ambient TAL-PT profile (TREM2 sink here)	#994c00	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	19	Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	2141	2141	0.285162	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	20	Adaptive thick ascending limb PROM1+ CD200+	#007300	1	1	0.000133191	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	21	Intercalated cell type B	#327fcc	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	22	Injury niche VCAN+ TNC+ SFRP2+ (PEC-like reference profile)	#7f32cc	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	23	Low-quality mito-high nuclei (MMP7+ SPINK1+ traces)	#993366	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	24	Glomerular endothelium	#ff9898	1697	1697	0.226026	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	25	Arteriolar endothelium SOX17+ (with glomerular capillary EC on this section)	#ffff98	2810	2810	0.374267	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	26	Collecting duct-like CYSLTR2+ CCNO+	#98ff98	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	27	Collecting duct-like ABTB2+ HOPX+	#98ffff	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	28	Lymphatic endothelium	#9898ff	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	29	Immune cells T cell and macrophage	#ff98ff	265	265	0.0352957	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	scres1	30	Distal convoluted to connecting tubule transition	#ffe598	0	0	0	0.999201	7514	7508	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	4	Thick ascending limb	#6565ff	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	5	Collecting duct principal cells	#ff65fe	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	11	Type A intercalated cells	#ff99cc	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	828	828	0.111816	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	30	30	0.00405132	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	17	Thick ascending limb and capillary endothelium doublets	#990099	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	4199	4199	0.567049	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	2199	2199	0.296962	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	149	149	0.0201215	0.985494	7514	7405	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	4	Thick ascending limb	#6565ff	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	5	Collecting duct principal cells	#ff65fe	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	3	3	0.000399255	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	306	306	0.040724	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	11	Type A intercalated cells	#ff99cc	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	822	822	0.109396	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	46	46	0.00612191	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	4	4	0.00053234	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	17	Thick ascending limb and capillary endothelium doublets	#990099	436	436	0.058025	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	3771	3771	0.501863	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	2055	2055	0.273489	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_01	xeniumranger-cell	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	71	71	0.00944903	1	7514	7514	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	0	Thick ascending limb to distal convoluted tubule (UMOD+ PPP1R1A+)	#ff6565	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	1	Interstitial fibroblasts (C7+ KCNK3+)	#edee00	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	2	Proximal tubule (SLC22A8+ TMEM174+ MCF2L+)	#65ff65	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	3	Proximal tubule (GLYATL1+ NAT8+ ACE2+)	#65feff	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	4	Collecting duct principal cells	#6565ff	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	5	Capillary endothelium (CD34+ SOX18+ BTNL9+)	#ff65fe	5620	5620	0.396165	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	6	Distal convoluted tubule (PVALB+ KNG1+)	#ffb265	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	7	Interstitial fibroblasts (PDGFRA+ TAC1+ PGR+)	#b2ff65	29	29	0.00204427	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	8	Proximal tubule (DPEP1+ SMIM24+ GPC3+)	#00df5f	4	4	0.000281968	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	9	Injured proximal tubule (MET+ CXCL6+ SCGN+)	#65b2ff	13	13	0.000916396	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	10	Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	30	30	0.00211476	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	11	Thick ascending limb (MEST+ CA4+ FGL2+)	#ff99cc	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	12	Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	13	T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	28	28	0.00197378	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	14	Injured tubular epithelium (KRT7+ EHF+ MET+)	#009900	41	41	0.00289017	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	15	Classical monocytes (FCN1+ RETN+)	#009999	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	16	Proximal tubule (GATM+ RIDA+ S100A1+)	#3232cc	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	17	Naive B cells	#990099	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	18	Matrix-producing fibroblasts (SFRP4+ THBS2+ VCAN+)	#994c00	3	3	0.000211476	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	19	Type A intercalated cells	#4c9900	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	20	Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	21	Pericytes (HIGD1B+ STEAP4+)	#327fcc	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	22	Cytotoxic CD8 T cells (GZMK+)	#7f32cc	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	23	Plasma cells	#993366	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	24	Arteriolar smooth muscle (RERGL+)	#ff9898	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	25	Conventional type 2 dendritic cells (CD1C+ CLEC10A+)	#ffff98	3	3	0.000211476	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	26	Tubular injury stress program (ADAMTS1+ SST+ EDN1+)	#98ff98	89	89	0.00627379	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	27	Glomerular tuft program (IL1RL1+ CRHBP+, endothelial/mesangial)	#98ffff	5342	5342	0.376568	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	28	Vascular smooth muscle (DES+ MYH11+ CNN1+)	#9898ff	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	29	Proximal tubule PCP4+ CFB+ state	#ff98ff	9	9	0.000634428	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	30	Injured distal tubule (FGFBP1+ CAPN8+ KRT7+)	#ffe598	2	2	0.000140984	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	31	Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+)	#e5ff98	2895	2895	0.204074	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	32	Proximal tubule minor program (THY1+ GPX2+)	#33ffb2	44	44	0.00310165	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	33	Distal tubule TMEM52B+ minor program	#98e5ff	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	34	Thick ascending limb and peritubular mixed program (UMOD+ HEMGN+)	#e598ff	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	35	Diffuse proximal tubule and stromal mixed program (CYP2B6+ STC2+)	#ffccff	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	36	Acute inflammatory myeloid program (S100A12+ CXCL2+ SELE+)	#ff00ff	3	3	0.000211476	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	37	Non-classical CD16+ monocytes	#00ffff	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	38	Cell-cycle proliferation program	#ffff00	9	9	0.000634428	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	39	Venular endothelium (VWF+ ACKR1+)	#ff5400	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	40	Interferon-gamma inflammatory niche (CXCL9+ CXCL10+, Treg)	#00ff54	0	0	0	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	41	Mast cells	#5400ff	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	42	Adipocytes	#aa00aa	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	43	NK cells (GNLY+ FGFBP2+)	#00aaaa	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	44	Unresolved (SNTN+ FCGR1A+)	#aaaa00	4	4	0.000281968	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	45	Unresolved (CYP4B1+ C6orf118+)	#ff007f	1	1	7.0492e-05	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	46	Unresolved (AGER+ ALAS2+)	#7fff00	5	5	0.00035246	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	t12-f48	47	Unresolved (MTRNR2L11+ ASCL3+)	#007fff	2	2	0.000140984	0.999859	14188	14186	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	0	Distal nephron epithelium catch-all (mito/Y-gene-high reference profile)	#ff6565	5	5	0.00035251	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	1	Thick ascending limb CLDN16+ CASR+	#edee00	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	2	Thick ascending limb UMOD+ EGF+ ESRRB+	#65ff65	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	3	Proximal tubule CUBN+ NLGN1+	#65feff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	4	Proximal tubule SLC4A4+ CYP24A1+	#6565ff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	5	Thick ascending limb GP2+ SIM2+	#ff65fe	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	6	Proximal tubule high-abundance transcripts	#ffb265	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	7	Thick ascending limb ERBB4+ GPC5+	#b2ff65	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	8	Principal cell PDE10A+ MECOM+	#00df5f	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	9	Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	61	61	0.00430062	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	10	Distal convoluted tubule	#b265ff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	11	Injured proximal tubule ITGB8+ DLGAP1+	#ff99cc	4	4	0.000282008	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	12	Proximal tubule SLC5A12+ KCNG2+	#990000	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	13	Connecting tubule SLC8A1+	#999900	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	14	Proximal tubule SORCS1+ MME+	#009900	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	15	Intercalated cell type A	#009999	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	16	Peritubular capillary endothelium	#3232cc	93	93	0.00655668	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	17	Podocyte	#990099	1977	1977	0.139382	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	18	Doublet or ambient TAL-PT profile (TREM2 sink here)	#994c00	2	2	0.000141004	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	19	Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	3422	3422	0.241258	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	20	Adaptive thick ascending limb PROM1+ CD200+	#007300	1	1	7.0502e-05	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	21	Intercalated cell type B	#327fcc	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	22	Injury niche VCAN+ TNC+ SFRP2+ (PEC-like reference profile)	#7f32cc	207	207	0.0145939	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	23	Low-quality mito-high nuclei (MMP7+ SPINK1+ traces)	#993366	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	24	Glomerular endothelium	#ff9898	4896	4896	0.345178	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	25	Arteriolar endothelium SOX17+ (with glomerular capillary EC on this section)	#ffff98	3360	3360	0.236887	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	26	Collecting duct-like CYSLTR2+ CCNO+	#98ff98	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	27	Collecting duct-like ABTB2+ HOPX+	#98ffff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	28	Lymphatic endothelium	#9898ff	1	1	7.0502e-05	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	29	Immune cells T cell and macrophage	#ff98ff	155	155	0.0109278	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	scres1	30	Distal convoluted to connecting tubule transition	#ffe598	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	4	Thick ascending limb	#6565ff	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	5	Collecting duct principal cells	#ff65fe	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	1	1	7.11238e-05	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	11	Type A intercalated cells	#ff99cc	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	2627	2627	0.186842	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	27	27	0.00192034	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	197	197	0.0140114	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	17	Thick ascending limb and capillary endothelium doublets	#990099	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	7632	7632	0.542817	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	3548	3548	0.252347	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	28	28	0.00199147	0.990978	14188	14060	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	4	Thick ascending limb	#6565ff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	5	Collecting duct principal cells	#ff65fe	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	1135	1135	0.0800197	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	11	Type A intercalated cells	#ff99cc	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	2205	2205	0.155457	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	14	14	0.000987028	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	242	242	0.0170615	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	17	Thick ascending limb and capillary endothelium doublets	#990099	555	555	0.0391286	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	6134	6134	0.432459	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	3865	3865	0.27249	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_02	xeniumranger-cell	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	34	34	0.00239707	0.999718	14188	14184	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	0	Thick ascending limb to distal convoluted tubule (UMOD+ PPP1R1A+)	#ff6565	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	1	Interstitial fibroblasts (C7+ KCNK3+)	#edee00	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	2	Proximal tubule (SLC22A8+ TMEM174+ MCF2L+)	#65ff65	1	1	8.14996e-05	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	3	Proximal tubule (GLYATL1+ NAT8+ ACE2+)	#65feff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	4	Collecting duct principal cells	#6565ff	4	4	0.000325998	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	5	Capillary endothelium (CD34+ SOX18+ BTNL9+)	#ff65fe	2997	2997	0.244254	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	6	Distal convoluted tubule (PVALB+ KNG1+)	#ffb265	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	7	Interstitial fibroblasts (PDGFRA+ TAC1+ PGR+)	#b2ff65	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	8	Proximal tubule (DPEP1+ SMIM24+ GPC3+)	#00df5f	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	9	Injured proximal tubule (MET+ CXCL6+ SCGN+)	#65b2ff	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	10	Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	11	Thick ascending limb (MEST+ CA4+ FGL2+)	#ff99cc	1	1	8.14996e-05	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	12	Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	13	T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	14	Injured tubular epithelium (KRT7+ EHF+ MET+)	#009900	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	15	Classical monocytes (FCN1+ RETN+)	#009999	57	57	0.00464548	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	16	Proximal tubule (GATM+ RIDA+ S100A1+)	#3232cc	3	3	0.000244499	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	17	Naive B cells	#990099	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	18	Matrix-producing fibroblasts (SFRP4+ THBS2+ VCAN+)	#994c00	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	19	Type A intercalated cells	#4c9900	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	20	Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	4	4	0.000325998	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	21	Pericytes (HIGD1B+ STEAP4+)	#327fcc	1	1	8.14996e-05	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	22	Cytotoxic CD8 T cells (GZMK+)	#7f32cc	63	63	0.00513447	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	23	Plasma cells	#993366	1	1	8.14996e-05	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	24	Arteriolar smooth muscle (RERGL+)	#ff9898	14	14	0.00114099	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	25	Conventional type 2 dendritic cells (CD1C+ CLEC10A+)	#ffff98	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	26	Tubular injury stress program (ADAMTS1+ SST+ EDN1+)	#98ff98	18	18	0.00146699	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	27	Glomerular tuft program (IL1RL1+ CRHBP+, endothelial/mesangial)	#98ffff	7433	7433	0.605786	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	28	Vascular smooth muscle (DES+ MYH11+ CNN1+)	#9898ff	3	3	0.000244499	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	29	Proximal tubule PCP4+ CFB+ state	#ff98ff	1	1	8.14996e-05	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	30	Injured distal tubule (FGFBP1+ CAPN8+ KRT7+)	#ffe598	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	31	Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+)	#e5ff98	1560	1560	0.127139	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	32	Proximal tubule minor program (THY1+ GPX2+)	#33ffb2	5	5	0.000407498	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	33	Distal tubule TMEM52B+ minor program	#98e5ff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	34	Thick ascending limb and peritubular mixed program (UMOD+ HEMGN+)	#e598ff	5	5	0.000407498	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	35	Diffuse proximal tubule and stromal mixed program (CYP2B6+ STC2+)	#ffccff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	36	Acute inflammatory myeloid program (S100A12+ CXCL2+ SELE+)	#ff00ff	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	37	Non-classical CD16+ monocytes	#00ffff	27	27	0.00220049	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	38	Cell-cycle proliferation program	#ffff00	13	13	0.00105949	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	39	Venular endothelium (VWF+ ACKR1+)	#ff5400	1	1	8.14996e-05	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	40	Interferon-gamma inflammatory niche (CXCL9+ CXCL10+, Treg)	#00ff54	22	22	0.00179299	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	41	Mast cells	#5400ff	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	42	Adipocytes	#aa00aa	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	43	NK cells (GNLY+ FGFBP2+)	#00aaaa	20	20	0.00162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	44	Unresolved (SNTN+ FCGR1A+)	#aaaa00	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	45	Unresolved (CYP4B1+ C6orf118+)	#ff007f	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	46	Unresolved (AGER+ ALAS2+)	#7fff00	2	2	0.000162999	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	t12-f48	47	Unresolved (MTRNR2L11+ ASCL3+)	#007fff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	0	Distal nephron epithelium catch-all (mito/Y-gene-high reference profile)	#ff6565	21	21	0.00171247	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	1	Thick ascending limb CLDN16+ CASR+	#edee00	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	2	Thick ascending limb UMOD+ EGF+ ESRRB+	#65ff65	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	3	Proximal tubule CUBN+ NLGN1+	#65feff	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	4	Proximal tubule SLC4A4+ CYP24A1+	#6565ff	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	5	Thick ascending limb GP2+ SIM2+	#ff65fe	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	6	Proximal tubule high-abundance transcripts	#ffb265	8	8	0.000652369	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	7	Thick ascending limb ERBB4+ GPC5+	#b2ff65	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	8	Principal cell PDE10A+ MECOM+	#00df5f	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	9	Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	24	24	0.00195711	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	10	Distal convoluted tubule	#b265ff	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	11	Injured proximal tubule ITGB8+ DLGAP1+	#ff99cc	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	12	Proximal tubule SLC5A12+ KCNG2+	#990000	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	13	Connecting tubule SLC8A1+	#999900	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	14	Proximal tubule SORCS1+ MME+	#009900	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	15	Intercalated cell type A	#009999	1	1	8.15461e-05	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	16	Peritubular capillary endothelium	#3232cc	83	83	0.00676833	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	17	Podocyte	#990099	992	992	0.0808937	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	18	Doublet or ambient TAL-PT profile (TREM2 sink here)	#994c00	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	19	Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	4770	4770	0.388975	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	20	Adaptive thick ascending limb PROM1+ CD200+	#007300	1	1	8.15461e-05	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	21	Intercalated cell type B	#327fcc	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	22	Injury niche VCAN+ TNC+ SFRP2+ (PEC-like reference profile)	#7f32cc	7	7	0.000570823	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	23	Low-quality mito-high nuclei (MMP7+ SPINK1+ traces)	#993366	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	24	Glomerular endothelium	#ff9898	1332	1332	0.108619	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	25	Arteriolar endothelium SOX17+ (with glomerular capillary EC on this section)	#ffff98	4730	4730	0.385713	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	26	Collecting duct-like CYSLTR2+ CCNO+	#98ff98	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	27	Collecting duct-like ABTB2+ HOPX+	#98ffff	4	4	0.000326184	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	28	Lymphatic endothelium	#9898ff	15	15	0.00122319	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	29	Immune cells T cell and macrophage	#ff98ff	275	275	0.0224252	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	scres1	30	Distal convoluted to connecting tubule transition	#ffe598	0	0	0	0.99943	12270	12263	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	4	Thick ascending limb	#6565ff	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	5	Collecting duct principal cells	#ff65fe	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	6	6	0.00049334	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	11	Type A intercalated cells	#ff99cc	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	1496	1496	0.123006	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	17	Thick ascending limb and capillary endothelium doublets	#990099	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	5314	5314	0.436935	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	5164	5164	0.424601	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	182	182	0.0149646	0.991198	12270	12162	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	4	Thick ascending limb	#6565ff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	5	Collecting duct principal cells	#ff65fe	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	291	291	0.0237164	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	11	Type A intercalated cells	#ff99cc	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	1293	1293	0.105379	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	118	118	0.00961695	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	10	10	0.000814996	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	17	Thick ascending limb and capillary endothelium doublets	#990099	1201	1201	0.097881	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	4469	4469	0.364222	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	4724	4724	0.385004	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_03	xeniumranger-cell	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	164	164	0.0133659	1	12270	12270	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	0	Thick ascending limb to distal convoluted tubule (UMOD+ PPP1R1A+)	#ff6565	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	1	Interstitial fibroblasts (C7+ KCNK3+)	#edee00	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	2	Proximal tubule (SLC22A8+ TMEM174+ MCF2L+)	#65ff65	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	3	Proximal tubule (GLYATL1+ NAT8+ ACE2+)	#65feff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	4	Collecting duct principal cells	#6565ff	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	5	Capillary endothelium (CD34+ SOX18+ BTNL9+)	#ff65fe	2179	2179	0.29438	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	6	Distal convoluted tubule (PVALB+ KNG1+)	#ffb265	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	7	Interstitial fibroblasts (PDGFRA+ TAC1+ PGR+)	#b2ff65	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	8	Proximal tubule (DPEP1+ SMIM24+ GPC3+)	#00df5f	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	9	Injured proximal tubule (MET+ CXCL6+ SCGN+)	#65b2ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	10	Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	11	Thick ascending limb (MEST+ CA4+ FGL2+)	#ff99cc	2	2	0.000270197	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	12	Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	2	2	0.000270197	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	13	T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	14	Injured tubular epithelium (KRT7+ EHF+ MET+)	#009900	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	15	Classical monocytes (FCN1+ RETN+)	#009999	5	5	0.000675493	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	16	Proximal tubule (GATM+ RIDA+ S100A1+)	#3232cc	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	17	Naive B cells	#990099	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	18	Matrix-producing fibroblasts (SFRP4+ THBS2+ VCAN+)	#994c00	2	2	0.000270197	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	19	Type A intercalated cells	#4c9900	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	20	Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	21	Pericytes (HIGD1B+ STEAP4+)	#327fcc	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	22	Cytotoxic CD8 T cells (GZMK+)	#7f32cc	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	23	Plasma cells	#993366	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	24	Arteriolar smooth muscle (RERGL+)	#ff9898	7	7	0.00094569	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	25	Conventional type 2 dendritic cells (CD1C+ CLEC10A+)	#ffff98	2	2	0.000270197	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	26	Tubular injury stress program (ADAMTS1+ SST+ EDN1+)	#98ff98	29	29	0.00391786	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	27	Glomerular tuft program (IL1RL1+ CRHBP+, endothelial/mesangial)	#98ffff	3023	3023	0.408403	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	28	Vascular smooth muscle (DES+ MYH11+ CNN1+)	#9898ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	29	Proximal tubule PCP4+ CFB+ state	#ff98ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	30	Injured distal tubule (FGFBP1+ CAPN8+ KRT7+)	#ffe598	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	31	Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+)	#e5ff98	2128	2128	0.28749	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	32	Proximal tubule minor program (THY1+ GPX2+)	#33ffb2	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	33	Distal tubule TMEM52B+ minor program	#98e5ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	34	Thick ascending limb and peritubular mixed program (UMOD+ HEMGN+)	#e598ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	35	Diffuse proximal tubule and stromal mixed program (CYP2B6+ STC2+)	#ffccff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	36	Acute inflammatory myeloid program (S100A12+ CXCL2+ SELE+)	#ff00ff	5	5	0.000675493	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	37	Non-classical CD16+ monocytes	#00ffff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	38	Cell-cycle proliferation program	#ffff00	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	39	Venular endothelium (VWF+ ACKR1+)	#ff5400	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	40	Interferon-gamma inflammatory niche (CXCL9+ CXCL10+, Treg)	#00ff54	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	41	Mast cells	#5400ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	42	Adipocytes	#aa00aa	3	3	0.000405296	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	43	NK cells (GNLY+ FGFBP2+)	#00aaaa	2	2	0.000270197	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	44	Unresolved (SNTN+ FCGR1A+)	#aaaa00	1	1	0.000135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	45	Unresolved (CYP4B1+ C6orf118+)	#ff007f	4	4	0.000540394	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	46	Unresolved (AGER+ ALAS2+)	#7fff00	2	2	0.000270197	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	t12-f48	47	Unresolved (MTRNR2L11+ ASCL3+)	#007fff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	0	Distal nephron epithelium catch-all (mito/Y-gene-high reference profile)	#ff6565	2	2	0.00027027	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	1	Thick ascending limb CLDN16+ CASR+	#edee00	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	2	Thick ascending limb UMOD+ EGF+ ESRRB+	#65ff65	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	3	Proximal tubule CUBN+ NLGN1+	#65feff	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	4	Proximal tubule SLC4A4+ CYP24A1+	#6565ff	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	5	Thick ascending limb GP2+ SIM2+	#ff65fe	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	6	Proximal tubule high-abundance transcripts	#ffb265	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	7	Thick ascending limb ERBB4+ GPC5+	#b2ff65	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	8	Principal cell PDE10A+ MECOM+	#00df5f	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	9	Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	17	17	0.0022973	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	10	Distal convoluted tubule	#b265ff	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	11	Injured proximal tubule ITGB8+ DLGAP1+	#ff99cc	1	1	0.000135135	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	12	Proximal tubule SLC5A12+ KCNG2+	#990000	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	13	Connecting tubule SLC8A1+	#999900	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	14	Proximal tubule SORCS1+ MME+	#009900	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	15	Intercalated cell type A	#009999	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	16	Peritubular capillary endothelium	#3232cc	38	38	0.00513514	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	17	Podocyte	#990099	1743	1743	0.235541	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	18	Doublet or ambient TAL-PT profile (TREM2 sink here)	#994c00	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	19	Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	1954	1954	0.264054	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	20	Adaptive thick ascending limb PROM1+ CD200+	#007300	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	21	Intercalated cell type B	#327fcc	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	22	Injury niche VCAN+ TNC+ SFRP2+ (PEC-like reference profile)	#7f32cc	3	3	0.000405405	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	23	Low-quality mito-high nuclei (MMP7+ SPINK1+ traces)	#993366	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	24	Glomerular endothelium	#ff9898	2332	2332	0.315135	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	25	Arteriolar endothelium SOX17+ (with glomerular capillary EC on this section)	#ffff98	1281	1281	0.173108	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	26	Collecting duct-like CYSLTR2+ CCNO+	#98ff98	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	27	Collecting duct-like ABTB2+ HOPX+	#98ffff	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	28	Lymphatic endothelium	#9898ff	2	2	0.00027027	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	29	Immune cells T cell and macrophage	#ff98ff	27	27	0.00364865	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	scres1	30	Distal convoluted to connecting tubule transition	#ffe598	0	0	0	0.99973	7402	7400	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	4	Thick ascending limb	#6565ff	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	5	Collecting duct principal cells	#ff65fe	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	11	Type A intercalated cells	#ff99cc	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	2008	2008	0.278039	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	17	Thick ascending limb and capillary endothelium doublets	#990099	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	3184	3184	0.440875	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	2030	2030	0.281086	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	0	0	0	0.975682	7402	7222	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	4	Thick ascending limb	#6565ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	5	Collecting duct principal cells	#ff65fe	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	433	433	0.0584977	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	11	Type A intercalated cells	#ff99cc	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	1716	1716	0.231829	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	10	10	0.00135099	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	17	Thick ascending limb and capillary endothelium doublets	#990099	493	493	0.0666036	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	2633	2633	0.355715	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	2117	2117	0.286004	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_04	xeniumranger-cell	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	0	0	0	1	7402	7402	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	0	Thick ascending limb to distal convoluted tubule (UMOD+ PPP1R1A+)	#ff6565	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	1	Interstitial fibroblasts (C7+ KCNK3+)	#edee00	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	2	Proximal tubule (SLC22A8+ TMEM174+ MCF2L+)	#65ff65	2	2	0.000120664	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	3	Proximal tubule (GLYATL1+ NAT8+ ACE2+)	#65feff	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	4	Collecting duct principal cells	#6565ff	8	8	0.000482655	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	5	Capillary endothelium (CD34+ SOX18+ BTNL9+)	#ff65fe	4769	4769	0.287722	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	6	Distal convoluted tubule (PVALB+ KNG1+)	#ffb265	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	7	Interstitial fibroblasts (PDGFRA+ TAC1+ PGR+)	#b2ff65	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	8	Proximal tubule (DPEP1+ SMIM24+ GPC3+)	#00df5f	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	9	Injured proximal tubule (MET+ CXCL6+ SCGN+)	#65b2ff	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	10	Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	11	Thick ascending limb (MEST+ CA4+ FGL2+)	#ff99cc	2	2	0.000120664	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	12	Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	13	T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	14	Injured tubular epithelium (KRT7+ EHF+ MET+)	#009900	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	15	Classical monocytes (FCN1+ RETN+)	#009999	103	103	0.00621418	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	16	Proximal tubule (GATM+ RIDA+ S100A1+)	#3232cc	3	3	0.000180995	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	17	Naive B cells	#990099	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	18	Matrix-producing fibroblasts (SFRP4+ THBS2+ VCAN+)	#994c00	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	19	Type A intercalated cells	#4c9900	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	20	Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	4	4	0.000241327	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	21	Pericytes (HIGD1B+ STEAP4+)	#327fcc	22	22	0.0013273	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	22	Cytotoxic CD8 T cells (GZMK+)	#7f32cc	3	3	0.000180995	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	23	Plasma cells	#993366	6	6	0.000361991	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	24	Arteriolar smooth muscle (RERGL+)	#ff9898	196	196	0.011825	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	25	Conventional type 2 dendritic cells (CD1C+ CLEC10A+)	#ffff98	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	26	Tubular injury stress program (ADAMTS1+ SST+ EDN1+)	#98ff98	34	34	0.00205128	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	27	Glomerular tuft program (IL1RL1+ CRHBP+, endothelial/mesangial)	#98ffff	7701	7701	0.464615	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	28	Vascular smooth muscle (DES+ MYH11+ CNN1+)	#9898ff	5	5	0.000301659	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	29	Proximal tubule PCP4+ CFB+ state	#ff98ff	3	3	0.000180995	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	30	Injured distal tubule (FGFBP1+ CAPN8+ KRT7+)	#ffe598	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	31	Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+)	#e5ff98	3549	3549	0.214118	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	32	Proximal tubule minor program (THY1+ GPX2+)	#33ffb2	4	4	0.000241327	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	33	Distal tubule TMEM52B+ minor program	#98e5ff	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	34	Thick ascending limb and peritubular mixed program (UMOD+ HEMGN+)	#e598ff	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	35	Diffuse proximal tubule and stromal mixed program (CYP2B6+ STC2+)	#ffccff	0	0	0	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	36	Acute inflammatory myeloid program (S100A12+ CXCL2+ SELE+)	#ff00ff	2	2	0.000120664	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	37	Non-classical CD16+ monocytes	#00ffff	103	103	0.00621418	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	38	Cell-cycle proliferation program	#ffff00	29	29	0.00174962	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	39	Venular endothelium (VWF+ ACKR1+)	#ff5400	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	40	Interferon-gamma inflammatory niche (CXCL9+ CXCL10+, Treg)	#00ff54	4	4	0.000241327	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	41	Mast cells	#5400ff	2	2	0.000120664	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	42	Adipocytes	#aa00aa	2	2	0.000120664	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	43	NK cells (GNLY+ FGFBP2+)	#00aaaa	3	3	0.000180995	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	44	Unresolved (SNTN+ FCGR1A+)	#aaaa00	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	45	Unresolved (CYP4B1+ C6orf118+)	#ff007f	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	46	Unresolved (AGER+ ALAS2+)	#7fff00	8	8	0.000482655	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	t12-f48	47	Unresolved (MTRNR2L11+ ASCL3+)	#007fff	1	1	6.03318e-05	0.999819	16578	16575	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	0	Distal nephron epithelium catch-all (mito/Y-gene-high reference profile)	#ff6565	7	7	0.000422399	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	1	Thick ascending limb CLDN16+ CASR+	#edee00	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	2	Thick ascending limb UMOD+ EGF+ ESRRB+	#65ff65	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	3	Proximal tubule CUBN+ NLGN1+	#65feff	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	4	Proximal tubule SLC4A4+ CYP24A1+	#6565ff	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	5	Thick ascending limb GP2+ SIM2+	#ff65fe	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	6	Proximal tubule high-abundance transcripts	#ffb265	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	7	Thick ascending limb ERBB4+ GPC5+	#b2ff65	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	8	Principal cell PDE10A+ MECOM+	#00df5f	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	9	Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	8	8	0.000482742	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	10	Distal convoluted tubule	#b265ff	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	11	Injured proximal tubule ITGB8+ DLGAP1+	#ff99cc	3	3	0.000181028	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	12	Proximal tubule SLC5A12+ KCNG2+	#990000	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	13	Connecting tubule SLC8A1+	#999900	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	14	Proximal tubule SORCS1+ MME+	#009900	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	15	Intercalated cell type A	#009999	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	16	Peritubular capillary endothelium	#3232cc	181	181	0.010922	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	17	Podocyte	#990099	2974	2974	0.179459	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	18	Doublet or ambient TAL-PT profile (TREM2 sink here)	#994c00	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	19	Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	5237	5237	0.316015	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	20	Adaptive thick ascending limb PROM1+ CD200+	#007300	1	1	6.03427e-05	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	21	Intercalated cell type B	#327fcc	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	22	Injury niche VCAN+ TNC+ SFRP2+ (PEC-like reference profile)	#7f32cc	1	1	6.03427e-05	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	23	Low-quality mito-high nuclei (MMP7+ SPINK1+ traces)	#993366	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	24	Glomerular endothelium	#ff9898	3322	3322	0.200459	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	25	Arteriolar endothelium SOX17+ (with glomerular capillary EC on this section)	#ffff98	4543	4543	0.274137	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	26	Collecting duct-like CYSLTR2+ CCNO+	#98ff98	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	27	Collecting duct-like ABTB2+ HOPX+	#98ffff	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	28	Lymphatic endothelium	#9898ff	41	41	0.00247405	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	29	Immune cells T cell and macrophage	#ff98ff	254	254	0.0153271	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	scres1	30	Distal convoluted to connecting tubule transition	#ffe598	0	0	0	0.999638	16578	16572	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	4	Thick ascending limb	#6565ff	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	5	Collecting duct principal cells	#ff65fe	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	2	2	0.0001241	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	11	Type A intercalated cells	#ff99cc	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	3320	3320	0.206006	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	95	95	0.00589476	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	1	1	6.20501e-05	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	17	Thick ascending limb and capillary endothelium doublets	#990099	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	7214	7214	0.44763	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	5314	5314	0.329734	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	170	170	0.0105485	0.972132	16578	16116	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	4	Thick ascending limb	#6565ff	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	5	Collecting duct principal cells	#ff65fe	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	937	937	0.0565207	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	11	Type A intercalated cells	#ff99cc	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	2622	2622	0.158161	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	581	581	0.0350464	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	15	15	0.000904814	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	17	Thick ascending limb and capillary endothelium doublets	#990099	677	677	0.0408373	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	6791	6791	0.409639	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	4955	4955	0.29889	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+glom_05	xeniumranger-cell	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	0	0	0	1	16578	16578	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	0	Thick ascending limb to distal convoluted tubule (UMOD+ PPP1R1A+)	#ff6565	10	10	5.33963e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	Interstitial fibroblasts (C7+ KCNK3+)	#edee00	4889	4889	0.0261054	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	2	Proximal tubule (SLC22A8+ TMEM174+ MCF2L+)	#65ff65	7	7	3.73774e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	3	Proximal tubule (GLYATL1+ NAT8+ ACE2+)	#65feff	0	0	0	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	4	Collecting duct principal cells	#6565ff	153	153	0.000816963	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	5	Capillary endothelium (CD34+ SOX18+ BTNL9+)	#ff65fe	2042	2042	0.0109035	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	6	Distal convoluted tubule (PVALB+ KNG1+)	#ffb265	7	7	3.73774e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	7	Interstitial fibroblasts (PDGFRA+ TAC1+ PGR+)	#b2ff65	275	275	0.0014684	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	8	Proximal tubule (DPEP1+ SMIM24+ GPC3+)	#00df5f	0	0	0	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	9	Injured proximal tubule (MET+ CXCL6+ SCGN+)	#65b2ff	151	151	0.000806284	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	10	Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	4179	4179	0.0223143	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	11	Thick ascending limb (MEST+ CA4+ FGL2+)	#ff99cc	397	397	0.00211983	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	12	Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	5645	5645	0.0301422	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	13	T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	58742	58742	0.31366	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	14	Injured tubular epithelium (KRT7+ EHF+ MET+)	#009900	470	470	0.00250962	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	15	Classical monocytes (FCN1+ RETN+)	#009999	11518	11518	0.0615018	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	16	Proximal tubule (GATM+ RIDA+ S100A1+)	#3232cc	0	0	0	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	17	Naive B cells	#990099	60979	60979	0.325605	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	18	Matrix-producing fibroblasts (SFRP4+ THBS2+ VCAN+)	#994c00	787	787	0.00420229	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	19	Type A intercalated cells	#4c9900	326	326	0.00174072	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	20	Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	14918	14918	0.0796566	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	21	Pericytes (HIGD1B+ STEAP4+)	#327fcc	735	735	0.00392463	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	22	Cytotoxic CD8 T cells (GZMK+)	#7f32cc	6485	6485	0.0346275	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	23	Plasma cells	#993366	6334	6334	0.0338212	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	24	Arteriolar smooth muscle (RERGL+)	#ff9898	1300	1300	0.00694152	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	25	Conventional type 2 dendritic cells (CD1C+ CLEC10A+)	#ffff98	1481	1481	0.00790799	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	26	Tubular injury stress program (ADAMTS1+ SST+ EDN1+)	#98ff98	34	34	0.000181547	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	27	Glomerular tuft program (IL1RL1+ CRHBP+, endothelial/mesangial)	#98ffff	26	26	0.00013883	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	28	Vascular smooth muscle (DES+ MYH11+ CNN1+)	#9898ff	802	802	0.00428238	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	29	Proximal tubule PCP4+ CFB+ state	#ff98ff	4	4	2.13585e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	30	Injured distal tubule (FGFBP1+ CAPN8+ KRT7+)	#ffe598	240	240	0.00128151	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	31	Glomerular epithelium, podocyte-like (PDPN+ GPRC5A+)	#e5ff98	157	157	0.000838321	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	32	Proximal tubule minor program (THY1+ GPX2+)	#33ffb2	19	19	0.000101453	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	33	Distal tubule TMEM52B+ minor program	#98e5ff	70	70	0.000373774	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	34	Thick ascending limb and peritubular mixed program (UMOD+ HEMGN+)	#e598ff	16	16	8.5434e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	35	Diffuse proximal tubule and stromal mixed program (CYP2B6+ STC2+)	#ffccff	23	23	0.000122811	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	36	Acute inflammatory myeloid program (S100A12+ CXCL2+ SELE+)	#ff00ff	222	222	0.0011854	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	37	Non-classical CD16+ monocytes	#00ffff	207	207	0.0011053	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	38	Cell-cycle proliferation program	#ffff00	690	690	0.00368434	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	39	Venular endothelium (VWF+ ACKR1+)	#ff5400	1351	1351	0.00721384	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	40	Interferon-gamma inflammatory niche (CXCL9+ CXCL10+, Treg)	#00ff54	1043	1043	0.00556923	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	41	Mast cells	#5400ff	124	124	0.000662114	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	42	Adipocytes	#aa00aa	22	22	0.000117472	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	43	NK cells (GNLY+ FGFBP2+)	#00aaaa	306	306	0.00163393	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	44	Unresolved (SNTN+ FCGR1A+)	#aaaa00	10	10	5.33963e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	45	Unresolved (CYP4B1+ C6orf118+)	#ff007f	22	22	0.000117472	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	46	Unresolved (AGER+ ALAS2+)	#7fff00	47	47	0.000250962	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	47	Unresolved (MTRNR2L11+ ASCL3+)	#007fff	14	14	7.47548e-05	0.998523	187556	187279	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	0	Distal nephron epithelium catch-all (mito/Y-gene-high reference profile)	#ff6565	1612	1612	0.00871201	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	1	Thick ascending limb CLDN16+ CASR+	#edee00	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	2	Thick ascending limb UMOD+ EGF+ ESRRB+	#65ff65	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	3	Proximal tubule CUBN+ NLGN1+	#65feff	1	1	5.40447e-06	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	4	Proximal tubule SLC4A4+ CYP24A1+	#6565ff	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	5	Thick ascending limb GP2+ SIM2+	#ff65fe	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	6	Proximal tubule high-abundance transcripts	#ffb265	37	37	0.000199965	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	7	Thick ascending limb ERBB4+ GPC5+	#b2ff65	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	8	Principal cell PDE10A+ MECOM+	#00df5f	5	5	2.70224e-05	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	9	Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	5841	5841	0.0315675	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	10	Distal convoluted tubule	#b265ff	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	11	Injured proximal tubule ITGB8+ DLGAP1+	#ff99cc	45	45	0.000243201	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	12	Proximal tubule SLC5A12+ KCNG2+	#990000	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	13	Connecting tubule SLC8A1+	#999900	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	14	Proximal tubule SORCS1+ MME+	#009900	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	15	Intercalated cell type A	#009999	140	140	0.000756626	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	16	Peritubular capillary endothelium	#3232cc	6314	6314	0.0341238	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	17	Podocyte	#990099	60	60	0.000324268	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	18	Doublet or ambient TAL-PT profile (TREM2 sink here)	#994c00	19	19	0.000102685	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	19	Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	35138	35138	0.189902	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	20	Adaptive thick ascending limb PROM1+ CD200+	#007300	33	33	0.000178348	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	21	Intercalated cell type B	#327fcc	54	54	0.000291841	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	22	Injury niche VCAN+ TNC+ SFRP2+ (PEC-like reference profile)	#7f32cc	119	119	0.000643132	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	23	Low-quality mito-high nuclei (MMP7+ SPINK1+ traces)	#993366	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	24	Glomerular endothelium	#ff9898	4	4	2.16179e-05	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	25	Arteriolar endothelium SOX17+ (with glomerular capillary EC on this section)	#ffff98	1183	1183	0.00639349	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	26	Collecting duct-like CYSLTR2+ CCNO+	#98ff98	6	6	3.24268e-05	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	27	Collecting duct-like ABTB2+ HOPX+	#98ffff	237	237	0.00128086	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	28	Lymphatic endothelium	#9898ff	1097	1097	0.0059287	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	29	Immune cells T cell and macrophage	#ff98ff	133087	133087	0.719265	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	30	Distal convoluted to connecting tubule transition	#ffe598	0	0	0	0.986543	187556	185032	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	626	626	0.00335509	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	2	2	1.07191e-05	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	4	Thick ascending limb	#6565ff	0	0	0	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	5	Collecting duct principal cells	#ff65fe	153	153	0.000820015	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	6	Distal convoluted / connecting tubule	#ffb265	5	5	2.67979e-05	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	7	Unresolved (SPDEF+)	#b2ff65	0	0	0	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	173	173	0.000927206	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	163	163	0.000873611	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	8523	8523	0.0456796	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	11	Type A intercalated cells	#ff99cc	181	181	0.000970083	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	215	215	0.00115231	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	1	1	5.35957e-06	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	134	134	0.000718183	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	19786	19786	0.106045	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	218	218	0.00116839	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	17	Thick ascending limb and capillary endothelium doublets	#990099	0	0	0	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	10	10	5.35957e-05	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	423	423	0.0022671	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	26	26	0.000139349	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	92	92	0.000493081	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	155851	155851	0.835295	0.994807	187556	186582	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	0	Distal tubule (TAL-like) mixed with peritubular capillary signal	#ff6565	476	476	0.00254085	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	1	Proximal tubule, THY1+ minor subcluster beside injured PT	#edee00	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	18381	18381	0.0981162	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	3	Unresolved (NAT8+ SMIM24+)	#65feff	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	4	Thick ascending limb	#6565ff	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	5	Collecting duct principal cells	#ff65fe	142	142	0.000757984	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	6	Distal convoluted / connecting tubule	#ffb265	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	7	Unresolved (SPDEF+)	#b2ff65	15	15	8.00688e-05	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	8	Distal convoluted / connecting tubule mixed with intercalated cells	#00df5f	3	3	1.60138e-05	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	9	Injured proximal tubule, CXCL6/TNC/MET+ inflammatory state	#65b2ff	110	110	0.000587171	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	10	Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	11558	11558	0.0616956	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	11	Type A intercalated cells	#ff99cc	173	173	0.00092346	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	12	Podocytes with glomerular spill-over (AIF1+ macrophage, MYLK+ mesangial)	#990000	2130	2130	0.0113698	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	13	Proximal tubule, GATM/SLC22A8-high (likely convoluted)	#999900	41	41	0.000218855	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	14	Collecting duct, mixed intercalated and principal cells (KRT7+)	#009900	242	242	0.00129178	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	15	Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	38727	38727	0.206722	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	16	Injured distal tubular epithelium, MET/LIF/CFB+	#3232cc	713	713	0.00380593	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	17	Thick ascending limb and capillary endothelium doublets	#990099	133	133	0.000709943	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	18	Injured tubular epithelium fragments, FHL2/ADAMTS1	#994c00	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	19	CD34+SOX17+ endothelium (glomerular/arteriolar) mixed with adipocytes	#4c9900	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	20	Collecting duct epithelium, AGR3/SNCG+ altered state	#007300	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	21	Proximal tubule, low-count fragments	#327fcc	0	0	0	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	22	Mesangial-like glomerular cells mixed with mast cells	#7f32cc	623	623	0.00332552	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	23	Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	113872	113872	0.607839	0.998843	187556	187339	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc

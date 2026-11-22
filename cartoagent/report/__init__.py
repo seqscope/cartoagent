@@ -4,6 +4,16 @@ API:
     spec, numbers, problems = check(spec_path, base=None)
     result = build(spec_path, out_html, base=None, history_dir=None, history=True, ...)
 
+A Runbook whose words are in `summary/claims.yaml` (`shapes.route(root) == "report"`) gets its page from a
+Clean run of its Report notebook instead; the modules are imported by name, the renderer is the same:
+
+    from cartoagent.report import collect, export
+    spec, numbers, problems = collect.to_spec(root)     # from the collected file and claims.yaml
+    result = export.run(root)                           # the Report, or a Draft report; export.lines(result)
+
+`build` draws the page of a `report.yaml` and never passes the Draft information to the renderer; only
+`export.run` does.
+
 The HTML is a LOCAL file. Nothing here uploads or publishes.
 """
 
@@ -14,13 +24,13 @@ from pathlib import Path
 from cartoagent.errors import UserFixableError
 from cartoagent.report import history as H
 from cartoagent.report.render import now_iso, render
-from cartoagent.report.spec import Problems, TableCache, check, check_spec, load_spec
+from cartoagent.report.spec import Problems, TableCache, check, check_spec, files_read, load_spec
 
 log = logging.getLogger("cartoagent")
 
 WARN_MB = 25.0
 
-__all__ = ["check", "build", "load_spec", "default_history_dir", "WARN_MB"]
+__all__ = ["check", "build", "load_spec", "files_read","default_history_dir", "WARN_MB"]
 
 
 def default_history_dir(out_html):
@@ -73,4 +83,4 @@ def build(spec_path, out_html, base=None, history_dir=None, history=True, max_px
     return {"out": out, "size_mb": size_mb, "round": rnd, "previous_round": prev.get("round") if prev else None,
             "history_files": hist_files, "warnings": list(pr.warnings) + build_warnings, "errors": list(pr.errors),
             "n_claims": len(spec.claims), "n_items": len(spec.items), "n_images": n_images,
-            "diff_changes": diff["n_changes"] if diff else None}
+            "diff_changes": diff["n_changes"] if diff else None, "files_read": files_read(spec, build=True)}

@@ -1,0 +1,338 @@
+{
+ "0": {
+  "current": "DistalConvolutedTubule",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule"
+ },
+ "1": {
+  "current": "KidneyStromalFibroblast",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "KidneyStromalFibroblast"
+ },
+ "2": {
+  "current": "ProximalTubuleCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleCell"
+ },
+ "3": {
+  "current": "ProximalTubuleS1S2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleS1S2"
+ },
+ "4": {
+  "current": "CollectingDuctPrincipalCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CollectingDuctPrincipalCell"
+ },
+ "5": {
+  "current": "CapillaryEndothelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CapillaryEndothelium"
+ },
+ "6": {
+  "current": "DistalNephronTubule",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalNephronTubule"
+ },
+ "7": {
+  "current": "StromalFibroblast",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "StromalFibroblast"
+ },
+ "8": {
+  "current": "ProximalTubule_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_1"
+ },
+ "9": {
+  "current": "ProximalTubuleInjuryRepair",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleInjuryRepair"
+ },
+ "10": {
+  "current": "M2Macrophage",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "M2Macrophage"
+ },
+ "11": {
+  "current": "DistalTubuleEpithelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalTubuleEpithelium"
+ },
+ "12": {
+  "current": "LymphaticEndothelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "LymphaticEndothelium"
+ },
+ "13": {
+  "current": "TCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "TCell"
+ },
+ "14": {
+  "current": "DistalNephronEpithelialProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalNephronEpithelialProgram"
+ },
+ "15": {
+  "current": "Monocyte",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "Monocyte"
+ },
+ "16": {
+  "current": "ProximalTubuleEpithelium_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleEpithelium_1"
+ },
+ "17": {
+  "current": "BCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "BCell"
+ },
+ "18": {
+  "current": "MyofibroblastECMProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "MyofibroblastECMProgram"
+ },
+ "19": {
+  "current": "AlphaIntercalatedCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "AlphaIntercalatedCell"
+ },
+ "20": {
+  "current": "StromalFibroblastReticular",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "StromalFibroblastReticular"
+ },
+ "21": {
+  "current": "Pericyte",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "Pericyte"
+ },
+ "22": {
+  "current": "CD8+T",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CD8+T"
+ },
+ "23": {
+  "current": "PlasmaCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "PlasmaCell"
+ },
+ "24": {
+  "current": "VascularSmoothMuscle_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "VascularSmoothMuscle_1"
+ },
+ "25": {
+  "current": "CD1c+DendriticCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CD1c+DendriticCell"
+ },
+ "26": {
+  "current": "InjuredEndothelialStressProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "InjuredEndothelialStressProgram"
+ },
+ "27": {
+  "current": "GlomerularEndothelialMesangialProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "GlomerularEndothelialMesangialProgram"
+ },
+ "28": {
+  "current": "VascularSmoothMuscle_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "VascularSmoothMuscle_2"
+ },
+ "29": {
+  "current": "ProximalTubuleEpithelium_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleEpithelium_2"
+ },
+ "30": {
+  "current": "DistalNephronEpithelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalNephronEpithelium"
+ },
+ "31": {
+  "current": "StromalFibroblastProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "StromalFibroblastProgram"
+ },
+ "32": {
+  "current": "ProximalTubule_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_2"
+ },
+ "33": {
+  "current": "CiliatedTubularCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CiliatedTubularCell"
+ },
+ "34": {
+  "current": "GlomerularEndothelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "GlomerularEndothelium"
+ },
+ "35": {
+  "current": "ProximalTubuleMetabolicProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleMetabolicProgram"
+ },
+ "36": {
+  "current": "InflammatoryMonocyte",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "InflammatoryMonocyte"
+ },
+ "37": {
+  "current": "Macrophage",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "Macrophage"
+ },
+ "38": {
+  "current": "G2MPhaseCellCycle",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "G2MPhaseCellCycle"
+ },
+ "39": {
+  "current": "PeritubularCapillaryEndothelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "PeritubularCapillaryEndothelium"
+ },
+ "40": {
+  "current": "M1MacrophageTregInflammation",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "M1MacrophageTregInflammation"
+ },
+ "41": {
+  "current": "MastCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "MastCell"
+ },
+ "42": {
+  "current": "Adipocyte",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "Adipocyte"
+ },
+ "43": {
+  "current": "NKCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "NKCell"
+ },
+ "44": {
+  "current": "CiliatedEpithelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CiliatedEpithelium"
+ },
+ "45": {
+  "current": "DistalTubuleProgenitor",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalTubuleProgenitor"
+ },
+ "46": {
+  "current": "MacrophageInflammatoryProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "MacrophageInflammatoryProgram"
+ },
+ "47": {
+  "current": "IntercalatedCellProgenitor",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "IntercalatedCellProgenitor"
+ }
+}

@@ -91,5 +91,5 @@ Nothing here uploads. Only when the user asks, and only through the `cartoscope-
   reopen the Launch URL rather than reloading.
 - In CartoScope, the layer list's search box filters on the title prefix (`DOM.<LABEL>/` for the members of one
   class, `DOM.` for the whole partition), so groups can be hidden, recoloured or removed together.
-- A Bookmark save is approved on its own (title, description), always Unlisted. Record its URL in the Runbook README.
+- A Bookmark save is approved on its own (title, description), always Unlisted. Record its URL in the note above the step it belongs to.
   The title hierarchy in the GeoJSON is the record of the classes: a Bookmark has no group field.

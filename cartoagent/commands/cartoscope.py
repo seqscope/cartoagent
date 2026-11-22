@@ -323,7 +323,7 @@ def run_review_session(args):
     if tgt["launch_from"] == "public_copy":
         echo(f"the session opens the public copy {(tgt['public_copy'] or {}).get('id')}; the analysis reads local "
              "files")
-    echo(f"run it with browser_run_code_unsafe({{ filename: '{out}' }}); it saves nothing")
+    echo(f"run it with the Playwright tool browser_run_code_unsafe({{ filename: '{out}' }}); it saves nothing")
     return {"script": str(out), "launch_url": cfg["launchUrl"], "catalog_id": cfg["catalogId"],
             "n_rois": len(cfg["roiFiles"]), "first_roi": cfg["firstRoi"], "cfg": cfg,
             **{k: v for k, v in _target_fields(tgt).items() if k != "catalog_id"}}
@@ -570,9 +570,9 @@ def run_alias_upload(args):
     echo(f"wrote {out}: {what} {n} names of {mid} in {len(layers)} layer(s) of {bookmark}"
          + (f" (DRAFT names for K {_ranges(drafts)})" if drafts else ""))
     if args.check_only:
-        echo(f"run it with browser_run_code_unsafe({{ filename: '{out}' }}); it only reads")
+        echo(f"run it with the Playwright tool browser_run_code_unsafe({{ filename: '{out}' }}); it only reads")
     else:
-        echo(f"run it with browser_run_code_unsafe({{ filename: '{out}' }}); after each file chooser, "
+        echo(f"run it with the Playwright tool browser_run_code_unsafe({{ filename: '{out}' }}); after each file chooser, "
              f"browser_file_upload({{ paths: ['{cfg['aliasFile']}'] }}) and run it again. It saves nothing")
     if ds_check["checked"]:
         echo(f"the Bookmark is a session of catalogId {ds_check['catalog_id']} (checked through the bookmark read)")

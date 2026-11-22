@@ -1,0 +1,1067 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "glom_dot",
+   "kind": "figure",
+   "file": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "17519d423a9e:0",
+   "command": "plot dotplot",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_scores",
+   "kind": "figure",
+   "file": "common/04-scores/results/glomeruli.scores.png",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_xt_sc",
+   "kind": "figure",
+   "file": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "1452a92824d0:0",
+   "command": "plot crosstab",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "glom_xt_xrc",
+   "kind": "figure",
+   "file": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "1452a92824d0:1",
+   "command": "plot crosstab",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_dot",
+   "kind": "figure",
+   "file": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "3aaf57009327:0",
+   "command": "plot dotplot",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_scores",
+   "kind": "figure",
+   "file": "common/04-scores/results/infiltrate.scores.png",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_xt_sc",
+   "kind": "figure",
+   "file": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "1452a92824d0:2",
+   "command": "plot crosstab",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_xt_xrc",
+   "kind": "figure",
+   "file": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "1452a92824d0:3",
+   "command": "plot crosstab",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "regions",
+   "kind": "figure",
+   "file": "common/01-regions/results/overview.overview.png",
+   "notebook": "common/01-regions/notebooks/01-regions.ipynb",
+   "step": "ecdd185ff23d:0",
+   "command": "roi show",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": []
+  },
+  {
+   "id": "glom_flow",
+   "kind": "flow",
+   "file": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "f1e845038a80:0",
+   "command": "sankey",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_flow",
+   "kind": "flow",
+   "file": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "f1e845038a80:1",
+   "command": "sankey",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "agreement",
+   "kind": "table",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "glom_roi",
+   "kind": "table",
+   "file": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_tab",
+   "kind": "table",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "inf_tab",
+   "kind": "table",
+   "file": "common/04-scores/results/infiltrate.scores.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "glom03_sc",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+   "row": 3,
+   "column": "scres1",
+   "display": "0.773",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom03_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+   "row": 3,
+   "column": "t12-f48",
+   "display": "0.758",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_n_types",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.summary.tsv",
+   "row": 1,
+   "column": "n_cell_types",
+   "display": "3",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": []
+  },
+  {
+   "id": "glom_sc",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.summary.tsv",
+   "row": 3,
+   "column": "mean_f1_cell_types",
+   "display": "0.700",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.summary.tsv",
+   "row": 1,
+   "column": "mean_f1_cell_types",
+   "display": "0.773",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_xr",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.summary.tsv",
+   "row": 2,
+   "column": "mean_f1_cell_types",
+   "display": "0.764",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "glom_xrc",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.summary.tsv",
+   "row": 4,
+   "column": "mean_f1_cell_types",
+   "display": "0.630",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "ifng_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.scores.tsv",
+   "row": 11,
+   "column": "f1",
+   "display": "0.85",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_29_to13",
+   "kind": "number",
+   "file": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+   "row": 5,
+   "column": "frac_of_from",
+   "display": "38%",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "f1e845038a80:1",
+   "command": "sankey",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_29_to17",
+   "kind": "number",
+   "file": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+   "row": 6,
+   "column": "frac_of_from",
+   "display": "37%",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "f1e845038a80:1",
+   "command": "sankey",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_molecules",
+   "kind": "number",
+   "file": "common/03-region-tables/results/regions.composition.tsv",
+   "row": 713,
+   "column": "total_count",
+   "display": "187,556",
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "step": "617429e816d0:0",
+   "command": "composition",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": []
+  },
+  {
+   "id": "inf_n_types",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 1,
+   "column": "n_cell_types",
+   "display": "8",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_sc",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 2,
+   "column": "mean_f1_cell_types",
+   "display": "0.261",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_sc29",
+   "kind": "number",
+   "file": "common/03-region-tables/results/regions.composition.tsv",
+   "row": 713,
+   "column": "fraction",
+   "display": "72%",
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "step": "617429e816d0:0",
+   "command": "composition",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 1,
+   "column": "mean_f1_cell_types",
+   "display": "0.467",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_t48_prog",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 1,
+   "column": "mean_f1_programs",
+   "display": "0.646",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_t48_res",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 1,
+   "column": "resolved_cell_types",
+   "display": "4",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_within",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 10,
+   "column": "a_within_b",
+   "display": "0.54",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_within_c",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 8,
+   "column": "a_within_b",
+   "display": "0.25",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_within_rev",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 10,
+   "column": "b_within_a",
+   "display": "0.16",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_within_rev_c",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 8,
+   "column": "b_within_a",
+   "display": "0.14",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "inf_xr",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 4,
+   "column": "mean_f1_cell_types",
+   "display": "0.183",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_xr23",
+   "kind": "number",
+   "file": "common/03-region-tables/results/regions.composition.tsv",
+   "row": 738,
+   "column": "fraction",
+   "display": "84%",
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "step": "617429e816d0:0",
+   "command": "composition",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_xrc",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "row": 3,
+   "column": "mean_f1_cell_types",
+   "display": "0.188",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "inf_xrc23",
+   "kind": "number",
+   "file": "common/03-region-tables/results/regions.composition.tsv",
+   "row": 762,
+   "column": "fraction",
+   "display": "61%",
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "step": "617429e816d0:0",
+   "command": "composition",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "k27_in_19",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.best-match.tsv",
+   "row": 22,
+   "column": "frac_to_best",
+   "display": "59%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "mac_owned",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.scores.tsv",
+   "row": 6,
+   "column": "owned_capture",
+   "display": "46%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "mast_molecules",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.scores.tsv",
+   "row": 9,
+   "column": "marker_molecules",
+   "display": "89",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": "mes_sc",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "row": 6,
+   "column": "f1",
+   "display": "0.78",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": []
+  },
+  {
+   "id": "mes_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "row": 3,
+   "column": "f1",
+   "display": "0.77",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": []
+  },
+  {
+   "id": "n_labels",
+   "kind": "number",
+   "file": "common/02-annotation-evidence/results/annotations.names-counts.tsv",
+   "row": 20,
+   "column": "value",
+   "display": "103",
+   "notebook": "common/02-annotation-evidence/notebooks/02-annotation-evidence.ipynb",
+   "step": "2ee307e5444a:0",
+   "command": "python scripts/names_count.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "common/02-annotation-evidence/results/scres1.verdicts.tsv",
+    "common/02-annotation-evidence/results/t12-f48.verdicts.tsv",
+    "common/02-annotation-evidence/results/xeniumranger.verdicts.tsv",
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": []
+  },
+  {
+   "id": "nmi_glom",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 9,
+   "column": "nmi",
+   "display": "0.55",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "nmi_glom_sc",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 5,
+   "column": "nmi",
+   "display": "0.38",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "nmi_inf_max",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "row": 4,
+   "column": "nmi",
+   "display": "0.32",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "pod_17_in_31",
+   "kind": "number",
+   "file": "common/04-scores/results/pairs.best-match.tsv",
+   "row": 4,
+   "column": "frac_to_best",
+   "display": "97%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": "pod_sc",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "row": 4,
+   "column": "capture",
+   "display": "67%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "pod_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "row": 1,
+   "column": "capture",
+   "display": "90%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "pod_xr",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "row": 7,
+   "column": "capture",
+   "display": "78%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "pod_xrc",
+   "kind": "number",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "row": 10,
+   "column": "capture",
+   "display": "57%",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": "prolif_t48",
+   "kind": "number",
+   "file": "common/04-scores/results/infiltrate.scores.tsv",
+   "row": 10,
+   "column": "f1",
+   "display": "0.89",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/02-annotation-evidence/results/annotations.names-counts.tsv",
+   "notebook": "common/02-annotation-evidence/notebooks/02-annotation-evidence.ipynb",
+   "step": "2ee307e5444a:0",
+   "command": "python scripts/names_count.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "common/02-annotation-evidence/results/scres1.verdicts.tsv",
+    "common/02-annotation-evidence/results/t12-f48.verdicts.tsv",
+    "common/02-annotation-evidence/results/xeniumranger.verdicts.tsv",
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": []
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/03-region-tables/results/regions.composition.tsv",
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "step": "617429e816d0:0",
+   "command": "composition",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/glomeruli.scores.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/glomeruli.summary.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "1528bab33684:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_glom"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/infiltrate.scores.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/infiltrate.summary.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "f2250ce8e389:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_inf"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/pairs.agreement.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/04-scores/results/pairs.best-match.tsv",
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "step": "07c2b613c5d1:0",
+   "command": "python scripts/score.py",
+   "item": null,
+   "made": "step",
+   "rests_on": [],
+   "claims": [
+    "c_sim"
+   ]
+  },
+  {
+   "id": null,
+   "kind": "table file",
+   "file": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+   "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+   "step": "f1e845038a80:1",
+   "command": "sankey",
+   "item": null,
+   "made": "step",
+   "rests_on": [
+    "names/kidney-sc.scres1.tsv",
+    "names/kidney-sc.t12-f48.tsv",
+    "names/kidney-sc.xeniumranger.tsv"
+   ],
+   "claims": [
+    "c_sim"
+   ]
+  }
+ ]
+}

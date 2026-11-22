@@ -40,7 +40,7 @@ so black means no molecules.
 - **Largest:** max `area` in `<out>.rois.tsv`. **Strongest:** max `score`.
 - **Matches a drawn ROI:** intersection over union.
   ```bash
-  .venv/bin/python -c "
+  <checkout>/.venv/bin/python -c "
   import sys; from cartoagent.roi import load_rois
   ref = load_rois(sys.argv[1])[0].geom
   for r in load_rois(sys.argv[2]):

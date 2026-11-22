@@ -19,7 +19,12 @@ A Dataset reference is tried in this order. The first match wins.
 | 6 | a **CartoScope link**: a dataset link (`?uri=`, percent-encoded or plain) or a gallery link (`?collections=NAME`, `?platform=P`) | `https://main.cartoscope.app/dataset?uri=…` |
 
 - **The active Runbook** is `--runbook NAME`, else `$CARTOAGENT_RUNBOOK`, else the Runbook that the `--out` path
-  lies in. An Alias's value is resolved by forms 2–5, and a relative path is read from the Runbook folder. An
+  lies in, else the Runbook whose folder the command is typed in (its top folder or any folder below it). An
+  Alias belongs to its Runbook: typed anywhere else without `--runbook NAME`, the word is an unknown dataset, and
+  the error names the Runbooks that define it, the folder of the first, and the command to type. When an Alias is
+  read only because the command was typed inside the Runbook's folder, and the same word is also a CartoStore id
+  or a folder in the current folder, the Alias is used and one warning says so and how to ask for the other
+  (`./NAME` for the folder, the Catalog URL for the CartoStore Dataset). An Alias's value is resolved by forms 2–5, and a relative path is read from the Runbook folder. An
   Alias may hold a pair, `local:` (a Run directory or Catalog on this machine) and `public:` (its public Catalog):
   the local path is used when it exists, else the public one with a warning
   ([Runbook Aliases for local data](#runbook-aliases-for-local-data)).
@@ -171,9 +176,9 @@ datasets:
     public: <CartoStore id or Catalog URL>   # the public copy; ref: is a synonym
 ```
 
-The local path is used when it exists on this machine, else the public reference, with a warning, so `run.sh` runs
+The local path is used when it exists on this machine, else the public reference, with a warning, so the Runbook's notebooks run
 anywhere. `public:` also names the public copy. Promotion needs `public:` for every Alias with `local:`, and lists the
-outputs made on the fic route so the README can mark them local-only
+outputs made on the fic route so that the note above each step can mark them local-only
 ([Writing a runbook](../guides/writing-runbooks.md#runbookyaml-datasets-and-context)).
 
 ## Expansion assays

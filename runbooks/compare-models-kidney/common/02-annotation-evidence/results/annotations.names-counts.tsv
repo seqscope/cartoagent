@@ -1,0 +1,27 @@
+layer	metric	value
+t12-f48	labels	48
+t12-f48	labels with a name	48
+t12-f48	verdict RELIABLE-PROGRAM	31
+t12-f48	verdict REAL-BUT-UNSTABLE	10
+t12-f48	verdict UNCERTAIN	4
+t12-f48	verdict NOISE	3
+t12-f48	not checked	0
+xeniumranger	labels	24
+xeniumranger	labels with a name	24
+xeniumranger	verdict RELIABLE-PROGRAM	15
+xeniumranger	verdict UNCERTAIN	4
+xeniumranger	verdict REAL-BUT-UNSTABLE	3
+xeniumranger	not checked	2
+scres1	labels	31
+scres1	labels with a name	31
+scres1	verdict RELIABLE-PROGRAM	15
+scres1	verdict UNCERTAIN	9
+scres1	verdict REAL-BUT-UNSTABLE	7
+scres1	not checked	0
+all	labels	103
+all	labels with a name	103
+all	verdict RELIABLE-PROGRAM	61
+all	verdict REAL-BUT-UNSTABLE	20
+all	verdict UNCERTAIN	17
+all	verdict NOISE	3
+all	not checked	2

@@ -99,7 +99,7 @@ def register(subparsers):
                    help="skip the 0.95..1.05 scale scan at the final angle (reported only, never applied)")
     s.add_argument("--runbook", type=stripped, default=None,
                    help="Runbook whose Aliases name Datasets (default: $CARTOAGENT_RUNBOOK, or the Runbook an "
-                        "--out path lies in)")
+                        "--out path lies in, else the Runbook the current folder lies in)")
     s.set_defaults(func=run_search)
 
     a = sub.add_parser(

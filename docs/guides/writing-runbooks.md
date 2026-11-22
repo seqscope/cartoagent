@@ -1,8 +1,12 @@
 # Writing a runbook
 
-A Runbook records one worked analysis so that anyone can reproduce it and, once public, learn from it. Its
-`README.md` *is* the docs page. The page explains how a prompt was handled and what it produced. It is not a
-command log, although it also lists the commands.
+A Runbook records one worked analysis so that anyone can reproduce it and, once public, learn from it. Someone
+who gives a similar prompt to an agent should get similar results, so the prompt is the most important thing a
+Runbook keeps. A reader reads a Runbook in a web browser, in three pages that cartoagent writes, and works on it
+in JupyterLab, in its notebooks. A Runbook has no `README.md`.
+
+The public Runbook [compare-models-kidney](../runbooks/compare-models-kidney/index.html) is the example to follow.
+[Working with an agent](working-with-an-agent.md) explains what to ask the agent and how to read the results.
 
 ## Create
 
@@ -16,18 +20,31 @@ Run in a Workspace, this creates `personal/kidney-glomeruli/` from the template 
 `groups/<repo>/runbooks/kidney-glomeruli/`):
 
 ```text
-README.md        answer · Prompt · How the prompt was handled · Results · Reproduce · Open questions
-runbook.yaml     name, title, summary (a one-paragraph description), status, created, datasets (Alias -> id or URL), skills
-run.sh           runs the Reproduce steps and rebuilds results/ (untracked); keep it runnable from a fresh checkout
+index.html       the Front page: the answer, what was asked, the findings, the steps, how to run it again
+prompt.html      the Prompt page: the prompt, verbatim
+runbook.yaml     name, title, summary (the answer in brief), prompt (the prompt in brief), status, created,
+                 datasets (Alias -> id or URL), skills
 prompts/         the prompts, verbatim (dated files, e.g. 2026-11-03-question.md)
+names/           Names tables
 transcripts/     cartoagent runbook transcript <name> [--replies]
-summary/         report.html + the few images (WebP) and TSV files the README shows
-results/         everything run.sh writes (never tracked)
+common/          the notebooks that are the analysis, one folder per group of work (empty at first)
+items/           one folder per display item (empty at first)
+summary/         the Report (results/report.html), its notebook (notebooks/summary.ipynb) and its words
+                 (claims.yaml)
 ```
 
-Two more parts appear once you keep figures as results: `figures.yaml`, the figures manifest with its list of
-display items, and `items/<name>/`, one tracked folder per display item that rebuilds that one image without an
-agent ([Reproducible display items](reproducible-display-items.md)).
+`common/` and `items/` are filled with `cartoagent notebook new`: each group of work and each display item is a
+folder with its notebook, its saved scripts, its `results/` and a `cache/` for working files
+([Working with notebooks](notebooks.md)). `figures.yaml`, the figures manifest with its list of display items,
+appears with the first display item ([Reproducible display items](reproducible-display-items.md)).
+
+`index.html`, `prompt.html` and the Report are written by cartoagent and kept current by its commands; never edit
+them by hand ([Finding your way](notebooks.md#finding-your-way-the-front-page)). They are local files and are
+never published.
+
+A Runbook made before notebooks has a `run.sh` script and one `results/` folder at the top instead of `common/`.
+It keeps working as it is: `run.sh` runs its commands and writes only under `results/`, which is never
+tracked.
 
 Use `--public` only when you have decided the analysis is public from the start.
 
@@ -53,6 +70,10 @@ Sample sheet's keys must be Samples of the Dataset, and its values are never pre
 repeated in one mapping of `runbook.yaml` is an error (exit 4 for every command that reads the Runbook, and an
 error in `runbook check`), and so is an Alias with no reference.
 
+An Alias belongs to its Runbook. A command that uses one carries `--runbook <name>`, or is typed inside the
+Runbook's folder; typed elsewhere without `--runbook`, the word is an unknown dataset and the error names the
+Runbook that defines it.
+
 **Local data.** An Alias for a Run directory or Catalog on your machine takes two keys:
 
 ```yaml
@@ -62,111 +83,163 @@ datasets:
     public: xenium-human-kidney-igan-bull2024-20260516       # its public copy (ref: is a synonym)
 ```
 
-Commands use `local:` when that path exists on this machine and `public:` otherwise, with a warning, so `run.sh` also
-runs where the local data is absent. `public:` also names the public copy that CartoScope shows. An Alias with only
+Commands use `local:` when that path exists on this machine and `public:` otherwise, with a warning, so the notebooks also
+run where the local data is absent. `public:` also names the public copy that CartoScope shows. An Alias with only
 `local:` is a warning in a private Runbook and an error under the public rules; under those rules `local:` must be
 relative or start with `~`. Promotion needs `public:` for every Alias with `local:`
 ([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
 
-## The README, section by section
+## The prompt
 
-The sections come in this order. `cartoagent runbook check` fails when one of Prompt, How the prompt was handled,
-Results or Reproduce is missing. It warns when Open questions or the answer paragraph is missing, when the
-sections are out of order, and when the README has a Decisions section. It also warns when the answer
-paragraph or a required section is empty or still holds the template text, so a fresh README from
-`cartoagent runbook new` passes with warnings until you fill it in.
+Save the prompt before anything else, word for word, in `prompts/`: one Markdown file per prompt, with the date
+in its name. The command that creates the Runbook can save it for you. Put the prompt in a text file and pass
+it:
 
-### Title and answer
+```bash
+cartoagent runbook new kidney-glomeruli --personal --prompt-file question.md
+```
 
-Under the title, one paragraph: what was asked, and the answer in brief. A reader who stops here should know
-the outcome.
+`--prompt-file` copies the file unchanged to `prompts/<today>-question.md` and names it under `prompt:` in
+`runbook.yaml`, with today's date (`--prompt-file -` reads the prompt from standard input). Then describe the
+prompt in `runbook.yaml`:
 
-### Prompt
+```yaml
+summary: >-                      # the answer in two or three sentences: the first lines of the Front page
+  This Runbook finds the glomeruli of one kidney section from marker genes alone and compares how two models
+  describe them. The pixel-level model gives the sharper podocyte signal.
+prompt:
+  file: prompts/2026-11-03-question.md         # several files: a list
+  agent: Codex                                 # the agent the prompt was given to
+  date: '2026-11-03'                           # the day it was given, in quotes
+  summary:                                     # 4-6 bullets: what the prompt asks
+    - Find the glomeruli of the kidney section.
+    - Compare how the two models describe their cell types.
+```
 
-The user's prompt, verbatim. When the analysis took several prompts, give each one with its date. Save the same
-text in `prompts/`.
+A follow-up prompt gets its own file in `prompts/`. Add it to `file:`, which becomes a list in the order the
+prompts were given, and bring the bullets up to date.
 
-### How the prompt was handled
+When the prompt was not saved at the time and is written down afterwards, say so with
+`label: not a verbatim prompt; reconstructed post-hoc`. The label is printed beside the prompt on both pages.
+Without a `prompt:` key the pages show the files of `prompts/` in order, with no bullets, and the Front page
+does not say what was asked. The bullets say, in the prompt's own terms: the data, what is compared and where,
+each question, what counts as an answer, what not to trust, and the figures asked for.
 
-This is the main part of the page. Write it for a reader who wants to understand the analysis, not to rerun it:
+## The findings and the steps
 
-- how the question was interpreted, and what it was split into;
-- which Datasets, Samples and models were used, and why;
-- what was measured, and why that measure answers the question;
-- how the parts fit together;
-- what was checked along the way (coverage, sanity checks, figures looked at).
+The words of the Front page and of the Report are in `summary/claims.yaml`
+([The Report](notebooks.md#the-report)):
 
-Describe each scientific choice (which region, which model, which threshold) where it was made, with the reason.
-There is no separate Decisions section.
+- **Claims** answer the questions of the prompt, and nothing else. Each has a status (supported, partial,
+  not-supported or open), numbers read from tables (`{{num:ID}}`) and the figure that shows it. A finding
+  nobody asked for belongs in another Runbook, or in a question to the user. If there is no clear answer, say
+  so and give the numbers.
+- **Sections** hold an answer that is a discussion, for example the advantages and disadvantages a prompt asks
+  for.
+- **Figures** have a title, a caption and a group under `figures:`. An optional `short:` is how a sentence names
+  the figure. With `short: the glomeruli dot plot`, a claim that cites `{{item:glom_dot}}` reads "the glomeruli
+  dot plot" on the Front page and in the Report. Without it the sentence quotes the whole title.
+- **Steps** list the notebooks in the order of a run, one per step of the analysis. The title of a step is the
+  first heading of its notebook; `result` is the key result of that notebook in one sentence, which may quote
+  numbers. A step without it shows only its title on the Front page:
 
-### Results
+```yaml
+steps:
+  - notebook: common/01-regions/notebooks/01-regions.ipynb
+    result: '{{num:n_glom}} glomeruli found from marker genes alone.'
+```
 
-The findings that answer the prompt. For each one:
+Names stay DRAFT until the user approves them. Each scientific choice (which region, which model, which
+threshold) and its reason is written in the note above the step that makes it.
 
-- mark it **confirmed**, **hypothesis** or **draft** (names stay DRAFT until the user approves them);
-- give its key numbers;
-- show the figure or table in `summary/` that supports it.
+`asks:` in `runbook.yaml` (optional) holds 4-6 sentences a reader could give the agent about this Runbook.
+Write each without "In the Runbook NAME,": the Front page prints those words once. Without
+`asks:` the Front page writes three or four sentences of its own that use the Runbook's names (a figure, a
+finding, the first notebook).
 
-End with a direct answer to each question of the prompt. If there is no clear answer, say so and give the
-numbers that show why.
+## What a reader sees
 
-Copy figures into `summary/` as lossless WebP
-(`cartoagent report image results/glom.overview.png summary/glomeruli.webp`: every pixel kept, usually 40-60%
-smaller than the PNG) and link them relatively: `![Glomeruli](summary/glomeruli.webp)`. The docs build copies
-`summary/` next to the page.
+- **The Front page** (`index.html`): the answer, what was asked with a link to the full prompt, the findings
+  with their numbers, each step with the line that opens its notebook (`cartoagent notebook open <path>`),
+  the commands that run it again, and things to ask the agent.
+- **The Prompt page** (`prompt.html`): the prompt, verbatim.
+- **The Report** (`summary/results/report.html`): every finding with its numbers and figures. Under each figure
+  and table, "made by" names the notebook, the cell and the heading of the step that made it.
+- **In JupyterLab**, the first cell of the Report notebook (`summary/notebooks/summary.ipynb`) lists the prompt in
+  brief and the steps, each linked to its notebook. cartoagent keeps that cell up to date.
 
-### Reproduce
-
-First a table that decomposes the prompt into operations:
-
-| Part of the prompt | Skill | Command(s) | Outputs |
-|---|---|---|---|
-| find the glomeruli | define-regions | `cartoagent roi detect ...` | `results/glom.geojson` |
-
-Then the commands in order, each with one line saying what it does. `run.sh` runs the same commands, so
-`bash run.sh` rebuilds `results/`.
+The pages link only to each other and to result files; the notebooks link only to notebooks. Never link a
+Draft report.
 
 When a Dataset is a local Run directory, mark each output that only its FICTURE2 output can make as *local-only*
-(the run's further decodes, hexagon units reused by `de samples --method pois|nb` or `fit prep`, `sc mex` from the
-run's cell × gene table). Elsewhere `run.sh` falls back to the public Catalog, and `--source pmtiles` gives the
-public numbers. `runbook promote` lists the outputs whose provenance records the fic route.
-
-### Open questions
-
-What the analysis could not settle, and what would settle it.
+in the note above its step (the run's further decodes, hexagon units reused by `de samples --method pois|nb` or
+`fit prep`, `sc mex` from the run's cell × gene table). Elsewhere the notebooks fall back to the public Catalog,
+and `--source pmtiles` gives the public numbers. `runbook promote` lists the outputs whose provenance records
+the fic route.
 
 ## Record as you go
 
 - **Prompts.** Save each prompt verbatim in `prompts/`.
-- **Transcripts.** `cartoagent runbook transcript <name>` exports the latest Claude Code session of the current
-  directory: your messages only by default, add `--replies` for the agent's replies too. Pass `--session FILE` for
-  another session.
-- **Choices.** Note each scientific choice and its reason in *How the prompt was handled* when it is made.
+- **Transcripts.** With Claude Code, `cartoagent runbook transcript <name>` exports the latest session of the
+  current directory: your messages only by default, add `--replies` for the agent's replies too. Pass
+  `--session FILE` for another session. With another agent, export the conversation to a local file with the
+  agent's own command and pass that file with `--session FILE`: it is kept as exported, not filtered, so read it
+  before Promotion. An agent with no export leaves no Transcript ([Using your coding agent](../coding-agents.md)).
+- **Choices.** Note each scientific choice and its reason in the note above the step, when it is made.
 
-## Make `run.sh` honest
+## Keep the notebooks honest
 
 - Start from the Catalogs (CartoStore ids or URLs), never from files only you have. Local data goes through an
   Alias with `local:` and `public:`, so the public Catalog stands in elsewhere.
-- Write only under `results/` (`OUT="$HERE/results"`).
-- Use the same `cartoagent` commands as the Reproduce section, in the same order.
+- A result that another notebook, a display item or the Report uses is made by a step of a notebook and written
+  to that unit's `results/`. Working files go to `cache/`.
+- Say in the first code cell of each notebook what it needs and what it makes; `cartoagent notebook status`
+  reports a notebook that reads or writes something else.
+- Above each step, a note says what the step does. Some options are short codes, several parts joined by `:`,
+  `,`, `;` or `=` (in `plot dotplot`, `sankey` and `plot panel`). Read one of them out in the note, part by part,
+  so that a reader can change it without the manual. For example, above a dot plot: "In
+  `genes="T cell:CD3E,TRAC;B cell:MS4A1"`, the words before each `:` are a heading, the genes after it are its
+  columns, and `;` starts the next heading." A new notebook's first note gives such an example.
+- A note holds no date of a run and no path of your computer. The date of a decision (an approval, a Bookmark)
+  may be written. Do not link from a note to an `.html` page: such a page
+  does not work when opened from inside JupyterLab.
+- What a person or the agent decided (names, approvals, verdicts) is a saved file that notebooks read. A run
+  never makes it again.
+- Before sharing, run the notebooks that are out of date in a fresh session
+  (`cartoagent notebook run --out-of-date --all`), not cell by cell.
 
 ## Check, commit, promote
 
 ```bash
-cartoagent figures verify --runbook kidney-glomeruli # rebuild every display item and compare with the original
-cartoagent runbook check kidney-glomeruli            # structure, README sections, sizes; items not verified
+cartoagent notebook status --strict --runbook kidney-glomeruli   # fails when a needed notebook is not in order
+cartoagent figures verify --runbook kidney-glomeruli # rebuild every display item and compare with the kept image
+cartoagent report export --strict --runbook kidney-glomeruli     # the Report; fails (exit code 4) when it is a Draft
+cartoagent runbook index kidney-glomeruli            # the Front page, the Prompt page and the Report notebook's first cell, after an edit by hand
+cartoagent runbook check kidney-glomeruli            # structure, the prompt, sizes; items not verified; a Draft; a page that is behind
 cartoagent runbook check kidney-glomeruli --public   # also the public rules
 cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1"   # group Runbooks: a local commit
 git -C groups/<repository> push                                                # sharing it is yours to do
 cartoagent runbook promote kidney-glomeruli --no-transcripts      # when you decide it is public
 ```
 
+`runbook check` also asks for what the Front page needs:
+
+- `summary:` in `runbook.yaml` is not empty.
+- `prompt: summary:` has at least two bullets.
+- Every claim whose status is not open names a figure or a number under `evidence:`.
+- Every notebook of `common/` has a `result:` line under `steps:`.
+
+In a private Runbook each missing part is a warning. Under `--public` and at Promotion it is an error. A
+prompt file in `prompts/` that `prompt: file:` does not list is a warning. Every rule is in the
+[reference](../reference/notebooks.md#what-runbook-check-asks-for-the-pages).
+
 ## Good runbooks
 
 - **Answer one prompt.** An unrelated question belongs in another Runbook.
-- **Explain before listing.** The reader should understand the analysis from *How the prompt was handled*
-  without reading the commands.
-- **Show the evidence.** Every finding cites a Summary figure or table and its numbers.
-- **Make every Summary image a display item** (`cartoagent figures add`, then `figures verify`), so that a
-  reader can rebuild it from `items/` alone; `cartoagent report check` warns about each one that is not.
+- **Keep the prompt verbatim.** A reader should be able to give it to an agent and get similar results.
+- **One notebook per step.** A reader follows the analysis step by step from the Front page.
+- **Show the evidence.** Every finding cites a figure or table and its numbers.
+- **Make a figure a display item when you want to keep it** and rebuild it without an agent (`cartoagent
+  figures add`, then `figures verify`). A Runbook needs none: the example has none.
+- **Share the Report, not a Draft.** A Draft report means results changed after the findings were last checked.
 - **Stay small.** The Summary is what a reader needs to see, not every intermediate.

@@ -1,21 +1,29 @@
 ---
 name: visium-hd
 description: >
-  Work with Visium HD / SpaceRanger Datasets imported by cartloader, with cartoagent. Covers what a molecule
-  record is (one gene in one 2 µm bin, with a UMI count, at the bin centre), SpaceRanger square-bin models (8 and
-  16 µm) and SpaceRanger cells as `-cell` layers attached by position, the H&E raster (zooms and µm per pixel,
-  `raster show`, `draw raster`, `raster crop`), jittered molecule maps (`draw molecules --jitter`), pixel-mode vs
-  single-molecule decodes of one fit when the Catalog or a local Run directory holds both, the top-3 coverage
-  truncation of single-molecule decodes, genes_all completeness (`info --check-genes-all`; on a Run directory the
-  fic route), and square pseudo-cells for single-cell work (`sc mex`). Use for "Visium HD", "SpaceRanger", "2 µm bins", "square bins", "sq008 / sq016",
-  "H&E", "jitter", "bin-sized blocks in the map", "pixel mode vs single-molecule mode", "FICTURE1 vs FICTURE2
-  mode", "why is coverage below 1".
+  Work with Visium HD / SpaceRanger Datasets imported by cartloader, with cartoagent: what a molecule record is
+  (one gene in one 2 µm bin), square-bin models and SpaceRanger cells, the H&E raster, jittered molecule maps,
+  pixel-mode vs single-molecule decodes, and coverage. Use for "Visium HD", "SpaceRanger", "2 µm bins", "square
+  bins", "H&E", "jitter", "pixel mode vs single-molecule mode", "why is coverage below 1".
 ---
 
 # Visium HD / SpaceRanger Datasets
 
+**Scope in full.** Work with Visium HD / SpaceRanger Datasets imported by cartloader, with cartoagent. Covers what
+a molecule record is (one gene in one 2 µm bin, with a UMI count, at the bin centre), SpaceRanger square-bin models
+(8 and 16 µm) and SpaceRanger cells as `-cell` layers attached by position, the H&E raster (zooms and µm per pixel,
+`raster show`, `draw raster`, `raster crop`), jittered molecule maps (`draw molecules --jitter`), pixel-mode vs
+single-molecule decodes of one fit when the Catalog or a local Run directory holds both, the top-3 coverage
+truncation of single-molecule decodes, genes_all completeness (`info --check-genes-all`; on a Run directory the fic
+route), and square pseudo-cells for single-cell work (`sc mex`). Use for "Visium HD", "SpaceRanger", "2 µm bins",
+"square bins", "sq008 / sq016", "H&E", "jitter", "bin-sized blocks in the map", "pixel mode vs single-molecule
+mode", "FICTURE1 vs FICTURE2 mode", "why is coverage below 1".
+
 Load skill `cartoagent` first. Maps in general: skill `spatial-maps`; layer comparisons: skill
-`compare-annotations`. `<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally.
+`compare-annotations`. `<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while
+exploring, written out literally; a notebook's `results/` once something reads the file, and
+`<runbook>/results/<topic>/<prefix>` in a Runbook of the earlier layout (one with `run.sh`). The rule: skill
+`cartoagent`, *Where outputs go*.
 
 ## What a record is
 
@@ -170,7 +178,7 @@ cartoagent sc mex -d <ds> --samples <sample> -r <roi>.geojson -l <model> --bin-u
 
 ## Check
 
-- Read every PNG. Molecule maps: structures visible, no bin-sized blocks (jitter on), grey only where points are
+- Open every image and look at it. Molecule maps: structures visible, no bin-sized blocks (jitter on), grey only where points are
   unlabelled. H&E: sharp, white background, aligned with the molecule map of the same frame.
 - Report coverage for every layer, with the truncation note for single-molecule decodes and the genes_all share.
 - Sankey and map titles show layer ids: pass `--titles` (Sankey) or label panels for figures.

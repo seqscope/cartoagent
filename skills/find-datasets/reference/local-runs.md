@@ -125,7 +125,8 @@ copy, and Layers only the run holds are refused. Without a public copy, use the 
 
 ## In a Runbook
 
-Give local data an Alias with both keys, so `run.sh` works on any machine:
+Give local data an Alias with both keys, so the Runbook's notebooks (or `run.sh`, in a Runbook of the earlier
+layout) run on any machine:
 
 ```yaml
 datasets:
@@ -136,4 +137,4 @@ datasets:
 
 The local path is used where it exists, else the public reference with a warning. `runbook check` warns about an
 Alias with only `local:`; Promotion requires `public:` and lists the results that only the fic route makes, to be
-marked local-only in the README's *Reproduce* table (skill `runbooks`).
+marked local-only in the note above the step that makes each (skill `runbooks`).

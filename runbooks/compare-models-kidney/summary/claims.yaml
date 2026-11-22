@@ -1,0 +1,348 @@
+# The words of the Report: title, lead text, claims with their status, sections, the results of the steps, and
+# the title, caption and group of each figure. This is a saved file: to change it, ask the agent.
+# No path and no number source belongs here; the cells of notebooks/summary.ipynb say where each
+# number ({{num:ID}}) and figure ({{item:ID}}) comes from.
+title: 'Three models of one kidney section: glomeruli and an immune infiltrate'
+date: '2026-11-21'
+lead: |
+  We compared three models of one Xenium section of human kidney. t12-f48 is an LDA model with 48 factors,
+  fitted pixel by pixel. The snRNA-seq projection describes each pixel by the 31 cell types of a single-nucleus
+  reference. Xenium Ranger groups its segmented cells into 24 clusters. Xenium Ranger is scored twice: once on
+  its segmented cells ("Xenium Ranger cells"), and once with its cluster profiles applied to every pixel
+  ("Xenium Ranger pixels"), which is how the other two models label the section. The comparison covers five
+  glomeruli and the immune infiltrate in the middle of the section. Both kinds of region were found from
+  marker genes alone.
+
+  **How the models are scored.** Each cell type has a short list of marker genes. For each model we take the
+  label with the highest F1 for those genes. F1 combines two shares: capture, the share of the cell type's
+  marker molecules that fall in the label, and specificity, the share of the label's marker molecules that
+  belong to the cell type. F1 is 1 when one label holds that cell type's marker molecules and nothing else. A
+  model *resolves* a cell type when at least half of the cell type's marker molecules are in labels whose
+  marker molecules come mostly from that cell type.
+
+  **Answer.** In the glomeruli there is no clear winner: the mean F1 over {{num:glom_n_types}} cell types is
+  {{num:glom_t48}} for t12-f48 and {{num:glom_xr}} for Xenium Ranger pixels. In the infiltrate t12-f48 is the
+  clear winner: its mean F1 over {{num:inf_n_types}} immune cell types is {{num:inf_t48}}, against at most
+  {{num:inf_sc}} for the other models, and t12-f48 resolves {{num:inf_t48_res}} of the {{num:inf_n_types}}
+  where the other models resolve none.
+
+  Every label is shown with its number and a draft name. One agent wrote each name from the label's genes and
+  a second agent checked all but two of them (two Xenium Ranger clusters left unresolved). No name is approved yet.
+context:
+  Dataset: kidney-sc (xenium-human-kidney-igan-bull2024-20260615-sc), one Xenium section, 377 genes
+  Models: 't12-f48; the snRNA-seq projection (scres1 in the tables); Xenium Ranger pixels (xeniumranger) and
+    Xenium Ranger cells (xeniumranger-cell)'
+  Regions: 5 glomeruli and 1 immune infiltrate, found from marker genes alone
+  Names: draft names written from the genes, not yet approved
+claims:
+- id: c_glom
+  title: '(a)(i) Glomeruli: is there a clear winner?'
+  status: supported
+  statement: >-
+    No. A model's score for a cell type is the F1 of its best label: 1 means that one label holds the cell
+    type's marker molecules and nothing else. Averaged over podocytes, glomerular endothelium and mesangial
+    cells, t12-f48 scores {{num:glom_t48}}. Xenium Ranger scores {{num:glom_xr}} when its cluster profiles are
+    applied to every pixel instead of to segmented cells ("Xenium Ranger pixels"). The two are tied: each is
+    ahead in some of the five glomeruli. snRNA-seq ({{num:glom_sc}}) is behind Xenium Ranger pixels in all five
+    glomeruli and behind t12-f48 in four of them; in glom_03 snRNA-seq is slightly ahead of t12-f48
+    ({{num:glom03_sc}} against {{num:glom03_t48}}). Xenium Ranger on its segmented cells ("Xenium Ranger
+    cells", {{num:glom_xrc}}) is behind the other three in all five. See {{item:glom_scores}} and
+    {{item:glom_dot}}.
+  evidence:
+  - item: glom_scores
+  - item: glom_roi
+  - item: glom_dot
+    note: In t12-f48, factors 31, 27 and 5 each hold most of one group of marker genes.
+  - item: glom_tab
+  interpretation: >-
+    Every model puts most of the podocyte marker molecules in one label: t12-f48 in factor 31
+    ({{num:pod_t48}}), Xenium Ranger pixels in cluster 12 ({{num:pod_xr}}), snRNA-seq in label 17
+    ({{num:pod_sc}}) and Xenium Ranger cells in cluster 12 ({{num:pod_xrc}}). The models differ on endothelium
+    and mesangium. snRNA-seq divides the glomerular endothelium between labels 24 and 25 and puts the mesangial
+    genes in a broad stromal label (label 19). Xenium Ranger cells have clusters whose draft names say they mix
+    cell types (clusters 22, 19 and 17).
+  caveats:
+  - 'The panel has none of the usual podocyte genes (NPHS1, NPHS2, PODXL, WT1). Podocytes are read from four
+    other genes that mark them in this section: PDPN, GPRC5A, SNCA and IGF1.'
+  - The mesangial marker list was chosen from these same five glomeruli. Treat it as a proposal, not as an
+    established list.
+  - Only five intact glomeruli were found. Finding them from marker genes misses scarred (sclerotic) ones.
+  - The scores carry no error bars. The gap between t12-f48 and Xenium Ranger pixels is smaller than the
+    differences from one glomerulus to the next.
+  next:
+  - Score a second section with the same gene panel, to see whether t12-f48 or Xenium Ranger pixels comes out
+    ahead there.
+- id: c_inf
+  title: '(b)(i) Immune infiltrate: is there a clear winner?'
+  status: supported
+  statement: >-
+    Yes: t12-f48. Averaged over {{num:inf_n_types}} immune cell types, its F1 is {{num:inf_t48}}, against
+    {{num:inf_sc}} for snRNA-seq, {{num:inf_xrc}} for Xenium Ranger cells and {{num:inf_xr}} for Xenium Ranger
+    pixels. A model resolves a cell type when at least half of the cell type's marker molecules are in labels
+    whose marker molecules come mostly from that cell type. t12-f48 resolves {{num:inf_t48_res}} of the
+    {{num:inf_n_types}} cell types
+    (T cells, cytotoxic T and NK cells, B cells and plasma cells). The other models resolve none, because each
+    puts most of the infiltrate in one immune label. t12-f48 also has the best score for two of the three gene
+    programs: dividing cells (factor 38, F1 {{num:prolif_t48}}) and the response to IFN-gamma (factor 40, F1
+    {{num:ifng_t48}}). See {{item:inf_scores}} and {{item:inf_dot}}.
+  evidence:
+  - item: inf_scores
+  - item: inf_dot
+    note: t12-f48 has separate factors for T cells (13), cytotoxic T cells (22), NK cells (43), B cells (17),
+      plasma cells (23), macrophages (10), monocytes (15 and 37), dendritic cells (25) and mast cells (41).
+      snRNA-seq has one immune label (label 29), and so do Xenium Ranger cells (cluster 23).
+  - item: inf_tab
+  - number: inf_t48_prog
+    note: Mean F1 of t12-f48 over the three gene programs (dividing cells, IFN-gamma response, CCL19 stroma).
+  interpretation: >-
+    Each of the other models puts most of the infiltrate in one immune label: snRNA-seq {{num:inf_sc29}} of the
+    molecules it labels (label 29), Xenium Ranger pixels {{num:inf_xr23}} and Xenium Ranger cells
+    {{num:inf_xrc23}} (cluster 23). That label holds much of every immune cell type and belongs to none of
+    them, so every cell type scores low.
+  caveats:
+  - 'Mast cells are scored in the table and shown in the figure, but left out of the mean: their marker genes
+    have only {{num:mast_molecules}} molecules in the infiltrate, and the mean takes only cell types with 300
+    or more marker molecules.'
+  - 'No model resolves regulatory T cells or plasmacytoid dendritic cells. In t12-f48 their marker genes fall in
+    the T-cell factor 13.'
+  - 'Macrophages, monocytes and dendritic cells have t12-f48 factors of their own but do not count as resolved:
+    for macrophages and monocytes, factors 10 and 15 hold {{num:mac_owned}} of the marker molecules, short of
+    half.'
+  - One section and one infiltrate. The scores carry no error bars.
+  next:
+  - Score a second section with the same gene panel.
+- id: c_sim
+  title: (ii) How similar are the models' pixel-level labels?
+  status: supported
+  statement: >-
+    The labels agree more in the glomeruli than in the infiltrate, for every pair of models. Agreement is
+    counted molecule by molecule as NMI (normalized mutual information): 1 when two models' labels carry the
+    same information, 0 when they are unrelated. In the glomeruli the closest pair is t12-f48 and Xenium Ranger
+    pixels (NMI {{num:nmi_glom}}); t12-f48 and snRNA-seq reach {{num:nmi_glom_sc}}. All models agree on
+    podocytes and divide endothelium and mesangium differently. In the infiltrate the highest pair reaches
+    {{num:nmi_inf_max}}. The other models put most of the infiltrate in one immune label, and t12-f48 divides
+    that label among several factors: of the molecules in snRNA-seq label 29, {{num:inf_29_to13}} are in the
+    T-cell factor 13 and {{num:inf_29_to17}} in the B-cell factor 17. See {{item:glom_flow}} and
+    {{item:inf_flow}}. The flows and the crosstabs show Xenium Ranger on its segmented cells.
+  evidence:
+  - item: agreement
+  - item: glom_flow
+  - item: inf_flow
+  - item: glom_xt_sc
+  - item: glom_xt_xrc
+  - item: inf_xt_sc
+  - item: inf_xt_xrc
+  interpretation: >-
+    In the glomeruli, {{num:pod_17_in_31}} of the molecules in the podocyte label of snRNA-seq (label 17) are in
+    t12-f48 factor 31. t12-f48 factor 27, the largest label there, has {{num:k27_in_19}} of its molecules in the
+    stromal label 19 of snRNA-seq and the rest mostly in the endothelial labels 24 and 25. The agreement table
+    also has a one-way measure, "a_within_b": 1 when every label of model A lies inside a single label of model
+    B, so that A only divides the labels of B further. In the infiltrate t12-f48 within Xenium Ranger pixels is
+    {{num:inf_within}} and the reverse is {{num:inf_within_rev}}: a molecule's t12-f48 label tells more about
+    its Xenium Ranger label than the other way round. With Xenium Ranger cells the two values are {{num:inf_within_c}}
+    and {{num:inf_within_rev_c}}.
+  caveats:
+  - Each molecule counts only for its most likely label. A second or third likely label is ignored.
+  - NMI and the crosstabs count only the molecules that both models label.
+steps:
+- notebook: summary/notebooks/summary.ipynb
+- notebook: common/01-regions/notebooks/01-regions.ipynb
+  result: Five glomeruli and two immune infiltrates, found from marker genes alone. The analysis uses the larger
+    infiltrate, in the middle of the section ({{num:inf_molecules}} molecules), as the prompt asked.
+- notebook: common/02-annotation-evidence/notebooks/02-annotation-evidence.ipynb
+  result: All {{num:n_labels}} labels of the three models have a draft name written from their genes.
+- notebook: common/03-region-tables/notebooks/03-region-tables.ipynb
+  result: In the infiltrate, snRNA-seq puts {{num:inf_sc29}} of the molecules it labels in one immune label
+    (label 29). Xenium Ranger puts {{num:inf_xr23}} (pixels) and {{num:inf_xrc23}} (cells) in one cluster
+    (cluster 23).
+- notebook: common/04-scores/notebooks/04-scores.ipynb
+  result: 'Mean F1 in the infiltrate: {{num:inf_t48}} for t12-f48 and at most {{num:inf_sc}} for the others. Mean
+    F1 in the glomeruli: t12-f48 ({{num:glom_t48}}) and Xenium Ranger pixels ({{num:glom_xr}}) are tied.'
+- notebook: common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb
+  result: The dot plots, crosstabs and flows of both regions. In the infiltrate, the one immune label of
+    snRNA-seq (label 29) goes mainly to the T-cell factor 13 ({{num:inf_29_to13}}) and the B-cell factor 17
+    ({{num:inf_29_to17}}) of t12-f48.
+sections:
+- title: (iii) Advantages and disadvantages of each model
+  text: |
+    **t12-f48** gives the most detailed picture of the immune cells and also finds gene programs that are not
+    cell types, such as dividing cells and the response to IFN-gamma. In the glomeruli t12-f48 ties for best.
+    The model needs neither a reference nor cell segmentation. Its factors come without names, so each must be
+    named from its genes. Factor 27, which holds the mesangial genes, also takes in molecules that snRNA-seq
+    labels as endothelium, and three factors (45, 46 and 47) were judged to be noise.
+
+    **The snRNA-seq projection** gives labels whose cell-type names are known in advance, and has the highest
+    score for the mesangial genes ({{num:mes_sc}}, with t12-f48 at {{num:mes_t48}}). Its reference has a single
+    immune cell type, so the projection cannot separate the infiltrate. Genes of cell types that the reference
+    lacks end up in unrelated labels (label 9, for example). A reference with immune subtypes would help.
+
+    **Xenium Ranger** shows whole cells. Its cluster profiles applied to every pixel tie for best in the
+    glomeruli; on the segmented cells the same clusters score lowest there. Xenium Ranger has one cluster for
+    the whole infiltrate, and several of its clusters mix cell types. Clustering the immune cells again on their
+    own would help.
+- title: How the regions and scores were made
+  text: |
+    **Regions.** The regions come from marker genes alone, so no model decides where a region is. The five
+    glomeruli were found from podocyte and capillary genes, the infiltrate from 33 immune genes. Two
+    infiltrates were found; the analysis uses the larger one, in the middle of the section
+    ({{num:inf_molecules}} molecules).
+
+    **Marker lists.** The lists used for the scores are in markers.tsv. The immune and endothelial lists are
+    well-known marker genes that are on the panel. The podocyte and mesangial lists are substitutes chosen for
+    this panel and this section (see the caveats of the glomeruli finding). The scores do not use label names.
+
+    **Scores.** For each cell type, the score is the F1 of the model's best label. F1 combines capture (the
+    share of the cell type's marker molecules that fall in the label) and specificity (the share of the label's
+    marker molecules that belong to the cell type). A model *resolves* a cell type when at least half of the
+    cell type's marker molecules are in labels whose marker molecules come mostly from that cell type. The mean
+    takes only cell types with 300 or more marker molecules in the region. Mast cells have
+    {{num:mast_molecules}} in the infiltrate: they are shown but left out of the mean.
+
+    **Xenium Ranger, twice.** Xenium Ranger is scored once on its segmented cells ("Xenium Ranger cells"), and
+    once with its cluster profiles applied to every pixel ("Xenium Ranger pixels"), which is how the other two
+    models label the section.
+
+    **Labels.** Each molecule counts for its most likely label. The number after a model's name (factor 31,
+    label 29, cluster 23) is the label's number, which every figure shows.
+
+    **Names.** All {{num:n_labels}} labels of the three models (48 factors, 31 cell types and 24 clusters) have
+    a draft name. One agent wrote each name from the label's genes and a second agent checked all
+    but two of them (two Xenium Ranger clusters left unresolved). No name is approved yet.
+figures:
+  regions:
+    title: The section with the five glomeruli and the infiltrate
+    short: the map of the regions
+    caption: 'The t12-f48 map of the section, turned 90°. Each colour is one t12-f48 factor; the map has no
+      legend, because it only shows where the regions are. Circles: the five glomeruli (glom_01 to glom_05).
+      Outline: the infiltrate (infiltrate_01).'
+    group: Regions
+  glom_dot:
+    title: 'Glomeruli: marker genes by label of each model (draft names)'
+    short: the glomeruli dot plot
+    caption: 'The five glomeruli taken together. Three blocks of rows: t12-f48, snRNA-seq and Xenium Ranger
+      cells. Rows: labels, as number:name; the last row of a block takes all other labels of the model
+      together. Columns: marker genes, grouped by cell type. Dot area: the share of the gene''s molecules that
+      the label holds, among the molecules the model labels. Colour: log2 enrichment of the gene in the label
+      against the model''s other labels. Draft names.'
+    group: Glomeruli
+  glom_xt_sc:
+    title: 'Glomeruli: crosstab of the labels of t12-f48 and snRNA-seq (draft names)'
+    short: the glomeruli crosstab with snRNA-seq
+    caption: 'The five glomeruli taken together. Rows: t12-f48 labels. Columns: snRNA-seq labels (scres1 on
+      the axis). Dot area: the share of the row label''s molecules that fall in the column label. Colour: log2
+      of observed over expected, red where two labels overlap more than by chance. Bars: how each column label
+      (top) and each row label (right) is divided among the labels of the other model. The percentage after a
+      row name is that label''s share of the region''s molecules. Draft names.'
+    group: Glomeruli
+  glom_xt_xrc:
+    title: 'Glomeruli: crosstab of the labels of t12-f48 and Xenium Ranger cells (draft names)'
+    short: the glomeruli crosstab with Xenium Ranger cells
+    caption: 'The five glomeruli taken together. Rows: t12-f48 labels. Columns: Xenium Ranger cells clusters
+      (xeniumranger-cell on the axis). Dot area: the share of the row label''s molecules that fall in the
+      column label. Colour: log2 of observed over expected, red where two labels overlap more than by chance.
+      Bars: how each column label (top) and each row label (right) is divided among the labels of the other
+      model. The percentage after a row name is that label''s share of the region''s molecules. Draft names.'
+    group: Glomeruli
+  glom_flow:
+    title: 'Glomeruli: flows of molecules between snRNA-seq, t12-f48 and Xenium Ranger cells (draft names)'
+    short: the glomeruli flows
+    caption: 'The five glomeruli taken together. Columns, left to right: snRNA-seq, t12-f48, Xenium Ranger cells.
+      Each molecule counts for its most likely label. A band joins two labels that share molecules; its width
+      is the number of molecules they share. The percentage after a label is its share of the region''s
+      molecules. Labels with less than 2% of a column are shown together as ''Other labels''. Draft names.'
+    group: Glomeruli
+  glom_scores:
+    title: 'Glomeruli: F1 of the best label for each cell type'
+    short: the glomeruli score figure
+    caption: 'Rows: the three cell types, with the number of their marker molecules in the glomeruli. Columns:
+      t12-f48, snRNA-seq, Xenium Ranger pixels and Xenium Ranger cells. Each entry gives the number of the
+      model''s best label, its F1 (also the colour) and the two shares F1 combines. Capture: the share of the
+      cell type''s marker molecules in the label. Specificity: the share of the label''s marker molecules that
+      belong to the cell type. The names of the labels are in the table of glomerular scores (draft names);
+      the scores do not use names.'
+    group: Glomeruli
+  glom_tab:
+    title: 'Glomeruli: scores of each marker set (draft names)'
+    short: the table of glomerular scores
+    caption: 'One row for each model and cell type. layer: the model (scres1 is snRNA-seq, xeniumranger is Xenium
+      Ranger pixels, xeniumranger-cell is Xenium Ranger cells). marker_molecules: the molecules of the cell
+      type''s marker genes in the glomeruli. best_K and best_name: the number and draft name of the label with
+      the highest F1. capture: the share of the cell type''s marker molecules in that label. specificity: the
+      share of that label''s marker molecules that belong to the cell type. f1: the two combined.
+      owned_capture: the share of the cell type''s marker molecules in labels whose marker molecules come mostly
+      from that cell type; at 0.5 or more the model resolves the cell type.'
+    group: Glomeruli
+  glom_roi:
+    title: 'Glomeruli: mean F1 of each model in each glomerulus'
+    short: the table of scores in each glomerulus
+    caption: 'One row for each glomerulus. The mean F1 over the three cell types for snRNA-seq (scres1),
+      t12-f48, Xenium Ranger pixels (xeniumranger) and Xenium Ranger cells (xeniumranger-cell). best: the model
+      with the highest mean in that glomerulus.'
+    group: Glomeruli
+  inf_dot:
+    title: 'Infiltrate: marker genes by label of each model (draft names)'
+    short: the infiltrate dot plot
+    caption: 'Three blocks of rows: t12-f48, snRNA-seq and Xenium Ranger cells. Rows: labels, as number:name; the
+      last row of a block takes all other labels of the model together. Columns: marker genes, grouped by cell
+      type or gene program (pDC: plasmacytoid dendritic cell). Dot area: the share of the gene''s molecules
+      that the label holds, among the molecules the model labels. Colour: log2 enrichment of the gene in the
+      label against the model''s other labels. Draft names.'
+    group: Immune infiltrate
+  inf_xt_sc:
+    title: 'Infiltrate: crosstab of the labels of t12-f48 and snRNA-seq (draft names)'
+    short: the infiltrate crosstab with snRNA-seq
+    caption: 'Rows: t12-f48 labels. Columns: snRNA-seq labels (scres1 on the axis). Dot area: the share of the
+      row label''s molecules that fall in the column label. Colour: log2 of observed over expected, red where
+      two labels overlap more than by chance. Bars: how each column label (top) and each row label (right) is
+      divided among the labels of the other model. The percentage after a row name is that label''s share of
+      the region''s molecules. Draft names.'
+    group: Immune infiltrate
+  inf_xt_xrc:
+    title: 'Infiltrate: crosstab of the labels of t12-f48 and Xenium Ranger cells (draft names)'
+    short: the infiltrate crosstab with Xenium Ranger cells
+    caption: 'Rows: t12-f48 labels. Columns: Xenium Ranger cells clusters (xeniumranger-cell on the axis). Dot
+      area: the share of the row label''s molecules that fall in the column label. Colour: log2 of observed
+      over expected, red where two labels overlap more than by chance. Bars: how each column label (top) and
+      each row label (right) is divided among the labels of the other model. The percentage after a row name
+      is that label''s share of the region''s molecules. Draft names.'
+    group: Immune infiltrate
+  inf_flow:
+    title: 'Infiltrate: flows of molecules between snRNA-seq, t12-f48 and Xenium Ranger cells (draft names)'
+    short: the infiltrate flows
+    caption: 'Columns, left to right: snRNA-seq, t12-f48, Xenium Ranger cells. Each molecule counts for its most
+      likely label. A band joins two labels that share molecules; its width is the number of molecules they
+      share. The percentage after a label is its share of the region''s molecules. Labels with less than 2% of
+      a column are shown together as ''Other labels''. Draft names.'
+    group: Immune infiltrate
+  inf_scores:
+    title: 'Infiltrate: F1 of the best label for each cell type and gene program'
+    short: the infiltrate score figure
+    caption: 'Rows: nine immune cell types and three gene programs, with the number of their marker molecules in
+      the infiltrate. Columns: t12-f48, snRNA-seq, Xenium Ranger pixels and Xenium Ranger cells. Each entry
+      gives the number of the model''s best label, its F1 (also the colour) and the two shares F1 combines.
+      Capture: the share of the marker molecules of the cell type or program in the label. Specificity: the
+      share of the label''s marker molecules that belong to it. Mast cells have fewer than 300 marker
+      molecules: they are shown but left out of the mean. The names of the labels are in the table of
+      infiltrate scores (draft names); the scores do not use names.'
+    group: Immune infiltrate
+  inf_tab:
+    title: 'Infiltrate: scores of each marker set (draft names)'
+    short: the table of infiltrate scores
+    caption: 'One row for each model and each cell type or gene program (kind: cell or program). layer: the model
+      (scres1 is snRNA-seq, xeniumranger is Xenium Ranger pixels, xeniumranger-cell is Xenium Ranger cells).
+      marker_molecules: the molecules of the marker genes in the infiltrate. best_K and best_name: the number
+      and draft name of the label with the highest F1. capture: the share of the marker molecules in that
+      label. specificity: the share of that label''s marker molecules that belong to the cell type or program.
+      f1: the two combined. owned_capture: the share of the marker molecules in labels whose marker molecules
+      come mostly from these genes; at 0.5 or more the model resolves the cell type.'
+    group: Immune infiltrate
+  agreement:
+    title: Agreement between each pair of models, molecule by molecule
+    short: the agreement table
+    caption: 'One row for each pair of models (layer_a, layer_b; scres1 is snRNA-seq, xeniumranger is Xenium
+      Ranger pixels, xeniumranger-cell is Xenium Ranger cells) in each region. molecules: the molecules both
+      models label. nmi: normalized mutual information, 1 when the two sets of labels carry the same
+      information and 0 when they are unrelated. ari: the adjusted Rand index, a second measure of the same
+      kind. a_within_b: 1 when every label of model A lies inside a single label of model B. b_within_a: the
+      same with A and B exchanged.'
+    group: Agreement

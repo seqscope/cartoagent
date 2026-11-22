@@ -36,6 +36,36 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip_appsync)
 
 
+def _limited(item, phase):
+    """The time limit of a `network` test for one phase of it (helpers/time_limit.py): one stalled connection
+    fails that test and no longer holds the suite. CARTOAGENT_TEST_NETWORK_TIMEOUT sets the seconds."""
+    from helpers.time_limit import network_limit, time_limit
+    if item.get_closest_marker("network") is None:
+        return time_limit(0)
+    return time_limit(network_limit(), f"the network test {item.nodeid} ({phase})")
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_setup(item):
+    with _limited(item, "its fixtures"):
+        yield
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    with _limited(item, "the test itself"):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_pages_by_themselves(monkeypatch):
+    """Most tests change a Runbook and then compare its files, so the commands do not write the pages for a web
+    browser by themselves here (CARTOAGENT_PAGES=off). A test that is about that automatic writing takes the
+    variable away again (tests/test_pages_refresh.py, tests/test_nav_e2e.py); the others write the pages by
+    name."""
+    monkeypatch.setenv("CARTOAGENT_PAGES", "off")
+
+
 @pytest.fixture
 def checkout(tmp_path, monkeypatch):
     """A fake cartoagent checkout (tmp_path/checkout) and a Workspace using it (tmp_path/ws, with personal/ and

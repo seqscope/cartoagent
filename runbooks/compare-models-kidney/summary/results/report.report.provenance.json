@@ -1,0 +1,733 @@
+{
+  "cartoagent_version": "0.1.0",
+  "git_commit": "9f6ffc0",
+  "argv": [
+    "cartoagent",
+    "report",
+    "export",
+    "--runbook",
+    "compare-models-kidney"
+  ],
+  "cwd": ".",
+  "time": "2026-11-21T19:17:27",
+  "inputs": {
+    "claims": "summary/claims.yaml",
+    "collected": {
+      "file": "summary/cache/summary.collected.json",
+      "sha256": "e7600e56c8ff2a8d81d3efdb88a6ae99e67fdc4dcf26b9bc39851342a10b53c9",
+      "size": 29806
+    },
+    "files": [
+      {
+        "file": "summary/claims.yaml",
+        "sha256": "2b3860193dabf85b9f6a2b38d6054ac78ff7a92cc75d655889e8cd359577f37d",
+        "size": 25225
+      },
+      {
+        "file": "common/04-scores/results/glomeruli.summary.tsv",
+        "sha256": "d1445d6d6bd8799f269e85a43816a0b1506d9fe023642fd9d73c5e5b69ffcc1e",
+        "size": 294
+      },
+      {
+        "file": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+        "sha256": "d9e40d3ec1a465362c599b2e98fb967d3efb704d53fe5489210b2316327f5ef1",
+        "size": 285
+      },
+      {
+        "file": "common/04-scores/results/glomeruli.scores.tsv",
+        "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+        "size": 3160
+      },
+      {
+        "file": "common/04-scores/results/infiltrate.summary.tsv",
+        "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+        "size": 320
+      },
+      {
+        "file": "common/04-scores/results/infiltrate.scores.tsv",
+        "sha256": "df1539d5c126544278f36e2be91e71c1fb6dd6dbee02a363ba22cb439af9c196",
+        "size": 11002
+      },
+      {
+        "file": "common/04-scores/results/pairs.agreement.tsv",
+        "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+        "size": 876
+      },
+      {
+        "file": "common/04-scores/results/pairs.best-match.tsv",
+        "sha256": "b3c4bc6a14afb45018b060fc4263895b9a81f84d3f1532eec8808d0ca1d58f2e",
+        "size": 22489
+      },
+      {
+        "file": "common/03-region-tables/results/regions.composition.tsv",
+        "sha256": "7736b14cb2b43a0fae7628d056667b9d9317acf61ca7e4a6af54d04407a90493",
+        "size": 121959
+      },
+      {
+        "file": "common/02-annotation-evidence/results/annotations.names-counts.tsv",
+        "sha256": "380c1e9c9ea551a56675b7a0db095840bd2224f1facc50a01bb99869b12b500f",
+        "size": 748
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+        "sha256": "9243e84dd625fbe66df495aec703049728f2e86fc89727532a3923906696e898",
+        "size": 30848
+      },
+      {
+        "file": "common/01-regions/results/overview.overview.png",
+        "sha256": "56214ec569bb8e130878ed51b715cea60695725f9ee4d4659500596d50fd7337",
+        "size": 1037589
+      },
+      {
+        "file": "common/01-regions/results/overview.overview.provenance.json",
+        "sha256": "91b19445809e5da25e970dd777c8dc97882458ed53cd912623b125530790b8b5",
+        "size": 66222
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+        "sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549",
+        "size": 444490
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.dotplot.plot.provenance.json",
+        "sha256": "3190ea84e44caf6780b227aba54510b7371077a46dc4c9bc879a36263a8683e8",
+        "size": 32000
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+        "sha256": "e6d4e0c190728ec9b011225accc8213f747183787f00d38bd1937d0bd758338f",
+        "size": 173849
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.plot.provenance.json",
+        "sha256": "bfcc3c86b711e02534f00155b3488816611e54127dd48a647e12b70232b91c2b",
+        "size": 22920
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+        "sha256": "e666818336143ffebcb70f51420eb8b3e784599486d8a0dda8f1677af1862c97",
+        "size": 219308
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+        "sha256": "0a1ce0b6eb7cd7dcb568c07603051d47a81d3643633908a263b64fc643a32bcd",
+        "size": 22714
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+        "sha256": "319dc3369a717a963353fa6f8e083c2f32bdc860a25b73a1f9f3721b7b2870d4",
+        "size": 40102
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.sankey.png",
+        "sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797",
+        "size": 498724
+      },
+      {
+        "file": "common/05-flows-dotplots/results/glomeruli.sankey.provenance.json",
+        "sha256": "75bbcb8e646a5d30cb15ac32527bd7c51fd135c8630610f1e1c7c5c8581d398a",
+        "size": 29043
+      },
+      {
+        "file": "common/04-scores/results/glomeruli.scores.png",
+        "sha256": "40f35ed9dff44915f261ca95065b84f28c9dc3b7e271077a0d281171d9fc441d",
+        "size": 100217
+      },
+      {
+        "file": "common/04-scores/results/glomeruli.scores.provenance.json",
+        "sha256": "ad96fd1438be3798d4b3224d0529c7dcbc69cb9b3b0719691de2c4851d25ce08",
+        "size": 25008
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+        "sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f",
+        "size": 634839
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate.dotplot.plot.provenance.json",
+        "sha256": "d91fc1580cb23bb39b7463d1092cee47475df34a4e530772d35f6306e0c482d2",
+        "size": 33845
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+        "sha256": "6c5c3618f4aa023b0d626f416486a97397c338733f1ca582ce44d79db044538a",
+        "size": 251234
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.plot.provenance.json",
+        "sha256": "eec6ee9301993103e8edc0d49f7fa2d692e8473b7d2dfa0144f8eb58d1c14d4e",
+        "size": 22925
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+        "sha256": "a5b20630450c871640d3d4ed3f0fce4ba266fb021ca6c3215d6fa3a53eb8eb76",
+        "size": 286492
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+        "sha256": "06e570bd5abf7b9206f50aff2d9554050f5073e355bed151ffb28d0acdedd433",
+        "size": 22807
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+        "sha256": "2d1e2a2955b20fd57825784b6d30b415e064646894fceb2eca09f50dc3b2172a",
+        "size": 74904
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate.sankey.png",
+        "sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140",
+        "size": 944531
+      },
+      {
+        "file": "common/05-flows-dotplots/results/infiltrate.sankey.provenance.json",
+        "sha256": "07555a95f2912d2d1a64c57027b4c278836c880d9398bb9cc7acf9c5a56a034c",
+        "size": 24591
+      },
+      {
+        "file": "common/04-scores/results/infiltrate.scores.png",
+        "sha256": "ca2b4be908243c4409f7dc2326c4c98af48af22d442fab14464bc79a42751f26",
+        "size": 341850
+      },
+      {
+        "file": "common/04-scores/results/infiltrate.scores.provenance.json",
+        "sha256": "57e8d0ed0c53b81667a1279ecca1c66fcdc8d85b74d3f32ed2f1eebb56c4c486",
+        "size": 19968
+      },
+      {
+        "file": "common/04-scores/results/pairs.agreement.provenance.json",
+        "sha256": "ae1e8998efa8620bc391931f90adf9c1530cbfbe063ffd8dbe299b901072d76c",
+        "size": 19476
+      },
+      {
+        "file": "common/01-regions/results/glom.rois.provenance.json",
+        "sha256": "ae98e33b77c5c4523eb539c4a196bfe2c782c542ce167782d02d4870fba773e2",
+        "size": 68120
+      },
+      {
+        "file": "common/01-regions/results/infiltrate.rois.provenance.json",
+        "sha256": "84dad273857f717cef1e3c7af70ca544228b5f1d84984208b7a9faeab77d145f",
+        "size": 30399
+      },
+      {
+        "file": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.provenance.json",
+        "sha256": "14579d70a23a4c0043969ad6ee201eac95f3a639a1920b59021f3219ab2de60b",
+        "size": 21964
+      },
+      {
+        "file": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.provenance.json",
+        "sha256": "bd290029960f6d2ec2a71392c6be05178c829636df6453f044d3cd5b33d03e50",
+        "size": 18634
+      },
+      {
+        "file": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.provenance.json",
+        "sha256": "83d5e157322facc62121760e378848704752cbbdd3a40d93a0bed6dd0f1c2774",
+        "size": 21967
+      },
+      {
+        "file": "common/03-region-tables/results/markers/scres1.glomeruli.markers.provenance.json",
+        "sha256": "d3f0c61df12caa382874b18e085bf5d43dd744d105ee90b3e0eac0dcf8d2ab6a",
+        "size": 18622
+      },
+      {
+        "file": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.provenance.json",
+        "sha256": "671d81566be18956dd4c73a0057c75bc041f900039a88ee703d239e63a37e04a",
+        "size": 23758
+      },
+      {
+        "file": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.provenance.json",
+        "sha256": "e10c0988feb9f22804cbd460506a2f4f14397ad1a79632e0389e66e6c5f2d59a",
+        "size": 18750
+      },
+      {
+        "file": "common/03-region-tables/results/pb/scres1.pseudobulk.provenance.json",
+        "sha256": "ac9103ce8fa9fb87d4a207aafc598e52a1daee4762aeec929872b6b5e320b332",
+        "size": 24185
+      },
+      {
+        "file": "common/03-region-tables/results/pb/t12-f48.pseudobulk.provenance.json",
+        "sha256": "2567125854425ae51ed30c8a0fe1052a23b9473be2816f659268302dce207bfd",
+        "size": 24193
+      },
+      {
+        "file": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.provenance.json",
+        "sha256": "b96783aa23a0a59c8e4899b644f70cbb4079fdbb750e025d0a514137ea0bdb88",
+        "size": 19020
+      },
+      {
+        "file": "common/03-region-tables/results/pb/xeniumranger-cell.pseudobulk.provenance.json",
+        "sha256": "04fb75a79ad04722a61fb3095a236c946ee25a07959b6e8d6030a88660edcbe5",
+        "size": 26443
+      },
+      {
+        "file": "common/03-region-tables/results/pb/xeniumranger.pseudobulk.provenance.json",
+        "sha256": "14eceb7233c673c6eb3d39896c5348254197a8832432b581d79183437a3da0f6",
+        "size": 24277
+      },
+      {
+        "file": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.provenance.json",
+        "sha256": "124b558cf8f50123dff5110cc36c61b70edad5fe4b082e58e12e4e1c5ddfca0b",
+        "size": 21999
+      },
+      {
+        "file": "common/03-region-tables/results/markers/scres1.infiltrate.markers.provenance.json",
+        "sha256": "b425f767b6a44ad245add34ecdcb9280af9a443255978d395824ad488fb30972",
+        "size": 19285
+      },
+      {
+        "file": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.provenance.json",
+        "sha256": "b5804460aa09c65517dd1070547be24c290b6e63ea33e5a05dbd818515ebd0c2",
+        "size": 19299
+      },
+      {
+        "file": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.provenance.json",
+        "sha256": "a663d0871921aee7e7e1584d053c336f2e8002e8403d88d640fac4c40edabab0",
+        "size": 19413
+      },
+      {
+        "file": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.provenance.json",
+        "sha256": "e119a4c2c11dc1e7aa1018ca9d946523aa4e367e8b6358b7a20ca0c3655c6629",
+        "size": 18694
+      },
+      {
+        "file": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.provenance.json",
+        "sha256": "ca284b95e014a10f57b64daecd98931579104547dbac08b7e4d806f1f82bfe3f",
+        "size": 19357
+      },
+      {
+        "file": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.pool.provenance.json",
+        "sha256": "a58d431003b3b508954ff1f70a9078b29ef0026898f7cd52481cf2b63d7206ed",
+        "size": 17702
+      },
+      {
+        "file": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.provenance.json",
+        "sha256": "08838856e0492f3f95064c4b06970ef91ad4e797ee0ebfdb5e911072ff041167",
+        "size": 25721
+      },
+      {
+        "file": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.pool.provenance.json",
+        "sha256": "1303dff252ed53cf34e31b84ddfe533939db93fa7fc9f41c8e2aee9044d67375",
+        "size": 17756
+      },
+      {
+        "file": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.provenance.json",
+        "sha256": "1dc2db903f81b3414de619fef30e889ac6614470ae75686ab58a426a796bae74",
+        "size": 28119
+      },
+      {
+        "file": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.provenance.json",
+        "sha256": "5c9610a2b5b5e47ec425f9ca568d68dce037c77ab9bfb845b1c69b64a62479e4",
+        "size": 28120
+      },
+      {
+        "file": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.provenance.json",
+        "sha256": "907b912ebb4251c492e3e683560082712aa41812dbacb0ac3858fd4a1435e8cf",
+        "size": 25764
+      },
+      {
+        "file": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.provenance.json",
+        "sha256": "cd017739f4dbf8404d4c921820434e0bdbc6b14f657e2a1c220c3153a050a379",
+        "size": 25765
+      },
+      {
+        "file": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.provenance.json",
+        "sha256": "ca703e5c9f4da0907868f3311066dd63528e271faecd23e4c0b6ec10ec7a05bc",
+        "size": 28162
+      },
+      {
+        "file": "common/03-region-tables/results/regions.composition.provenance.json",
+        "sha256": "8982d7660dd2fcdd6a1c5c479d727d0f78f2eac4f4d650429a8507a18dec7153",
+        "size": 28597
+      },
+      {
+        "file": "common/02-annotation-evidence/results/annotations.names-counts.provenance.json",
+        "sha256": "3c1a8c97977cd0691e769545660bdc723f1c1d0a707dfb5520d26f0507b3a3db",
+        "size": 19089
+      },
+      {
+        "file": "summary/claims.checked.json",
+        "sha256": "70fe27953baa5604e3c9f20ddd07c88fec034001a7074422898e69a7844a35d8",
+        "size": 61063
+      },
+      {
+        "file": "summary/notebooks/summary.ipynb",
+        "sha256": "0a7317727493c2b2e5536be3318b7a4439f1299b7d3eec91472ce4a13d65c868",
+        "size": 141587
+      }
+    ],
+    "copies": []
+  },
+  "outputs": [
+    "summary/results/report.html",
+    "summary/results/report/history/round-001.json",
+    "summary/results/report/history/round-001.spec.yaml",
+    "summary/sources.json"
+  ],
+  "params": {
+    "runbook": "compare-models-kidney",
+    "round": 1,
+    "previous_round": null,
+    "draft": false,
+    "pending": {
+      "claims": {},
+      "report": []
+    },
+    "size_mb": 3.96,
+    "max_px": 2000,
+    "max_image_mb": 2.5,
+    "cdn": true
+  },
+  "external_commands": [],
+  "notes": {
+    "warnings": [
+      "3 saved file(s) that the Summary text rests on have no Record of what they were made from (common/02-annotation-evidence/results/scres1.verdicts.tsv, common/02-annotation-evidence/results/t12-f48.verdicts.tsv, common/02-annotation-evidence/results/xeniumranger.verdicts.tsv). A change of such a file itself is found and makes a Draft; a change of the evidence behind it is not found. For that, the command that made the file must have written its Record (for names: `cartoagent annotate apply --names-out`)."
+    ],
+    "errors": []
+  },
+  "record_version": 2,
+  "code": {
+    "commit": "9f6ffc0ae74641012a3ffa7935d3e4cd1ebc09b3",
+    "short": "9f6ffc0",
+    "uncommitted_edits": true,
+    "changed_files": [
+      ".dockerignore",
+      ".gitignore",
+      "CLAUDE.md",
+      "CONTEXT.md",
+      "Makefile",
+      "README.md",
+      "cartoagent/agents.py",
+      "cartoagent/annotate/__init__.py",
+      "cartoagent/annotate/llm.py",
+      "cartoagent/annotate/report.py",
+      "cartoagent/annotate/review.py",
+      "cartoagent/annotate/verify.py",
+      "cartoagent/cartoscope.py",
+      "cartoagent/cli.py",
+      "cartoagent/commands/_annotate/apply.py",
+      "cartoagent/commands/_annotate/call.py",
+      "cartoagent/commands/_annotate/candidates.py",
+      "cartoagent/commands/_annotate/evidence.py",
+      "cartoagent/commands/_annotate/run.py",
+      "cartoagent/commands/_annotate/verify.py",
+      "cartoagent/commands/_annotate/view.py",
+      "cartoagent/commands/_figures/__init__.py",
+      "cartoagent/commands/_figures/accept.py",
+      "cartoagent/commands/_figures/collect.py",
+      "cartoagent/commands/_notebook/__init__.py",
+      "cartoagent/commands/_notebook/_common.py",
+      "cartoagent/commands/_notebook/backup.py",
+      "cartoagent/commands/_notebook/graph.py",
+      "cartoagent/commands/_notebook/made_by.py",
+      "cartoagent/commands/_notebook/new.py",
+      "cartoagent/commands/_notebook/open.py",
+      "cartoagent/commands/_notebook/run.py",
+      "cartoagent/commands/_notebook/show.py",
+      "cartoagent/commands/_notebook/status.py",
+      "cartoagent/commands/_roi/review.py",
+      "cartoagent/commands/agents.py",
+      "cartoagent/commands/align.py",
+      "cartoagent/commands/annotate.py",
+      "cartoagent/commands/cartoscope.py",
+      "cartoagent/commands/colors.py",
+      "cartoagent/commands/compare_models.py",
+      "cartoagent/commands/doctor.py",
+      "cartoagent/commands/figures.py",
+      "cartoagent/commands/genes.py",
+      "cartoagent/commands/markers.py",
+      "cartoagent/commands/names.py",
+      "cartoagent/commands/notebook.py",
+      "cartoagent/commands/report.py",
+      "cartoagent/commands/runbook.py",
+      "cartoagent/commands/sc.py",
+      "cartoagent/commands/workspace.py",
+      "cartoagent/dataset.py",
+      "cartoagent/figures.py",
+      "cartoagent/item_notebook.py",
+      "cartoagent/items.py",
+      "cartoagent/nb.py",
+      "cartoagent/notebook/__init__.py",
+      "cartoagent/notebook/backup.py",
+      "cartoagent/notebook/hashing.py",
+      "cartoagent/notebook/layout.py",
+      "cartoagent/notebook/parse.py",
+      "cartoagent/notebook/runfile.py",
+      "cartoagent/notebook/runner.py",
+      "cartoagent/notebook/status.py",
+      "cartoagent/notebook/where.py",
+      "cartoagent/notebook/write.py",
+      "cartoagent/pages/__init__.py",
+      "cartoagent/pages/context.py",
+      "cartoagent/pages/front_page.py",
+      "cartoagent/pages/links.py",
+      "cartoagent/pages/markdown.py",
+      "cartoagent/pages/prompt_page.py",
+      "cartoagent/pages/report_cell.py",
+      "cartoagent/pages/style.py",
+      "cartoagent/pages/write.py",
+      "cartoagent/paths.py",
+      "cartoagent/plotting.py",
+      "cartoagent/record.py",
+      "cartoagent/record_index.py",
+      "cartoagent/report/__init__.py",
+      "cartoagent/report/assets/draft.css",
+      "cartoagent/report/assets/links.js",
+      "cartoagent/report/assets/reading.js",
+      "cartoagent/report/changes.py",
+      "cartoagent/report/claims.py",
+      "cartoagent/report/collect.py",
+      "cartoagent/report/convert.py",
+      "cartoagent/report/export.py",
+      "cartoagent/report/render.py",
+      "cartoagent/report/shapes.py",
+      "cartoagent/report/spec.py",
+      "cartoagent/runbook.py",
+      "cartoagent/templates/group/gitignore",
+      "cartoagent/templates/runbook/README.md",
+      "cartoagent/templates/runbook/run.sh",
+      "cartoagent/templates/runbook/runbook.yaml",
+      "cartoagent/tools.py",
+      "cartoagent/transcript.py",
+      "cartoagent/viewer/__init__.py",
+      "cartoagent/viewer/coords.py",
+      "cartoagent/viewer/description.py",
+      "cartoagent/viewer/export.py",
+      "cartoagent/viewer/host.py",
+      "cartoagent/viewer/js/README.md",
+      "cartoagent/viewer/js/build.mjs",
+      "cartoagent/viewer/js/package-lock.json",
+      "cartoagent/viewer/js/package.json",
+      "cartoagent/viewer/js/src/controls.mjs",
+      "cartoagent/viewer/js/src/index.js",
+      "cartoagent/viewer/js/src/sources.mjs",
+      "cartoagent/viewer/js/src/style.mjs",
+      "cartoagent/viewer/js/src/um.mjs",
+      "cartoagent/viewer/resolve.py",
+      "cartoagent/viewer/static/THIRD_PARTY_LICENSES.txt",
+      "cartoagent/viewer/static/widget.build.json",
+      "cartoagent/viewer/static/widget.js",
+      "cartoagent/viewer/widget.py",
+      "cspell.json",
+      "docs/assets/architecture-dark.svg",
+      "docs/assets/architecture-light.svg",
+      "docs/concepts/datasets.md",
+      "docs/concepts/factor-names.md",
+      "docs/concepts/private-public.md",
+      "docs/getting-started.md",
+      "docs/guides/analysis-commands.md",
+      "docs/guides/cartoscope-browser.md",
+      "docs/guides/group-repositories.md",
+      "docs/guides/reproducible-display-items.md",
+      "docs/guides/writing-docs.md",
+      "docs/guides/writing-runbooks.md",
+      "docs/hooks/generated_pages.py",
+      "docs/index.md",
+      "docs/reference/cli-contract.md",
+      "docs/reference/display-items-format.md",
+      "docs/reference/repository.md",
+      "docs/reference/roadmap.md",
+      "mkdocs.yml",
+      "pyproject.toml",
+      "runbooks/README.md",
+      "runbooks/compare-models-kidney/README.md",
+      "runbooks/compare-models-kidney/annotations/scres1.annotations.json",
+      "runbooks/compare-models-kidney/annotations/scres1.batch01.review.json",
+      "runbooks/compare-models-kidney/annotations/scres1.batch02.review.json",
+      "runbooks/compare-models-kidney/annotations/scres1.verdicts.tsv",
+      "runbooks/compare-models-kidney/annotations/scres1.verified.annotations.json",
+      "runbooks/compare-models-kidney/annotations/t12-f24.annotations.json",
+      "runbooks/compare-models-kidney/annotations/t12-f24.batch01.review.json",
+      "runbooks/compare-models-kidney/annotations/t12-f24.verdicts.tsv",
+      "runbooks/compare-models-kidney/annotations/t12-f24.verified.annotations.json",
+      "runbooks/compare-models-kidney/annotations/t12-f48.annotations.json",
+      "runbooks/compare-models-kidney/annotations/t12-f48.batch01.review.json",
+      "runbooks/compare-models-kidney/annotations/t12-f48.batch02.review.json",
+      "runbooks/compare-models-kidney/annotations/t12-f48.verdicts.tsv",
+      "runbooks/compare-models-kidney/annotations/t12-f48.verified.annotations.json",
+      "runbooks/compare-models-kidney/annotations/xeniumranger.annotations.json",
+      "runbooks/compare-models-kidney/annotations/xeniumranger.batch01.review.json",
+      "runbooks/compare-models-kidney/annotations/xeniumranger.verdicts.tsv",
+      "runbooks/compare-models-kidney/annotations/xeniumranger.verified.annotations.json",
+      "runbooks/compare-models-kidney/apply_verdicts.py",
+      "runbooks/compare-models-kidney/figures.yaml",
+      "runbooks/compare-models-kidney/items/glom_05-panel/.gitignore",
+      "runbooks/compare-models-kidney/items/glom_05-panel/glom_05-panel.pdf",
+      "runbooks/compare-models-kidney/items/glom_05-panel/glom_05-panel.png",
+      "runbooks/compare-models-kidney/items/glom_05-panel/glom_05-panel.reproduce.md",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/data/glom_05-t12.genes_all.index",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/data/glom_05-t12.genes_all.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/data/glom_05-xrc.molecules.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/names/kidney-sc.scres1.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/names/kidney-sc.t12-f48.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/names/kidney-sc.xeniumranger.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-panel/inputs/rois/glom.glom_05.geojson",
+      "runbooks/compare-models-kidney/items/glom_05-panel/item.json",
+      "runbooks/compare-models-kidney/items/glom_05-panel/rebuild.sh",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/.gitignore",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/glom_05-zoom.caption.md",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/glom_05-zoom.pdf",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/glom_05-zoom.png",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/glom_05-zoom.reproduce.md",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/inputs/data/glom_05-t12.genes_all.index",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/inputs/data/glom_05-t12.genes_all.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/inputs/data/glom_05-zoom-t12.genes_all.index",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/inputs/data/glom_05-zoom-t12.genes_all.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/inputs/names/kidney-sc.t12-f48.tsv",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/inputs/rois/glom.glom_05.geojson",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/item.json",
+      "runbooks/compare-models-kidney/items/glom_05-zoom/rebuild.sh",
+      "runbooks/compare-models-kidney/marker-sets.glomeruli.tsv",
+      "runbooks/compare-models-kidney/marker-sets.infiltrate.tsv",
+      "runbooks/compare-models-kidney/names-changes.tsv",
+      "runbooks/compare-models-kidney/names/kidney-sc.t12-f24.labels.json",
+      "runbooks/compare-models-kidney/names/kidney-sc.t12-f24.tsv",
+      "runbooks/compare-models-kidney/names_compare.py",
+      "runbooks/compare-models-kidney/prompts/2026-11-04-compare-models.md",
+      "runbooks/compare-models-kidney/prompts/2026-11-04-redo-annotations-figures.md",
+      "runbooks/compare-models-kidney/radial.py",
+      "runbooks/compare-models-kidney/run.sh",
+      "runbooks/compare-models-kidney/runbook.yaml",
+      "runbooks/compare-models-kidney/score.py",
+      "runbooks/compare-models-kidney/summary/annotations.counts.tsv",
+      "runbooks/compare-models-kidney/summary/annotations.old-vs-new.tsv",
+      "runbooks/compare-models-kidney/summary/glom_05-crosstab-scres1.webp",
+      "runbooks/compare-models-kidney/summary/glom_05-crosstab-xeniumranger-cell.webp",
+      "runbooks/compare-models-kidney/summary/glomeruli-dotplot.webp",
+      "runbooks/compare-models-kidney/summary/glomeruli-flows.webp",
+      "runbooks/compare-models-kidney/summary/glomeruli-marker-shares.webp",
+      "runbooks/compare-models-kidney/summary/glomeruli-scores.webp",
+      "runbooks/compare-models-kidney/summary/glomeruli.enrichment.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.marker-shares.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.per-roi-f1.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.radial-zones.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.radial.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.rois.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.sankey.json",
+      "runbooks/compare-models-kidney/summary/glomeruli.scores.tsv",
+      "runbooks/compare-models-kidney/summary/glomeruli.summary.tsv",
+      "runbooks/compare-models-kidney/summary/glomerulus-maps.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate-dotplot.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate-flows.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate-maps.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate-marker-shares.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate-scores.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate.marker-shares.tsv",
+      "runbooks/compare-models-kidney/summary/infiltrate.rois.tsv",
+      "runbooks/compare-models-kidney/summary/infiltrate.sankey.json",
+      "runbooks/compare-models-kidney/summary/infiltrate.scores.tsv",
+      "runbooks/compare-models-kidney/summary/infiltrate.summary.tsv",
+      "runbooks/compare-models-kidney/summary/infiltrate_01-crosstab-scres1.webp",
+      "runbooks/compare-models-kidney/summary/infiltrate_01-crosstab-xeniumranger-cell.webp",
+      "runbooks/compare-models-kidney/summary/k31-overview.webp",
+      "runbooks/compare-models-kidney/summary/k31-radial.webp",
+      "runbooks/compare-models-kidney/summary/markers.tsv",
+      "runbooks/compare-models-kidney/summary/pairs.agreement.tsv",
+      "runbooks/compare-models-kidney/summary/pairs.best-match.tsv",
+      "runbooks/compare-models-kidney/summary/regions.composition.tsv",
+      "runbooks/compare-models-kidney/summary/regions.webp",
+      "runbooks/compare-models-kidney/summary/report.html",
+      "runbooks/compare-models-kidney/summary/report.report.provenance.json",
+      "runbooks/compare-models-kidney/summary/report.yaml",
+      "runbooks/compare-models-kidney/summary/report/history/round-002.json",
+      "runbooks/compare-models-kidney/summary/report/history/round-002.spec.yaml",
+      "runbooks/compare-models-kidney/summary/similarity.scres1.xeniumranger.tsv",
+      "runbooks/compare-models-kidney/summary/similarity.t12-f48.scres1.tsv",
+      "runbooks/compare-models-kidney/summary/similarity.t12-f48.xeniumranger.tsv",
+      "scripts/link-skills.sh",
+      "scripts/setup.sh",
+      "skills/annotate-factors/SKILL.md",
+      "skills/annotate-factors/reference/modes.md",
+      "skills/annotate-factors/reference/names-table.md",
+      "skills/annotate-regions/SKILL.md",
+      "skills/cartoagent/SKILL.md",
+      "skills/cartoscope-browser/SKILL.md",
+      "skills/cartoscope-browser/reference/bookmarks.md",
+      "skills/cartoscope-browser/reference/harness.md",
+      "skills/characterize-programs/SKILL.md",
+      "skills/characterize-programs/reference/naming.md",
+      "skills/characterize-programs/reference/reference-data.md",
+      "skills/compare-annotations/SKILL.md",
+      "skills/compare-annotations/reference/marker-shares.md",
+      "skills/compare-conditions/SKILL.md",
+      "skills/compare-conditions/reference/gradients.md",
+      "skills/compare-conditions/reference/punkst-de.md",
+      "skills/compare-models/SKILL.md",
+      "skills/define-regions/SKILL.md",
+      "skills/define-regions/reference/collaborator-export.md",
+      "skills/define-regions/reference/per-cell-review.md",
+      "skills/define-regions/reference/regions.md",
+      "skills/display-items/SKILL.md",
+      "skills/display-items/reference/item-conventions.md",
+      "skills/display-items/scripts/k_lists.py",
+      "skills/find-datasets/SKILL.md",
+      "skills/find-datasets/reference/local-runs.md",
+      "skills/gradient-profiles/SKILL.md",
+      "skills/review-in-cartoscope/SKILL.md",
+      "skills/review-in-cartoscope/reference/aliases.md",
+      "skills/review-in-cartoscope/reference/annotview-handoff.md",
+      "skills/runbooks/SKILL.md",
+      "skills/section-identification/SKILL.md",
+      "skills/session-report/SKILL.md",
+      "skills/session-report/reference/spec-format.md",
+      "skills/spatial-maps/SKILL.md",
+      "skills/spatial-maps/reference/maps.md",
+      "skills/tissue-domains/SKILL.md",
+      "skills/tissue-domains/reference/partition.md",
+      "skills/tissue-domains/reference/pipeline.md",
+      "skills/visium-hd/SKILL.md",
+      "tests/conftest.py",
+      "tests/test_annotate_apply.py",
+      "tests/test_annotate_evidence.py",
+      "tests/test_annotate_verify.py",
+      "tests/test_cli_parity.py",
+      "tests/test_cmd_report.py",
+      "tests/test_cmd_tables.py",
+      "tests/test_helpers.py",
+      "tests/test_integration_core.py",
+      "tests/test_items.py",
+      "tests/test_names.py",
+      "tests/test_plot_dotplot.py",
+      "tests/test_polish_text.py",
+      "tests/test_repo.py",
+      "tests/test_roi_review.py",
+      "tests/test_runbook.py",
+      "tests/test_skill_scripts.py",
+      "tests/test_workspace.py"
+    ]
+  },
+  "tool_versions": {
+    "punkst": "v0.1.2-47-g0294f8d",
+    "spatula": "v1.2.0-38-g7123765-modified",
+    "pmpoint": "v1.0.0-33-ge4960de",
+    "pmtiles": null
+  },
+  "python": {
+    "python": "3.12.14",
+    "matplotlib": "3.11.2",
+    "Pillow": "13.0.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scipy": "1.18.1"
+  },
+  "output_checksums": [
+    {
+      "path": "summary/results/report.html",
+      "sha256": "1b1587bb803b1c07a852120bfadb00519eed697a58dd4cb51003557e353981fe",
+      "size": 3955445
+    },
+    {
+      "path": "summary/results/report/history/round-001.json",
+      "sha256": "4506f5c9a4ede524451b107708a05b2f1aa12b05373d6df3df92a14b65a4cab3",
+      "size": 10167
+    },
+    {
+      "path": "summary/results/report/history/round-001.spec.yaml",
+      "sha256": "2b3860193dabf85b9f6a2b38d6054ac78ff7a92cc75d655889e8cd359577f37d",
+      "size": 25225
+    },
+    {
+      "path": "summary/sources.json",
+      "sha256": "da51b03529fba610afd280b67c293b04aebe860b27d1fe2b398e3d2293378732",
+      "size": 25803
+    }
+  ]
+}

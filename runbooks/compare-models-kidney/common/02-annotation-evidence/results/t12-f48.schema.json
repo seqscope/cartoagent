@@ -1,0 +1,123 @@
+{
+ "type": "object",
+ "properties": {
+  "dataset_summary": {
+   "type": "string"
+  },
+  "annotations": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "factor": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string"
+     },
+     "alias": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "cell_type",
+       "program",
+       "unresolved"
+      ]
+     },
+     "compartment": {
+      "type": "string",
+      "enum": [
+       "epithelial",
+       "immune",
+       "stromal",
+       "vascular",
+       "neural",
+       "program",
+       "other",
+       "malignant"
+      ]
+     },
+     "confidence": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ]
+     },
+     "key_genes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "alternatives": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "cell_type",
+          "program"
+         ]
+        },
+        "confidence": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        },
+        "genes": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       },
+       "required": [
+        "label",
+        "kind",
+        "confidence",
+        "genes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "rationale": {
+      "type": "string"
+     },
+     "in_candidate_set": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "factor",
+     "label",
+     "alias",
+     "kind",
+     "compartment",
+     "confidence",
+     "key_genes",
+     "alternatives",
+     "rationale",
+     "in_candidate_set"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "dataset_summary",
+  "annotations"
+ ],
+ "additionalProperties": false
+}

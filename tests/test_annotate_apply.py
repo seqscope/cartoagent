@@ -450,3 +450,37 @@ def test_report_refetches_the_model_matrix_from_the_catalog(toy):
     pmt = dict(evi, sources=dict(evi["sources"], model=str(out) + ".profiles.tsv", evidence_source="pmtiles"))
     assert R.source_refs(pmt, out.parent)["model"] == "f6.profiles.tsv"
     assert R.report_matrix(pmt) is None
+
+
+def test_report_finds_the_model_of_evidence_written_in_a_notebook_step(toy, monkeypatch):
+    """Evidence of a notebook step names a cache file as <cache>/... and a Runbook file relative to the Runbook
+    (tools.mask_machine_paths); the report still finds the matrix, with no Catalog to fall back on."""
+    from cartoagent import tools
+    env, folder, out, evi = toy
+    model = Path(evi["sources"]["model"])
+    want = R.report_matrix(evi)
+    # a local profiles file of the Runbook (PMTiles pseudobulk): relative to the Runbook, read from a unit's results
+    rb = env / "rb"
+    res = rb / "common" / "02-a" / "results"
+    res.mkdir(parents=True)
+    (rb / "runbook.yaml").write_text("name: rb\n")
+    prof = res / "f6.profiles.tsv"
+    prof.write_bytes(model.read_bytes())
+    src = tools.mask_machine_paths({"model": str(prof), "evidence_source": "pmtiles"}, rb)
+    assert src["model"] == "common/02-a/results/f6.profiles.tsv"
+    step = dict(evi, sources=dict(evi["sources"], **src))
+    got = R.report_matrix(step, res)
+    assert got is not None and got.equals(want)
+    assert R.source_refs(step, res)["model"] == "f6.profiles.tsv"
+    # a table in the cache, with no Catalog route (a local Run directory, or evidence_source set)
+    cached = env / "cache" / "remote" / "x" / model.name
+    cached.parent.mkdir(parents=True)
+    cached.write_bytes(model.read_bytes())
+    src = tools.mask_machine_paths({"model": str(cached)}, rb)
+    assert src["model"] == "<cache>/remote/x/" + model.name
+    step = dict(evi, catalog=None, sources=dict(evi["sources"], **src, evidence_source="pmtiles"))
+    got = R.report_matrix(step, res)
+    assert got is not None and got.equals(want)
+    assert R.source_refs(step, res)["model"] == src["model"]            # stays masked in the report
+    # a published Catalog table: the masked path is found too (no re-fetch needed)
+    assert R.report_matrix(dict(evi, sources=dict(evi["sources"], **src)), res).equals(want)

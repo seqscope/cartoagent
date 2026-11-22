@@ -1,0 +1,219 @@
+{
+ "0": {
+  "current": "DistalConvolutedTubule_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule_1"
+ },
+ "1": {
+  "current": "ThickAscendingLimb_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_1"
+ },
+ "2": {
+  "current": "ThickAscendingLimb_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_2"
+ },
+ "3": {
+  "current": "ProximalTubule_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_1"
+ },
+ "4": {
+  "current": "ProximalTubule_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_2"
+ },
+ "5": {
+  "current": "ThickAscendingLimb_3",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_3"
+ },
+ "6": {
+  "current": "ProximalTubuleStressResponse",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleStressResponse"
+ },
+ "7": {
+  "current": "ThickAscendingLimb_4",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_4"
+ },
+ "8": {
+  "current": "PrincipalCellProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "PrincipalCellProgram"
+ },
+ "9": {
+  "current": "DistalNephronNeuronalProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalNephronNeuronalProgram"
+ },
+ "10": {
+  "current": "DistalConvolutedTubule_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule_2"
+ },
+ "11": {
+  "current": "DistalNephronCystogenicProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalNephronCystogenicProgram"
+ },
+ "12": {
+  "current": "ProximalTubuleS1S2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleS1S2"
+ },
+ "13": {
+  "current": "VascularSmoothMuscleCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "VascularSmoothMuscleCell"
+ },
+ "14": {
+  "current": "ProximalTubuleS2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubuleS2"
+ },
+ "15": {
+  "current": "IntercalatedCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "IntercalatedCell"
+ },
+ "16": {
+  "current": "GlomerularEndothelium_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "GlomerularEndothelium_1"
+ },
+ "17": {
+  "current": "Podocyte",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "Podocyte"
+ },
+ "18": {
+  "current": "ThickAscendingLimb_5",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_5"
+ },
+ "19": {
+  "current": "VascularSmoothMuscle",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "VascularSmoothMuscle"
+ },
+ "20": {
+  "current": "RenalProgenitorTubularCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "RenalProgenitorTubularCell"
+ },
+ "21": {
+  "current": "BetaIntercalatedCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "BetaIntercalatedCell"
+ },
+ "22": {
+  "current": "StromalProgenitorFibroblast",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "StromalProgenitorFibroblast"
+ },
+ "23": {
+  "current": "InjuredProximalTubule",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "InjuredProximalTubule"
+ },
+ "24": {
+  "current": "GlomerularEndothelium_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "GlomerularEndothelium_2"
+ },
+ "25": {
+  "current": "GlomerularEndothelium_3",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "GlomerularEndothelium_3"
+ },
+ "26": {
+  "current": "PodocyteProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "PodocyteProgram"
+ },
+ "27": {
+  "current": "PrincipalCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "PrincipalCell"
+ },
+ "28": {
+  "current": "LymphaticEndothelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "LymphaticEndothelium"
+ },
+ "29": {
+  "current": "MyeloidLymphoidImmuneInfiltrate",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "MyeloidLymphoidImmuneInfiltrate"
+ },
+ "30": {
+  "current": "DistalConvolutedTubule_3",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule_3"
+ }
+}

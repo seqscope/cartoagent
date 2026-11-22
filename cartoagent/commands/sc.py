@@ -99,7 +99,7 @@ def register(subparsers):
                    help="Samples to convert: 'all' (default: every Sample) or a comma list of Sample keys or ids")
     g.add_argument("--runbook", type=stripped, default=None,
                    help="Runbook whose Aliases name Datasets (default: $CARTOAGENT_RUNBOOK, or the Runbook "
-                        "OUT lies in)")
+                        "OUT lies in, else the Runbook the current folder lies in)")
     g.add_argument("--cell-model", type=stripped, default=None,
                    help="cell or square-bin model whose '<model>-cell' labels the cells (default: the Sample's only "
                         "cell model; asks when there are several). With pseudo-cells it labels each square by "

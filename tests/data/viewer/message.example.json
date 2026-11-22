@@ -1,0 +1,73 @@
+{
+  "frame_lonlat": [
+    [0.016169, 0.071867],
+    [0.019762, 0.071867],
+    [0.019762, 0.069173],
+    [0.016169, 0.069173]
+  ],
+  "bearing": 0,
+  "mirror": true,
+  "aspect": 1.333333,
+  "box": [640, 480],
+  "um_per_px": 0.625,
+  "max_bounds": [[-0.01, -0.01], [0.11, 0.12]],
+  "expansion": 1.0,
+  "background": "#000000",
+  "layers": [
+    {
+      "id": "l0",
+      "kind": "raster",
+      "label": "dapi",
+      "visible": true,
+      "opacity": 1.0,
+      "source": {"url": "https://cartostore.s3.amazonaws.com/example-collection/example-dataset/dapi.pmtiles"},
+      "role": "raster",
+      "paint": null,
+      "colors": null,
+      "geojson": null,
+      "min_show_zoom": null,
+      "max_request_bytes": null
+    },
+    {
+      "id": "l1",
+      "kind": "cells",
+      "label": "cells",
+      "visible": true,
+      "opacity": 1.0,
+      "source": {"key": "k1"},
+      "role": "polygons",
+      "paint": {"edges": "#ffffff", "edge_width_um": 0.5},
+      "colors": null,
+      "geojson": null,
+      "min_show_zoom": null,
+      "max_request_bytes": null
+    },
+    {
+      "id": "l2",
+      "kind": "outline",
+      "label": "glomeruli",
+      "visible": true,
+      "opacity": 1.0,
+      "source": null,
+      "role": null,
+      "paint": {"color": "roi", "width": 2},
+      "colors": null,
+      "geojson": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "properties": {"name": "glom_05", "color": "#D55E00"},
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [[[0.0170, 0.0712], [0.0185, 0.0712], [0.0185, 0.0700], [0.0170, 0.0712]]]
+            }
+          }
+        ]
+      },
+      "min_show_zoom": null,
+      "max_request_bytes": null
+    }
+  ],
+  "notes": ["no H&E in this Catalog (rasters: dapi, sge)"]
+}

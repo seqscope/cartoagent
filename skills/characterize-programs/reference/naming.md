@@ -55,7 +55,7 @@ names:
   creates the store and records the rows already approved in the table. If the model was refitted since the
   store was written, approve refuses (exit 4): tell the user, and move the old store away only on their word.
   `names reject` marks a name the user turned down. Neither touches other rows. Also record the decision (who,
-  when, why) in the README's *How the prompt was handled*.
+  when, why) in the note above the step that reads the names.
 - What outputs show: approved rows of the Runbook's tables override the Catalog's names in every table, map and
   legend (`names show <alias> -l <layer>` lists each name with its source and status; so does `info --factors`).
   Draft rows apply only with `--draft-names`; then every figure caption and summary must say "draft names".

@@ -57,7 +57,7 @@ def test_skill_vocabulary_joint_models_only():
 
 def test_runbooks_skill_summary_key():
     text = (REPO / "skills/runbooks/SKILL.md").read_text()
-    assert re.search(r"`summary:` key of `runbook.yaml` is a one-line description", text)
+    assert re.search(r"`summary:` key of `runbook.yaml` is the answer in two or three sentences", text)
 
 
 def test_repository_layout_lists_every_module_and_command():

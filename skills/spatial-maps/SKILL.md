@@ -1,18 +1,24 @@
 ---
 name: spatial-maps
 description: >
-  Draw pixel-aligned spatial maps of a Dataset with cartoagent: factors, segmentation clusters, external labels,
-  genes, cell or square polygons, hexagons, jittered molecules and raster PMTiles (DAPI, H&E, model rasters; `raster
-  show` / `raster crop`), for an ROI, a box or the whole Sample. Covers frame and scale, highlighting labels, matched
-  colours across layers (`colors match`), colour tables, orientation (`--orient yup`), panels with legends (`plot
-  panel`), locators (`--overview`), hexagon heatmaps (`draw hex --heat`), one scale for a grid (`--same-scale`), image
-  registration (`raster register`), a second Sample in the first one's frame (`draw --rigid`), and looking at every
-  map. Use for "show me a map of X", "draw factor / gene / cell type X", "where is X on the tissue", "highlight",
-  "same colours in both maps", "DAPI", "H&E", "cell boundaries", "heatmap of factor K", "locator", "same scale",
-  "rotate the map", "make a panel", "is the image aligned", "serial section in the same frame".
+  Draw pixel-aligned spatial maps of a Dataset with cartoagent: factors, cell clusters, genes, cell polygons,
+  hexagons, molecules and image rasters (DAPI, H&E), for an ROI, a box or the whole Sample; panels, legends,
+  matched colours, and the interactive map of a notebook. Use for "show me a map of X", "draw factor / gene /
+  cell type X", "where is X on the tissue", "DAPI", "H&E", "make a panel", "interactive map".
 ---
 
 # Spatial maps
+
+**Scope in full.** Draw pixel-aligned spatial maps of a Dataset with cartoagent: factors, segmentation clusters,
+external labels, genes, cell or square polygons, hexagons, jittered molecules and raster PMTiles (DAPI, H&E, model
+rasters; `raster show` / `raster crop`), for an ROI, a box or the whole Sample. Covers frame and scale,
+highlighting labels, matched colours across layers (`colors match`), colour tables, orientation (`--orient yup`),
+panels with legends (`plot panel`), locators (`--overview`), hexagon heatmaps (`draw hex --heat`), one scale for a
+grid (`--same-scale`), image registration (`raster register`), a second Sample in the first one's frame (`draw
+--rigid`), and the interactive map of a notebook. Use for "show me a map of X", "draw factor / gene / cell type X",
+"where is X on the tissue", "highlight", "same colours in both maps", "DAPI", "H&E", "cell boundaries", "heatmap of
+factor K", "locator", "rotate the map", "make a panel", "is the image aligned", "serial section", "interactive
+map", "pan and zoom".
 
 Every `draw` image of one frame (same `-r`/`--bbox`, `--pad`, `--scale`) has the same size and bounds, so maps of
 different layers and tools overlay pixel for pixel. Each writes `<out>[.<roi>].<what>.png`, a `<png>.json`
@@ -38,7 +44,7 @@ detail: [reference/maps.md](reference/maps.md).
 
 ```bash
 cartoagent draw factors -d <ds> -s <sample> -m <model> --cell-model <cm> -r <roi>.geojson --pad 40 --outline \
-    -l <model>,<cm>-cell -o <runbook>/results/maps/<roi>
+    -l <model>,<cm>-cell -o <runbook>/common/<NN>-<what>/cache/maps/<roi>
 cartoagent draw genes  -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 2 -g <G1,G2> --density-background -o ...
 cartoagent raster show -d <ds> -s <sample>                       # rasters, kind, zooms, µm/px, bounds
 cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.25 --raster dapi -o ...
@@ -123,9 +129,47 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 - Draw and plot every image of one figure with the same names, as with colours: pass the same `--names` and
   `--draft-names` to every call.
 
+## The interactive map
+
+A view can also be shown live, with pan and zoom, in a notebook cell. It is for looking only: the static image
+is the result that is checked, kept and shown in a report, and nothing may be computed from the map. Offer it
+when the user works in JupyterLab and wants to look around a field; do not use it in place of a `draw` image.
+
+```python
+from cartoagent import viewer
+
+desc = viewer.describe("<alias>", bbox=[xmin, ymin, xmax, ymax], scale=0.5, layers=["dapi", "cells"],
+                       outlines=["../../common/<NN>-<what>/results/<rois>.geojson"])
+nb.draw(desc, out="cache/maps/<name>")     # the static images of the same description, as draw steps
+viewer.show_map(desc)                      # the map; prints one line and makes no file
+```
+
+- **One description, two drawings.** `viewer.describe` takes the same frame, scale and orientation as the `draw`
+  commands (`bbox`, or `roi="<file>", pad=25`; `orient`, `rotate_deg`). `nb.draw` runs the matching `draw
+  raster` and `draw cells` commands; the map shows the same frame at the same µm per pixel.
+- **Layers today:** image layers by name (`"dapi"`, an H&E raster), cell outlines and fills (`"cells"`,
+  `"cells:<cell model>"`), and ROI outlines. **Not built yet:** maps coloured by label (factors, hexagons) and
+  molecules or genes on the map; draw those with `draw factors`, `draw hex`, `draw genes`, `draw molecules`.
+- **JupyterLab only.** In a run from the command line, in a plain Python session or without the extra, one line
+  says why there is no map and the static image is still made. A run by `cartoagent notebook run` prints only
+  the fixed line, so the stored notebook does not change.
+- **Where the tiles come from.** A Dataset in CartoStore or another public bucket is read by the browser
+  directly. Local files with tiles (a local Catalog, a Run directory with its PMTiles) are read through the
+  connection JupyterLab already has, so no second port is opened: over an SSH tunnel to a cluster, forwarding
+  the one Jupyter port is enough. A Dataset opened as FICTURE2 output only has no tiles: there is no map, only
+  the static image.
+- **Looking around, then fixing the view.** While exploring, `m = viewer.show_map(desc)` and `m.print_view()`
+  prints the current view as `--bbox ...` in µm; copy it into the description. In a notebook that must run
+  clean, `viewer.show_map(desc)` stands alone on its line: its value is `None` there.
+- **A page to open without JupyterLab:** `viewer.to_html(desc, "cache/<name>.map.html", image="<static
+  image>.png")` writes one local HTML file with the map and the static image side by side, for a Dataset in a
+  public bucket (a layer read from a local file is refused). It is a local file; never upload it.
+- **Install:** `pip install 'cartoagent[map]'` and JupyterLab 4.4 or newer (`pip install jupyterlab`) in the
+  same environment; running notebooks from the command line needs `'cartoagent[notebook]'`.
+
 ## Look before reporting
 
-Read every PNG. Check: the structure is in frame and the outline is where expected; colours are distinct and
+Open every image and look at it. Check: the structure is in frame and the outline is where expected; colours are distinct and
 match the legend; density is legible (else change `--scale`); black areas are understood; the same biology has
 the same colour in every panel; a magnified view has its locator. Describe each image in one line with its path,
 what its basemap is (DAPI, H&E, transcript density) and whether its names are draft.

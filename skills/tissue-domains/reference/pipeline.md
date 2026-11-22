@@ -115,8 +115,8 @@ by joining `sections detect`'s hexagon table to `prep/hex.txt` on hexagon centre
 Switching `regions` in one run directory stales every stage after the regions. To compare the routes, copy the config
 to a second file with its own `out`, `"regions": "tree"` and `"kit"` set to the first run's finished `kit/`, so both
 routes cut the same kit. Compare the two region maps hexagon by hexagon (both rows files are in `prep/hex.txt` order:
-a contingency table and the adjusted Rand index over hexagons in a region in both, from a short `.venv/bin/python`
-script), and use each route's own noise floor: the two peel draws for the peel, and the chosen λ against its finer
+a contingency table and the adjusted Rand index over hexagons in a region in both, from a short saved script run
+with `<checkout>/.venv/bin/python`), and use each route's own noise floor: the two peel draws for the peel, and the chosen λ against its finer
 grid neighbour for the tree. A difference at or under the floor is not a difference between the routes; agreement
 does not say which route is right.
 

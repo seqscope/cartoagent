@@ -1,0 +1,350 @@
+{
+ "format": "cartoagent notebook run",
+ "format_version": 1,
+ "notebook": "common/01-regions/notebooks/01-regions.ipynb",
+ "steps": [
+  {
+   "key": "0ca807786238:0",
+   "cell_sha256": "0ca8077862384bfef2a3cae3598e9dac6d4db39a7acdd736d5886028c3d2a15e",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent info",
+   "record": null,
+   "reads": [],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "0ca807786238:1",
+   "cell_sha256": "0ca8077862384bfef2a3cae3598e9dac6d4db39a7acdd736d5886028c3d2a15e",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent info",
+   "record": null,
+   "reads": [],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "0ca807786238:2",
+   "cell_sha256": "0ca8077862384bfef2a3cae3598e9dac6d4db39a7acdd736d5886028c3d2a15e",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent info",
+   "record": null,
+   "reads": [],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "0ca807786238:3",
+   "cell_sha256": "0ca8077862384bfef2a3cae3598e9dac6d4db39a7acdd736d5886028c3d2a15e",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent info",
+   "record": null,
+   "reads": [],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "311d28195aaa:0",
+   "cell_sha256": "311d28195aaad2bfec9c513258e416b5c79c71b1a42b74d9413608334d9e90ca",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent roi detect",
+   "record": "common/01-regions/results/glom.rois.provenance.json",
+   "reads": [
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    }
+   ],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/01-regions/results/glom.rois.tsv",
+     "sha256": "30104d725f1411e58a3b21bce1e6a977a3e3da3b4397474142c71d9d8f9ceedd",
+     "size": 723
+    },
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/glom.glom_01.geojson",
+     "sha256": "a2feee2289d2b222b3c3c34e4f514bc0c9051a9946691cfde55160d83b415328",
+     "size": 6212
+    },
+    {
+     "path": "common/01-regions/results/glom.glom_02.geojson",
+     "sha256": "e6e1ad934e4d37d5e73fbd3b1b689213fdbd881203ea3ab527551ce319dbc3e2",
+     "size": 6206
+    },
+    {
+     "path": "common/01-regions/results/glom.glom_03.geojson",
+     "sha256": "565d8e4d73a87a8e0bf1f2f8e137de3d7470335c0b27730e67906dfdc5ae1e1f",
+     "size": 6210
+    },
+    {
+     "path": "common/01-regions/results/glom.glom_04.geojson",
+     "sha256": "5eecde20440d1dea10b6bd195759ec50952e28c5aa81921969e2701dfa909bf2",
+     "size": 6199
+    },
+    {
+     "path": "common/01-regions/results/glom.glom_05.geojson",
+     "sha256": "735a562a028b32dfa995907e8871febea726c45105843c66c5a00c9e68cddf4d",
+     "size": 6209
+    },
+    {
+     "path": "common/01-regions/results/glom.overview.png",
+     "sha256": "e0d4acaa6ff5accfae60f5b924ab330cf66949e0f16eb42bd8381196f6f8469b",
+     "size": 1022291
+    },
+    {
+     "path": "common/01-regions/results/glom.rois.provenance.json",
+     "sha256": "ae98e33b77c5c4523eb539c4a196bfe2c782c542ce167782d02d4870fba773e2",
+     "size": 68120
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "a3e8464b5808:0",
+   "cell_sha256": "a3e8464b58085ce6d09145e84fcd04f852a371d66113d0298e21fbaa5c07aaae",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent roi detect",
+   "record": "common/01-regions/results/infiltrate.rois.provenance.json",
+   "reads": [
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    }
+   ],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/01-regions/results/infiltrate.rois.tsv",
+     "sha256": "9df4f9211e02fb42403b635c44bc389ebfb275155207adb68b1e63bdc5b4b2af",
+     "size": 612
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.rois.geojson",
+     "sha256": "8373585b1a84f353e5e7a29bdecdc824db67e1434f43b1bcb6cb3405a9d4d1f1",
+     "size": 18004
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_02.geojson",
+     "sha256": "18b8ea6ce9d994da85bb3f0e1e35f399bc6151630b081e2a0917f4bfc3b26b1d",
+     "size": 5514
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.overview.png",
+     "sha256": "de872e5d2b304e0f64a5463341535a1bd43a6e1f7329898f76ab6095e7503028",
+     "size": 2685963
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.rois.provenance.json",
+     "sha256": "84dad273857f717cef1e3c7af70ca544228b5f1d84984208b7a9faeab77d145f",
+     "size": 30399
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "ecdd185ff23d:0",
+   "cell_sha256": "ecdd185ff23db3c4862addd6caed90436475e2395b42af6b84e5b282f348b0d1",
+   "context_sha256": "c2807721113c3a0fe65fc7bb0b790a51393a0b8dd1f5179db46333d1b0078e40",
+   "clean": true,
+   "command": "cartoagent roi show",
+   "record": "common/01-regions/results/overview.overview.provenance.json",
+   "reads": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    }
+   ],
+   "needs": [
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/01-regions/results/overview.overview.png",
+     "sha256": "56214ec569bb8e130878ed51b715cea60695725f9ee4d4659500596d50fd7337",
+     "size": 1037589
+    },
+    {
+     "path": "common/01-regions/results/overview.overview.provenance.json",
+     "sha256": "91b19445809e5da25e970dd777c8dc97882458ed53cd912623b125530790b8b5",
+     "size": 66222
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  }
+ ],
+ "clean": {
+  "ok": true,
+  "date": "2026-11-21T11:25:55",
+  "code_sha256": "0c779ddd09642d6929fc2915aa601baa3d9ff0ebd19287fd8f520e746d2536ab",
+  "seconds": 35,
+  "cartoagent": {
+   "version": "0.1.0",
+   "commit": "9f6ffc0ae74641012a3ffa7935d3e4cd1ebc09b3"
+  }
+ },
+ "last_failure": null
+}

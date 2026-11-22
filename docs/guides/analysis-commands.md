@@ -41,13 +41,14 @@ Two rules hold for every family:
 ## A typical chain
 
 This chain looks at the `igan` Sample of a kidney Multi-sample dataset. It writes into a Runbook
-(`personal/<name>/results/…`, run in the Workspace), so its outputs, provenance and Aliases stay together. `D`, `M` and `O` are
+(`personal/<name>/common/01-first-look/cache/…`, run in the Workspace: the working folder of a common group, made
+with `cartoagent notebook new --common first-look --runbook <name>`), so its outputs, provenance and Aliases stay together. `D`, `M` and `O` are
 shell variables for brevity.
 
 ```bash
 M=xenium-human-kidney-igan-healthy-multisample-20260717
 D="-d $M -s igan"
-O=personal/kidney-igan-first-look/results
+O=personal/kidney-igan-first-look/common/01-first-look/cache
 
 # 1. describe: Models (with their family), Layers, Factors
 cartoagent info $D
@@ -73,15 +74,18 @@ cartoagent markers $D --roi $O/roi/boxA.geojson --layer t12-f24 -o $O/de/a
 cartoagent de region $D -r $O/roi/boxA.geojson -r $O/roi/boxB.geojson --layer t12-f24 -o $O/de/a_vs_b
 cartoagent de samples -d $M -r $O/roi/boxA.geojson --layer t12-f24 -o $O/de/igan_vs_nondiseased
 
-# 6. the Summary of this round
-cartoagent report init --runbook kidney-igan-first-look
-cartoagent report check --runbook kidney-igan-first-look
-cartoagent report build --runbook kidney-igan-first-look
+# 6. the Report of this round: its notebook and its words once, then the page
+cartoagent notebook new --report --runbook kidney-igan-first-look
+cartoagent report export --runbook kidney-igan-first-look
 ```
+
+Step 6 needs the tables and images it cites to be made by steps of a notebook, in a `results/` folder
+([Working with notebooks](notebooks.md#the-report)). For a quick page from files in `cache/`, or with no
+Runbook, write a `report.yaml` instead: `cartoagent report init`, `report check`, `report build`.
 
 The boxes, Factor ids and Layers above only show the shape of a chain. Read the real ones from `info`, and let
 the user choose the Model, the Factors and the regions: those are scientific decisions. Complete chains, with
-the reasons for each choice and their Summaries, are in the Public Runbooks (see *Runbooks* on this site).
+the reasons for each choice and their Reports, are in the Public Runbooks (see *Runbooks* on this site).
 
 ## Habits that keep a chain cheap and honest
 
@@ -97,12 +101,13 @@ the reasons for each choice and their Summaries, are in the Public Runbooks (see
 - **Parse with `--json`.** It prints one JSON object. Exit code 3 means "ask the user" and comes with `choices`
   (which Sample, which Model, …); see the [CLI contract](../reference/cli-contract.md).
 - **Keep the provenance.** Every output has a `.provenance.json` with the exact command and tool calls. A Runbook's
-  `run.sh` repeats the chain from the Catalogs.
+  notebooks repeat the chain from the Catalogs: a command whose result is used again is copied into a notebook
+  cell ([Working with notebooks](notebooks.md)).
 - **Look before you report.** Open every PNG you produce, and check every number against its TSV.
 
 ## Which skill drives which family
 
-In Claude Code the skills chain these commands and stop where a decision is yours. The core skill
+With an agent, the skills chain these commands and stop where a decision is yours. The core skill
 `skills/cartoagent/SKILL.md` routes each type of request:
 
 | Request | Skill |

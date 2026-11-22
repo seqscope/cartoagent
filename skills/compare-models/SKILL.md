@@ -1,23 +1,30 @@
 ---
 name: compare-models
 description: >
-  Find correspondences between factor models with cartoagent `compare-models`: different K on one Sample (the
-  vetted K against every other published K), a single-Sample fit vs a joint fit, models of different Datasets or
-  platforms, serial sections put in one frame (`align`), and programs vs external labels. Gene-profile similarity
-  with one-to-one (Hungarian) matching, spatial co-occurrence when both models decode the same molecules
-  (`--spatial`), heatmaps (`plot similarity`), colours carried across models (`colors match`). Explains matched /
-  weak / unmatched, margins, many-to-one refinements, empty factors. Choosing K with `models qc` and its step
-  rule. Use for "do these models find the same programs", "match factors across Models / Datasets / platforms",
-  "which coarse factor becomes which fine factors", "is program X reproduced in Dataset Y", "serial section",
-  "compare models", "similarity heatmap", "which K", "choose K", "is a larger K better".
+  Find which factors of one model correspond to those of another with cartoagent `compare-models`: different K on
+  one Sample, single-Sample vs joint fits, other Datasets or platforms, serial sections, programs vs external
+  labels; and choose K (`models qc`). Use for "do these models find the same programs", "match factors across
+  models", "is program X reproduced in Dataset Y", "similarity heatmap", "which K", "serial section".
 ---
 
 # Compare models
 
+**Scope in full.** Find correspondences between factor models with cartoagent `compare-models`: different K on one
+Sample (the vetted K against every other published K), a single-Sample fit vs a joint fit, models of different
+Datasets or platforms, serial sections put in one frame (`align`), and programs vs external labels. Gene-profile
+similarity with one-to-one (Hungarian) matching, spatial co-occurrence when both models decode the same molecules
+(`--spatial`), heatmaps (`plot similarity`), colours carried across models (`colors match`). Explains matched /
+weak / unmatched, margins, many-to-one refinements, empty factors. Choosing K with `models qc` and its step rule.
+Use for "do these models find the same programs", "match factors across Models / Datasets / platforms", "which
+coarse factor becomes which fine factors", "is program X reproduced in Dataset Y", "serial section", "compare
+models", "similarity heatmap", "which K", "choose K", "is a larger K better".
+
 Factor ids are Model-specific: K of one Model has nothing to do with K of another, even on the same tissue. Programs
 are matched by evidence (gene profiles, spatial co-occurrence, markers). `compare-models` is descriptive: no
 p-values. Reading the tables in detail: [reference/reading-matches.md](reference/reading-matches.md).
-`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
+variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
+Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
 
 ## Choose the evidence
 

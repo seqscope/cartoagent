@@ -1,18 +1,23 @@
 ---
 name: annotate-regions
 description: >
-  Run the naming loop over the regions of one Sample and the factors behind them with cartoagent: round 0 names the
-  factors from their genes (`annotate packets --round 0`, the agent's proposals, `annotate packets merge`); each round
-  then tags the regions and fine domains of a Domain partition or a tissue-domains run, runs the anatomy gate
-  against the user's Anatomy reference, shows it all on the local review page (`annotate view build --regions`: map,
-  region evidence, label history, home-check lights, compare mode, alluvials), renames factors with the region
-  labels as evidence, reports label status (`annotate status`), records the round, applies the stop rule and,
-  on the user's go, writes a Label release (`names release`). Use for "name the tissue regions", "label the regions",
-  "name the domains", "annotation loop", "round 0 names", "evidence packets", "anatomy gate", "home and abroad", "stop
-  rule", "release the labels", "send this region to CartoScope".
+  Run the naming loop over the regions and fine domains of one Sample and the factors behind them with
+  cartoagent: round-0 factor names, region labels, the anatomy gate, the local review page, the stop rule and a
+  Label release. Use for "name the tissue regions", "label the regions", "name the domains", "annotation loop",
+  "anatomy gate", "stop rule", "release the labels".
 ---
 
 # Annotate regions
+
+**Scope in full.** Run the naming loop over the regions of one Sample and the factors behind them with cartoagent:
+round 0 names the factors from their genes (`annotate packets --round 0`, the agent's proposals, `annotate packets
+merge`); each round then tags the regions and fine domains of a Domain partition or a tissue-domains run, runs the
+anatomy gate against the user's Anatomy reference, shows it all on the local review page (`annotate view build
+--regions`: map, region evidence, label history, home-check lights, compare mode, alluvials), renames factors with
+the region labels as evidence, reports label status (`annotate status`), records the round, applies the stop rule
+and, on the user's go, writes a Label release (`names release`). Use for "name the tissue regions", "label the
+regions", "name the domains", "annotation loop", "round 0 names", "evidence packets", "anatomy gate", "home and
+abroad", "stop rule", "release the labels", "send this region to CartoScope".
 
 This skill names **regions, the fine domains inside them and the factors behind both**, round by round, until the
 names stop moving. Factor names label regions, the anatomy gate removes region labels a Tissue section cannot hold,
@@ -31,7 +36,10 @@ ledger, the full command list per step and the failure catalogue are in [referen
 Placeholders: `<ds>` the Dataset (an Alias of the Runbook), `<store>` = `names/<alias>.<model>.labels.json`,
 `<part>` a Domain partition `PREFIX.geojson` (with `PREFIX.assignments.tsv.gz` beside it), `<run>` a finished
 `tissue-domains run` (its output folder or config.json), `<ref>` the Marker reference, `<anat>` the Anatomy
-reference, `<dir>` = `<runbook>/results/annotate/regions`. Write paths out in full.
+reference, `<dir>` = `<runbook>/common/<NN>-<what>/results/annotate/regions`
+(the `results/` of a common group, not its `cache/`: the proposals, gate results and rounds kept there are
+Judgements, listed under `judgements:` in `runbook.yaml`; `<runbook>/results/annotate/regions` in a Runbook of
+the earlier layout, one with `run.sh`; skill `cartoagent`, *Where outputs go*). Write paths out in full.
 
 ## What the loop claims, and what it does not
 
@@ -59,8 +67,8 @@ reference, `<dir>` = `<runbook>/results/annotate/regions`. Write paths out in fu
    gate. The merge refuses the other kinds. A factor name still cites the factor's own genes.
 5. **Nothing changes K, λ or the reference by itself.** A gate `RECOMMEND revisit lambda / K` line is a question for
    the user; `annotate status --ref` writes a proposed reference diff and never edits the reference; `combine` and
-   `subfactorize` run only on the user's decision. Log every such decision in the README's *How the prompt was
-   handled*.
+   `subfactorize` run only on the user's decision. Log every such decision in the note above the step it
+   changes.
 
 ## 0. Setup (once per Sample)
 
@@ -160,7 +168,7 @@ The page's **queue for CartoScope** button (served pages only), or `cartoagent a
 coordinates, CartoScope ROI format) and a queue entry. **Nothing is uploaded.** Then follow `cartoscope-browser`:
 `cartoagent cartoscope stage --dataset <ds> --roi <file>` prepares the upload; uploads are confirmed once per batch
 (list the titles); every Bookmark save is approved on its own, always Unlisted. Record a saved Bookmark with
-`cartoagent annotate view handoff-done <dir>/view --id <layer>.<id> --bookmark <url>` and in the Runbook README.
+`cartoagent annotate view handoff-done <dir>/view --id <layer>.<id> --bookmark <url>` and in the note above the step it belongs to.
 
 ## 6. Stop and release
 
@@ -174,7 +182,7 @@ coordinates, CartoScope ROI format) and a queue entry. **Nothing is uploaded.** 
   ```
 
   `--allow-open` (release while the rule says continue) only on the user's explicit word; it is recorded. A Label
-  release is a local folder; draft names stay draft in it. Record its path in the Runbook README.
+  release is a local folder; draft names stay draft in it. Record its path in the note above the step that wrote it.
 
 ## Report each round
 

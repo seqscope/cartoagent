@@ -12,7 +12,8 @@ repository is public.
 | Concepts › Glossary | `CONTEXT.md` |
 | CLI | the argparse definitions in `cartoagent/commands/*.py` (help strings are the docs) |
 | Skills › one page each | `skills/<name>/SKILL.md` |
-| Runbooks › one page each | `runbooks/<name>/README.md` (+ its `summary/` files) |
+| Runbooks › the list | `runbooks/<name>/runbook.yaml` (title and summary of each) |
+| Runbooks › one entry each | the Runbook's own pages, copied: `index.html`, `prompt.html`, `summary/results/report.html` and the result files they link |
 
 New skills and runbooks appear in the navigation automatically. A new hand-written page under `docs/` must
 be added to `nav` in `mkdocs.yml`; the strict build fails otherwise.

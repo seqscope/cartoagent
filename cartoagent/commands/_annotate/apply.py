@@ -2,7 +2,7 @@
 review tables, a local HTML report and (with --names-out) DRAFT rows in a Names table plus a labels-store pass.
 
 Inputs: <out>.annotations.json, or every <out>.batchNN.annotations.json of a batched prompt, written by the
-annotator (agent mode: the Claude Code agent, from <out>[.batchNN].prompt.md of `annotate evidence`), and
+annotator (agent mode: the agent, from <out>[.batchNN].prompt.md of `annotate evidence`), and
 <out>.evidence.json with <out>.names.json beside it.
 
 Outputs (prefix -o, default <out>):
@@ -26,11 +26,10 @@ import hashlib
 import json
 import logging
 import shlex
-import sys
 import time
 from pathlib import Path
 
-from cartoagent import labels as L, names as N, tools
+from cartoagent import agents, labels as L, names as N, tools
 from cartoagent.annotate import evidence as E, report as R, review as V, scheme as S
 from cartoagent.cli import echo, stripped
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -38,14 +37,16 @@ from cartoagent.tsv import write_tsv
 
 log = logging.getLogger("cartoagent")
 
-DEFAULT_ANNOTATOR = "Claude Code agent"
+# Who is recorded when --annotator is not given: agents.agent_name(), read when the command runs.
+ANNOTATOR_HELP = (f"the name in ${agents.ENV_AGENT}; else '{agents.CLAUDE_CODE_AGENT}' in a shell started by "
+                  "Claude Code, else 'agent'")
 
 
 def register(sub):
     p = sub.add_parser(
         "apply", help="check an annotations JSON against its evidence; write cartloader's tables, review tables, "
                       "an HTML report and (--names-out) DRAFT names",
-        description="Check the annotations JSON the annotator wrote (agent mode: the Claude Code agent, from the "
+        description="Check the annotations JSON the annotator wrote (agent mode: the agent, from the "
                     "prompt of `cartoagent annotate evidence`) against the evidence: cartloader's response schema, "
                     "every requested factor answered once, and key genes that are on the gene panel and were shown "
                     "for that factor. Errors exit 4 (validation.tsv says why) unless --allow-errors. Writes "
@@ -60,9 +61,9 @@ def register(sub):
     p.add_argument("--evidence", help="evidence JSON (default: <out>.evidence.json beside the annotations)")
     p.add_argument("--out", "-o", help="output prefix (default: <out> of the annotations files). Parent dirs are "
                                        "created.")
-    p.add_argument("--annotator", default=DEFAULT_ANNOTATOR, type=stripped,
-                   help=f"who wrote the annotations, recorded in the report, the Names table and the labels store "
-                        f"['{DEFAULT_ANNOTATOR}']")
+    p.add_argument("--annotator", default=None, type=stripped,
+                   help="who wrote the annotations, recorded in the report, the Names table and the labels store: "
+                        f"pass your own name, e.g. 'Codex agent' [{ANNOTATOR_HELP}]")
     p.add_argument("--title", help="report title (default: '<dataset> · <layer> factor annotation')")
     p.add_argument("--allow-errors", action="store_true",
                    help="write the outputs even with validation errors (factors with errors are left out, as "
@@ -250,6 +251,7 @@ def write_names(table, t, raw, evi, evi_sha, annotator, out, plan):
 
 def run(args):
     t0 = time.time()
+    args.annotator = args.annotator or agents.agent_name()
     files = [Path(p) for p in args.annotations]
     stem = _check_stems(files)
     evi_path = Path(args.evidence or f"{stem}.evidence.json")
@@ -303,7 +305,7 @@ def run(args):
                 "sources": R.source_refs(evi, base), "evidence_params": evi.get("params"),
                 "mode_source": evi.get("mode_source"), "candidates": [R._local(c, base) for c in
                                                                        evi.get("candidate_files") or []],
-                "closed": evi.get("closed"), "command": shlex.join(["cartoagent"] + sys.argv[1:])}
+                "closed": evi.get("closed"), "command": shlex.join(tools.command_line())}
     meta = {"title": args.title or f"{evi['dataset']} · {evi['layer']} factor annotation",
             "dataset": evi["dataset"], "sample": evi.get("sample"), "layer": evi["layer"],
             "n_labels": evi.get("n_labels"), "family": evi.get("family"), "mode": evi.get("mode"),

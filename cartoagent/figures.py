@@ -1033,7 +1033,12 @@ def verdict(results):
 # ---------------------------------------------------------------- build record and stale detection
 
 def out_dir(man):
-    return _rel(man, man.get("out_dir") or OUT_DIR)
+    """The folder of the manifest's own outputs: its `out_dir:` key, else results/figures; in a Runbook in the
+    notebook layout the default is summary/results/figures (cartoagent.item_notebook.default_out_dir)."""
+    if man.get("out_dir"):
+        return _rel(man, man["out_dir"])
+    from cartoagent import item_notebook
+    return _rel(man, item_notebook.default_out_dir(man["_root"], OUT_DIR))
 
 
 def record_path(man):

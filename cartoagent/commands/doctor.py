@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 from cartoagent import __version__, bookmark, cli, paths, tools
-from cartoagent.commands.workspace import workspace_status
+from cartoagent.commands.workspace import describe_status, workspace_status
 from cartoagent.errors import UserFixableError
 
 CARTOSTORE_PROBE = "https://cartostore.s3.amazonaws.com/metadb/metaSummary.tsv"
@@ -112,9 +112,7 @@ def cmd_doctor(args):
     rep["workspace"] = workspace_status(Path.cwd(), paths.home())
     ws = rep["workspace"]
     if ws:
-        stale = ws["missing"] + ws["stale"]
-        cli.echo(f"workspace: {ws['folder']}  {ws['skills']} skills linked"
-                 + (f"  (out of date: {', '.join(stale)}; run `cartoagent workspace init`)" if stale else ""))
+        cli.echo(describe_status(ws))
     if rep["network"] is not None:
         cli.echo(f"CartoStore: {'reachable' if rep['network']['cartostore'] else 'NOT reachable'} "
                  f"({rep['network']['detail']})")

@@ -31,14 +31,15 @@ from pathlib import Path
 
 from cartoagent import paths, tools
 from cartoagent.errors import UserFixableError
+from cartoagent.record_index import (CHOICE_COMMANDS, ITEMS_DIR, REBUILT_DIR, SAVED_COMMANDS,  # noqa: F401 (old names)
+                                     Records, Step, _DATASET_OPTS, _OUT_OPTS, _abs, _cmd_key, _file_refs, _is_choice,
+                                     _is_saved, _is_url, _load_json, _out_value)
 
 log = logging.getLogger("cartoagent")
 
 FORMAT_VERSION = 1
-ITEMS_DIR = "items"
 ITEM_JSON = "item.json"
 REBUILD_SH = "rebuild.sh"
-REBUILT_DIR = "rebuilt"
 DATA_LIMIT_MB = 20.0          # data pieces of one item up to this size are saved in inputs/data/
 _WARN_BYTES = 10 * 1024 ** 2  # git sizes (as `runbook check`): a file over this is warned about,
 _MAX_BYTES = 100 * 1024 ** 2  # over this git refuses it
@@ -46,16 +47,8 @@ STATUSES = ("unchecked", "verified", "differs", "failed")
 IMAGE_SUFFIXES = (".png", ".pdf", ".svg", ".webp", ".jpg", ".jpeg", ".tif", ".tiff")
 SIBLING_SUFFIXES = (".png", ".pdf", ".svg")
 NOTE_SUFFIXES = (".caption.md", ".message.md")
-# commands whose outputs are choices (ROI outlines, colour tables, label groups): kept in inputs/ and replayed;
-# `figures verify --recompute` reruns them and compares
-CHOICE_COMMANDS = (("roi",), ("sections",), ("domains",), ("tissue-domains",), ("colors", "match"),
-                   ("groups", "draft"))
-# commands whose outputs are judgements or hand-kept tables (annotation, Names tables): kept and replayed, never rerun
-SAVED_COMMANDS = (("annotate",), ("names",))
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _DROP_OPTS = {"--refresh": 0, "--runbook": 1, "--json": 0, "-v": 0, "-vv": 0, "--verbose": 0}
-_DATASET_OPTS = ("-d", "--dataset")
-_OUT_OPTS = ("-o", "--out")
 
 
 # ================================================================ small helpers
@@ -130,91 +123,11 @@ def pixel_digest(path):
         return None, None
 
 
-def _load_json(p):
-    try:
-        return json.loads(Path(p).read_text())
-    except (OSError, ValueError):
-        return None
-
-
-def _abs(token, cwd):
-    """The canonical absolute path of a recorded path (relative ones against the step's cwd; symbolic links of
-    existing folders resolved, e.g. /var -> /private/var on macOS), so that every lookup agrees."""
-    p = Path(token).expanduser()
-    if not p.is_absolute():
-        p = Path(cwd or ".") / p
-    return Path(os.path.normpath(str(p.absolute()))).resolve()
-
-
-def _is_url(t):
-    return "://" in str(t)
-
-
 def _is_image(p):
     return Path(p).suffix.lower() in IMAGE_SUFFIXES
 
 
-def _cmd_key(argv):
-    """('draw', 'factors') for a cartoagent command, ('script',) for a custom script, ('other',) otherwise."""
-    if not argv:
-        return ("other",)
-    if Path(str(argv[0])).name.startswith("cartoagent"):
-        words = [a for a in argv[1:] if not str(a).startswith("-")][:2]
-        return tuple(words)
-    if Path(str(argv[0])).name.startswith("python"):
-        return ("script",)
-    return ("other",)
-
-
-def _is_choice(key):
-    return any(key[:len(c)] == c for c in CHOICE_COMMANDS)
-
-
-def _is_saved(key):
-    return any(key[:len(c)] == c for c in SAVED_COMMANDS)
-
-
 # ================================================================ the records of a Runbook
-
-class Records:
-    """Every `*.provenance.json` under the Runbook (outside items/), indexed by the files they list as outputs; the
-    newest record wins when several list the same file."""
-
-    def __init__(self, root):
-        self.root = Path(root).resolve()
-        self._by_out = None
-        self._scanned = set()
-
-    def _scan(self, folder, recursive=True):
-        folder = Path(folder).resolve()
-        if folder in self._scanned or not folder.is_dir():
-            return
-        self._scanned.add(folder)
-        it = folder.rglob("*.provenance.json") if recursive else folder.glob("*.provenance.json")
-        for p in it:
-            rel = p.relative_to(folder).parts
-            if (folder == self.root and rel and rel[0] == ITEMS_DIR) or REBUILT_DIR in rel[:-1]:
-                continue
-            rec = _load_json(p)
-            if not isinstance(rec, dict):
-                continue
-            for o in rec.get("outputs") or []:
-                op = _abs(o, rec.get("cwd") if Path(str(rec.get("cwd") or "")).is_absolute() else p.parent)
-                self._by_out.setdefault(str(op), []).append((str(rec.get("time") or ""), str(p)))
-
-    def producer(self, path):
-        """The record (path) that made `path`, or None."""
-        if self._by_out is None:
-            self._by_out = {}
-            self._scan(self.root)
-        key = str(_abs(path, None))
-        if key not in self._by_out:
-            self._scan(Path(key).parent, recursive=False)
-        cands = self._by_out.get(key)
-        if not cands:
-            return None
-        return sorted(cands)[-1][1]
-
 
 def _when(rec):
     """The time a record was written (naive datetime), or None."""
@@ -226,108 +139,6 @@ def _when(rec):
 
 
 # ================================================================ tracing
-
-class Step:
-    def __init__(self, record_path, rec):
-        self.record = Path(record_path)
-        self.rec = rec
-        self.argv = [str(a) for a in rec.get("argv") or []]
-        cwd = rec.get("cwd")
-        self.cwd = cwd if cwd and Path(cwd).is_absolute() else str(self.record.parent)
-        self.key = _cmd_key(self.argv)
-        script = rec.get("script") or {}
-        self.script = script.get("path")
-        if _is_saved(self.key):
-            self.role = "saved"        # kept as made (annotation, Names tables): replayed, never rerun
-        elif _is_choice(self.key) or script.get("role") == "choice":
-            self.role = "choice"       # kept and replayed; rerun by `figures verify --recompute`
-        else:
-            self.role = "build"
-        self.outputs = [str(_abs(o, self.cwd)) for o in rec.get("outputs") or []]
-        self.refs = []          # files this step read (absolute)
-        self.missing = []       # files it names that are gone
-        self.deps = []          # records of the steps that made its inputs
-        self.id = None
-
-    @property
-    def command(self):
-        if self.key == ("script",):
-            return "script"
-        return "cartoagent " + " ".join(self.key)
-
-
-def _out_value(argv):
-    for i, t in enumerate(argv):
-        if t in _OUT_OPTS and i + 1 < len(argv):
-            return argv[i + 1]
-        for o in _OUT_OPTS:
-            if t.startswith(o + "="):
-                return t.split("=", 1)[1]
-    return None
-
-
-def _file_refs(step):
-    """(existing files, missing path-like tokens) that a step names as inputs: argv values (also inside
-    'A:path:B' tokens), inputs.*.file, inputs.images, Names tables, the script."""
-    refs, missing = [], []
-    outs = set(step.outputs)
-    out_val = _out_value(step.argv)
-    skip_next = False
-    args = step.argv[2:] if step.key == ("script",) else step.argv[1:]
-
-    def consider(tok):
-        if not tok or _is_url(tok) or tok.startswith("#"):
-            return
-        p = _abs(tok, step.cwd)
-        if p.is_file():
-            if str(p) not in outs:
-                refs.append(str(p))
-            return
-        if (os.sep in tok or "/" in tok) and p.parent.is_dir() and p.suffix and str(p) not in outs \
-                and not p.is_dir() and tok != out_val:
-            missing.append(str(p))
-
-    for i, t in enumerate(args):
-        if skip_next:
-            skip_next = False
-            continue
-        if t in _DATASET_OPTS or t == "--runbook" or t in _OUT_OPTS:
-            skip_next = True
-            continue
-        if t.startswith("-") and "=" not in t:
-            continue
-        val = t.split("=", 1)[1] if t.startswith("-") else t
-        if t.startswith(tuple(o + "=" for o in _DATASET_OPTS + _OUT_OPTS + ("--runbook",))):
-            continue
-        if ":" in val and not _is_url(val) and not Path(val).exists():
-            for part in val.split(":"):
-                consider(part)
-        else:
-            consider(val)
-    ins = step.rec.get("inputs") or {}
-
-    def walk(o):
-        if isinstance(o, dict):
-            if isinstance(o.get("file"), str):
-                consider(o["file"])
-            for k, v in o.items():
-                if k != "dataset":
-                    walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                if isinstance(v, str) and (os.sep in v or "/" in v) and not _is_url(v):
-                    consider(v)
-                else:
-                    walk(v)
-    walk({k: v for k, v in ins.items() if k != "dataset"})
-    for layers in (step.rec.get("names") or {}).values():
-        for info in (layers or {}).values() if isinstance(layers, dict) else []:
-            for t in (info or {}).get("tables") or [] if isinstance(info, dict) else []:
-                consider(t)
-    cache = str(paths.cache_dir())
-    refs = [r for r in dict.fromkeys(refs) if not r.startswith(cache + os.sep)]
-    return refs, list(dict.fromkeys(missing))
-
 
 class Trace:
     """The chain of records behind one image: steps (in build order), hand-made inputs, problems."""
@@ -1296,7 +1107,15 @@ def quick_check(folder, item):
 
 # ================================================================ item.json, note, rebuild.sh
 
+def _notebook_items():
+    """The code for Item folders of the notebook layout (item.json format 2): cartoagent/item_notebook.py."""
+    from cartoagent import item_notebook
+    return item_notebook
+
+
 def read_item(folder):
+    if _notebook_items().is_v2(folder):          # notebook layout
+        return _notebook_items().read_item(folder)
     p = Path(folder) / ITEM_JSON
     d = _load_json(p)
     if not isinstance(d, dict):
@@ -1569,8 +1388,12 @@ def get(root, name):
 
 
 def status_rows(root, numbers=None):
-    rows = []
+    rows, stale = [], None
     for it in list_items(root):
+        if it.get("format_version") == 2:        # notebook layout: the same keys plus out_of_date
+            stale = _notebook_items().out_of_date_all(root) if stale is None else stale
+            rows.append(_notebook_items().status_row(root, it, numbers, stale))
+            continue
         last = (it.get("checks") or [None])[-1] or {}
         fig = it.get("figure")
         rows.append({"name": it["name"], "figure": fig, "number": (numbers or {}).get(fig) if fig else None,
@@ -1592,13 +1415,16 @@ def warnings(root):
             continue
         why = {"unchecked": f"not checked yet ({_cmd('verify', name=r['name'], runbook=Path(root).resolve().name)})",
                "differs": f"its rebuild differs ({r['pixels_differ']} pixels; see {r['folder']})",
-               "failed": f"its rebuild failed (see {r['folder']}/item.json)"}.get(r["status"], r["status"])
+               "failed": f"its rebuild failed (see {r['folder']}/item.json)",
+               "kept-changed": r.get("kept_changed")}.get(r["status"]) or r["status"]
         out.append(f"display item {r['name']}: {why}")
-    return out
+    return out + _notebook_items().warnings(root)       # notebook layout: items that are out of date
 
 
 def remove(root, name):
     folder = item_dir(root, check_name(name))
+    if _notebook_items().is_v2(folder):          # notebook layout
+        return _notebook_items().remove(root, name)
     try:
         folder, item = get(root, name)
     except UserFixableError:
@@ -1621,6 +1447,8 @@ def _swap_prefix(v, old, new):
 
 
 def rename(root, old, new):
+    if _notebook_items().is_v2(item_dir(root, check_name(old))):      # notebook layout
+        return _notebook_items().rename(root, old, new)
     check_name(new)
     folder, item = get(root, old)
     dest = item_dir(root, new)
@@ -1650,6 +1478,8 @@ def rename(root, old, new):
 
 def refresh(root, name):
     """Regenerate the note and rebuild.sh from item.json (after hand edits of item.json)."""
+    if _notebook_items().is_v2(item_dir(root, check_name(name))):     # notebook layout
+        return _notebook_items().refresh(root, name)
     folder, item = get(root, name)
     for s in item.get("steps") or []:
         for k in ("id", "what", "role"):
@@ -1766,6 +1596,9 @@ def _link_outside(refs, folder, work, top):
 def verify(root, name, from_source=False, recompute=False, keep=None, timeout=None):
     """Rebuild one item in a scratch folder with the current code and compare it with the image as made; record
     the result in item.json (status, checks) and regenerate the note. Returns the check dict."""
+    if _notebook_items().is_v2(item_dir(root, check_name(name))):     # notebook layout
+        return _notebook_items().verify(root, name, from_source=from_source, recompute=recompute, keep=keep,
+                                        timeout=timeout)
     folder, item = get(root, name)
     rebuilt_rel = (item.get("image") or {}).get("rebuilt")
     if not rebuilt_rel:
@@ -1858,15 +1691,24 @@ def item_for_image(root, image, items=None):
         f = Path(it["folder"]).resolve()
         if f in p.parents:
             return it
-        if (root / (it.get("source") or {}).get("image", "\0")).resolve() == p:
+        src = (it.get("source") or {}).get("image")        # an item of the notebook layout has no `source`
+        if src and (root / src).resolve() == p:
             return it
     dig = _pixels(p)
     if dig is None:
         return None
     for it in items:
-        if any(o.get("pixel_sha256") == dig for o in it.get("outputs") or []):
+        if dig in _kept_pixels(it):
             return it
     return None
+
+
+def _kept_pixels(item):
+    """The pixel digests of the item's image as made: `outputs` (earlier layout), `image` (notebook layout)."""
+    want = [o.get("pixel_sha256") for o in item.get("outputs") or []]
+    if item.get("format_version") == 2 and isinstance(item.get("image"), dict):
+        want.append(item["image"].get("pixel_sha256"))
+    return [w for w in want if w]
 
 
 def _pixels(p):
@@ -1879,15 +1721,20 @@ def _pixels(p):
 
 def image_matches(item, image):
     """Whether `image` has the pixels of the item's image as made (False when it was drawn again since)."""
-    want = [o.get("pixel_sha256") for o in item.get("outputs") or [] if o.get("pixel_sha256")]
+    want = _kept_pixels(item)
     if not want or (item.get("folder") and Path(item["folder"]).resolve() in Path(image).resolve().parents):
         return True
     return _pixels(Path(image).resolve()) in want
 
 
-def mark_text(item):
-    """'display item NAME: verified 2026-11-10' for a Summary page."""
+def mark_text(item, nice=False):
+    """'display item NAME: verified 2026-11-10' for a Summary page. nice=True (the page of `report export`):
+    'Display item NAME: verified 10 Nov 2026', the date as the other dates of that page."""
     st = item.get("status", "unchecked")
     last = (item.get("checks") or [None])[-1] or {}
     when = str(last.get("date") or "")[:10]
-    return f"display item {item['name']}: {st}" + (f" {when}" if when and st != "unchecked" else "")
+    if nice and when:
+        import importlib
+        when = importlib.import_module("cartoagent.report.render").plain_time(when)
+    name = "Display item" if nice else "display item"
+    return f"{name} {item['name']}: {st}" + (f" {when}" if when and st != "unchecked" else "")

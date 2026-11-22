@@ -1,0 +1,389 @@
+"""`cartoagent notebook run`: run notebooks in a fresh session.
+
+    cartoagent notebook run NOTEBOOK [NOTEBOOK ...]      a clean run of the named notebooks, makers first
+    cartoagent notebook run --out-of-date                runs nothing: lists what is out of date and asks (exit 3)
+    cartoagent notebook run --out-of-date --all          a clean run of every out-of-date notebook
+    cartoagent notebook run --out-of-date NOTEBOOK ...   a clean run of those of the named ones that are out of date
+    cartoagent notebook run --all                        a clean run of the whole Runbook: redoes everything
+    cartoagent notebook run NOTEBOOK --cells 3,4         the everyday route: chosen cells only (not a clean run)
+
+A clean run starts a fresh session with this Python, runs every cell from top to bottom and stops at the first
+error. When it goes through, the notebook file gets its outputs and the run file beside it is written; when it
+fails, both stay as they were and the run file notes the failure. The full text of each step is in the unit's
+cache/logs/.
+
+What is printed while it runs (stderr): in a terminal one line for each notebook, which changes as the cells
+go by; elsewhere (a pipe, a log file) one line when each cell ends. When everything is done, an empty line and
+one result line for each notebook follow. With -v or --json: one line when each cell starts and one when it
+ends, and the result line of a notebook right after it (the form of earlier versions). The JSON result is the
+same in every form.
+
+--out-of-date --all judges again when its list is done: a notebook that became out of date because one of
+the list ran (it reads a file that was written again) runs in the same call, each notebook once, so one call
+leaves nothing out of date unless a notebook failed.
+
+Before anything runs, the files the chosen notebooks need are judged. When one of them must be made again first
+by a notebook that was not chosen, nothing runs (exit 4): the message and `result.rerun` name the notebooks and
+the exact command. With nothing of that kind the results on disk are used as they are.
+
+--all empties the cache/ folder of each unit just before its first notebook runs, and of no other unit (an
+item's cache/rebuilt/ is kept). A clean run of an item notebook leaves the item's results/ (the kept image)
+exactly as it was: what the run wrote there is in the item's cache/rebuilt/ afterwards, to compare with
+`cartoagent figures verify` and to take with `cartoagent figures accept`
+(cartoagent.item_notebook.run_item). Chosen cells (--cells) of an item notebook still write straight into its
+results/; when the item has an item.json (a kept image) and the cells replaced a file there, `result.warnings`
+names the files. A common notebook that nothing reads (exploration) is not run by --all or
+--out-of-date and is left exactly as it is; it is listed under `skipped`. It can be run by name.
+
+--cells runs, in a fresh session, the needs / makes cell, the cells above the last chosen cell that set values,
+and the chosen cells. Their entries in the run file are marked as not from a clean run, so for what they wrote
+`notebook status` says that its results come from cells run one at a time until the whole notebook is run clean.
+
+Exit codes: 0 all ran; 3 a step needs a decision (its `choices` are passed through) or --out-of-date alone;
+4 a notebook failed in its Python code, something must be re-run first, or a layout rule is broken; 5 a tool
+of a step failed. With --keep-going the exit code is that of the first failure.
+"""
+
+import re
+import shutil
+import sys
+
+from cartoagent import cli, errors, item_notebook, tools
+from cartoagent.cli import echo
+from cartoagent.notebook import runner, status as S
+
+from . import _common as C
+
+EXPLORATION = "exploration: nothing reads it"
+
+
+def register(sub):
+    p = sub.add_parser(
+        "run", help="a clean run of notebooks in a fresh session, or chosen cells with --cells",
+        description="Run notebooks of a Runbook in a fresh session: by name, the out-of-date ones "
+                    "(--out-of-date with --all or names; alone it only lists them and exits 3), or all of them "
+                    "(--all). Makers run before their readers. --cells runs chosen cells of one notebook, which "
+                    "is not a clean run. Needs the extra: pip install 'cartoagent[notebook]'.")
+    p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK", help=C.NOTEBOOK_HELP)
+    C.add_runbook_arg(p)
+    p.add_argument("--out-of-date", action="store_true",
+                   help="only notebooks that are out of date. Alone: run nothing, list them and exit 3; with "
+                        "--all: run all of them; with names: run those of the named ones that are out of date")
+    p.add_argument("--all", action="store_true",
+                   help="every required notebook (not the exploration ones). Without --out-of-date this redoes "
+                        "the whole Runbook and empties the cache/ of each unit it runs")
+    p.add_argument("--cells", metavar="I,J",
+                   help="run only these cells of one notebook (numbers as `notebook show` prints them); not a "
+                        "clean run")
+    p.add_argument("--timeout", type=float, default=None, metavar="SECONDS",
+                   help="longest time for one cell (default: no limit)")
+    p.add_argument("--keep-going", action="store_true",
+                   help="after a failure go on with the notebooks that do not need the one that failed")
+    p.add_argument("--no-save", action="store_true",
+                   help="do not write the outputs back into the notebook file (the run file is still written)")
+    p.set_defaults(func=run)
+
+
+# ------------------------------------------------------------------------------------------------ what to run
+
+def _option(root):
+    """` --runbook X` for a command a message gives, with the X that reaches this Runbook folder."""
+    from cartoagent import runbook as rbmod
+    return rbmod.option(root)
+
+
+def _reason(e):
+    """Why a file is not ready (an evidence entry): the key the JSON carries, then the same in plain words."""
+    from .status import FILE_WORDS, file_words
+    reason = e["reason"]
+    return f"{reason}: {file_words(e)}" if reason in FILE_WORDS else str(reason)
+
+
+def _short(root):
+    """A function that gives the name a command takes for a notebook: 01-regions for the one notebook of that
+    unit, else its path from the Runbook folder."""
+    from cartoagent.notebook import layout
+    return lambda notebook: layout.short_name(root, notebook)
+
+
+_CELL_END = re.compile(r"  (ok|failed|needs a decision) \d+ s$")
+
+
+class Progress:
+    """What a run prints while it goes, from the two lines the runner gives for each cell (one when it starts,
+    one when it ends). full: both lines, as they come. Else, in a terminal: one line for each notebook, written
+    over as the cells go by (`close` ends it, and leaves the last line on the screen); elsewhere: the line of
+    each cell's end. `said`: whether anything was printed."""
+
+    def __init__(self, full=False, stream=None):
+        self.stream = stream if stream is not None else sys.stderr
+        self.full = full
+        self.terminal = not full and bool(getattr(self.stream, "isatty", lambda: False)())
+        self.open = self.said = False
+
+    def __call__(self, line):
+        end = _CELL_END.search(line)
+        if self.terminal:
+            width = max(20, shutil.get_terminal_size((80, 24)).columns - 1)
+            shown = line if len(line) <= width else self._fit(line, end, width)
+            self.stream.write("\r\x1b[2K" + shown)
+            self.open = True
+            if end and end.group(1) != "ok":
+                self.close()                                # a cell that failed stays on the screen
+        elif self.full or end:
+            self.stream.write(line + "\n")
+        else:
+            return
+        self.said = True
+        self.stream.flush()
+
+    @staticmethod
+    def _fit(line, end, width):
+        tail = end.group(0) if end else ""
+        return line[:max(0, width - len(tail) - 4)].rstrip() + " ..." + tail
+
+    def close(self):
+        """The end of a notebook: the line that was written over stays, and the next one starts below it."""
+        if self.open:
+            self.stream.write("\n")
+            self.stream.flush()
+            self.open = False
+
+
+def _ask_out_of_date(state, rows, root=None):
+    """--out-of-date alone: nothing runs."""
+    listed = state["out_of_date"]
+    if not listed:
+        echo("nothing is out of date")
+        return {"ran": [], "failed": [], "skipped": [], "warnings": [], "out_of_date": [],
+                "message": "nothing is out of date"}
+    parts = [f"{n} ({C.rough_time(rows[n].get('seconds'))})" for n in listed]
+    err = errors.AmbiguousError(
+        f"{len(listed)} notebook(s) are out of date, in the order of a run: " + "; ".join(parts)
+        + ". Ask whether to run all of them or only some, then run one of the choices. To run all of them: "
+        + f"cartoagent notebook run --out-of-date --all{_option(root)}",
+        choices=["notebook run --out-of-date --all", "notebook run --out-of-date NOTEBOOK ..."])
+    err.result = {"out_of_date": [{"notebook": n, "seconds": rows[n].get("seconds"), "why": rows[n]["why"]}
+                                  for n in listed]}
+    raise err
+
+
+def _choose(args, state, rows, named):
+    """(notebooks to run in order, skipped entries)."""
+    order = state["run_order"]
+    if args.out_of_date:
+        if args.all:
+            return list(state["out_of_date"]), _exploration(rows, order)
+        todo = [n for n in order if n in named and rows[n]["out_of_date"]]
+        return todo, [{"notebook": n, "reason": "not out of date"} for n in order if n in named and n not in todo]
+    if args.all:
+        return [n for n in order if not rows[n]["exploration"]], _exploration(rows, order)
+    return [n for n in order if n in named], []
+
+
+def _exploration(rows, order):
+    return [{"notebook": n, "reason": EXPLORATION} for n in order if rows[n]["exploration"]]
+
+
+def _check_rules(state, todo):
+    broken = [r for r in state["rules"]
+              if r["notebook"] in todo or any(n in todo for n in r.get("notebooks") or [])]
+    if not broken:
+        return
+    parts = [f"{r['rule']}: {r['notebook']}" + (f" ({r['path']})" if r.get("path") else "") for r in broken]
+    err = errors.UserFixableError(
+        "nothing was run: a layout rule is broken (" + "; ".join(parts) + "). An item reads only common results; "
+        "a common notebook reads no item and no summary; no notebook needs what it makes itself through others; "
+        "a needed file under results/ is made by a notebook.")
+    err.result = {"rules": broken}
+    raise err
+
+
+def _check_needs(root, state, todo, cells=False):
+    """Clear evidence that something the chosen notebooks need must be made again first, by a notebook that was
+    not chosen: nothing runs (exit 4). Returns the findings instead when `cells` (the everyday route goes on
+    with what is on disk and says so)."""
+    st = S.load(root)
+    found, seen = [], set()
+    for n in todo:
+        for e in S.evidence(root, n, state=st):
+            if e["notebook"] in todo or (e["path"], e["reason"]) in seen:
+                continue
+            seen.add((e["path"], e["reason"]))
+            found.append(dict(e, needed_by=n))
+    if not found or cells:
+        return found
+    makers = [n for n in state["run_order"] if any(e["notebook"] == n for e in found)]
+    rerun = [{"notebook": m, "command": f"cartoagent notebook run {m}",
+              "files": [{"path": e["path"], "reason": e["reason"]} for e in found if e["notebook"] == m]}
+             for m in makers]
+    problems = [e for e in found if e["notebook"] is None]
+    both = [n for n in state["run_order"] if n in makers or n in todo]
+    lines = [f"{e['path']} ({_reason(e)}" + (f", made by {e['notebook']})" if e["notebook"] else
+                                             ", made by no notebook)") for e in found]
+    msg = "nothing was run: " + "; ".join(lines) + "."
+    if makers:
+        short = _short(root)
+        msg += (" Run these first, or together: cartoagent notebook run " + " ".join(short(n) for n in both)
+                + _option(root))
+    if problems:
+        msg += (" A file that no notebook makes has to be put there by hand, or declared in the makes list of "
+                "the notebook that writes it.")
+    err = errors.UserFixableError(msg)
+    err.result = {"rerun": rerun, "problems": problems,
+                  "command": "cartoagent notebook run " + " ".join(both) if makers else None}
+    raise err
+
+
+def empty_cache(unit_folder, kind):
+    """Delete what is in a unit's cache/ (an item's cache/rebuilt/ is kept). Returns how many entries went."""
+    cache = unit_folder / "cache"
+    if not cache.is_dir():
+        return 0
+    gone = 0
+    for p in sorted(cache.iterdir()):
+        if kind == "items" and p.name == "rebuilt":
+            continue
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p)
+        else:
+            p.unlink()
+        gone += 1
+    return gone
+
+
+# ------------------------------------------------------------------------------------------------ the result
+
+def _failure_error(first, result):
+    where = f"{first['notebook']}" + (f" cell {first['cell_index']}" if first.get("cell_index") is not None else "")
+    msg = f"{where}: {first.get('message')}"
+    if first.get("log"):
+        msg += f" (the full text: {first['log']})"
+    code = first.get("exit_code")
+    if code == 3:
+        err = errors.AmbiguousError(msg, choices=first.get("choices"))
+    elif code == 5:
+        err = errors.ToolFailure(msg)
+    elif code == 1:
+        err = errors.CartoagentError(msg)
+    else:
+        err = errors.UserFixableError(msg)
+    err.result = result
+    return err
+
+
+def _step_warnings(res):
+    out = [f"{res['notebook']} cell {s.get('cell_index')}: {w}" for s in res.get("steps") or []
+           for w in s.get("warnings") or []]
+    if res.get("warning"):
+        out.append(res["warning"])
+    return out
+
+
+def _say(res):
+    if res["ok"]:
+        echo(f"ran {res['notebook']}: {res['cells']} cell(s), {len(res['steps'])} step(s), {res['seconds']} s"
+             + ("" if res.get("clean") else " (chosen cells; not a clean run)"))
+    else:
+        echo(f"failed {res['notebook']}"
+             + (f" cell {res['cell_index']}" if res.get("cell_index") is not None else "")
+             + f": {res.get('message')}")
+
+
+def run(args):
+    root = C.need_layout(C.runbook_root(args, near=args.notebooks))
+    if args.cells and (args.all or args.out_of_date or len(args.notebooks) != 1):
+        raise errors.UsageError("--cells takes exactly one NOTEBOOK and neither --all nor --out-of-date")
+    if args.all and args.notebooks:
+        raise errors.UsageError("give --all or notebook names, not both")
+    if not (args.all or args.out_of_date or args.notebooks):
+        raise errors.UsageError("name a notebook, or give --all or --out-of-date")
+    named = [C.find(root, t) for t in args.notebooks]
+    state = S.judge(root)
+    rows = {r["notebook"]: r for r in state["notebooks"]}
+    if args.out_of_date and not args.all and not named:
+        return _ask_out_of_date(state, rows, root)
+    todo, skipped = _choose(args, state, rows, named)
+    result = {"ran": [], "failed": [], "skipped": skipped, "warnings": [], "out_of_date": state["out_of_date"]}
+    whole = args.all and not args.out_of_date
+    if not todo:
+        echo("nothing to run")
+        return result
+    _check_rules(state, todo)
+    not_ready = _check_needs(root, state, todo, cells=bool(args.cells))
+    cells = C.cell_numbers(args.cells) if args.cells else None
+    if tools.is_dry_run():
+        for n in todo:
+            echo(f"would run {n}" + (f" cells {', '.join(map(str, cells))}" if cells else ""))
+        return dict(result, would_run=todo,
+                    would_empty=sorted({rows[n]["unit"] + "/cache/" for n in todo}) if whole else [])
+    runner.require_extra()
+    for e in not_ready:
+        result["warnings"].append(f"{e['needed_by']} reads {e['path']}, which is not ready "
+                                  f"({_reason(e)}); it was "
+                                  "read as it is on disk" + (f". To make it again: {e['command']}"
+                                                              if e.get("command") else ""))
+    # -v and --json keep the full form: two lines for each cell, and each result line right after its notebook
+    progress = Progress(full=bool(getattr(args, "verbose", 0)) or cli.json_mode())
+    done = []
+    makers = {}
+    for e in S.graph(root)["edges"]:
+        makers.setdefault(e["to"], set()).add(e["from"])
+    emptied, held, stopped, tried = [], set(), False, set()
+    queue = list(todo)
+    while queue:
+        n = queue.pop(0)
+        tried.add(n)
+        if stopped:
+            skipped.append({"notebook": n, "reason": "not run: an earlier notebook failed"})
+            continue
+        behind = sorted(makers.get(n, set()) & held)
+        if behind:
+            held.add(n)
+            skipped.append({"notebook": n, "reason": f"not run: it needs {behind[0]}, which was not run through"})
+            continue
+        unit = rows[n]["unit"]
+        if whole and unit not in emptied:
+            empty_cache(root / unit, rows[n]["kind"])
+            emptied.append(unit)
+        try:
+            if cells:                            # an item's steps write to cache/rebuilt/, never over results/
+                res = runner.run_cells(root / n, cells, timeout=args.timeout, save=not args.no_save,
+                                       progress=progress)
+            elif rows[n]["kind"] == "items":     # the item flow: results/ (the kept image) stays as it was
+                res = item_notebook.run_item(root, root / n, timeout=args.timeout, save=not args.no_save,
+                                             progress=progress)
+            else:
+                res = runner.run_clean(root / n, timeout=args.timeout, save=not args.no_save, progress=progress)
+        finally:
+            progress.close()
+        if progress.full:
+            _say(res)
+        else:
+            done.append(res)
+        result["warnings"] += _step_warnings(res)
+        if res["ok"]:
+            result["ran"].append(res)
+        else:
+            result["failed"].append(res)
+            held.add(n)
+            stopped = not args.keep_going
+        if not queue and args.out_of_date and args.all and not result["failed"]:
+            # a notebook that ran can put a reader out of date that was not on the list (it wrote a file the
+            # reader reads again); those run in the same call, each notebook once
+            queue = [m for m in S.judge(root)["out_of_date"] if m not in tried]
+    if done:                                     # the result lines, set apart from what the run printed
+        if progress.said:
+            echo("")
+        for res in done:
+            _say(res)
+    if whole:
+        result["emptied"] = [u + "/cache/" for u in emptied]
+    result["out_of_date"] = S.judge(root)["out_of_date"]
+    if result["out_of_date"]:
+        echo("still out of date: " + ", ".join(result["out_of_date"])
+             + ("" if result["failed"] else
+                f". To run them: cartoagent notebook run --out-of-date --all{_option(root)}"))
+    if result["failed"]:
+        raise _failure_error(result["failed"][0], result)
+    return result

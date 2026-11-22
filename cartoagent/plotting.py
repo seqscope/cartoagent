@@ -12,6 +12,7 @@ Label text (`label_text`): K, name, K:name, or for label groups members:name ('1
 """
 
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -108,8 +109,12 @@ def save_figure(fig, out_prefix, dpi=300, formats=("pdf", "png"), close=True, na
         if fmt == "pdf":
             for im in images:
                 im.set_interpolation("none")
-        fig.savefig(p, dpi=dpi, bbox_inches="tight", pad_inches=0.02, facecolor="white",
-                    metadata={"Creator": "cartoagent"} if fmt == "pdf" else None)
+        # With SOURCE_DATE_EPOCH set (a notebook step sets it) the SVG gets fixed element ids, so two runs give
+        # the same bytes; matplotlib makes new ids at every run otherwise.
+        salt = {"svg.hashsalt": "cartoagent"} if fmt == "svg" and os.environ.get("SOURCE_DATE_EPOCH") else {}
+        with plt.rc_context(salt):
+            fig.savefig(p, dpi=dpi, bbox_inches="tight", pad_inches=0.02, facecolor="white",
+                        metadata={"Creator": "cartoagent"} if fmt == "pdf" else None)
         for im, ip in zip(images, keep):
             im.set_interpolation(ip)
         paths.append(str(p))

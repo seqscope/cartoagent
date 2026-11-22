@@ -6,6 +6,7 @@ cartoagent/                       Python package
   plugins.py                      subcommand plugins: a group loads commands/_<group>/*.py, one file per subcommand
   errors.py                       error kinds with stable exit codes (3 ambiguous, 4 user-fixable, 5 tool failure)
   paths.py                        where things live: checkout, Workspace, Runbook tiers, cache
+  agents.py                       the coding agents cartoagent is set up for: where each reads its instructions and skills, the skill index, the name recorded for the agent
   tools.py                        locate and run punkst > spatula > pmpoint and go-pmtiles; record provenance
   dataset.py                      Dataset resolver (Alias, Run directory, local Catalog, URL, CartoStore id -> files); Access mode, public copy, provenance record; Model families
   fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (ADR 0010)
@@ -52,12 +53,18 @@ cartoagent/                       Python package
   dotplot.py                      multi-method marker dot plot (`plot dotplot`): share within method, punkst fold change else rate ratio
   images.py                       compact images for Summaries and reports (lossless WebP)
   items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
+  item_notebook.py                display items of the notebook layout: an item made by its own notebook (item.json format 2), add --item, add IMAGE, verify by a clean run into cache/rebuilt/, accept, collect
   record.py                       records (.provenance.json) for custom scripts, so display items can trace through them
+  record_index.py                 reading Records: find the Record that made a file, read one Record as a step, list the files a step read (used by display items and notebooks)
+  nb.py                           the cell helper of a notebook: each call (a cartoagent command or a saved script) runs as one step in its own process and writes its Record; the cells of the Report notebook (number, figure, sankey, data_table, judgement, claim, lead)
+  notebook/                       the notebook core: parse.py (reading a notebook's cells and steps), hashing.py, layout.py (the folders of a Runbook in the notebook layout), runfile.py (the run file beside a notebook)
+  viewer/                         the interactive map of a notebook: description.py (the view description and its draw commands), coords.py, resolve.py (the files and styles of a description), widget.py (the map shown in a cell), host.py, js/ (sources of the map), static/ (the built bundle)
   tsv.py                          TSV helpers (read by header name)
   runbook.py                      Runbook create, check, promote
-  transcript.py                   Claude Code session transcript (JSONL) -> Markdown
+  pages/                          the pages of a Runbook for a web browser: front_page.py (index.html), prompt_page.py (prompt.html), report_cell.py (the first cell of the Report notebook), context.py (the notebooks, prompt and claims of one Runbook, read once), write.py (writes them and removes the files of earlier versions)
+  transcript.py                   a Runbook's Transcript: a Claude Code session (JSONL) -> Markdown; another agent's export is kept as it is
   lambda_handler.py               AWS Lambda entry point (one command per invocation)
-  report/                         `cartoagent report` library: spec.py, render.py, history.py, sankey.py, assets/
+  report/                         `cartoagent report` library. The page: spec.py (the report.yaml spec and the checks both routes share), render.py, history.py (round snapshots), sankey.py, assets/. The Report of a Runbook with notebooks: shapes.py (the files and their shapes), claims.py (claims.yaml and the record of re-checks, claims.checked.json), collect.py (from what the Report notebook's cells found to a page), changes.py (what changed since each claim was last checked), export.py (`report export`: the Report or a Draft report), convert.py (`report convert`, from report.yaml)
   annotate/                       factor annotation: scheme.py (cartloader's joint.v2 and candidates.v1 scheme, verbatim),
                                   evidence.py (the evidence of every label of a Layer, and the annotator's prompt),
                                   context.py (spatial additions to the evidence: ROI shares, cell context, neighbours,
@@ -100,11 +107,13 @@ cartoagent/                       Python package
   commands/                       one module per command or group, each with register(subparsers);
                                   a group (plot, roi, de, draw, annotate) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
+    agents.py                     `agents check|skills`: what a folder gives each coding agent; every skill with one line and its path
     doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
     repo.py                       `repo list`: group repositories the user cloned into a Workspace's groups/ (local only)
     uninstall.py                  `uninstall`: remove the command link and the Workspace setup that use this checkout
-    workspace.py                  `workspace init|remove`: a folder outside the checkout made ready for Claude Code
-    runbook.py                    `runbook new|list|check|share|commit|promote|transcript`
+    workspace.py                  `workspace init|remove`: a folder outside the checkout made ready for your coding agent
+    runbook.py                    `runbook new|list|check|index|share|commit|promote|transcript`
+    notebook.py                   `notebook status|run|show|graph|new|backup`: the notebooks of a Runbook in the notebook layout (one file per subcommand in _notebook/)
     datasets.py                   `datasets`: search the CartoStore index (Datasets, Multi-sample datasets, Collections)
     info.py                       `info`: Samples, Models, Layers, bbox, assets; factor table; gene bins
     params.py                     `params show|init`: print a Parameter file; start one from another (INHERITED)
@@ -146,16 +155,19 @@ cartoagent/                       Python package
     align.py                      `align search|apply`: rigid transform of a moving Sample onto a fixed one; move ROIs
     plot.py                       `plot composition|crosstab|markers|de|similarity|panel`: PDF + PNG figures
                                   (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence)
-    report.py                     `report init|check|build|image`: a Runbook's Summary as local self-contained HTML
+    report.py                     `report export|recheck|convert`: the Report of a Runbook with notebooks (or a Draft report), the record of re-checks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
     annotate.py                   `annotate <subcommand>`: name every Factor of a Layer jointly from its evidence
                                   (plugins in _annotate/: evidence, call, run, candidates, apply, verify, ingest,
                                   reference, markers-ref, packets, gate, view, status / round / stop, combine,
                                   subfactorize)
     _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
-skills/<name>/SKILL.md            Claude Code skills (+ reference/, scripts/); linked into .claude/skills/
-runbooks/<name>/                  Public Runbooks (results/ and items/*/rebuilt/ untracked); items/<name>/ = one display
-                                  item each (docs/guides/reproducible-display-items.md)
+skills/<name>/SKILL.md            skills for the agent (+ reference/, scripts/); linked into .claude/skills/,
+                                  .agents/skills/ and .github/skills/ (scripts/link-skills.sh)
+runbooks/<name>/                  Public Runbooks: common/<group>/ = the notebooks that are the analysis and their
+                                  results; items/<name>/ = one display item each, with its notebook
+                                  (docs/guides/notebooks.md, docs/guides/reproducible-display-items.md); cache/ and
+                                  backups/ at any depth are untracked
 private/                          left by versions before Workspaces held private work (ignored here); see ADR 0009
 docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = decision records (not on the site);
                                   docs/reference/params/ = example Parameter files (starting values, not shipped in the package)
@@ -167,7 +179,8 @@ tests/                            pytest; tests/helpers/ = synthetic Catalogs an
                                   tests/js/ = node unit tests of the browser modules (node 18+, run by tests/test_js.py);
                                   tests/fixtures/mex/ = a synthetic `sc mex` folder (5 Samples) for `de cells`
 CONTEXT.md                        the glossary (also the docs Glossary page)
-CLAUDE.md                         rules for agents working in this repository
+AGENTS.md                         rules for agents working in this repository, read by every coding agent
+CLAUDE.md                         one line, `@AGENTS.md`: how Claude Code reads the same rules
 PROVENANCE.tsv                    where ported code came from (carto-ops, carto-ops-custom, miniagent, cartloader)
 Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 ```
@@ -177,14 +190,14 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 | Path | Tracked here? | Why |
 |---|---|---|
 | `private/` | no | an earlier version's nested private repository; private work now lives in Workspaces |
-| `runbooks/*/results/` | no | rebuilt by each `run.sh` |
-| `runbooks/*/items/` | yes | display items: the image as made, its record, note, `rebuild.sh` and inputs |
-| `runbooks/*/items/*/rebuilt/` | no | written by `rebuild.sh` and `figures verify` (its own `.gitignore`) |
+| `runbooks/*/common/`, `runbooks/*/items/` | yes | the notebooks, their run files, scripts and results; a display item's kept image, `item.json` and `rebuild.sh`. The `results/` of a large common group is left out (`runbook check` says which) |
+| `runbooks/*/**/cache/`, `runbooks/*/backups/` | no | working files, logs and the newest rebuild of each item; copies made before a repair |
+| `runbooks/*/results/` | no | only in a Runbook of the earlier layout: rebuilt by its `run.sh` |
 | `cache/`, `.cache/`, `.venv/`, `site/` | no | per machine |
 | `.playwright-mcp/` | no | Playwright scripts and ROI upload sets staged for one browser session |
 | `extern/<tool>/build`, `bin/` | no (`ignore = dirty`) | built per machine |
 | `extern/pmtiles/bin/` | no | downloaded per machine |
-| `.claude/skills/` | yes (relative symlinks) | Claude Code loads skills from a fresh clone |
+| `.claude/skills/`, `.agents/skills/`, `.github/skills/` | yes (relative symlinks) | each coding agent finds the skills where it looks, from a fresh clone |
 | `.claude/settings.local.json` | no | per machine |
 
 ## Where ported code came from

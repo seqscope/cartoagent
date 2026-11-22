@@ -1,22 +1,30 @@
 ---
 name: define-regions
 description: >
-  Define regions of interest (ROIs) for cartoagent as CartoScope-format GeoJSON in µm: detect compact structures,
-  program hot spots or fixed-size fields (`roi detect`), make boxes, circles, polygons, rings and buffers, import ROIs
-  drawn in CartoScope or read from a saved Bookmark (`roi from-bookmark`, opt-in), build ROIs from cells or hexagon
-  labels, one ROI per Tissue section (`sections detect`), domain ROIs (`domains compose`), review them (`roi show`),
-  stage them for CartoScope (`roi pack`, `cartoscope stage`), review cells by eye (`roi review build|merge`) and
-  package ROIs for a collaborator (`roi export`). Use for "find the glomeruli / follicles / islets / infiltrates /
-  tumour nests", "where are the X", "use my drawn region", "the ROIs of this bookmark", "make an ROI / box / circle /
-  polygon", "lesion", "control region", "one ROI per section", "put these ROIs into CartoScope", "send ROIs to a
-  collaborator", or before any per-region composition, markers, crosstab or DE.
+  Define regions of interest (ROIs) for cartoagent as CartoScope-format GeoJSON in µm: detect structures or hot
+  spots (`roi detect`), make boxes, circles, polygons and rings, import ROIs drawn in CartoScope, review, stage
+  and export them. Use for "find the glomeruli / follicles / infiltrates", "where are the X", "use my drawn
+  region", "make an ROI / box", "control region", or before any per-region composition, markers or DE.
 ---
 
 # Define regions
 
+**Scope in full.** Define regions of interest (ROIs) for cartoagent as CartoScope-format GeoJSON in µm: detect
+compact structures, program hot spots or fixed-size fields (`roi detect`), make boxes, circles, polygons, rings and
+buffers, import ROIs drawn in CartoScope or read from a saved Bookmark (`roi from-bookmark`, opt-in), build ROIs
+from cells or hexagon labels, one ROI per Tissue section (`sections detect`), domain ROIs (`domains compose`),
+review them (`roi show`), stage them for CartoScope (`roi pack`, `cartoscope stage`), review cells by eye (`roi
+review build|merge`) and package ROIs for a collaborator (`roi export`). Use for "find the glomeruli / follicles /
+islets / infiltrates / tumour nests", "where are the X", "use my drawn region", "the ROIs of this bookmark", "make
+an ROI / box / circle / polygon", "lesion", "control region", "one ROI per section", "put these ROIs into
+CartoScope", "send ROIs to a collaborator", or before any per-region composition, markers, crosstab or DE.
+
 An ROI file is a CartoScope single-ROI wrapper (`catalogId`, `title`, `color`, `geometry`) in the Catalog's µm
 frame (the coordinates CartoScope shows). punkst, pmpoint and CartoScope read the files cartoagent writes.
-Write them under the Runbook: `-o <runbook>/results/roi/<prefix>`. Knobs, pick rules and the
+Write them under the Runbook: `-o <runbook>/common/<NN>-<what>/cache/roi/<prefix>` while exploring, and from a
+notebook step with `out="results/<prefix>"` once another notebook or a display item reads them (skill
+`cartoagent`, *Where outputs go*; in a Runbook of the earlier layout, one with `run.sh`, keep writing to
+`<runbook>/results/roi/<prefix>`). Knobs, pick rules and the
 CartoScope round trip: [reference/regions.md](reference/regions.md).
 
 ## Choose the route (ask when unclear)
@@ -47,7 +55,7 @@ CartoScope round trip: [reference/regions.md](reference/regions.md).
 ```bash
 cartoagent info <ds> -s <sample> -g <G1,G2,...>        # markers on the panel?
 cartoagent roi detect -d <ds> -s <sample> -m <model> -g <G1,G2> --shape circle --name <prefix> \
-    [--bbox x0,y0,x1,y1] -o <runbook>/results/roi/<prefix>
+    [--bbox x0,y0,x1,y1] -o <runbook>/common/<NN>-<what>/cache/roi/<prefix>
 cartoagent roi detect -d <ds> -s <sample> -m <model> -k <K,K> --shape blob --min-mass 2000 --name <prefix> -o ...
 ```
 - `-g` lets marker genes vote for factors (table `<out>.factors.tsv`, log names the picks); `-k` targets factors
@@ -61,7 +69,7 @@ cartoagent roi detect -d <ds> -s <sample> -m <model> -k <K,K> --shape blob --min
   `<out>.rois.geojson` (all), `<out>.<roi_id>.geojson` (each), `<out>.overview.png`.
 - The first run streams the Sample's molecules (tens of seconds remotely; cached afterwards). `--bbox` limits
   the search for a quick look.
-- **Read `<out>.overview.png` after every run** and tune (reference) before reporting any count.
+- **Open `<out>.overview.png` and look at it after every run** and tune (reference) before reporting any count.
 
 ## Window fields
 
@@ -104,8 +112,8 @@ cartoagent roi make --from <hot>.geojson --ring 10,60 -d <ds> --within-layer <mo
 cartoagent roi show -d <ds> -s <sample> -m <model> -r <a>.geojson [-r <b>.geojson] -k <K,K> \
     --colors "#ffd000,#00e5ff" [--zoom --pad 50] -o .../roi/review
 ```
-Read the PNG. Show candidates (overview + `composition` across them) and let the user choose a
-"representative" ROI: that is a biological judgement. Record the rule and its numbers in the README. For "is
+Open the image and look at it. Show candidates (overview + `composition` across them) and let the user choose a
+"representative" ROI: that is a biological judgement. Record the rule and its numbers in the note above the step. For "is
 this the one / does it merge with that one" questions add `--highlight <name>[,<name>]` (red first, others pale).
 
 ## CartoScope round trip
@@ -123,7 +131,7 @@ this the one / does it merge with that one" questions add `--highlight <name>[,<
   Otherwise hand the user the staged folder and say how to upload it (ROI drawer, Upload, pick the `per_roi/`
   files) in a session with no ROIs of the same titles.
 - **Saving** the session as a Bookmark is a separate approval for that one Bookmark, always Unlisted; record its
-  URL in the Runbook README. Uploaded ROIs live only in the tab until then.
+  URL in the note above the step it belongs to. Uploaded ROIs live only in the tab until then.
 
 ## Review cells by eye, export to a collaborator
 
@@ -144,7 +152,7 @@ this the one / does it merge with that one" questions add `--highlight <name>[,<
 - Multi-sample work: put the Sample in the ROI name (`<sample>_<name>`) and always pass `-s`.
 - Detection is a convenience, not a claim: say how ROIs were chosen wherever they are shown.
 - **An ROI file is the identity of a region.** Detection ids (`<name>_01`) change with `--pad`, thresholds and
-  scores: copy the chosen one under a stable name and refer to that file path in tables, captions and the README.
+  scores: copy the chosen one under a stable name and refer to that file path in tables, captions and notes.
 - **Tune to find the structures, not a count.** When the detections contradict what the user expects, report the
   numbers and the overview and ask; never tune thresholds just to make the count agree.
 - **Cost and cache.** The first detection or command on a whole Sample streams its molecules once; every later

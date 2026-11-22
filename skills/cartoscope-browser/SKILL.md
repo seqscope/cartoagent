@@ -1,19 +1,24 @@
 ---
 name: cartoscope-browser
 description: >
-  Work in CartoScope itself, in the user's own browser, for the few things that need it: viewing a Dataset or a
-  Bookmark, getting the ROIs of a live session out as GeoJSON, putting ROIs in (upload), renaming or deleting
-  them, burst-drawing many ROIs, uploading factor names (aliases), and saving the session as an Unlisted Bookmark.
-  Covers whether the Dataset opens there (remote, or local via a verified public copy; else headless), the driver
-  (Claude in Chrome or Playwright MCP), session setup (`cartoscope url`, browser modules, window._cartoCatalog),
-  the permission gates (reads free; session changes confirmed once per batch; each Bookmark approved on its own,
-  always Unlisted; never sign in for the user), and which browser numbers have a headless command. Use for "open
-  this in CartoScope", "download the ROIs I drew", "upload these ROIs", "rename / delete ROIs", "burst draw",
-  "save a bookmark", "load this bookmark", "ROI Stats", "upload aliases", "set up CartoScope", "Playwright",
-  "Claude in Chrome".
+  Work in CartoScope itself, in the user's own browser, for the few things that need it: view a Dataset or
+  Bookmark, get drawn ROIs out as GeoJSON, upload, rename or delete ROIs, burst-draw, upload factor names, save
+  an Unlisted Bookmark; with the permission gates. Use for "open this in CartoScope", "download the ROIs I drew",
+  "upload these ROIs", "burst draw", "save a bookmark", "Playwright", "Claude in Chrome".
 ---
 
 # CartoScope in the browser
+
+**Scope in full.** Work in CartoScope itself, in the user's own browser, for the few things that need it: viewing a
+Dataset or a Bookmark, getting the ROIs of a live session out as GeoJSON, putting ROIs in (upload), renaming or
+deleting them, burst-drawing many ROIs, uploading factor names (aliases), and saving the session as an Unlisted
+Bookmark. Covers whether the Dataset opens there (remote, or local via a verified public copy; else headless), the
+driver (a Playwright MCP server, or Claude in Chrome), session setup (`cartoscope url`, browser modules,
+window._cartoCatalog), the permission gates (reads free; session changes confirmed once per batch; each Bookmark
+approved on its own, always Unlisted; never sign in for the user), and which browser numbers have a headless
+command. Use for "open this in CartoScope", "download the ROIs I drew", "upload these ROIs", "rename / delete
+ROIs", "burst draw", "save a bookmark", "load this bookmark", "ROI Stats", "upload aliases", "set up CartoScope",
+"Playwright", "Claude in Chrome".
 
 CartoScope runs in the user's browser and keeps its state in one tab: the Dataset, the layers, the ROIs and the
 view. Nothing in that tab is saved until a Bookmark is saved. cartoagent drives that tab only in the user's own
@@ -89,10 +94,11 @@ These are rules, not defaults. Say them to the user the first time you drive the
 
 | Driver | When | Notes |
 |---|---|---|
-| **Claude in Chrome** | the user wants to watch or take over, in their own everyday Chrome where they are signed in | reads and clicks through the extension; the user picks files in file dialogs themselves; the rendered Playwright scripts do not run here |
-| **Playwright MCP** | scripted, repeatable setups: `cartoscope script review-session`, `save-bookmark`, `alias-upload` | a persistent profile the user signed into once; scripts run with `browser_run_code_unsafe({ filename })`; files must lie under `.playwright-mcp/` |
+| **Playwright MCP** (any agent that can add an MCP server) | scripted, repeatable setups: `cartoscope script review-session`, `save-bookmark`, `alias-upload` | a persistent profile the user signed into once, themselves; scripts run with the server's tool `browser_run_code_unsafe({ filename })`; files must lie under `.playwright-mcp/` |
+| **Claude in Chrome** (Claude Code only) | the user wants to watch or take over, in their own everyday Chrome where they are signed in | reads and clicks through the extension; the user picks files in file dialogs themselves; the rendered Playwright scripts do not run here |
+| **your agent's own browser tool** | neither of the two is there | it must use a browser profile that is the user's own. When the tool keeps a separate profile, the user signs in to CartoScope there once, themselves. Treat it as Claude in Chrome when it cannot load local files into the page; the rendered Playwright scripts run only where Playwright's `page` object is given to them |
 
-Ask which one when it is not clear. Harness limits and tricks for both: [reference/harness.md](reference/harness.md).
+Ask which one when it is not clear. With no browser tool at all, use the headless commands (*Headless first*). Harness limits and tricks for both: [reference/harness.md](reference/harness.md).
 
 ## Session setup
 
@@ -181,7 +187,7 @@ the first number, the colour and the maximum count first. Procedure, the exact t
   It refuses a guest session, selects and checks Unlisted, reads the URL from the clipboard and compares a fresh
   restore with the saved session (`restoreOk`). In Claude in Chrome, the user presses Save and picks Unlisted
   themselves, or you do it after the approval; never choose Public.
-- **Record** every Bookmark in the Runbook README, under the result it belongs to: the full URL, title, date, host
+- **Record** every Bookmark in the Runbook, in the note above the step whose result it belongs to: the full URL, title, date, host
   and what it shows. A newer Bookmark supersedes an older one: mark the old row superseded, never delete it.
 - **Read**: open the link (a read), or `cartoagent roi from-bookmark` (headless, opt-in).
 

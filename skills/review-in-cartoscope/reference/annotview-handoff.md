@@ -28,7 +28,7 @@ For the queued entries of one Dataset and Sample:
    `_cartoRoiIo.duplicateTitles()` is `{}` (`skills/cartoscope-browser/reference/upload.md`).
 5. **Ask, then save** one Unlisted Bookmark (`cartoscope script save-bookmark`), approved on its own. One Bookmark
    may hold several queued regions; say which in its description.
-6. **Record** the Bookmark URL: in the Runbook README next to the regions, and in the page's queue entry when the
+6. **Record** the Bookmark URL: in the note above the step that made the regions, and in the page's queue entry when the
    page records Bookmarks (the entry then shows a Bookmark link instead of the button). Re-sending a region
    rewrites its outline and keeps a Bookmark already recorded; mark that Bookmark superseded when a new one
    replaces it.

@@ -109,9 +109,14 @@ def cmd_reject(args):
 def cmd_check(args):
     from cartoagent import runbook as rbmod
     name = (args.runbook or os.environ.get("CARTOAGENT_RUNBOOK") or "").strip()
-    if not name:
-        raise UserFixableError("pass --runbook NAME (or set CARTOAGENT_RUNBOOK)")
-    _, folder = rbmod.find(name, args.location)
+    here = rbmod.standing_in() if not name and not args.location else None
+    if here is not None:                         # typed inside a Runbook's folder: that Runbook
+        name, folder = here.name, here
+    elif not name:
+        raise UserFixableError("pass --runbook NAME (or set CARTOAGENT_RUNBOOK), or type the command inside "
+                               "the Runbook's folder")
+    else:
+        _, folder = rbmod.find(name, args.location)
     issues, drafts = N.check_runbook(folder, coverage=not args.no_coverage, store=True)
     errors = [i for i in issues if i[0] == "error"]
     warnings = [i for i in issues if i[0] == "warning"]
@@ -256,7 +261,7 @@ def register(subparsers):
                                    "the Catalog can be read); each labels store is of the current build and agrees "
                                    "with the approved rows. Lists the rows still DRAFT. Exit 4 on errors; with "
                                    "--json the full errors, warnings and drafts lists are in \"result\" either way.")
-    p.add_argument("--runbook", type=cli.stripped, help="Runbook name (default: $CARTOAGENT_RUNBOOK)")
+    p.add_argument("--runbook", type=cli.stripped, help="Runbook name (default: $CARTOAGENT_RUNBOOK, else the Runbook the current folder lies in)")
     p.add_argument("--location", type=_location, metavar="WHERE",
                    help="which copy: private (personal or group), personal, group, group:<repo> or public "
                         "(default: the private one, then public)")

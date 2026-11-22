@@ -7,23 +7,24 @@ cartoagent reads the PMTiles and tables that [cartloader](https://github.com/seq
 public S3 buckets, such as the hundreds of Datasets in CartoStore (`s3://cartostore/`). It extracts the regions a
 question needs and analyses them with [punkst](https://github.com/Yichen-Si/punkst), pmpoint, spatula and
 go-pmtiles. When the cartloader run that built a Dataset is on your machine, cartoagent can also read that Run
-directory, including its FICTURE2 output, which is faster. You or an agent ask scientific questions in Claude Code;
-skills tell the agent which `cartoagent` commands to chain, what to check, and when to ask you. Worked analyses are
+directory, including its FICTURE2 output, which is faster. You ask scientific questions in your coding agent (Claude Code, Codex,
+Antigravity, Copilot or another one); skills tell the agent which `cartoagent` commands to chain, what to check, and when to ask you. Worked analyses are
 recorded as Runbooks.
 
 | Level | What | Where |
 |---|---|---|
 | 1. C++ tools | punkst (extraction, DE, maps) > spatula > pmpoint (polygons); go-pmtiles (raster basemaps) | `extern/` |
 | 2. CLI | `cartoagent <command>`: reproducible operations with provenance and `--json` results | `cartoagent/` |
-| 3. Skills | Claude Code instructions, one per type of request | `skills/` |
-| 4. Interaction | questions in Claude Code; Runbooks record worked analyses | `runbooks/` (public); your Workspace (personal, group) |
+| 3. Skills | instructions for the agent, one per type of request | `skills/`; the rules for the agent are in `AGENTS.md` |
+| 4. Interaction | questions to your coding agent; Runbooks record worked analyses | `runbooks/` (public); your Workspace (personal, group) |
 
 > **Status: Tiers 0 to 3 done.** The analysis commands on Catalogs, CartoScope operations, factor annotation and
 > tissue domains are in, with their skills (`docs/reference/roadmap.md`).
 
 ## Quick start
 
-You need macOS or Linux, git, [Claude Code](https://code.claude.com/docs/en/quickstart) with a Claude subscription,
+You need macOS or Linux, git, a coding agent that runs shell commands and edits files (Claude Code, Codex,
+Antigravity, Copilot, Cursor or Gemini CLI; see [Using your coding agent](docs/coding-agents.md)),
 [uv](https://docs.astral.sh/uv/) and a C++ build toolchain (one `brew install` or `apt install` line, in
 [Getting started](docs/getting-started.md#what-you-need)).
 
@@ -47,13 +48,20 @@ cartoagent workspace init ~/carto-work
 cd ~/carto-work && git clone https://github.com/<org>/<repository>.git groups/<repository>     # optional
 ```
 
-**4. Ask your question in Claude Code.** Start `claude` in the Workspace and ask, for example: *"Start a personal
+**4. Ask your question.** Start your coding agent in the Workspace (for example `claude`, `codex` or `agy`, or
+open the folder in VS Code for Copilot) and ask, for example: *"Start a personal
 Runbook called igan-glomeruli for \<Catalog URL or CartoStore id\>. Find the glomeruli and show which factors mark
 them."* A personal Runbook goes to `personal/igan-glomeruli/`; say *"a group Runbook in \<repository\>"* for
-`groups/<repository>/runbooks/igan-glomeruli/` (Claude asks when you do not say and a group is attached). Claude
-asks you at each scientific choice, commits a group Runbook only when you ask (you push it), and writes a local
-`summary/report.html` when you ask for the Summary. Public Runbooks live in this repository's `runbooks/`, by
+`groups/<repository>/runbooks/igan-glomeruli/` (the agent asks when you do not say and a group is attached). The
+agent asks you at each scientific choice, commits a group Runbook only when you ask (you push it), and writes
+local pages with the findings when you ask for them: open `index.html` in the Runbook folder, which shows your
+prompt and the answer and links to the Report (`summary/results/report.html`). Public Runbooks live in this repository's `runbooks/`, by
 Promotion.
+
+**5. Check that your agent works with cartoagent:** `cartoagent agents check`, run in the Workspace, says what
+each coding agent finds there, and [A first analysis: IgAN kidney](docs/first-analysis.md) is a short request with
+the numbers a correct run gives. Only Claude Code has been run with cartoagent so far; the other agents are set up
+from their vendors' documentation.
 
 To switch to another checkout or remove one, see *Move to another checkout, or uninstall* in Getting started
 (`cartoagent uninstall`).
@@ -68,7 +76,8 @@ The full guide for new users is the docs site. Read it locally:
 make docs-serve            # runs mkdocs serve; open http://127.0.0.1:8000 in a browser (Ctrl+C to stop)
 ```
 
-Start with **Getting started** (install, your Workspace, your first investigation, troubleshooting),
+Start with **Getting started** (install, your Workspace, your first investigation, troubleshooting), **Using
+your coding agent** (what each agent needs) and **A first analysis: IgAN kidney**,
 then the **Runbooks** (worked analyses, such as `runbooks/compare-models-kidney/`) and the **Glossary**. The same
 pages are Markdown files in `docs/` if you prefer to read them on GitHub.
 
@@ -83,6 +92,12 @@ pages are Markdown files in `docs/` if you prefer to read them on GitHub.
   (`docs/adr/0010-local-ficture2-route.md`).
 - **punkst first.** Tool priority is punkst > spatula > pmpoint, and statistics come from punkst whenever it can
   do them (`docs/adr/0002-four-tools-punkst-first.md`).
+- **The analysis is kept in notebooks.** The agent explores from the command line; a result that is used again
+  is made by a Jupyter notebook in the Runbook, and each figure you keep (a display item) has its own notebook
+  that must reproduce it in a fresh session. `cartoagent notebook status` says what is up to date, and you can
+  edit a cell and re-run only that part. In JupyterLab a region can also be looked at live, beside its static
+  image (`pip install 'cartoagent[map]' jupyterlab`). See `docs/guides/notebooks.md` and
+  `docs/guides/interactive-map.md`.
 - **Private by default.** Analyses start as personal or group Runbooks in your Workspace and become public by
   Promotion, or start public only when you say so (`docs/adr/0009-workspace-keeps-its-own-work.md`).
 

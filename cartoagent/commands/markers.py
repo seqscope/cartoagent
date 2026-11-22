@@ -201,6 +201,10 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows}
     write_pseudobulk(pb, path)
     meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
+    # the values as the cache file holds them (4 decimals), so the first run gives the same numbers as a later
+    # run that reads the cache
+    pb = read_pseudobulk(path)
+    pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
     pb.attrs.update(meta, source=route, route=route, cache=str(path))
     return pb
 

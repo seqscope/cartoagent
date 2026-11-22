@@ -206,3 +206,52 @@ def test_composition_command_reads_patched_molecules(env, monkeypatch, run_json)
     tsv = next(p for p in out.parent.iterdir() if p.name.endswith("composition.tsv"))
     tab = pd.read_csv(tsv, sep="\t")
     assert np.isclose(tab["fraction"].sum(), 1.0) and set(tab["K"]) == {0, 1, 2}
+
+
+# ---------------------------------------------------------------- the time limit of a network test
+
+def test_a_stalled_wait_is_stopped_by_the_time_limit():
+    """A wait for an external tool that never answers ends when the limit is over, and the tool is stopped."""
+    import signal
+    import subprocess
+    import time
+    from helpers.time_limit import time_limit
+    if not hasattr(signal, "SIGALRM"):
+        pytest.skip("no alarm signal on this system")
+    started = time.monotonic()
+    with pytest.raises(pytest.fail.Exception, match="ran longer than 0.3 s and was stopped"):
+        with time_limit(0.3, "a stalled read"):
+            subprocess.run([sys.executable, "-c", "import time; time.sleep(60)"])
+    assert time.monotonic() - started < 20
+    assert signal.getitimer(signal.ITIMER_REAL)[0] == 0          # the alarm is off again
+    with time_limit(0.2):                                         # a block that ends in time is left alone
+        pass
+    time.sleep(0.3)
+    with time_limit(0):                                           # 0: no limit
+        assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+
+
+def test_the_limit_is_read_from_the_environment(monkeypatch):
+    from helpers.time_limit import DEFAULT_LIMIT, ENV_LIMIT, network_limit
+    monkeypatch.delenv(ENV_LIMIT, raising=False)
+    assert network_limit() == DEFAULT_LIMIT == 300
+    for raw, want in (("45", 45), ("0", 0), ("-3", 0), ("soon", DEFAULT_LIMIT), (" ", DEFAULT_LIMIT)):
+        monkeypatch.setenv(ENV_LIMIT, raw)
+        assert network_limit() == want
+
+
+@pytest.mark.network
+def test_a_network_test_runs_under_the_time_limit():
+    """Nothing is read here: the marker alone puts the test under the limit (tests/conftest.py)."""
+    import signal
+    from helpers.time_limit import network_limit
+    if not hasattr(signal, "SIGALRM") or not network_limit():
+        pytest.skip("no alarm signal on this system, or the limit was taken away")
+    left = signal.getitimer(signal.ITIMER_REAL)[0]
+    assert 0 < left <= network_limit()
+
+
+def test_a_test_without_the_marker_has_no_time_limit():
+    import signal
+    if hasattr(signal, "SIGALRM"):
+        assert signal.getitimer(signal.ITIMER_REAL)[0] == 0

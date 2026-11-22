@@ -1,8 +1,6 @@
 # Public Runbooks
 
-Each folder is one worked analysis of public Datasets: `README.md` (the tutorial, also a docs page),
-`runbook.yaml`, `run.sh`, `prompts/`, `transcripts/` (when the author agreed), `summary/`. `results/` is rebuilt
-by `run.sh` and never tracked.
+Each folder is one worked analysis of public Datasets. Open its `index.html` in a web browser to start.
 
 A Runbook arrives here in one of two ways:
 
@@ -15,21 +13,24 @@ A Runbook arrives here in one of two ways:
 Either way, nothing here is committed or pushed without the user's request. See `docs/concepts/private-public.md`
 and `docs/guides/writing-runbooks.md`.
 
-## What a Runbook README contains
+## What a Runbook holds
 
-1. The title and one paragraph: what was asked, and the answer in brief.
-2. **Prompt**: the user's prompt(s), verbatim.
-3. **How the prompt was handled**: the main part. How the question was read, which Datasets and models were
-   used, what was measured and why, and what was checked.
-4. **Results**: the findings, each marked confirmed, hypothesis or draft, with the figures and tables from
-   `summary/`, and a direct answer to each question of the prompt.
-5. **Reproduce**: a table from each part of the prompt to the skill and commands used, then the commands in
-   order. `run.sh` runs them all.
-6. **Open questions**.
+- `index.html`, the Front page: the answer, what was asked, the findings, how the analysis was done, and how to
+  run it again.
+- `prompt.html`, the Prompt page: the prompt, word for word.
+- `summary/results/report.html`, the Report: every finding with its numbers and figures.
+- `runbook.yaml`: the title, the answer in brief, the Datasets and the prompt in a few bullets.
+- `prompts/`: the prompt as the user gave it. A prompt written down afterwards carries a label that says so.
+- `common/` and `items/`: the notebooks that are the analysis, with their results. The Report notebook,
+  `summary/notebooks/summary.ipynb`, is the place to start in JupyterLab. Open a notebook with
+  `cartoagent notebook open <path>`, typed in the Runbook folder.
+- `transcripts/`, when the author agreed.
 
-`cartoagent runbook check <name>` checks these sections. `docs/guides/writing-runbooks.md` explains each one.
+cartoagent writes the three pages; nobody edits them by hand. A Runbook has no `README.md`.
+`docs/guides/writing-runbooks.md` explains each part, and `docs/guides/working-with-an-agent.md` how to work
+with an agent on a Runbook. The example to copy is `compare-models-kidney`.
 
 ## The Runbooks
 
-Each folder here is one Public Runbook. The docs site lists them all under *Runbooks*, one page each, generated
-from its `README.md`.
+Each folder here is one Public Runbook. The docs site lists them all under *Runbooks*, by title and summary, and
+shows each one's pages.

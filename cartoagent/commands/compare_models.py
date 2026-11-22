@@ -60,7 +60,7 @@ def register(subparsers):
     p.add_argument("--sample", "-s", type=stripped, help="Sample of the Multi-sample dataset given with -d")
     p.add_argument("--runbook", type=stripped, default=None,
                    help="Runbook whose Aliases name Datasets (default: $CARTOAGENT_RUNBOOK, or the Runbook an "
-                        "--out path lies in)")
+                        "--out path lies in, else the Runbook the current folder lies in)")
     p.add_argument("--models", help="A,B: two models of -d (shorthand for --a/--b)")
     p.add_argument("--genes", default="shared", metavar="shared|panel|FILE",
                    help="genes compared: shared (in both model matrices; default), panel (shared and on both "

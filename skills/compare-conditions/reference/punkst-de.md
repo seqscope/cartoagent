@@ -82,7 +82,7 @@ the co-occurrence of labels of two Layers. It is not a DE test.
 - No ROIs and no contrast file: whole Samples only. A remote Catalog needs `--allow-remote-whole`.
 - On a Run directory (`--source auto|fic`) the units are the run's own hexagons and the model matrix is the run's,
   but only when `--hex-size` equals the run's hexagon width; otherwise they are built as above. Results that rest on
-  the run's files are local-only: note it in the Runbook's *Reproduce* table.
+  the run's files are local-only: note it above the step that makes them.
 
 ## Tests punkst lacks (Python, `cartoagent/stats.py`)
 

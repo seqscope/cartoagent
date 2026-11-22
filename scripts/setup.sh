@@ -3,8 +3,9 @@
 #   1. fetch the C++ tool submodules (extern/punkst, pmpoint, spatula) if they are not checked out
 #   2. build the tools that are missing (scripts/build-tools.sh); skip with SKIP_BUILD=1
 #   3. download the go-pmtiles binary (extern/pmtiles/install.sh)
-#   4. create .venv with uv and install cartoagent editable with the dev and docs extras
-#   5. link skills into .claude/skills
+#   4. create .venv with uv and install cartoagent editable with the dev, docs, notebook and lab extras
+#      (lab is JupyterLab, which `cartoagent notebook open` starts)
+#   5. link skills into the folders coding agents look in: .claude/skills, .agents/skills, .github/skills
 #   6. link the cartoagent command into ~/.local/bin (only that command, not the venv's python), so every
 #      terminal finds it; set CARTOAGENT_BIN_DIR to use another directory, or CARTOAGENT_BIN_DIR= to skip
 set -euo pipefail
@@ -60,7 +61,7 @@ if [[ -d .venv ]] && ! py_ok .venv/bin/python; then
 fi
 if [[ -n "$UV" ]]; then
   [[ -d .venv ]] || "$UV" venv --python 3.12 .venv
-  "$UV" pip install --python .venv/bin/python -e '.[dev,docs]'
+  "$UV" pip install --python .venv/bin/python -e '.[dev,docs,notebook,lab]'
 else
   if [[ ! -d .venv ]]; then
     PY=""
@@ -75,7 +76,7 @@ else
     "$PY" -m venv .venv
   fi
   .venv/bin/python -m pip install -q --upgrade pip   # an old pip resolves far more slowly
-  .venv/bin/pip install -e '.[dev,docs]'
+  .venv/bin/pip install -e '.[dev,docs,notebook,lab]'
 fi
 
 scripts/link-skills.sh
@@ -107,4 +108,5 @@ if [[ -n "$BIN_DIR" ]]; then
 fi
 
 .venv/bin/cartoagent doctor || true
-say "done. Start your work in a Workspace: cartoagent workspace init <folder>, then claude in that folder"
+say "done. Start your work in a Workspace: cartoagent workspace init <folder>, then start your coding agent"
+say "  in that folder (claude, codex, agy, or the chat panel of VS Code; see docs/coding-agents.md)"

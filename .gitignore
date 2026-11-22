@@ -220,17 +220,27 @@ __marimo__/
 # ---------------------------------------------------------------- cartoagent
 # The private repository is a separate git repo cloned into private/ (docs/adr/0003): never tracked here.
 /private/
-# Full runbook results are rebuilt by each run.sh; only the record and summary/ are tracked.
+# Full results of a Runbook of the earlier layout (one results/ folder at its top, rebuilt by its run.sh): only the
+# record and summary/ are tracked. A Runbook made of notebooks keeps its results in common/*/results and items/*/results.
 runbooks/*/results/
+# Copies of notebook units made before a repair (`cartoagent notebook backup`): local only
+runbooks/*/backups/
+# The map viewer's JavaScript build: installed packages and generated sources (the built bundle in static/ is tracked)
+cartoagent/viewer/js/node_modules/
+cartoagent/viewer/js/gen/
 # Claude API responses of API-mode annotation (`<out>.llm/`): local only, sha256 in the provenance
 *.llm/
 # Caches and per-machine state
 cache/
 # Playwright scripts and ROI upload sets staged by `cartoagent cartoscope stage --playwright NAME`
 .playwright-mcp/
+# The skill links of the three folders coding agents look in are tracked (scripts/link-skills.sh):
+# .claude/skills/, .agents/skills/ and .github/skills/. Everything else in .claude/ is per machine.
 .claude/*
 !.claude/skills/
 .claude/settings.local.json
+# Written by `uv run` or `uv sync`; scripts/setup.sh installs from pyproject.toml and never reads it
+/uv.lock
 # Downloaded per machine (extern/pmtiles/install.sh)
 extern/pmtiles/bin/
 # uv installed by scripts/setup.sh when the machine has none

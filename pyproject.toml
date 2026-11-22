@@ -1,7 +1,7 @@
 [project]
 name = "cartoagent"
 version = "0.1.0"
-description = "CLI and Claude Code skills for analysing spatial-omics Datasets deployed in the CartoScope ecosystem (punkst > spatula > pmpoint)"
+description = "CLI and agent skills (Claude Code, Codex, Antigravity, Copilot) for analysing spatial-omics Datasets deployed in the CartoScope ecosystem (punkst > spatula > pmpoint)"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
@@ -17,7 +17,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pypdf>=4"]
+dev = ["pytest>=8", "pypdf>=4", "nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29"]
+# notebook: run notebooks from the command line (`cartoagent notebook run`, `figures verify` of a notebook item)
+notebook = ["nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29"]
+# lab: JupyterLab for reading and changing the notebooks of a Runbook (`cartoagent notebook open`)
+lab = ["jupyterlab>=4.4", "ipykernel>=6.29"]
+# map: the interactive map in JupyterLab (cartoagent.viewer); map-test: its opt-in browser test only
+map = ["anywidget>=0.11,<0.12"]
+map-test = ["anywidget>=0.11,<0.12", "jupyterlab>=4.4", "ipykernel>=7", "playwright>=1.50"]
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mdx_truly_sane_lists>=1.3"]
 lambda = ["awslambdaric>=3"]
 llm = ["anthropic>=0.77,<2"]
@@ -39,7 +46,8 @@ include = ["cartoagent*"]
 
 [tool.setuptools.package-data]
 cartoagent = ["templates/runbook/*", "templates/group/*", "templates/fit/*", "templates/annotate/*",
-              "report/assets/*", "data/*.tsv", "js/cartoscope/*.js", "js/playwright/*.js", "annotate/assets/*", "annotate/prompts/*", "R/*.R"]
+              "report/assets/*", "data/*.tsv", "js/cartoscope/*.js", "js/playwright/*.js", "annotate/assets/*", "annotate/prompts/*", "R/*.R",
+              "viewer/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

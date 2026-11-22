@@ -5,13 +5,13 @@ and in whether anything leaves the machine. The decision is recorded in `docs/ad
 
 | | Agent mode (default) | API mode (opt-in) |
 |---|---|---|
-| Annotator | the Claude Code agent of this session | the Claude API, with the user's own key |
+| Annotator | the agent of this session (you) | the Claude API, with the user's own key |
 | When | always, unless the user asks otherwise | the user asks for an unattended run, a run in the Lambda (no agent there), or cartloader's exact request to compare with a cartloader run |
 | Key | none | `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) set by the user in the environment |
 | Package | none | the optional extra `llm` (`pip install -e '.[llm]'`); the Docker image has it, without a key |
 | Prompt | cartloader's text plus fenced cartoagent additions (family note, gene panel, ROI shares, cell context, neighbours, vetting, reference) and rules 14-16 | cartloader's text only; evidence with additions is refused unless `--allow-extensions`, and then the provenance says "not cartloader-exact" |
 | Leaves the machine | nothing | the request, and only the request |
-| Recorded annotator | `Claude Code agent` (or `--annotator`) | the model that answered |
+| Recorded annotator | your own name: pass `--annotator "<tool> agent"` (for example `"Codex agent"`). Without it: the value of `CARTOAGENT_AGENT` when set, else `Claude Code agent` in a Claude Code session, else `agent` | the model that answered |
 
 ## Agent mode
 
@@ -51,7 +51,7 @@ cartoagent annotate apply <out>.annotations.json --annotator <model that answere
   (`--no-fallbacks` turns them off) and `--max-output-tokens` 128000. An answer that overflows the budget splits its
   batch in halves.
 - **Responses** are saved as cartloader saves them, in `<out>.llm/`, and reused on the next run unless `--no-reuse`.
-  They stay local and untracked in the Runbook's `results/`; their sha256, the usage and the answering model go to
+  They stay local and untracked (`*.llm/` is in the ignore list) beside the files they belong to; their sha256, the usage and the answering model go to
   `<out>.call.provenance.json`. `--report-only` rebuilds the annotations from the saved responses without calling
   the API.
 - **Refusals** exit 5 with the stop details. Report them; do not retry with a reworded prompt.

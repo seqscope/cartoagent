@@ -1,18 +1,25 @@
 ---
 name: find-datasets
 description: >
-  Find and open spatial-omics Datasets for cartoagent: search the CartoStore index by tissue, platform, organism,
-  disease or free text; list Collections and Multi-sample datasets; open a Catalog by CartoStore id, s3:// or https://
-  URL, local path, local cartloader Run directory (fic/ + cartl/), or CartoScope link; read its Access mode, routes
-  and public copy; describe it (Samples, models, layers, factors, panel genes, rasters, cells, Expansion factor,
-  genes_all completeness); pick the Sample, the model (K, `models qc`) and the Layer; give it an Alias in a Runbook
-  (local:/public:, organism, tissue, Expansion factor, Sample sheet). Use for "which datasets have X", "find a
-  kidney / Xenium / Visium HD dataset", "open this catalog", "open this run directory", "open this CartoScope
-  link", "what is in this dataset", "is gene X on the panel", "which sample", "which model / K", "which layer",
-  "add this dataset to the runbook", or when a command fails with "unknown dataset" or exit 3 asking for --sample.
+  Find and open spatial-omics Datasets for cartoagent: search CartoStore by tissue, platform or disease; open a
+  Catalog by id, URL, path, Run directory or CartoScope link; describe it; pick the Sample, model and Layer; give
+  it an Alias in a Runbook. Use for "which datasets have X", "find a kidney / Xenium dataset", "open this
+  catalog", "what is in this dataset", "is gene X on the panel", "which model / K", or exit 3 asking for
+  --sample.
 ---
 
 # Find and open Datasets
+
+**Scope in full.** Find and open spatial-omics Datasets for cartoagent: search the CartoStore index by tissue,
+platform, organism, disease or free text; list Collections and Multi-sample datasets; open a Catalog by CartoStore
+id, s3:// or https:// URL, local path, local cartloader Run directory (fic/ + cartl/), or CartoScope link; read its
+Access mode, routes and public copy; describe it (Samples, models, layers, factors, panel genes, rasters, cells,
+Expansion factor, genes_all completeness); pick the Sample, the model (K, `models qc`) and the Layer; give it an
+Alias in a Runbook (local:/public:, organism, tissue, Expansion factor, Sample sheet). Use for "which datasets have
+X", "find a kidney / Xenium / Visium HD dataset", "open this catalog", "open this run directory", "open this
+CartoScope link", "what is in this dataset", "is gene X on the panel", "which sample", "which model / K", "which
+layer", "add this dataset to the runbook", or when a command fails with "unknown dataset" or exit 3 asking for
+--sample.
 
 A **Dataset** is reached through its **Catalog** (`catalog.yaml`, or `multi-catalog.yaml` for a **Multi-sample
 dataset**). Every command takes `-d` as: a Runbook **Alias**, a CartoStore id, an `s3://` or `https://` Catalog URL
@@ -171,7 +178,7 @@ problem below: use `--source fic` (the default `auto` already does where the fil
 ## 6. Add an Alias to a Runbook
 
 New Runbook: `cartoagent runbook new <name> --dataset <alias>=<id-or-URL>` (skill `runbooks`). Existing Runbook:
-add a line under `datasets:` in its `runbook.yaml` with the Edit tool:
+add a line under `datasets:` in its `runbook.yaml` with your file-editing tool:
 ```yaml
 datasets:
   <alias>: <CartoStore id, Catalog URL, or path relative to the Runbook>
@@ -181,7 +188,7 @@ tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's ti
 - Alias: short, lowercase, about the role (`tissue`, `disease`, `control`), valid only inside that Runbook.
 - **Organism and tissue:** top-level maps keyed by `<alias>` or `<alias>/<sample>` (the Sample's own entry wins).
   `info` prints them, and annotation reads them; a missing value makes annotation exit 3. Take them from the
-  user or from what the Catalog plainly states; never guess, and say where they came from in the README.
+  user or from what the Catalog plainly states; never guess, and say where they came from in a comment in `runbook.yaml`.
 - An Alias can also be a mapping that carries the Expansion factor and a **Sample sheet** (what the user or you
   concluded about each Sample, with its basis; never presented as Catalog facts):
   ```yaml
@@ -213,10 +220,14 @@ tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's ti
   per-Sample commands (`info`, `composition`, `draw`, `de region`, ...); `de samples` names its Samples with
   `--samples A,B` and refuses `-s`. Aliasing a Sample's own id (`<parent>-<sample>`) also works without `-s`, but
   then that Alias cannot reach the other Samples.
-- An Alias resolves when the command's `-o` lies inside the Runbook, or with `--runbook <name>` /
-  `CARTOAGENT_RUNBOOK`. Verify: `cartoagent info <alias> --runbook <name>`; then `cartoagent runbook check <name>`
+- An Alias belongs to its Runbook. It resolves with `--runbook <name>` / `CARTOAGENT_RUNBOOK`, when the command's
+  `-o` lies inside the Runbook, or when the command is typed inside the Runbook's folder. Anywhere else the word is
+  an "unknown dataset" (exit 4); the message names the Runbooks that define it (`alias_of_runbooks` in the
+  `--json` result): add `--runbook <name>`, and tell the user which Runbook the name came from. A warning
+  "is also a CartoStore id" or "is also a folder" means the word has a second meaning outside the Runbook's
+  folder: tell the user which one was read. Verify: `cartoagent info <alias> --runbook <name>`; then `cartoagent runbook check <name>`
   (a key repeated in one mapping of `runbook.yaml` is an error).
-- Say why this Dataset, Sample, model and Layer were chosen in the Runbook README's *How the prompt was handled*.
+- Say why this Dataset, Sample, model and Layer were chosen in the note above the first step that uses them.
 
 ## Pitfalls
 

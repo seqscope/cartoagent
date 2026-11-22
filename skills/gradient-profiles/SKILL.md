@@ -2,17 +2,22 @@
 name: gradient-profiles
 description: >
   Show how programs, cell types or genes change along a tissue axis or with the distance to a structure, with
-  cartoagent `profile axis` and `plot profile`: for example from unaffected to affected tissue along an
-  epithelium, from a lesion core outward, along a villus or a cortex-to-medulla line, across layers (depth from a
-  surface), or with the distance to islets, glomeruli or follicles (`profile distance`, `profile meta` across
-  Samples and donors). Covers drawing the axis by hand or from a factor mask (`profile axis-options` /
-  `axis-pick`), band, mask and bins, lines vs stacked vs an s x depth heatmap, gene curves, curved bands
-  (`profile band`), zones handed to `markers` and `de region` for punkst tests, and honest reporting. Use for
-  "gradient", "profile along", "transition from A to B", "along the epidermis / villus", "distance from the
-  lesion / surface / structure", "how does X change with position", "zones along", "depth profile".
+  cartoagent `profile axis`, `profile distance` and `plot profile`: along an epithelium or villus, from a lesion
+  outward, across layers, around islets or follicles. Use for "gradient", "profile along", "transition from A to
+  B", "distance from the lesion / surface / structure", "zones along", "depth profile".
 ---
 
 # Gradient profiles
+
+**Scope in full.** Show how programs, cell types or genes change along a tissue axis or with the distance to a
+structure, with cartoagent `profile axis` and `plot profile`: for example from unaffected to affected tissue along
+an epithelium, from a lesion core outward, along a villus or a cortex-to-medulla line, across layers (depth from a
+surface), or with the distance to islets, glomeruli or follicles (`profile distance`, `profile meta` across Samples
+and donors). Covers drawing the axis by hand or from a factor mask (`profile axis-options` / `axis-pick`), band,
+mask and bins, lines vs stacked vs an s x depth heatmap, gene curves, curved bands (`profile band`), zones handed
+to `markers` and `de region` for punkst tests, and honest reporting. Use for "gradient", "profile along",
+"transition from A to B", "along the epidermis / villus", "distance from the lesion / surface / structure", "how
+does X change with position", "zones along", "depth profile".
 
 `profile axis` and `profile band` only **aggregate** (sums, ratios, weighted quantiles of position). Every test of
 a difference between positions goes through zone ROIs and punkst (`composition`, `markers`, `de region`; skill
@@ -20,7 +25,9 @@ a difference between positions goes through zone ROIs and punkst (`composition`,
 with the quasi-Poisson score test in `cartoagent/stats.py`, because punkst has no such test. Geometry (sign of d,
 caps, corners, zones): [reference/axis-geometry.md](reference/axis-geometry.md).
 
-`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
+variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
+Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
 
 ## 1. When a profile is the right display
 
@@ -89,7 +96,7 @@ cartoagent plot profile <out>.profile.genes.tsv --smooth 3
   whole compartment are the point; `--heatmap` for one label over s × d (layering); gene curves are per 1000
   counts of the bin. `--groups <groups>.tsv` draws label groups (skill `compare-annotations`). Keep the
   colours of the maps (`--colors LAYER:TSV`).
-- Read every PNG before reporting it.
+- Open every image and look at it before reporting it.
 
 ## 4. Read and report
 

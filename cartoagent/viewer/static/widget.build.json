@@ -1,0 +1,16 @@
+{
+  "maplibre_gl": "6.18.0",
+  "pmtiles": "4.5.0",
+  "esbuild": "0.28.2",
+  "sources": {
+    "build.mjs": "b5ca3d0b58c5c4028667101efe933beda1497a2ab4eb1f79f0c04bd1a3c9a95d",
+    "package-lock.json": "8be79429ad09e744f67647617e9a991904750377fd72651b07ce952b3212884a",
+    "package.json": "03dd3c6d0d5b53176d73c7e1ec0c453e1b3817359d95d86b7d3b62ae5232d39d",
+    "src/controls.mjs": "477127275374cf798f5528f6364e52c89b6a7f2bf2e8b371720780fb25c795b7",
+    "src/index.js": "a6ad44314f31d27e37490928f02fddea724882d30ead12cbeda72722c7d17950",
+    "src/sources.mjs": "0e454ae2500f886c217e8fff9b690ad7de54574b3ea6aef0269342bb9b28c3cf",
+    "src/style.mjs": "68c87118d3121d47ddb361ef9df9efce4ff736b414cf3ff1a3c2e99abb3065fb",
+    "src/um.mjs": "f623959fb4bc3291d9cc9024b4d714946ce9a381f54cb5de2fe464e13b8fc3b5"
+  },
+  "bundle_sha256": "d43d32afe54e425205b78b0a0886235d44ef4162fb9c98495fa0e05e52d37957"
+}

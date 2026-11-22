@@ -1,0 +1,3265 @@
+{
+ "kind": "sankey",
+ "version": 1,
+ "title": "Immune infiltrate (draft names)",
+ "subtitle": "187,556 molecules; coverage scres1 98.7%, t12-f48 99.9%, xeniumranger-cell 99.9%; labeled in all layers 98.6%; hard labels (K1)",
+ "roi": "infiltrate_01",
+ "dataset": "kidney-sc",
+ "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+ "route": "pmtiles",
+ "layers": [
+  "scres1",
+  "t12-f48",
+  "xeniumranger-cell"
+ ],
+ "titles": [
+  "snRNA-seq (scres1)",
+  "t12-f48",
+  "Xenium Ranger cells"
+ ],
+ "mode": "hard",
+ "drop_unlabeled": false,
+ "groups": null,
+ "group_mode": null,
+ "coverage": {
+  "scres1": 0.9865426859178059,
+  "t12-f48": 0.9985231077651475,
+  "xeniumranger-cell": 0.9988430122203502
+ },
+ "all_layers_coverage": 0.9861907910170828,
+ "total": 187556.0,
+ "nodes": [
+  {
+   "layer": "scres1",
+   "column": 0,
+   "K": 29,
+   "label": "29:Immune cells T cell and macrophage",
+   "color": "#ff98ff",
+   "mass": 133087.0,
+   "pct": 0.7095854038,
+   "coverage": 0.9865426859,
+   "pct_of_labeled": 0.7192647758,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "scres1",
+   "column": 0,
+   "K": 19,
+   "label": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "color": "#4c9900",
+   "mass": 35138.0,
+   "pct": 0.1873467124,
+   "coverage": 0.9865426859,
+   "pct_of_labeled": 0.1899022872,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "scres1",
+   "column": 0,
+   "K": 16,
+   "label": "16:Peritubular capillary endothelium",
+   "color": "#3232cc",
+   "mass": 6314.0,
+   "pct": 0.0336646122,
+   "coverage": 0.9865426859,
+   "pct_of_labeled": 0.0341238272,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "scres1",
+   "column": 0,
+   "K": 9,
+   "label": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "color": "#65b2ff",
+   "mass": 5841.0,
+   "pct": 0.0311426987,
+   "coverage": 0.9865426859,
+   "pct_of_labeled": 0.0315675126,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "scres1",
+   "column": 0,
+   "K": -2,
+   "label": "Other labels",
+   "color": "#a6a6a6",
+   "mass": 4652.0,
+   "pct": 0.0248032588,
+   "coverage": 0.9865426859,
+   "pct_of_labeled": 0.0251415971,
+   "members": "0,3,6,8,11,15,17,18,20,21,22,24,25,26,27,28",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "scres1",
+   "column": 0,
+   "K": -1,
+   "label": "Unlabeled",
+   "color": "#d9d9d9",
+   "mass": 2524.0,
+   "pct": 0.0134573141,
+   "coverage": 0.9865426859,
+   "pct_of_labeled": null,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 10,
+   "label": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "color": "#b265ff",
+   "mass": 4179.0,
+   "pct": 0.0222813453,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0223143011,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 15,
+   "label": "15:Classical monocytes (FCN1+ RETN+)",
+   "color": "#009999",
+   "mass": 11518.0,
+   "pct": 0.0614109919,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0615018235,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 23,
+   "label": "23:Plasma cells",
+   "color": "#993366",
+   "mass": 6334.0,
+   "pct": 0.033771247,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0338211973,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 22,
+   "label": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "color": "#7f32cc",
+   "mass": 6485.0,
+   "pct": 0.0345763399,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0346274809,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 13,
+   "label": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "color": "#999900",
+   "mass": 58742.0,
+   "pct": 0.3131971251,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.3136603677,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 17,
+   "label": "17:Naive B cells",
+   "color": "#990099",
+   "mass": 60979.0,
+   "pct": 0.3251242296,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.3256051132,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 20,
+   "label": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "color": "#007300",
+   "mass": 14918.0,
+   "pct": 0.079538911,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0796565552,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 1,
+   "label": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "color": "#edee00",
+   "mass": 4889.0,
+   "pct": 0.0260668814,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0261054363,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": 12,
+   "label": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "color": "#990000",
+   "mass": 5645.0,
+   "pct": 0.0300976775,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0301421943,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": -2,
+   "label": "Other labels",
+   "color": "#a6a6a6",
+   "mass": 13590.0,
+   "pct": 0.0724583591,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": 0.0725655306,
+   "members": "0,2,4,5,6,7,9,11,14,18,19,21,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "t12-f48",
+   "column": 1,
+   "K": -1,
+   "label": "Unlabeled",
+   "color": "#d9d9d9",
+   "mass": 277.0,
+   "pct": 0.0014768922,
+   "coverage": 0.9985231078,
+   "pct_of_labeled": null,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "xeniumranger-cell",
+   "column": 2,
+   "K": 23,
+   "label": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "color": "#993366",
+   "mass": 113872.0,
+   "pct": 0.607136002,
+   "coverage": 0.9988430122,
+   "pct_of_labeled": 0.6078392646,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "xeniumranger-cell",
+   "column": 2,
+   "K": 2,
+   "label": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "color": "#65ff65",
+   "mass": 18381.0,
+   "pct": 0.0980027299,
+   "coverage": 0.9988430122,
+   "pct_of_labeled": 0.0981162492,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "xeniumranger-cell",
+   "column": 2,
+   "K": 15,
+   "label": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "color": "#009999",
+   "mass": 38727.0,
+   "pct": 0.2064823306,
+   "coverage": 0.9988430122,
+   "pct_of_labeled": 0.2067215049,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "xeniumranger-cell",
+   "column": 2,
+   "K": 10,
+   "label": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "color": "#b265ff",
+   "mass": 11558.0,
+   "pct": 0.0616242616,
+   "coverage": 0.9988430122,
+   "pct_of_labeled": 0.0616956427,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "xeniumranger-cell",
+   "column": 2,
+   "K": -2,
+   "label": "Other labels",
+   "color": "#a6a6a6",
+   "mass": 4801.0,
+   "pct": 0.0255976882,
+   "coverage": 0.9988430122,
+   "pct_of_labeled": 0.0256273387,
+   "members": "0,5,7,8,9,11,12,13,14,16,17,22",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  },
+  {
+   "layer": "xeniumranger-cell",
+   "column": 2,
+   "K": -1,
+   "label": "Unlabeled",
+   "color": "#d9d9d9",
+   "mass": 217.0,
+   "pct": 0.0011569878,
+   "coverage": 0.9988430122,
+   "pct_of_labeled": null,
+   "members": "",
+   "background": false,
+   "total": 187556.0,
+   "all_layers_coverage": 0.986190791,
+   "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+   "dataset": "kidney-sc"
+  }
+ ],
+ "links": [
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 10,
+   "label_to": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "mass": 3663.0,
+   "frac_of_from": 0.0275233494,
+   "frac_of_to": 0.8765254846
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 15,
+   "label_to": "15:Classical monocytes (FCN1+ RETN+)",
+   "mass": 10440.0,
+   "frac_of_from": 0.078444927,
+   "frac_of_to": 0.9064073624
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 23,
+   "label_to": "23:Plasma cells",
+   "mass": 5742.0,
+   "frac_of_from": 0.0431447099,
+   "frac_of_to": 0.9065361541
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 22,
+   "label_to": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "mass": 5313.0,
+   "frac_of_from": 0.0399212545,
+   "frac_of_to": 0.8192752506
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 13,
+   "label_to": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "mass": 50354.0,
+   "frac_of_from": 0.378354009,
+   "frac_of_to": 0.8572060876
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 17,
+   "label_to": "17:Naive B cells",
+   "mass": 48587.0,
+   "frac_of_from": 0.3650769797,
+   "frac_of_to": 0.7967824989
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 20,
+   "label_to": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "mass": 4295.0,
+   "frac_of_from": 0.0322721227,
+   "frac_of_to": 0.2879072262
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 1,
+   "label_to": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "mass": 459.0,
+   "frac_of_from": 0.0034488718,
+   "frac_of_to": 0.0938842299
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": 12,
+   "label_to": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "mass": 651.0,
+   "frac_of_from": 0.0048915371,
+   "frac_of_to": 0.115323295
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 3576.0,
+   "frac_of_from": 0.0268696417,
+   "frac_of_to": 0.2631346578
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 29,
+   "label_from": "29:Immune cells T cell and macrophage",
+   "layer_to": "t12-f48",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 7.0,
+   "frac_of_from": 5.25972e-05,
+   "frac_of_to": 0.0252707581
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 10,
+   "label_to": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "mass": 432.0,
+   "frac_of_from": 0.0122943822,
+   "frac_of_to": 0.1033740129
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 15,
+   "label_to": "15:Classical monocytes (FCN1+ RETN+)",
+   "mass": 566.0,
+   "frac_of_from": 0.0161079174,
+   "frac_of_to": 0.0491404758
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 23,
+   "label_to": "23:Plasma cells",
+   "mass": 301.0,
+   "frac_of_from": 0.0085662246,
+   "frac_of_to": 0.0475213135
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 22,
+   "label_to": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "mass": 876.0,
+   "frac_of_from": 0.0249302749,
+   "frac_of_to": 0.1350809561
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 13,
+   "label_to": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "mass": 4358.0,
+   "frac_of_from": 0.1240252718,
+   "frac_of_to": 0.0741888257
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 17,
+   "label_to": "17:Naive B cells",
+   "mass": 8399.0,
+   "frac_of_from": 0.2390289715,
+   "frac_of_to": 0.1377359419
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 20,
+   "label_to": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "mass": 10036.0,
+   "frac_of_from": 0.2856167113,
+   "frac_of_to": 0.6727443357
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 1,
+   "label_to": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "mass": 4392.0,
+   "frac_of_from": 0.1249928852,
+   "frac_of_to": 0.8983432195
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": 12,
+   "label_to": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "mass": 1101.0,
+   "frac_of_from": 0.031333599,
+   "frac_of_to": 0.1950398583
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 4672.0,
+   "frac_of_from": 0.1329614662,
+   "frac_of_to": 0.3437821928
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 19,
+   "label_from": "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial",
+   "layer_to": "t12-f48",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 5.0,
+   "frac_of_from": 0.0001422961,
+   "frac_of_to": 0.0180505415
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 10,
+   "label_to": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "mass": 22.0,
+   "frac_of_from": 0.0034843206,
+   "frac_of_to": 0.0052644173
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 15,
+   "label_to": "15:Classical monocytes (FCN1+ RETN+)",
+   "mass": 128.0,
+   "frac_of_from": 0.0202724105,
+   "frac_of_to": 0.0111130405
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 23,
+   "label_to": "23:Plasma cells",
+   "mass": 2.0,
+   "frac_of_from": 0.0003167564,
+   "frac_of_to": 0.0003157562
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 22,
+   "label_to": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "mass": 13.0,
+   "frac_of_from": 0.0020589167,
+   "frac_of_to": 0.0020046261
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 13,
+   "label_to": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "mass": 416.0,
+   "frac_of_from": 0.0658853342,
+   "frac_of_to": 0.0070818154
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 17,
+   "label_to": "17:Naive B cells",
+   "mass": 572.0,
+   "frac_of_from": 0.0905923345,
+   "frac_of_to": 0.0093802785
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 20,
+   "label_to": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "mass": 85.0,
+   "frac_of_from": 0.0134621476,
+   "frac_of_to": 0.0056978147
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 1,
+   "label_to": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "mass": 1.0,
+   "frac_of_from": 0.0001583782,
+   "frac_of_to": 0.0002045408
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": 12,
+   "label_to": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "mass": 2781.0,
+   "frac_of_from": 0.4404497941,
+   "frac_of_to": 0.4926483614
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 2293.0,
+   "frac_of_from": 0.363161229,
+   "frac_of_to": 0.1687270052
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 16,
+   "label_from": "16:Peritubular capillary endothelium",
+   "layer_to": "t12-f48",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 1.0,
+   "frac_of_from": 0.0001583782,
+   "frac_of_to": 0.0036101083
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 10,
+   "label_to": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "mass": 45.0,
+   "frac_of_from": 0.0077041602,
+   "frac_of_to": 0.0107681263
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 15,
+   "label_to": "15:Classical monocytes (FCN1+ RETN+)",
+   "mass": 306.0,
+   "frac_of_from": 0.0523882897,
+   "frac_of_to": 0.0265671123
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 23,
+   "label_to": "23:Plasma cells",
+   "mass": 243.0,
+   "frac_of_from": 0.0416024653,
+   "frac_of_to": 0.0383643827
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 22,
+   "label_to": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "mass": 248.0,
+   "frac_of_from": 0.0424584831,
+   "frac_of_to": 0.0382420971
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 13,
+   "label_to": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "mass": 2150.0,
+   "frac_of_from": 0.3680876562,
+   "frac_of_to": 0.0366007286
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 17,
+   "label_to": "17:Naive B cells",
+   "mass": 1690.0,
+   "frac_of_from": 0.2893340181,
+   "frac_of_to": 0.0277144591
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 20,
+   "label_to": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "mass": 239.0,
+   "frac_of_from": 0.0409176511,
+   "frac_of_to": 0.0160209143
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 1,
+   "label_to": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "mass": 33.0,
+   "frac_of_from": 0.0056497175,
+   "frac_of_to": 0.0067498466
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": 12,
+   "label_to": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "mass": 26.0,
+   "frac_of_from": 0.0044512926,
+   "frac_of_to": 0.0046058459
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 854.0,
+   "frac_of_from": 0.1462078411,
+   "frac_of_to": 0.0628403238
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": 9,
+   "label_from": "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)",
+   "layer_to": "t12-f48",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 7.0,
+   "frac_of_from": 0.0011984249,
+   "frac_of_to": 0.0252707581
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 10,
+   "label_to": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "mass": 17.0,
+   "frac_of_from": 0.0036543422,
+   "frac_of_to": 0.0040679588
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 15,
+   "label_to": "15:Classical monocytes (FCN1+ RETN+)",
+   "mass": 50.0,
+   "frac_of_from": 0.0107480653,
+   "frac_of_to": 0.0043410314
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 23,
+   "label_to": "23:Plasma cells",
+   "mass": 22.0,
+   "frac_of_from": 0.0047291488,
+   "frac_of_to": 0.0034733186
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 22,
+   "label_to": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "mass": 31.0,
+   "frac_of_from": 0.0066638005,
+   "frac_of_to": 0.0047802621
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 13,
+   "label_to": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "mass": 821.0,
+   "frac_of_from": 0.176483233,
+   "frac_of_to": 0.0139763713
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 17,
+   "label_to": "17:Naive B cells",
+   "mass": 205.0,
+   "frac_of_from": 0.0440670679,
+   "frac_of_to": 0.0033618131
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 20,
+   "label_to": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "mass": 259.0,
+   "frac_of_from": 0.0556749785,
+   "frac_of_to": 0.0173615766
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 1,
+   "label_to": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "mass": 2.0,
+   "frac_of_from": 0.0004299226,
+   "frac_of_to": 0.0004090816
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": 12,
+   "label_to": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "mass": 1085.0,
+   "frac_of_from": 0.2332330181,
+   "frac_of_to": 0.1922054916
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 2151.0,
+   "frac_of_from": 0.4623817713,
+   "frac_of_to": 0.1582781457
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "t12-f48",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 9.0,
+   "frac_of_from": 0.0019346518,
+   "frac_of_to": 0.0324909747
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 15,
+   "label_to": "15:Classical monocytes (FCN1+ RETN+)",
+   "mass": 28.0,
+   "frac_of_from": 0.0110935024,
+   "frac_of_to": 0.0024309776
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 23,
+   "label_to": "23:Plasma cells",
+   "mass": 24.0,
+   "frac_of_from": 0.0095087163,
+   "frac_of_to": 0.0037890748
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 22,
+   "label_to": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "mass": 4.0,
+   "frac_of_from": 0.0015847861,
+   "frac_of_to": 0.000616808
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 13,
+   "label_to": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "mass": 643.0,
+   "frac_of_from": 0.2547543582,
+   "frac_of_to": 0.0109461714
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 17,
+   "label_to": "17:Naive B cells",
+   "mass": 1526.0,
+   "frac_of_from": 0.6045958796,
+   "frac_of_to": 0.0250250086
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 20,
+   "label_to": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "mass": 4.0,
+   "frac_of_from": 0.0015847861,
+   "frac_of_to": 0.0002681325
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 1,
+   "label_to": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "mass": 2.0,
+   "frac_of_from": 0.000792393,
+   "frac_of_to": 0.0004090816
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": 12,
+   "label_to": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "mass": 1.0,
+   "frac_of_from": 0.0003961965,
+   "frac_of_to": 0.0001771479
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 44.0,
+   "frac_of_from": 0.0174326466,
+   "frac_of_to": 0.0032376748
+  },
+  {
+   "step": 0,
+   "layer_from": "scres1",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "t12-f48",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 248.0,
+   "frac_of_from": 0.0982567353,
+   "frac_of_to": 0.8953068592
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 10,
+   "label_from": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 2695.0,
+   "frac_of_from": 0.6448911223,
+   "frac_of_to": 0.0236669243
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 10,
+   "label_from": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 90.0,
+   "frac_of_from": 0.0215362527,
+   "frac_of_to": 0.0048963604
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 10,
+   "label_from": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 1226.0,
+   "frac_of_from": 0.29337162,
+   "frac_of_to": 0.0316574999
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 10,
+   "label_from": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 83.0,
+   "frac_of_from": 0.0198612108,
+   "frac_of_to": 0.0071811732
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 10,
+   "label_from": "10:Resident macrophages (CD163+ MRC1+ LYVE1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 85.0,
+   "frac_of_from": 0.0203397942,
+   "frac_of_to": 0.0177046449
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 15,
+   "label_from": "15:Classical monocytes (FCN1+ RETN+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 6011.0,
+   "frac_of_from": 0.5218787984,
+   "frac_of_to": 0.0527873402
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 15,
+   "label_from": "15:Classical monocytes (FCN1+ RETN+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 411.0,
+   "frac_of_from": 0.0356832783,
+   "frac_of_to": 0.0223600457
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 15,
+   "label_from": "15:Classical monocytes (FCN1+ RETN+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 4327.0,
+   "frac_of_from": 0.3756728599,
+   "frac_of_to": 0.1117308338
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 15,
+   "label_from": "15:Classical monocytes (FCN1+ RETN+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 247.0,
+   "frac_of_from": 0.0214446953,
+   "frac_of_to": 0.0213704793
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 15,
+   "label_from": "15:Classical monocytes (FCN1+ RETN+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 520.0,
+   "frac_of_from": 0.0451467269,
+   "frac_of_to": 0.1083107686
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 15,
+   "label_from": "15:Classical monocytes (FCN1+ RETN+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 2.0,
+   "frac_of_from": 0.0001736413,
+   "frac_of_to": 0.0092165899
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 23,
+   "label_from": "23:Plasma cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 4571.0,
+   "frac_of_from": 0.7216608778,
+   "frac_of_to": 0.0401415625
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 23,
+   "label_from": "23:Plasma cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 330.0,
+   "frac_of_from": 0.052099779,
+   "frac_of_to": 0.0179533214
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 23,
+   "label_from": "23:Plasma cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 1186.0,
+   "frac_of_from": 0.1872434481,
+   "frac_of_to": 0.0306246288
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 23,
+   "label_from": "23:Plasma cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 49.0,
+   "frac_of_from": 0.0077360278,
+   "frac_of_to": 0.0042394878
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 23,
+   "label_from": "23:Plasma cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 198.0,
+   "frac_of_from": 0.0312598674,
+   "frac_of_to": 0.041241408
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 22,
+   "label_from": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 5231.0,
+   "frac_of_from": 0.8066306862,
+   "frac_of_to": 0.0459375439
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 22,
+   "label_from": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 131.0,
+   "frac_of_from": 0.0202004626,
+   "frac_of_to": 0.0071269245
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 22,
+   "label_from": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 928.0,
+   "frac_of_from": 0.1430994603,
+   "frac_of_to": 0.0239626101
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 22,
+   "label_from": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 101.0,
+   "frac_of_from": 0.0155744025,
+   "frac_of_to": 0.0087385361
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 22,
+   "label_from": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 85.0,
+   "frac_of_from": 0.0131071704,
+   "frac_of_to": 0.0177046449
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 22,
+   "label_from": "22:Cytotoxic CD8 T cells (GZMK+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 9.0,
+   "frac_of_from": 0.001387818,
+   "frac_of_to": 0.0414746544
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 13,
+   "label_from": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 50527.0,
+   "frac_of_from": 0.8601511695,
+   "frac_of_to": 0.4437175074
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 13,
+   "label_from": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 1452.0,
+   "frac_of_from": 0.0247182595,
+   "frac_of_to": 0.078994614
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 13,
+   "label_from": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 5250.0,
+   "frac_of_from": 0.0893738722,
+   "frac_of_to": 0.135564335
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 13,
+   "label_from": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 1082.0,
+   "frac_of_from": 0.0184195295,
+   "frac_of_to": 0.0936148123
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 13,
+   "label_from": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 420.0,
+   "frac_of_from": 0.0071499098,
+   "frac_of_to": 0.0874817746
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 13,
+   "label_from": "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 11.0,
+   "frac_of_from": 0.0001872595,
+   "frac_of_to": 0.0506912442
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 17,
+   "label_from": "17:Naive B cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 36032.0,
+   "frac_of_from": 0.5908919464,
+   "frac_of_to": 0.3164254602
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 17,
+   "label_from": "17:Naive B cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 14285.0,
+   "frac_of_from": 0.2342609751,
+   "frac_of_to": 0.7771611991
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 17,
+   "label_from": "17:Naive B cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 7575.0,
+   "frac_of_from": 0.1242230932,
+   "frac_of_to": 0.195599969
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 17,
+   "label_from": "17:Naive B cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 1747.0,
+   "frac_of_from": 0.0286492071,
+   "frac_of_to": 0.1511507181
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 17,
+   "label_from": "17:Naive B cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 1338.0,
+   "frac_of_from": 0.02194198,
+   "frac_of_to": 0.2786919392
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 17,
+   "label_from": "17:Naive B cells",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 2.0,
+   "frac_of_from": 3.27982e-05,
+   "frac_of_to": 0.0092165899
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 20,
+   "label_from": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 3503.0,
+   "frac_of_from": 0.2348169996,
+   "frac_of_to": 0.0307626107
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 20,
+   "label_from": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 783.0,
+   "frac_of_from": 0.0524869285,
+   "frac_of_to": 0.0425983352
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 20,
+   "label_from": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 9393.0,
+   "frac_of_from": 0.6296420432,
+   "frac_of_to": 0.2425439616
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 20,
+   "label_from": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 822.0,
+   "frac_of_from": 0.05510122,
+   "frac_of_to": 0.0711195709
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 20,
+   "label_from": "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 417.0,
+   "frac_of_from": 0.0279528087,
+   "frac_of_to": 0.0868569048
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 1,
+   "label_from": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 783.0,
+   "frac_of_from": 0.160155451,
+   "frac_of_to": 0.0068761416
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 1,
+   "label_from": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 291.0,
+   "frac_of_from": 0.0595213745,
+   "frac_of_to": 0.0158315652
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 1,
+   "label_from": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 3688.0,
+   "frac_of_from": 0.7543464921,
+   "frac_of_to": 0.0952307176
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 1,
+   "label_from": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 49.0,
+   "frac_of_from": 0.0100224995,
+   "frac_of_to": 0.0042394878
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 1,
+   "label_from": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 77.0,
+   "frac_of_from": 0.0157496421,
+   "frac_of_to": 0.0160383253
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 1,
+   "label_from": "1:Interstitial fibroblasts (C7+ KCNK3+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 1.0,
+   "frac_of_from": 0.0002045408,
+   "frac_of_to": 0.0046082949
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 12,
+   "label_from": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 640.0,
+   "frac_of_from": 0.1133746678,
+   "frac_of_to": 0.0056203457
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 12,
+   "label_from": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 175.0,
+   "frac_of_from": 0.0310008857,
+   "frac_of_to": 0.0095207007
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 12,
+   "label_from": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 708.0,
+   "frac_of_from": 0.1254207263,
+   "frac_of_to": 0.0182818189
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 12,
+   "label_from": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 4090.0,
+   "frac_of_from": 0.7245349867,
+   "frac_of_to": 0.3538674511
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": 12,
+   "label_from": "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 32.0,
+   "frac_of_from": 0.0056687334,
+   "frac_of_to": 0.0066652781
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 3823.0,
+   "frac_of_from": 0.2813097866,
+   "frac_of_to": 0.0335727835
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 421.0,
+   "frac_of_from": 0.0309786608,
+   "frac_of_to": 0.0229040857
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 4433.0,
+   "frac_of_from": 0.3261957322,
+   "frac_of_to": 0.1144679423
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 3273.0,
+   "frac_of_from": 0.2408388521,
+   "frac_of_to": 0.2831804811
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 1628.0,
+   "frac_of_from": 0.1197939662,
+   "frac_of_to": 0.3390960217
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -2,
+   "label_from": "Other labels",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 12.0,
+   "frac_of_from": 0.0008830022,
+   "frac_of_to": 0.0552995392
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 23,
+   "label_to": "23:Immune infiltrate, mixed T, B and plasma cells with macrophages",
+   "mass": 56.0,
+   "frac_of_from": 0.202166065,
+   "frac_of_to": 0.0004917802
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 2,
+   "label_to": "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)",
+   "mass": 12.0,
+   "frac_of_from": 0.0433212996,
+   "frac_of_to": 0.000652848
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 15,
+   "label_to": "15:Stromal cells, mixed fibroblasts and vascular smooth muscle",
+   "mass": 13.0,
+   "frac_of_from": 0.0469314079,
+   "frac_of_to": 0.0003356831
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "xeniumranger-cell",
+   "K_to": 10,
+   "label_to": "10:Peritubular capillary and venular endothelium (ACKR1+)",
+   "mass": 15.0,
+   "frac_of_from": 0.0541516245,
+   "frac_of_to": 0.0012978024
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -2,
+   "label_to": "Other labels",
+   "mass": 1.0,
+   "frac_of_from": 0.0036101083,
+   "frac_of_to": 0.0002082899
+  },
+  {
+   "step": 1,
+   "layer_from": "t12-f48",
+   "K_from": -1,
+   "label_from": "Unlabeled",
+   "layer_to": "xeniumranger-cell",
+   "K_to": -1,
+   "label_to": "Unlabeled",
+   "mass": 180.0,
+   "frac_of_from": 0.6498194946,
+   "frac_of_to": 0.8294930876
+  }
+ ],
+ "files": {
+  "png": "results/infiltrate.sankey.png",
+  "pdf": "results/infiltrate.sankey.pdf",
+  "html": "results/infiltrate.sankey.html",
+  "tsv": "results/infiltrate.sankey.tsv",
+  "nodes": "results/infiltrate.sankey.nodes.tsv"
+ },
+ "plotly": {
+  "data": [
+   {
+    "type": "sankey",
+    "arrangement": "snap",
+    "valueformat": ",.1f",
+    "node": {
+     "label": [
+      "29:Immune cells T cell and macrophage 71%",
+      "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial 19%",
+      "16:Peritubular capillary endothelium 3%",
+      "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile) 3%",
+      "Other labels 2%",
+      "Unlabeled 1%",
+      "10:Resident macrophages (CD163+ MRC1+ LYVE1+) 2%",
+      "15:Classical monocytes (FCN1+ RETN+) 6%",
+      "23:Plasma cells 3%",
+      "22:Cytotoxic CD8 T cells (GZMK+) 3%",
+      "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC) 31%",
+      "17:Naive B cells 33%",
+      "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+) 8%",
+      "1:Interstitial fibroblasts (C7+ KCNK3+) 3%",
+      "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+) 3%",
+      "Other labels 7%",
+      "",
+      "23:Immune infiltrate, mixed T, B and plasma cells with macrophages 61%",
+      "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment) 10%",
+      "15:Stromal cells, mixed fibroblasts and vascular smooth muscle 21%",
+      "10:Peritubular capillary and venular endothelium (ACKR1+) 6%",
+      "Other labels 3%",
+      ""
+     ],
+     "color": [
+      "#ff98ff",
+      "#4c9900",
+      "#3232cc",
+      "#65b2ff",
+      "#a6a6a6",
+      "#d9d9d9",
+      "#b265ff",
+      "#009999",
+      "#993366",
+      "#7f32cc",
+      "#999900",
+      "#990099",
+      "#007300",
+      "#edee00",
+      "#990000",
+      "#a6a6a6",
+      "#d9d9d9",
+      "#993366",
+      "#65ff65",
+      "#009999",
+      "#b265ff",
+      "#a6a6a6",
+      "#d9d9d9"
+     ],
+     "x": [
+      0.001,
+      0.001,
+      0.001,
+      0.001,
+      0.001,
+      0.001,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.999,
+      0.999,
+      0.999,
+      0.999,
+      0.999,
+      0.999
+     ],
+     "y": [
+      0.33329036284692387,
+      0.7216499241638262,
+      0.8315301193180892,
+      0.8770542608137114,
+      0.9189275247047783,
+      0.9535144101275479,
+      0.009179914265606005,
+      0.062484686612814,
+      0.1205232984532933,
+      0.16750603364893057,
+      0.3296122306373124,
+      0.6114241581808351,
+      0.7969689015233725,
+      0.8593020174053114,
+      0.9012653450639996,
+      0.9623419615537571,
+      0.999,
+      0.2971988563729359,
+      0.6065395433269812,
+      0.750810917649066,
+      0.8800943630325939,
+      0.9348533357252988,
+      0.9524644975053724
+     ],
+     "pad": 6,
+     "thickness": 12,
+     "line": {
+      "color": "rgba(0,0,0,0.25)",
+      "width": 0.5
+     },
+     "customdata": [
+      [
+       "scres1",
+       "29:Immune cells T cell and macrophage 71.0%",
+       0.9865426859178059
+      ],
+      [
+       "scres1",
+       "19:Stromal cells: fibroblast, VSMC/pericyte and mesangial 18.7%",
+       0.9865426859178059
+      ],
+      [
+       "scres1",
+       "16:Peritubular capillary endothelium 3.4%",
+       0.9865426859178059
+      ],
+      [
+       "scres1",
+       "9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile) 3.1%",
+       0.9865426859178059
+      ],
+      [
+       "scres1",
+       "Other labels 2.5%",
+       0.9865426859178059
+      ],
+      [
+       "scres1",
+       "Unlabeled 1.3%",
+       0.9865426859178059
+      ],
+      [
+       "t12-f48",
+       "10:Resident macrophages (CD163+ MRC1+ LYVE1+) 2.2%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "15:Classical monocytes (FCN1+ RETN+) 6.1%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "23:Plasma cells 3.4%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "22:Cytotoxic CD8 T cells (GZMK+) 3.5%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC) 31.3%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "17:Naive B cells 32.5%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+) 8.0%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "1:Interstitial fibroblasts (C7+ KCNK3+) 2.6%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "12:Venous peritubular endothelium (DNASE1L3+ ACKR1+) 3.0%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "Other labels 7.2%",
+       0.9985231077651475
+      ],
+      [
+       "t12-f48",
+       "Unlabeled 0.1%",
+       0.9985231077651475
+      ],
+      [
+       "xeniumranger-cell",
+       "23:Immune infiltrate, mixed T, B and plasma cells with macrophages 60.7%",
+       0.9988430122203502
+      ],
+      [
+       "xeniumranger-cell",
+       "2:Proximal tubule, ANPEP/NAT8-high (likely straight segment) 9.8%",
+       0.9988430122203502
+      ],
+      [
+       "xeniumranger-cell",
+       "15:Stromal cells, mixed fibroblasts and vascular smooth muscle 20.6%",
+       0.9988430122203502
+      ],
+      [
+       "xeniumranger-cell",
+       "10:Peritubular capillary and venular endothelium (ACKR1+) 6.2%",
+       0.9988430122203502
+      ],
+      [
+       "xeniumranger-cell",
+       "Other labels 2.6%",
+       0.9988430122203502
+      ],
+      [
+       "xeniumranger-cell",
+       "Unlabeled 0.1%",
+       0.9988430122203502
+      ]
+     ],
+     "hovertemplate": "%{customdata[1]}<br>%{customdata[0]}<br>mass %{value:,.1f}<br>layer coverage %{customdata[2]:.1%}<extra></extra>"
+    },
+    "link": {
+     "source": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      8,
+      8,
+      8,
+      8,
+      8,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      12,
+      12,
+      12,
+      12,
+      12,
+      13,
+      13,
+      13,
+      13,
+      13,
+      13,
+      14,
+      14,
+      14,
+      14,
+      14,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16
+     ],
+     "target": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      17,
+      18,
+      19,
+      20,
+      21,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      17,
+      18,
+      19,
+      20,
+      21,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      17,
+      18,
+      19,
+      20,
+      21,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "value": [
+      3663.0,
+      10440.0,
+      5742.0,
+      5313.0,
+      50354.0,
+      48587.0,
+      4295.0,
+      459.0,
+      651.0,
+      3576.0,
+      7.0,
+      432.0,
+      566.0,
+      301.0,
+      876.0,
+      4358.0,
+      8399.0,
+      10036.0,
+      4392.0,
+      1101.0,
+      4672.0,
+      5.0,
+      22.0,
+      128.0,
+      2.0,
+      13.0,
+      416.0,
+      572.0,
+      85.0,
+      1.0,
+      2781.0,
+      2293.0,
+      1.0,
+      45.0,
+      306.0,
+      243.0,
+      248.0,
+      2150.0,
+      1690.0,
+      239.0,
+      33.0,
+      26.0,
+      854.0,
+      7.0,
+      17.0,
+      50.0,
+      22.0,
+      31.0,
+      821.0,
+      205.0,
+      259.0,
+      2.0,
+      1085.0,
+      2151.0,
+      9.0,
+      28.0,
+      24.0,
+      4.0,
+      643.0,
+      1526.0,
+      4.0,
+      2.0,
+      1.0,
+      44.0,
+      248.0,
+      2695.0,
+      90.0,
+      1226.0,
+      83.0,
+      85.0,
+      6011.0,
+      411.0,
+      4327.0,
+      247.0,
+      520.0,
+      2.0,
+      4571.0,
+      330.0,
+      1186.0,
+      49.0,
+      198.0,
+      5231.0,
+      131.0,
+      928.0,
+      101.0,
+      85.0,
+      9.0,
+      50527.0,
+      1452.0,
+      5250.0,
+      1082.0,
+      420.0,
+      11.0,
+      36032.0,
+      14285.0,
+      7575.0,
+      1747.0,
+      1338.0,
+      2.0,
+      3503.0,
+      783.0,
+      9393.0,
+      822.0,
+      417.0,
+      783.0,
+      291.0,
+      3688.0,
+      49.0,
+      77.0,
+      1.0,
+      640.0,
+      175.0,
+      708.0,
+      4090.0,
+      32.0,
+      3823.0,
+      421.0,
+      4433.0,
+      3273.0,
+      1628.0,
+      12.0,
+      56.0,
+      12.0,
+      13.0,
+      15.0,
+      1.0,
+      180.0
+     ],
+     "color": [
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(255,152,255,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(76,153,0,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(50,50,204,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(101,178,255,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(178,101,255,0.45)",
+      "rgba(178,101,255,0.45)",
+      "rgba(178,101,255,0.45)",
+      "rgba(178,101,255,0.45)",
+      "rgba(178,101,255,0.45)",
+      "rgba(0,153,153,0.45)",
+      "rgba(0,153,153,0.45)",
+      "rgba(0,153,153,0.45)",
+      "rgba(0,153,153,0.45)",
+      "rgba(0,153,153,0.45)",
+      "rgba(0,153,153,0.45)",
+      "rgba(153,51,102,0.45)",
+      "rgba(153,51,102,0.45)",
+      "rgba(153,51,102,0.45)",
+      "rgba(153,51,102,0.45)",
+      "rgba(153,51,102,0.45)",
+      "rgba(127,50,204,0.45)",
+      "rgba(127,50,204,0.45)",
+      "rgba(127,50,204,0.45)",
+      "rgba(127,50,204,0.45)",
+      "rgba(127,50,204,0.45)",
+      "rgba(127,50,204,0.45)",
+      "rgba(153,153,0,0.45)",
+      "rgba(153,153,0,0.45)",
+      "rgba(153,153,0,0.45)",
+      "rgba(153,153,0,0.45)",
+      "rgba(153,153,0,0.45)",
+      "rgba(153,153,0,0.45)",
+      "rgba(153,0,153,0.45)",
+      "rgba(153,0,153,0.45)",
+      "rgba(153,0,153,0.45)",
+      "rgba(153,0,153,0.45)",
+      "rgba(153,0,153,0.45)",
+      "rgba(153,0,153,0.45)",
+      "rgba(0,115,0,0.45)",
+      "rgba(0,115,0,0.45)",
+      "rgba(0,115,0,0.45)",
+      "rgba(0,115,0,0.45)",
+      "rgba(0,115,0,0.45)",
+      "rgba(237,238,0,0.45)",
+      "rgba(237,238,0,0.45)",
+      "rgba(237,238,0,0.45)",
+      "rgba(237,238,0,0.45)",
+      "rgba(237,238,0,0.45)",
+      "rgba(237,238,0,0.45)",
+      "rgba(153,0,0,0.45)",
+      "rgba(153,0,0,0.45)",
+      "rgba(153,0,0,0.45)",
+      "rgba(153,0,0,0.45)",
+      "rgba(153,0,0,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(166,166,166,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)",
+      "rgba(217,217,217,0.45)"
+     ],
+     "customdata": [
+      [
+       0.02752334938799432,
+       0.8765254845656856
+      ],
+      [
+       0.07844492700263737,
+       0.9064073623893038
+      ],
+      [
+       0.04314470985145055,
+       0.9065361540890433
+      ],
+      [
+       0.039921254517721494,
+       0.8192752505782576
+      ],
+      [
+       0.37835400903168603,
+       0.8572060876374655
+      ],
+      [
+       0.3650769797200328,
+       0.7967824988930615
+      ],
+      [
+       0.03227212274677466,
+       0.28790722616972786
+      ],
+      [
+       0.003448871790633195,
+       0.09388422990386582
+      ],
+      [
+       0.004891537114819629,
+       0.11532329495128432
+      ],
+      [
+       0.02686964166297234,
+       0.2631346578366446
+      ],
+      [
+       5.259717327763042e-05,
+       0.02527075812274368
+      ],
+      [
+       0.012294382150378508,
+       0.10337401292175162
+      ],
+      [
+       0.016107917354431102,
+       0.049140475777044626
+      ],
+      [
+       0.008566224600147988,
+       0.04752131354594253
+      ],
+      [
+       0.024930274916045308,
+       0.13508095605242867
+      ],
+      [
+       0.12402527178553133,
+       0.07418882571243744
+      ],
+      [
+       0.23902897148386362,
+       0.13773594188163138
+      ],
+      [
+       0.28561671125277477,
+       0.6727443357018367
+      ],
+      [
+       0.12499288519551482,
+       0.8983432194722847
+      ],
+      [
+       0.03133359895270078,
+       0.1950398582816652
+      ],
+      [
+       0.1329614662189083,
+       0.34378219278881533
+      ],
+      [
+       0.00014229608970345496,
+       0.018050541516245487
+      ],
+      [
+       0.003484320557491289,
+       0.005264417324718832
+      ],
+      [
+       0.020272410516312955,
+       0.011113040458412918
+      ],
+      [
+       0.0003167564143173899,
+       0.00031575623618566466
+      ],
+      [
+       0.0020589166930630345,
+       0.0020046260601387818
+      ],
+      [
+       0.0658853341780171,
+       0.007081815396139049
+      ],
+      [
+       0.09059233449477352,
+       0.009380278456517817
+      ],
+      [
+       0.013462147608489072,
+       0.005697814720471913
+      ],
+      [
+       0.00015837820715869496,
+       0.00020454080589077522
+      ],
+      [
+       0.4404497941083307,
+       0.4926483613817538
+      ],
+      [
+       0.36316122901488757,
+       0.1687270051508462
+      ],
+      [
+       0.00015837820715869496,
+       0.0036101083032490976
+      ],
+      [
+       0.007704160246533128,
+       0.010768126346015794
+      ],
+      [
+       0.05238828967642527,
+       0.026567112345893384
+      ],
+      [
+       0.04160246533127889,
+       0.03836438269655826
+      ],
+      [
+       0.04245848313644924,
+       0.03824209714726291
+      ],
+      [
+       0.36808765622324946,
+       0.03660072860985326
+      ],
+      [
+       0.2893340181475775,
+       0.02771445907607537
+      ],
+      [
+       0.04091765108714261,
+       0.01602091433167985
+      ],
+      [
+       0.005649717514124294,
+       0.006749846594395582
+      ],
+      [
+       0.004451292586885807,
+       0.004605845881310895
+      ],
+      [
+       0.14620784112309537,
+       0.06284032376747609
+      ],
+      [
+       0.0011984249272384865,
+       0.02527075812274368
+      ],
+      [
+       0.003654342218400688,
+       0.004067958841828189
+      ],
+      [
+       0.010748065348237317,
+       0.004341031429067547
+      ],
+      [
+       0.004729148753224419,
+       0.0034733185980423114
+      ],
+      [
+       0.0066638005159071366,
+       0.004780262143407864
+      ],
+      [
+       0.17648323301805674,
+       0.013976371250553267
+      ],
+      [
+       0.044067067927773,
+       0.0033618130831925743
+      ],
+      [
+       0.0556749785038693,
+       0.01736157661884971
+      ],
+      [
+       0.0004299226139294927,
+       0.00040908161178155044
+      ],
+      [
+       0.23323301805674979,
+       0.19220549158547387
+      ],
+      [
+       0.46238177128116936,
+       0.15827814569536425
+      ],
+      [
+       0.001934651762682717,
+       0.032490974729241874
+      ],
+      [
+       0.011093502377179081,
+       0.002430977600277826
+      ],
+      [
+       0.009508716323296355,
+       0.003789074834227976
+      ],
+      [
+       0.001584786053882726,
+       0.0006168080185042405
+      ],
+      [
+       0.25475435816164815,
+       0.010946171393551462
+      ],
+      [
+       0.6045958795562599,
+       0.02502500860952131
+      ],
+      [
+       0.001584786053882726,
+       0.0002681324574339724
+      ],
+      [
+       0.000792393026941363,
+       0.00040908161178155044
+      ],
+      [
+       0.0003961965134706815,
+       0.0001771479185119575
+      ],
+      [
+       0.017432646592709985,
+       0.003237674760853569
+      ],
+      [
+       0.098256735340729,
+       0.8953068592057761
+      ],
+      [
+       0.644891122278057,
+       0.02366692426584235
+      ],
+      [
+       0.021536252692031587,
+       0.004896360372123388
+      ],
+      [
+       0.29337162000478584,
+       0.03165749993544555
+      ],
+      [
+       0.019861210815984687,
+       0.0071811732133587125
+      ],
+      [
+       0.020339794209140942,
+       0.01770464486565299
+      ],
+      [
+       0.5218787984025004,
+       0.05278734017142054
+      ],
+      [
+       0.03568327834693523,
+       0.022360045699363472
+      ],
+      [
+       0.37567285987150545,
+       0.11173083378521445
+      ],
+      [
+       0.02144469525959368,
+       0.021370479321681953
+      ],
+      [
+       0.045146726862302484,
+       0.10831076858987711
+      ],
+      [
+       0.00017364125716270185,
+       0.009216589861751152
+      ],
+      [
+       0.7216608778023366,
+       0.04014156245609105
+      ],
+      [
+       0.05209977897063467,
+       0.017953321364452424
+      ],
+      [
+       0.18724344805809914,
+       0.030624628811939992
+      ],
+      [
+       0.007736027786548784,
+       0.004239487800657553
+      ],
+      [
+       0.031259867382380804,
+       0.04124140803999167
+      ],
+      [
+       0.8066306861989205,
+       0.0459375439089504
+      ],
+      [
+       0.020200462606013877,
+       0.007126924541646265
+      ],
+      [
+       0.14309946029298382,
+       0.0239626100653291
+      ],
+      [
+       0.015574402467232074,
+       0.008738536078906385
+      ],
+      [
+       0.013107170393215111,
+       0.01770464486565299
+      ],
+      [
+       0.0013878180416345412,
+       0.041474654377880185
+      ],
+      [
+       0.860151169520956,
+       0.4437175073767037
+      ],
+      [
+       0.024718259507677642,
+       0.07899461400359066
+      ],
+      [
+       0.08937387218685097,
+       0.13556433496010536
+      ],
+      [
+       0.01841952946784243,
+       0.09361481225125454
+      ],
+      [
+       0.007149909774948078,
+       0.08748177463028536
+      ],
+      [
+       0.0001872595417248306,
+       0.05069124423963134
+      ],
+      [
+       0.5908919464077798,
+       0.3164254601658002
+      ],
+      [
+       0.234260975089785,
+       0.7771611990642511
+      ],
+      [
+       0.1242230931960183,
+       0.19559996901386628
+      ],
+      [
+       0.028649207104085014,
+       0.15115071811732134
+      ],
+      [
+       0.021941980025910558,
+       0.27869193917933766
+      ],
+      [
+       3.279817642139097e-05,
+       0.009216589861751152
+      ],
+      [
+       0.2348169995978013,
+       0.03076261065055501
+      ],
+      [
+       0.052486928542700095,
+       0.04259833523747348
+      ],
+      [
+       0.6296420431693256,
+       0.2425439615771942
+      ],
+      [
+       0.05510122000268133,
+       0.07111957086001039
+      ],
+      [
+       0.027952808687491622,
+       0.0868569048114976
+      ],
+      [
+       0.160155451012477,
+       0.0068761416327104115
+      ],
+      [
+       0.05952137451421559,
+       0.015831565203198956
+      ],
+      [
+       0.754346492125179,
+       0.09523071758721306
+      ],
+      [
+       0.010022499488647986,
+       0.004239487800657553
+      ],
+      [
+       0.01574964205358969,
+       0.01603832534888565
+      ],
+      [
+       0.00020454080589077522,
+       0.004608294930875576
+      ],
+      [
+       0.1133746678476528,
+       0.005620345651257552
+      ],
+      [
+       0.03100088573959256,
+       0.009520700723573255
+      ],
+      [
+       0.1254207263064659,
+       0.018281818886048493
+      ],
+      [
+       0.7245349867139061,
+       0.35386745111611007
+      ],
+      [
+       0.00566873339238264,
+       0.006665278067069361
+      ],
+      [
+       0.28130978660779987,
+       0.03357278347618379
+      ],
+      [
+       0.030978660779985283,
+       0.022904085740710515
+      ],
+      [
+       0.32619573215599706,
+       0.1144679422625042
+      ],
+      [
+       0.24083885209713024,
+       0.28318048105208515
+      ],
+      [
+       0.11979396615158204,
+       0.3390960216621537
+      ],
+      [
+       0.0008830022075055188,
+       0.055299539170506916
+      ],
+      [
+       0.20216606498194944,
+       0.0004917802444850359
+      ],
+      [
+       0.04332129963898917,
+       0.0006528480496164518
+      ],
+      [
+       0.04693140794223827,
+       0.0003356831151393085
+      ],
+      [
+       0.05415162454873646,
+       0.0012978023879563938
+      ],
+      [
+       0.0036101083032490976,
+       0.00020828993959591752
+      ],
+      [
+       0.6498194945848376,
+       0.8294930875576036
+      ]
+     ],
+     "hovertemplate": "%{source.customdata[1]} \u2192 %{target.customdata[1]}<br>mass %{value:,.1f}<br>%{customdata[0]:.1%} of source, %{customdata[1]:.1%} of target<extra></extra>"
+    }
+   }
+  ],
+  "layout": {
+   "font": {
+    "family": "Arial, Helvetica, sans-serif",
+    "size": 12
+   },
+   "margin": {
+    "l": 20,
+    "r": 20,
+    "t": 40,
+    "b": 20
+   },
+   "annotations": [
+    {
+     "x": 0.0,
+     "y": 1.06,
+     "xref": "paper",
+     "yref": "paper",
+     "text": "<b>snRNA-seq (scres1)</b>",
+     "showarrow": false,
+     "xanchor": "left"
+    },
+    {
+     "x": 0.5,
+     "y": 1.06,
+     "xref": "paper",
+     "yref": "paper",
+     "text": "<b>t12-f48</b>",
+     "showarrow": false,
+     "xanchor": "center"
+    },
+    {
+     "x": 1.0,
+     "y": 1.06,
+     "xref": "paper",
+     "yref": "paper",
+     "text": "<b>Xenium Ranger cells</b>",
+     "showarrow": false,
+     "xanchor": "right"
+    }
+   ],
+   "paper_bgcolor": "white"
+  }
+ },
+ "plotly_js": "https://cdn.plot.ly/plotly-2.35.2.min.js",
+ "note": "Flows: molecules' mass between labels of consecutive columns (K1 labels, weight count). Molecules without a label in a layer form its 'Unlabeled' node. Generated by cartoagent sankey (local file)."
+}
