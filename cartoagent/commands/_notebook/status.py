@@ -7,7 +7,22 @@ notebook makes is listed with --files. "Changed" always means the content differ
 
 A notebook is out of date when it was edited, when something it reads changed, when a file it makes is missing,
 when it was not yet run clean, or when a file it needs is itself not ready. A common notebook that nothing reads
-is an exploration notebook: it is shown, and never makes the Runbook not clean.
+is an exploration notebook: it is shown, and it may stay out of date without making the Runbook not clean.
+
+A notebook that was never run is called that ("never run"), not "edited". The last line says whether the
+Runbook is ready to hand over: the file of every notebook, also of one that nothing reads, must hold the
+outputs of a run of the whole notebook (`cartoagent.runbook.without_outputs`, the rule `runbook check`, `report
+export` and the Front page use too). A notebook that was run, holds its outputs and was edited afterwards is
+out of date; it is not said to hold no outputs. The JSON result carries the same as `hand_over`:
+
+    "hand_over": {"ready": false, "no_outputs": ["common/01-x/notebooks/01-x.ipynb"],
+                  "never_run": ["common/01-x/notebooks/01-x.ipynb"],
+                  "why": {"common/01-x/notebooks/01-x.ipynb": "this notebook was never run as a whole, ..."},
+                  "command": "cartoagent notebook run --out-of-date --all --runbook NAME"}
+
+`command` is always that one command: it runs every notebook of `no_outputs`.
+
+Plain status exits 0 whatever it finds; --strict exits 4 when the Runbook is not clean or not ready to hand over.
 """
 
 from cartoagent import notebook as NBK
@@ -22,20 +37,26 @@ def register(sub):
     p = sub.add_parser(
         "status", help="what is up to date, edited, out of date or not declared (reads only)",
         description="The state of every notebook of a Runbook, judged from the files on disk: the notebooks, "
-                    "their run files and the content of every file a run file names. Nothing is run. Exit 0; "
-                    "with --strict exit 4 when a required notebook is not clean.")
+                    "their run files and the content of every file a run file names. Nothing is run. The last "
+                    "line says when the Runbook is not ready to hand over: a notebook whose file does not hold "
+                    "the outputs of its run. Exit 0; with --strict exit 4 when a required notebook is not "
+                    "clean or any notebook holds no outputs.")
     p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK",
                    help="only these notebooks (default: all). " + C.NOTEBOOK_HELP)
     C.add_runbook_arg(p)
     p.add_argument("--strict", action="store_true",
-                   help="exit 4 when a required notebook is out of date, fails to run or reads or writes "
-                        "something it does not declare")
+                   help="exit 4 when a required notebook is out of date, fails to run, reads or writes "
+                        "something it does not declare, or when any notebook does not hold the outputs "
+                        "of its run")
     p.add_argument("--files", action="store_true",
                    help="also print one line for each result file, and each reason and note in full")
     p.set_defaults(func=run)
 
 
+NEVER_RUN = "never run"
+NOT_READY = "Not ready to hand over: "
 NOT_WHOLE = "its results come from cells run one at a time, not from a run of the whole notebook"
+NOT_RUN_YET = "this notebook has not been run yet"
 READS_BEHIND = "not changed itself, but a notebook it reads from is out of date"
 
 # why a file that a notebook reads is not ready (notebook.FILE_REASONS), in plain words
@@ -71,10 +92,15 @@ def result_line(f):
     return f"{f['path']}: {said}" + (f"; made by {f['made_by']}" if f.get("made_by") else "")
 
 
-def state_text(row):
-    """The state of one notebook in a few words."""
+def state_text(row, never_run=False):
+    """The state of one notebook in a few words. `never_run`: its file holds no numbered cell and no run of
+    the whole notebook is on record (`stored.state`), whatever its run file says of single cells."""
     text = NBK.CATEGORIES[row["primary"]]
-    if row["primary"] == "up-to-date" and row.get("out_of_date"):
+    if never_run and row["primary"] in ("edited", "up-to-date"):
+        text = NEVER_RUN
+    elif row["primary"] == "edited" and any(y.get("detail") == "never_run" for y in row.get("why") or []):
+        text = NEVER_RUN                    # nothing was edited "since its results were made": there are none
+    elif row["primary"] == "up-to-date" and row.get("out_of_date"):
         # nothing of its own changed, so "up to date [out of date]" would contradict itself
         if any(y.get("detail") == "needs-not-ready" for y in row.get("why") or []):
             text = READS_BEHIND
@@ -105,7 +131,7 @@ def _why_text(y, notebook=None, option=""):
         maker = f"made by {y['notebook']}" if y.get("notebook") else "no notebook makes it"
         return f"it reads {path}, which is not ready: {file_words(y)} ({maker})"
     if detail == "never_run":
-        return f"this notebook has not been run yet. To run it: {run}"
+        return f"{NOT_RUN_YET}. To run it: {run}"
     if detail == "step-edited":
         return f"cell {y.get('cell')} was edited after its results were made"
     if detail == S.ABOVE_CHANGED:
@@ -260,6 +286,9 @@ def lines(state, files=False, root=None):
                 names[notebook] = layout.short_name(root, notebook)
             return names[notebook]
     out = head(state, root).split("\n")
+    hand = state.get("hand_over") or {}
+    no_outputs = set(hand.get("no_outputs") or [])
+    never_run = set(hand.get("never_run") or [])
     for r in state["notebooks"]:
         marks = []
         if r["out_of_date"]:
@@ -268,13 +297,17 @@ def lines(state, files=False, root=None):
             marks.append("exploration: nothing reads it")
         if r.get("check_state"):
             marks.append(r["check_state"])
-        line = f"  {r['notebook']}: {state_text(r)}"
+        line = f"  {r['notebook']}: {state_text(r, r['notebook'] in never_run)}"
         if marks:
             line += " [" + "; ".join(marks) + "]"
         if r.get("seconds") is not None:
             line += f" ({C.rough_time(r['seconds'])} to run)"
         out.append(line)
-        out += [f"      {line}" for line in why_lines(r, option, files, short)]
+        whys = why_lines(r, option, files, short)
+        if r["notebook"] in no_outputs:         # the file does not show what a run gave: said first
+            said = hand["why"][r["notebook"]]
+            whys = [said] + [w for w in whys if not w.startswith(NOT_RUN_YET)]
+        out += [f"      {line}" for line in whys]
     for rule in state["rules"]:
         out.append(f"  layout rule broken: {rule['rule']}: {rule['notebook']}"
                    + (f" ({rule['path']})" if rule.get("path") else ""))
@@ -296,16 +329,42 @@ def lines(state, files=False, root=None):
     if state["out_of_date"]:
         out.append("out of date, in the order of a run: " + ", ".join(state["out_of_date"]))
         out.append(f"to run them: cartoagent notebook run --out-of-date --all{option}")
-    elif state["clean"]:
+    elif state["clean"] and not no_outputs:
         behind = [r for r in state["notebooks"] if not _current(r)]
         if not behind:
             out.append("Nothing to run: every notebook is up to date.")
         elif all(r.get("exploration") for r in behind):
             out.append("Nothing has to be run: every notebook that another notebook or the Report reads is up to "
-                       "date. (A notebook marked \"exploration: nothing reads it\" may stay as it is.)")
+                       "date. (A notebook marked \"exploration: nothing reads it\" may stay out of date: "
+                       "its file still holds the outputs of its last run.)")
         else:
             out.append("Nothing to run. The lines above say what else needs a look.")
+    if no_outputs:
+        n = len(no_outputs)
+        out.append(f"{NOT_READY}{n} notebook{' does' if n == 1 else 's do'} not hold the outputs of a run. "
+                   f"Run: {hand['command']}")
     return out
+
+
+def hand_over(root, rows):
+    """Whether the Runbook at `root` is ready to hand over: {"ready", "no_outputs": [notebook], "never_run":
+    [those of them that were never run], "why": {notebook: one sentence}, "command"}. `rows`: the notebook
+    rows of the whole Runbook (`status.judge`). The list is `cartoagent.runbook.without_outputs`, the one rule:
+    a notebook, required or not, whose file does not hold the outputs of a run of the whole notebook (never
+    run, run one cell at a time, run with --no-save, or its outputs were cleared). A notebook that holds them
+    and was edited since is out of date and is not listed. `command` is the one command that runs them all
+    (None when the list is empty)."""
+    from cartoagent import runbook as rbmod
+    from cartoagent.notebook import layout, stored
+    try:
+        found = rbmod.without_outputs(root, rows)
+    except Exception:   # noqa: BLE001 - a notebook that cannot be read is said by its own status line
+        found = []
+    name = rbmod.reach(root)
+    why = {rel: stored.sentence(st, layout.short_name(root, rel), name) for rel, st in found}
+    return {"ready": not found, "no_outputs": [rel for rel, _ in found],
+            "never_run": [rel for rel, st in found if st["never_run"]], "why": why,
+            "command": rbmod.run_without_outputs(root) if found else None}
 
 
 QUIET_NOTES = ("declared_not_read", "tool_changed")
@@ -340,15 +399,25 @@ def run(args):
     root = C.need_layout(C.runbook_root(args, near=args.notebooks))
     chosen = [C.find(root, t) for t in args.notebooks] or None
     state = S.judge(root, notebooks=chosen)
+    # `clean` and `hand_over` are always of the whole Runbook, so the notebooks named in a message are too
+    rows = S.judge(root)["notebooks"] if chosen else state["notebooks"]
+    state = dict(state, hand_over=hand_over(root, rows))
+    hand = state["hand_over"]
     for line in lines(state, files=args.files, root=root):
         echo(line)
     if args.strict and not state["clean"]:
-        # `clean` is always of the whole Runbook, so the notebooks named in the message are too
-        rows = S.judge(root)["notebooks"] if chosen else state["notebooks"]
         bad = [r["notebook"] for r in rows
                if not r["exploration"] and (r["out_of_date"] or "fails" in r["categories"]
                                             or "undeclared" in r["categories"])]
         err = UserFixableError(f"the Runbook {state['runbook']} is not clean: " + ", ".join(bad))
+        err.result = state
+        raise err
+    if args.strict and not hand["ready"]:
+        n = len(hand["no_outputs"])
+        err = UserFixableError(
+            f"the Runbook {state['runbook']} is not ready to hand over: {n} notebook"
+            f"{' does' if n == 1 else 's do'} not hold the outputs of a run ({', '.join(hand['no_outputs'])}). "
+            f"Run: {hand['command']}")
         err.result = state
         raise err
     return state

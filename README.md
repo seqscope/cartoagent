@@ -49,9 +49,14 @@ cd ~/carto-work && git clone https://github.com/<org>/<repository>.git groups/<r
 ```
 
 **4. Ask your question.** Start your coding agent in the Workspace (for example `claude`, `codex` or `agy`, or
-open the folder in VS Code for Copilot) and ask, for example: *"Start a personal
-Runbook called igan-glomeruli for \<Catalog URL or CartoStore id\>. Find the glomeruli and show which factors mark
-them."* A personal Runbook goes to `personal/igan-glomeruli/`; say *"a group Runbook in \<repository\>"* for
+open the folder in VS Code for Copilot) and ask, giving the Dataset by its Catalog URL (the address of its
+`catalog.yaml`). For example:
+
+> Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
+>
+> Start a personal Runbook called igan-glomeruli. Find the glomeruli and show which factors mark them.
+
+A personal Runbook goes to `personal/igan-glomeruli/`; say *"a group Runbook in \<repository\>"* for
 `groups/<repository>/runbooks/igan-glomeruli/` (the agent asks when you do not say and a group is attached). The
 agent asks you at each scientific choice, commits a group Runbook only when you ask (you push it), and writes
 local pages with the findings when you ask for them: open `index.html` in the Runbook folder, which shows your

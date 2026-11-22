@@ -34,7 +34,7 @@ Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`,
 | same tissue, **two Datasets** (a single-Sample fit vs a Multi-sample joint fit) | `compare-models --a <ds1>:<A> --b <ds2>:<sample>:<B> [--spatial --bbox ...]` (spatial works when the molecules join, `--min-join` 0.9) |
 | **different Datasets / platforms / patients** | `compare-models --a <ds1>[:<s1>]:<A> --b <ds2>[:<s2>]:<B> --genes panel` (gene profiles only) |
 | programs vs an **external** layer (projected scRNA) | `compare-models -d <ds> -s <sample> --models <model>,<external> --genes panel --spatial --bbox ...`; lead with the spatial columns |
-| one cell layer vs programs in ROIs | skill `compare-annotations` (`crosstab`) |
+| several models (Layers) of **one Sample compared in regions**: dot plots of marker genes by label, crosstabs, Sankey flows, composition; a cell layer vs programs | skill `compare-annotations` (`plot dotplot`, `crosstab`, `sankey`) |
 | **which K** among the published Models of one Dataset | `models qc <ds> [-s <sample>\|--sample all] --params <pf> -o <out>.kqc`; add `--cells -r <roi>` for the step rule on segmented cells |
 | the **vetted K against every other published K** (after `annotate evidence --vet`) | one `compare-models -d <ds> --models <vetted>,<other> --transform sqrt` per other K (section "The vetted K against every other K") |
 | **serial sections** of one tissue in two Samples or Datasets (often two platforms) | gene profiles with `--genes panel`; the spatial side through `align search` / `align apply` (section "Serial sections") |

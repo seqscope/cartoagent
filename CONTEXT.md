@@ -507,7 +507,9 @@ _Avoid_: summary notebook, summary (alone)
 **Required notebook**:
 A notebook that must pass a Clean run for the Runbook to be clean: every Item notebook, the Report notebook, and
 a notebook in a Common group when it makes something another notebook reads. The other notebooks of a Common
-group are exploration: they are shown, are never run automatically and never make the Runbook not clean.
+group are exploration: they are shown and may stay Out of date without making the Runbook not clean. They are
+still never handed over unrun: one whose file does not hold the outputs of a run is run by `notebook run
+--out-of-date --all`, and until then `notebook status --strict`, `runbook check` and `report export` refuse.
 _Avoid_: notebook that counts, must-pass notebook, official notebook
 
 **Needs / makes list**:
@@ -521,6 +523,8 @@ saved result. The Notebook status counts the results of a Required notebook only
 Clean run; after cells were run by hand, in any order, it says "its results come from cells run one at a time,
 not from a run of the whole notebook" (`run_clean` false in its JSON). Re-running
 chosen cells or notebooks is the everyday way of working. A Clean run of the whole Runbook redoes everything.
+A Clean run writes what its cells printed into the notebook file, and a Runbook is handed over only when every
+notebook, Required or not, holds the outputs of its Clean run (ADR 0019).
 Rebuilding or checking one Display item runs its Item notebook clean and uses the results of the Common groups
 on disk when the Notebook status shows them up to date; when it shows that one needs re-running, the command
 stops and names what to re-run first.
@@ -549,7 +553,9 @@ date; notebook edited since its results (code cells only); something it reads ha
 made; result changed or deleted by hand; reads or writes something undeclared; fails to run; or a result no
 notebook makes (Judgement files are not listed as such). For a Required notebook it also says whether its
 results come from a Clean run (`run_clean` in its JSON; in words, "its results come from cells run one at a
-time, not from a run of the whole notebook").
+time, not from a run of the whole notebook"). A notebook that was never run as a whole reads "never run", and
+the last line says when the Runbook is not ready to hand over: a notebook, Required or not, whose file does not
+hold the outputs of a run.
 _Avoid_: label status (that is about names), state (alone), health
 
 **Repair**:

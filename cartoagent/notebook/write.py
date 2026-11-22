@@ -60,7 +60,9 @@ STEP_EXAMPLES = {
         "In `rows=[\"Pixels:13,22,others\"]`, `Pixels` is the title of a block of rows, `13` and `22` are the "
         "labels shown in it, in that order, and `others` adds one row for all the labels not shown. In "
         "`genes=\"T cell:CD3E,TRAC;B cell:MS4A1\"`, the words before each `:` are a heading, the genes after "
-        "it are its columns, and `;` starts the next heading."),
+        "it are its columns, and `;` starts the next heading. In "
+        "`block=[\"Pixels=a:counts.pseudobulk.tsv:genes.markers.tsv\"]`, the parts are title=layer:gene counts "
+        "table:markers table, one entry for each block; leave out `rows=` to show every label."),
     "sankey": (
         "In `layers=\"a,b-cell,c\"` each name is one column of the flow, from left to right, and `titles=` "
         "gives the headings of the columns in the same order. `min_node=0.02` puts every label that holds "

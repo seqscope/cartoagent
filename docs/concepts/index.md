@@ -8,7 +8,7 @@ shows how the terms fit together.
 ```text
 CartoStore (s3://cartostore/)            the public bucket, with a searchable index in metadb/
  ├── Collection                          a curated set of independent Datasets (no shared models)
- └── Dataset                             what -d names; one Catalog's data and models, named by its CartoStore id
+ └── Dataset                             what -d names; one Catalog's data and models, named by its Catalog URL
       ├── single sample                  catalog.yaml + the files it references (PMTiles, tables)
       └── Multi-sample dataset           multi-catalog.yaml: Models in it fitted jointly, projected onto every Sample
            └── Sample …                  its own CartoStore id and catalog.yaml: the joint Models, plus any of its own
@@ -18,8 +18,10 @@ Run directory (on your machine)          the output of the cartloader run that b
  └── cartl/                              the Catalog built from it; its public copy is the one deployed in CartoStore
 ```
 
-- A **Dataset** is what you name in a question: `xenium-human-kidney-igan-bull2024-20260516`, or a Catalog URL
-  when it is not in CartoStore. It is a single sample or a Multi-sample dataset, and a Sample's own id names that
+- A **Dataset** is what you name in a question, by its Catalog URL (the address of its `catalog.yaml`):
+  `s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml`.
+  A Dataset in CartoStore also has an id, here `xenium-human-kidney-igan-bull2024-20260516`, which cartoagent
+  looks up in the CartoStore index. It is a single sample or a Multi-sample dataset, and a Sample's own id names that
   Sample as a Dataset on its own. Inside a Runbook you may give it a short **Alias** (`kidney`).
 - Its **Catalog** lists every file cartoagent reads: molecules (`genes_all.pmtiles`, `genes_bin*.pmtiles`),
   factor models and their pixel decodes, cell segmentation (`*-cells.pmtiles`, `*-boundaries.pmtiles`), raster

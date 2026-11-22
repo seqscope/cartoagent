@@ -1,5 +1,10 @@
 """`cartoagent doctor`: check the environment (tools, paths, Workspace and its Runbook tiers, CartoStore reachability, and
-whether the opt-in CartoScope bookmark read is configured; that check makes no network call)."""
+whether the opt-in CartoScope bookmark read is configured; that check makes no network call).
+
+One line says whether notebooks can run in this shell ("notebooks can run here: yes" or "no", `notebooks` in the
+JSON result; `cartoagent.notebook.runner.can_run_here`). A coding agent that runs its commands in a sandbox may
+not open a local connection; notebooks then run without one, and the line says so. When they cannot run at all
+the line says what to tell the user."""
 
 import os
 import platform
@@ -109,6 +114,9 @@ def cmd_doctor(args):
         why = br["error"] or ("opt-in; set " + ", ".join(bookmark.CONFIG[k][0] for k in br["missing"])
                               + f" or write {br['file']}")
         cli.echo(f"CartoScope bookmark read: not configured ({why})")
+    from cartoagent.notebook import runner
+    rep["notebooks"] = runner.can_run_here()
+    cli.echo(rep["notebooks"]["text"])
     rep["workspace"] = workspace_status(Path.cwd(), paths.home())
     ws = rep["workspace"]
     if ws:
@@ -131,8 +139,8 @@ def cmd_doctor(args):
 
 
 def register(subparsers):
-    p = subparsers.add_parser("doctor", help="check tools, paths, the Workspace with its group repositories, and "
-                                               "CartoStore access")
+    p = subparsers.add_parser("doctor", help="check tools, paths, the Workspace with its group repositories, "
+                                               "CartoStore access, and whether notebooks can run in this shell")
     p.add_argument("--offline", action="store_true", help="skip the network check")
     p.add_argument("--strict", action="store_true", help="exit 4 when a tool is missing")
     p.set_defaults(func=cmd_doctor)

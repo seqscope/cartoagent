@@ -61,12 +61,12 @@ cartoagent markers -d <ds> -s <sample> -r <roi>.geojson -l <cm>-cell -k <K,K> -o
 cartoagent plot markers <out>.mk.markers.tsv --pseudobulk <out>.mk.pseudobulk.tsv -d <ds> -o <out>.mk
 ```
 - The published table has no counts: `plot markers` draws it as a heatmap unless you pass `--pseudobulk`.
-- Several methods side by side (programs, cell clusters, external labels) on one curated gene list:
-  `cartoagent plot dotplot --block 'TITLE=LAYER:<out>.pseudobulk.tsv[:<out>.markers.tsv]' ... --rows LAYER:K,K,others
-  --genes 'THEME:G1,G2;THEME2:G3' -o <out>`. One block per method; dot size = share of the gene's molecules held
-  by the label within its method; colour = punkst de-chisq fold change where the markers table of the SAME scope
-  reports the gene, else the pseudobulk rate ratio (descriptive). `others` adds one 'All other ...' row. The tidy
-  table `<out>.dotplot.tsv` has every number shown (`enrichment_source` per cell).
+- `plot markers` shows the top genes of ONE layer, picked by rank. A gene list you choose, or several methods
+  side by side (programs, cell clusters, external labels): `cartoagent plot dotplot`, with the recipe in skill
+  `compare-annotations`, section *Marker genes by label (dot plot)*. For one label in depth give `--rows
+  '<title>:<K>,others'`, so that the label stands against everything else in its layer, and read
+  `<out>.dotplot.tsv` for every number shown (`enrichment_source` says, for each dot, whether its colour comes
+  from the punkst test or from the ratio of rates).
 - Read past the top 5: a canonical marker at rank 12 matters when the label holds most of that gene
   (`frac_in_K` = `count / gene_total`). `--rank-by fc` helps rare labels whose p-values are weak.
 - `--neighbors 3` also tests each label against its 3 most similar labels: what separates K from its look-alikes.

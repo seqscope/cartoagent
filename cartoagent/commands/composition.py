@@ -58,6 +58,7 @@ import time
 import pandas as pd
 
 from cartoagent import groups as G, layers as laymod, summaries as S, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.errors import UserFixableError
 from cartoagent.summaries import missing_rois, require_molecules
@@ -77,7 +78,8 @@ def register(subparsers):
                     "(--sample) and concatenate the tables; the factors mean the same in every Sample. "
                     "--top-factors N adds <out>.summary.tsv (top labels as 'K:name=pct%', classified and "
                     "UNASSIGNED shares); --seg-metrics adds <out>.seg_metrics.tsv (share of molecules in no "
-                    "cell, cells per mm2, per top pixel factor).")
+                    "cell, cells per mm2, per top pixel factor).",
+        **FC.help_example("composition"))
     add_dataset_args(p)
     add_output_args(p)
     p.add_argument("--layers", "-l",

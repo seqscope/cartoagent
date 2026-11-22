@@ -180,6 +180,18 @@ Names of factors, clusters and regions stay marked as draft until you say that y
 - **The wrong model, region or Dataset.** Say which one you meant: "Use the infiltrate in the middle of the
   section, not the smaller one." The agent runs again the steps that used it.
 - **A figure you cannot read.** Say what is missing: "Put the factor number on every label."
+- **"Not run" on the front page.** A note at the top says how many notebooks were never run (or do not hold the
+  outputs of a run), "not run" or "outputs missing" stands beside each of them, and the findings read "Not
+  confirmed" where you expect "Supported". The agent then made its results by typing commands and wrote the
+  notebooks afterwards without running them, so nothing in the Runbook shows how a figure or number was made,
+  and nobody can repeat it. When the note adds "Nothing reads what it makes, so nothing in the Report rests on
+  it", the notebook is a side one and the findings stay as they are; it is still run or deleted before the
+  Runbook is handed over. Say "Run every notebook, then export the Report again." If the agent answers that it cannot run notebooks, its tool is blocking it:
+  [Using your coding agent](../coding-agents.md#can-notebooks-run-under-your-agent) says what to change, or
+  type the command of the note yourself in a terminal and tell the agent to go on.
+- **A figure that looks home-made.** cartoagent has a command for each usual figure (dot plot, crosstab, flow
+  diagram, bar chart, map). If a dot plot has no size legend, or the Report's export or `cartoagent runbook
+  check` said a figure "was drawn by the script ..., not by a cartoagent command", say "Draw this with the cartoagent command, not with your own code."
 - **A command that fails for the agent but works in your terminal.** Codex and Antigravity run commands in a
   sandbox with the network turned off, and cartoagent reads the data over the network.
   [Using your coding agent](../coding-agents.md#tool-by-tool) says which setting to change.

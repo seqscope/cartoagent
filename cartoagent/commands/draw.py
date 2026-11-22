@@ -83,6 +83,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from cartoagent import colors as colmod, fic as ficmod, groups as grpmod, layers as laymod, molecules as M
 from cartoagent import orient as orientmod, points as ptsmod, raster as rastmod, roi as roimod, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.colors import layer_override, split_colors
 from cartoagent.dataset import canonical_model_id, open_from_args
@@ -1432,8 +1433,10 @@ def register(subparsers):
                     "Each run writes <out>[.<roi>].<what>.png, a <png>.json sidecar (µm -> pixel map), "
                     "<out>.<what>.legend.tsv and <out>.<what>.provenance.json. On a Multi-sample dataset pass "
                     "--sample.")
+    FC.group_epilog(subparsers.choices["draw"])
 
-    q = sub.add_parser("factors", help="per-pixel factor / cluster map of one or more layers (punkst "
+    q = sub.add_parser("factors", **FC.help_example("draw factors"),
+                       help="per-pixel factor / cluster map of one or more layers (punkst "
                                        "draw-pixel-factors)",
                        description="Per-pixel factor map: each pixel is coloured by the labels of the molecules in "
                                    "it (P-weighted blend of the top labels, or --top-only). Decode layers (a "
@@ -1476,7 +1479,8 @@ def register(subparsers):
     _fill_args(q)
     q.set_defaults(func=run_factors)
 
-    q = sub.add_parser("genes", help="selected genes, one colour each (punkst draw-pixel-features)",
+    q = sub.add_parser("genes", **FC.help_example("draw genes"),
+                       help="selected genes, one colour each (punkst draw-pixel-features)",
                        description="Gene map: each pixel takes the colour of the listed genes' molecules in it, "
                                    "optionally over a grey density of all molecules. Read from the genes PMTiles "
                                    "export of the frame, or from a local Run directory's tiled molecules (fic "
@@ -1493,7 +1497,8 @@ def register(subparsers):
     _fill_args(q)
     q.set_defaults(func=run_genes)
 
-    q = sub.add_parser("cells", help="cell (or square) boundaries coloured by cluster (pmpoint + spatula "
+    q = sub.add_parser("cells", **FC.help_example("draw cells"),
+                       help="cell (or square) boundaries coloured by cluster (pmpoint + spatula "
                                      "draw-polygons)",
                        description="Cell boundaries of a cell model (or squares of a square-bin model) from the "
                                    "Catalog's boundaries PMTiles, filled with their cluster colour. --cell-model "
@@ -1520,7 +1525,8 @@ def register(subparsers):
                         "'table' = their colour in the groups file)")
     q.set_defaults(func=run_cells)
 
-    q = sub.add_parser("hex", help="hexagon factor map of a model (punkst draw-lowres-factors), or one factor's "
+    q = sub.add_parser("hex", **FC.help_example("draw hex"),
+                       help="hexagon factor map of a model (punkst draw-lowres-factors), or one factor's "
                                    "posterior heatmap (--heat K)",
                        description="The model's hexagon results (the units it was fitted on), each hexagon in "
                                    "its top factor's colour (or a P-weighted blend with --soft). The model is "
@@ -1551,7 +1557,8 @@ def register(subparsers):
                         "give the same V to compare separate runs")
     q.set_defaults(func=run_hex)
 
-    q = sub.add_parser("raster", help="raster PMTiles of the Catalog resampled to the frame (dapi, model rasters, "
+    q = sub.add_parser("raster", **FC.help_example("draw raster"),
+                       help="raster PMTiles of the Catalog resampled to the frame (dapi, model rasters, "
                                       "...)",
                        description="Crop of a raster PMTiles the Catalog references (basemaps such as dapi, sge, "
                                    "hne, topact_1um, and model rasters such as t12-f48: the factor maps CartoScope "
@@ -1569,7 +1576,8 @@ def register(subparsers):
                         "black otherwise)")
     q.set_defaults(func=run_raster)
 
-    q = sub.add_parser("molecules", help="jittered molecule points coloured by layer label, gene or density "
+    q = sub.add_parser("molecules", **FC.help_example("draw molecules"),
+                       help="jittered molecule points coloured by layer label, gene or density "
                                          "(numpy)",
                        description="Every molecule as a point (one per UMI), moved by a small deterministic "
                                    "jitter, then rasterised: each pixel takes the majority label (layers), the "

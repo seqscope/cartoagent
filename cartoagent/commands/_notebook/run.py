@@ -2,7 +2,8 @@
 
     cartoagent notebook run NOTEBOOK [NOTEBOOK ...]      a clean run of the named notebooks, makers first
     cartoagent notebook run --out-of-date                runs nothing: lists what is out of date and asks (exit 3)
-    cartoagent notebook run --out-of-date --all          a clean run of every out-of-date notebook
+    cartoagent notebook run --out-of-date --all          a clean run of every out-of-date notebook, and of
+                                                         every notebook whose file holds no outputs of a run
     cartoagent notebook run --out-of-date NOTEBOOK ...   a clean run of those of the named ones that are out of date
     cartoagent notebook run --all                        a clean run of the whole Runbook: redoes everything
     cartoagent notebook run NOTEBOOK --cells 3,4         the everyday route: chosen cells only (not a clean run)
@@ -33,7 +34,11 @@ exactly as it was: what the run wrote there is in the item's cache/rebuilt/ afte
 (cartoagent.item_notebook.run_item). Chosen cells (--cells) of an item notebook still write straight into its
 results/; when the item has an item.json (a kept image) and the cells replaced a file there, `result.warnings`
 names the files. A common notebook that nothing reads (exploration) is not run by --all or
---out-of-date and is left exactly as it is; it is listed under `skipped`. It can be run by name.
+--out-of-date and is left exactly as it is; it is listed under `skipped`. It can be run by name. One
+exception: a notebook whose file does not hold the outputs of a run of the whole notebook (never run, outputs
+cleared, last run with --no-save; `cartoagent.runbook.without_outputs`) is run by --out-of-date, required or
+not and also when it is otherwise up to date, because no notebook of a Runbook may stay that way. So
+`--out-of-date --all` is the one command that clears that list.
 
 --cells runs, in a fresh session, the needs / makes cell, the cells above the last chosen cell that set values,
 and the chosen cells. Their entries in the run file are marked as not from a clean run, so for what they wrote
@@ -42,6 +47,11 @@ and the chosen cells. Their entries in the run file are marked as not from a cle
 Exit codes: 0 all ran; 3 a step needs a decision (its `choices` are passed through) or --out-of-date alone;
 4 a notebook failed in its Python code, something must be re-run first, or a layout rule is broken; 5 a tool
 of a step failed. With --keep-going the exit code is that of the first failure.
+
+A shell that may not open a local connection (a coding agent that runs its commands in a sandbox) cannot start
+the usual session. The notebooks then run without one, and one line says so; the notebook files and run files
+come out the same (`cartoagent.notebook.runner`, "The session"). When that way cannot start either, nothing is
+run: exit code 5 with the `error` key `NoLocalConnection`, and a message that says what to tell the user.
 """
 
 import re
@@ -67,11 +77,13 @@ def register(sub):
     p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK", help=C.NOTEBOOK_HELP)
     C.add_runbook_arg(p)
     p.add_argument("--out-of-date", action="store_true",
-                   help="only notebooks that are out of date. Alone: run nothing, list them and exit 3; with "
-                        "--all: run all of them; with names: run those of the named ones that are out of date")
+                   help="only notebooks that are out of date or whose file holds no outputs of a run (never "
+                        "run, outputs cleared, run with --no-save). Alone: run nothing, list them and exit 3; "
+                        "with --all: run all of them; with names: run those of the named ones")
     p.add_argument("--all", action="store_true",
-                   help="every required notebook (not the exploration ones). Without --out-of-date this redoes "
-                        "the whole Runbook and empties the cache/ of each unit it runs")
+                   help="every required notebook (not the exploration ones, except with --out-of-date one "
+                        "that holds no outputs of a run). Without --out-of-date this redoes the whole Runbook "
+                        "and empties the cache/ of each unit it runs")
     p.add_argument("--cells", metavar="I,J",
                    help="run only these cells of one notebook (numbers as `notebook show` prints them); not a "
                         "clean run")
@@ -80,7 +92,9 @@ def register(sub):
     p.add_argument("--keep-going", action="store_true",
                    help="after a failure go on with the notebooks that do not need the one that failed")
     p.add_argument("--no-save", action="store_true",
-                   help="do not write the outputs back into the notebook file (the run file is still written)")
+                   help="do not write the outputs back into the notebook file. The run file is still written and "
+                        "says that the outputs were not stored, so the notebook is not ready to hand over until "
+                        "it is run again without this option")
     p.set_defaults(func=run)
 
 
@@ -150,31 +164,46 @@ class Progress:
             self.open = False
 
 
-def _ask_out_of_date(state, rows, root=None):
+def _lacking(root, rows):
+    """The notebooks whose file does not hold the outputs of a run of the whole notebook (the one rule,
+    `cartoagent.runbook.without_outputs`): never run, outputs cleared, or last run with --no-save."""
+    from cartoagent import runbook as rbmod
+    try:
+        return {rel for rel, _ in rbmod.without_outputs(root, list(rows))}
+    except Exception:   # noqa: BLE001 - a notebook that cannot be read is said by `notebook status`
+        return set()
+
+
+def _ask_out_of_date(state, rows, root=None, lacking=()):
     """--out-of-date alone: nothing runs."""
-    listed = state["out_of_date"]
+    listed = [n for n in state["run_order"] if n in state["out_of_date"] or n in lacking]
     if not listed:
         echo("nothing is out of date")
-        return {"ran": [], "failed": [], "skipped": [], "warnings": [], "out_of_date": [],
+        return {"ran": [], "failed": [], "skipped": [], "warnings": [], "out_of_date": [], "no_outputs": [],
                 "message": "nothing is out of date"}
-    parts = [f"{n} ({C.rough_time(rows[n].get('seconds'))})" for n in listed]
+    no_outputs = [n for n in listed if n in lacking]
+    parts = [f"{n} ({C.rough_time(rows[n].get('seconds'))}" + (", does not hold the outputs of a run)" if n in lacking
+                                                                 else ")") for n in listed]
+    what = "are out of date" if not no_outputs else "are out of date or do not hold the outputs of a run"
     err = errors.AmbiguousError(
-        f"{len(listed)} notebook(s) are out of date, in the order of a run: " + "; ".join(parts)
+        f"{len(listed)} notebook(s) {what}, in the order of a run: " + "; ".join(parts)
         + ". Ask whether to run all of them or only some, then run one of the choices. To run all of them: "
         + f"cartoagent notebook run --out-of-date --all{_option(root)}",
         choices=["notebook run --out-of-date --all", "notebook run --out-of-date NOTEBOOK ..."])
     err.result = {"out_of_date": [{"notebook": n, "seconds": rows[n].get("seconds"), "why": rows[n]["why"]}
-                                  for n in listed]}
+                                  for n in listed], "no_outputs": no_outputs}
     raise err
 
 
-def _choose(args, state, rows, named):
-    """(notebooks to run in order, skipped entries)."""
+def _choose(args, state, rows, named, lacking=()):
+    """(notebooks to run in order, skipped entries). `lacking`: the notebooks whose file holds no outputs of a
+    run (`_lacking`); --out-of-date runs them like the out-of-date ones, also one that nothing reads."""
     order = state["run_order"]
     if args.out_of_date:
         if args.all:
-            return list(state["out_of_date"]), _exploration(rows, order)
-        todo = [n for n in order if n in named and rows[n]["out_of_date"]]
+            todo = [n for n in order if n in state["out_of_date"] or n in lacking]
+            return todo, [e for e in _exploration(rows, order) if e["notebook"] not in todo]
+        todo = [n for n in order if n in named and (rows[n]["out_of_date"] or n in lacking)]
         return todo, [{"notebook": n, "reason": "not out of date"} for n in order if n in named and n not in todo]
     if args.all:
         return [n for n in order if not rows[n]["exploration"]], _exploration(rows, order)
@@ -301,9 +330,10 @@ def run(args):
     named = [C.find(root, t) for t in args.notebooks]
     state = S.judge(root)
     rows = {r["notebook"]: r for r in state["notebooks"]}
+    lacking = _lacking(root, rows) if args.out_of_date else set()
     if args.out_of_date and not args.all and not named:
-        return _ask_out_of_date(state, rows, root)
-    todo, skipped = _choose(args, state, rows, named)
+        return _ask_out_of_date(state, rows, root, lacking)
+    todo, skipped = _choose(args, state, rows, named, lacking)
     result = {"ran": [], "failed": [], "skipped": skipped, "warnings": [], "out_of_date": state["out_of_date"]}
     whole = args.all and not args.out_of_date
     if not todo:
@@ -384,6 +414,12 @@ def run(args):
         echo("still out of date: " + ", ".join(result["out_of_date"])
              + ("" if result["failed"] else
                 f". To run them: cartoagent notebook run --out-of-date --all{_option(root)}"))
+    if args.out_of_date:
+        left = _lacking(root, rows)
+        result["no_outputs"] = [n for n in state["run_order"] if n in left]
+        if result["no_outputs"] and args.no_save and not result["failed"]:
+            echo("the outputs were not stored (--no-save): " + ", ".join(result["no_outputs"])
+                 + f". To store them: cartoagent notebook run --out-of-date --all{_option(root)}")
     if result["failed"]:
         raise _failure_error(result["failed"][0], result)
     return result

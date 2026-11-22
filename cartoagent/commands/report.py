@@ -28,8 +28,11 @@ A Runbook whose words are in `summary/claims.yaml` has a Report notebook, and it
   cartoagent report convert --runbook NAME      # from summary/report.yaml to claims.yaml and the Report notebook
 
 There `report check` with no SPEC runs the Report notebook and lists what is pending without writing a page, and
-`report build` with no SPEC stops and names `report export`. With a SPEC given by path, and in every Runbook
-without `summary/claims.yaml`, `init`, `check` and `build` are what they were.
+`report build` stops and names `report export` whenever its page would go into that Runbook's summary/. A
+Runbook that has notebooks and neither `summary/claims.yaml` nor `summary/report.yaml` is kept the same way:
+`init` and `build` write nothing into its summary/ and name `notebook new --report`. `report check SPEC`, a
+page built outside a Runbook's summary/, a Runbook without notebooks, and a Runbook that still has its
+`summary/report.yaml` (until `report convert`) are what they were.
 
 Ported from miniagent's `ma report` (see PROVENANCE.tsv); `--use-case` became `--runbook`.
 """
@@ -196,6 +199,9 @@ def run_init(args):
         raise UserFixableError(f"--out must end in .yaml: {out}")
     if out.exists() and not args.force:
         raise UserFixableError(f"{out} exists (pass --force to overwrite)")
+    owner = _report_summary_of(out, folder)
+    if owner is not None and _written_from(owner) == "notebooks":
+        raise UserFixableError(_not_here(owner, "init"))
     meta = rbmod.load_meta(folder) if folder is not None else {}
     title = args.title or (f"{meta.get('title') or name}: findings" if folder is not None else
                            f"{out.parent.name}: findings")
@@ -257,12 +263,9 @@ def run_check(args):
 
 def run_build(args):
     from cartoagent import report as R
-    name, folder = _on_report_route(args)
+    name, folder = _on_report_route(args, notebooks=True)
     if folder is not None:
-        raise UserFixableError(
-            f"the page of this Runbook is written by `cartoagent report export{_opt(folder, name)}`: its words are "
-            f"in {SUMMARY_DIR}/claims.yaml and its Report notebook says where the numbers and figures come from. "
-            "`report build` builds a page only from a report.yaml; give its path to build one anyway.")
+        raise UserFixableError(_not_here(folder, "build", name))
     spec_path, name, folder = _spec_path(args)
     if args.out:
         out = Path(args.out)
@@ -273,6 +276,9 @@ def run_build(args):
                                "whose Summary goes to <runbook>/summary/report.html)")
     if out.suffix.lower() not in (".html", ".htm"):
         raise UserFixableError(f"--out must end in .html: {out}")
+    owner = _report_summary_of(out, folder)
+    if owner is not None:
+        raise UserFixableError(_not_here(owner, "build"))
     res = R.build(spec_path, out, base=_base(args, folder), history_dir=args.history_dir,
                   history=not args.no_history, max_px=args.max_px, max_image_mb=args.max_image_mb,
                   warn_mb=args.warn_mb, cdn=not args.no_cdn, keep_going=args.keep_going,
@@ -313,14 +319,64 @@ def run_build(args):
 RECHECK_CMD = "cartoagent report recheck"
 
 
-def _on_report_route(args):
+def _written_from(folder):
+    """How the Report of the Runbook `folder` is written, when `report init` and `report build` must keep out of
+    its summary/: "report" (it has summary/claims.yaml: `report export` writes the Report), "notebooks" (neither
+    claims.yaml nor report.yaml, but it has notebooks: its Report is to be written from them, so a page of
+    `report build` would check none of them), or None: `report build` writes the page as before. None is the
+    earlier layout, a Runbook with no notebook yet, and a Runbook that has notebooks and still has its
+    summary/report.yaml (it is built from that file until `report convert` changes it over)."""
+    from cartoagent.notebook import layout
+    from cartoagent.report import shapes
+    how = shapes.route(folder)
+    if how == "report":
+        return "report"
+    return "notebooks" if how is None and layout.notebooks(folder) else None
+
+
+def _not_here(folder, command, name=None):
+    """What `report init` and `report build` say when they would write into the summary/ of a Runbook whose
+    Report comes from its notebooks (`_written_from`)."""
+    from cartoagent.report import export as E
+    opt = _opt(folder, name)
+    export = f"`{E.EXPORT_CMD}{opt}`"
+    if _written_from(folder) == "report":
+        return (f"nothing was written: the Report of this Runbook is written only by {export}, which runs its "
+                "notebooks and checks every number against them. Run that command; if it stops, tell the user "
+                "what it says.")
+    return (f"nothing was written: this Runbook has notebooks, so its Report is written from them by {export}, "
+            f"which runs them and checks every number against them. A page of `cartoagent report {command}` would "
+            f"check no notebook. Start the Report with `cartoagent notebook new --report{opt}`, then run {export}.")
+
+
+def _report_summary_of(out, folder=None):
+    """The folder of the Runbook whose summary/ the file `out` would be written into, when the Report of that
+    Runbook comes from its notebooks (`_written_from`: it has summary/claims.yaml, or it has notebooks and no
+    summary/report.yaml); None otherwise. Looked for in the Runbook this call works on (`folder`) and in the Runbook `out` lies in. A
+    Runbook of the earlier layout (report.yaml, no notebook) is never named: `report build` writes its
+    summary/report.html."""
+    out = Path(os.path.abspath(os.path.expanduser(str(out)))).resolve()
+    found = [Path(folder).resolve()] if folder is not None else []
+    found += [p for p in out.parents if (p / "runbook.yaml").is_file()]
+    for rb in found:
+        try:
+            out.relative_to(rb / SUMMARY_DIR)
+        except ValueError:
+            continue
+        if _written_from(rb) is not None:
+            return rb
+    return None
+
+
+def _on_report_route(args, notebooks=False):
     """(name, folder) of the Runbook when this call names no SPEC and the Runbook has summary/claims.yaml;
-    (None, None) otherwise: a SPEC given by path is always built the way it was."""
+    (None, None) otherwise. notebooks=True (`report build`): also a Runbook that has notebooks and
+    neither claims.yaml nor report.yaml. With a SPEC, `run_build` refuses only a page inside that Runbook's summary/
+    (`_report_summary_of`); `report check SPEC` checks the spec as before."""
     if getattr(args, "spec", None):
         return None, None
-    from cartoagent.report import shapes
     name, folder = _active_runbook(args)
-    if folder is not None and shapes.route(folder) == "report":
+    if folder is not None and _written_from(folder) in (("report", "notebooks") if notebooks else ("report",)):
         return name, folder
     return None, None
 
@@ -337,7 +393,7 @@ def _export_result(res, name):
     """The JSON result of `report export` and of `report check` on the Report route."""
     from cartoagent.report import export as E
     keys = ("html", "draft", "is_draft", "pending", "pending_file", "round", "previous_round", "warnings", "errors",
-            "record", "history_files", "copies", "n_claims", "n_marked", "n_items", "n_images")
+            "record", "history_files", "copies", "n_claims", "n_marked", "n_items", "n_images", "script_figures")
     out = {k: res.get(k) for k in keys}
     out.update(runbook=name, size_mb=round(res["size_mb"], 3) if res.get("size_mb") is not None else None,
                next=E.next_commands(res["pending"], res.get("runbook_arg") or name) if res["is_draft"] else [],
@@ -733,7 +789,9 @@ A Runbook with a Report notebook keeps its words in summary/claims.yaml instead,
 say where each number and figure comes from. Its round: edit claims.yaml, `report export`; when the page is a
 DRAFT, read each listed claim again, then `report recheck --claim ID --note "..."` and `report export`.
 `report convert` changes a Runbook over from report.yaml. There `report check` (no SPEC) runs the Report
-notebook and lists what is pending, and `report build` (no SPEC) names `report export`."""
+notebook and lists what is pending. `report build` never writes into the summary/ folder of such a Runbook, with
+or without a SPEC: its Report is written only by `report export`. The same holds for `report init` and
+`report build` in a Runbook that has notebooks and neither file yet: `notebook new --report` starts its Report."""
 
 
 def register(subparsers):
@@ -746,7 +804,10 @@ def register(subparsers):
     i = sub.add_parser("init", help="write a starter report spec (default: <runbook>/summary/report.yaml)",
                        description="Write a starter report spec with every section filled by placeholders. The "
                                    "Runbook's title and Dataset Aliases (runbook.yaml) seed the title and context. "
-                                   "Refuses to overwrite an existing spec unless --force.")
+                                   "Refuses to overwrite an existing spec unless --force. Exit 4 when the spec would go "
+                                   "into the summary/ folder of a Runbook that has notebooks and no "
+                                   "summary/report.yaml or summary/claims.yaml yet: `cartoagent notebook new "
+                                   "--report` starts the Report of such a Runbook.")
     i.add_argument("--runbook", type=cli.stripped, default=None, help=_RUNBOOK_HELP.replace("SPEC lies", "--out lies"))
     i.add_argument("--out", "-o", help="spec path to write (default: <runbook>/summary/report.yaml; required "
                                        "without a Runbook)")
@@ -780,7 +841,11 @@ def register(subparsers):
                                    "numbers linked to their source rows, claims with status and evidence, open "
                                    "questions, commands and the provenance of every item. Each build snapshots the "
                                    "round into <html dir>/report/history/ and shows the changes since the previous "
-                                   "round. Also writes <html without .html>.report.provenance.json. Never uploads.")
+                                   "round. Also writes <html without .html>.report.provenance.json. Never uploads. "
+                                   "Exit 4 when the page would go into the summary/ folder of a Runbook that has "
+                                   "summary/claims.yaml, or has notebooks and no summary/report.yaml: that Runbook's "
+                                   "Report is written only by `report export`, which runs and checks its "
+                                   "notebooks. A SPEC may still be built to an --out outside that folder.")
     b.add_argument("spec", nargs="?", metavar="SPEC", help=_SPEC_HELP)
     b.add_argument("--runbook", type=cli.stripped, default=None, help=_RUNBOOK_HELP)
     b.add_argument("--out", "-o", help="output HTML (default: <runbook>/summary/report.html; required when SPEC "
@@ -822,7 +887,10 @@ def register(subparsers):
                                    "them and writes only one that is missing; a file of that name that no Record "
                                    "shows cartoagent wrote is left as it is, with a warning. A number whose row is gone is shown "
                                    "as MISSING in a Draft; any other failure of the notebook writes no page. "
-                                   "Exit code 0 for both pages. Never uploads.")
+                                   "Exit code 0 for both pages. Exit code 4 and no page at all, neither the "
+                                   "Report nor a Draft, when a notebook that the Report rests on was never run "
+                                   "or holds no stored outputs: the message lists them and the command that "
+                                   "runs them. Never uploads.")
     x.add_argument("--runbook", type=cli.stripped, default=None, help=rb_help)
     x.add_argument("--out", "-o", help="another place for the Report (default: <runbook>/summary/results/"
                                        "report.html); the Draft report, the Record and the round snapshots go "

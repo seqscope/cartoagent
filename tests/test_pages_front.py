@@ -127,7 +127,34 @@ STEPS_YAML = ("steps:\n"
               f"- notebook: {NB7}\n")
 
 
-def make(tmp_path, report=True, with_sources=True, local=False):
+def ran(path, clean=None):
+    """Leave a notebook file as a run of the whole notebook leaves it: every code cell numbered and with what
+    it printed. `clean`: also write a run file that records that run (for a notebook that has none)."""
+    nb = json.loads(Path(path).read_text(encoding="utf-8"))
+    n = 0
+    for cell in nb["cells"]:
+        if cell["cell_type"] == "code":
+            n += 1
+            cell["execution_count"] = n
+            cell["outputs"] = [{"output_type": "stream", "name": "stdout", "text": ["done\n"]}]
+    Path(path).write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if clean:
+        NB.write_runfile(path, [])
+
+
+def never_ran(path):
+    """Leave a notebook file as a script that only writes it does: no cell numbered, nothing printed, and no
+    run on record."""
+    nb = json.loads(Path(path).read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell["cell_type"] == "code":
+            cell["execution_count"], cell["outputs"] = None, []
+    Path(path).write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    Path(path).with_name(Path(path).stem + ".run.json").unlink(missing_ok=True)
+
+
+def make(tmp_path, report=True, with_sources=True, local=False, run=True):
+    """`run`: False leaves every notebook as written and never run (no stored outputs)."""
     root = Path(tmp_path).resolve() / "rb"
     root.mkdir(parents=True)
     dataset = f"{{local: {LOCAL_DATA}, public: s3://bucket/kidney/catalog.yaml}}" if local \
@@ -205,6 +232,15 @@ def make(tmp_path, report=True, with_sources=True, local=False):
         (summary / "results" / "report.html").write_text(report_page(), encoding="utf-8")
     if with_sources:
         P.write_text(root / P.SOURCES_FILE, P.sources_text(sources()))
+    if run:
+        for unit in UNITS:
+            ran(root / nb_of(unit))
+        for item in ITEMS:
+            ran(root / item_nb(item))
+        ran(root / NBS, clean=True)
+    else:
+        for nb in [nb_of(u) for u in UNITS] + [item_nb(i) for i in ITEMS]:
+            never_ran(root / nb)
     return root
 
 
@@ -464,6 +500,13 @@ def test_every_command_is_written_for_the_runbook_folder(rb):
     html = below_the_bar(front(rb))
     lines = re.findall(r'<code class="copyline">(cartoagent [^<]+)</code>', html.split("<footer", 1)[0])
     assert len(lines) == 14 and not [line for line in lines if "--runbook" in line]
+    # the one line that names the Runbook: the command of the note about notebooks that were never run, which
+    # is also pasted where the agent works
+    never_ran(rb / NB7)
+    html = below_the_bar(front(rb))
+    lines = re.findall(r'<code class="copyline">(cartoagent [^<]+)</code>', html.split("<footer", 1)[0])
+    assert [line for line in lines if "--runbook" in line] == [
+        "cartoagent notebook run --out-of-date --all --runbook kidney-like"]
 
 
 def _needs(rb, unit, needs, makes):
@@ -707,6 +750,254 @@ def test_a_draft_beside_a_report_whose_round_is_not_on_record(rb):
 
 def bar_of(html):
     return re.search(r'<nav class="topbar">.*?</nav>', html, flags=re.S).group(0)
+
+
+# ---------------------------------------------------------------- notebooks that were never run; a page that
+#                                                                  is not the Report
+
+RUN_THEM = '<code class="copyline">cartoagent notebook run --out-of-date --all --runbook kidney-like</code>'
+
+
+def test_the_fixture_holds_its_outputs_and_the_page_says_nothing_of_runs(rb):
+    ctx = Context(rb)
+    assert ctx.not_run == [] and ctx.never_run == [] and ctx.report_by_export is None
+    assert all(st and st["ok"] for st in ctx.stored.values()) and len(ctx.stored) == 11
+    html = front(rb)
+    assert 'id="notrun"' not in html and "never run" not in html and "badge notrun" not in html
+    assert "Not confirmed" not in html and "not written by report export" not in html
+
+
+def test_notebooks_that_were_never_run_are_said_at_the_top_and_beside_each(tmp_path):
+    """What an agent delivered that wrote its notebooks with a script and never ran them: the page says so
+    first, marks each such notebook, and shows no finding as settled."""
+    root = make(tmp_path, run=False)
+    ctx = Context(root)
+    assert len(ctx.not_run) == len(ctx.never_run) == 11
+    html = front(root)
+    head = html[html.index("<h1>"):html.index('<section id="asked">')]
+    assert ("11 of 11 notebooks were never run: their files hold no outputs, and the results below were not made "
+            "by them. To run them:") in text_of(head)
+    assert RUN_THEM in head and head.index('id="notrun"') < head.index('class="answer"')
+    steps = section(html, "steps")
+    assert steps.count('<span class="badge notrun">not run</span>') == 11
+    assert '<b>Start here: the Report notebook.</b><span class="badge notrun">not run</span>' in steps
+    assert ('<span class="n">04</span><b>Scores: how well the labels fit</b>'
+            '<span class="badge notrun">not run</span>') in steps
+    # the findings: their words, none with a status, under a note that says why
+    part = section(html, "findings")
+    said = text_of(part)
+    assert "These findings are not confirmed." in said and "see the note at the top of this page" in said
+    assert "Do not quote them until the notebooks have been run and the Report has been exported again." in said
+    assert "Yes: t12-f48, with mean F1 0.467 against 0.001." in said
+    assert part.count('<span class="badge">Not confirmed</span>') == len(ctx.claims) == 6
+    assert "badge supported" not in html and "badge partial" not in html and "Supported:" not in said
+    no_folder_names(part)
+    # a number that could not be collected says why
+    assert "No: (not collected: the Report notebook has not been run)." in said and "(see the Report)" not in html
+    assert "(see the Report)" not in RC.block(ctx)
+    shared_assertions(html)
+    assert front(root) == html                                      # the same files, the same bytes
+    # the same on a copy of the folder: nothing of this computer is read
+    import shutil
+    shutil.copytree(root, tmp_path / "copy" / "rb")
+    assert front(tmp_path / "copy" / "rb") == html
+
+
+def test_one_notebook_that_was_never_run_among_others(rb):
+    never_ran(rb / NB7)
+    html = front(rb)
+    head = text_of(html[html.index("<h1>"):html.index('<section id="asked">')])
+    assert ("1 of 11 notebooks was never run: its file holds no outputs, and the results below were not made by "
+            "it. To run it:") in head
+    assert RUN_THEM in html
+    steps = section(html, "steps")
+    assert steps.count("badge notrun") == 1
+    assert '<b>Flows and dot plots: the layers</b><span class="badge notrun">not run</span>' in steps
+    part = section(html, "findings")
+    assert "These findings are not confirmed." in part and "badge supported" not in part
+    # the Report notebook holds its outputs, so a number it did not collect is said as before
+    assert "No: (see the Report)." in text_of(part)
+    # run again, the page is as it was
+    ran(rb / NB7)
+    NB.write_runfile(rb / NB7, [])
+    assert "never run" not in front(rb) and 'class="badge supported">Supported' in front(rb)
+
+
+def test_cells_without_a_stored_output_and_a_notebook_edited_after_its_run(rb):
+    """A notebook that ran and lost the output of a step (cleared in an editor, or run one cell at a time) is
+    marked "outputs missing". One that ran and was edited afterwards still holds its outputs: that it is out of
+    date is said by `notebook status` and by the next export, not here."""
+    path = rb / nb_of("04-scores")
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    nb["cells"][3]["outputs"], nb["cells"][3]["execution_count"] = [], None
+    path.write_text(json.dumps(nb), encoding="utf-8")
+    ctx = Context(rb)
+    assert ctx.not_run == [nb_of("04-scores")] and ctx.never_run == []
+    html = front(rb)
+    head = html[html.index("<h1>"):html.index('<section id="asked">')]
+    assert ("1 of 11 notebooks does not hold the outputs of a run: some of the cells have no stored output, so "
+            "the results below cannot be checked against it. To run it:") in text_of(head)
+    assert RUN_THEM in head                 # always the one command: it runs every notebook without outputs
+    steps = section(html, "steps")
+    assert steps.count("badge notrun") == 1 and '<span class="badge notrun">outputs missing</span>' in steps
+    assert "These findings are not confirmed." in section(html, "findings")
+    # edited after its run: every cell still holds what it printed
+    ran(path)
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    nb["cells"][3]["source"] = [nb["cells"][3]["source"][0] + "  # edited"]
+    path.write_text(json.dumps(nb), encoding="utf-8")
+    ctx = Context(rb)
+    assert not ctx.stored[nb_of("04-scores")]["ok"] and ctx.not_run == []
+    assert "badge notrun" not in front(rb) and "Not confirmed" not in front(rb)
+    # run with --no-save: the run is on record, its outputs are not in the file. The same list as the checks
+    ran(path, clean=True)
+    rf = path.with_name(path.stem + ".run.json")
+    obj = json.loads(rf.read_text(encoding="utf-8"))
+    obj["clean"]["outputs_saved"] = False
+    rf.write_text(json.dumps(obj), encoding="utf-8")
+    from cartoagent import runbook
+    ctx = Context(rb)
+    assert ctx.not_run == [nb_of("04-scores")] == [rel for rel, _ in runbook.without_outputs(rb)]
+    assert ctx.not_run_required == ctx.not_run and "These findings are not confirmed." in front(rb)
+
+
+def test_a_notebook_that_nothing_reads_and_was_never_run_leaves_the_findings_as_they_are(rb):
+    """An exploration notebook without outputs is said at the top and beside the notebook, and counted. Nothing
+    in the Report rests on it, so no finding turns "Not confirmed" and no number "(not collected ...)"."""
+    before = front(rb)
+    write_unit(rb, "09-try", "A try", [], ["results/try.tsv"])
+    never_ran(rb / nb_of("09-try"))
+    ctx = Context(rb)
+    assert ctx.required[nb_of("09-try")] is False and ctx.required[NB7] is True
+    assert ctx.not_run == ctx.never_run == [nb_of("09-try")] and ctx.not_run_required == []
+    html = front(rb)
+    head = html[html.index("<h1>"):html.index('<section id="asked">')]
+    assert ("1 of 12 notebooks was never run: its file holds no outputs. Nothing reads what it makes, so nothing "
+            "in the Report rests on it. To run it:") in text_of(head)
+    assert RUN_THEM in head and "results below" not in text_of(head)
+    steps = section(html, "steps")
+    assert steps.count("badge notrun") == 1 and '<b>A try</b><span class="badge notrun">not run</span>' in steps
+    part = section(html, "findings")
+    assert part == section(before, "findings")
+    assert "Not confirmed" not in html and "Do not quote" not in html and "(not collected" not in html
+    assert 'class="badge supported">Supported' in part
+    # cells without a stored output in such a notebook: the same, in its own words
+    ran(rb / nb_of("09-try"), clean=True)
+    nb = json.loads((rb / nb_of("09-try")).read_text(encoding="utf-8"))
+    nb["cells"][3]["outputs"] = []
+    (rb / nb_of("09-try")).write_text(json.dumps(nb), encoding="utf-8")
+    html = front(rb)
+    assert ("1 of 12 notebooks does not hold the outputs of a run: its file shows the code without all of what "
+            "it gave. Nothing reads what it makes, so nothing in the Report rests on it. To run it:") in text_of(html)
+    assert '<span class="badge notrun">outputs missing</span>' in html and "Not confirmed" not in html
+    # with a required notebook also on the list, the findings are not confirmed
+    never_ran(rb / NB7)
+    assert "These findings are not confirmed." in front(rb)
+
+
+def test_a_new_runbook_whose_notebooks_were_not_run_yet(tmp_path):
+    """Before any result: the note says what to run and speaks of no results."""
+    root = make(tmp_path, report=False, run=False)
+    html = front(root)
+    head = text_of(html[html.index("<h1>"):html.index('<section id="asked">')])
+    assert "11 of 11 notebooks were never run: their files hold no outputs. To run them:" in head
+    assert "results below" not in head
+    assert "No findings yet." in section(html, "findings") and "Not confirmed" not in html
+
+
+def record_of(root, command, export=False):
+    """The Record of the Report page as `report export` or `report build SPEC --out ...` leaves it."""
+    inputs = {"claims": "summary/claims.yaml", "files": []} if export else \
+        {"spec": "summary/local-render.yaml", "files": []}
+    (root / "summary" / "results" / "report.report.provenance.json").write_text(
+        json.dumps({"argv": command.split(), "inputs": inputs, "params": {"round": 1}}), encoding="utf-8")
+
+
+BUILD = ("cartoagent report build summary/local-render.yaml --runbook kidney-like --out summary/results/report.html "
+         "--no-cdn --no-history")
+
+
+def test_a_page_that_report_export_did_not_write_is_not_called_the_report(rb):
+    record_of(rb, "cartoagent --json report export", export=True)
+    assert Context(rb).report_by_export is True
+    assert '<a href="summary/results/report.html">The Report</a> has the figures' in front(rb)
+    assert 'class="badge supported">Supported' in front(rb)
+    record_of(rb, "cartoagent report export")                       # told by the command line alone as well
+    assert Context(rb).report_by_export is True
+    # written by `report build SPEC --out summary/results/report.html`: no notebook was checked
+    record_of(rb, BUILD)
+    assert Context(rb).report_by_export is False
+    html = front(rb)
+    part = section(html, "findings")
+    said = text_of(part)
+    assert ("These findings are not confirmed. The Report has not been written by cartoagent report export, so "
+            "nothing has checked them against the notebooks. Do not quote them yet.") in said
+    assert part.count('<span class="badge">Not confirmed</span>') == 6 and "badge supported" not in html
+    assert ('There is no Report yet. In its place is <a href="summary/results/report.html">a page not written by '
+            "report export</a>. It stands where the Report would be, but cartoagent did not check it against the "
+            "notebooks. To write the Report, type this in a terminal, in the folder that holds this page: ") in part
+    assert '<code class="copyline">cartoagent report export</code>' in part
+    assert ">The Report</a>" not in html and "(see the Report)" not in html
+    assert "No: (not collected: the Report has not been exported)." in said
+    no_folder_names(part)
+    assert '<span class="off" title="The Report is not written yet">Report</span>' in bar_of(html)
+    # the Prompt page does not send the reader there either
+    prompt = PP.page(rb)
+    assert "report.html" not in prompt and "The results are on <a href=\"index.html\">the Front page</a>.</p>" \
+        in prompt
+    assert front(rb) == html
+    # a Draft waits beside it
+    drafted(rb)
+    part = section(front(rb), "findings")
+    assert ('<a href="summary/results/report.html">A page not written by report export</a> stands where the last '
+            "Report would be.") in part and "last Report</a>" not in part
+    # the next export writes the Report and its Record
+    (rb / "summary" / "results" / "report.draft.html").unlink()
+    record_of(rb, "cartoagent report export", export=True)
+    assert "not written by report export" not in front(rb) and "Not confirmed" not in front(rb)
+    assert "summary/results/report.html" in PP.page(rb)
+
+
+def test_while_an_export_writes_the_pages_the_old_record_does_not_count(rb):
+    """`report export` writes the pages before its Record. The Record on the disk is then still the one
+    `report build` left; the working file the export wrote before the Report page says that this is an export."""
+    import os
+    results = rb / "summary" / "results"
+    record_of(rb, BUILD)
+    (rb / "summary" / "cache").mkdir(exist_ok=True)
+    pending = rb / "summary" / "cache" / "report.pending.json"
+    pending.write_text("{}", encoding="utf-8")
+    t = 1_700_000_000
+    os.utime(results / "report.report.provenance.json", (t, t))
+    os.utime(pending, (t + 10, t + 10))
+    os.utime(results / "report.html", (t + 20, t + 20))
+    assert Context(rb).report_by_export is True
+    # `report check` after a build writes the working file and no page: still not the Report
+    os.utime(pending, (t + 30, t + 30))
+    assert Context(rb).report_by_export is False
+    # a build after an export: its Record is the newest of the three
+    os.utime(pending, (t + 10, t + 10))
+    os.utime(results / "report.report.provenance.json", (t + 40, t + 40))
+    os.utime(results / "report.html", (t + 40, t + 40))
+    assert Context(rb).report_by_export is False
+
+
+def test_what_the_agent_delivered_never_run_and_built_by_another_command(tmp_path):
+    """Both at once: the notebooks never ran and the page was written by `report build`."""
+    root = make(tmp_path, run=False, with_sources=False)
+    record_of(root, BUILD)
+    html = front(root)
+    assert "11 of 11 notebooks were never run:" in text_of(html) and RUN_THEM in html
+    part = section(html, "findings")
+    assert "badge supported" not in html and part.count("Not confirmed</span>") == 6
+    assert "see the note at the top of this page" in part
+    # there is no Report yet, so it is not exported "again"
+    assert "until the notebooks have been run and the Report has been exported." in text_of(part)
+    assert "exported again" not in html
+    assert "a page not written by report export</a>" in part and ">The Report</a>" not in html
+    assert text_of(part).count("(not collected: the Report notebook has not been run)") >= 2
+    assert W.write_all(root)["problems"] == [] and W.check(root) == []
+    assert (root / "index.html").read_text(encoding="utf-8") == front(root)
 
 
 def test_the_bar_links_the_draft_report_while_its_findings_are_shown(rb, tmp_path):

@@ -177,11 +177,12 @@ problem below: use `--source fic` (the default `auto` already does where the fil
 
 ## 6. Add an Alias to a Runbook
 
-New Runbook: `cartoagent runbook new <name> --dataset <alias>=<id-or-URL>` (skill `runbooks`). Existing Runbook:
-add a line under `datasets:` in its `runbook.yaml` with your file-editing tool:
+New Runbook: `cartoagent runbook new <name> --dataset <alias>=<Catalog address>` (skill `runbooks`, *Start*:
+the full address, not the id alone). Existing Runbook: add a line under `datasets:` in its `runbook.yaml` with your
+file-editing tool:
 ```yaml
 datasets:
-  <alias>: <CartoStore id, Catalog URL, or path relative to the Runbook>
+  <alias>: <Catalog address (s3://.../catalog.yaml), or path relative to the Runbook>
 organism: {<alias>: <human|mouse|...>}
 tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's tissue>"}
 ```
@@ -194,7 +195,7 @@ tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's ti
   ```yaml
   datasets:
     <alias>:
-      ref: <CartoStore id, Catalog URL, or path>
+      ref: <Catalog address, or path>
       expansion: 3                       # only for an expansion assay whose factor is not known to cartoagent
       samples:
         <sample>: {condition: <value>, donor: <value>, basis: "<where this came from>"}
@@ -207,7 +208,7 @@ tissue: {<alias>: "<tissue (condition)>", "<alias>/<sample>": "<this Sample's ti
   datasets:
     <alias>:
       local: <Run directory or Catalog, relative to the Runbook folder>
-      public: <CartoStore id or Catalog URL of the public copy>    # ref: is a synonym
+      public: <Catalog address of the public copy>    # ref: is a synonym
   ```
   The local path is used where it exists, else the public one with a warning. `public:` also names the
   public copy for CartoScope and pairs a Run directory that has no `cartl/` Catalog. An Alias with only `local:` works

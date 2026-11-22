@@ -1153,12 +1153,12 @@
  ],
  "clean": {
   "ok": true,
-  "date": "2026-11-21T19:17:25",
+  "date": "2026-11-22T10:23:52",
   "code_sha256": "4813202f5a94636514ac672efc85d9d0f1446dd438692a45f48ffa30c5d39cbb",
   "seconds": 2,
   "cartoagent": {
    "version": "0.1.0",
-   "commit": "9f6ffc0ae74641012a3ffa7935d3e4cd1ebc09b3"
+   "commit": null
   }
  },
  "last_failure": null

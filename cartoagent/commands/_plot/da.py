@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from cartoagent import figure_commands as FC
 from cartoagent import plotting as P
 from cartoagent.cli import echo
 from cartoagent.commands import plot as PL
@@ -41,7 +42,8 @@ def register(sub):
         description="Draw a `cartoagent da samples` result: one panel per Factor with one dot per Sample (its "
                     "share of the Sample's mass), groups in the analysis order with n, a bar at each group "
                     "median, and the contrast's log2 fold of medians and q from the table. Writes "
-                    "<prefix>.da.pdf/.png, <prefix>.da.caption.md and <prefix>.da.plot.provenance.json.")
+                    "<prefix>.da.pdf/.png, <prefix>.da.caption.md and <prefix>.da.plot.provenance.json.",
+        **FC.help_example("plot da"))
     PL._common(p, KIND, in_help="<out>.da.tsv (or <out>.da.shares.tsv) from `cartoagent da samples`; the "
                                 "<out>.da.shares.tsv beside it supplies the per-Sample shares")
     p.add_argument("--factors", help="comma list of Factor ids to draw, in this order (default: --top)")

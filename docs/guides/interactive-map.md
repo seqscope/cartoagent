@@ -28,7 +28,8 @@ nb.draw(desc, out="cache/maps/field")     # the static images
 viewer.show_map(desc)                     # the map, below the cell
 ```
 
-- `"kidney"` is the Dataset's Alias in `runbook.yaml`.
+- `"kidney"` is the Dataset's Alias in `runbook.yaml`. In this example it stands for
+  `s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml`.
 - `bbox` is the frame in µm, as in the `cartoagent draw` commands. To frame one ROI instead, give
   `roi="../../common/01-regions/results/glom.glom_05.geojson", pad=25`.
 - `scale` is µm per pixel of the static image; `orient` and `rotate_deg` turn the view as `--orient` and

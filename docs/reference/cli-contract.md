@@ -11,7 +11,7 @@ What scripts, agents and the Lambda handler can rely on for every `cartoagent` c
 | 2 | usage error (bad options, a command group without a subcommand) | fix the call |
 | 3 | **ambiguous: ask the user** (several Samples, which model, whether transcripts go public, …) | show `choices` to the user and wait |
 | 4 | user-fixable (missing file, unknown Dataset, a Bookmark link given as a Dataset, failed check, incomplete genes_all or lost decode labels) | read the message; fix or ask |
-| 5 | an external tool failed (punkst, spatula, pmpoint, pmtiles) | read the message (last lines of the tool's stderr) |
+| 5 | an external tool failed (punkst, spatula, pmpoint, pmtiles), or no notebook session could start (`NoLocalConnection`: the shell may not open a local connection) | read the message (last lines of the tool's stderr); for `NoLocalConnection`, the user changes a setting of their tool or runs the command themselves |
 
 ## `--json`
 
@@ -90,16 +90,24 @@ holds no machine path. The helper tells the command about the step through envir
 
 `cartoagent notebook run` exits 0 when every notebook ran; 3 when a step needs a decision (its `choices` are
 passed through) or when `--out-of-date` is given alone; 4 when a notebook failed in its own code, something must
-be run first, or a layout rule is broken; 5 when a tool of a step failed. `cartoagent notebook status --strict`
-exits 4 when a required notebook is not in order. `cartoagent figures verify` exits 4 for an item of the
+be run first, or a layout rule is broken; 5 when a tool of a step failed or no notebook session could start.
+`--out-of-date --all` runs every out-of-date required notebook and every notebook, required or not, whose file
+does not hold the outputs of a run; the result of an `--out-of-date` run lists under `no_outputs` what still
+holds none. `cartoagent notebook status --strict` exits 4 when a required notebook is not in order, or when any
+notebook does not hold the outputs of a run (`hand_over` in its result: `ready`, `no_outputs`, `never_run`,
+`why`, `command`). `cartoagent runbook check` gives an error for the same notebooks. `cartoagent figures verify` exits 4 for an item of the
 notebook layout that is not verified, and 3 when a step needs a decision.
 
 `cartoagent report export` exits 0 for the Report and for a Draft report alike; `--strict` exits 4 for a Draft,
 which is still written. It exits 4 or 5 and writes no page when the Report notebook fails for another reason
-than a number whose row is gone. Its `--json` result says which page was written (`is_draft`, `html`, `draft`),
+than a number whose row is gone, and 4 ("no page was written: ...") when another notebook does not hold the
+outputs of a run; `cartoagent report check` without a spec path then says "nothing was checked: ...". Its `--json` result says which page was written (`is_draft`, `html`, `draft`),
 lists the findings (`pending`) and gives the commands to run next (`next`). `cartoagent report recheck` exits 4
 and stores nothing when the findings are not the ones the last export listed. `cartoagent report check` and
-`report build` with a spec path keep their exit codes: 4 on errors, and on warnings with `--strict`. The files
+`report build` with a spec path keep their exit codes: 4 on errors, and on warnings with `--strict`. `report
+init` and `report build` exit 4 and write nothing ("nothing was written: ...") when the file would land in the
+`summary/` of a Runbook that has `summary/claims.yaml`, or that has notebooks and no `summary/report.yaml`:
+there the Report is written only by `report export`. The files
 and fields: [Notebooks reference](notebooks.md#the-report).
 
 ## Global options

@@ -433,6 +433,7 @@ BASELINE_OPTIONS = {
     '': '--dry-run --json --threads --verbose --version',
     'agents': '',
     'agents check': '',
+    'agents figures': '--markdown',
     'agents skills': '',
     'align': '',
     'align apply': '--catalog-id --inverse --out --roi',

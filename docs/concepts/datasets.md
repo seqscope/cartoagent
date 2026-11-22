@@ -13,9 +13,9 @@ A Dataset reference is tried in this order. The first match wins.
 |---|---|---|
 | 1 | an **Alias** of the active Runbook (its `runbook.yaml` `datasets:` map) | `kidney` |
 | 2 | a **local Run directory** (a cartloader run's output: `fic/` and `cartl/`), or a **local Catalog**: a `catalog.yaml` / `multi-catalog.yaml`, or a directory holding one | `path/to/run-dir`, `path/to/catalog-dir` |
-| 3 | a **Catalog URL**: `s3://` or `https://`, of the file or of its folder | `s3://cartostore/data/…/catalog.yaml` |
-| 4 | a **CartoStore Dataset id** | `xenium-human-kidney-igan-bull2024-20260516` |
-| 5 | a **CartoStore Multi-sample dataset id** | `xenium-human-kidney-igan-healthy-multisample-20260717` |
+| 3 | a **Catalog URL**: `s3://` or `https://`, of the file or of its folder | `s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml` |
+| 4 | a **CartoStore Dataset id** | `xenium-human-kidney-igan-bull2024-20260516` (the Dataset of row 3) |
+| 5 | a **CartoStore Multi-sample dataset id** | `xenium-human-kidney-igan-healthy-multisample-20260717` (its Catalog URL is `s3://cartostore/data/batch=2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml`) |
 | 6 | a **CartoScope link**: a dataset link (`?uri=`, percent-encoded or plain) or a gallery link (`?collections=NAME`, `?platform=P`) | `https://main.cartoscope.app/dataset?uri=…` |
 
 - **The active Runbook** is `--runbook NAME`, else `$CARTOAGENT_RUNBOOK`, else the Runbook that the `--out` path
@@ -205,8 +205,10 @@ Sample) was fitted on that Sample alone. Do not stack or compare its Factors by 
 
 ```bash
 cartoagent datasets collections                     # Collections and Multi-sample datasets
-cartoagent info xenium-human-kidney-igan-healthy-multisample-20260717             # lists the Samples
-cartoagent info xenium-human-kidney-igan-healthy-multisample-20260717 -s igan     # one Sample
+# lists the Samples
+cartoagent info s3://cartostore/data/batch=2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml
+# one Sample
+cartoagent info s3://cartostore/data/batch=2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml -s igan
 ```
 
 ## Buckets are never listed

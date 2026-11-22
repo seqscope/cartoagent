@@ -92,6 +92,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from cartoagent import figure_commands as FC
 from cartoagent import layers as laymod, molecules as M, params, profile as PR, roi as roimod, summaries as S, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -131,7 +132,8 @@ def _register_axis(sub):
                     "`cartoagent draw` images), keep a band around it and sum label mass per s bin (and optionally "
                     "per d bin), with per-bin coverage. Only the band's bounding box is extracted. Aggregation only; "
                     "test zones with punkst via `cartoagent composition / markers / de region` on the "
-                    "--write-zones ROIs.")
+                    "--write-zones ROIs.",
+        **FC.help_example("profile axis"))
     add_dataset_args(p, positional=True)
     add_output_args(p)
     ax = p.add_mutually_exclusive_group(required=True)

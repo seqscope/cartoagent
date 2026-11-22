@@ -15,6 +15,7 @@ File times are never used; "changed" always means the content hash differs.
     makers_behind(root, paths, state=None)
                                          the notebooks that make these files, directly or through other notebooks
     load(root)                           the State these share; pass it on to read the Runbook only once
+    required(root, state=None)           {notebook: whether it is a required notebook}; no file is hashed
 
 Words used below, all over the entries of a run file whose cell is still in the notebook ("live" entries):
 
@@ -49,7 +50,9 @@ The rules that are decisions of this module (the plan left them open):
     - The Runbook is clean when no required notebook is out of date, fails or is `undeclared`. A result
       changed by hand is reported and does not make the Runbook not clean on its own.
     - An exploration notebook (a common notebook nothing reads) gets its categories like any other; it is left
-      out of the Runbook's `out_of_date` list and never makes the Runbook not clean. A notebook whose needs /
+      out of the Runbook's `out_of_date` list and never makes the Runbook not clean: it may stay out of date.
+      It may not stay without the outputs of a run, which is another rule and holds for every notebook
+      (cartoagent.notebook.stored, cartoagent.runbook.without_outputs). A notebook whose needs /
       makes list cannot be read is always a required notebook, because whether something reads it cannot be
       told.
     - A Record (`*.provenance.json`) is listed among the writes of the step that wrote it. It may be read
@@ -894,10 +897,25 @@ def _undeclared(st, n, rules):
     return out
 
 
+def _counts(n, needed_by):
+    """Whether a notebook is a required one: an Item notebook or the Report notebook, or a common notebook
+    that something reads. A notebook whose list cannot be read counts: whether something reads it cannot be
+    told."""
+    return n.kind != "common" or bool(needed_by) or bool(n.problem)
+
+
+def required(root, state=None):
+    """{notebook: whether it is a required notebook} for every notebook of the Runbook, from the needs / makes
+    lists alone (no file is hashed). The others are exploration notebooks: common notebooks nothing reads."""
+    st = state or load(root)
+    g = graph(root, st)
+    is_read = {e["from"] for e in g["edges"]}           # the notebooks that make something another one reads
+    return {n.rel: _counts(n, n.rel in is_read) for n in st.nbs}
+
+
 def _judge_notebook(st, n, g, notes):
     needed_by = [e["to"] for e in g["edges"] if e["from"] == n.rel]
-    # a notebook whose list cannot be read counts: whether something reads it cannot be told
-    counts = n.kind != "common" or bool(needed_by) or bool(n.problem)
+    counts = _counts(n, needed_by)
     rules = g["rules"]
     why, missing = st.fails(n), []
     if not n.problem:

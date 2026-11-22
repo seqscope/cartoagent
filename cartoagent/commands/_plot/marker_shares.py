@@ -22,6 +22,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from cartoagent import figure_commands as FC
 from cartoagent import groups as G, markershares as MS, plotting as P
 from cartoagent.commands import plot as PL
 from cartoagent.errors import UserFixableError
@@ -43,7 +44,8 @@ def register(sub):
                     "(pooled over ROIs and genes), the unlabelled share as a hatched 'No call' segment, dots for "
                     "the share in the matching labels of each ROI or marker gene, and a right column with the "
                     "pooled share in the matching labels (and of the labelled molecules when some have no label). "
-                    "The matching labels are the user's decision, recorded in the gene-sets file.")
+                    "The matching labels are the user's decision, recorded in the gene-sets file.",
+        **FC.help_example("plot marker-shares"))
     PL._common(p, KIND, in_help="<out>.marker-shares.tsv from `cartoagent composition --gene-sets` (several are "
                                 "concatenated; set x layer pairs must not repeat)")
     p.set_defaults(label_mode=None)

@@ -80,6 +80,9 @@ nb = notebook(
 )
 ```
 
+`kidney-sc` is the Dataset's Alias in the Runbook's `runbook.yaml`. In this example it stands for
+`s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml`.
+
 The single maps are working files and go to the item's `cache/`; only the panel is written to `results/`.
 
 ### 2. Make it a display item

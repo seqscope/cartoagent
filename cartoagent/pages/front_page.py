@@ -7,7 +7,10 @@
 
 What the page shows, top to bottom, and where each part comes from:
 
-    1. the title and the answer                  runbook.yaml `title:` and `summary:`
+    1. the title and the answer                  runbook.yaml `title:` and `summary:`. Between the two, while
+                                                 the file of a notebook does not hold the outputs of its run
+                                                 (`Context.not_run`): a note that says how many notebooks
+                                                 were never run and the command that runs them
     2. What was asked                            runbook.yaml `prompt:`: the summary bullets (without them, the
                                                  prompt itself, or its first paragraph when it is long), the
                                                  label, the agent and the date, and a link to the Prompt page
@@ -22,10 +25,21 @@ What the page shows, top to bottom, and where each part comes from:
                                                  found. The bar at the top then links the Draft report
                                                  ("Draft report") in place of the Report. With neither, the
                                                  part says that no Report has been exported yet. The part
-                                                 never names a folder of the Runbook.
+                                                 never names a folder of the Runbook. While a required
+                                                 notebook (`Context.not_run_required`: not one that nothing
+                                                 reads) does
+                                                 not hold its outputs, or the page where the Report would be
+                                                 was not written by `cartoagent report export`
+                                                 (`Context.report_by_export`), the findings are shown the way
+                                                 a Draft's are: each marked "Not confirmed" in place of its
+                                                 status, under a note that says why. Such a page is linked
+                                                 as "a page not written by report export", never as the
+                                                 Report, with the command that writes the Report.
     4. How the analysis was done                 one entry per notebook in the order of a run, the Report
                                                  notebook first: its title, the `result` of `steps:`, and the
-                                                 command that opens it in JupyterLab
+                                                 command that opens it in JupyterLab; "not run" beside a
+                                                 notebook that was never run, "outputs missing" beside one
+                                                 with cells that hold no stored output
     5. Run it again                              three commands
     6. Things to ask the agent                   runbook.yaml `asks:`, else sentences made from this Runbook's
                                                  own names. Every sentence starts with "In the Runbook NAME,";
@@ -33,12 +47,16 @@ What the page shows, top to bottom, and where each part comes from:
                                                  them, and the "copy" control of a sentence copies it whole.
                                                  A sentence of `asks:` may be written with or without them
 
-Every command on the page is written to be typed in the Runbook folder, so none carries `--runbook`.
+Every command on the page is written to be typed in the Runbook folder, so none carries `--runbook`. The one
+exception is the command of the note about notebooks that were never run: it names the Runbook, so that it
+also works when it is pasted where the agent works (the folder above).
 
 The page holds no date of writing, no path of this computer and no status of this copy, so the same files give
 the same bytes. It never links to a notebook file. Two tracked files are looked for on the disk, because the
 page says something else without them: summary/results/report.html (is there a Report to link to) and
-summary/results/report.draft.html (is a Draft report waiting).
+summary/results/report.draft.html (is a Draft report waiting). Whether a notebook holds its outputs is read
+from the notebook file and its run file, and who wrote the Report page from its Record; all are tracked, so
+this is not a status of this copy.
 
 Only the Python standard library, PyYAML and the base of cartoagent are needed.
 """
@@ -47,7 +65,7 @@ import re
 
 from cartoagent.pages import DRAFT_PAGE, FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE, STATUS_LABEL
 from cartoagent.pages import style
-from cartoagent.pages.context import NOT_FOUND, _text, draft_names, replace_refs
+from cartoagent.pages.context import _text, draft_names, replace_refs
 from cartoagent.pages.links import rel_href
 from cartoagent.pages.markdown import Html, escape, inline, to_html
 
@@ -69,6 +87,11 @@ RUN_AGAIN = (("cartoagent notebook run --all", "Runs every notebook again, in or
              ("cartoagent report export", "Writes the Report again from the new results."),
              ("cartoagent notebook status", "Says which notebooks are out of date."))
 EXPORT = "cartoagent report export"
+# the one command that runs every notebook whose file does not hold the outputs of a run (never run, cells
+# without stored output, run with --no-save), also one that nothing reads
+RUN_NEVER_RUN = "cartoagent notebook run --out-of-date --all --runbook {name}"
+NOT_REPORT = "a page not written by report export"
+NOT_CONFIRMED = "Not confirmed"
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _TOKEN = "\x00{}\x00"
 _TOKEN_RE = re.compile("\x00(\\d+)\x00")
@@ -103,6 +126,11 @@ CSS = """
 @media (max-width: 640px) { .cmds { grid-template-columns: 1fr; } .cmds dd { margin-bottom: .4rem; }
   .steps .result, .steps .open { padding-left: 0; } }
 """.strip()
+
+# The style of the mark beside a notebook that does not hold its outputs. It is written only on a page that
+# shows such a mark, so the page of a Runbook whose notebooks all ran keeps the bytes it had.
+CSS_NOT_RUN = (".badge.notrun { background: var(--warn-bg); color: var(--warn); margin-left: .5rem; "
+               "margin-right: 0; }")
 
 
 # ------------------------------------------------------------------------------------------------ small things
@@ -188,6 +216,8 @@ class _Front:
         self.has_draft = (self.root / DRAFT_PAGE).is_file()
         # the page that shows the words this page quotes: the Draft report while its findings are shown here
         self.words_page = DRAFT_PAGE if ctx.draft_shown else REPORT_PAGE if self.has_report else None
+        # a page stands where the Report would be, and its Record says `report export` did not write it
+        self.not_report = self.has_report and ctx.report_by_export is False
 
     def report_link(self, text, anchor=None):
         """A place on the page that shows the findings (the Report, or the Draft report while its findings are
@@ -195,6 +225,20 @@ class _Front:
         if not self.words_page:
             return escape(text)
         return f'<a href="{escape(rel_href(PAGE, self.words_page, anchor))}">{escape(text)}</a>'
+
+    def the_report(self, capital=True):
+        """The words "The Report" as a link to it; for a page that `report export` did not write, the words
+        that say so."""
+        if self.not_report:
+            words = NOT_REPORT[:1].upper() + NOT_REPORT[1:] if capital else NOT_REPORT
+            return f'<a href="{escape(rel_href(PAGE, REPORT_PAGE))}">{escape(words)}</a>'
+        return self.report_link("The Report" if capital else "the Report")
+
+    def export_line(self):
+        """What a page that is not the Report is, and the command that writes the Report."""
+        return ("It stands where the Report would be, but cartoagent did not check it against the notebooks. "
+                "To write the Report, type this in a terminal, in the folder that holds this page: "
+                f"{style.copy_control(EXPORT)}")
 
     def draft_link(self, text="open it"):
         return f'<a href="{escape(rel_href(PAGE, DRAFT_PAGE))}">{escape(text)}</a>'
@@ -208,7 +252,7 @@ class _Front:
         def one(kind, rid):
             if kind == "num":
                 shown = self.ctx.numbers.get(rid)
-                parts.append(escape(shown) if shown else f'<span class="muted">{escape(NOT_FOUND)}</span>')
+                parts.append(escape(shown) if shown else f'<span class="muted">{escape(self.ctx.not_found)}</span>')
             elif kind == "item":
                 short = self.ctx.figure_short.get(rid)
                 if short:
@@ -229,10 +273,60 @@ class _Front:
     def head(self):
         title = _text(self.meta.get("title")) or self.name
         out = [f"<h1>{inline(title)}</h1>", f'<p class="sub">Runbook <code>{escape(self.name)}</code></p>']
+        note = self.not_run_note()
+        if note:
+            out.append(note)
         summary = _text(self.meta.get("summary"))
         if summary:
             out.append(f'<div class="answer">{self.words(summary)}</div>')
         return "\n".join(out)
+
+    def not_run_note(self):
+        """The note at the top while the file of a notebook does not hold the outputs of its run; '' otherwise."""
+        lacking, never = self.ctx.not_run, self.ctx.never_run
+        if not lacking:
+            return ""
+        n, m = len(lacking), len(self.ctx.notebooks)
+        one = n == 1
+        it = "it" if one else "them"
+        results = bool(self.has_report or self.ctx.draft_shown)     # the page shows results further down
+        # a notebook that nothing reads made nothing the Report shows: the findings stand without it
+        apart = not self.ctx.not_run_required
+        if len(never) == n:
+            lead = "The notebook of this Runbook was never run:" if m == 1 else \
+                f"{n} of {m} notebooks {'was' if one else 'were'} never run:"
+            said = f"{'its file holds' if one else 'their files hold'} no outputs"
+            if apart:
+                said += (f". Nothing reads what {'it makes' if one else 'they make'}, so nothing in the Report "
+                         f"rests on {it}")
+            elif results:
+                said += f", and the results below were not made by {it}"
+        else:
+            lead = f"{n} of {m} notebooks {'does' if one else 'do'} not hold the outputs of a run:"
+            if apart:
+                said = (f"{'its file shows' if one else 'their files show'} the code without all of what it "
+                        f"gave. Nothing reads what {'it makes' if one else 'they make'}, so nothing in the "
+                        f"Report rests on {it}")
+            elif all((self.ctx.stored.get(rel) or {}).get("not_saved") for rel in lacking):
+                said = (f"{'its' if one else 'their'} last run did not store its outputs, so the file may show "
+                        "older ones" + (f", and the results below cannot be checked against {it}" if results
+                                        else ""))
+            else:
+                said = ("some of the cells have no stored output"
+                        + (f", so the results below cannot be checked against {it}" if results else ""))
+        said += f". To run {it}:"
+        return (f'<p class="draftnote" id="notrun"><b>{escape(lead)}</b> {escape(said)} '
+                f"{style.copy_control(RUN_NEVER_RUN.format(name=self.name))}</p>")
+
+    def run_badge(self, notebook):
+        """The small mark beside a notebook whose file does not hold its outputs; '' for any other."""
+        if notebook in self.ctx.never_run:
+            return '<span class="badge notrun">not run</span>'
+        if notebook in self.ctx.not_run:
+            if (self.ctx.stored.get(notebook) or {}).get("not_saved"):
+                return '<span class="badge notrun">outputs not stored</span>'
+            return '<span class="badge notrun">outputs missing</span>'
+        return ""
 
     # -- 2
 
@@ -299,24 +393,46 @@ class _Front:
             return "\n".join(out)
         if self.ctx.words_unknown:
             # neither the Report's words nor the Draft's are on record (context, 4)
-            out.append(f"<p>{self.report_link('The Report')} has the findings. A Draft report with newer results "
-                       f"is waiting to be read: {self.draft_link()}.{edited}</p></section>")
+            out.append(f"<p>{self.the_report()} has the findings. A Draft report with newer results "
+                       f"is waiting to be read: {self.draft_link()}.{edited}</p>")
+            if self.not_report:
+                out.append(f"<p>{self.export_line()}</p>")
+            out.append("</section>")
             return "\n".join(out)
         sections = [s for s in self.ctx.words.get("sections") or [] if isinstance(s, dict)] \
             if isinstance(self.ctx.words.get("sections"), list) else []
         if draft:
             last = ""
-            if self.has_report:
+            if self.not_report:
+                last = f" {self.the_report()} stands where the last Report would be."
+            elif self.has_report:
                 last = (f' The <a href="{escape(rel_href(PAGE, REPORT_PAGE))}">last Report</a> was written from '
                         "older results.")
             out.append('<p class="draftnote"><b>These findings are a draft.</b> They are the findings of the Draft '
                        f"report ({self.draft_link()}). The agent has not read all of them again against the "
                        "results, so the wording and the numbers may still change. Do not quote them yet."
                        f"{last}</p>")
+        # Not settled either: findings whose results the notebooks did not make, and findings shown on a page
+        # that `report export` did not write. They are shown the way a Draft's are, without their status.
+        # A notebook that nothing reads (exploration) is said at the top and leaves the findings as they are.
+        unsure = not draft and bool(self.ctx.not_run_required or self.not_report)
+        if unsure:
+            if self.ctx.not_run_required:
+                # "again" only when there is a Report: a page that `report export` did not write is none
+                again = "" if self.not_report else " again"
+                why = ("The notebooks that should have made the results behind them do not hold the outputs of "
+                       "a run (see the note at the top of this page), so nobody can check or repeat them yet. "
+                       "Do not quote them until the notebooks have been run and the Report has been exported"
+                       f"{again}.")
+            else:
+                why = ("The Report has not been written by cartoagent report export, so nothing has checked "
+                       "them against the notebooks. Do not quote them yet.")
+            out.append(f'<p class="draftnote"><b>These findings are not confirmed.</b> {escape(why)}</p>')
         # what the label on a finding means, and that the names on the figures are drafts, before the first
         # finding that shows them
         seen = {str(c.get("status") or "").strip().lower() for c in self.ctx.claims}
-        notes = [] if draft else [f"{STATUS_LABEL[s]}: {STATUS_MEANS[s]}." for s in STATUS_LABEL if s in seen]
+        notes = [] if draft or unsure else \
+            [f"{STATUS_LABEL[s]}: {STATUS_MEANS[s]}." for s in STATUS_LABEL if s in seen]
         if (self.ctx.claims or sections) and draft_names(self.root, self.meta):
             notes.append("The names of factors and clusters on the figures are drafts: the agent wrote them from "
                          "the genes of each one, and nobody has approved them yet.")
@@ -329,6 +445,8 @@ class _Front:
             badge = f'<span class="badge {escape(status)}">{escape(word)}</span>' if word else ""
             if draft:       # the status is settled only when the agent has read the finding again
                 badge = '<span class="badge">Draft</span>'
+            elif unsure:    # and only when the notebooks made the results and the export wrote the Report
+                badge = f'<span class="badge">{escape(NOT_CONFIRMED)}</span>'
             title = _text(c.get("title")) or cid
             body = self.words(c["statement"]) if _text(c.get("statement")) else ""
             out.append(f'<div class="finding"><h3>{badge}{self.words(title, block=False)}</h3>{body}</div>')
@@ -349,11 +467,16 @@ class _Front:
             return "\n".join(out)
         if not shown:
             out.append("<p>The Report has no findings yet.</p>")
-        out.append(f"<p>{self.report_link('The Report')} has the figures and the evidence for each finding.</p>")
+        if self.not_report:
+            out.append(f"<p>There is no Report yet. In its place is {self.the_report(capital=False)}. "
+                       f"{self.export_line()}</p>")
+        else:
+            out.append(f"<p>{self.the_report()} has the figures and the evidence for each finding.</p>")
         if self.has_draft:
             out.append('<p class="small">A Draft report with newer results is waiting to be read: '
-                       f"{self.draft_link()}. Quote only the Report until the agent has read the changed "
-                       "findings again.</p>")
+                       f"{self.draft_link()}."
+                       + ("" if self.not_report else " Quote only the Report until the agent has read the changed "
+                          "findings again.") + "</p>")
         out.append("</section>")
         return "\n".join(out)
 
@@ -371,8 +494,8 @@ class _Front:
         report = self.ctx.report_notebook
         lis = []
         if report:
-            lis.append('<li class="start"><p><b>Start here: the Report notebook.</b> Its first cell lists the '
-                       "steps below, each linked to its notebook.</p>"
+            lis.append(f'<li class="start"><p><b>Start here: the Report notebook.</b>{self.run_badge(report)} '
+                       "Its first cell lists the steps below, each linked to its notebook.</p>"
                        f'<p class="open">{style.copy_control("cartoagent notebook open " + report)}</p></li>')
         for nb in order:
             if nb == report:
@@ -385,7 +508,7 @@ class _Front:
                 title = step_title(self.ctx.title(nb) or posixpath.basename(nb)[:-len(".ipynb")], number)
             n = f'<span class="n">{escape(number)}</span>' if number else '<span class="n"></span>'
             result = self.ctx.steps.get(nb)
-            lis.append(f"<li><p>{n}<b>{inline(title)}</b></p>"
+            lis.append(f"<li><p>{n}<b>{inline(title)}</b>{self.run_badge(nb)}</p>"
                        + (f'<p class="result">{self.words(result, block=False)}</p>' if result else "")
                        + f'<p class="open">{style.copy_control("cartoagent notebook open " + nb)}</p></li>')
         out.append(f'<ol class="steps">{"".join(lis)}</ol></section>')
@@ -427,7 +550,8 @@ class _Front:
     def text(self, problems=None):
         """The page. A part that raises is left out, and named in `problems` when a list is given, so that the
         command that writes the page says so."""
-        parts = [f"<style>\n{CSS}\n</style>", self.head()]
+        css = CSS + ("\n" + CSS_NOT_RUN if self.ctx.not_run else "")
+        parts = [f"<style>\n{css}\n</style>", self.head()]
         named = (("What was asked", self.asked), ("Findings", self.findings),
                  ("How the analysis was done", self.steps), ("Run it again", self.run_again),
                  ("Things to ask the agent", self.asks))
@@ -441,7 +565,7 @@ class _Front:
         body = style.sized("\n".join(p for p in parts if p), PAGE, self.root)
         # while the findings shown are the Draft's, the bar links the Draft report: the page with those numbers
         return style.page(title, body, PAGE, self.name, current="front", root=self.root,
-                          draft=bool(self.ctx.draft_shown and self.has_draft))
+                          draft=bool(self.ctx.draft_shown and self.has_draft), report=not self.not_report)
 
 
 def render(ctx, problems=None):

@@ -1447,6 +1447,72 @@ def _check_summary_page(folder, add):
     elif not files["html"].is_file():
         add(Issue("warning", "summary/", f"no Report {page}: run `cartoagent report export --runbook "
                                          f"{reach(folder)}` (skill session-report)"))
+    if files["html"].is_file():
+        wrote = _report_written_by(folder)
+        export = f"cartoagent report export --runbook {reach(folder)}"
+        if wrote is None:
+            add(Issue("error", page, "this page has no Record, so nothing shows that cartoagent report export "
+                                     f"wrote it. Run: {export}"))
+        elif wrote != "export":
+            add(Issue("error", page, f"this page was not written by `cartoagent report export` (its Record says: "
+                                     f"{wrote}), so no notebook was run or checked for it. Run: {export}"))
+
+
+def _report_written_by(folder):
+    """What wrote the page summary/results/report.html of the Runbook `folder`, read from its Record
+    (summary/results/report.report.provenance.json): "export" for `cartoagent report export`, else the command
+    the Record names, as text ("a command it does not name" when it names none); None when there is no Record
+    that can be read. Whether a Record is one of `report export` is decided in one place,
+    `cartoagent.pages.context.report_by_export`, which the Front page asks too."""
+    from cartoagent.pages import context
+    by_export = context.report_by_export(folder)
+    if by_export is None:
+        return None
+    if by_export:
+        return "export"
+    try:
+        rec = json.loads((Path(folder) / context.REPORT_RECORD_FILE).read_text(encoding="utf-8"))
+        argv = [str(a) for a in rec.get("argv") or []]
+    except (OSError, ValueError, AttributeError, TypeError):
+        argv = []
+    words = [a for a in argv if not a.startswith("-")][:3]
+    return " ".join(words) if words else "a command it does not name"
+
+
+def script_figure_lines(found):
+    """What is said about the figures of the Report that a script drew, one (where, text) for each script.
+    `found`: [(figure file, script)] as `cartoagent.report.export.script_figures` gives them. One figure of a
+    script: `where` is the figure and the text that of `export.script_figure_text`; several: `where` is the
+    folder of the Report (summary/) and one sentence names the script and the figures."""
+    from cartoagent.report import export as E
+    by_script = {}
+    for file, script in found:
+        by_script.setdefault(script, []).append(file)
+    out = []
+    for script, figs in by_script.items():
+        if len(figs) == 1:
+            out.append((figs[0], E.script_figure_text(script)))
+            continue
+        # the file names alone when they tell the figures apart, else their paths
+        names = [posixpath.basename(f) for f in figs]
+        shown = names if len(set(names)) == len(names) else figs
+        out.append(("summary/", f"{len(figs)} figures were drawn by the script {script}, not by a cartoagent "
+                            f"command: {', '.join(shown)}. If one of them is a dot plot, crosstab, Sankey, "
+                            "composition bar chart or map, draw it with the command instead: cartoagent agents "
+                            "figures lists them."))
+    return out
+
+
+def _check_script_figures(folder, add):
+    """One warning for each script of the Runbook that drew figures the Report shows (their Records name the
+    script), not a cartoagent command. Nothing is said about a figure whose Record cannot be found."""
+    from cartoagent.report import export as E
+    try:
+        found = script_figure_lines(E.script_figures(folder))
+    except Exception:   # noqa: BLE001 - a hint never fails a check
+        return
+    for where, text in found:
+        add(Issue("warning", where, text))
 
 
 def check(folder, public=None, include_transcripts=True):
@@ -1497,7 +1563,8 @@ def check(folder, public=None, include_transcripts=True):
     _check_tracking(folder, rules, add)
     if new_layout:
         _check_notebooks(folder, public, rules, add)
-        _check_notebook_state(folder, add)
+        _check_notebook_state(folder, add, rules)
+        _check_script_figures(folder, add)
     _check_pages(folder, rules, add)
     _check_old_pages(folder, rules, public, add)
     if new_layout:
@@ -1880,7 +1947,8 @@ def _check_notebooks(folder, public, rules, add):
             continue
         where = rel.as_posix()
         short = nblayout.short_name(folder, where)          # the name a command takes: 01-regions
-        fix = f"run it again (cartoagent notebook run {short}), or clear the outputs and save"
+        # never "clear the outputs": a notebook of a Runbook keeps the outputs of its run (_check_notebook_state)
+        fix = f"run it again (cartoagent notebook run {short}{option(folder)})"
         try:
             nb = parse.read(path)
         except ValueError as e:
@@ -1964,7 +2032,7 @@ def _check_notebooks(folder, public, rules, add):
                       f"{_cells_text(uniq(paths))}: a stored output holds a path of this machine "
                       f"('{first_path}'). Running the notebook again prints it again: change the cell so that it "
                       "does not print the path (a path relative to the unit folder is fine), then run it again "
-                      f"(cartoagent notebook run {short}); or clear the outputs and save"))
+                      f"(cartoagent notebook run {short}{option(folder)})"))
         if code_paths:
             add(Issue("error", where, f"{_cells_text(uniq(code_paths))}: the code holds a path of this machine "
                                       f"('{first_code_path}'); write paths relative to the unit folder"))
@@ -1983,22 +2051,85 @@ def _check_notebooks(folder, public, rules, add):
                                             "apart. Make them differ, for example by their out= value"))
 
 
-def _check_notebook_state(folder, add):
-    """One warning for each required notebook that is not clean (ADR 0015): something reads what it makes, or
-    it is an Item notebook or the Report notebook, and it is out of date, fails to run, or reads or writes
-    something it does not declare; or it breaks a layout rule. Judged from the files on disk
-    (cartoagent.notebook.status); nothing is run. A notebook that nothing reads never gets one."""
+def without_outputs(folder, rows=None, skip=()):
+    """[(notebook, state)] for each notebook of the Runbook at `folder` whose file is without the outputs of a
+    run of the whole notebook, in the order given. This is the one rule (`cartoagent.notebook.stored.lacking`)
+    that notebook status, runbook check, report export and the Front page share: the notebook was never run, a
+    code cell has no number, a cell that shows something holds no output, or the last run did not store its
+    outputs (--no-save). It holds for every notebook, also one that nothing reads (exploration).
+
+    rows: the notebooks to look at, as rows of status.judge or as paths relative to the Runbook (default: every
+    notebook of the Runbook). Not listed: a notebook named in `skip`, and one whose file cannot be read (another
+    check says that). A notebook that was run as a whole, holds every output and was edited afterwards is not
+    listed either: it is out of date, which is another finding."""
+    from cartoagent.notebook import stored
+    folder = Path(folder)
+    if rows is None:
+        rows = [nblayout.rel_to_root(folder, p) for p in nblayout.notebooks(folder)]
+    out = []
+    for row in rows:
+        rel = row["notebook"] if isinstance(row, dict) else str(row)
+        if rel in skip:
+            continue
+        try:
+            st = stored.state(folder / rel)
+        except (OSError, ValueError, SyntaxError, TypeError, KeyError):
+            continue
+        if stored.lacking(st):
+            out.append((rel, st))
+    return out
+
+
+RUN_WITHOUT_OUTPUTS = "cartoagent notebook run --out-of-date --all"
+
+
+def run_without_outputs(folder):
+    """The one command that runs every notebook `without_outputs` lists (and every out-of-date required
+    notebook), with the `--runbook` that reaches this Runbook: what every message about them gives."""
+    return RUN_WITHOUT_OUTPUTS + option(folder)
+
+
+NEVER_RUN_WORDS = "never run as a whole"
+
+
+def _check_notebook_state(folder, add, rules=None):
+    """The state of the notebooks (ADR 0015). Judged from the files on disk (cartoagent.notebook.status and
+    cartoagent.notebook.stored); nothing is run.
+
+    One error for every tracked notebook whose file does not hold the outputs of its run (`without_outputs`):
+    never run, cells with no stored output, or a last run that did not store them. Also for a notebook that
+    nothing reads. Private and public rules alike, so `runbook commit` and `runbook promote` refuse.
+    One warning for a required notebook (something reads what it makes, or it is an Item notebook or the Report
+    notebook) that is not clean: out of date, fails to run, reads or writes something it does not declare, or
+    breaks a layout rule. A notebook that got the error for never having been run gets no warning, and no
+    notebook that was never run is called "edited"."""
     from cartoagent import notebook as nbk
-    from cartoagent.notebook import status
+    from cartoagent.notebook import status, stored
     state = status.judge(folder)
     broken = {r["notebook"]: r["rule"] for r in reversed(state["rules"])}
+    tracked = {r["notebook"] for r in state["notebooks"]
+               if not (rules is not None and (_never_tracked(Path(r["notebook"])) or rules.skips(r["notebook"])))}
+    said, never_run = set(), set()
+    for rel, st in without_outputs(folder, state["notebooks"]):
+        if st["never_run"]:
+            never_run.add(rel)
+        if rel in tracked:
+            add(Issue("error", rel, stored.sentence(st, nblayout.short_name(folder, rel), reach(folder))))
+            said.add(rel)
     for row in state["notebooks"]:
+        details = {y.get("detail") for y in row["why"]}
+        if "never_run" in details:              # no run file at all: nothing was "edited since"
+            never_run.add(row["notebook"])
+        if row["notebook"] in never_run and row["notebook"] in said:        # said above, as an error
+            continue
         cats = row["categories"]
         counts = not row["exploration"] and (row["out_of_date"] or "fails" in cats or "undeclared" in cats)
         if not counts and not (row["notebook"] in broken and "undeclared" in cats):
             continue
-        what = [nbk.CATEGORIES[c] for c in cats if c != "up-to-date"]
-        details = {y.get("detail") for y in row["why"]}
+        if row["notebook"] in never_run:
+            what = [NEVER_RUN_WORDS] + [nbk.CATEGORIES[c] for c in cats if c not in ("up-to-date", "edited")]
+        else:
+            what = [nbk.CATEGORIES[c] for c in cats if c != "up-to-date"]
         if row.get("run_clean") is False and "edited" not in cats:
             what.append("its results come from cells run one at a time, not from a run of the whole notebook")
         if "needs-not-ready" in details:

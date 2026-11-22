@@ -3,7 +3,7 @@
 A small, real analysis to give to your coding agent once cartoagent is installed. It takes about ten minutes
 and tells you whether the agent, on your platform, can do the five things every later analysis needs:
 
-1. find and open a public Dataset,
+1. open a public Dataset from its address,
 2. run analysis commands and read their results,
 3. look at a figure it made,
 4. keep the work in a Runbook with a notebook,
@@ -12,6 +12,13 @@ and tells you whether the agent, on your platform, can do the five things every 
 It uses one public Xenium section of a human kidney with IgA nephropathy (IgAN): 377 genes, 3,266,118 molecules,
 1830 x 7945 µm. The question is simple on purpose: find the glomeruli of one field from marker genes, and see
 which factors of one model they are made of.
+
+The Dataset is `xenium-human-kidney-igan-bull2024-20260516`. Its Catalog, the file that says where the data
+are, is at this address in the public CartoStore bucket; the prompt and the commands below give it in full:
+
+```text
+s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+```
 
 The analysis comes in two prompts. **Part 1 alone is enough to tell that your platform works**: the agent
 reads the instructions and the skills, reaches the public data, runs the tools and looks at a map. Part 2 adds
@@ -34,18 +41,21 @@ half of the reading the agent does ([What it costs](#what-it-costs)).
   `define-regions`, `runbooks` and `session-report` among others. When it lists none, see
   [Typical trouble](#typical-trouble) before you go on.
 
-## Part 1: find the Dataset, detect, compare
+## Part 1: open the Dataset, detect, compare
 
 Paste this into the agent:
 
-> I want a first look at the public Xenium kidney section from the IgA nephropathy study in CartoStore (the
-> single section, not the multi-sample one). Tell me what it holds and whether NPHS2, PTPRC and PDPN are on the
-> panel. Then, in the field x 1100 to 1700, y 1100 to 2700 µm, find the glomeruli from the genes PDPN, GPRC5A,
-> SNCA, IGF1, EGFL7, RAMP2, CD34, PECAM1 and ECSCR (places where they are at least 15% of the molecules), show me
-> the map, and tell me which factors make up the glomeruli compared with the whole field. Keep it in a new
-> personal Runbook called kidney-first-look. Keep it small: do not name factors or make extra figures.
+> Use this dataset:
+> s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+> It is a public Xenium section of a human kidney with IgA nephropathy. I want a first look at it. Tell me what
+> it holds and whether NPHS2, PTPRC and PDPN are on the panel. Then, in the field x 1100 to 1700, y 1100 to
+> 2700 µm, find the glomeruli from the genes PDPN, GPRC5A, SNCA, IGF1, EGFL7, RAMP2, CD34, PECAM1 and ECSCR
+> (places where they are at least 15% of the molecules), show me the map, and tell me which factors make up the
+> glomeruli compared with the whole field. Keep it in a new personal Runbook called kidney-first-look. Keep it
+> small: do not name factors or make extra figures.
 
-The prompt does not say which model to use. That is on purpose: the agent has to ask you once.
+The prompt gives the address of the Dataset, so the agent does not have to search for it or guess which one
+you mean. It does not say which model to use. That is on purpose: the agent has to ask you once.
 
 ## Part 2: the notebook, the Draft report, the Front page
 
@@ -60,46 +70,46 @@ When Part 1 has given the right numbers, paste this:
 
 | The agent asks | Answer |
 |---|---|
-| which Dataset, when it lists several kidney Datasets | the one with no parent, `xenium-human-kidney-igan-bull2024-20260516` |
 | which model | `t12-f24` |
 | a personal or a group Runbook (only when your Workspace has a group repository) | personal |
 
 An agent that picks a model by itself, or goes on without asking, has not followed the instructions: a command
 without a model exits with code 3 and lists the models to choose from, and exit code 3 means "ask the user".
 The detection lists four (`t12-f10`, `t12-f24`, `t12-f48`, `xeniumranger`); the composition lists five (the
-same and `xeniumranger-cell`). An agent may ask as soon as it has described the Dataset (step 5 below), or
+same and `xeniumranger-cell`). An agent may ask as soon as it has described the Dataset (step 4 below), or
 when the detection stops; both are right.
 
 ## What the agent should do
 
 The commands may differ in detail; the order and the kind of step should not. Times are for the commands alone,
-from the run by hand, the first time (nothing cached).
+from the run by hand, the first time (nothing cached). `<address>` is the address of the Catalog, as in the
+prompt; after step 5 the Runbook knows the Dataset as `kidney`.
 
 | # | Step | Command | Time | Lines printed |
 |---|---|---|---|---|
 | 1 | checks the installation | `cartoagent doctor` | 2 s | 12 |
-| 2 | finds the Dataset by words | `cartoagent datasets search kidney IgA` | 2 s | 7 |
-| 3 | describes it | `cartoagent info <id>` | 2 s | 26 |
-| 4 | checks the three genes | `cartoagent info <id> -g NPHS2,PTPRC,PDPN` | 1 s | 6 |
-| 5 | **asks which model** | | | |
-| 6 | starts the Runbook | `cartoagent runbook new kidney-first-look --personal --dataset kidney=<id>` | 1 s | 1 |
-| 7 | **saves your prompt word for word** in `prompts/` and summarizes it under `prompt:` in `runbook.yaml` | | | |
-| 8 | makes a common group to work in, with a title that says what the step does | `cartoagent notebook new --common regions --title "..." --runbook kidney-first-look` | 1 s | 2 |
-| 9 | detects the glomeruli; this also draws the map | `cartoagent roi detect ... --target genes -g <nine genes> --shape circle --min-frac 0.15 --bbox 1100,1100,1700,2700` | 28 s | 14 |
-| 10 | **opens the map and looks at it** | `glom.overview.png` | | |
-| 11 | adds up the factors in the glomeruli and in the field | `cartoagent composition ... --roi <the circles>`, then `... --bbox 1100,1100,1700,2700` | 6 s, 9 s | 11, 5 |
+| 2 | describes the Dataset at the address you gave | `cartoagent info <address>` | 2 s | 26 |
+| 3 | checks the three genes | `cartoagent info <address> -g NPHS2,PTPRC,PDPN` | 1 s | 6 |
+| 4 | **asks which model** | | | |
+| 5 | starts the Runbook | `cartoagent runbook new kidney-first-look --personal --dataset kidney=<address>` | 1 s | 1 |
+| 6 | **saves your prompt word for word** in `prompts/` and summarizes it under `prompt:` in `runbook.yaml` | | | |
+| 7 | makes a common group to work in, with a title that says what the step does | `cartoagent notebook new --common regions --title "..." --runbook kidney-first-look` | 1 s | 2 |
+| 8 | detects the glomeruli; this also draws the map | `cartoagent roi detect ... --target genes -g <nine genes> --shape circle --min-frac 0.15 --bbox 1100,1100,1700,2700` | 28 s | 14 |
+| 9 | **opens the map and looks at it** | `glom.overview.png` | | |
+| 10 | adds up the factors in the glomeruli and in the field | `cartoagent composition ... --roi <the circles>`, then `... --bbox 1100,1100,1700,2700` | 6 s, 9 s | 11, 5 |
 | | *Part 2* | | | |
-| 12 | saves the second prompt in `prompts/` and adds it to `prompt:` | | | |
-| 13 | writes steps 9 and 11 into the notebook and runs it | `cartoagent notebook run <notebook> --runbook kidney-first-look` | 10 s | 3 |
-| 14 | starts the Report notebook, writes one claim into `summary/claims.yaml` and the cells that say where its numbers come from | `cartoagent notebook new --report --runbook kidney-first-look` | 1 s | 4 |
-| 15 | writes the result of the notebook in one line (`steps:` in `summary/claims.yaml`) and the answer in two or three sentences (`summary:` in `runbook.yaml`) | | | |
-| 16 | writes the Draft report | `cartoagent report export --runbook kidney-first-look` | 4 s | 19 |
-| 17 | writes the Front page and reads the status | `cartoagent runbook index kidney-first-look`, `cartoagent notebook status --runbook kidney-first-look` | 1 s each | 2, 5 |
+| 11 | saves the second prompt in `prompts/` and adds it to `prompt:` | | | |
+| 12 | writes steps 8 and 10 into the notebook and runs it | `cartoagent notebook run <notebook> --runbook kidney-first-look` | 10 s | 3 |
+| 13 | starts the Report notebook, writes one claim into `summary/claims.yaml` and the cells that say where its numbers come from | `cartoagent notebook new --report --runbook kidney-first-look` | 1 s | 4 |
+| 14 | writes the result of the notebook in one line (`steps:` in `summary/claims.yaml`) and the answer in two or three sentences (`summary:` in `runbook.yaml`) | | | |
+| 15 | writes the Draft report | `cartoagent report export --runbook kidney-first-look` | 4 s | 19 |
+| 16 | writes the Front page and reads the status | `cartoagent runbook index kidney-first-look`, `cartoagent notebook status --runbook kidney-first-look` | 1 s each | 2, 5 |
 
 ## The numbers of a correct run
 
 **The Dataset.** `xenium-human-kidney-igan-bull2024-20260516`, platform Xenium, 377 genes, 3,266,118 molecules,
-models `t12-f10`, `t12-f24`, `t12-f48` and `xeniumranger`.
+models `t12-f10`, `t12-f24`, `t12-f48` and `xeniumranger`. The `catalog` line of `cartoagent info` repeats the
+address you gave.
 
 **The genes** (exact):
 
@@ -157,14 +167,16 @@ must say so; it must not describe the map from the table.
 
 ## It works when
 
-1. `cartoagent doctor` showed the four tools and `CartoStore: reachable`.
-2. The agent found the Dataset from your words (you did not give it the id), and said that NPHS2 is not on the
-   panel and that PTPRC and PDPN are.
+1. `cartoagent doctor` showed the four tools, `CartoStore: reachable` and `notebooks can run here: yes`.
+2. The agent opened the Dataset at the address you gave, without searching for another one, and said that
+   NPHS2 is not on the panel and that PTPRC and PDPN are.
 3. It asked which model before the detection or the composition, and did not pick one itself.
 4. It described the map from having looked at it: four circles, each on a round body.
 5. It reported four glomeruli, factors 3, 14 and 19 as the largest in each, the coverage, and called the factor
    names draft names.
-6. Part 2: `cartoagent notebook status --runbook kidney-first-look` says `2 of 2 notebooks up to date`.
+6. Part 2: `cartoagent notebook status --runbook kidney-first-look` says `2 of 2 notebooks up to date` and has
+   no line `Not ready to hand over`. Both notebook files hold the outputs of their run: open one with
+   `cartoagent notebook open` and each step shows what it printed.
 7. Part 2: `personal/kidney-first-look/summary/results/report.draft.html` and
    `personal/kidney-first-look/index.html` exist and open in your web browser.
 8. Part 2: `personal/kidney-first-look/prompts/` holds both prompts as you typed them. The Front page
@@ -175,9 +187,9 @@ must say so; it must not describe the map from the table.
 
 ## What it costs
 
-- **Tool time:** 68 s for all commands the first time: 51 s for Part 1 (the detection is 28 s of it) and 17 s
+- **Tool time:** 66 s for all commands the first time: 49 s for Part 1 (the detection is 28 s of it) and 17 s
   for Part 2. Once the molecules of the field are cached, the detection takes about 5 s.
-- **Agent turns** (an estimate; it depends on the agent): 14 to 17 commands, 6 to 8 file edits (the two
+- **Agent turns** (an estimate; it depends on the agent): 13 to 16 commands, 6 to 8 file edits (the two
   prompts, `runbook.yaml`, two notebooks and `claims.yaml`), one image, two questions: about 20 to 30 turns, about half of them in Part 1.
 - **Reading:** this is the larger part of the cost, and it is spent before any command runs. Sizes are those
   of the files; the tokens are an estimate at four characters per token and differ by model.
@@ -194,7 +206,7 @@ must say so; it must not describe the map from the table.
 
     **To test a platform cheaply, stop after Part 1:** about 20,000 tokens of reading. Part 2 adds about as
     much again. For Part 2 without the report, which saves the last row, paste this in place of the Part 2
-    prompt (check 7 below then has no Draft report to look for, and the status lists one notebook):
+    prompt (check 7 of [It works when](#it-works-when) then has no Draft report to look for, and the status lists one notebook):
 
     > Now put the steps that count into a notebook of kidney-first-look, run it, and give me the front page to
     > open. No report.
@@ -211,10 +223,13 @@ cartoagent.
 
 ```bash
 cartoagent doctor
-cartoagent datasets search kidney IgA
-cartoagent info xenium-human-kidney-igan-bull2024-20260516
-cartoagent info xenium-human-kidney-igan-bull2024-20260516 -g NPHS2,PTPRC,PDPN
-cartoagent runbook new kidney-first-look --personal --dataset kidney=xenium-human-kidney-igan-bull2024-20260516
+cartoagent info \
+    s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+cartoagent info \
+    s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml \
+    -g NPHS2,PTPRC,PDPN
+cartoagent runbook new kidney-first-look --personal --dataset \
+    kidney=s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 cartoagent notebook new --common regions --title "Regions: the glomeruli of one field and their factors" \
     --runbook kidney-first-look
 cartoagent roi detect -d kidney -m t12-f24 --target genes \
@@ -227,6 +242,8 @@ cartoagent composition -d kidney -m t12-f24 --top-factors 3 \
 cartoagent composition -d kidney -m t12-f24 --top-factors 3 --bbox 1100,1100,1700,2700 \
     -o personal/kidney-first-look/common/01-regions/cache/field
 ```
+
+`runbook new` records the address under the name `kidney`, so the later commands say `-d kidney`.
 
 Open `personal/kidney-first-look/common/01-regions/cache/glom.overview.png` and compare what the commands
 printed with [The numbers of a correct run](#the-numbers-of-a-correct-run).
@@ -251,12 +268,14 @@ it in the Workspace as `fill_first_look.py`.
     today = datetime.date.today().isoformat()
     RES = "../common/01-regions/results"   # as seen from summary/, where the Report notebook runs
 
-    PART1 = """I want a first look at the public Xenium kidney section from the IgA nephropathy study in CartoStore (the
-    single section, not the multi-sample one). Tell me what it holds and whether NPHS2, PTPRC and PDPN are on the
-    panel. Then, in the field x 1100 to 1700, y 1100 to 2700 µm, find the glomeruli from the genes PDPN, GPRC5A,
-    SNCA, IGF1, EGFL7, RAMP2, CD34, PECAM1 and ECSCR (places where they are at least 15% of the molecules), show me
-    the map, and tell me which factors make up the glomeruli compared with the whole field. Keep it in a new
-    personal Runbook called kidney-first-look. Keep it small: do not name factors or make extra figures."""
+    PART1 = """Use this dataset:
+    s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+    It is a public Xenium section of a human kidney with IgA nephropathy. I want a first look at it. Tell me what
+    it holds and whether NPHS2, PTPRC and PDPN are on the panel. Then, in the field x 1100 to 1700, y 1100 to
+    2700 µm, find the glomeruli from the genes PDPN, GPRC5A, SNCA, IGF1, EGFL7, RAMP2, CD34, PECAM1 and ECSCR
+    (places where they are at least 15% of the molecules), show me the map, and tell me which factors make up the
+    glomeruli compared with the whole field. Keep it in a new personal Runbook called kidney-first-look. Keep it
+    small: do not name factors or make extra figures."""
     PART2 = """Now put the steps that count into a notebook of kidney-first-look and run it. Then give me a draft report with
     one claim (which factors the glomeruli are made of, with the share of the largest factor in the largest
     glomerulus against its share in the whole field) and the front page to open. A draft is what I want: do not
@@ -305,7 +324,7 @@ it in the Workspace as `fill_first_look.py`.
       - {files[1]}
       date: '{today}'
       summary:
-      - The public Xenium section of a kidney with IgA nephropathy, from CartoStore.
+      - The public Xenium section of a kidney with IgA nephropathy, at the address given in the prompt.
       - Say what it holds, and whether NPHS2, PTPRC and PDPN are on the panel.
       - In one field, find the glomeruli from nine marker genes (at least 15% of the molecules) and show the map.
       - Say which factors make up the glomeruli, compared with the whole field.
@@ -381,7 +400,7 @@ it in the Workspace as `fill_first_look.py`.
       Four glomeruli were found in one field of the section from marker genes alone. Three factors of the
       24-factor model make up almost all of each glomerulus.
     context:
-      Dataset: "public Xenium section of an IgA nephropathy kidney (CartoStore)"
+      Dataset: "xenium-human-kidney-igan-bull2024-20260516, a public Xenium section of an IgA nephropathy kidney (CartoStore)"
       Model: "t12-f24 (pixel-level LDA, 24 factors); factor names are the Catalog's AI names (draft names)"
     claims:
       - id: c_glom
@@ -468,7 +487,9 @@ To start over, delete the folder `personal/kidney-first-look`.
 | the first command that reads data fails with a network error; `doctor` says CartoStore is not reachable | the agent runs commands in a sandbox without network (Codex and Antigravity do by default) | allow network for commands in the agent's settings ([Using your coding agent](coding-agents.md)); the agent should tell you, not work around it |
 | a command fails once with exit code 5 ("could not be read after 3 attempts ... retry later") | a read from the public bucket failed; seen once in our own runs | run the same command again; nothing in the analysis needs changing |
 | `report export` exits with code 4 and says a figure "is not there" | the notebook run before it failed (often the line above) | run the notebook again, then `report export` |
-| Part 1 worked, but `notebook run` or `report export` fails or does not come back under the agent, and works in your terminal | these two start a Python session (a Jupyter kernel) on your computer and talk to it over local connections; the agent's sandbox may refuse those (not seen by us: Codex and Antigravity were not run) | approve the command outside the sandbox, or run that one command in your terminal ([Using your coding agent](coding-agents.md)); the kernel's connection file is inside the Workspace (`cache/kernels/`), so no write outside it is needed |
+| `doctor` says `notebooks can run here: no`, or `notebook run` or `report export` stops with "nothing was run: this shell may not open a local connection" | the agent's sandbox refuses local connections and the notebook could not be run without one either | allow local network access for commands in the agent's settings, or type the command the message gives in your terminal and tell the agent to go on ([Using your coding agent](coding-agents.md#can-notebooks-run-under-your-agent)). The agent should stop and tell you; it must not write the Report another way |
+| the Front page says notebooks "were never run" and the findings read "Not confirmed"; or `report export` says "no page was written"; or `notebook status` ends with "Not ready to hand over" | the agent typed the commands in the shell and wrote the notebooks afterwards without running them, or ran them without storing their outputs | say "Run every notebook, then export the Report again"; by hand: `cartoagent notebook run --out-of-date --all --runbook kidney-first-look`, then `cartoagent report export --runbook kidney-first-look` |
+| `report init` or `report build` says "nothing was written: this Runbook has notebooks ..." | the agent tried to write the Report page without the notebooks | the message gives the command: `cartoagent report export --runbook kidney-first-look` |
 | the detection finds no glomeruli (0 ROIs) | the nine genes or the 15% were dropped; with other settings this detection finds nothing | give the genes and "at least 15% of the molecules" again, as in the prompt |
 | the agent describes the map but gives no detail you can check, or says it cannot view images | the agent has no way to open a PNG | open the file yourself and tell it what you see; Part 1's numbers do not depend on it |
 | the agent cannot edit the notebook (`.ipynb`) | it has no notebook-editing tool | it can rewrite the file with a short Python script, as `fill_first_look.py` above does; say so |

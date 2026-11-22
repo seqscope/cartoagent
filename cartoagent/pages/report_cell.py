@@ -13,7 +13,8 @@ cell holds, between `<!-- cartoagent:start -->` and `<!-- cartoagent:end -->`:
     what was asked: the summary bullets of the prompt (runbook.yaml `prompt:`), with its label, and the path
     of the file that holds the full prompt (a path as text, not a link)
     the steps in the order of a run, each a Markdown link to its notebook (a relative .ipynb path) with its
-    `result` line of `steps:` ({{num:ID}} filled in with the text the Report shows)
+    `result` line of `steps:` ({{num:ID}} filled in with the text the Report shows; a number that could not
+    be collected by `Context.not_found`)
     where in this notebook the findings are
 
 The words and the numbers are those the Front page shows (`context.Context`): of the Report as it was last
@@ -29,7 +30,7 @@ import posixpath
 import re
 from pathlib import Path
 
-from cartoagent.pages.context import NOT_FOUND, replace_refs
+from cartoagent.pages.context import replace_refs
 
 __all__ = ["block", "cell_text", "behind", "update", "START", "END"]
 
@@ -55,7 +56,7 @@ def _words(ctx, text):
     notebooks): a number by its text, a figure by its short name or its title, a claim by its title."""
     def one(kind, rid):
         if kind == "num":
-            return ctx.numbers.get(rid) or NOT_FOUND
+            return ctx.numbers.get(rid) or ctx.not_found
         if kind == "item":
             short = ctx.figure_short.get(rid)
             return _plain(short) if short else f"“{_plain(ctx.figures.get(rid) or rid)}”"

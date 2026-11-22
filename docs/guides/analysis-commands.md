@@ -6,6 +6,11 @@ command from each. Every option is listed in the [CLI reference](../cli.md), whi
 Extract, …) are defined in the [Glossary](../concepts/glossary.md). How a Dataset reference resolves is described
 in [Datasets and Catalogs](../concepts/datasets.md).
 
+To find the command for a figure or table by the words of a request ("dot plot of marker genes by label",
+"crosstab", "flows", "stacked bars", "map"), run `cartoagent agents figures`: it lists the commands in order,
+with one example each, and the `--help` of each of them ends with an example; put your own names in place of DS
+and OUT.
+
 ## The families
 
 | Family | Commands | Answers |
@@ -43,10 +48,10 @@ Two rules hold for every family:
 This chain looks at the `igan` Sample of a kidney Multi-sample dataset. It writes into a Runbook
 (`personal/<name>/common/01-first-look/cache/…`, run in the Workspace: the working folder of a common group, made
 with `cartoagent notebook new --common first-look --runbook <name>`), so its outputs, provenance and Aliases stay together. `D`, `M` and `O` are
-shell variables for brevity.
+shell variables for brevity; `M` is the full address of the Dataset's Catalog.
 
 ```bash
-M=xenium-human-kidney-igan-healthy-multisample-20260717
+M=s3://cartostore/data/batch=2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml
 D="-d $M -s igan"
 O=personal/kidney-igan-first-look/common/01-first-look/cache
 
@@ -80,8 +85,9 @@ cartoagent report export --runbook kidney-igan-first-look
 ```
 
 Step 6 needs the tables and images it cites to be made by steps of a notebook, in a `results/` folder
-([Working with notebooks](notebooks.md#the-report)). For a quick page from files in `cache/`, or with no
-Runbook, write a `report.yaml` instead: `cartoagent report init`, `report check`, `report build`.
+([Working with notebooks](notebooks.md#the-report)). With no Runbook, write a `report.yaml` instead:
+`cartoagent report init`, `report check`, `report build`. In a Runbook that has notebooks these two write
+nothing: its Report is written only by `report export`.
 
 The boxes, Factor ids and Layers above only show the shape of a chain. Read the real ones from `info`, and let
 the user choose the Model, the Factors and the regions: those are scientific decisions. Complete chains, with

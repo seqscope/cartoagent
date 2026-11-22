@@ -539,6 +539,9 @@ def test_a_finding_writes_a_draft_and_marks_the_kept_report(fx, stub):
     assert (f["history"] / "round-002.spec.yaml").read_bytes() == fx.claims.read_bytes()
     assert E.brief_lines(second) == [f"Report: {f['html']}"]
     said = E.lines(second)
+    # the figures a script drew are named before the result, which stays last
+    assert second["script_figures"] and said[0] == "Warning: " + second["script_figures"][0]
+    said = said[len(second["script_figures"]):]
     assert said[:2] == ["", f"Report written: {f['html']}"]
     assert said[2].strip().startswith(f"round 2 (previous round kept at {f['history'] / 'round-001.json'}; ")
 
@@ -681,6 +684,59 @@ def test_a_missing_number_gives_a_draft_and_the_status_does_not_call_the_run_cle
                               "message": "share_a has no row any more"}]}
     again = export(fx)
     assert again["pending"]["report"] == [] and again["n_marked"] == 1
+
+
+def test_a_notebook_that_was_never_run_writes_no_page_at_all(fx, stub):
+    """Neither the Report nor a Draft: the page would rest on results no notebook made. The Report notebook is
+    not run either. A notebook that ran and is out of date still gives a Draft (the test above)."""
+    f = files(fx)
+    tiles = fx.root / "common/01-tiles/notebooks/01-tiles.ipynb"
+    run_file = tiles.with_name("01-tiles.run.json")
+    as_run = tiles.read_bytes(), run_file.read_bytes()
+    S.NB.clear_outputs(tiles)
+    run_file.unlink()
+    before = fx.notebook.read_bytes()
+    with pytest.raises(errors.UserFixableError) as e:
+        export(fx)
+    assert str(e.value) == (
+        "no page was written: 1 notebook was never run, so the Report would rest on results no notebook made: "
+        "common/01-tiles/notebooks/01-tiles.ipynb. Run: cartoagent notebook run --out-of-date --all --runbook toy, "
+        "then cartoagent report export --runbook toy")
+    for name in ("html", "draft", "pending", "record", "draft_record", "collected", "sources"):
+        assert not f[name].exists(), name
+    assert fx.notebook.read_bytes() == before and stub.calls == []
+    # `report check` on this route stops the same way
+    with pytest.raises(errors.UserFixableError) as e:
+        export(fx, write_page=False)
+    assert str(e.value).startswith("nothing was checked: 1 notebook was never run, so the Report would rest on")
+    assert str(e.value).endswith("then cartoagent report check --runbook toy")
+    # a notebook that is up to date and whose file lost the output of a step (run with --no-save, or cleared
+    # in an editor) is not run by --out-of-date: the message names it
+    tiles.write_bytes(as_run[0])
+    run_file.write_bytes(as_run[1])
+    panel = fx.root / "items/01-panel/notebooks/01-panel.ipynb"
+    nb = json.loads(panel.read_text())
+    nb["cells"][S.NB.PANEL_STEP].update(outputs=[])
+    panel.write_text(json.dumps(nb))
+    with pytest.raises(errors.UserFixableError) as e:
+        export(fx)
+    assert "cartoagent notebook run --out-of-date --all --runbook toy, then" in str(e.value)
+    assert not f["html"].exists() and not f["draft"].exists()
+
+
+def test_the_figures_a_script_drew_are_named_in_the_printed_lines(fx, stub):
+    from cartoagent.report import export as E
+    res = export(fx)
+    assert res["script_figures"][0] == (
+        "common/01-tiles/results/tiles.a.png was drawn by the script common/01-tiles/scripts/tiles.py, not by a "
+        "cartoagent command. If it is a dot plot, crosstab, Sankey, composition bar chart or map, draw it with "
+        "the command instead: cartoagent agents figures lists them.")
+    assert all("drawn by the script" not in w for w in res["warnings"])      # a hint: not counted on the page
+    said = E.lines(res)
+    assert said.index("Warning: " + res["script_figures"][0]) < said.index("")
+    # the image of the Display item was drawn by `cartoagent plot panel`: no line for it
+    assert E.script_figures(fx.root, {"figures": [{"id": "p", "kind": "image", "path": S.NB.PANEL_PNG}]}) == []
+    assert E.script_figures(fx.root, {"figures": [{"id": "x", "kind": "image", "path": "common/none.png"}]}) == []
 
 
 def test_another_failure_of_the_report_notebook_writes_no_page(fx, stub):

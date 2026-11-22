@@ -20,10 +20,16 @@ fixture_runbook(tmp, made=True, name="toy")
                             scripts run, so their bytes are those of a real run; the panel image and the Records
                             are stand-ins) and the three run files with write_runfile, all steps clean.
                             made=False leaves results/ empty and writes no run file (a Runbook never run).
-write_runfile(notebook, steps, clean=True, root=None, last_failure=None)
+store_outputs(path)         the notebook file as a run of the whole notebook leaves it: every code cell numbered
+                            and with an output (one line of text where it had none). clear_outputs(path) is the
+                            opposite: a notebook written and never run. number_cells(path) only numbers the
+                            code cells and leaves their outputs as they are.
+write_runfile(notebook, steps, clean=True, root=None, last_failure=None, outputs=None)
                             the run file beside a notebook, in the agreed shape
                             (cartoagent.notebook.runfile_problems), with hashes of the notebook and the files as
-                            they are on disk now. Each step is a dict:
+                            they are on disk now. With a clean block the notebook file also gets its stored
+                            outputs (store_outputs), as a run of the whole notebook leaves them; outputs=False
+                            leaves the file as it is. Each step is a dict:
                               cell      index of the step's cell in the notebook (hashes are taken from it), or
                                         give cell_sha256 and context_sha256 yourself
                               n         number of the helper call inside the cell (default 0)
@@ -105,10 +111,66 @@ def file_entry(root, f):
     return {"path": Path(f).as_posix(), "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
 
-def write_runfile(notebook, steps, clean=True, root=None, last_failure=None):
-    """Write notebooks/<stem>.run.json for `notebook` (see the module text) and return the object written."""
+RAN_TEXT = "ran\n"        # what `store_outputs` puts under a cell that had no output
+
+
+def store_outputs(path):
+    """Make the notebook file look as a run of the whole notebook leaves it, without a kernel: every code cell
+    that holds code gets a number, and one line of printed text when it has no output yet. The code is not
+    touched, so every hash of the notebook stays what it was. Returns the path."""
+    path = Path(path)
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    n = 0
+    for cell in nb["cells"]:
+        source = cell.get("source")
+        if cell.get("cell_type") != "code" or not "".join(source if isinstance(source, list) else [source or ""]).strip():
+            continue
+        n += 1
+        if cell.get("execution_count") is None:
+            cell["execution_count"] = n
+        if not cell.get("outputs"):
+            cell["outputs"] = [{"output_type": "stream", "name": "stdout", "text": [RAN_TEXT]}]
+    path.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+def number_cells(path):
+    """Give every code cell that holds code a number, as a run does, and leave the outputs as they are (a cell
+    that prints nothing is numbered and empty). Returns the path."""
+    path = Path(path)
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    n = 0
+    for cell in nb["cells"]:
+        source = cell.get("source")
+        if cell.get("cell_type") != "code" or not "".join(source if isinstance(source, list) else [source or ""]).strip():
+            continue
+        n += 1
+        if cell.get("execution_count") is None:
+            cell["execution_count"] = n
+    path.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+def clear_outputs(path):
+    """The opposite of `store_outputs`: no cell has a number or an output (a notebook written and never run,
+    or one whose outputs were cleared in an editor). Returns the path."""
+    path = Path(path)
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell.get("cell_type") == "code":
+            cell["execution_count"], cell["outputs"] = None, []
+    path.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+def write_runfile(notebook, steps, clean=True, root=None, last_failure=None, outputs=None):
+    """Write notebooks/<stem>.run.json for `notebook` (see the module text) and return the object written.
+    outputs: whether the notebook file also gets the stored outputs of that run (`store_outputs`); default:
+    when the run file gets a clean block, as a run of the whole notebook stores them."""
     notebook = Path(notebook)
     root = Path(root).resolve() if root is not None else find_root(notebook)
+    if bool(clean) if outputs is None else outputs:
+        store_outputs(notebook)
     nb = hashing.read(notebook)
     rows = {r["index"]: r for r in hashing.cells(nb)}
     entries = []

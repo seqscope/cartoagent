@@ -55,6 +55,7 @@ import numpy as np
 
 from cartoagent import colors as colmod, layers as laymod, molecules as M, orient as orientmod, params, roi as roimod
 from cartoagent import tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.colors import layer_override, split_colors
 from cartoagent.dataset import open_from_args
@@ -258,7 +259,8 @@ def register(subparsers):
         description="Draw ROI outlines and names on the factor map of a whole Sample, a --bbox, or the ROIs' "
                     "bounding box (--zoom). Factors given with -k are drawn in their colours over the other "
                     "labelled pixels in --others, so black stays 'no molecules'. The map comes from punkst (the "
-                    "molecules) or from the model's raster PMTiles (--map).")
+                    "molecules) or from the model's raster PMTiles (--map).",
+        **FC.help_example("roi show"))
     add_dataset_args(s)
     add_output_args(s)
     s.add_argument("--layer", "--layers", "-l", dest="layer", help="decode layer to draw (default: the model)")

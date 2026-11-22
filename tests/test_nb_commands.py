@@ -51,10 +51,11 @@ def unrun(checkout, workspace, monkeypatch):
 
 
 def edit_tiles_step(fx):
-    """Change the step cell of the tiles notebook (another size), so what it made is no longer current."""
+    """Change the step cell of the tiles notebook (another size), so what it made is no longer current. As in
+    an editor, the outputs of the last run stay in the file: the notebook is out of date, not without outputs."""
     cells = list(NB.TILES_CELLS)
     cells[NB.TILES_STEP] = cells[NB.TILES_STEP].replace("size=SIZE", "size=SIZE + 1")
-    NB.write_nb(fx.tiles_nb, cells)
+    NB.store_outputs(NB.write_nb(fx.tiles_nb, cells))
 
 
 # ================================================================ status
@@ -109,6 +110,141 @@ def test_status_strict_exits_4_when_not_clean(fx, run_json, capsys):
     # an exploration notebook never makes the Runbook not clean; --strict stays about the whole Runbook
     code, out = run_json("notebook", "status", "02-loose", "--strict", "--runbook", root)
     assert code == 4 and [n["notebook"] for n in out["result"]["notebooks"]] == [LOOSE]
+
+
+def _status_text(capsys, *args):
+    from cartoagent import cli
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as e:
+        cli.main(["notebook", "status", *args])
+    return e.value.code, capsys.readouterr().out
+
+
+def test_status_of_a_notebook_never_run_says_so_and_is_not_ready_to_hand_over(checkout, workspace, monkeypatch,
+                                                                              run_json, capsys):
+    """A notebook written and never run is not "edited since its results were made": it has none. The last
+    line and `hand_over` say that the Runbook is not ready; plain status still exits 0, --strict 4."""
+    _isolate(monkeypatch, workspace)
+    fx = NB.fixture_runbook(workspace / "personal", made=False)
+    code, text = _status_text(capsys, "--runbook", "toy")
+    assert code == 0
+    assert f"  {TILES}: never run [out of date]" in text and f"  {PANEL}: never run [out of date]" in text
+    assert "edited since its results were made" not in text
+    assert ("      this notebook was never run as a whole, so its file holds no outputs (4 code cells). Run: "
+            "cartoagent notebook run 01-tiles --runbook toy") in text
+    assert "has not been run yet" not in text               # one sentence for one cause
+    # a notebook that nothing reads is never run too, and counts: no notebook may stay without outputs
+    assert f"  {LOOSE}: never run [out of date; exploration: nothing reads it]" in text
+    assert "may stay" not in text
+    assert text.rstrip().splitlines()[-1] == (
+        "Not ready to hand over: 3 notebooks do not hold the outputs of a run. Run: cartoagent notebook run --out-of-date --all "
+        "--runbook toy")
+    code, out = run_json("notebook", "status", "--runbook", "toy")
+    assert code == 0 and NBK.status_problems(out["result"]) == []
+    hand = out["result"]["hand_over"]
+    assert hand["ready"] is False and hand["no_outputs"] == [TILES, LOOSE, PANEL]   # the exploration one too
+    assert hand["never_run"] == [TILES, LOOSE, PANEL]
+    assert hand["command"] == "cartoagent notebook run --out-of-date --all --runbook toy"
+    assert hand["why"][TILES].startswith("this notebook was never run as a whole, so its file holds no outputs")
+    assert [n["primary"] for n in out["result"]["notebooks"]] == ["edited"] * 3            # the keys stay
+    code, out = run_json("notebook", "status", "--strict", "--runbook", "toy")
+    assert code == 4 and out["result"]["hand_over"]["ready"] is False
+    # the graph uses the same words
+    code, out = run_json("notebook", "graph", "--runbook", "toy")
+    assert {n["state_text"] for n in out["result"]["nodes"]} == {"never run"}, out
+    assert fx.tiles_nb.is_file()
+
+
+def test_status_up_to_date_without_stored_outputs_is_not_ready_to_hand_over(fx, run_json, capsys):
+    root = str(fx.root)
+    code, out = run_json("notebook", "status", "--runbook", root)
+    assert out["result"]["hand_over"] == {"ready": True, "no_outputs": [], "never_run": [], "why": {},
+                                          "command": None}
+    code, text = _status_text(capsys, "--runbook", root)
+    assert "hand over" not in text and text.rstrip().endswith("Nothing to run: every notebook is up to date.")
+    # outputs cleared in an editor: the code is as it was, so nothing is out of date, and the file shows nothing
+    NB.clear_outputs(fx.tiles_nb)
+    code, out = run_json("notebook", "status", "--runbook", root)
+    st = out["result"]
+    assert code == 0 and st["clean"] is True and st["out_of_date"] == []
+    assert st["hand_over"]["ready"] is False and st["hand_over"]["no_outputs"] == [TILES]
+    assert st["hand_over"]["never_run"] == []           # a run of the whole notebook is on record
+    # always the one command: it also runs a notebook that is up to date and holds no outputs
+    one = "cartoagent notebook run --out-of-date --all --runbook toy"
+    assert st["hand_over"]["command"] == one
+    code, text = _status_text(capsys, "--runbook", root)
+    assert code == 0 and "Nothing to run" not in text
+    assert f"  {TILES}: up to date" in text
+    assert ("      cells 1, 2, 3, 4 hold no stored output. This happens when cells were run one at a time, when a cell was added after the last run, when "
+            "the notebook was run with --no-save, or when the outputs were cleared in an editor. Run the whole "
+            "notebook: cartoagent notebook run 01-tiles --runbook toy") in text
+    assert text.rstrip().splitlines()[-1] == f"Not ready to hand over: 1 notebook does not hold the outputs of a run. Run: {one}"
+    # --strict: exit 4 for this too; and it is about the whole Runbook whatever notebook is named
+    for names in ([], ["01-panel"]):
+        code, out = run_json("notebook", "status", "--strict", *names, "--runbook", root)
+        assert code == 4 and out["error"] == "UserFixableError"
+        assert out["message"] == (f"the Runbook toy is not ready to hand over: 1 notebook does not hold the outputs of a run "
+                                  f"({TILES}). Run: {one}")
+        assert out["result"]["hand_over"]["no_outputs"] == [TILES]
+    # a notebook that nothing reads counts in the same way
+    NB.clear_outputs(fx.loose_nb)
+    code, out = run_json("notebook", "status", "--strict", "--runbook", root)
+    assert code == 4 and out["result"]["hand_over"]["no_outputs"] == [TILES, LOOSE]
+    assert out["result"]["hand_over"]["command"] == one
+
+
+def test_status_gives_a_run_with_no_save_its_own_reason(fx, run_json, capsys):
+    """The run is on record, its outputs are not in the file: said so, not as "no run on record"."""
+    root = str(fx.root)
+    rf = fx.tiles_nb.with_name("01-tiles.run.json")
+    obj = json.loads(rf.read_text())
+    obj["clean"]["outputs_saved"] = False
+    rf.write_text(json.dumps(obj))
+    code, text = _status_text(capsys, "--runbook", root)
+    assert code == 0
+    assert ("      the last run of this notebook did not store its outputs (it was run with --no-save, or the "
+            "file was changed while it ran), so the file shows older outputs. Run: cartoagent notebook run "
+            "01-tiles --runbook toy") in text
+    assert "no run of the whole notebook is on record" not in text
+    code, out = run_json("notebook", "status", "--strict", "--runbook", root)
+    assert code == 4 and out["result"]["hand_over"]["no_outputs"] == [TILES]
+
+
+def test_status_of_an_edited_notebook_is_out_of_date_and_not_without_outputs(fx, run_json, capsys):
+    """Run as a whole, all outputs in the file, then edited: "out of date", which --strict refuses as not
+    clean. It is never said to hold no outputs."""
+    root = str(fx.root)
+    edit_tiles_step(fx)
+    code, out = run_json("notebook", "status", "--runbook", root)
+    assert out["result"]["hand_over"] == {"ready": True, "no_outputs": [], "never_run": [], "why": {},
+                                          "command": None}
+    code, text = _status_text(capsys, "--runbook", root)
+    assert "hold the outputs" not in text and "no outputs" not in text and "hand over" not in text
+    assert f"  {TILES}: notebook edited since its results were made [out of date]" in text
+    code, out = run_json("notebook", "status", "--strict", "--runbook", root)
+    assert code == 4 and out["message"].startswith("the Runbook toy is not clean: ")
+    # an exploration notebook may stay out of date: said so, in words that are true of it
+    fx2 = NB.fixture_runbook(fx.root.parent, made=True, name="toy2")
+    NB.store_outputs(NB.write_nb(fx2.loose_nb, [NB.LOOSE_CELLS[0], NB.LOOSE_CELLS[1].replace("n=3", "n=4")]))
+    code, text = _status_text(capsys, "--strict", "--runbook", str(fx2.root))
+    assert code == 0 and text.rstrip().splitlines()[-1] == (
+        "Nothing has to be run: every notebook that another notebook or the Report reads is up to date. (A "
+        "notebook marked \"exploration: nothing reads it\" may stay out of date: its file still holds the outputs "
+        "of its last run.)")
+
+
+def test_status_calls_a_notebook_never_run_when_only_single_cells_were_tried(fx, capsys):
+    """Step entries in the run file from cells run on their own, no numbered cell, no run of the whole
+    notebook: the label is "never run", whatever the status of its own code says."""
+    NB.write_runfile(fx.tiles_nb, [{"cell": NB.TILES_STEP, "command": "python scripts/tiles.py",
+                                    "record": "common/01-tiles/results/tiles.provenance.json",
+                                    "reads": ["common/01-tiles/scripts/tiles.py"],
+                                    "writes": [NB.TILE_A, NB.TILE_B, NB.TILE_TABLE]}], clean=False)
+    NB.clear_outputs(fx.tiles_nb)
+    code, text = _status_text(capsys, "--runbook", str(fx.root))
+    line = next(x for x in text.splitlines() if x.startswith(f"  {TILES}:"))
+    assert line.startswith(f"  {TILES}: never run"), line
+    assert "edited since its results were made" not in text
 
 
 def test_status_text_has_one_line_per_notebook_and_per_file(fx, capsys):
@@ -910,6 +1046,18 @@ def test_run_all_then_out_of_date_all_remakes_a_deleted_result(unrun, run_json):
     assert (fx.panel / "cache" / "rebuilt" / "kept.png").read_text() == "the last rebuild"
     assert {p: p.read_bytes() for p in fx.loose.rglob("*") if p.is_file()} == loose_before
     assert all((fx.root / p).is_file() for p in (NB.TILE_A, NB.TILE_B, NB.TILE_TABLE))
+    # ... which leaves it never run: not ready to hand over. The one command runs it, although nothing reads
+    # it, and runs nothing else
+    code, st = run_json("notebook", "status", "--strict", "--runbook", root)
+    assert code == 4 and st["result"]["hand_over"]["no_outputs"] == [LOOSE]
+    code, out = run_json("notebook", "run", "--out-of-date", "--runbook", root)
+    assert code == 3 and out["result"]["no_outputs"] == [LOOSE]
+    assert out["message"].startswith(f"1 notebook(s) are out of date or do not hold the outputs of a run, in the order "
+                                     f"of a run: {LOOSE} (")
+    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
+    assert code == 0, out
+    assert [r["notebook"] for r in out["result"]["ran"]] == [LOOSE] and out["result"]["skipped"] == []
+    assert out["result"]["no_outputs"] == []
     # an item notebook goes through the item flow: its image is in cache/rebuilt/, its results/ stays as it was
     assert (fx.panel / "cache" / "rebuilt" / "panel.panel.png").is_file()
     assert not (fx.root / NB.PANEL_PNG).exists()
@@ -962,7 +1110,9 @@ def test_out_of_date_all_also_runs_what_the_run_itself_put_out_of_date(unrun, ru
     code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
     assert code == 0, out
     assert calls[0] == [TILES, PANEL] and calls[1] == [PANEL]
-    assert [r["notebook"] for r in out["result"]["ran"]] == [TILES, PANEL] and out["result"]["out_of_date"] == []
+    # (the notebook that nothing reads was never run: the same call runs it, in its place in the order)
+    assert [r["notebook"] for r in out["result"]["ran"]] == [TILES, LOOSE, PANEL]
+    assert out["result"]["out_of_date"] == [] and out["result"]["no_outputs"] == []
     monkeypatch.undo()
     assert run_json("notebook", "status", "--runbook", root)[1]["result"]["out_of_date"] == []
 
@@ -1042,7 +1192,25 @@ def test_no_save_out_of_date_by_name_and_a_kept_image(unrun, run_json):
     assert fx.tiles_nb.read_bytes() == before                        # the outputs were not written back
     rf = NB.read_runfile(fx.tiles_nb)
     assert rf["clean"]["ok"] is True and [s["clean"] for s in rf["steps"]] == [True]
+    # ... which the run file says, so the run is not taken for one whose outputs are stored
+    assert rf["clean"]["outputs_saved"] is False
+    hand = run_json("notebook", "status", "01-tiles", "--runbook", root)[1]["result"]["hand_over"]
+    assert hand["ready"] is False and TILES in hand["no_outputs"]
+    assert hand["why"][TILES].startswith("the last run of this notebook did not store its outputs (it was run "
+                                         "with --no-save, or the file was changed while it ran), so the file "
+                                         "shows no outputs. Run: ")
     assert (fx.root / NB.TILE_A).is_file()
+    # the one command runs it again, although nothing about it is out of date, and the outputs are stored
+    assert TILES not in run_json("notebook", "status", "--runbook", root)[1]["result"]["out_of_date"]
+    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
+    assert code == 0 and TILES in [r["notebook"] for r in out["result"]["ran"]], out
+    assert out["result"]["no_outputs"] == []
+    assert run_json("notebook", "status", "--strict", "--runbook", root)[0] == 0
+    # outputs cleared in an editor, the notebook otherwise up to date: the same command, and only that notebook
+    NB.clear_outputs(fx.tiles_nb)
+    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
+    assert code == 0 and [r["notebook"] for r in out["result"]["ran"]] == [TILES], out
+    assert run_json("notebook", "status", "--strict", "--runbook", root)[0] == 0
     # --out-of-date with names runs those of them that are out of date
     table = (fx.root / NB.TILE_TABLE).read_bytes()
     edit_tiles_step(fx)
@@ -1071,3 +1239,44 @@ def test_no_save_out_of_date_by_name_and_a_kept_image(unrun, run_json):
     assert (fx.root / NB.PANEL_PNG).read_bytes() == b"the kept image"
     assert (fx.panel / "cache" / "rebuilt" / "panel.panel.png").stat().st_size > 100
     assert sorted(p.name for p in (fx.panel / "results").iterdir()) == ["panel.panel.png"]
+
+
+def test_a_shell_that_refuses_connections_is_never_an_internal_error(unrun, run_json, monkeypatch, tmp_path):
+    """Every command that starts a session: with the kernel asked for, exit code 5 and the key
+    NoLocalConnection; left to cartoagent, the notebook runs without a connection."""
+    import socket
+
+    from cartoagent.notebook import runner
+    from helpers import summary as SM
+
+    def bind(self, address):
+        raise PermissionError(1, "Operation not permitted")
+
+    fx, root = unrun, str(unrun.root)
+    monkeypatch.setattr(socket.socket, "bind", bind)
+    monkeypatch.setenv(runner.ENV_SESSION, "kernel")
+    sfx = SM.fixture_summary(tmp_path / "s")
+    made = str(NB.fixture_runbook(tmp_path / "m", made=True, name="made").root)      # for the item flow
+    for args in (("notebook", "run", "--all", "--runbook", root),
+                 ("notebook", "run", "01-tiles", "--cells", str(NB.TILES_STEP), "--runbook", root),
+                 ("notebook", "run", "01-panel", "--runbook", made),      # the item flow of figures add / verify
+                 ("report", "export", "--runbook", str(sfx.root)),
+                 ("report", "check", "--runbook", str(sfx.root))):
+        code, out = run_json(*args)
+        assert (code, out["error"], out["exit_code"]) == (5, "NoLocalConnection", 5), (args, out)
+        assert out["message"].startswith(
+            "nothing was run: this shell may not open a local connection, which a notebook session needs (your "
+            "coding agent runs its commands in a sandbox). Do not work around it, and do not write the Report or "
+            "the notebooks another way. Tell the user to allow local network access for commands in their tool, "
+            "or to run this themselves in a terminal: cartoagent notebook run --out-of-date --all --runbook ")
+        assert out["result"]["reason"] == "no-local-connection"
+    assert NB.read_runfile(fx.tiles_nb) is None and not (sfx.summary / "results" / "report.html").exists()
+    # left to cartoagent: the same commands go through, the outputs are stored
+    monkeypatch.delenv(runner.ENV_SESSION)
+    code, out = run_json("notebook", "run", "--all", "--runbook", root)
+    assert code == 0 and [r["notebook"] for r in out["result"]["ran"]] == [TILES, PANEL], out
+    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)    # the exploration one
+    assert code == 0 and [r["notebook"] for r in out["result"]["ran"]] == [LOOSE], out
+    assert run_json("notebook", "status", "--runbook", root)[1]["result"]["hand_over"]["ready"] is True
+    code, out = run_json("report", "export", "--runbook", str(sfx.root))
+    assert code == 0, out

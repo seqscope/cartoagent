@@ -83,13 +83,14 @@ the Report then says: section 10, step i).
 
 ## 4. The dot-plot standard
 
-Every marker dot plot uses one encoding; do not invent another (CPM, min-max colour, row-normalised size):
+Every marker dot plot uses one encoding; do not invent another (CPM, min-max colour, row-normalised size), and
+never draw one with your own plotting code:
 
-- `plot dotplot --block "TITLE=LAYER:PB.tsv[:MARKERS.tsv]" ...`: one block of rows per method with a bold header
-  and a colour chip per row, gene themes bracketed on top, italic gene names below. Dot size = the share of the
-  gene's molecules held by the label within its method (area ~ sqrt(share)); colour = log₂ enrichment against
-  the other labels of the same method (punkst de-chisq fold change where the markers table has it). Never scaled
-  across methods. Inputs: one `cartoagent pseudobulk` table per method and scope, and `cartoagent markers` on it.
+- `plot dotplot`: the recipe, from the gene counts tables to the figure, is in skill `compare-annotations`,
+  section *Marker genes by label (dot plot)*. What it looks like: one block of rows per method with a bold
+  header and a colour chip per row, gene themes bracketed on top, italic gene names below; never scaled across
+  methods. For a kept figure, keep its table `<out>.dotplot.tsv` and change only the look with `--tidy`
+  (`--cell-mm`, the order of the genes), so that the numbers do not move.
 - `plot crosstab --style dot`: label A x label B in the same encoding (size = share of the row label, colour =
   log₂ observed/expected), with `--bars`, `--others` and `--coverage` when the comparison needs them.
 - `plot marker-shares`: the share of each marker set's molecules in its matching labels per layer, from
@@ -166,8 +167,8 @@ pixel for pixel. Steps a to i are for a Runbook in the notebook layout (it has `
 earlier layout follows steps 1 to 7 further down.
 
 a. **Explore as before.** Draw and plot from the shell into the `cache/` of a common group until the user says
-   which image to keep. Every step is a cartoagent command or a saved script that calls
-   `cartoagent.record.write` (step 1 below), never `python -c`.
+   which image to keep. Every step is a cartoagent command, or, for work no command does, a saved
+   script that calls `cartoagent.record.write` (step 1 below), never `python -c`.
 b. **Designate, from the explored image:** `cartoagent figures add <image>.png --runbook <name> [--name <item>]
    [--figure ID]`. It follows the Records from the image back to the data, writes `items/<NN>-<item>/` with a
    notebook that holds one cell per recorded command (only the paths changed), runs it in a fresh session and

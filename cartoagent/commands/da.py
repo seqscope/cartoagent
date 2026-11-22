@@ -37,7 +37,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import dataset as dsmod, layers as laymod, params, samplestats as SS, tools
+from cartoagent import dataset as dsmod, figure_commands as FC, layers as laymod, params, samplestats as SS, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo, stripped
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.tsv import read_tsv, write_tsv
@@ -65,7 +65,8 @@ def register(subparsers):
                     "blocks (--blocks: a within-section test, needed for 1 vs 1 designs), the donor ICC "
                     "(--replicates-by, --covariate) and a descriptive mode (--descriptive: fold changes and "
                     "flags, no test). Writes <out>.da.tsv, <out>.da.shares.tsv (+ pairs, replicates) and "
-                    "<out>.da.provenance.json; draw with `cartoagent plot da`.")
+                    "<out>.da.provenance.json; draw with `cartoagent plot da`.",
+        **FC.help_example("da samples"))
     multi_dataset_args(p)
     add_output_args(p)
     p.add_argument("--layer", "-l", type=stripped,

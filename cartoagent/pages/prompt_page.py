@@ -11,7 +11,9 @@ The page shows the title "Prompt: <title of the Runbook>", the label of runbook.
 who the prompt was given to and when, then each prompt file as it is written (Markdown; a quote stays a quote),
 with a control that copies the prompt as plain text so that it can be given to an agent again. The files are
 those of `prompt: file:` in runbook.yaml, else the Markdown files in prompts/ (`context.prompt_of`). It links
-back to the Front page and to the Report, and to nothing else.
+back to the Front page and to the Report, and to nothing else. A page that stands where the Report would be
+but was not written by `cartoagent report export` (`context.report_by_export`) is not linked: the Front page
+says what it is.
 
 Line breaks. A prompt file is often wrapped at a fixed width, and a browser wraps it again, so the lines of the
 file are not kept as they are. Inside a paragraph a line break is kept only where the writer meant one: before
@@ -189,11 +191,12 @@ def render(ctx, problems=None):
             out.append(str(style.copy_text(asked_text(text), "copy the prompt")))
         out.append(f'<div class="prompt">{to_html(laid_out(text), href=no_links, heading_shift=1)}</div>')
     back = [f'<a href="{escape(rel_href(PAGE, FRONT_PAGE))}">the Front page</a>']
-    if (ctx.root / REPORT_PAGE).is_file():
+    by_export = getattr(ctx, "report_by_export", None) is not False
+    if by_export and (ctx.root / REPORT_PAGE).is_file():
         back.append(f'<a href="{escape(rel_href(PAGE, REPORT_PAGE))}">the Report</a>')
     out.append(f"<p>The results are on {' and in '.join(back)}.</p>")
     return style.page(f"Prompt: {title}", "\n".join(out), PAGE, ctx.name, current="prompt", root=ctx.root,
-                      foot_more="To change the prompt, edit its file in prompts/.")
+                      foot_more="To change the prompt, edit its file in prompts/.", report=by_export)
 
 
 def page(root, ctx=None):

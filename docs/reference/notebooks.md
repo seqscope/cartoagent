@@ -71,8 +71,11 @@ nb = notebook(
 |---|---|
 | `needs` | what the notebook reads from outside its unit: `dataset:<Alias>` for a Dataset of `runbook.yaml`, and file paths |
 | `makes` | the files it writes to its `results/` |
-| `embed_images` | `True` stores images inside the notebook file; the default stores a link, so the file stays small |
+| `embed_images` | `True` stores images inside the notebook file; the default stores a link to each image file |
 
+- In this example `kidney-sc` is the Alias of
+  `s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml`
+  in `runbook.yaml`.
 - The lists are plain text. cartoagent reads them without running the notebook.
 - `*` (any run of characters) and `?` (one character) may stand for part of one path part: `results/glom.glom_0?.geojson`,
   `../../common/03-region-tables/results/pb/*.pseudobulk.tsv`.
@@ -175,7 +178,7 @@ run. It is tracked. Do not edit it.
 | `needs` | every file matching the notebook's needs list that is not already in `reads` |
 | `writes` | the files the step wrote, then its records, hashed after the step |
 | `datasets` | each Dataset the step opened, with a hash of its address (and of the Catalog file, for a local one) |
-| `clean` (of the file) | the last run of the whole notebook in a fresh session: its date, the hash of all code cells, how long it took, the cartoagent version. `null`: never run this way |
+| `clean` (of the file) | the last run of the whole notebook in a fresh session: its date, the hash of all code cells, how long it took, the cartoagent version. `null`: never run this way. `outputs_saved: false` is added when that run did not write its outputs into the notebook file (`--no-save`, or the file was changed while it ran); the notebook is then not ready to hand over |
 | `last_failure` | `null`, or the cell, the kind (`stop`: a step needs a decision; `step`; `python`), the exit code, the message and the choices of the last run that stopped |
 
 Paths are relative to the Runbook. Hashes are sha256 of the file content. Text cells, outputs and metadata of
@@ -212,8 +215,9 @@ A notebook can be in several states; the first one in the order above is said fi
   cases and keeps every note.
 - **Required notebook**: every item notebook, the notebook of `summary/`, and a common notebook that makes
   something another notebook reads. The Runbook is `clean` when no required notebook is out of date, fails or is
-  `undeclared`. A common notebook nothing reads is marked `exploration`: it is listed, never run by `--all`, and
-  never makes the Runbook not clean.
+  `undeclared`. A common notebook nothing reads is marked `exploration` ("exploration: nothing reads it"): it
+  is listed, plain `--all` does not run it, and it may stay out of date without making the Runbook not clean.
+  It is still never handed over unrun (*Ready to hand over*, below): run it or delete it.
 - **Out of date**: `edited`, `input-changed`, and a notebook whose result is gone. A result changed by hand is
   reported and is not put on the list of notebooks to run, because a run would overwrite the edit.
 - **Results from cells run by themselves** (`run_clean` false): said for a required notebook when a step entry
@@ -231,9 +235,38 @@ A notebook can be in several states; the first one in the order above is said fi
 - **Judgement files**: a file is one when it matches a pattern of the `judgements:` list in `runbook.yaml`, or
   when the newest record that lists it was written by `annotate`, `names` or `roi review`. The status adds a
   note when a Judgement file is older than what it was based on. Nothing is run for it.
-- `--strict`: exit code 4 when a required notebook is out of date, fails or is `undeclared`.
+- **Never run**: a notebook that was never run as a whole (no code cell is numbered and no run of the whole
+  notebook is on record) reads `never run [out of date]`, also when single cells of it were tried (JSON: it is
+  listed in `hand_over.never_run`; `primary` is `edited` with the detail `never_run` when there is no run file
+  at all).
+- **Ready to hand over**: every notebook of the Runbook, required or not, holds the outputs of a run of the
+  whole notebook. One rule decides it (`cartoagent/notebook/stored.py`), the same for `notebook status`,
+  `runbook check`, `report export` and the Front page. A notebook is on the list when it was never run, when
+  a code cell has no number, when a cell that shows something (a call of the cell helper, or
+  `viewer.show_map`) holds no output, or when its last run did not store the outputs (`outputs_saved: false`).
+  A cell that only imports, sets a value or calls `viewer.describe` rightly holds no output. A notebook that
+  holds its outputs and was edited afterwards is out of date and is not on the list. For a notebook on the
+  list the first reason line is one of:
+    - "this notebook was never run as a whole, so its file holds no outputs (9 code cells). Run: cartoagent
+      notebook run 01-comparison --runbook NAME"
+    - "cell 3 holds no stored output. This happens when cells were run one at a time, when a cell was added after the last run, when the notebook was
+      run with --no-save, or when the outputs were cleared in an editor. Run the whole notebook: cartoagent
+      notebook run 01-comparison --runbook NAME"
+    - "the last run of this notebook did not store its outputs (it was run with --no-save, or the file was
+      changed while it ran), so the file shows older outputs. Run: cartoagent notebook run 01-comparison
+      --runbook NAME"
 
-Under `--json` the result holds `runbook`, `clean`, `notebooks` (each with `notebook`, `unit`, `kind`,
+    and the last line reads `Not ready to hand over: N notebooks do not hold the outputs of a run. Run: cartoagent notebook run
+    --out-of-date --all --runbook NAME`. That one command always clears the list.
+- **The last line when nothing is on the list**: "Nothing to run: every notebook is up to date.", or, when
+  only exploration notebooks are out of date, "Nothing has to be run: every notebook that another notebook
+  or the Report reads is up to date. (A notebook marked "exploration: nothing reads it" may stay out of date:
+  its file still holds the outputs of its last run.)"
+- `--strict`: exit code 4 when a required notebook is out of date, fails or is `undeclared`, or when any
+  notebook, required or not, does not hold the outputs of its run.
+
+Under `--json` the result holds `runbook`, `clean`, `hand_over` (`ready`, `no_outputs`: the notebook paths,
+`never_run`: those of them that were never run, `why`: a sentence for each, `command`), `notebooks` (each with `notebook`, `unit`, `kind`,
 `required`, `exploration`, `primary`, `categories`, `out_of_date`, `run_clean`, `why`, `needs`, `makes`,
 `needed_by`, `free_cells`, `last_clean`, `seconds`, `tool_changed`), `results` (each with `path`, `made_by`,
 `category`), `rules`, `run_order`, `out_of_date` and `notes`.
@@ -245,23 +278,45 @@ Under `--json` the result holds `runbook`, `clean`, `notebooks` (each with `note
 | Form | What runs |
 |---|---|
 | `notebook run NOTEBOOK ...` | the named notebooks, each in a fresh session from top to bottom; makers before readers |
-| `notebook run --out-of-date` | nothing: lists the out-of-date notebooks and exits 3 |
-| `notebook run --out-of-date --all` | every out-of-date required notebook |
-| `notebook run --out-of-date NOTEBOOK ...` | those of the named ones that are out of date |
-| `notebook run --all` | every required notebook; the `cache/` of each unit is emptied just before its first notebook runs (an item's `cache/rebuilt/` is kept) |
+| `notebook run --out-of-date` | nothing: lists the notebooks that are out of date or do not hold the outputs of a run, and exits 3 ("2 notebook(s) are out of date or do not hold the outputs of a run, in the order of a run: 01-regions (about 2 s, does not hold the outputs of a run); ...") |
+| `notebook run --out-of-date --all` | every out-of-date required notebook, and every notebook, required or not, whose file does not hold the outputs of a run; in the order of a run |
+| `notebook run --out-of-date NOTEBOOK ...` | those of the named ones that are out of date or do not hold the outputs of a run |
+| `notebook run --all` | every required notebook (not the exploration ones, so `--out-of-date --all` may still be needed after it); the `cache/` of each unit is emptied just before its first notebook runs (an item's `cache/rebuilt/` is kept) |
 | `notebook run NOTEBOOK --cells I,J` | in a fresh session: the first code cell, the cells above that set values, and the chosen cells. Not a run of the whole notebook |
 
 - Before anything runs, the files the chosen notebooks need are checked. When one must be made again first by a
   notebook that was not chosen, nothing runs (exit 4) and the message names the notebooks and the command.
 - When a run goes through, the notebook file gets its outputs and the run file is written. When it fails, both
   stay as they were and the run file notes the failure.
-- Stored outputs are kept small: no widget, no error stream, no machine path. `runbook check` refuses a notebook
-  whose stored outputs are over 100 kB for one output or 1 MB in all.
+- **The notebook file must hold the outputs of its run.** `runbook check` gives an error (and `runbook
+  commit`, `runbook promote` and `report export` refuse) for any notebook of the Runbook, also an exploration
+  one, that is on the list of *Ready to hand over* above, with the same sentence as the status: "this notebook
+  was never run as a whole, so its file holds no outputs (9 code cells). Run: cartoagent notebook run
+  01-comparison --runbook NAME". A notebook that ran and was edited afterwards stays a warning ("not clean:
+  notebook edited since its results were made ..."); a never-run notebook is never called "edited".
+- What is stored is the text a cell printed, the first rows of a table and a link to each file. A widget, an
+  error stream and a machine path are not stored, and `runbook check` refuses one output over 100 kB or more
+  than 1 MB in a file: show a large table by its first rows and an image by its link, then run again. Clearing
+  the outputs is never the fix.
 - `--timeout SECONDS` limits one cell; `--keep-going` goes on with the notebooks that do not need the one that
-  failed; `--no-save` leaves the notebook file as it was.
+  failed. `--no-save` does not write the outputs back into the notebook file; the run file then says so
+  (`outputs_saved: false`), and the notebook is not ready to hand over until it is run again without the
+  option. The run ends with "the outputs were not stored (--no-save): NOTEBOOK. To store them: cartoagent
+  notebook run --out-of-date --all --runbook NAME". The result of every `--out-of-date` run lists under
+  `no_outputs` the notebooks that still hold none.
+- **The session.** A run talks to its Python session over a local connection (127.0.0.1). In a shell that may
+  not open one (a coding agent's sandbox), the notebook is run without a connection, in a child process
+  reached over pipes; the notebook file and the results come out the same, and one line says so: "note: this
+  shell may not open local connections; the notebook was run without one". `CARTOAGENT_NOTEBOOK_SESSION=pipes`
+  or `=kernel` chooses one way; unset, a connection is used where it works. Without a connection the IPython
+  settings in the user's home are not read and `input()` fails at once. When no session can start at all, the
+  command stops with exit 5 (`"error": "NoLocalConnection"` under `--json`): "nothing was run: this shell may
+  not open a local connection, which a notebook session needs (...)". `cartoagent doctor` and `cartoagent
+  agents check` print which case holds on the line `notebooks can run here:`.
 
 Exit codes: 0 all ran; 3 a step needs a decision, or `--out-of-date` alone; 4 a notebook failed in its own
-code, something must be run first, or a layout rule is broken; 5 a tool of a step failed.
+code, something must be run first, or a layout rule is broken; 5 a tool of a step failed, or no notebook
+session could start.
 
 ## Backups
 
@@ -468,8 +523,36 @@ commands for the agent), `next_steps` (the lines printed for a person) and `warn
 every warning is logged on its own line.
 
 `cartoagent report check --runbook NAME`, with no spec path, does steps 1 to 3 and 5 and writes no page. It
-does run the Report notebook, so it rewrites that notebook's run file and stored outputs. `report build` with
-no spec path stops and names `report export`.
+does run the Report notebook, so it rewrites that notebook's run file and stored outputs.
+
+`report build` stops (exit 4, nothing written) whenever its page would land in the `summary/` folder of a
+Runbook that has `summary/claims.yaml`, with or without a spec path: "nothing was written: the Report of this
+Runbook is written only by `cartoagent report export --runbook NAME`, which runs its notebooks and checks
+every number against them. Run that command; if it stops, tell the user what it says." In a Runbook that has
+notebooks and neither `summary/claims.yaml` nor `summary/report.yaml`, `report init` and `report build` stop
+the same way: "nothing was written: this Runbook has notebooks, so its Report is written from them by
+`cartoagent report export --runbook NAME`, which runs them and checks every number against them. A page of
+`cartoagent report build` would check no notebook. Start the Report with `cartoagent notebook new --report
+--runbook NAME`, then run `cartoagent report export --runbook NAME`."
+
+`runbook check` gives an error for a `summary/results/report.html` that the export did not write: "this page
+was not written by `cartoagent report export` (its Record says: cartoagent report build), so no notebook was
+run or checked for it. Run: cartoagent report export --runbook NAME", or, for a page without a Record, "this
+page has no Record, so nothing shows that cartoagent report export wrote it. Run: cartoagent report export
+--runbook NAME".
+
+Before it runs the Report notebook, `report export` (and `report check`) looks at every other notebook of the
+Runbook, required or not. When one was never run, or does not hold the outputs of its run, no page is written,
+neither a Report nor a Draft (exit 4): "no page was written: 1 notebook was never run, so the Report would
+rest on results no notebook made: ... Run: cartoagent notebook run --out-of-date --all --runbook NAME, then
+cartoagent report export --runbook NAME". `report check` says "nothing was checked: ..." and ends with
+`cartoagent report check --runbook NAME`.
+
+For a figure that a script drew, the export prints one line, "Warning: FILE was drawn by the script ..., not
+by a cartoagent command". `runbook check` warns once per script: the same line for a script with one figure,
+and for several "2 figures were drawn by the script common/04-scores/scripts/score.py, not by a cartoagent
+command: glomeruli.scores.png, infiltrate.scores.png. If one of them is a dot plot, crosstab, Sankey,
+composition bar chart or map, draw it with the command instead: cartoagent agents figures lists them."
 
 ### Findings
 
@@ -507,8 +590,9 @@ sections and questions are checked the same way under the id `lead`.
 - A finding about a notebook marks the claims whose numbers and figures that notebook makes, directly or
   through other notebooks. One that reaches no claim is listed for the whole Report.
 - Not findings, shown as plain notes on the page: a new version of the tools, code of your own in a notebook, a
-  Judgement whose basis is not found, a result kept though it cannot be made again. Exploration notebooks are
-  not looked at.
+  Judgement whose basis is not found, a result kept though it cannot be made again. An exploration notebook
+  that is out of date is not a finding either (one that holds no outputs of a run stops the export, as said
+  above).
 - A changed number or figure is found only after the notebooks ran again; before that the changed input shows
   as `not-clean`. File times are never used.
 
@@ -544,9 +628,12 @@ the image a small copy in `summary/` was made from when the command cannot find 
 
 ### The `report.yaml` route
 
-`report init`, `report check SPEC` and `report build SPEC` are unchanged. They are the route for a page with
-no Runbook, for a Runbook of the earlier layout, and for a Runbook whose `summary/` has a `report.yaml` and no
-`claims.yaml`. There the page is `summary/report.html`, and there is no Draft and no re-check.
+`report init`, `report check SPEC` and `report build SPEC` are the route for a page with no Runbook, for a
+Runbook of the earlier layout, and for a Runbook that already had a `summary/report.yaml` (and no
+`claims.yaml`) before it got notebooks. There the page is `summary/report.html`, and there is no Draft and no
+re-check. A new `report.yaml` is never started in a Runbook that has notebooks: `report init` and `report
+build` stop there, as said under `report export` above. Both may still write to an `--out` outside the Runbook's
+`summary/`; such a page is not the Report.
 
 ## Not built yet
 

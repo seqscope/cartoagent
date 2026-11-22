@@ -46,6 +46,11 @@ def cmd_check(args):
              + (f" (over {sk['description_limit']:,}: a tool that limits its list of skills may cut them; "
                 "shorten the descriptions)" if over else ""))
     cli.echo(f"recorded name: {rep['agent']}  (written with names and verdicts; set {agents.ENV_AGENT} to change it)")
+    # whether this shell can run a notebook: a coding agent that runs its commands in a sandbox may not open a
+    # local connection (cartoagent.notebook.runner.can_run_here)
+    from cartoagent.notebook import runner
+    rep["notebooks"] = runner.can_run_here()
+    cli.echo(rep["notebooks"]["text"])
     cli.echo()
     rows = [("tool", "instructions", "skills", "program")]
     for t in rep["tools"]:
@@ -95,6 +100,13 @@ def cmd_skills(args):
     return {"home": str(home), "skills": index}
 
 
+def cmd_figures(args):
+    """`agents figures`: which command makes which figure or table (cartoagent/figure_commands.py)."""
+    from cartoagent import figure_commands as FC
+    cli.echo(FC.markdown_block() if args.markdown else FC.text())
+    return {"heading": FC.HEADING, "rule": FC.RULE, "figures": FC.rows()}
+
+
 def register(subparsers):
     sub = cli.add_group(subparsers, "agents",
                         help="what a coding agent finds in a folder (instructions, skills), and the list of skills")
@@ -105,8 +117,11 @@ def register(subparsers):
                     "Copilot in VS Code, Copilot CLI, Cursor, Gemini CLI): whether it can reach the instructions, "
                     "how many skills are linked or copied in the folder it looks in, and whether its program is "
                     "on PATH. A row marked * has links in a folder of a tool whose documentation does not say "
-                    "that it follows links. Reads files only: no agent is started and nothing is written. Always exits 0; the "
-                    "JSON result has the same facts.")
+                    "that it follows links. One line says whether notebooks can run in the shell this command was "
+                    "typed in (\"notebooks can run here: yes\" or \"no\", with what to tell the user; in a shell "
+                    "that may not open a local connection one small test cell is run to see it). Reads "
+                    "files only: no agent is started and nothing is written. Always exits 0; the JSON result "
+                    "has the same facts.")
     p.add_argument("dir", nargs="?", default=".", help="the folder (default: the current one)")
     p.set_defaults(func=cmd_check)
     p = sub.add_parser(
@@ -117,3 +132,22 @@ def register(subparsers):
                     "the skill that fits the request, skills/cartoagent/SKILL.md first.")
     p.add_argument("name", nargs="?", help="one skill (default: all)")
     p.set_defaults(func=cmd_skills)
+    p = sub.add_parser(
+        "figures", help="which command makes which figure or table, by the words of the request",
+        description="Print the list of figures and tables that cartoagent commands make, one entry for each kind: "
+                    "the request in plain words (a dot plot of marker genes by label, a crosstab, flows, stacked "
+                    "bars, a volcano, a map ...), the commands to run in order, the skill that holds the worked "
+                    "recipe, and one example. Read it before drawing a figure: a figure or table on the list is "
+                    "made with its command, and a saved script is only for work that no command does. With "
+                    "--json the same list is the result.",
+        epilog="example:\n  cartoagent agents figures\n  cartoagent --json agents figures",
+        formatter_class=_example_help())
+    p.add_argument("--markdown", action="store_true",
+                   help="print the list as the Markdown table that skills/cartoagent/SKILL.md holds, with the "
+                        "two comment lines that mark where it starts and ends")
+    p.set_defaults(func=cmd_figures)
+
+
+def _example_help():
+    from cartoagent import figure_commands as FC
+    return FC.ExampleHelp

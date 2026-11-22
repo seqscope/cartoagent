@@ -90,6 +90,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from cartoagent import figure_commands as FIGS
 from cartoagent import fic as ficmod, fitprep, layers as laymod, molecules as M, roi as roimod, stats as ST, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.dataset import is_remote, open_from_args, require_online
@@ -125,7 +126,8 @@ def register(subparsers):
         description="punkst conditional-de-region-pixel within one Sample. -r A -r B: contrast A_vs_B (beta > 0 = "
                     "higher in B). One -r: sample_vs_<roi>, the reference being the Sample's bbox (it includes "
                     "the ROI; fine when the ROI is a small part of the Sample). On a remote Catalog the "
-                    "whole-Sample reference needs --allow-remote-whole.")
+                    "whole-Sample reference needs --allow-remote-whole.",
+        **FIGS.help_example("de region"))
     add_dataset_args(r, positional=True)
     add_output_args(r)
     _pixel_args(r, mgt_default="30")
@@ -143,7 +145,8 @@ def register(subparsers):
                     "Samples are compared, which on a remote Catalog needs --allow-remote-whole. --method pois|nb: "
                     "multi-conditional-de-pois (or -nb) on whole-Sample hexagon units with the Catalog's LDA model "
                     "matrix (beta = half the B - A difference on the link scale); a remote Catalog needs "
-                    "--allow-remote-whole. (`datasets` is the miniagent name of this subcommand.)")
+                    "--allow-remote-whole. (`datasets` is the miniagent name of this subcommand.)",
+        **FIGS.help_example("de samples"))
     add_dataset_args(d, positional=True)
     add_output_args(d)
     for a in d._actions:

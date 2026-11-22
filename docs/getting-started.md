@@ -169,12 +169,12 @@ what the agent should ask and do, and the numbers a correct run gives. Use it on
 
 Start with the Dataset and the question, and ask for a Runbook:
 
-> Start a personal Runbook called igan-glomeruli for this Dataset:
-> s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml.
-> Find the glomeruli and show which t12-f48 factors mark them.
+> Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
+>
+> Start a personal Runbook called igan-glomeruli. Find the glomeruli and show which t12-f48 factors mark them.
 
-A Dataset can be a Catalog URL like this one, a CartoStore id, or a CartoScope link; ask "which kidney Datasets
-are there?" if you do not have one.
+Give the Dataset by its Catalog URL, as here: the full address leaves no doubt about which data is read. To find
+one, ask "which kidney Datasets are there, with their Catalog URLs?" and copy the address into your request.
 
 !!! tip "Your own cartloader run"
     If the cartloader run that built the Dataset is on this machine, give its Run directory instead (the folder
@@ -309,7 +309,13 @@ The agent runs the same commands you can type. A first look at a Dataset, by han
 ([A first analysis: IgAN kidney](first-analysis.md) has a longer one, with a map); the commands read only public
 Catalogs, and the small ROI keeps the downloads small.
 
-**Find a Dataset** in the CartoStore index (downloaded once, then refreshed every 24 h):
+The Dataset is one public Xenium kidney section, named by its Catalog URL (the address of its `catalog.yaml`):
+
+```text
+s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+```
+
+**See what else there is** in the CartoStore index (downloaded once, then refreshed every 24 h):
 
 ```bash
 cartoagent datasets search kidney --platform xenium
@@ -323,15 +329,19 @@ xenium-human-kidney-igan-bull2024-20260516           Xenium-V1  kidney  IgA Neph
 ```
 
 A row with a `parent` is a Sample of a Multi-sample dataset. `datasets collections` lists the Collections and
-Multi-sample datasets themselves.
+Multi-sample datasets themselves. The section used here is the second row, and
+`cartoagent datasets show ID` prints the Catalog URL of any row.
 
-**Describe it:**
+**Describe the Dataset**, giving its Catalog URL:
 
 ```bash
-cartoagent info xenium-human-kidney-igan-bull2024-20260516
+cartoagent info s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 ```
 
 ```text
+dataset   xenium-human-kidney-igan-bull2024-20260516
+catalog   s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+…
 models    (id  family  K  layers  [display name]; family = how to read the labels)
   t12-f10        lda       K=10   layers: t12-f10
   t12-f24        lda       K=24   layers: t12-f24
@@ -343,12 +353,16 @@ layers    t12-f10, t12-f24, t12-f48, xeniumranger, xeniumranger-cell
 The family says how to read a Model's Factors: `lda` Factors are transcriptional programs, and `cell` Factors are
 clusters of segmented cells. `info --factors xeniumranger-cell` lists a Layer's Factors with their top genes.
 
-**Make a small ROI** (coordinates in µm) and **ask what it contains**, inside a Runbook made in your Workspace with
-`cartoagent runbook new kidney-first-look --personal --dataset kidney=xenium-human-kidney-igan-bull2024-20260516`
-(so the Alias `kidney` works):
+**Make a small ROI** (coordinates in µm) and **ask what it contains**, inside a Runbook made in your Workspace.
+`--dataset` gives the Runbook the same Catalog URL under the Alias `kidney`, which the later commands use:
 
 ```bash
-O=personal/kidney-first-look/results
+cartoagent runbook new kidney-box --personal \
+  --dataset kidney=s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
+```
+
+```bash
+O=personal/kidney-box/results
 cartoagent roi make --rect 800 3800 1100 4100 --name box1 -o $O/box1
 cartoagent composition -d kidney --roi $O/box1.geojson --layers t12-f24,xeniumranger-cell -o $O/box1
 ```

@@ -29,6 +29,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from cartoagent import figure_commands as FC
 from cartoagent import groups as G, plotting as P
 from cartoagent.commands import plot as PL
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -51,7 +52,8 @@ def register(sub):
                     "along the axis, stacked areas (--stacked), gene curves (a .profile.genes.tsv), or one label "
                     "as an s x d heatmap (--heatmap, a .profile2d.tsv). Bins below --min-count molecules are "
                     "blanked; --smooth is for display only. --groups draws label groups (curves labelled with "
-                    "their member K under --label-mode members:name).")
+                    "their member K under --label-mode members:name).",
+        **FC.help_example("plot profile"))
     PL._common(p, KIND, in_help="<out>.profile.tsv, <out>.profile.genes.tsv or (with --heatmap) "
                                 "<out>.profile2d.tsv from `cartoagent profile axis` (one file)")
     p.set_defaults(label_mode=None)

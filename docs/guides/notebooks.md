@@ -128,11 +128,19 @@ Nothing converts it for you.
    for example `-o personal/kidney-glomeruli/common/01-regions/cache/glom`.
 2. **A result that will be used again moves into a notebook.** The agent adds a cell with the same command to a
    notebook of that group, with the output in `results/`, lists the file in the first code cell, and runs the
-   notebook. Every command leaves a record beside its output (`<output>.provenance.json`), so the exact command
+   notebook. It writes the cell and then runs it; it does not write cells for commands it already typed and
+   leave them unrun. Every command leaves a record beside its output (`<output>.provenance.json`), so the exact command
    line is never retyped from memory.
 3. **An image you keep becomes a display item.** See [Reproducible display items](reproducible-display-items.md).
-4. **Before a round ends**, the agent runs what is out of date in a fresh session, checks the status and verifies
-   the display items.
+4. **Before a round ends**, the agent runs every notebook that is out of date or whose file does not hold the
+   outputs of a run, as a whole and in a fresh session (`cartoagent notebook run --out-of-date --all`). Each
+   notebook file then holds the outputs of its run: what every cell printed is there for you to read without
+   running anything. This holds for every notebook of the Runbook: one that nothing else reads may stay out of
+   date after an edit, but it is never handed over unrun; it is run or deleted. The two checks `cartoagent
+   notebook status --strict` and `cartoagent runbook check` must pass, and the display items are verified.
+5. **When a notebook cannot be run** where the agent works (its tool blocks it), the agent stops and tells
+   you. It must not write the Report or the notebooks in another way.
+   [Using your coding agent](../coding-agents.md#can-notebooks-run-under-your-agent) says what to change.
 
 ## Reading a notebook
 
@@ -190,6 +198,9 @@ nb.step("roi detect", dataset=D, m="t12-f48", target="genes", g=GLOM_GENES, shap
 The first code cell says what the notebook **needs** (Datasets by their Alias, files of other units) and what it
 **makes** (files in its `results/`). Paths are relative to the unit's folder. `nb.step("roi detect", ...)` runs
 `cartoagent roi detect ...` exactly as the command line would; each `key=value` is one option.
+
+`kidney-sc` is the Alias that this Runbook's `runbook.yaml` gives to the Dataset at
+`s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml`.
 
 ## What may go in a cell
 
@@ -266,11 +277,13 @@ what is out of date in a fresh session, from top to bottom:
 cartoagent notebook run --out-of-date --all --runbook kidney-glomeruli
 ```
 
-Only the notebooks that are out of date run, and a notebook that makes a file runs before the ones that read
-it. When a notebook that ran wrote a file again that another notebook reads, that reader runs in the same
+Only the notebooks that are out of date run, together with any notebook whose file holds no outputs of a run
+(never run, outputs cleared in an editor, or run with `--no-save`), also one that nothing else reads. A
+notebook that makes a file runs before the ones that read it. When a notebook that ran wrote a file again that another notebook reads, that reader runs in the same
 call, so one call leaves nothing out of date unless a notebook failed.
 Notebooks whose results still match their code and inputs are left alone. `--out-of-date` without `--all`
-runs nothing and lists what would run. `notebook run --all` without `--out-of-date` redoes the whole Runbook.
+runs nothing and lists what would run. `notebook run --all` without `--out-of-date` redoes the whole Runbook,
+except the notebooks that nothing reads.
 It also empties the `cache/` folder of each unit it runs, so first move anything you want to keep from there
 into a step of a notebook. `--out-of-date --all` and a run of one notebook by name empty nothing.
 
@@ -301,10 +314,27 @@ word:
 | fails to run | the last run stopped; the cell and the message are shown | fix the cell, or ask the agent to repair it |
 | a result no notebook makes | a file in a `results/` folder that no step wrote | move its making into a step, or remove the file |
 
+A notebook that was written and never run as a whole reads "never run". When any notebook of the Runbook does
+not hold the outputs of its run, its first line says why, and the last line gives the one command that puts it
+right, for example "Not ready to hand over: 2 notebooks do not hold the outputs of a run. Run: cartoagent notebook run
+--out-of-date --all --runbook kidney-glomeruli". The reason is one of three:
+
+- "this notebook was never run as a whole, so its file holds no outputs (9 code cells). Run: ..."
+- "cell 3 holds no stored output. This happens when cells were run one at a time, when a cell was added after the last run, when the notebook was run
+  with --no-save, or when the outputs were cleared in an editor. Run the whole notebook: ..."
+- "the last run of this notebook did not store its outputs (it was run with --no-save, or the file was changed
+  while it ran), so the file shows older outputs. Run: ..."
+
+`cartoagent runbook check` and `cartoagent report export` refuse such a Runbook, and the Front page marks the
+notebook "not run" or "outputs missing". A notebook that holds its outputs and was edited afterwards is only
+out of date. A notebook marked "exploration: nothing reads it" may stay out of date, but it must hold the
+outputs of a run like every other one: run it or delete it.
+
 For a notebook that others depend on, the status also says when its results come from cells run one at a time
 and not from a run of the whole notebook in a fresh session; running the notebook once clears that. A notebook
 that was not changed itself, but reads from one that is out of date, is listed as out of date too. `--strict` makes the command fail
-(exit code 4) when such a notebook is not in order, which is useful before sharing. `--files` adds one line
+(exit code 4) when such a notebook is not in order, or when any notebook does not hold its outputs; it must pass before a Runbook
+is handed over or shared. `--files` adds one line
 for each result file, and prints in full the notes that need no action (for example a list of needed files
 that names a file the last run did not read), which are otherwise only counted.
 
@@ -375,7 +405,15 @@ cartoagent report export --runbook kidney-glomeruli            # summary/results
 ```
 
 `report export` runs the Report notebook in a fresh session, and only that notebook. `notebook run --all` does
-not write the Report.
+not write the Report. When another notebook was never run, or does not hold the outputs of its run, the export
+writes nothing and says what to run: "no page was written: 1 notebook was never run, so the Report would rest
+on results no notebook made: ... Run: cartoagent notebook run --out-of-date --all --runbook kidney-glomeruli,
+then cartoagent report export --runbook kidney-glomeruli".
+
+In a Runbook that has notebooks, `report export` is the only command that writes the Report. `cartoagent report
+init` and `cartoagent report build` write nothing there and say so: "nothing was written: this Runbook has
+notebooks, so its Report is written from them by `cartoagent report export --runbook kidney-glomeruli`, which
+runs them and checks every number against them. ...".
 
 ### Reading the Report
 
@@ -467,8 +505,8 @@ that, the changed input shows as a notebook that is out of date). The record of 
 `summary/claims.checked.json`, is a plain file under version control: nothing proves a note is true or who
 typed it, and an edit of that file by hand is seen only in its history.
 
-A Runbook whose `summary/` still has a `report.yaml` keeps working with `cartoagent report check` and
-`cartoagent report build`. `cartoagent report convert --runbook <name>` writes `claims.yaml` and the Report
+A Runbook that had a `summary/report.yaml` before it got notebooks keeps working with `cartoagent report check`
+and `cartoagent report build` until it is changed over. `cartoagent report convert --runbook <name>` writes `claims.yaml` and the Report
 notebook from it and leaves `report.yaml` as it is. When the notebook that is there holds cells that are not
 carried over, `summary/` is first copied to `backups/`.
 

@@ -130,19 +130,102 @@ def test_stand_in_runbook_behaves_as_before_and_export_names_convert(quiet_env, 
     assert tree(old.root) == before
 
 
-def test_converted_runbook_build_names_export_and_a_spec_by_path_is_built_as_before(fx, run):
+ONLY_EXPORT = ("nothing was written: the Report of this Runbook is written only by `cartoagent report export "
+               "--runbook toy`, which runs its notebooks and checks every number against them. Run that command; "
+               "if it stops, tell the user what it says.")
+FROM_NOTEBOOKS = ("nothing was written: this Runbook has notebooks, so its Report is written from them by "
+                  "`cartoagent report export --runbook toy`, which runs them and checks every number against them. "
+                  "A page of `cartoagent report {command}` would check no notebook. Start the Report with "
+                  "`cartoagent notebook new --report --runbook toy`, then run `cartoagent report export --runbook "
+                  "toy`.")
+
+
+def test_converted_runbook_build_never_writes_into_its_summary_folder(fx, run, tmp_path):
     before = tree(fx.root)
     code, res, _ = run("report", "build", "--runbook", "toy")
-    assert code == 4 and "cartoagent report export --runbook toy" in res["message"]
+    assert code == 4 and res["message"] == ONLY_EXPORT
     assert tree(fx.root) == before
-    # a report.yaml given by path always takes the way it took before, also inside this Runbook
+    # a report.yaml given by path is still checked as a spec, also inside this Runbook
     spec = fx.summary / "report.yaml"
     spec.write_text(yaml.safe_dump(S.spec_dict(), sort_keys=False, allow_unicode=True))
     code, res, _ = run("report", "check", spec)
     assert code == 0 and res["result"]["spec"] == str(spec) and "pending" not in res["result"]
-    code, res, _ = run("report", "build", spec)
-    assert code == 0 and res["result"]["html"] == str(fx.summary / "report.html")
-    assert not shapes.files(fx.root)["html"].exists() and not shapes.files(fx.root)["pending"].exists()
+    # building it is refused wherever in summary/ the page would go: by default, at the place of the Report,
+    # under another name, and with a spec that lies outside the Runbook
+    before = tree(fx.root)
+    outside = tmp_path / "elsewhere" / "local-render.yaml"
+    outside.parent.mkdir()
+    outside.write_text(yaml.safe_dump(dict(S.spec_dict(), base=str(fx.root)), sort_keys=False, allow_unicode=True))
+    report = shapes.files(fx.root)["html"]
+    for args in ([spec], [spec, "--out", report], [spec, "--runbook", "toy", "--out", fx.summary / "results" / "x.html"],
+                 [outside, "--out", report], [outside, "--runbook", "toy"]):
+        code, res, _ = run("report", "build", *args)
+        assert code == 4 and res["message"] == ONLY_EXPORT, args
+        assert "anyway" not in res["message"] and "--out" not in res["message"]     # no way around is named
+    assert tree(fx.root) == before and not report.exists()
+    # outside the Runbook's summary/ the spec is built as before
+    page = tmp_path / "elsewhere" / "page.html"
+    code, res, _ = run("report", "build", spec, "--out", page)
+    assert code == 0 and res["result"]["html"] == str(page) and page.is_file()
+    assert not report.exists() and not shapes.files(fx.root)["pending"].exists()
+
+
+def test_runbook_with_notebooks_and_no_claims_file_gets_no_page_from_init_or_build(fx, run, tmp_path):
+    """Notebooks and neither summary/claims.yaml nor summary/report.yaml: `report init` and `report build` would
+    make a page that checks no notebook, so both stop and name the command that starts the Report."""
+    shapes.files(fx.root)["claims"].unlink()
+    assert shapes.route(fx.root) is None
+    spec = fx.summary / "report.yaml"
+    before = tree(fx.root)
+    for args in (["init", "--runbook", "toy"], ["init", "--out", spec], ["init", "--runbook", "toy", "--force"]):
+        code, res, _ = run("report", *args)
+        assert code == 4 and res["message"] == FROM_NOTEBOOKS.format(command="init"), args
+    code, res, _ = run("report", "build", "--runbook", "toy")
+    assert code == 4 and res["message"] == FROM_NOTEBOOKS.format(command="build")
+    outside = tmp_path / "elsewhere" / "local-render.yaml"
+    outside.parent.mkdir()
+    outside.write_text(yaml.safe_dump(dict(S.spec_dict(), base=str(fx.root)), sort_keys=False, allow_unicode=True))
+    for args in ([outside, "--runbook", "toy"], [outside, "--out", fx.summary / "report.html"],
+                 [outside, "--out", fx.summary / "results" / "x.html"]):
+        code, res, _ = run("report", "build", *args)
+        assert code == 4 and res["message"] == FROM_NOTEBOOKS.format(command="build"), args
+    assert tree(fx.root) == before and not spec.exists()
+    # a spec outside the Runbook's summary/ is written, checked and built outside it as before
+    own = tmp_path / "elsewhere" / "report.yaml"
+    code, res, _ = run("report", "init", "--out", own)
+    assert code == 0 and own.is_file()
+    code, res, _ = run("report", "check", outside)
+    assert code == 0 and res["result"]["spec"] == str(outside)
+    page = tmp_path / "elsewhere" / "page.html"
+    code, res, _ = run("report", "build", outside, "--out", page)
+    assert code == 0 and res["result"]["html"] == str(page) and page.is_file()
+    assert tree(fx.root) == before
+
+
+def test_check_with_a_notebook_that_was_never_run_says_nothing_was_checked(fx, run):
+    panel = fx.root / "items/01-panel/notebooks/01-panel.ipynb"
+    S.NB.clear_outputs(panel)
+    panel.with_name("01-panel.run.json").unlink()
+    before = tree(fx.root)
+    code, res, _ = run("report", "check", "--runbook", "toy")
+    assert code == 4 and res["message"] == (
+        "nothing was checked: 1 notebook was never run, so the Report would rest on results no notebook made: "
+        "items/01-panel/notebooks/01-panel.ipynb. Run: cartoagent notebook run --out-of-date --all --runbook toy, "
+        "then cartoagent report check --runbook toy")
+    assert tree(fx.root) == before
+
+
+def test_export_with_a_notebook_that_was_never_run_exits_4_and_writes_no_page(fx, run):
+    panel = fx.root / "items/01-panel/notebooks/01-panel.ipynb"
+    S.NB.clear_outputs(panel)
+    panel.with_name("01-panel.run.json").unlink()
+    before = tree(fx.root)
+    code, res, _ = run("report", "export", "--runbook", "toy")
+    assert code == 4 and res["message"] == (
+        "no page was written: 1 notebook was never run, so the Report would rest on results no notebook made: "
+        "items/01-panel/notebooks/01-panel.ipynb. Run: cartoagent notebook run --out-of-date --all --runbook toy, "
+        "then cartoagent report export --runbook toy")
+    assert tree(fx.root) == before
 
 
 def test_export_needs_a_runbook(checkout, run, monkeypatch):

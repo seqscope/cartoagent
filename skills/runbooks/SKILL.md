@@ -68,9 +68,13 @@ plot", and reading the Front page, the Prompt page or the Report.
    pass that file. **The tier is the user's to state:** personal (this machine only), group (a group
    repository, shared when committed, then pushed by the user) or public:
    ```bash
-   cartoagent runbook new <name> --personal --title "<title>" --prompt-file <file> --dataset <alias>=<CartoStore id or Catalog URL>
+   cartoagent runbook new <name> --personal --title "<title>" --prompt-file <file> --dataset <alias>=<Catalog address>
    cartoagent runbook new <name> --group <repo> --prompt-file <file> ...       # "a group Runbook in <repo>"
    ```
+   - **Give the Dataset by its full Catalog address** (`s3://.../catalog.yaml`, or the `https://` one):
+     `--dataset` writes what you pass into `runbook.yaml` unchanged, and an id alone does not say where the data
+     is. When the user named the data by an id or in words, look the address up (the `catalog` line of
+     `cartoagent info <id>`), tell the user which address you took their words to mean, and pass that one.
    - `--prompt-file <file>` copies the file unchanged to `prompts/<today>-question.md` and writes the `prompt:`
      block of `runbook.yaml`: `file:`, today's `date:`, and `agent:` when `$CARTOAGENT_AGENT` is set.
      `--prompt-file -` reads the prompt from standard input. A missing or empty file is refused (exit 4).
@@ -114,7 +118,7 @@ plot", and reading the Front page, the Prompt page or the Report.
    datasets:
      <alias>:
        local: <path relative to the Runbook folder>
-       public: <CartoStore id or Catalog URL of the public copy>   # ref: is a synonym
+       public: <Catalog address of the public copy>   # ref: is a synonym
    ```
    Commands use `local:` where it exists on this machine and `public:` otherwise (with a warning), so the
    notebooks run anywhere. Ask the user for the public reference when you do not know it; an Alias with only `local:`
@@ -134,12 +138,16 @@ it works from any folder.
 - **A result becomes part of the analysis when something must read it.** Add a cell with the same command to a
   notebook of that group, with `out="results/..."`, list the file under `makes`, and run the notebook
   (`cartoagent notebook run <notebook> --runbook <name>`). The Record beside the explored file holds the exact
-  command. Only then may an item or a later group read the file.
+  command. Only then may an item or a later group read the file. **Write the cell, then run it.** A file made
+  by a command typed in the shell does not count, also when it lies in `results/`: never write cells for
+  commands you already ran and leave the notebook unrun.
 - **An image the user keeps becomes a display item**: `cartoagent figures add <image> --runbook <name>` writes
   its notebook from the recorded steps, runs it in a fresh session and keeps the item only when the run
   reproduces the image with no pixel different (skill `display-items`, section 10).
 - **What may go in a cell.** A note, the needs / makes list, plain values, or steps: one cartoagent command or
-  one saved script per call of the helper. Code typed straight into a cell is for looking only. Judgements
+  one saved script per call of the helper. A figure or table that a cartoagent command makes is made with that
+  command (`cartoagent agents figures` lists them); a script of your own is only for work no command does. Code
+  typed straight into a cell is for looking only. Judgements
   (names, approvals, verdicts, the wording of a finding) are never cells: they are saved files, changed when
   the user asks you to run the command that writes them.
 - **Before you edit a notebook, always make a backup** (`cartoagent notebook backup <unit> --label
@@ -159,7 +167,9 @@ it works from any folder.
   request): `cartoagent notebook status --runbook <name>` says what the edit touched; `cartoagent notebook run
   <notebook> --cells <numbers>` runs the changed cells for a quick look; `cartoagent notebook run --out-of-date
   --all` then re-runs, in a fresh session, only the notebooks that are out of date, makers before readers. Ask
-  before `notebook run --all` (it redoes everything) when the Runbook takes long.
+  before `notebook run --all` (it redoes everything) when the Runbook takes long. The exception: a notebook
+  whose file does not hold the outputs of a run (never run, outputs cleared, run with `--no-save`) is always
+  run, without asking: `notebook run --out-of-date --all` runs it, also when nothing reads what it makes.
 - **A note above each step** says what the step does. When an option of the step is a short code (parts joined
   by `:`, `,`, `;` or `=`, as in `plot dotplot`, `sankey` and `plot panel`), read one of them out in that note,
   part by part, so that the user can change it without the manual. A note holds no date of a run and no
@@ -168,7 +178,9 @@ it works from any folder.
 - **Read the status before you report.** `cartoagent notebook status --runbook <name>` runs nothing and sorts
   every notebook and result into seven categories: up to date; notebook edited; something it reads has
   changed; a result changed or deleted by hand; reads or writes something it does not declare; fails to run; a
-  result no notebook makes. For a required notebook it also says when its results come from cells run by hand
+  result no notebook makes. A notebook that was never run reads "never run". The last line says `Not ready to
+  hand over: ...` with the command to run when any notebook does not hold the outputs of its run
+  (`hand_over` under `--json`). For a required notebook it also says when its results come from cells run by hand
   and not from a clean run. The printed lines are plain sentences for the user; decide from `cartoagent --json
   notebook status`, whose keys do not change with the wording. What to do for each: the reference, section 5.
 - **Repair after hand edits.** When a notebook no longer runs: back up first (`cartoagent notebook backup <unit>
@@ -199,7 +211,8 @@ it works from any folder.
   --item <name>`, the cells that draw the image into `results/`, then `cartoagent figures add --item <name>`.
   Check with `cartoagent figures verify --runbook <name>`. A rebuilt image that differs becomes the kept one
   only with `cartoagent figures accept <name>`, on the user's word. Every step behind such an image is a
-  cartoagent command or a saved script in `scripts/` that calls `cartoagent.record.write`; never `python -c`.
+  cartoagent command, or, for work no command does, a saved script in `scripts/` that calls
+  `cartoagent.record.write`; never `python -c`.
   Designate only the images the user names. A Runbook needs none. With no display item, `report export` gives
   no warning for a figure that is not one. With at least one, it warns for each other figure; that warning is
   not a reason to make one.
@@ -211,11 +224,24 @@ The Front page is written from these files, so a part you leave out is a part th
 notebook of `common/` or `summary:` is missing; under `--public` and at Promotion each is an error. Do them in
 this order, and do not call the Runbook done before step 8.
 
+**Hand over only notebooks that were run.** Before you hand over, run `cartoagent notebook run --out-of-date
+--all --runbook <name>`: it runs every notebook that is out of date or whose `.ipynb` file does not hold the
+outputs of a run, so a reader sees what each step gave without running anything. A notebook that was written
+and not run is not a step of the analysis: `runbook check`, `report export`, a commit and a Promotion refuse
+it, and the Front page marks it "not run" (and the findings "Not confirmed" when something reads what it
+makes). This holds for every notebook of the Runbook: one that nothing reads (the status marks it
+"exploration: nothing reads it") may stay out of date after an edit, but it is never handed over unrun: run it
+or delete it. `cartoagent notebook status --strict --runbook <name>` and `cartoagent runbook check <name>`
+must both pass. **When a notebook session cannot start** (exit 5, "nothing
+was run: this shell may not open a local connection"), stop and tell the user what the message says. Never
+write the Report or the notebooks another way: no `report build`, no script that fills in cells or outputs, no
+sentence saying the commands were run in the shell instead.
+
 1. **The prompt, word for word**, in `prompts/`, named under `prompt: file:` in `runbook.yaml` (*Start*, steps
    2 and 3).
 2. **The prompt in brief**: `prompt: summary:` (4-6 bullets), `agent:` and `date:`.
 3. **One notebook per step of the analysis**, each made with `cartoagent notebook new --common <what> --title
-   "<what the step does>"` and run. The title is what the Front page calls the step.
+   "<what the step does>"` and run as a whole. The title is what the Front page calls the step.
 4. **The Report notebook and the claims.** `cartoagent notebook new --report --runbook <name>` makes
    `summary/notebooks/summary.ipynb` and a starter `summary/claims.yaml` (skill `session-report`). The claims
    answer the questions of the prompt, and nothing else: one claim for each question, with its status, its
@@ -234,8 +260,9 @@ this order, and do not call the Runbook done before step 8.
    ```
 6. **The answer in brief**: the `summary:` key of `runbook.yaml`, two or three sentences that a reader of the
    Front page reads first. Write it last, from the claims, with the same numbers.
-7. **The pages and the checks**: `cartoagent report export --runbook <name>`, `cartoagent runbook index <name>`,
-   `cartoagent runbook check <name>`. Before the export, read `claims.yaml` once against the prompt: every
+7. **The run, the pages and the checks**: `cartoagent notebook run --out-of-date --all --runbook <name>`,
+   `cartoagent report export --runbook <name>`, `cartoagent runbook index <name>`, `cartoagent notebook status
+   --strict --runbook <name>`, `cartoagent runbook check <name>`; the last two must pass. Before the export, read `claims.yaml` once against the prompt: every
    question has its answer, and every answer its number. With a Report on record, the Front page shows the
    findings of the Report and links a Draft that waits. Before the first Report it shows the findings of the
    Draft, each with a "Draft" badge and a note not to quote them. When `claims.yaml` was edited after the
@@ -355,10 +382,11 @@ is no HTML page of a notebook and no `guide.html`. The pages are local files; ne
 cartoagent runbook transcript <name>              # Claude Code: the user's messages from the latest session
 cartoagent runbook transcript <name> --replies    # with the agent's replies
 cartoagent runbook transcript <name> --session <file>   # another agent: a conversation you exported yourself
-cartoagent notebook status --runbook <name> --strict   # exit 4 when a required notebook is not clean
+cartoagent notebook run --out-of-date --all --runbook <name>   # every notebook that is out of date or holds no outputs of a run
+cartoagent notebook status --runbook <name> --strict   # must pass: every notebook up to date, with its outputs
 cartoagent figures verify --runbook <name>        # rebuild every display item and compare with the kept image
 cartoagent runbook index <name>                   # the pages for people, after any edit by hand
-cartoagent runbook check <name>                   # structure, the prompt, sizes (10 MB warns, 100 MB fails)
+cartoagent runbook check <name>                   # must pass: structure, the prompt, notebooks run, sizes
 ```
 
 Before these, go through *What a finished Runbook has*: a later prompt of the round is saved in `prompts/` and
@@ -371,22 +399,28 @@ file) and pass it with `--session <file>`; it is kept as exported, not filtered,
 before Promotion. When your tool has no export, say so and skip the Transcript; the prompts in `prompts/` are
 still the record. Never use an export that uploads the conversation (a share link, a gist).
 
-`runbook check` also warns about each notebook that is not clean and each display item that is not verified
-(`items/: display item <item>: not checked yet ...`, or how many pixels its rebuild differs by), and when a
-Draft report is the newest export (run `cartoagent report export --runbook <name>` and follow skill
-`session-report`). It warns about a page that is behind (run `cartoagent runbook index <name>`) and about a
-local link, on a page, in a stored output or in a note, whose file is not there (run the notebook that makes
-the file, or correct the note). These warnings
-never block: run what the status names, open and look at any difference image
-(`items/<item>/cache/<item>.differences.png`),
-and tell the user each item's state.
+**`runbook check` fails** (so does a commit or a Promotion) on any notebook, also one that nothing reads, whose
+file does not hold the outputs of its run: never run as a whole, cells that hold no stored output (run one at
+a time, or cleared in an editor), or a last run that did not store them (`--no-save`). The message gives the
+command; run it. It also fails when `summary/results/report.html` was not written by `cartoagent report export`.
 
-What is stored inside a notebook file is checked more strictly. These are errors, and `runbook check` fails on
-them (so does a commit or a Promotion): a stored output over 100 kB (or over 1 MB for the whole file), a stored
-image when `embed_images` is off, a stored map, stored error text of a step, and a machine path in the code. A
-machine path in a stored output is a warning in a private Runbook and an error under `--public`. Do what the
-message names: show a file by link (`nb.show`) and a table by its first rows (`nb.table`), write paths relative
-to the unit folder, then run the notebook again.
+**It warns** about a notebook that ran and was edited since, each display item that is not verified (`items/:
+display item <item>: not checked yet ...`, or how many pixels its rebuild differs by), a Draft report that is
+the newest export (run `cartoagent report export --runbook <name>` and follow skill `session-report`), a page
+that is behind (run `cartoagent runbook index <name>`), a local link, on a page, in a stored output or in a
+note, whose file is not there (run the notebook that makes the file, or correct the note), and figures of the
+Report that "were drawn by the script ..., not by a cartoagent command" (one line per script): when one is a
+dot plot, crosstab, Sankey, composition chart or map, draw it with the command. Do not hand over with a warning you have not
+acted on: run what the status names, open and look at any difference image
+(`items/<item>/cache/<item>.differences.png`), and tell the user each item's state.
+
+**The outputs must be in the notebook file, each small enough to read.** What a cell printed (text, the first
+rows of a table, a link to each file) is what a reader needs to find there. A few things do not belong in the
+file, and `runbook check` fails on them too: one output over 100 kB (or over 1 MB for the whole file), a
+stored image when `embed_images` is off, a stored map, stored error text of a step, and a machine path in the
+code. A machine path in a stored output is a warning in a private Runbook and an error under `--public`. The
+fix is never to clear the outputs: show a file by link (`nb.show`) and a table by its first rows
+(`nb.table`), write paths relative to the unit folder, then run the notebook again.
 
 Then, for a group Runbook, offer to commit it; run it only when the user says so:
 
@@ -409,7 +443,7 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
    cartoagent runbook check <name> --public
    ```
    Fix every error. Fix each machine path (`/Users/…`) or reference to a personal or group folder in `runbook.yaml`,
-   `prompts/`, a notebook or `summary/`. Replace any local Dataset path with a CartoStore id or public URL, or keep it as the `local:` of an
+   `prompts/`, a notebook or `summary/`. Replace any local Dataset path with its public Catalog address, or keep it as the `local:` of an
    Alias that also has `public:` (relative to the Runbook folder; an absolute `local:` is an error under the public
    rules). An Alias with only `local:` is refused.
 2. **Ask about transcripts:** "Should the transcripts become public too?" Transcript warnings list machine paths
@@ -433,6 +467,8 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
 - Don't put Dataset-specific facts into `skills/`; they belong in the Runbook.
 - Don't move results or data into tracked folders to make the Report complete. Run the notebook that makes them.
 - Don't edit `summary/claims.checked.json` by hand, and don't link, quote or promote a Draft report.
+- Don't hand over a notebook that was not run, and don't start a `report.yaml` or write a page with `report
+  build` in the `summary/` of a Runbook that has notebooks: its Report is written by `report export`.
 - Don't edit a file in a `results/` folder, `item.json`, `rebuild.sh` or a run file (`*.run.json`) by hand:
   change the notebook and run it.
 - Don't change what an analysis does while repairing a notebook, and don't accept a changed image, without the
