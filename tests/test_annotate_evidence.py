@@ -82,6 +82,37 @@ def _evidence(out):
     return json.loads(Path(f"{out}.evidence.json").read_text())
 
 
+def test_evidence_of_a_notebook_step_has_no_cache_folder_and_no_date(env, run_json, monkeypatch):
+    # the model tables in the cache, as for a remote Catalog
+    folder = make_single(env / "cache" / "remote" / "single")
+    write_model_tables(folder, "t12-f6", K=6, genes=model_genes(48), seed=1)
+    args = ("annotate", "evidence", str(folder), "-l", "t12-f6", "--organism", "human", "--tissue", "kidney",
+            "--context-region", "none", "--no-extensions")
+    # outside a notebook step: as before
+    out = env / "res" / "plain"
+    code, js = run_json(*args, "-o", str(out))
+    assert code == 0, js
+    plain = _evidence(out)
+    assert plain["created"] and Path(plain["sources"]["model"]).is_file() and Path(plain["sources"]["de"]).is_file()
+    assert plain["sources"]["model"].startswith(str(env / "cache"))
+    # as a notebook step
+    monkeypatch.setenv("CARTOAGENT_RECORD_ROOT", str(env / "rb"))
+    out = env / "rb" / "common" / "01-a" / "results" / "f6"
+    code, js = run_json(*args, "-o", str(out))
+    assert code == 0, js
+    step = _evidence(out)
+    assert "created" not in step
+    assert step["sources"]["model"] == "<cache>/remote/single/" + Path(plain["sources"]["model"]).name
+    assert step["sources"]["de"] == "<cache>/remote/single/" + Path(plain["sources"]["de"]).name
+    assert {k: v for k, v in plain.items() if k not in ("created", "sources", "out", "batches")} == \
+        {k: v for k, v in step.items() if k not in ("sources", "out", "batches")}
+    first = Path(f"{out}.evidence.json").read_bytes()
+    code, js = run_json(*args, "-o", str(out))
+    assert code == 0 and Path(f"{out}.evidence.json").read_bytes() == first          # the same file again
+    rec = json.loads(Path(f"{out}.evidence.provenance.json").read_text())
+    assert rec["inputs"]["sources"]["model"] == step["sources"]["model"] and rec["time"]
+
+
 # ---------------------------------------------------------------- family and pooling (ported)
 
 def test_model_family():

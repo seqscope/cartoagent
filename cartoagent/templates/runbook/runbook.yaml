@@ -1,8 +1,35 @@
 name: {{name}}
 title: {{title}}
+# The answer in two or three sentences. The Front page (index.html) opens with it.
 summary: ''
 status: draft
 created: '{{date}}'
 datasets: {}
 names: {}
 skills: []
+# The prompt given to the agent, word for word, in a Markdown file in prompts/. The Prompt page (prompt.html)
+# shows it, and the Front page lists the summary bullets. Without prompt:, the Markdown files of prompts/ are
+# shown in name order.
+# prompt:
+#   file: prompts/{{date}}-question.md  # several files: a list, in the order the prompts were given
+#   agent: Claude Code  # the agent the prompt was given to, by its own name (Codex, Claude Code, ...)
+#   date: '{{date}}'  # the day the prompt was given, in quotes
+#   summary:  # 4 to 6 short bullets: what the prompt asks, in its own terms
+#     - ...
+#   # Only when the prompt was not saved at the time and was written down later: say so with the next line,
+#   # and leave agent: out when no agent was given that prompt.
+#   # label: not a verbatim prompt; reconstructed post-hoc
+# Sentences for "Things to ask the agent" on the Front page. Optional: without them the page makes a few from
+# this Runbook's own names. The page puts "In the Runbook {{name}}," in front of each sentence, so write them
+# without these words.
+# asks:
+#   - Which notebook made the first figure of the Report?
+# The steps of the analysis, one per notebook, with the result in one line, go in summary/claims.yaml under
+# steps:, beside the claims (the Front page and the Report notebook list them).
+# Files to keep out of version control, as patterns relative to this folder (cache/ and backups/ are never
+# tracked, and the results/ of a large common group are left out without asking):
+# untracked:
+#   - items/*/results/
+# A large common group to keep tracked anyway:
+# tracked:
+#   - common/04-fits/results/

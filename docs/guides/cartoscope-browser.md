@@ -11,29 +11,40 @@ skills.
 
 | | Playwright MCP | Claude in Chrome |
 |---|---|---|
+| which agents | any agent that can add an MCP server | Claude Code only |
 | what it drives | a separate browser window with its own profile | your everyday Chrome |
 | good for | prepared review sessions run as one script (`cartoagent cartoscope script ...`) | watching the agent, or taking over yourself |
 | local files | the agent can hand files to the page (ROI upload, alias upload) | you pick files in CartoScope's dialogs yourself |
 
-You can set up both and say which one to use.
+You can set up both and say which one to use. An agent with a browser tool of its own can use that instead,
+in a browser profile you signed into yourself; what it can do there depends on the tool
+([Using your coding agent](../coding-agents.md)). With no browser at all, the agent uses the commands that need none.
 
 ## Playwright MCP with a persistent profile
 
 1. Install Node.js 18 or newer.
-2. Add the Playwright MCP server to Claude Code, with a profile folder that keeps your sign-in between sessions:
+2. Add the Playwright MCP server to your agent, with a profile folder that keeps your sign-in between sessions.
+   The server is the same for every agent:
+   ```bash
+   npx @playwright/mcp@latest --user-data-dir ~/.cache/cartoagent/playwright-profile
+   ```
+   In Claude Code, this line adds it:
    ```bash
    claude mcp add playwright -- npx @playwright/mcp@latest --user-data-dir ~/.cache/cartoagent/playwright-profile
    ```
+   In another agent, add a server named `playwright` with that command the way the agent adds MCP servers (its
+   settings or its own `mcp add` command).
    Pin a version instead of `@latest` if you want the setup to stay the same (`npx @playwright/mcp@<version>`);
    `npx @playwright/mcp@latest --help` lists the options of your version.
-3. Start Claude Code from the folder you work in (the repository root or your Workspace). The agent writes the
+3. Start your agent from the folder you work in (the repository root or your Workspace). The agent writes the
    files the browser reads under `.playwright-mcp/` in that folder, where the Playwright MCP may read them.
 4. The rendered scripts are run with the Playwright MCP tool that runs a script file (`browser_run_code_unsafe` in
-   the version the scripts were written for). If your version names it differently, tell the agent.
+   the version the scripts were written for; some agents show it with the server's name in front). If your
+   version names it differently, tell the agent.
 
 ## Claude in Chrome
 
-Install the Claude in Chrome extension in your Chrome, then start Claude Code with Chrome enabled
+For Claude Code only. Install the Claude in Chrome extension in your Chrome, then start Claude Code with Chrome enabled
 (`claude --chrome`, or `/chrome` in a running session). The agent then works in your open tabs. It cannot hand
 local files to a page: when an upload is needed, it tells you which files to pick in CartoScope's dialog.
 
@@ -58,7 +69,7 @@ Save is disabled, sign in and tell it to go on.
 Bookmarks the agent saves are always **Unlisted**: not listed in CartoScope, but anyone who has the link can open
 it. The agent never makes a Bookmark Public; you can change that yourself in CartoScope. Factor names are uploaded
 only when you have approved them in the Runbook's Names table, unless you ask for draft names, and then the
-Bookmark says "draft names". Every Bookmark the agent saves is recorded, with its link, in the Runbook README.
+Bookmark says "draft names". Every Bookmark the agent saves is recorded, with its link, in the Runbook, in the note above the step it belongs to.
 
 Changes in a CartoScope tab (uploads, renames, names) exist only in that tab until a Bookmark is saved: closing
 the tab loses them.

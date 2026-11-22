@@ -1,18 +1,23 @@
 ---
 name: section-identification
 description: >
-  Find the Tissue sections on a slide or chip with cartoagent (`sections detect`): mask, split and rejoin the pieces
-  of torn sections, number them (S01, S02 ...), and write one CartoScope ROI per section so every `-r` command can
-  run per section. Covers choosing the input (hexagons, a raster PMTiles, cell centroids, a user .npz), the
-  mandatory look at the review figure with the user, review flags (exit 3), pinning the reviewed grouping as a
-  pairwise test (`sections pin`), and mapping detection ids to persistent reference ids (`sections catalog`,
-  including vision-model drafts of the mapping). Use for "how many sections are on this slide", "detect / identify
-  / number the sections", "split the chip into sections", "one ROI per section", "per-section composition",
-  "map sections to the mounting image", "build a section catalog", "the section merge looks wrong", "pin the
-  section grouping".
+  Find the Tissue sections on a slide or chip with cartoagent (`sections detect`): split and rejoin torn pieces,
+  number them, write one ROI per section, review the figure with the user, pin the grouping, and map ids to a
+  section catalog. Use for "how many sections are on this slide", "detect / number the sections", "one ROI per
+  section", "per-section composition", "section catalog", "the section merge looks wrong".
 ---
 
 # Section identification
+
+**Scope in full.** Find the Tissue sections on a slide or chip with cartoagent (`sections detect`): mask, split and
+rejoin the pieces of torn sections, number them (S01, S02 ...), and write one CartoScope ROI per section so every
+`-r` command can run per section. Covers choosing the input (hexagons, a raster PMTiles, cell centroids, a user
+.npz), the mandatory look at the review figure with the user, review flags (exit 3), pinning the reviewed grouping
+as a pairwise test (`sections pin`), and mapping detection ids to persistent reference ids (`sections catalog`,
+including vision-model drafts of the mapping). Use for "how many sections are on this slide", "detect / identify /
+number the sections", "split the chip into sections", "one ROI per section", "per-section composition", "map
+sections to the mounting image", "build a section catalog", "the section merge looks wrong", "pin the section
+grouping".
 
 One Sample can hold several Tissue sections (serial sections, or several specimens on one chip). `sections detect`
 finds them and writes one ROI per section, in the Catalog's µm frame, so any command that takes `-r` can then run
@@ -26,13 +31,17 @@ the mounting record does not number.
 
 ## 0 · Before running
 
-- Work in the Runbook (`-o <runbook>/results/sections/<prefix>`).
+- Work in the Runbook: `-o <runbook>/common/<NN>-<what>/cache/sections/<prefix>` while exploring; once the
+  sections are settled, the detection is a notebook step of that group with `out="results/sections/<prefix>"`,
+  and the reviewer's grouping file is kept at the top of the Runbook like other hand-made inputs (skill
+  `cartoagent`, *Where outputs go*). In a Runbook of the earlier layout (one with `run.sh`) write to
+  `<runbook>/results/sections/<prefix>`.
 - Every detection value is a dataset value with no default: it comes from a flag or from the Runbook's Parameter
   file (`params/sections.yaml`, module `sections`; see `cartoagent params show`). A first run on a new Dataset
   exits 4 and names each missing `sections.<key>`. Ask the user where the values should come from: their own
   choice, or a carto-ops profile copied in with `cartoagent params init --from <profile dir>` (every value
   INHERITED; review each one). Never make up values to get past exit 4.
-- Write the completion criteria (reference, "Completion criteria") into the Runbook README before running.
+- Write the completion criteria (reference, "Completion criteria") into the first note of the Runbook's first notebook before running.
 
 ## 1 · Choose the input
 
@@ -50,7 +59,7 @@ cores (`--cores`) resolves that best (reference, "Mask failure modes").
 
 ```bash
 cartoagent sections detect <ds> -s <sample> --source auto --params <runbook>/params/sections.yaml \
-    --title <short title> -o <runbook>/results/sections/<prefix>
+    --title <short title> -o <runbook>/common/<NN>-<what>/cache/sections/<prefix>
 ```
 
 - Density path: before choosing `--min-count`, look at the histogram in `<out>.mask.png`. One group means no
@@ -63,7 +72,7 @@ cartoagent sections detect <ds> -s <sample> --source auto --params <runbook>/par
 
 ## 3 · Gate: look at the figures, then the user grades them
 
-**Read `<out>.review.png` yourself (and `<out>.mask.png` on a raster path) before saying anything about the
+**Open `<out>.review.png` and look at it yourself (and `<out>.mask.png` on a raster path) before saying anything about the
 sections.** Then show the review figure to the user and ask them to grade it. It fills each section in one colour
 and outlines and numbers every pre-merge component, so a merge reads as several outlines in one colour. Record the
 answer in the user's terms: the **printed component numbers** that belong together. The mask figure shows what the
@@ -85,7 +94,7 @@ file.
 ## 4 · Pin
 
 ```bash
-printf '2,3\n7,8,9\n' > <runbook>/results/sections/<prefix>.groups.txt   # one merged section per line
+printf '2,3\n7,8,9\n' > <runbook>/<prefix>.groups.txt   # one merged section per line; a hand-made input
 cartoagent sections pin --fixture <out>.sections.npz --groups <prefix>.groups.txt --params <the same file>
 ```
 
@@ -102,7 +111,7 @@ user to check (reference, "Vision drafts of a mapping"); it stays a draft until 
 
 ```bash
 cartoagent sections catalog --sections <out>.sections.tsv --mapping mapping.tsv \
-    --rois <out>.sections.rois.geojson -o <runbook>/results/sections/catalog.tsv
+    --rois <out>.sections.rois.geojson -o <runbook>/common/<NN>-<what>/cache/sections/catalog.tsv
 ```
 
 An unmapped, unknown or twice-mapped detection, a `ref_id` with no or several `mapped` rows, or a `ref_id` on an
@@ -123,4 +132,4 @@ opening trimmed at an edge lies outside); on the hex path every hexagon is insid
 State the counts (components -> sections -> reference sections, with excluded rows), the source and path, the merge
 threshold, the floor and how it was set, the flags and what the user decided, the pin result as agreeing pairs over
 total pairs, and the frame (Catalog µm; name any transform to the mounting image's orientation and its direction).
-Record the source, the values and the user's grading in the Runbook README's *How the prompt was handled*.
+Record the source, the values and the user's grading in the note above the step that uses them.

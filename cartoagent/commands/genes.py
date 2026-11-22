@@ -133,7 +133,8 @@ def _common(p, genes_required):
     p.add_argument("--sample", "-s", type=stripped,
                    help="Sample of a Multi-sample dataset, or 'all' (default: every Sample)")
     p.add_argument("--runbook", type=stripped, default=None,
-                   help="Runbook whose Aliases name Datasets (default: $CARTOAGENT_RUNBOOK)")
+                   help="Runbook whose Aliases name Datasets (default: $CARTOAGENT_RUNBOOK, else the "
+                        "Runbook the current folder lies in)")
 
 
 # ---------------------------------------------------------------- opening several Datasets

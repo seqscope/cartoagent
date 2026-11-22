@@ -1,0 +1,20 @@
+name: compare-models-kidney
+title: 'Three models of one kidney section: glomeruli and an immune infiltrate'
+summary: >-
+  Compares three models of one Xenium kidney section (pixel-level LDA t12-f48, an snRNA-seq projection and
+  Xenium Ranger cell clusters) on five glomeruli and an immune infiltrate, with regions found from marker genes
+  alone and cell types scored by canonical markers. t12-f48 clearly resolves the infiltrate best; in glomeruli
+  t12-f48 and Xenium Ranger's pixel decode are tied.
+status: draft
+created: '2026-11-04'
+datasets:
+  kidney-sc: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
+skills: [find-datasets, define-regions, compare-annotations, characterize-programs, compare-models, spatial-maps]
+organism: {kidney-sc: human}
+tissue: {kidney-sc: "kidney (IgA nephropathy study)"}
+names:                       # re-annotated 2026-11-05 (annotate evidence/apply/verify); all rows DRAFT
+  kidney-sc:
+    t12-f48: names/kidney-sc.t12-f48.tsv
+    t12-f24: names/kidney-sc.t12-f24.tsv
+    scres1: names/kidney-sc.scres1.tsv
+    xeniumranger: names/kidney-sc.xeniumranger.tsv

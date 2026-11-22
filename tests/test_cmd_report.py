@@ -19,7 +19,8 @@ def rb(checkout, run_json):
     """A Private Runbook `rb` with one image (+ provenance) and one TSV under results/."""
     code, res = run_json("runbook", "new", "rb-one", "--dataset", "kid=some-dataset-id")
     assert code == 0, res
-    folder = checkout.parent / "ws" / "personal" / "rb-one"
+    from helpers import earlier_layout               # these tests are about a Runbook of the earlier layout
+    folder = earlier_layout.make(checkout.parent / "ws" / "personal" / "rb-one")
     r = folder / "results"
     r.mkdir()
     Image.new("RGB", (60, 40), (30, 120, 200)).save(r / "box.composition.png")
@@ -123,6 +124,29 @@ def test_check_errors_and_strict(rb, run_json):
     assert code == 4 and "--strict" in res["message"]
 
 
+def test_check_and_image_write_a_record_only_as_a_step_of_a_notebook(rb, run_json, monkeypatch):
+    write(rb / "summary" / "report.yaml", spec_dict())
+    image = rb / "results" / "box.composition.png"
+    code, res = run_json("report", "check", "--runbook", "rb-one")
+    assert code == 0, res
+    code, res = run_json("report", "image", str(image), str(rb / "summary" / "box.webp"))
+    assert code == 0, res
+    assert not list((rb / "summary").glob("*.provenance.json"))            # outside a notebook: as before
+    monkeypatch.setenv("CARTOAGENT_RECORD_ROOT", str(rb))                  # what cartoagent.nb sets for a step
+    code, res = run_json("report", "check", "--runbook", "rb-one")
+    assert code == 0, res
+    rec = json.loads((rb / "summary" / "report.check.provenance.json").read_text())
+    read = [f["file"] for f in rec["inputs"]["files"]]
+    assert read[0] == "summary/report.yaml" and "results/box.composition.tsv" in read
+    assert "results/box.composition.png" in read          # in a Runbook the image is compared with display items
+    assert all(f.get("sha256") for f in rec["inputs"]["files"]) and rec["outputs"] == []
+    code, res = run_json("report", "image", str(image), str(rb / "summary" / "box.webp"))
+    assert code == 0, res
+    rec = json.loads((rb / "summary" / "box.image.provenance.json").read_text())
+    assert [f["file"] for f in rec["inputs"]["files"]] == ["results/box.composition.png"]
+    assert rec["outputs"] == ["summary/box.webp"]
+
+
 def test_check_needs_a_spec(checkout, run_json, monkeypatch):
     monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
     code, res = run_json("report", "check")
@@ -138,9 +162,6 @@ def test_check_needs_a_spec(checkout, run_json, monkeypatch):
 
 def test_build_default_summary_and_rounds(rb, run_json, monkeypatch):
     spec = write(rb / "summary" / "report.yaml", spec_dict())
-    # provenance records sys.argv: make it the cartoagent command (with an absolute path), not pytest's
-    monkeypatch.setattr("sys.argv", ["cartoagent", "report", "build", "--runbook", "rb-one", "--no-cdn",
-                                     "--base", str(rb)])
     code, res = run_json("report", "build", "--runbook", "rb-one", "--no-cdn")
     assert code == 0, res
     r = res["result"]
@@ -153,10 +174,19 @@ def test_build_default_summary_and_rounds(rb, run_json, monkeypatch):
     prov = rb / "summary" / "report.report.provenance.json"
     assert r["provenance"] == str(prov)
     p = json.loads(prov.read_text())
+    # the page and its record both show the command that was invoked, not the host process's (pytest's) arguments
+    invoked = ["cartoagent", "--json", "report", "build", "--runbook", "rb-one", "--no-cdn"]
+    assert p["argv"] == invoked and "cartoagent --json report build --runbook rb-one --no-cdn" in page
     # tracked in the Summary: paths are relative to the Runbook folder, so `runbook check --public` passes
     assert p["inputs"]["spec"] == "summary/report.yaml" and p["params"]["runbook"] == "rb-one"
     assert "summary/report.html" in p["outputs"] and (p["cwd"] is None or not os.path.isabs(p["cwd"]))
     assert str(rb.resolve()) not in prov.read_text() and str(rb) not in page
+    # every file the build read, each with its sha256: the spec, the table, the image, the Record of the image
+    read = {f["file"]: f for f in p["inputs"]["files"]}
+    assert list(read)[0] == "summary/report.yaml" and all(f.get("sha256") for f in read.values())
+    assert {"results/box.composition.tsv", "results/box.composition.png", "run.sh",
+            "results/box.composition.plot.provenance.json"} <= set(read)
+    assert not list((rb / "summary").glob("*.check.provenance.json"))      # `report check` wrote none here
     from cartoagent import runbook as RB
     issues = [i for i in RB.check(rb, public=True).issues
               if i.path.startswith("summary") and i.level == "error"]
@@ -171,6 +201,34 @@ def test_build_default_summary_and_rounds(rb, run_json, monkeypatch):
     assert code == 0, res
     assert res["result"]["round"] == 2 and res["result"]["previous_round"] == 1
     assert res["result"]["diff_changes"] >= 1
+
+
+def test_a_table_made_by_a_notebook_is_linked_where_it_lies(rb, run_json):
+    """A table under common/<group>/results/ is linked from the page; a table elsewhere outside summary/ is
+    named, not linked, as before."""
+    made = rb / "common" / "01-tables" / "results" / "box.composition.tsv"
+    made.parent.mkdir(parents=True)
+    made.write_text(TSV)
+    d = spec_dict()
+    d["items"].append({"id": "made", "kind": "table", "path": "common/01-tables/results/box.composition.tsv"})
+    write(rb / "summary" / "report.yaml", d)
+    code, res = run_json("report", "build", "--runbook", "rb-one", "--no-cdn")
+    assert code == 0, res
+    page = (rb / "summary" / "report.html").read_text()
+    assert '<a href="../common/01-tables/results/box.composition.tsv" class="note-local">local file</a>' in page
+    assert '<code class="note-local">results/box.composition.tsv</code>' in page
+    # `report build` keeps its rule with the pages of the Runbook there: no link to the Front page, the Runbook
+    # guide or a Notebook page, no "made by" line, and its section names as they were
+    for rel in ("index.html", "guide.html", "common/01-tables/notebooks/01-tables.html"):
+        (rb / rel).parent.mkdir(parents=True, exist_ok=True)
+        (rb / rel).write_text("<!doctype html><title>a page</title>\n")
+    code, res = run_json("report", "build", "--runbook", "rb-one", "--no-cdn")
+    assert code == 0, res
+    again = (rb / "summary" / "report.html").read_text()
+    for text in ("index.html", "guide.html", "01-tables.html", "made by", "rb-page", "copybtn",
+                 "Notebooks, in the order of a run"):
+        assert text not in again, text
+    assert "<h2>Display items</h2>" in again and "<h2>Commands</h2>" in again
 
 
 def test_build_infers_runbook_from_spec_path(rb, run_json, monkeypatch):

@@ -431,6 +431,9 @@ plot/dotplot plot/marker-shares plot/ceiling plot/profile plot/verdicts plot/pre
 # every option shown in --help on 2026-11-08, after the fic route (ADR 0010) (regenerate: python tests/test_cli_parity.py).
 BASELINE_OPTIONS = {
     '': '--dry-run --json --threads --verbose --version',
+    'agents': '',
+    'agents check': '',
+    'agents skills': '',
     'align': '',
     'align apply': '--catalog-id --inverse --out --roi',
     'align search': (
@@ -641,10 +644,12 @@ BASELINE_OPTIONS = {
         '--zoom'
     ),
     'figures': '',
-    'figures add': '--figure --manifest --max-data-mb --name --runbook',
+    'figures accept': '--manifest --runbook',
+    'figures add': '--figure --item --manifest --max-data-mb --name --runbook',
     'figures assemble': '--manifest --out --proof --proof-dpi --runbook --scheme-all',
     'figures build': '--force --manifest --runbook --stale',
     'figures check': '--manifest --runbook --use',
+    'figures collect': '--flat --manifest --out --runbook',
     'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
     'figures legends': '--manifest --out --runbook',
@@ -722,6 +727,15 @@ BASELINE_OPTIONS = {
         '--regions --runbook --sample --verdicts --version'
     ),
     'names show': '--cell-model --dataset --draft-names --layer --model --names --runbook --sample',
+    'notebook': '',
+    'notebook backup': '--label --list --reason --restore --runbook',
+    'notebook graph': '--format --out --runbook',
+    'notebook made-by': '--runbook',
+    'notebook new': '--common --item --report --runbook --title',
+    'notebook open': '--no-browser --runbook',
+    'notebook run': '--all --cells --keep-going --no-save --out-of-date --runbook --timeout',
+    'notebook show': '--cells --outputs --runbook',
+    'notebook status': '--files --runbook --strict',
     'params': '',
     'params init': '--force --from --module --out',
     'params show': '--module',
@@ -846,8 +860,11 @@ BASELINE_OPTIONS = {
         '--runbook --warn-mb'
     ),
     'report check': '--base --numbers --runbook --strict',
+    'report convert': '--figure --runbook',
+    'report export': '--max-image-mb --max-px --no-cdn --out --runbook --strict --warn-mb',
     'report image': '--max-mb',
     'report init': '--force --out --runbook --title',
+    'report recheck': '--all --by --claim --note --notes --removed --runbook',
     'roi': '',
     'roi concordance': '--anchors --min-cover --out --params --region-level --regions --rename',
     'roi detect': (
@@ -891,8 +908,9 @@ BASELINE_OPTIONS = {
     'runbook': '',
     'runbook check': '--location --public',
     'runbook commit': '--location --message',
+    'runbook index': '--check --location --runbook',
     'runbook list': '--location',
-    'runbook new': '--dataset --group --personal --public --title',
+    'runbook new': '--dataset --group --personal --prompt-file --public --title',
     'runbook promote': '--check-only --location --no-transcripts --remove-private --transcripts',
     'runbook share': '--group',
     'runbook transcript': '--date --location --replies --session --title',
@@ -948,7 +966,7 @@ BASELINE_OPTIONS = {
     'tissue-domains status': '--regions',
     'uninstall': '--bin-dir --workspace',
     'workspace': '',
-    'workspace init': '--no-offline --offline --runbook --threads',
+    'workspace init': '--copy-skills --no-copy-skills --no-offline --offline --runbook --threads',
     'workspace remove': '',
 }
 

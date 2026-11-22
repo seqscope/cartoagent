@@ -4,7 +4,7 @@ Annotation reads the evidence of all labels of one Layer together (marker genes,
 composition and location, crosstabs with other Layers) and writes one draft name per label into the Names
 table and the Labels store. Two modes:
 
-- agent mode (default): the Claude Code agent reads the evidence packets and writes the annotations JSON
+- agent mode (default): the agent reads the evidence packets and writes the annotations JSON
   itself; no API key is needed;
 - API mode (optional): cartoagent sends the evidence to the Claude API with ANTHROPIC_API_KEY.
 
@@ -37,7 +37,7 @@ The Label release itself is `cartoagent names release`.
 from cartoagent.cli import add_group
 from cartoagent.plugins import register_subcommands
 
-HELP = ("name every Factor of a Layer jointly from its evidence; the Claude Code agent annotates by default, "
+HELP = ("name every Factor of a Layer jointly from its evidence; the agent annotates by default, "
         "the Claude API is optional")
 
 

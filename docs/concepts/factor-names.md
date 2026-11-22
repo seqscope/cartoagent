@@ -36,7 +36,7 @@ The Annotator is one of two:
 
 | | Agent mode (default) | API mode (opt-in) |
 |---|---|---|
-| Who answers | the Claude Code agent of the session | the Claude API, with the user's own `ANTHROPIC_API_KEY` |
+| Who answers | the agent of the session (Claude Code, Codex or another one), recorded under its own name | the Claude API, with the user's own `ANTHROPIC_API_KEY` |
 | Prompt | cartloader's text plus cartoagent's fenced additions | cartloader's exact request, text only |
 | What leaves the machine | nothing | the request |
 | When | always, unless the user asks otherwise | unattended runs, the Lambda, or a comparison with a cartloader run |

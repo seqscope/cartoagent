@@ -1,8 +1,8 @@
-"""`cartoagent runbook new | list | check | share | commit | promote | transcript`."""
+"""`cartoagent runbook new | list | check | index | share | commit | promote | transcript`."""
 
 import sys
 
-from cartoagent import cli, runbook, transcript
+from cartoagent import agents, cli, runbook, transcript
 from cartoagent.errors import AmbiguousError, UserFixableError
 
 
@@ -16,11 +16,39 @@ def _parse_datasets(items):
     return out
 
 
+def _prompt_text(source):
+    """The prompt for `runbook new --prompt-file`: the text of the file, or of standard input for `-`."""
+    import os
+    from pathlib import Path
+    if source is None:
+        return None
+    if source == "-":
+        text = sys.stdin.read()
+    else:
+        path = Path(source).expanduser()
+        if not path.is_file():
+            raise UserFixableError(f"--prompt-file: no such file: {path}")
+        text = path.read_text(encoding="utf-8", errors="replace")
+    if not text.strip():
+        raise UserFixableError("--prompt-file: the prompt is empty; give the text the user typed, word for word")
+    return text, (os.environ.get(agents.ENV_AGENT) or "").strip() or None
+
+
 def cmd_new(args):
+    given = _prompt_text(args.prompt_file)
     folder = runbook.create(args.name, title=args.title, datasets=_parse_datasets(args.dataset),
-                            public=args.public, group=args.group, personal=args.personal)
+                            public=args.public, group=args.group, personal=args.personal,
+                            prompt=given[0] if given else None, agent=given[1] if given else None)
     loc = runbook.location_of(folder) or ("public" if args.public else "personal")
     cli.echo(f"created {loc} runbook: {folder}")
+    saved = None
+    if given:
+        saved = runbook.prompt_files(folder)[0][0]
+        cli.echo(f"saved the prompt, word for word: {folder / saved}")
+        cli.echo("Next, in runbook.yaml: say what was asked in 4 to 6 bullets under prompt: summary:")
+    else:
+        cli.echo("No prompt was saved. Save the prompt the user gave, word for word, as a Markdown file in "
+                 "prompts/ and name it under prompt: in runbook.yaml (or create the Runbook with --prompt-file).")
     note = None
     if loc == "personal" and not args.personal:
         note = ("Personal Runbook: this Workspace has no group repository, so it stays on this machine. To make it "
@@ -29,7 +57,7 @@ def cmd_new(args):
                 f"`cartoagent runbook share {args.name} --group <repo>` (and `cartoagent runbook commit "
                 f"{args.name}`, then `git -C groups/<repository> push` yourself to share it).")
         cli.echo(note)
-    return {"runbook": args.name, "location": loc, "path": str(folder), "note": note}
+    return {"runbook": args.name, "location": loc, "path": str(folder), "note": note, "prompt": saved}
 
 
 def cmd_share(args):
@@ -64,8 +92,21 @@ def cmd_list(args):
     return {"runbooks": rows}
 
 
+def _named(args):
+    """(location, folder) of the Runbook `check` and `index` work on: the one named, or with no name the
+    Runbook the current folder lies in. `args.name` is then set to the way a command names that folder."""
+    if args.name:
+        return runbook.find(args.name, args.location)
+    here = runbook.standing_in() if not args.location else None
+    if here is None:
+        raise UserFixableError("give the name of the Runbook (cartoagent runbook list shows them), or type the "
+                               "command inside the Runbook's folder")
+    args.name = runbook.reach(here)
+    return runbook._tier_of(here), here
+
+
 def cmd_check(args):
-    loc, folder = runbook.find(args.name, args.location)
+    loc, folder = _named(args)
     public = True if args.public else None
     rep = runbook.check(folder, public=public)
     for i in rep.issues:
@@ -74,6 +115,55 @@ def cmd_check(args):
     if rep.errors:
         raise UserFixableError(f"runbook '{args.name}' fails {len(rep.errors)} check(s)")
     return rep.as_dict()
+
+
+def cmd_index(args):
+    from cartoagent.pages import write as pages_write
+    named = getattr(args, "runbook_opt", None)
+    if named and args.name and named != args.name:
+        raise UserFixableError(f"two Runbooks were named ({args.name} and --runbook {named}): name one")
+    args.name = args.name or named
+    loc, folder = _named(args)
+    if args.check or getattr(args, "dry_run", False):
+        behind = pages_write.check(folder)
+        for b in behind:
+            cli.echo(f"behind: {b['page']} ({b['why']})")
+        res = {"runbook": args.name, "location": loc, "path": str(folder), "checked": True, "behind": behind}
+        if not behind:
+            cli.echo(f"{args.name}: every page is up to date")
+        elif args.check:
+            err = UserFixableError(f"{len(behind)} page(s) of '{args.name}' are behind; to write them: "
+                                   f"cartoagent runbook index {args.name}")
+            err.result = res
+            raise err
+        else:
+            cli.echo(f"would write {len(behind)} page(s); nothing was written (--dry-run)")
+        return res
+    res = pages_write.write_all(folder)
+    written, made = list(res.get("written") or []), list(res.get("pages") or [])
+    for page in written:
+        cli.echo(f"wrote {page}")
+    for page in res.get("removed") or []:
+        cli.echo(f"removed {page} (a page written by an earlier version of cartoagent; it is no longer made)")
+    for page in res.get("left") or []:
+        cli.echo(f"left as it is: {page} (cartoagent did not write this file; a Runbook has no such page, so "
+                 "move it out of the Runbook's tracked folders)")
+    same = len([p for p in made if p not in written])
+    if same:
+        cli.echo(f"{same} page(s) were already up to date")
+    for line in res.get("problems") or []:
+        cli.echo(f"warning: not written: {line}")
+    cli.echo(f"To start reading, open this file in a web browser (double-click it): {folder / _front_page()}")
+    out = {"runbook": args.name, "location": loc, "path": str(folder), "pages": made, "written": written,
+           "warnings": list(res.get("problems") or [])}
+    out["removed"] = list(res.get("removed") or [])
+    out["left"] = list(res.get("left") or [])
+    return out
+
+
+def _front_page():
+    from cartoagent import pages
+    return getattr(pages, "FRONT_PAGE", "index.html")
 
 
 def _ask_transcripts(name):
@@ -101,15 +191,57 @@ def cmd_promote(args):
 
 
 def cmd_transcript(args):
-    loc, folder = runbook.find(args.name, args.location)
-    session = runbook.latest_session() if args.session in (None, "latest") else args.session
+    import datetime as dt
     from pathlib import Path
+    loc, folder = runbook.find(args.name, args.location)
+    found = args.session in (None, "latest")
+    if found:
+        other = agents.named_other_agent()
+        if other:
+            raise UserFixableError(
+                f"{agents.ENV_AGENT} names {other}, whose sessions cartoagent cannot find by itself: export the "
+                "conversation to a local file with that agent's own command (never one that uploads it) and pass "
+                "--session FILE; when the agent has no export, this session has no Transcript")
+        session = runbook.latest_session()
+    else:
+        session = Path(args.session).expanduser()
+        if not session.is_file():
+            raise UserFixableError(f"no such file: {session}")
+    source = transcript.kind_of(session)
+    if source is None:
+        raise UserFixableError(
+            f"{session} is not a Claude Code session (a .jsonl file with its user and assistant entries); export "
+            "the conversation with your agent's own command and pass that file "
+            f"({', '.join(transcript.EXPORT_SUFFIXES)}: kept as exported)")
     sid = Path(session).stem
+    if source == "export":
+        date = args.date or dt.date.fromtimestamp(Path(session).stat().st_mtime).isoformat()
+        first = folder / "transcripts" / f"{date}_{sid}.export{Path(session).suffix.lower()}"
+        out, state = transcript.export_target(session, first)
+        size = transcript.keep_export(session, out)
+        cli.echo(f"{out}: {size:,} bytes, {transcript.EXPORT_NOTE}")
+        cli.echo(f"  from {session}")
+        if state == "same":
+            cli.echo("  this export was already kept under that name; nothing changed")
+        elif state == "numbered":
+            cli.echo(f"  {first.name} holds another conversation and was left as it is; this one got a number "
+                     "in its name")
+        if args.replies or args.title:
+            cli.echo("  --replies and --title apply to a Claude Code session only; the export was not changed")
+        return {"runbook": args.name, "session": str(session), "out": str(out), "entries": None, "kind": source,
+                "bytes": size, "note": transcript.EXPORT_NOTE, "target": state}
     kind = "dialogue" if args.replies else "prompts"
     out = folder / "transcripts" / f"{args.date or _session_date(session)}_{sid[:8]}.{kind}.md"
     n = transcript.export(session, out, replies=args.replies, title=args.title)
+    what = transcript.describe(session)
     cli.echo(f"{out}: {n} entries")
-    return {"runbook": args.name, "session": str(session), "out": str(out), "entries": n}
+    cli.echo(f"  session {session} ({what['span']})")
+    cli.echo(f"  first prompt: {what['first_prompt'] or '(none)'}")
+    if found:
+        cli.echo("  This is the latest Claude Code session of the current folder. If you worked in another coding "
+                 "agent, it is not your session: export that conversation and pass --session FILE.")
+    return {"runbook": args.name, "session": str(session), "out": str(out), "entries": n, "kind": source,
+            "span": what["span"], "first_prompt": what["first_prompt"], "found": found}
 
 
 def _session_date(session):
@@ -133,10 +265,20 @@ def register(subparsers):
                                    "personal/), --group [REPO] (<workspace>/groups/REPO/runbooks/) or --public "
                                    "(<checkout>/runbooks/). With none of them: personal when the Workspace has no "
                                    "group repository (with a note on how to share it later), else exit 3 listing "
-                                   "the choices, so that the user is asked. Personal and group Runbooks need a Workspace. Prints "
-                                   "the folder.")
+                                   "the choices, so that the user is asked. Personal and group Runbooks need a Workspace. "
+                                   "The new Runbook is in the notebook layout: runbook.yaml, prompts/ for the "
+                                   "prompt word for word, names/, transcripts/, summary/ and the empty common/ "
+                                   "and items/, which `cartoagent notebook new` fills. With --prompt-file the "
+                                   "prompt is saved in prompts/ and named under prompt: in runbook.yaml; "
+                                   "without it that block is left as comments to fill in. It has no README.md: "
+                                   "the Front page index.html and the Prompt page prompt.html are written by "
+                                   "cartoagent. Prints the folder.")
     p.add_argument("name", help="folder name: lowercase letters, digits and hyphens (e.g. kidney-first-look)")
     p.add_argument("--title", help="human title (default: from the name)")
+    p.add_argument("--prompt-file", metavar="FILE",
+                   help="the prompt the user gave, word for word, as a text file (- reads standard input). It is "
+                        "copied unchanged to prompts/<date>-question.md and named under prompt: in runbook.yaml "
+                        f"with today's date and the agent named by ${agents.ENV_AGENT}")
     p.add_argument("--dataset", action="append", metavar="ALIAS=REF",
                    help="a Dataset the runbook uses: Alias = CartoStore id or Catalog URL (repeatable)")
     tier = p.add_mutually_exclusive_group()
@@ -164,8 +306,9 @@ def register(subparsers):
     p.set_defaults(func=cmd_share)
 
     p = sub.add_parser("commit", help="commit a group Runbook in its group repository (local; never pushes)",
-                       description="Run `runbook check` and commit the Runbook's tracked files (results/ and "
-                                   "cache/ stay ignored) plus the group's .gitignore when it changed, in its group "
+                       description="Run `runbook check` and commit the Runbook's tracked files (cache/, backups/ "
+                                   "and, in a Runbook of the earlier layout, the top-level results/ stay "
+                                   "ignored; the results/ of a large common group are left out) plus the group's .gitignore when it changed, in its group "
                                    "repository, locally. cartoagent never pushes: it prints the `git push` command for the user. "
                                    "Only for group Runbooks, and only when the user asked. --dry-run lists the "
                                    "changes.")
@@ -175,24 +318,59 @@ def register(subparsers):
                    help="which group's copy, when two group repositories hold a Runbook of this name")
     p.set_defaults(func=cmd_commit)
 
-    p = sub.add_parser("check", help="check structure, README sections, sizes (10 MB warns, 100 MB fails) and, for "
-                                     "public ones, machine paths and private references",
-                       description="Check a Runbook folder. The README must have the sections Prompt, How the prompt "
-                                   "was handled, Results and Reproduce; they should come in that order. Sections "
-                                   "out of order, a missing Open questions section, a Decisions section, a missing "
-                                   "answer paragraph, an answer paragraph or Prompt left as the template text, or "
-                                   "an empty required section only warn. Tracked "
-                                   "files over 10 MB warn and over 100 MB fail. Public rules also fail on machine "
-                                   "paths, references to personal or group folders and local Dataset paths.")
-    p.add_argument("name")
+    p = sub.add_parser("check", help="check the prompt, the pages, the notebooks, sizes (10 MB warns, 100 MB fails) "
+                                     "and, for public ones, machine paths and private references",
+                       description="Check a Runbook folder. The prompt must be there and not empty: the file named "
+                                   "under prompt: in runbook.yaml, or the Markdown files of prompts/ (a missing "
+                                   "prompt warns, and fails under the public rules). The same holds for what the "
+                                   "Front page needs: summary: in runbook.yaml (the answer), prompt: summary: "
+                                   "(what was asked, in bullets), and in summary/claims.yaml evidence for every "
+                                   "claim that is not open and a result line under steps: for every notebook of "
+                                   "a common group. A number written in digits in the answer or in a result line "
+                                   "that the Report (or the Draft report that waits) shows nowhere warns, also "
+                                   "under the public rules: a reader cannot check it. A guide.html, an HTML page beside a notebook, or a link from "
+                                   "a notebook to an .html page also warns, and fails under the public rules: "
+                                   "pages link only to pages and notebooks only to notebooks. Tracked files over 10 MB warn and over 100 MB fail. Public rules also "
+                                   "fail on machine paths, references to personal or group folders and local "
+                                   "Dataset paths.")
+    p.add_argument("name", nargs="?", default=None,
+                   help="the Runbook (default: the Runbook the current folder lies in)")
     p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
                    help="which copy: private (personal or group), personal, group, group:<repo> or public (default: the private one, then public)")
     p.add_argument("--public", action="store_true", help="apply the public rules to a Private Runbook")
     p.set_defaults(func=cmd_check)
 
+    p = sub.add_parser("index", help="write the pages of a Runbook for a web browser: index.html (the Front page) "
+                                     "and prompt.html (the Prompt page)",
+                       description="Write the pages a person opens in a web browser, at the top of the Runbook "
+                                   "folder: index.html (the Front page: the answer, what was asked, the findings, "
+                                   "how the analysis was done, how to run it again and what to ask the agent) and "
+                                   "prompt.html (the prompt, word for word). Also brings the first cell of the "
+                                   "Report notebook up to date (what was found, what was asked and the steps), "
+                                   "and deletes the pages that earlier versions of cartoagent wrote and that are "
+                                   "no longer made; a file in such a place that cartoagent did not write is left "
+                                   "as it is and named. No notebook is "
+                                   "run and no result is changed. A page is written only when its content "
+                                   "differs. Run it after editing runbook.yaml, claims.yaml or a notebook by "
+                                   "hand. Prints what it wrote and the file to open. With --check: write "
+                                   "nothing, list the pages that are not what would be written now, and exit 4 "
+                                   "when there is one.")
+    p.add_argument("name", nargs="?", default=None,
+                   help="the Runbook (default: the Runbook the current folder lies in)")
+    p.add_argument("--runbook", dest="runbook_opt", metavar="NAME", default=None,
+                   help="the Runbook, named as `report export` and `notebook status` name it; the same as "
+                        "giving NAME without the option")
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="which copy: private (personal or group), personal, group, group:<repo> or public (default: the private one, then public)")
+    p.add_argument("--check", action="store_true",
+                   help="write nothing; list the pages that are behind and exit 4 when there is one")
+    p.set_defaults(func=cmd_index)
+
     p = sub.add_parser("promote", help="copy a personal or group Runbook into the public runbooks/ after the public "
                                        "checks (never commits)",
-                       description="Copy a personal or group Runbook (record + summary/, not results/) into "
+                       description="Copy a personal or group Runbook (its tracked files: the record, the "
+                                   "notebooks in common/ and items/ with their results, and summary/; never "
+                                   "cache/, backups/ or the top-level results/ of the earlier layout) into "
                                    "runbooks/<name>. Transcripts go along only with --transcripts (asked "
                                    "interactively when neither flag is given; exit 3 under --json).")
     p.add_argument("name")
@@ -210,10 +388,23 @@ def register(subparsers):
                    help="run the checks and list the files without copying")
     p.set_defaults(func=cmd_promote)
 
-    p = sub.add_parser("transcript", help="export a Claude Code session into the runbook's transcripts/")
+    p = sub.add_parser(
+        "transcript", help="put the record of a session into the runbook's transcripts/",
+        description="Put the record of a session into the Runbook's transcripts/. A Claude Code session file "
+                    "(.jsonl; without --session the latest one of the current folder) is written as Markdown: the "
+                    "user's prompts, and with --replies the agent's replies; tool calls and tool output are left "
+                    "out. The export of another coding agent, made with that agent's own command "
+                    f"({', '.join(transcript.EXPORT_SUFFIXES)}), is given with --session and copied unchanged to "
+                    "transcripts/<date>_<name>.export.<ext>: it is not filtered, so review it before Promotion. "
+                    "Any other file is refused (exit 4); no other agent's session format is read. With "
+                    f"{agents.ENV_AGENT} naming another agent, --session is required. The message names the "
+                    "session file, its time span and its first prompt.")
     p.add_argument("name")
-    p.add_argument("--session", help="session .jsonl (default: the latest session of the current directory)")
-    p.add_argument("--replies", action="store_true", help="include the agent's replies (*.dialogue.md)")
+    p.add_argument("--session", metavar="FILE",
+                   help="a Claude Code session .jsonl (default: the latest session of the current directory), or "
+                        "the export of another coding agent (.md, .txt, .html, .json), kept as it is")
+    p.add_argument("--replies", action="store_true",
+                   help="include the agent's replies (*.dialogue.md); a Claude Code session only")
     p.add_argument("--title", help="document title")
     p.add_argument("--date", help="date prefix of the file name (default: the session's first message)")
     p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",

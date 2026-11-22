@@ -8,8 +8,10 @@
 
 A reference resolves in this order (docs/adr/0001-public-catalogs-only.md, 0010-local-ficture2-route.md; glossary
 in CONTEXT.md):
-  (a) an Alias in the `datasets:` map of the active Runbook (--runbook, $CARTOAGENT_RUNBOOK, or the Runbook
-      folder an --out path lies in); its value is resolved by (b)-(e), a relative path against the Runbook folder;
+  (a) an Alias in the `datasets:` map of the active Runbook (--runbook, $CARTOAGENT_RUNBOOK, the Runbook
+      folder an --out path lies in, or else the Runbook the current folder lies in; a word that is an Alias only
+      of other Runbooks is an error that names them); its value is resolved by (b)-(e), a relative path against
+      the Runbook folder;
       an Alias with `local:` and `public:` uses the local path when it exists on this machine, else the public
       reference (with a warning), and `public:` names the public copy of the local data;
   (b) a local Run directory (cartoagent.fic.find_run: <dir> with fic/samples/*/ficture.params.json, given as <dir>,
@@ -531,11 +533,32 @@ def _alias_target(alias, e, rb_dir):
 def _runbook_context(runbook=None, out=None):
     """(runbook.yaml dict, Alias entries {alias: {ref, local, public, ...}}, Runbook name, folder) of the active
     Runbook (see runbook_aliases), or (None, {}, None, None)."""
+    name, folder, _ = _active_runbook(runbook, out)
+    if folder is None:
+        return None, {}, None, None
+    from cartoagent import runbook as rbmod
+    meta = rbmod.load_meta(folder)
+    entries, probs = rbmod.dataset_entries(meta)
+    errors = [m for level, m in probs if level == "error"]
+    if errors:
+        raise UserFixableError(f"{Path(folder) / 'runbook.yaml'}: " + "; ".join(errors))
+    return meta, entries, name, Path(folder)
+
+
+HERE = "here"   # _active_runbook: the Runbook was not named; it is the one the current folder lies in
+
+
+def _active_runbook(runbook=None, out=None):
+    """(name, folder, how) of the active Runbook, or (None, None, None). how: 'given' (--runbook or
+    $CARTOAGENT_RUNBOOK), 'out' (the Runbook an --out path lies in) or HERE (none of these: the Runbook the
+    current folder lies in). For HERE the name is the one `--runbook` would be given on that Runbook's pages (the
+    `name:` of its runbook.yaml, else the name of its folder), so a Record holds the same text either way."""
     from cartoagent import runbook as rbmod
     name = (runbook or os.environ.get("CARTOAGENT_RUNBOOK") or "").strip() or None
-    folder = None
+    folder, how = None, None
     if name:
         _, folder = rbmod.find(name)
+        how = "given"
     elif out:
         p = Path(os.path.expanduser(str(out))).absolute()
         for root in rbmod.roots().values():
@@ -556,14 +579,23 @@ def _runbook_context(runbook=None, out=None):
                     name = m.group(2)
                 except UserFixableError:
                     folder = None
+        if folder is not None:
+            how = "out"
     if folder is None:
-        return None, {}, None, None
-    meta = rbmod.load_meta(folder)
-    entries, probs = rbmod.dataset_entries(meta)
-    errors = [m for level, m in probs if level == "error"]
-    if errors:
-        raise UserFixableError(f"{Path(folder) / 'runbook.yaml'}: " + "; ".join(errors))
-    return meta, entries, name, Path(folder)
+        here = rbmod.standing_in()
+        # an --out path inside another Runbook folder (a copy that no place cartoagent looks in holds, so the
+        # lines above did not find it): the command writes there, so the Runbook the user stands in is not
+        # taken for it. No Runbook is active then, as before the current folder counted.
+        there = rbmod.runbook_above(out) if out and here is not None else None
+        if there is not None and there != Path(here).resolve():
+            log.debug("--out lies in the Runbook folder %s and the current folder in %s: neither is used to "
+                      "look up Aliases (give --runbook)", there, here)
+            here = None
+        if here is not None:
+            name, folder, how = rbmod._own_name(here) or here.name, here, HERE
+    if folder is None:
+        return None, None, None
+    return name, Path(folder), how
 
 
 def _local_catalog(p):
@@ -626,9 +658,11 @@ def resolve_ref(ref, base=None, public=None, sample=None):
     hit = cartostore.lookup(ref)
     if hit is None:
         close = cartostore.close_matches(ref)
-        raise UserFixableError(f"unknown dataset '{ref}': not a Runbook Alias, a local Catalog, a Catalog URL or a "
+        err = UserFixableError(f"unknown dataset '{ref}': not a Runbook Alias, a local Catalog, a Catalog URL or a "
                                "CartoStore id" + (f" (did you mean {', '.join(close)}?)" if close else "")
                                + ". Search with `cartoagent datasets search TEXT`")
+        err.unknown_dataset = ref   # open_dataset: the word may be an Alias of a Runbook that was not named
+        raise err
     kind, row = hit
     if kind == "collection":
         members = [str(x) for x in (row.get("datasets") if row.get("datasets") is not None else [])]
@@ -1089,6 +1123,102 @@ def _detect_run(catalog):
         return None
 
 
+def _aliases_for(spec, runbook, out):
+    """runbook_aliases(with_names=True) for open_dataset. When no Runbook was named and the one the current
+    folder lies in cannot be read (a runbook.yaml with a mistake, or a folder that only happens to hold a file of
+    that name), a `spec` that is not one of its Aliases is opened as it was before, with one warning; a `spec`
+    that is one of its Aliases gets the error."""
+    try:
+        return runbook_aliases(runbook, out, with_names=True)
+    except UserFixableError as e:
+        if _active_runbook(runbook, out)[2] != HERE:
+            raise
+        try:
+            is_alias = spec in runbook_aliases(runbook, out)[0]
+        except UserFixableError:
+            is_alias = False
+        if is_alias:
+            raise
+        log.warning("the Runbook folder you are in is not used to look up names of Datasets (Aliases): %s", e)
+        return {}, None, None, {}
+
+
+def _warn_other_meaning(spec, target, rb_name):
+    """One warning when a word opened as an Alias only because the user stands in that Runbook's folder (no
+    Runbook was named) would mean something else outside it: a folder or file of that name in the current
+    folder, or a CartoStore id. The Alias is still used; the warning says how to ask for the other one. The
+    CartoStore index is looked at only when it is on this computer already (a warning never downloads)."""
+    if str(target).strip() == spec:
+        return
+    use = f"it is read here as the name (Alias) the Runbook {rb_name} gives to a Dataset ({target}), because " \
+          "the command was typed inside that Runbook's folder"
+    try:
+        if Path(spec).exists():
+            log.warning("'%s' is also a folder or file in the current folder; %s. For the folder, type ./%s",
+                        spec, use, spec)
+            return
+        from cartoagent import cartostore
+        for fn in ("datasets.parquet", "collections.parquet"):
+            ref = _join(cartostore.index_url(), fn)
+            if is_remote(ref) and not remote_cache_path(ref).is_file():
+                return
+        hit = cartostore.lookup(spec)
+    except Exception as e:   # noqa: BLE001 - only a warning is at stake
+        log.debug("other meanings of %s not looked up: %s", spec, e)
+        return
+    if hit is not None:
+        log.warning("'%s' is also a CartoStore id; %s. For the CartoStore Dataset, type the command outside the "
+                    "Runbook's folder or give its Catalog URL (cartoagent datasets search %s)", spec, use, spec)
+
+
+MAX_RUNBOOKS_NAMED = 5   # Runbooks listed when a word is an Alias of other Runbooks
+
+
+def _runbooks_with_alias(spec, active_dir=None):
+    """The Runbooks (other than the active one) that give the Alias `spec` to a Dataset, at most
+    MAX_RUNBOOKS_NAMED + 1 of them: [{runbook, location, option}], where `option` is the `--runbook X` that
+    reaches that Runbook from the current folder. [] when the word cannot be an Alias or the look fails (this
+    only words an error)."""
+    if not spec or "/" in spec or os.sep in spec or is_remote(spec):
+        return []
+    from cartoagent import runbook as rbmod
+    try:
+        active = Path(active_dir).resolve() if active_dir is not None else None
+        found = [r for r in rbmod.with_alias(spec) if Path(r["path"]).resolve() != active]
+        return [{"runbook": r["name"], "location": r["location"], "option": rbmod.option(r["path"]).strip(),
+                 "folder": str(r["path"])}
+                for r in found[:MAX_RUNBOOKS_NAMED + 1]]
+    except Exception as e:   # noqa: BLE001 - a hint never replaces the error it words
+        log.debug("Runbooks with the Alias %s not listed: %s", spec, e)
+        return []
+
+
+def _alias_elsewhere_message(spec, found, active=None):
+    """The 'unknown dataset' message for a word that is an Alias of other Runbooks (`found`, from
+    _runbooks_with_alias)."""
+    import shlex
+    from cartoagent import tools
+    # the whole command to type, when a cartoagent command is running and it names no Runbook yet
+    line = tools.command_line() if tools._STATE.get("argv") is not None else None
+    if line and any(w == "--runbook" or w.startswith("--runbook=") for w in line):
+        line = None
+    typed = shlex.join(line) if line else None
+    head = f"unknown dataset '{spec}'" + (f" in the Runbook {active}" if active else "") + ": "
+    shown = found[:MAX_RUNBOOKS_NAMED]
+    where = shown[0].get("folder")
+    inside = "(or type the command inside that Runbook's folder" + (f", {where}" if where else "") + ")"
+    if len(found) == 1:
+        r = found[0]
+        fix = f"Add the Runbook: {typed} {r['option']}" if typed else f"Give that Runbook: {r['option']}"
+        return (f"{head}'{spec}' is a name (Alias) that the Runbook {r['runbook']} gives to a Dataset. "
+                f"{fix}   {inside}.")
+    more = ", and more" if len(found) > len(shown) else ""
+    names = ", ".join(f"{r['runbook']} ({r['location']})" for r in shown) + more
+    fix = f"{typed} {shown[0]['option']}" if typed else shown[0]["option"]
+    return (f"{head}'{spec}' is a name (Alias) that several Runbooks give to a Dataset, and not always to the "
+            f"same one: {names}. Add the Runbook you mean, for example: {fix}   {inside}.")
+
+
 def open_dataset(spec, sample=None, model=None, runbook=None, out=None, remote=None, names=None, draft_names=None):
     """Resolve `spec` (Runbook Alias, Run directory, local Catalog, Catalog URL or CartoStore id; see the module
     docstring). `remote` is accepted for miniagent compatibility and ignored: the input decides the Access mode.
@@ -1096,20 +1226,35 @@ def open_dataset(spec, sample=None, model=None, runbook=None, out=None, remote=N
     the command's settings (configure_session)."""
     spec = str(spec).strip()          # zsh: D="-d ds"; .. $D passes ' ds' (no word splitting)
     sample = sample.strip() if isinstance(sample, str) else sample
-    aliases, rb_name, rb_dir, names_map = runbook_aliases(runbook, out, with_names=True)
+    aliases, rb_name, rb_dir, names_map = _aliases_for(spec, runbook, out)
     alias, hint = None, None
     if spec in aliases:
         alias = spec
         _, entries, _, _ = _runbook_context(runbook, out)
         target, hint = _alias_target(alias, entries.get(alias) or {"ref": aliases[spec]}, rb_dir)
+        if _active_runbook(runbook, out)[2] == HERE:
+            # no Runbook was named: say, as the other commands do, when the Runbook the user stands in is not
+            # the one its name leads to from elsewhere (a copy); otherwise the line below is enough
+            from cartoagent import runbook as rbmod
+            rbmod.find(rb_name)
+            _warn_other_meaning(spec, target, rb_name)
         log.info("dataset %s: Alias in runbook %s -> %s", alias, rb_name, target)
         res = resolve_ref(target, base=rb_dir, public=hint, sample=sample)
     else:
         try:
             res = resolve_ref(spec, sample=sample)
         except UserFixableError as e:
-            if aliases:
-                raise UserFixableError(f"{e} Aliases of runbook {rb_name}: {', '.join(aliases)}") from e
+            known = f" Aliases of runbook {rb_name}: {', '.join(aliases)}" if aliases else ""
+            if known and not str(e).rstrip().endswith("."):
+                known = "." + known
+            if getattr(e, "unknown_dataset", None) is not None:
+                found = _runbooks_with_alias(spec, rb_dir)
+                if found:
+                    err = UserFixableError(_alias_elsewhere_message(spec, found, rb_name) + known)
+                    err.result = {"alias_of_runbooks": found}   # cli.invoke: `result` of the --json error
+                    raise err from e
+            if known:
+                raise UserFixableError(f"{e}{known}") from e
             raise
     from cartoagent import names as nmod
     if sample is None and res.get("sample"):   # -d <run>/fic/samples/<s> of a Multi-sample Run directory

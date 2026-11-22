@@ -66,7 +66,8 @@ def add_dataset_args(p, model=True, roi=True, positional=False, required=True, c
                         "(required when there are several)")
     g.add_argument("--runbook", type=stripped, default=None,
                    help="Runbook whose Aliases (runbook.yaml `datasets:`) name Datasets (default: "
-                        "$CARTOAGENT_RUNBOOK, or the Runbook an --out path lies in)")
+                        "$CARTOAGENT_RUNBOOK, or the Runbook an --out path lies in, else the Runbook the current "
+                        "folder lies in)")
     if model:
         g.add_argument("--model", "-m", type=stripped,
                        help="model id, any spelling (t12-f48, t12_f48); required when the Dataset has several")
@@ -95,7 +96,7 @@ def _add_names_args(g):
 
 def add_output_args(p, required=True):
     p.add_argument("--out", "-o", required=required,
-                   help="output prefix (e.g. personal/<name>/results/glom). Parent dirs are created.")
+                   help="output prefix (e.g. personal/<name>/common/01-regions/cache/glom). Parent dirs are created.")
     return p
 
 
@@ -152,6 +153,25 @@ def _command_name(args):
     return " ".join(x for x in (name, sub) if x)
 
 
+NOTE = "note"     # log.warning(text, extra={NOTE: True}): printed as it is, kept in `warnings` of --json
+LOG_FORMAT = "[cartoagent %(levelname)s] %(message)s"
+
+
+class _Format(logging.Formatter):
+    """`[cartoagent WARNING] text` for every line but a note: a line that is good to know and asks nothing (which
+    folder a command works on) is printed as it is. It is logged as a warning, so --json keeps it in `warnings`."""
+
+    def format(self, record):
+        if getattr(record, NOTE, False):
+            return record.getMessage()
+        return super().format(record)
+
+
+def note(text):
+    """Say one note: plain text on stderr, with no level in front, and an entry of `warnings` under --json."""
+    log.warning("%s", text, extra={NOTE: True})
+
+
 class _WarningCollector(logging.Handler):
     def __init__(self):
         super().__init__(level=logging.WARNING)
@@ -173,8 +193,141 @@ def _log_command(argv):
         log.warning("cannot append to CARTOAGENT_CMDLOG=%s: %s", path, e)
 
 
+# ---------------------------------------------------------------- the pages of a Runbook, after a command
+#
+# The commands that change what the pages of a Runbook list (index.html, prompt.html and the first cell of the
+# Report notebook). When one of them ends, the pages are brought up to date (`pages.write.refresh_after`), under
+# these rules: only for the outermost command of this process and never for a command that a notebook step runs;
+# never with --dry-run; only after exit 0, or after a failed `notebook run`; only when the
+# Runbook already has its Front page; never with CARTOAGENT_PAGES=off. A failure is one warning line and changes
+# neither the exit code nor the result; a page of an earlier version that is taken away gets one log line.
+# `runbook new | share | commit | promote` and `report export` write the
+# pages themselves, at the right moment inside their own work (cartoagent/runbook.py, report/export.py).
+PAGE_COMMANDS = frozenset({
+    "notebook new", "notebook run", "notebook backup",
+    "figures add", "figures remove", "figures rename", "figures accept", "figures verify", "figures refresh",
+    "report recheck", "report convert",
+    "annotate apply", "names approve", "roi review merge",
+})
+# (a `notebook run` that stops at a cell has still run the cells before it, so what the pages show may have changed)
+PAGE_COMMANDS_AFTER_FAILURE = frozenset({"notebook run"})
+_STEP_ENV = ("CARTOAGENT_STEP", "CARTOAGENT_NOTEBOOK")    # set for what a notebook session runs (notebook/__init__)
+_DEPTH = {"n": 0}                                         # calls of invoke() that have not ended yet
+
+
+def _full_command_name(args):
+    """The command with every level of subcommand: `roi review merge`, where `_command_name` gives `roi review`."""
+    words = []
+    name = getattr(args, "command", None)
+    while name:
+        words.append(name)
+        name = getattr(args, f"{name}_command", None)
+    return " ".join(words)
+
+
+def _runbook_above(path):
+    """The Runbook folder a path lies in (the nearest folder above it that holds runbook.yaml), or None."""
+    from pathlib import Path
+    try:
+        p = Path(os.path.expanduser(str(path))).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    for d in [p] + list(p.parents):
+        if (d / "runbook.yaml").is_file():
+            return d
+    return None
+
+
+def _path_texts(value):
+    """Every text inside a value (a text, a path, a list or a dict of them) that could name a file."""
+    if isinstance(value, os.PathLike):
+        yield os.fspath(value)
+    elif isinstance(value, str):
+        if value and "\n" not in value and len(value) < 1024:
+            yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _path_texts(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value[:50]:
+            yield from _path_texts(v)
+
+
+def _pages_root(args, result):
+    """The Runbook folder a command worked on, or None: --runbook (or --manifest, or $CARTOAGENT_RUNBOOK), else
+    the Runbook that a file the command names in its result lies in, else one named in its arguments, else the
+    Runbook the current folder lies in."""
+    from pathlib import Path
+    manifest = getattr(args, "manifest", None)
+    if manifest:
+        found = _runbook_above(Path(str(manifest)).parent)
+        if found is not None:
+            return found
+    name = getattr(args, "runbook", None) or os.environ.get("CARTOAGENT_RUNBOOK")
+    if name:
+        if (Path(str(name)) / "runbook.yaml").is_file():
+            return Path(str(name)).resolve()
+        try:
+            from cartoagent import runbook as rbmod
+            return Path(rbmod.find(str(name).strip())[1]).resolve()
+        except CartoagentError:
+            pass
+    own = {k: v for k, v in vars(args).items() if k not in ("func", "command", "runbook", "manifest")}
+    for source in (result if isinstance(result, dict) else None, own):
+        for text in _path_texts(source or {}):
+            full = os.path.expanduser(text)
+            # a file that is there, or one about to be written into a folder that is there (--out PREFIX)
+            if os.path.exists(full) or (os.path.isabs(full) and os.path.isdir(os.path.dirname(full))):
+                found = _runbook_above(text)
+                if found is not None:
+                    return found
+    return _runbook_above(Path.cwd())
+
+
+def _pages_after(args, result, failed=False):
+    """Bring the pages of the Runbook up to date at the end of a command (the rules are above PAGE_COMMANDS).
+    Never raises. A failure is logged as one warning, which is also how it gets into the `warnings` of --json."""
+    try:
+        if _DEPTH["n"] != 1 or any(os.environ.get(v) for v in _STEP_ENV):
+            return
+        command = _full_command_name(args)
+        if command not in (PAGE_COMMANDS_AFTER_FAILURE if failed else PAGE_COMMANDS):
+            return
+        if tools.is_dry_run() or any(v is True for k, v in vars(args).items() if k.startswith("dry_run")):
+            return
+        if command == "notebook backup" and not getattr(args, "restore", None):
+            return                              # a copy made for safety changes nothing the pages list
+        from cartoagent.pages import write as pages_write
+        if not pages_write.pages_wanted():
+            return
+        root = _pages_root(args, result)
+        if root is None:
+            return
+        res = pages_write.refresh_after(command, root)
+        pages_write.say_removed(res.get("removed"))
+        warning = res.get("warning")
+    except Exception as e:   # noqa: BLE001 - a page never fails a command
+        warning = f"the pages were not updated: {type(e).__name__}: {e}"
+    if warning:
+        log.warning("%s", warning)
+
+
 def invoke(argv=None):
-    """Parse and run one command. Returns (exit_code, payload) where payload is the --json object."""
+    """Parse and run one command. Returns (exit_code, payload) where payload is the --json object.
+    One command at a time per process: a call may sit inside another (the outer command's settings are put back
+    when the inner one ends), but two calls that overlap in time (two threads) are not supported, because the
+    command line for records, tools.configure and the logging setup are process-wide."""
+    _DEPTH["n"] += 1
+    outer_json = _OUT.get("json")
+    try:
+        return _invoke(argv)
+    finally:
+        _DEPTH["n"] -= 1
+        if _DEPTH["n"] > 0:
+            _OUT["json"] = outer_json   # a command run inside another does not change how the outer one prints
+
+
+def _invoke(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
     try:
@@ -185,9 +338,15 @@ def invoke(argv=None):
         return code, {"ok": code == 0, "command": None, "exit_code": code,
                       "error": None if code == 0 else "UsageError", "message": None if code == 0 else "usage error"}
     _OUT["json"] = bool(args.json)
+    if _DEPTH["n"] <= 1:
+        rbmod = sys.modules.get("cartoagent.runbook")
+        if rbmod is not None:
+            rbmod.new_command()     # a line that is said once for each command (which folder a name led to)
     _log_command(argv)
     level = logging.WARNING - 10 * min(args.verbose + 1, 2)  # default INFO, -v DEBUG
-    logging.basicConfig(level=level, format="[cartoagent %(levelname)s] %(message)s", stream=sys.stderr, force=True)
+    logging.basicConfig(level=level, format=LOG_FORMAT, stream=sys.stderr, force=True)
+    for handler in logging.getLogger().handlers:
+        handler.setFormatter(_Format(LOG_FORMAT))
     collector = _WarningCollector()
     log.addHandler(collector)
     tools.configure(dry_run=args.dry_run, threads=args.threads)
@@ -198,6 +357,8 @@ def invoke(argv=None):
             dsmod.configure_session(getattr(args, "names", None), args.draft_names)
         else:
             dsmod.reset_session()
+    # records carry the argv given here, not the command line of the host process (a notebook kernel, Lambda, tests)
+    host_argv = tools.set_invoked_argv(["cartoagent"] + argv)
     try:
         if not getattr(args, "func", None):
             parser.print_help(sys.stderr)
@@ -210,6 +371,8 @@ def invoke(argv=None):
                        "message": f"'{command}' needs a subcommand"}
         except CartoagentError as e:
             log.error("%s: %s", type(e).__name__, e)
+            if e.exit_code != 2:                # a usage error ran nothing
+                _pages_after(args, getattr(e, "result", None), failed=True)
             payload = {"ok": False, "command": command, "exit_code": e.exit_code, "error": type(e).__name__,
                        "message": str(e), "warnings": collector.messages}
             if isinstance(e, AmbiguousError) and e.choices is not None:
@@ -227,6 +390,8 @@ def invoke(argv=None):
         code = 0
         if isinstance(result, int):  # legacy: a bare exit code
             code, result = result, None
+        if code == 0:
+            _pages_after(args, result)
         payload = {"ok": code == 0, "command": command, "exit_code": code, "result": result or {},
                    "warnings": collector.messages}
         names = dsmod.session_names_summary() if dsmod is not None else {}
@@ -238,6 +403,7 @@ def invoke(argv=None):
         if dsmod is not None:
             dsmod.reset_session()
         log.removeHandler(collector)
+        tools.set_invoked_argv(host_argv)
         tools.configure()   # a --dry-run must not leak into later in-process calls (tests, a warm Lambda)
 
 
@@ -250,6 +416,8 @@ def _add_genes_all_kept(payload):
 
 
 def main(argv=None):
+    from cartoagent import paths
+    paths.apply_workspace_env()   # the Workspace's Runbook, threads and offline settings, under any coding agent
     code, payload = invoke(argv)
     if _OUT["json"]:
         print(json.dumps(tools.json_safe(payload), default=str, allow_nan=False))

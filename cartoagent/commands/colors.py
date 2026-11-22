@@ -67,7 +67,7 @@ def register(subparsers):
                    help="Sample of a Multi-sample dataset given with -d (required when there are several)")
     g.add_argument("--runbook", type=stripped, default=None,
                    help="Runbook whose Aliases name Datasets (default: $CARTOAGENT_RUNBOOK, or the Runbook an "
-                        "--out path lies in)")
+                        "--out path lies in, else the Runbook the current folder lies in)")
     g.add_argument("--ref-colors", metavar="TSV", help="reference layer colours (K/hex table) instead of -d")
     p.add_argument("--reverse", action="store_true", help="colour layer A by layer B instead")
     p.add_argument("--roi", action="append", default=[],

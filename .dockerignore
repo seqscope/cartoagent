@@ -10,6 +10,8 @@ runbooks/*/results/
 .pytest_cache/
 .git/
 .claude/
+.agents/
+.github/
 **/.DS_Store
 # Tools are rebuilt inside the image from source: drop host builds.
 extern/punkst/build/

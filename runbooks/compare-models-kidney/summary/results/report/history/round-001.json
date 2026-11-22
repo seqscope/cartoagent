@@ -1,0 +1,245 @@
+{
+  "round": 1,
+  "date": "2026-11-21",
+  "title": "Three models of one kidney section: glomeruli and an immune infiltrate",
+  "claims": [
+    {
+      "id": "c_glom",
+      "title": "(a)(i) Glomeruli: is there a clear winner?",
+      "status": "supported",
+      "statement": "No. A model's score for a cell type is the F1 of its best label: 1 means that one label holds the cell type's marker molecules and nothing else. Averaged over podocytes, glomerular endothelium and mesangial cells, t12-f48 scores {{num:glom_t48}}. Xenium Ranger scores {{num:glom_xr}} when its cluster profiles are applied to every pixel instead of to segmented cells (\"Xenium Ranger pixels\"). The two are tied: each is ahead in some of the five glomeruli. snRNA-seq ({{num:glom_sc}}) is behind Xenium Ranger pixels in all five glomeruli and behind t12-f48 in four of them; in glom_03 snRNA-seq is slightly ahead of t12-f48 ({{num:glom03_sc}} against {{num:glom03_t48}}). Xenium Ranger on its segmented cells (\"Xenium Ranger cells\", {{num:glom_xrc}}) is behind the other three in all five. See {{item:glom_scores}} and {{item:glom_dot}}."
+    },
+    {
+      "id": "c_inf",
+      "title": "(b)(i) Immune infiltrate: is there a clear winner?",
+      "status": "supported",
+      "statement": "Yes: t12-f48. Averaged over {{num:inf_n_types}} immune cell types, its F1 is {{num:inf_t48}}, against {{num:inf_sc}} for snRNA-seq, {{num:inf_xrc}} for Xenium Ranger cells and {{num:inf_xr}} for Xenium Ranger pixels. A model resolves a cell type when at least half of the cell type's marker molecules are in labels whose marker molecules come mostly from that cell type. t12-f48 resolves {{num:inf_t48_res}} of the {{num:inf_n_types}} cell types (T cells, cytotoxic T and NK cells, B cells and plasma cells). The other models resolve none, because each puts most of the infiltrate in one immune label. t12-f48 also has the best score for two of the three gene programs: dividing cells (factor 38, F1 {{num:prolif_t48}}) and the response to IFN-gamma (factor 40, F1 {{num:ifng_t48}}). See {{item:inf_scores}} and {{item:inf_dot}}."
+    },
+    {
+      "id": "c_sim",
+      "title": "(ii) How similar are the models' pixel-level labels?",
+      "status": "supported",
+      "statement": "The labels agree more in the glomeruli than in the infiltrate, for every pair of models. Agreement is counted molecule by molecule as NMI (normalized mutual information): 1 when two models' labels carry the same information, 0 when they are unrelated. In the glomeruli the closest pair is t12-f48 and Xenium Ranger pixels (NMI {{num:nmi_glom}}); t12-f48 and snRNA-seq reach {{num:nmi_glom_sc}}. All models agree on podocytes and divide endothelium and mesangium differently. In the infiltrate the highest pair reaches {{num:nmi_inf_max}}. The other models put most of the infiltrate in one immune label, and t12-f48 divides that label among several factors: of the molecules in snRNA-seq label 29, {{num:inf_29_to13}} are in the T-cell factor 13 and {{num:inf_29_to17}} in the B-cell factor 17. See {{item:glom_flow}} and {{item:inf_flow}}. The flows and the crosstabs show Xenium Ranger on its segmented cells."
+    }
+  ],
+  "numbers": {
+    "glom_t48": {
+      "label": "glomeruli, t12-f48 mean F1",
+      "value": 0.7731,
+      "display": "0.773"
+    },
+    "glom_xr": {
+      "label": "glomeruli, Xenium Ranger pixels mean F1",
+      "value": 0.7638,
+      "display": "0.764"
+    },
+    "glom_sc": {
+      "label": "glomeruli, snRNA-seq mean F1",
+      "value": 0.6997,
+      "display": "0.700"
+    },
+    "glom_xrc": {
+      "label": "glomeruli, Xenium Ranger cells mean F1",
+      "value": 0.6304,
+      "display": "0.630"
+    },
+    "glom_n_types": {
+      "label": "glomeruli, cell types in the mean",
+      "value": 3,
+      "display": "3"
+    },
+    "glom03_sc": {
+      "label": "glom_03, snRNA-seq mean F1",
+      "value": 0.7731,
+      "display": "0.773"
+    },
+    "glom03_t48": {
+      "label": "glom_03, t12-f48 mean F1",
+      "value": 0.7578,
+      "display": "0.758"
+    },
+    "pod_t48": {
+      "label": "podocyte marker molecules in the best t12-f48 label",
+      "value": 0.8959,
+      "display": "90%"
+    },
+    "pod_xr": {
+      "label": "podocyte marker molecules in the best Xenium Ranger pixels label",
+      "value": 0.7799,
+      "display": "78%"
+    },
+    "pod_sc": {
+      "label": "podocyte marker molecules in the best snRNA-seq label",
+      "value": 0.6668,
+      "display": "67%"
+    },
+    "pod_xrc": {
+      "label": "podocyte marker molecules in the best Xenium Ranger cells label",
+      "value": 0.5702,
+      "display": "57%"
+    },
+    "mes_sc": {
+      "label": "glomeruli, snRNA-seq F1 for the mesangial genes",
+      "value": 0.7823,
+      "display": "0.78"
+    },
+    "mes_t48": {
+      "label": "glomeruli, t12-f48 F1 for the mesangial genes",
+      "value": 0.7712,
+      "display": "0.77"
+    },
+    "inf_t48": {
+      "label": "infiltrate, t12-f48 mean F1",
+      "value": 0.4671,
+      "display": "0.467"
+    },
+    "inf_sc": {
+      "label": "infiltrate, snRNA-seq mean F1",
+      "value": 0.2612,
+      "display": "0.261"
+    },
+    "inf_xr": {
+      "label": "infiltrate, Xenium Ranger pixels mean F1",
+      "value": 0.183,
+      "display": "0.183"
+    },
+    "inf_xrc": {
+      "label": "infiltrate, Xenium Ranger cells mean F1",
+      "value": 0.1881,
+      "display": "0.188"
+    },
+    "inf_n_types": {
+      "label": "infiltrate, immune cell types in the mean",
+      "value": 8,
+      "display": "8"
+    },
+    "inf_t48_res": {
+      "label": "infiltrate, cell types resolved by t12-f48",
+      "value": 4,
+      "display": "4"
+    },
+    "inf_t48_prog": {
+      "label": "infiltrate, t12-f48 mean F1 of the three gene programs",
+      "value": 0.6465,
+      "display": "0.646"
+    },
+    "prolif_t48": {
+      "label": "infiltrate, t12-f48 F1 for dividing cells",
+      "value": 0.8873,
+      "display": "0.89"
+    },
+    "ifng_t48": {
+      "label": "infiltrate, t12-f48 F1 for the response to IFN-gamma",
+      "value": 0.8484,
+      "display": "0.85"
+    },
+    "mac_owned": {
+      "label": "macrophage and monocyte marker molecules in t12-f48 factors 10 and 15",
+      "value": 0.4601,
+      "display": "46%"
+    },
+    "mast_molecules": {
+      "label": "mast-cell marker molecules in the infiltrate",
+      "value": 89,
+      "display": "89"
+    },
+    "nmi_glom": {
+      "label": "glomeruli NMI, t12-f48 and Xenium Ranger pixels",
+      "value": 0.5518,
+      "display": "0.55"
+    },
+    "nmi_glom_sc": {
+      "label": "glomeruli NMI, t12-f48 and snRNA-seq",
+      "value": 0.3833,
+      "display": "0.38"
+    },
+    "nmi_inf_max": {
+      "label": "infiltrate NMI, snRNA-seq and Xenium Ranger pixels (the highest of any pair)",
+      "value": 0.3222,
+      "display": "0.32"
+    },
+    "inf_within": {
+      "label": "infiltrate, t12-f48 within Xenium Ranger pixels (a_within_b)",
+      "value": 0.5405,
+      "display": "0.54"
+    },
+    "inf_within_rev": {
+      "label": "infiltrate, Xenium Ranger pixels within t12-f48 (b_within_a)",
+      "value": 0.1644,
+      "display": "0.16"
+    },
+    "inf_within_c": {
+      "label": "infiltrate, t12-f48 within Xenium Ranger cells (a_within_b)",
+      "value": 0.2504,
+      "display": "0.25"
+    },
+    "inf_within_rev_c": {
+      "label": "infiltrate, Xenium Ranger cells within t12-f48 (b_within_a)",
+      "value": 0.145,
+      "display": "0.14"
+    },
+    "pod_17_in_31": {
+      "label": "glomeruli, share of snRNA-seq label 17 in t12-f48 factor 31",
+      "value": 0.9659,
+      "display": "97%"
+    },
+    "k27_in_19": {
+      "label": "glomeruli, share of t12-f48 factor 27 in snRNA-seq label 19",
+      "value": 0.5948,
+      "display": "59%"
+    },
+    "inf_molecules": {
+      "label": "molecules in the infiltrate",
+      "value": 187556,
+      "display": "187,556"
+    },
+    "n_labels": {
+      "label": "labels named from their genes (3 models)",
+      "value": 103,
+      "display": "103"
+    },
+    "inf_sc29": {
+      "label": "infiltrate, share of the molecules snRNA-seq labels that are in label 29",
+      "value": 0.719265,
+      "display": "72%"
+    },
+    "inf_xr23": {
+      "label": "infiltrate, share of the molecules Xenium Ranger pixels label that are in cluster 23",
+      "value": 0.835295,
+      "display": "84%"
+    },
+    "inf_xrc23": {
+      "label": "infiltrate, share of the molecules Xenium Ranger cells label that are in cluster 23",
+      "value": 0.607839,
+      "display": "61%"
+    },
+    "inf_29_to13": {
+      "label": "share of snRNA-seq label 29 that is in t12-f48 factor 13",
+      "value": 0.378354,
+      "display": "38%"
+    },
+    "inf_29_to17": {
+      "label": "share of snRNA-seq label 29 that is in t12-f48 factor 17",
+      "value": 0.365077,
+      "display": "37%"
+    }
+  },
+  "items": {
+    "regions": "The section with the five glomeruli and the infiltrate",
+    "glom_dot": "Glomeruli: marker genes by label of each model (draft names)",
+    "glom_xt_sc": "Glomeruli: crosstab of the labels of t12-f48 and snRNA-seq (draft names)",
+    "glom_xt_xrc": "Glomeruli: crosstab of the labels of t12-f48 and Xenium Ranger cells (draft names)",
+    "glom_flow": "Glomeruli: flows of molecules between snRNA-seq, t12-f48 and Xenium Ranger cells (draft names)",
+    "glom_scores": "Glomeruli: F1 of the best label for each cell type",
+    "inf_dot": "Infiltrate: marker genes by label of each model (draft names)",
+    "inf_xt_sc": "Infiltrate: crosstab of the labels of t12-f48 and snRNA-seq (draft names)",
+    "inf_xt_xrc": "Infiltrate: crosstab of the labels of t12-f48 and Xenium Ranger cells (draft names)",
+    "inf_flow": "Infiltrate: flows of molecules between snRNA-seq, t12-f48 and Xenium Ranger cells (draft names)",
+    "inf_scores": "Infiltrate: F1 of the best label for each cell type and gene program",
+    "glom_tab": "Glomeruli: scores of each marker set (draft names)",
+    "glom_roi": "Glomeruli: mean F1 of each model in each glomerulus",
+    "inf_tab": "Infiltrate: scores of each marker set (draft names)",
+    "agreement": "Agreement between each pair of models, molecule by molecule"
+  },
+  "questions": []
+}

@@ -5,7 +5,7 @@ PLATFORM ?= linux/$(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm6
 
 .PHONY: setup tools pmtiles test lint-skills docs docs-serve docs-private docker docker-multiarch docker-test lambda-test clean-docs
 
-setup:            ## venv, tools, go-pmtiles, skill links (scripts/setup.sh)
+setup:            ## venv, tools, go-pmtiles, skill links for every coding agent (scripts/setup.sh)
 	scripts/setup.sh
 
 tools:            ## build punkst, pmpoint, spatula from extern/

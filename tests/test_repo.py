@@ -1,6 +1,7 @@
 """Group repositories and the Runbook tiers: personal, group, public. The user clones, pulls and pushes with git;
 cartoagent never contacts the remote (`repo list` is local, `runbook commit` commits locally)."""
 
+from pathlib import Path
 import shutil
 import subprocess
 
@@ -115,9 +116,22 @@ def test_commit_refuses_personal_runbooks(run_json, checkout, workspace):
     assert code == 4 and "no group runbook named 'solo'" in payload["message"]
 
 
+def _asked(folder):
+    """What every Runbook records before anything else: the prompt, what was asked in bullets, and the answer."""
+    from cartoagent import runbook
+    folder = Path(folder)
+    (folder / "prompts" / "2026-11-21-question.md").write_text("> Which factors mark the glomeruli?\n")
+    meta = runbook.load_meta(folder)
+    meta["summary"] = "Factors 3 and 7 mark the glomeruli."
+    meta["prompt"] = {"file": "prompts/2026-11-21-question.md",
+                      "summary": ["One kidney section.", "Which factors mark the glomeruli?"]}
+    runbook.write_meta(folder, meta)
+
+
 def test_promote_a_group_runbook(run_json, checkout, workspace, remote):
     clone = _clone(remote, workspace)
-    run_json("runbook", "new", "ready", "--group", "cartoagent-seqscope", "--dataset", f"kidney={KIDNEY}")
+    made = run_json("runbook", "new", "ready", "--group", "cartoagent-seqscope", "--dataset", f"kidney={KIDNEY}")
+    _asked(made[1]["result"]["path"])
     run_json("runbook", "commit", "ready")
     code, payload = run_json("runbook", "promote", "ready", "--no-transcripts", "--remove-private")
     assert code == 0, payload
@@ -169,6 +183,7 @@ def test_same_name_in_two_private_tiers_is_never_guessed(run_json, checkout, wor
 def test_remove_private_never_loses_transcripts(run_json, checkout, workspace):
     run_json("runbook", "new", "talky", "--personal", "--dataset", f"kidney={KIDNEY}")
     src = workspace / "personal" / "talky"
+    _asked(src)
     (src / "transcripts" / "2026-11-07_abcd.prompts.md").write_text("# s\n")
     code, payload = run_json("runbook", "promote", "talky", "--no-transcripts", "--remove-private")
     assert code == 4 and "transcripts" in payload["message"]

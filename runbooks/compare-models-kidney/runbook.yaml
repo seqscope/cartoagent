@@ -1,20 +1,44 @@
 name: compare-models-kidney
 title: 'Three models of one kidney section: glomeruli and an immune infiltrate'
 summary: >-
-  Compares three models of one Xenium kidney section (pixel-level LDA t12-f48, an snRNA-seq projection and
-  Xenium Ranger cell clusters) on five glomeruli and an immune infiltrate, with regions found from marker genes
-  alone and cell types scored by canonical markers. t12-f48 clearly resolves the infiltrate best; in glomeruli
-  t12-f48 and Xenium Ranger's pixel decode are tied.
+  This Runbook compares three models of one Xenium kidney section, in five glomeruli and an immune infiltrate:
+  t12-f48 (an LDA model with 48 factors), the snRNA-seq projection and Xenium Ranger. In the glomeruli there is
+  no clear winner: t12-f48 ties with Xenium Ranger when Xenium Ranger's clusters are applied to every pixel
+  instead of to its segmented cells. In the infiltrate t12-f48 is the clear winner: it resolves four of the eight immune cell
+  types that were scored, and the other models resolve none, because each puts most of the infiltrate in one
+  immune label.
+prompt:
+  file: prompts/2026-11-21-compare-models.md
+  label: not a verbatim prompt; reconstructed post-hoc
+  date: '2026-11-21'
+  summary:
+  - One Xenium section of human kidney (an IgA nephropathy study), from CartoStore.
+  - 'Compare three models: t12-f48 (48-factor LDA), the snRNA-seq projection and Xenium Ranger.'
+  - 'Two regions, each on its own: (a) the glomeruli and (b) the immune infiltrate in the middle of the section.'
+  - 'Questions: (i) how well each model shows the cell types and gene programs, (ii) how similar the models''
+    pixel-level labels are, (iii) the advantages and disadvantages of each; name a winner if there is a clear one.'
+  - Name every label from its genes, not from the names stored with the dataset.
+  - 'Figures: dot plots of marker genes, crosstabs of t12-f48 against the other two, and Sankey flows, with the
+    label number on every label.'
+asks:
+- Why is t12-f48 ahead in the infiltrate?
+- Which notebook made the infiltrate dot plot, and what does the size of a dot mean?
+- Add CD4 to the T-cell genes of the infiltrate dot plot and update the Report.
+- factor 27 looks like mesangial cells to me, not a mix. Check it against its genes and where it sits in the glomeruli.
+- What is out of date?
 status: draft
 created: '2026-11-04'
 datasets:
   kidney-sc: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
-skills: [find-datasets, define-regions, compare-annotations, characterize-programs, compare-models, spatial-maps]
+skills: [find-datasets, define-regions, annotate-factors, compare-annotations, characterize-programs, compare-models]
 organism: {kidney-sc: human}
 tissue: {kidney-sc: "kidney (IgA nephropathy study)"}
-names:                       # re-annotated 2026-11-05 (annotate evidence/apply/verify); all rows DRAFT
+names:                       # named from the genes 2026-11-05 (annotate evidence/apply/verify); all rows DRAFT
   kidney-sc:
     t12-f48: names/kidney-sc.t12-f48.tsv
-    t12-f24: names/kidney-sc.t12-f24.tsv
     scres1: names/kidney-sc.scres1.tsv
     xeniumranger: names/kidney-sc.xeniumranger.tsv
+# Judgement files kept beside the evidence they refer to: the Verifier's verdict on each name.
+# No notebook makes them and no run changes them; paths relative to this file's folder.
+judgements:
+- common/02-annotation-evidence/results/*.verdicts.tsv

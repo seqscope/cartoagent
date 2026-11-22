@@ -1,7 +1,7 @@
 """CartoScope sessions from the command line: launch URLs, ROI staging, Playwright scripts, a loopback file server.
 
-Nothing here contacts CartoScope or uploads anything. The functions write local files that a person, or a Claude
-Code agent driving the Playwright MCP browser in the user's own session, then uses:
+Nothing here contacts CartoScope or uploads anything. The functions write local files that a person, or an agent
+driving the Playwright MCP browser in the user's own session, then uses:
 
 - `launch_url` / `browser_target`: https://<host>/dataset?uri=<Catalog folder>, the zero-ROI session a review
   starts from (the URL the CartoScope dataset card's "Copy link to launch dataset" gives). CartoScope reads only

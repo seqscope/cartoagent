@@ -18,8 +18,8 @@ It is built in four levels:
 |---|---|---|
 | 1. Tools | [punkst](https://github.com/Yichen-Si/punkst) (extraction, DE, maps), [pmpoint](https://github.com/seqscope/pmpoint) (polygons), [spatula](https://github.com/seqscope/spatula), [go-pmtiles](https://github.com/protomaps/go-pmtiles) (raster basemaps) | `extern/` |
 | 2. CLI | `cartoagent <command>`: one reproducible operation each, with provenance and a `--json` result | `cartoagent/` |
-| 3. Skills | Claude Code instructions, one per *type of request*: which commands to chain, what to check, when to ask | `skills/` |
-| 4. Interaction | people or agents ask questions in Claude Code; Runbooks record worked analyses | `runbooks/` (public); a Workspace's `personal/` and `groups/` |
+| 3. Skills | instructions for the agent, one per *type of request*: which commands to chain, what to check, when to ask | `skills/` |
+| 4. Interaction | you ask questions in your coding agent (Claude Code, Codex, Antigravity, Copilot or another one); Runbooks record worked analyses | `runbooks/` (public); a Workspace's `personal/` and `groups/` |
 
 !!! note "Status: Tiers 0 to 3 done"
     The analysis commands on Catalogs, CartoScope operations, factor annotation and tissue domains are in, with
@@ -29,6 +29,8 @@ It is built in four levels:
 
 - **New here? Install cartoagent and run your own first investigation:** [Getting started](getting-started.md),
   step by step, from the build to a recorded analysis in your Workspace.
+- **Set up your coding agent, and check that it works with cartoagent:** [Using your coding agent](coding-agents.md),
+  then [A first analysis: IgAN kidney](first-analysis.md), a short request with the numbers a correct run gives.
 - **Learn the vocabulary** (Dataset, Multi-sample dataset, Catalog, Model, Factor, Layer, ROI, Runbook, …): the
   [Glossary](concepts/glossary.md).
 - **See how a Dataset reference becomes files, and what is cached:** [Datasets and Catalogs](concepts/datasets.md).
@@ -46,9 +48,10 @@ It is built in four levels:
 3. **Private by default.** Every new analysis starts in your Workspace, as a personal Runbook (this machine only)
    or a group Runbook (in your group's private GitHub repository), as you say, and becomes public only when you
    promote it into the checkout's `runbooks/`.
-4. **Reproducible.** Every output has a `.provenance.json`; every Runbook has a `run.sh` that rebuilds its
-   results from the Catalogs. Each figure you keep as a result (a display item) gets its own folder that rebuilds
-   it without an agent, and a check that compares the rebuild with the original pixel by pixel
-   ([Reproducible display items](guides/reproducible-display-items.md)).
+4. **Reproducible.** Every output has a `.provenance.json`; the analysis of a Runbook is kept in notebooks that
+   rebuild its results from the Catalogs, and one command says what is up to date
+   ([Working with notebooks](guides/notebooks.md)). Each figure you keep as a result (a display item) has its
+   own notebook that rebuilds it without an agent, and a check that compares the rebuild with the kept image
+   pixel by pixel ([Reproducible display items](guides/reproducible-display-items.md)).
 5. **Ask when it is a scientific decision.** Skills give the evidence and a recommendation, then wait for you
    (exit code 3 means "ask the user").

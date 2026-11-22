@@ -1,0 +1,174 @@
+<!-- Written by cartoagent (cartoagent runbook index compare-models-kidney). Do not edit: this page is written again after cartoagent commands run. To change what it shows, change the Runbook and run that command. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt: Three models of one kidney section: glomeruli and an immune infiltrate</title>
+<style>
+:root {
+  --bg: #fbfaf8; --surface: #ffffff; --surface-2: #f3f1ed; --border: #dedad3;
+  --text: #1d1c1a; --muted: #5f5b54; --faint: #8a857c;
+  --accent: #2856b8; --accent-soft: #e6ecfa; --hl: #fff3b0;
+  --ok: #1e7a3c; --ok-bg: #e2f3e7; --warn: #8a5a00; --warn-bg: #fbefd2;
+  --bad: #b3261e; --bad-bg: #fbe3e1; --open: #4a5568; --open-bg: #e9ecf1;
+  --code-bg: #f4f2ee;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
+    --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
+    --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
+    --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
+    --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
+    --code-bg: #232321; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+/* the top bar is sticky, so a place a link points at must stop below it (the bar is one row of three or four
+   short links, also on a phone) */
+html { scroll-padding-top: 4rem; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+code, pre { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code-bg); padding: .05em .3em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem;
+  overflow-x: auto; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 1.4rem 0 .5rem; }
+h1 { font-size: 1.7rem; margin-top: .6rem; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.08rem; }
+h4, h5, h6 { font-size: .95rem; margin: 1rem 0 .3rem; }
+p { margin: .5rem 0; }
+ul, ol { margin: .4rem 0; padding-left: 1.4rem; }
+img { max-width: 100%; height: auto; }
+table { border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: .3rem .7rem .3rem 0; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+details > summary { cursor: pointer; color: var(--muted); }
+.topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1100px; margin: 0 auto; padding: .45rem 16px; display: flex; flex-wrap: wrap;
+  gap: .1rem .3rem; align-items: center; }
+.topbar a { color: var(--muted); text-decoration: none; padding: .25rem .55rem; border-radius: 6px;
+  font-size: .92rem; }
+.topbar a, .topbar .off { white-space: nowrap; }
+.topbar a:hover { background: var(--surface-2); color: var(--text); }
+.topbar a[aria-current="page"] { color: var(--text); font-weight: 650; background: var(--surface-2); }
+.topbar .off { color: var(--faint); padding: .25rem .55rem; font-size: .92rem; }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 32px; }
+.muted, .why { color: var(--muted); }
+.why { font-size: .9em; }
+.copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
+.copyline { -webkit-user-select: all; user-select: all; padding: .2em .5em; border: 1px solid var(--border); }
+.copybtn { font: inherit; font-size: .8rem; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; }
+.copybtn:hover { background: var(--surface-2); }
+.copysaid { color: var(--muted); font-size: .8rem; }
+blockquote { margin: .6rem 0; padding: .1rem 1rem; border-left: 4px solid var(--border); color: var(--text);
+  background: var(--surface); border-radius: 0 8px 8px 0; }
+:target { background: var(--hl); outline: 6px solid var(--hl); border-radius: 2px; }
+.foot { max-width: 1100px; margin: 0 auto; padding: 12px 16px 28px; border-top: 1px solid var(--border);
+  color: var(--muted); font-size: .88rem; }
+@media print { .topbar { position: static; } .copybtn { display: none; } }
+</style>
+</head>
+<body>
+<nav class="topbar"><div class="topbar-in"><a href="index.html">Front page</a><a href="prompt.html" aria-current="page">Prompt</a><a href="summary/results/report.html">Report</a><!--cartoagent:bar-end--></div></nav>
+<main>
+<style>
+.sub { color: var(--muted); margin-top: 0; }
+.label { color: var(--muted); font-weight: 400; font-size: 1.1rem; }
+.prompt { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .4rem 1.1rem;
+  margin: .6rem 0 1rem; }
+.fname { color: var(--muted); font-size: .85rem; margin: .8rem 0 0; }
+.reuse { margin-top: 1rem; }
+</style>
+<h1>Prompt: Three models of one kidney section: glomeruli and an immune infiltrate <span class="label">(not a verbatim prompt; reconstructed post-hoc)</span></h1>
+<p class="sub">Runbook <code>compare-models-kidney</code> · Written on 21 Nov 2026.</p>
+<p class="reuse">To ask the same of your own data, copy the prompt and change the dataset and the names in it.</p>
+<div class="copy"><button type="button" class="copybtn" hidden>copy the prompt</button><span class="copysaid" aria-live="polite"></span><pre class="copyline" hidden>Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
+
+It has five projections: Xenium Ranger (from its cell segmentation), an snRNA-seq projection, and three LDA fits (t12-f10, t12-f24, t12-f48). Compare three of them, t12-f48 (FICTURE2 LDA, 48 factors), the snRNA-seq projection and Xenium Ranger, in two regions: (a) the glomeruli and (b) the immune infiltrate in the middle of the section.
+
+For each region separately, compare objectively:
+(i) how well each model characterizes the key cell types and gene programs;
+(ii) how similar or different the models&#x27; pixel-level labels are;
+(iii) the advantages and disadvantages of each model for glomerular and immune cell types and programs.
+If there is a clear winner, say so; if not, describe the quantitative evaluation in detail.
+
+Don&#x27;t rely on the factor and cluster names stored with the dataset; they may be outdated. Name every label of each model from its genes.
+
+For each region, show dot plots of marker genes by label, crosstabs of t12-f48 against each of the other two models, and Sankey flows between the three models. Put the factor or cluster number on every label.</pre></div>
+<div class="prompt"><h2>Compare three models of one kidney section</h2>
+<blockquote>
+<p>Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml</p>
+<p>It has five projections: Xenium Ranger (from its cell segmentation), an snRNA-seq projection, and three LDA fits (t12-f10, t12-f24, t12-f48). Compare three of them, t12-f48 (FICTURE2 LDA, 48 factors), the snRNA-seq projection and Xenium Ranger, in two regions: (a) the glomeruli and (b) the immune infiltrate in the middle of the section.</p>
+<p>For each region separately, compare objectively:</p>
+<p>(i) how well each model characterizes the key cell types and gene programs;</p>
+<p>(ii) how similar or different the models&#x27; pixel-level labels are;</p>
+<p>(iii) the advantages and disadvantages of each model for glomerular and immune cell types and programs.</p>
+<p>If there is a clear winner, say so; if not, describe the quantitative evaluation in detail.</p>
+<p>Don&#x27;t rely on the factor and cluster names stored with the dataset; they may be outdated. Name every label of each model from its genes.</p>
+<p>For each region, show dot plots of marker genes by label, crosstabs of t12-f48 against each of the other two models, and Sankey flows between the three models. Put the factor or cluster number on every label.</p>
+</blockquote></div>
+<p>The results are on <a href="index.html">the Front page</a> and in <a href="summary/results/report.html">the Report</a>.</p>
+</main>
+<footer class="foot">cartoagent wrote this page and writes it again whenever one of its commands changes the Runbook, so an edit here would be lost. To change the prompt, edit its file in prompts/. To write it again now, type: <span class="copy"><code class="copyline">cartoagent runbook index compare-models-kidney</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></footer>
+<script>
+(function () {
+  function say(btn, words) {
+    var s = btn.nextElementSibling;
+    if (s && s.className === 'copysaid') { s.textContent = words; }
+  }
+  function oldWay(line) {
+    try {
+      var r = document.createRange(); r.selectNodeContents(line);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      return document.execCommand('copy');
+    } catch (e) { return false; }
+  }
+  function copy(btn) {
+    var line = btn.parentNode.querySelector('.copyline');
+    var text = line.textContent;
+    function second() {
+      if (line.hidden) { say(btn, 'select the text on the page and copy it by hand'); return; }
+      say(btn, oldWay(line) ? 'copied' : 'select the line and copy it by hand');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { say(btn, 'copied'); }, second);
+    } else { second(); }
+  }
+  var btns = document.querySelectorAll('.copybtn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].hidden = false;
+    btns[i].addEventListener('click', function (ev) { copy(ev.currentTarget); });
+  }
+  var place = null, moved = false;
+  function again() { if (place && !moved) { place.scrollIntoView(); } }
+  function show() {
+    var id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = location.hash.slice(1); }
+    var el = id ? document.getElementById(id) : null;
+    place = el; moved = false;
+    if (!el) { return; }
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; } }
+    el.scrollIntoView();
+  }
+  function byHand() { moved = true; }
+  var hands = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  for (var h = 0; h < hands.length; h++) { window.addEventListener(hands[h], byHand, true); }
+  window.addEventListener('hashchange', show);
+  window.addEventListener('load', again);
+  document.addEventListener('load', function (ev) {
+    if (ev.target && ev.target.tagName === 'IMG') { again(); }
+  }, true);
+  show();
+})();
+</script>
+</body>
+</html>

@@ -5,12 +5,15 @@ repeating them.
 
 ## Playwright MCP
 
+The tool names below are the server's own (`browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload`).
+Your agent may show them with a prefix that names the server; they are the same tools.
+
 - **Run one file, not long inline code.** `browser_evaluate` fails on function bodies over about 3 KB ("Passed
   function is not well-serializable!"), which is only a handful of ROIs of inline JSON. Never put data literals in
   evaluated code. Put data in a file and load it (`stage_rois.js` sets `window._roiUploadData`; load it with
   `addScriptTag({ path })`), or run a rendered script with `browser_run_code_unsafe({ filename })`.
 - **Files must lie under the runner's allowed roots**, usually `.playwright-mcp/` in the folder where the runner
-  was started (the repository root). `cartoscope stage --playwright <name>` and `-o .playwright-mcp/<name>/...`
+  was started (the folder you were started in). `cartoscope stage --playwright <name>` and `-o .playwright-mcp/<name>/...`
   put files there. The rendered scripts name files relative to that folder.
 - **Downloads** a page triggers are saved by the runner in its output folder; `download.saveAs(path)` in a script
   picks the name.
@@ -39,7 +42,7 @@ cartoagent roi make --from <tool-result-file> --from-name '<title>' --name <name
 ```
 
 `saveAs` (a browser download) avoids the spill altogether and is preferred. If a large result comes back inline,
-save it to a file with the Write tool at once; never paste it into a shell command.
+save it to a file with your file-editing tool at once; never paste it into a shell command.
 
 ## Reading the page
 
@@ -52,6 +55,8 @@ save it to a file with the Write tool at once; never paste it into a shell comma
 - `findShapeArray()` throws "no shape array" on a session with no ROIs yet: that means 0, not an error.
 
 ## Claude in Chrome
+
+Claude Code only. An agent's own browser tool that cannot load local files into the page has the same limits.
 
 - It drives the user's everyday Chrome, in the user's signed-in session, through the extension: page reading,
   clicks, typing, and a JavaScript tool.

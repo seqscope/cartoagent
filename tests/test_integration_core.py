@@ -72,4 +72,4 @@ def test_runbook_title_with_colon(checkout, run_json):
     from cartoagent import runbook as RB
     folder = checkout.parent / "ws" / "personal" / "colon-title"
     assert RB.load_meta(folder)["title"] == "Kidney: a # first look"
-    assert (folder / "README.md").read_text().startswith("# Kidney: a # first look")
+    assert not (folder / "README.md").exists()

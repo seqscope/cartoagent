@@ -33,7 +33,7 @@ Facts the save script checks for you:
 
 ## Recording
 
-Every Bookmark goes into the Runbook README next to the result it supports: the full URL (a Bookmark without its
+Every Bookmark goes into the Runbook, in the note above the step whose result it supports: the full URL (a Bookmark without its
 URL is lost), title, date, host, the Dataset and Sample, and what it shows. A newer Bookmark of the same view
 supersedes the older one: mark the old one superseded and keep it. Never record a Bookmark only in the
 conversation.

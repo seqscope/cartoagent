@@ -2,17 +2,22 @@
 name: review-in-cartoscope
 description: >
   Have the user check a short list of cells or regions by eye in CartoScope and bring the verdicts back into the
-  analysis: choose and record the selection rule, build the review set and its verification sheet (`roi review
-  build`), stage it (`cartoscope stage`), prepare the session with one Playwright script (`cartoscope script
-  review-session`), save it as an Unlisted Bookmark only after the user approved that Bookmark (`cartoscope script
-  save-bookmark`), hand the Bookmark and the sheet to the reviewer, and merge the verdicts by cell id (`roi review
-  merge`). Also: cells as ROIs (`roi from-cells`, burst draw where segmentation fails), regions sent from a local
-  annotation page, and approved factor names in the review Bookmark (`cartoscope script alias-upload`). Use for "check
-  these cells in CartoScope", "is this spillover", "merged cells?", "make a review bookmark", "verification sheet",
-  "verdicts", "send to CartoScope", "upload the factor names to the bookmark".
+  analysis: build the review set and its verification sheet, stage it, save an Unlisted Bookmark only after the
+  user approved it, and merge the verdicts. Use for "check these cells in CartoScope", "is this spillover",
+  "merged cells?", "make a review bookmark", "verification sheet", "verdicts", "send to CartoScope".
 ---
 
 # Review in CartoScope
+
+**Scope in full.** Have the user check a short list of cells or regions by eye in CartoScope and bring the verdicts
+back into the analysis: choose and record the selection rule, build the review set and its verification sheet (`roi
+review build`), stage it (`cartoscope stage`), prepare the session with one Playwright script (`cartoscope script
+review-session`), save it as an Unlisted Bookmark only after the user approved that Bookmark (`cartoscope script
+save-bookmark`), hand the Bookmark and the sheet to the reviewer, and merge the verdicts by cell id (`roi review
+merge`). Also: cells as ROIs (`roi from-cells`, burst draw where segmentation fails), regions sent from a local
+annotation page, and approved factor names in the review Bookmark (`cartoscope script alias-upload`). Use for
+"check these cells in CartoScope", "is this spillover", "merged cells?", "make a review bookmark", "verification
+sheet", "verdicts", "send to CartoScope", "upload the factor names to the bookmark".
 
 Some readings hinge on what is physically inside or next to a few cells or regions: a spillover claim, a suspected
 merged cell, an unexpected co-expression, a region boundary. CartoScope shows the outline, the neighbours and the
@@ -30,7 +35,7 @@ maps of each ROI instead (`roi show`, `draw factors`, `draw cells`; skill `spati
 
 - **A dozen ROIs, not the cohort.** The reviewer's attention is the limit. Pick the cases that decide the question
   (the strongest cases of the effect under suspicion) plus two or three clean references per class.
-- **Write the rule down before selecting**, in the Runbook README (*How the prompt was handled*), e.g. "the three
+- **Write the rule down before selecting**, in the note above the step that selects, e.g. "the three
   cells with the highest foreign share per class, plus two clean cells per class". Each selected row gets a
   `reason`.
 - **Titles encode the call**, so the reviewer sees the claim before the cell: `<CLASS>_<why>_<nn>`. The part
@@ -44,8 +49,13 @@ Write `selection.tsv`: `cell`, `title`, `reason`, optional `color`.
 ```bash
 cartoagent roi review build -d <ds> -s <sample> --geojson cells.geojson --select selection.tsv \
     --sheet-cols <metric,metric> --colors <CLASS>=#RRGGBB,<CLASS>=#RRGGBB --group <token> \
-    -o <runbook>/results/review/<set>
+    -o <runbook>/common/<NN>-<what>/results/review/<set>
 ```
+
+The set goes to the `results/` of a common group, not its `cache/`: the sheet the reviewer fills is a Judgement
+and must not be emptied with the cache; list it under `judgements:` in `runbook.yaml` (skill `cartoagent`,
+*Where outputs go*). In a Runbook of the earlier layout (one with `run.sh`) write to
+`<runbook>/results/review/<set>`.
 
 Cell polygons come from `cartoagent extract --cells` (`--boundaries <out>.boundaries.tsv`) or a GeoJSON with one
 feature per cell; for regions instead of cells, or cells the segmentation missed, see
@@ -56,7 +66,7 @@ title `<token>/<title>`: keep the token short.
 ## 3. Stage it for the browser
 
 ```bash
-cartoagent cartoscope stage -d <ds> -s <sample> -r <runbook>/results/review/<set>/rois_native.json \
+cartoagent cartoscope stage -d <ds> -s <sample> -r <runbook>/common/<NN>-<what>/results/review/<set>/rois_native.json \
     --playwright <set>
 ```
 
@@ -96,7 +106,7 @@ cartoagent cartoscope script save-bookmark --title '<title>' --description '<wha
 ```
 
 Run it once in the same tab. It returns the URL and `restoreOk` (a fresh restore compared with the saved
-session). Record the URL in the Runbook README next to the review set; a later Bookmark of the same set supersedes
+session). Record the URL in the note above the step that made the review set; a later Bookmark of the same set supersedes
 it (mark the old one, keep it).
 
 ## 6. Hand over

@@ -1,0 +1,95 @@
+/* Added to report.css only for a page of the Report route (`report export`): the Draft banner and marks,
+   the "checked" line, which notebook made a figure, the notebook list. A `report build` page never has it. */
+.draft-banner { margin: 1.2rem 0; padding: 1rem 1.2rem; border: 3px solid var(--bad); border-radius: 10px;
+  background: var(--bad-bg); color: var(--bad); font-size: 1.15rem; }
+.draft-banner p { margin: 0; }
+.draft-banner ul { margin: .4rem 0 0; padding-left: 1.3rem; font-size: .95rem; }
+.draft-banner p + p { margin-top: .6rem; font-size: .95rem; font-weight: 600; }
+.draft-tag { display: inline-block; font-size: .8em; font-weight: 800; letter-spacing: .06em; padding: .05em .45em;
+  border-radius: 6px; background: var(--bad); color: var(--bg, #fff); vertical-align: baseline; }
+.draft-mark { margin: .6rem 0; padding: .5rem .8rem; border-left: 4px solid var(--bad); border-radius: 6px;
+  background: var(--bad-bg); color: var(--bad); font-size: .92rem; }
+.draft-mark ul { margin: .3rem 0 0; padding-left: 1.3rem; }
+.claim[data-draft="1"] { border-color: var(--bad); }
+.checked { margin-top: .7rem; padding-top: .5rem; border-top: 1px dashed var(--border); color: var(--muted);
+  font-size: .82rem; }
+.madeby { font-size: .75rem; color: var(--muted); overflow-wrap: anywhere; }
+.madeby.free { color: var(--warn); }
+.madeby code { -webkit-user-select: all; user-select: all; }   /* one click selects the whole notebook path */
+.nblist { padding-left: 1.4rem; }
+.nblist > li { margin: 0 0 .8rem; overflow-wrap: anywhere; }
+.nblist pre.code { margin: .3rem 0; }
+.nblist .runline { margin: .3rem 0; }
+/* where a figure or a table comes from: one block under it, also in the enlarged view */
+.origin { display: flex; flex-wrap: wrap; gap: .2rem .7rem; align-items: baseline; margin-top: .4rem; }
+.tbl-body > .origin { margin: 0 0 .6rem; }
+.origin .madeby.rests { flex-basis: 100%; }
+.ov-cap .origin .madeby { color: inherit; font-size: .82rem; }
+.ov-cap a { color: #9cc0ff; }
+/* in the enlarged view the text is light on dark, so a path or a line to copy gets the dark ground of that view
+   (the light ground of `code` would leave light grey on near white) */
+.ov-cap code, .ov-cap .copyline { background: #2a2a2a; color: #eee; border-color: #444; }
+/* a figure, a table or a Claim opened by its address (a link from the Front page, or a number on this page):
+   it stops below the bar at the top, and a frame marks which one is meant */
+/* The height of the bar at the top: measured on the page (reading.js sets --bar-now, and again when the bar
+   changes its height), else two rows of the bar, which is what a Report with a few sections of its own takes
+   on a wide screen. */
+:root { --bar: var(--bar-now, 4.4rem); }
+/* every place of the page that an address can open stops just below the bar (the fixed 64px of report.css is
+   taken off, or the two would add up). A row of a table is put in the middle of the screen by report.js. */
+html { scroll-padding-top: 0; }
+main [id] { scroll-margin-top: calc(var(--bar) + .6rem); }
+table.data tr[id], table.data td[id] { scroll-margin-top: 0; }
+/* what made a table, with its title: this line stays in view under the bar for as long as the open table is on
+   the screen, so a reader who lands on a row far down still sees it */
+.tbl-from { position: sticky; top: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; gap: .15rem .7rem;
+  align-items: baseline; margin: 0 -1rem .5rem; padding: .35rem 1rem; background: var(--surface);
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.tbl-from .tbl-name { font-weight: 600; font-size: .85rem; }
+.tbl-from .madeby { font-size: .82rem; }
+.tbl-from .tbl-reads { font-size: .82rem; white-space: nowrap; }
+/* a note with a list folded under it: the files behind a table, the warnings of one kind */
+details.rests { flex-basis: 100%; }
+details.rests > summary, details.warn-kind > summary { cursor: pointer; }
+details.rests ul, details.warn-kind ul { margin: .3rem 0 .4rem; padding-left: 1.3rem; overflow-wrap: anywhere; }
+.fold-hint { color: var(--accent); text-decoration: underline; white-space: nowrap; }
+details[open] > summary .fold-hint { display: none; }
+.warns { margin: 0 0 1rem; font-size: .9rem; }
+.warns-head { margin: 0 0 .3rem; font-weight: 600; }
+.warns .warn-kind, .warns .warn-one { margin: .25rem 0; max-width: 100ch; }
+.warns .warn-one { padding-left: 1.05rem; }
+/* the list of notebooks: the short name first, under it the line that opens the notebook */
+.nblist .nbname { font-weight: 600; }
+@media print { .tbl-from { position: static; } }
+.card:target, details.tbl:target { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hownote { margin: .3rem 0; font-size: .82rem; color: var(--muted); }
+.ov-cap .hownote { color: inherit; }
+.claims-kept { margin: 0 0 .6rem; }
+/* a line to copy: one click selects all of it; the control shows only when scripts run (links.js) */
+.copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
+.copyline { -webkit-user-select: all; user-select: all; padding: .2em .5em; border: 1px solid var(--border);
+  border-radius: 4px; overflow-wrap: anywhere; }
+.copybtn { display: none; font: inherit; font-size: .75rem; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: .05rem .45rem; cursor: pointer; }
+.can-copy .copybtn { display: inline-block; }
+.copybtn:hover { background: var(--surface-2); }
+.copysaid { color: var(--muted); font-size: .75rem; }
+/* the top bar wraps, so that the entries after the fourth are not cut off */
+.toc { flex-wrap: wrap; overflow-x: visible; }
+.topbar-in { flex-wrap: wrap; row-gap: .1rem; padding-top: .3rem; padding-bottom: .3rem; }
+/* ... and stays low: a long section title is cut with dots (its full words show on hover), the title of the
+   page takes less room */
+.toc a { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; padding: .2rem .5rem; }
+.topbar .brand { max-width: 24ch; }
+.toc a.rb-page { color: var(--accent); }
+/* a table cell the text cites: underlined always; framed after a click on its number (reading.js) */
+table.data td.cited { box-shadow: inset 0 -2px 0 var(--accent); }
+table.data td.hlc { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+table.data td .astext { margin-left: .4em; color: var(--muted); font-size: .85em; }
+@media print { .draft-banner, .draft-mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+/* on a phone the bar wraps to several rows, so it does not stay at the top of the screen: it scrolls away with
+   the page, and nothing has to stop below it */
+@media (max-width: 700px) {
+  .topbar { position: static; }
+  :root { --bar: 0px; }
+}

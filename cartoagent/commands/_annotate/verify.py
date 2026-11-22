@@ -8,7 +8,7 @@ names in use (OUT.names.json, Names tables, the Catalog's aliases) are kept out 
 
 Agent mode (default, --annotator agent): writes OUT.verify.bundle.tsv, one OUT.batchNN.verify.evidence.tsv and one
 OUT.batchNN.verify.prompt.md per batch, the anchor prompt OUT.verify.anchor.prompt.md and the manifest
-OUT.verify.manifest.json. The Claude Code agent answers the anchor prompt, then each batch prompt
+OUT.verify.manifest.json. The agent answers the anchor prompt, then each batch prompt
 (OUT.batchNN.review.json); `cartoagent annotate verify OUT --merge` then writes OUT.verdicts.tsv.
 
 API mode (--annotator api; needs ANTHROPIC_API_KEY): sends the anchor request and one request per batch to the
@@ -22,8 +22,14 @@ annotator_class, verifier_class, proposed_label, proposed_alias, verifier, batch
 class_disagreement 1 go to the user. --inherited PRIOR.tsv records a prior verdict per factor and writes
 OUT.agreement.tsv (for `annotate ingest --audit` and `plot verdicts --vs inherited`); the prior verdicts never
 reach the prompts. The names stay DRAFT: nothing here writes a Names table.
+
+Both Records (OUT.verify.provenance.json and OUT.verdicts.provenance.json) store a sha256 beside each input file
+they name (basis_hashes: the evidence, the annotations, and for the merge the review answers and the --inherited
+table), so a verdicts table can be found older than what it was made from. The API responses in OUT.llm/ are not
+part of that: they are a local cache, and their sha256 are in the notes.
 """
 
+import json
 import logging
 import time
 from pathlib import Path
@@ -53,7 +59,7 @@ def register(sub):
                    help="the prefix of `cartoagent annotate evidence` (OUT.evidence.json and the annotator's "
                         "OUT[.batchNN].annotations.json beside it)")
     p.add_argument("--annotator", "--verifier", dest="verifier", choices=("agent", "api"), default="agent",
-                   help="who answers the verify prompts: agent (the Claude Code agent, no API key; default) or api "
+                   help="who answers the verify prompts: agent (the agent of the session, no API key; default) or api "
                         "(the Claude API with ANTHROPIC_API_KEY)")
     p.add_argument("--batch", type=int, default=V.BATCH_SIZE, metavar="N",
                    help=f"factors per verify prompt; 0 = all in one [{V.BATCH_SIZE}, the carto-ops convention]")
@@ -96,17 +102,60 @@ def _echo_merge(res):
                 echo(f"  inherited {cell['prior']} -> verified {cell['ported']}: {cell['n']}")
 
 
+def _read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def basis_hashes(evidence, inherited=None, **lists):
+    """The hashes a Record stores beside its inputs, in the form `annotate apply` uses, so that a Judgement made
+    by this command can be found older than what it was made from (cartoagent.notebook.status.judgements_older):
+    `evidence_sha256` and `evidence_content_sha256` (the content read as `annotate apply` reads it, which stays
+    the same when the evidence is only written again), `inherited_sha256` for a prior verdicts table, and for
+    each list of JSON files (annotations, reviews) `<name>_sha256` and `<name>_content_sha256`, both
+    {file name: sha256}. A file that is not on disk gets no hash."""
+    from cartoagent.commands._annotate import apply as A
+    out = {}
+    sha = tools.sha256_file(evidence)
+    if sha:
+        out["evidence_sha256"] = sha
+        evi = _read_json(evidence)
+        if isinstance(evi, dict):
+            out["evidence_content_sha256"] = A.evidence_content_sha(evi)
+    for name, files in lists.items():
+        shas, contents = {}, {}
+        for f in files or []:
+            short, sha = Path(str(f)).name, tools.sha256_file(f)
+            if not sha:
+                continue
+            shas[short] = sha
+            obj = _read_json(f)
+            if obj is not None:
+                contents[short] = A.answer_content_sha(obj)
+        out[f"{name}_sha256"], out[f"{name}_content_sha256"] = shas, contents
+    if inherited:
+        sha = tools.sha256_file(inherited)
+        if sha:
+            out["inherited_sha256"] = sha
+    return out
+
+
 def _merge(out, args, t0, extra_inputs=None, extra_notes=None):
     res = V.apply_verification(out, inherited=args.inherited)
     p = V.paths(out)
     nxt = (f"show the user {p['verdicts']} (rows with class_disagreement 1 first); the agent may answer "
            f"{p['synth_prompt']} for the report {p['report']}; the names stay DRAFT until the user approves them")
     man = V.read_manifest(out) or {}
+    reviews = [V.batch_paths(out, n)["review"] for n in man.get("batches", {})]
+    answers = [str(f) for f in V.annotation_files(out, V.load_evidence(out))]
     prov = tools.write_provenance(
         p["verdicts"][:-len(".tsv")], kind=None,
         inputs={"evidence": p["evidence"], "manifest": p["manifest"], "bundle_sha256": man.get("bundle_sha256"),
-                "reviews": [V.batch_paths(out, n)["review"] for n in man.get("batches", {})],
-                "inherited": args.inherited, **(extra_inputs or {})},
+                "reviews": reviews, "inherited": args.inherited, "annotations": answers,
+                **basis_hashes(p["evidence"], args.inherited, annotations=answers, reviews=reviews),
+                **(extra_inputs or {})},
         outputs=res["outputs"],
         params={"verifier": args.verifier, "prompt_version": V.PROMPT_VERSION,
                 "elapsed_s": round(time.time() - t0, 2)},
@@ -156,7 +205,9 @@ def run(args):
                f"`cartoagent annotate verify {out} --merge`")
         prov = tools.write_provenance(
             f"{out}.verify", kind=None,
-            inputs={"evidence": p["evidence"], "annotations": emitted["files"]}, outputs=emitted["outputs"],
+            inputs={"evidence": p["evidence"], "annotations": emitted["files"],
+                    **basis_hashes(p["evidence"], annotations=emitted["files"])},
+            outputs=emitted["outputs"],
             params={"verifier": "agent", "batch": args.batch, "prompt_version": V.PROMPT_VERSION,
                     "elapsed_s": round(time.time() - t0, 2)},
             notes={"bundle_sha256": emitted["bundle_sha256"], "batches": emitted["batches"],

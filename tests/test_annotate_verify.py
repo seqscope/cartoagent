@@ -306,7 +306,7 @@ def test_merge_contract(env, run_json):
     assert (r3["verdict"], r3["label"], r3["alias"], r3["upheld"], r3["class_disagreement"]) == \
         ("REAL-BUT-UNSTABLE", "Collecting duct", "CollectingDuct", "0", "1")
     assert r3["current_name"] == "CurrentSecretName3" and r3["provenance"] == "verified"
-    assert r3["proposed_label"] == "Type 3" and r3["verifier"] == V.AGENT
+    assert r3["proposed_label"] == "Type 3" and r3["verifier"] == V.agent()
     r0 = df.set_index("K").loc["0"]
     assert r0["second_best"] == "Proliferating T" and r0["upheld"] == "1" and r0["confidence"] == "high"
     r2 = df.set_index("K").loc["2"]
@@ -640,3 +640,57 @@ def test_ingest_into_the_labels_store(toy, run_json):
     code, js = run_json("annotate", "ingest", "-d", str(folder), "-l", "t12-f6", "--from", str(bad),
                         "--store", str(store))
     assert code == 4 and "not labels of t12-f6" in js["message"]
+
+
+# ---------------------------------------------------------------- the Records store what they were made from
+
+def test_records_store_the_hashes_of_their_inputs(env, run_json):
+    """Both Records of `annotate verify` hold a sha256 beside each input file, in the form the notebook status
+    reads, so the verdicts table is found older than its basis; a Record written before that is still read."""
+    from cartoagent.commands._annotate import apply as A
+    from cartoagent.notebook import status as ST
+    out, evi = _setup(env)
+    root = env / "res"
+    prior = root / "prior.tsv"
+    prior.write_text("factor\tverdict\tbest_alias\tsecond_best_alias\tcurrent_alias\n"
+                     "0\tRELIABLE-PROGRAM\tA\t\tA\n2\tNOISE\tC\t\tC\n")
+    assert run_json("annotate", "verify", str(out), "--batch", "4")[0] == 0
+    emit = json.loads(Path(f"{out}.verify.provenance.json").read_text())["inputs"]
+    evi_sha, ann_sha = tools.sha256_file(f"{out}.evidence.json"), tools.sha256_file(f"{out}.annotations.json")
+    assert emit["evidence_sha256"] == evi_sha and emit["annotations_sha256"] == {"x.annotations.json": ann_sha}
+    assert emit["evidence_content_sha256"] == A.evidence_content_sha(evi)
+    assert emit["evidence"] == f"{out}.evidence.json" and emit["annotations"] == [f"{out}.annotations.json"]
+    _write_reviews(out)
+    code, js = run_json("annotate", "verify", str(out), "--merge", "--inherited", str(prior))
+    assert code == 0, js
+    rec_path = Path(f"{out}.verdicts.provenance.json")
+    rec = json.loads(rec_path.read_text())
+    inp = rec["inputs"]
+    reviews = {f"x.{n}.review.json": tools.sha256_file(f"{out}.{n}.review.json") for n in ("batch01", "batch02")}
+    assert inp["evidence_sha256"] == evi_sha and inp["reviews_sha256"] == reviews
+    assert inp["annotations_sha256"] == {"x.annotations.json": ann_sha}
+    assert inp["inherited_sha256"] == tools.sha256_file(prior)
+    assert set(inp["reviews_content_sha256"]) == set(reviews) == {Path(r).name for r in inp["reviews"]}
+    # the keys that were there before are unchanged
+    assert inp["evidence"] == f"{out}.evidence.json" and inp["manifest"] == f"{out}.verify.manifest.json"
+    assert re.fullmatch(r"[0-9a-f]{64}", inp["bundle_sha256"]) and inp["inherited"] == str(prior)
+    # the notebook status reads every one of them as the basis of the verdicts table, and finds nothing changed
+    assert sorted(Path(t).name for _, t, _, _ in ST._basis(inp)) == sorted(
+        ["x.evidence.json", "x.annotations.json", "prior.tsv", *reviews])
+    assert ST.judgements_older(root) == []
+    # the evidence written again with the same content is not a change; a review answer that says something else is
+    Path(f"{out}.evidence.json").write_text(json.dumps(evi, indent=2))
+    assert tools.sha256_file(f"{out}.evidence.json") != evi_sha and ST.judgements_older(root) == []
+    r1 = Path(f"{out}.batch01.review.json")
+    data = json.loads(r1.read_text())
+    data["summary"] = "read again"
+    r1.write_text(json.dumps(data))
+    notes = [n for n in ST.judgements_older(root) if n["path"] == "x.verdicts.tsv"]
+    assert len(notes) == 1 and notes[0]["command"] == "annotate verify"
+    assert notes[0]["basis"] == [{"path": "x.batch01.review.json", "detail": "changed"}]
+    # a Record written before the hashes were stored is still read: it has no basis, so nothing is reported
+    old = dict(rec, inputs={k: v for k, v in inp.items() if k in ("evidence", "manifest", "bundle_sha256", "reviews",
+                                                                  "inherited")})
+    assert ST._basis(old["inputs"]) == []
+    rec_path.write_text(json.dumps(old))
+    assert [n for n in ST.judgements_older(root) if n["path"] == "x.verdicts.tsv"] == []

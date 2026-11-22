@@ -290,3 +290,25 @@ def test_network_tables(run_json, env, tmp_path):
     pb = _read(f"{out}.pseudobulk.tsv")
     mass = c[c.layer == "t12-f48"]["mass"].to_numpy()
     assert np.allclose(pb.iloc[:, 1:].sum().to_numpy(), mass, rtol=1e-4, atol=1e-3)
+
+
+def test_pseudobulk_is_the_same_on_the_first_run_and_from_the_cache(store, monkeypatch):
+    """The cache file holds 4 decimals; the first run must give those values too, not the unrounded ones."""
+    from cartoagent.commands import markers as MK
+    from cartoagent.dataset import open_dataset
+
+    def load(ds, rois=None, layers=None, **kw):
+        df = _fake_load_molecules(ds, rois=rois, layers=layers, **kw)
+        for c in df.columns:
+            if "_P" in c:
+                df[c] = df[c] / 3.0                     # values with more than 4 decimals
+        return df
+    monkeypatch.setattr(M, "load_molecules", load)
+    monkeypatch.setitem(ROWS, M.regions(None)[0].name, ROWS["r1"] + ROWS["r2"])     # the whole Sample
+    ds = open_dataset("toy-single")
+    ly = laymod.resolve(ds, "t12-f3")
+    first = MK.pseudobulk(ds, ly)
+    again = MK.pseudobulk(ds, ly)
+    assert "cache" in again.attrs and first.shape == again.shape
+    assert (first.to_numpy() == again.to_numpy()).all()
+    assert first.attrs["coverage"] == again.attrs["coverage"] and first.attrs["n_molecules"] == again.attrs["n_molecules"]

@@ -282,3 +282,19 @@ def test_errors(tmp_path, run_json):
     code, res = run_json("plot", "dotplot", "--block", f"P=t12-f8:{pa}", "--rows", "P:Lymphoid", "--genes",
                          THEMES, "-o", str(tmp_path / "x"))
     assert code == 4 and "--groups" in res["message"]
+
+
+def test_svg_is_the_same_on_two_runs_with_a_fixed_date(tmp_path, run_json, monkeypatch):
+    """A notebook step sets SOURCE_DATE_EPOCH: then the SVG (and the PDF) of two runs are the same bytes."""
+    pa, pc, mk, ca, cc = _inputs(tmp_path)
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "946684800")
+    made = []
+    for name in ("one", "two"):
+        out = tmp_path / name / "markers"
+        code, res = run_json("plot", "dotplot", "--block", f"Programs (LDA, K = 8)=t12-f8:{pa}:{mk}",
+                             "--block", f"Clusters per pixel=clus:{pc}",
+                             "--rows", "t12-f8:0,1,4,5,others", "--rows", "Clusters per pixel:0,1,3",
+                             "--genes", THEMES, "--colors", f"t12-f8:{ca}", "--colors", f"clus:{cc}", "-o", str(out))
+        assert code == 0, res.get("message")
+        made.append([Path(f"{out}.dotplot.{ext}").read_bytes() for ext in ("svg", "pdf")])
+    assert made[0][0] == made[1][0] and made[0][1] == made[1][1]

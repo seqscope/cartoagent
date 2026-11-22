@@ -4,7 +4,7 @@ Runs, in this process, `annotate evidence --no-extensions` (cartloader's evidenc
 (cartloader's exact request to the Claude API) and `annotate apply` (checks, cartloader's tables, review tables,
 the local HTML report and, with --names-out, DRAFT rows in a Names table). No prompt waits for input, so it also
 runs in the Lambda (the key comes from the Lambda environment). --api is required: API mode is never the default;
-without it, use agent mode (`annotate evidence`, the Claude Code agent writes the annotations JSON, `annotate
+without it, use agent mode (`annotate evidence`, the agent writes the annotations JSON, `annotate
 apply`).
 """
 
@@ -101,7 +101,7 @@ def run(args):
     if not args.api:
         raise UserFixableError(
             "`annotate run` sends the evidence to the Claude API: pass --api to confirm API mode (needs "
-            "ANTHROPIC_API_KEY). Agent mode needs no key: `cartoagent annotate evidence`, the Claude Code agent "
+            "ANTHROPIC_API_KEY). Agent mode needs no key: `cartoagent annotate evidence`, the agent "
             "writes the annotations JSON, then `cartoagent annotate apply`")
     from cartoagent import tools
     if not tools.is_dry_run() and not args.report_only:

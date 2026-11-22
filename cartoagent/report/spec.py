@@ -37,7 +37,7 @@ ITEM_KINDS = ("image", "sankey", "table", "text")
 TOP_KEYS = {"title", "subtitle", "runbook", "use_case", "round", "date", "base", "summary", "context", "sections",
             "numbers", "claims", "items", "questions", "commands", "provenance", "notes"}
 CLAIM_KEYS = {"id", "title", "status", "statement", "evidence", "interpretation", "caveats", "next"}
-ITEM_KEYS = {"id", "kind", "title", "path", "png", "pdf", "spec", "caption", "group", "columns",
+ITEM_KEYS = {"id", "kind", "title", "short", "path", "png", "pdf", "spec", "caption", "group", "columns",
              "max_rows", "text", "provenance", "wide"}
 NUMBER_KEYS = {"label", "value", "tsv", "row", "col", "format", "unit", "tol", "note"}
 REF_RE = re.compile(r"\{\{\s*(num|item|claim)\s*:\s*([A-Za-z0-9_.\-]+)\s*\}\}")
@@ -477,8 +477,32 @@ def check_spec(spec, pr, tables=None):
     _warn_typed_percentages(spec, pr)
     _warn_draft_names(spec, pr)
     _warn_display_items(spec, pr)
+    _note_captions(spec, pr)
     nums = resolve_numbers(spec, tables, pr)
     return nums
+
+
+AUTHOR_NOTE = "note for the author"
+_LEANS_ON_ANOTHER = re.compile(r"^\W*(as above|as the)\b", re.I)
+
+
+def _note_captions(spec, pr):
+    """A caption that begins "As above" or "As the ..." leans on another figure. A note for the author among
+    the warnings; it changes nothing else (it is not a finding, so it never makes a Draft)."""
+    for it in spec.items:
+        for w in check_caption_alone(it["id"], it.get("caption")):
+            pr.warn(w)
+
+
+def check_caption_alone(item_id, caption):
+    """The check of one caption: a list with one note for the author when `caption` begins "As above" or "As
+    the", else an empty list. A figure can be opened alone (enlarged, or from another page), and then the
+    figure such a caption points to is not on the screen."""
+    m = _LEANS_ON_ANOTHER.match(str(caption or ""))
+    if not m:
+        return []
+    return [f'{AUTHOR_NOTE}: item {item_id}: its caption begins "{m.group(1)}", which points to another figure; '
+            "a figure can be opened alone, so say in the caption itself what it shows"]
 
 
 _TYPED_PCT = re.compile(r"(?<![\w.{])\d+(?:\.\d+)?\s?%")
@@ -490,11 +514,20 @@ def _warn_typed_percentages(spec, pr):
     fields = [("summary", spec.summary)] + [(f"claim {c['id']}.statement", c.get("statement")) for c in spec.claims] \
         + [(f"question {q['id']}", q.get("text")) for q in spec.questions]
     for where, text in fields:
-        t = re.sub(r"`[^`]*`", "", REF_RE.sub("", str(text or "")))
-        hits = _TYPED_PCT.findall(t)
-        if hits:
-            pr.warn(f"{where}: typed percentage(s) {', '.join(dict.fromkeys(h.replace(' ', '') for h in hits))}; "
-                    "if a result, cite it as {{num:<id>}} from a TSV row")
+        for w in check_typed_percentages(where, text):
+            pr.warn(w)
+
+
+def check_typed_percentages(where, text):
+    """The typed-percentage check for one text: a list with one warning when `text` holds a percentage typed
+    outside `code` and outside a {{num:..}} reference, else an empty list. `where` is the start of the warning,
+    e.g. "summary", "claim c1.statement", "question q1"."""
+    t = re.sub(r"`[^`]*`", "", REF_RE.sub("", str(text or "")))
+    hits = _TYPED_PCT.findall(t)
+    if not hits:
+        return []
+    return [f"{where}: typed percentage(s) {', '.join(dict.fromkeys(h.replace(' ', '') for h in hits))}; "
+            "if a result, cite it as {{num:<id>}} from a TSV row"]
 
 
 def _item_provenance(spec, it):
@@ -528,18 +561,27 @@ def _warn_draft_names(spec, pr):
     for it in spec.items:
         if it.get("kind") != "image":
             continue
-        text = f"{it.get('title') or ''} {it.get('caption') or ''}".lower()
-        if "draft names" in text:
+        if "draft names" in f"{it.get('title') or ''} {it.get('caption') or ''}".lower():
+            continue                                 # said already: do not look for the Records
+        for w in check_draft_names(it["id"], it.get("title"), it.get("caption"), _item_provenance(spec, it)):
+            pr.warn(w)
+
+
+def check_draft_names(item_id, title, caption, records):
+    """The draft-names check for one image: `records` are the Record files that say how the image was made. A
+    list with one warning when one of them says draft names were used and neither `title` nor `caption` says
+    "draft names", else an empty list. A Record that cannot be read is passed over."""
+    if "draft names" in f"{title or ''} {caption or ''}".lower():
+        return []
+    for f in records or ():
+        try:
+            prov = json.loads(Path(f).read_text())
+        except (OSError, ValueError):
             continue
-        for f in _item_provenance(spec, it):
-            try:
-                prov = json.loads(Path(f).read_text())
-            except (OSError, ValueError):
-                continue
-            if isinstance(prov, dict) and _used_draft_names(prov):
-                pr.warn(f"item {it['id']}: drawn with draft names ({Path(f).name}) but its caption does not say "
-                        "\"draft names\"")
-                break
+        if isinstance(prov, dict) and _used_draft_names(prov):
+            return [f"item {item_id}: drawn with draft names ({Path(f).name}) but its caption does not say "
+                    "\"draft names\""]
+    return []
 
 
 def _warn_display_items(spec, pr):
@@ -554,20 +596,79 @@ def _warn_display_items(spec, pr):
         img = it.get("path") if it.get("kind") == "image" else it.get("png")     # e.g. a Sankey's static image
         if not img:
             continue
-        p = spec.resolve(img)
-        if not p.is_file():
-            continue
-        d = I.item_for_image(base, p, items)
-        if d is None:
-            pr.warn(f"item {it['id']}: {img} is not a display item; make it one with `cartoagent figures add "
-                    "<its source image>` so that it can be rebuilt without an agent")
-        elif not I.image_matches(d, p):
-            pr.warn(f"item {it['id']}: {img} was drawn again after it became display item {d['name']}, so the "
-                    f"item keeps an older image; add it again (`{I._cmd('remove', d)}`, then `cartoagent figures "
-                    f"add {(d.get('source') or {}).get('image')} --name {d['name']}`) or restore the image")
-        elif d.get("status") != "verified":
-            pr.warn(f"item {it['id']}: display item {d['name']} is {d.get('status', 'unchecked')} "
-                    f"(`{I._cmd('verify', d)}`)")
+        for w in check_display_item(base, it["id"], spec.resolve(img), shown=img, items=items):
+            pr.warn(w)
+
+
+def check_display_item(base, item_id, image, shown=None, items=None):
+    """The Display-item check for one image a page shows. `base` is the Runbook folder, `image` the image file,
+    `shown` the path as the warning prints it (default: relative to `base`), `items` what
+    `cartoagent.items.list_items(base)` gave (read here when None). A list with one warning when the image is
+    not a display item, was drawn again after it became one, or its display item is not verified; an empty
+    list otherwise, and when `base` is not a Runbook or the image is not there."""
+    base, p = Path(base), Path(image)
+    if not (base / "runbook.yaml").is_file() or not p.is_file():
+        return []
+    from cartoagent import items as I
+    if items is None:
+        items = I.list_items(base)
+    if shown is None:
+        try:
+            shown = p.resolve().relative_to(base.resolve()).as_posix()
+        except ValueError:
+            shown = str(p)
+    d = I.item_for_image(base, p, items)
+    if d is None:
+        return [f"item {item_id}: {shown} is not a display item; make it one with `cartoagent figures add "
+                "<its source image>` so that it can be rebuilt without an agent"]
+    if not I.image_matches(d, p):
+        if d.get("format_version") == 2:        # an item made by its own notebook: check it, then take it
+            how = (f"compare the two (`cartoagent figures verify {d['name']}`), then take the new image "
+                   f"(`cartoagent figures accept {d['name']}`)")
+        else:
+            how = (f"add it again (`{I._cmd('remove', d)}`, then `cartoagent figures add "
+                   f"{(d.get('source') or {}).get('image')} --name {d['name']}`)")
+        return [f"item {item_id}: {shown} was drawn again after it became display item {d['name']}, so the "
+                f"item keeps an older image; {how} or restore the image"]
+    if d.get("status") != "verified":
+        return [f"item {item_id}: display item {d['name']} is {d.get('status', 'unchecked')} "
+                f"(`{I._cmd('verify', d)}`)"]
+    return []
+
+
+def files_read(spec, build=False):
+    """The files `report check` reads for this spec, as absolute paths, each once: the spec, the table of every
+    number, every table item, every Sankey spec, the Record that says how an image item was made and, in a
+    Runbook, the images themselves (they are compared with the kept images of the display items). With `build`,
+    also what `report build` reads on top: every image (they are embedded), the files under `commands:` and
+    the Records matched by `provenance:`. Only files that exist are listed. Not listed: the `item.json` of
+    display items and the snapshots of earlier rounds, which the commands that read them also write."""
+    out = [Path(spec.path)]
+    for n in spec.numbers.values():
+        if isinstance(n, dict) and n.get("tsv"):
+            out.append(spec.resolve(n["tsv"]))
+    in_runbook = (Path(spec.base) / "runbook.yaml").is_file()
+    for it in spec.items:
+        kind = it.get("kind")
+        if kind == "table" and it.get("path"):
+            out.append(spec.resolve(it["path"]))
+        if kind == "sankey" and it.get("spec"):
+            out.append(spec.resolve(it["spec"]))
+        img = it.get("path") if kind == "image" else it.get("png")
+        if img and (build or in_runbook):
+            out.append(spec.resolve(img))
+        if kind == "image" or (build and kind == "sankey"):
+            out += _item_provenance(spec, it)
+    if build:
+        out += [spec.resolve(c["path"]) for c in spec.commands if c.get("path")]
+        for g in spec.provenance:
+            out += [Path(f) for f in sorted(glob.glob(str(spec.resolve(g)), recursive=True))]
+    seen = {}
+    for p in out:
+        p = Path(p)
+        if p.is_file():
+            seen.setdefault(str(p.resolve()), None)
+    return list(seen)
 
 
 def check(path, base=None):

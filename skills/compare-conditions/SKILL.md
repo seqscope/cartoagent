@@ -2,17 +2,22 @@
 name: compare-conditions
 description: >
   Compare two regions of one Sample, or the Samples of a Multi-sample dataset, with cartoagent: which punkst test
-  to use when; composition with coverage; DE within each factor (`de region`, `de samples`, `--method pois|nb`),
-  label-free (`de genes`) or the quick chi-square (`markers --compare`); cell-type DE across Samples (`sc mex`,
-  `de cells`); factor abundance with one Sample as one observation (`da samples`, `--descriptive`); the Sample
-  sheet (`samples profile`); volcano and dot plots; distance trends (`profile distance`); gene-set ORA. Explains
-  direction (beta > 0 = higher in B), fdr, low_n, absent_in and what NOT to conclude. Use for "what differs between
-  X and Y", "disease vs control", "which genes are up in X", "DE", "conditional DE", "volcano", "region A vs B",
-  "structure vs rest", "differential abundance", "which programs expand in disease", "donor effect",
-  "replicates", "gene-set enrichment", "gradient around a structure".
+  to use, composition, differential expression within factors or cell types, factor abundance across Samples,
+  volcano and dot plots, and what not to conclude. Use for "what differs between X and Y", "disease vs control",
+  "DE", "volcano", "region A vs B", "differential abundance", "donor effect".
 ---
 
 # Compare conditions
+
+**Scope in full.** Compare two regions of one Sample, or the Samples of a Multi-sample dataset, with cartoagent:
+which punkst test to use when; composition with coverage; DE within each factor (`de region`, `de samples`,
+`--method pois|nb`), label-free (`de genes`) or the quick chi-square (`markers --compare`); cell-type DE across
+Samples (`sc mex`, `de cells`); factor abundance with one Sample as one observation (`da samples`,
+`--descriptive`); the Sample sheet (`samples profile`); volcano and dot plots; distance trends (`profile
+distance`); gene-set ORA. Explains direction (beta > 0 = higher in B), fdr, low_n, absent_in and what NOT to
+conclude. Use for "what differs between X and Y", "disease vs control", "which genes are up in X", "DE",
+"conditional DE", "volcano", "region A vs B", "structure vs rest", "differential abundance", "which programs expand
+in disease", "donor effect", "replicates", "gene-set enrichment", "gradient around a structure".
 
 All within-Factor gene tests come from punkst (its conditional DE models unit-to-unit variation and corrects for
 inflation). The Python tests are the few in `cartoagent/stats.py` that punkst lacks: the Sample-level abundance test
@@ -23,7 +28,9 @@ which question: [reference/punkst-de.md](reference/punkst-de.md). Reading the ta
 [reference/reading-de.md](reference/reading-de.md).
 CartoScope's Compare > Conditional grid, rebuilt headlessly (counts per gene and factor in two ROIs, and which
 cartoagent column replaces each grid column): [reference/cartoscope-conditional.md](reference/cartoscope-conditional.md).
-`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
+variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
+Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
 
 ## 1. Frame the comparison (ask if unclear)
 

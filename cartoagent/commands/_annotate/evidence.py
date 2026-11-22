@@ -1,5 +1,5 @@
 """`cartoagent annotate evidence`: the evidence of every label of a Layer, read from the Catalog, and the prompt the
-annotator answers (agent mode: the Claude Code agent writes the annotations JSON; no API key).
+annotator answers (agent mode: the agent writes the annotations JSON; no API key).
 
 The evidence is cartloader's (annotate_factors_with_llm.py, joint.v2; cartoagent.annotate.scheme): marker genes,
 abundance and DE support, per-gene specificity and, in a Multi-sample dataset, where each label lives and its
@@ -39,6 +39,7 @@ Next: the annotator writes <out>[.batchNN].annotations.json, then `cartoagent an
 
 import json
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -63,7 +64,7 @@ def register(sub):
                     "specificity and, in a Multi-sample dataset, the Samples each label lives in and its markers per "
                     "Sample. Profiles by model family: t{w}-f{n} the model matrix and its published DE; cell and "
                     "square clusters their cluster pseudobulk and its DE; external models the Catalog's tables, else "
-                    "the Layer's PMTiles pseudobulk. Writes the prompt the Claude Code agent answers (agent mode), "
+                    "the Layer's PMTiles pseudobulk. Writes the prompt the agent answers (agent mode), "
                     "cartloader's text plus fenced cartoagent additions (--no-extensions: cartloader's text only). "
                     "The spatial additions (ROI shares, cell context, neighbours with the attractor baseline, "
                     "decoded markers) read one molecule extract of the context region: by default the whole Sample "
@@ -316,6 +317,11 @@ def run(args):
     vet_info = evi.get("vetting")
     ref_info = evi.get("reference")
     share_info = evi.get("sample_shares")
+    if tools.in_notebook_step():
+        # A notebook step writes into tracked results: the files hold no folder of this machine, and no date
+        # (it would change the file at every run; the Record has the time).
+        evi.pop("created", None)
+        evi["sources"] = tools.mask_machine_paths(evi["sources"], os.environ["CARTOAGENT_RECORD_ROOT"])
     paths = E.write_evidence(evi, out)
     outputs = [str(p) for p in paths] + [o for o in (ctx_info or {}).get("outputs", []) if o] + \
         [o for o in (vet_info or {}).get("outputs", []) if o] + \

@@ -1,8 +1,18 @@
-# Report spec format
+# Report spec format (the report.yaml route)
+
+This file is for the `report.yaml` route only: a session with no Runbook, a Runbook of the earlier layout (one
+with `run.sh`), and a Runbook in the notebook layout that has not been changed over yet (`cartoagent report
+convert`). A Runbook with `summary/claims.yaml` has no spec: see [cells-and-claims.md](cells-and-claims.md).
 
 `cartoagent report --help` lists the keys; `report init` writes a commented starter. Paths are relative to the
 Runbook folder (or to `base:` / `--base`). A spec outside a Runbook must keep `base:` (`report init -o` writes
 `base: "."`); without it paths resolve against the cartoagent checkout, not the spec's folder.
+
+The example below is written for a Runbook in the notebook layout that still has its spec: tables and images
+are read where their notebook made them (`common/<NN>-<what>/results/`, `items/<NN>-<name>/results/`), and a
+table of such a folder is linked from the page, not copied. In a Runbook of the earlier layout the same keys
+take paths under its top-level `results/`, `commands:` may name `run.sh`, and `provenance:` is
+`["results/**/*.provenance.json"]`.
 
 ```yaml
 title: "<runbook>: <one line>"
@@ -15,30 +25,33 @@ context: {Dataset: "<alias> (<Dataset id>), Sample <sample>", Layers: "<model>, 
 numbers:
   frac_a:
     label: "<factor K> (DRAFT name) fraction in <roi>"
-    tsv: results/<prefix>.composition.tsv
+    tsv: common/<NN>-<what>/results/<prefix>.composition.tsv
     row: {roi: <roi>, layer: <model>, K: 9}     # column filters; must match exactly one row
     col: fraction
     format: ".1%"                 # python format spec; optional unit:, tol: (relative, default 0.005), note:
-  n_rois: {label: "ROIs detected", tsv: results/roi/<prefix>.counts.tsv, row: {metric: n_rois}, col: value}
+  n_rois: {label: "ROIs detected", tsv: common/<NN>-<what>/results/<prefix>.counts.tsv, row: {metric: n_rois}, col: value}
 claims:
   - id: c1
-    title: "<key message, the user's words>"     # or "(agent observation) ..."
+    title: "<a question of the prompt answered, in the user's words>"
     status: partial               # supported | partial | not-supported | open
     statement: "... {{num:frac_a}} ... see {{item:maps}}"
-    evidence: [{item: maps}, {number: frac_a, note: "why it matters"}, {path: results/x.tsv}, {text: "note"}]
+    evidence: [{item: maps}, {number: frac_a, note: "why it matters"}, {path: common/<NN>-<what>/results/x.tsv}, {text: "note"}]
     interpretation: "what it means, kept apart from what was measured"
     caveats: ["coverage ...", "names are AI-generated (DRAFT)", "ROI chosen by largest area of N"]
     next: ["the analysis that would settle it"]
 sections: [{title: "Background", text: "..."}]   # optional free text
 items:
-  - {id: maps, kind: image, title: "...", path: results/maps/<figure>.panel.png,
-     pdf: results/maps/<figure>.panel.pdf, group: "<region>", caption: "..."}
-  - {id: flow, kind: sankey, title: "...", spec: results/<prefix>.sankey.json, png: results/<prefix>.sankey.png}
-  - {id: comp, kind: table, path: results/<prefix>.composition.tsv, columns: [roi, K, name, fraction], max_rows: 200}
+  - {id: maps, kind: image, title: "...", path: items/<NN>-<name>/results/<figure>.panel.png,
+     pdf: items/<NN>-<name>/results/<figure>.panel.pdf, group: "<region>", caption: "..."}
+  - {id: flow, kind: sankey, title: "...", spec: common/<NN>-<what>/results/<prefix>.sankey.json,
+     png: common/<NN>-<what>/results/<prefix>.sankey.png}
+  - {id: comp, kind: table, path: common/<NN>-<what>/results/<prefix>.composition.tsv,
+     columns: [roi, K, name, fraction], max_rows: 200}
   - {id: note, kind: text, title: "...", text: "..."}
 questions: [{text: "Which ROI is representative?", claim: c1}]
-commands: [{title: run.sh, path: run.sh}, {title: "one-off", text: "cartoagent ..."}]
-provenance: ["results/**/*.provenance.json"]
+commands: [{title: "run every notebook", text: "cartoagent notebook run --all --runbook <name>"},
+           {title: "one-off", text: "cartoagent ..."}]
+provenance: ["common/*/results/**/*.provenance.json", "items/*/results/*.provenance.json"]
 ```
 
 ## Rules the checker enforces
@@ -54,7 +67,7 @@ provenance: ["results/**/*.provenance.json"]
 - `image`: a PNG or WebP (embedded; PNGs over 100 KB as lossless WebP, scaled down to `--max-px` 2000 only when
   that makes them smaller, lossy WebP only past `--max-image-mb` 2.5; `pdf:` is linked).
   Click to enlarge; tick several to compare side by side. In a Runbook, an image that is a display item
-  (`cartoagent figures add`; its `path` inside `items/<name>/`, its original image under `results/`, or a copy
+  (`cartoagent figures add`; its `path` inside `items/<name>/`, the image it was made from, or a copy
   with the same pixels such as its WebP in `summary/`) gets a mark below it: verified with the date of the
   check, unchecked, differs or failed. `report check` warns about every other image.
 - `sankey`: `spec:` the `<out>[.<roi>].sankey.json` from `cartoagent sankey` (interactive; plotly.js from a

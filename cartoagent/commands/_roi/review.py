@@ -6,6 +6,8 @@ upload takes, in list order), rois_native.json (all of them), verification_sheet
 list_order n_fragments <--sheet-cols> verdict note), stage_rois.js with --stage-js; provenance
 <DIR>/review.provenance.json.
 merge: the analysis table with roi_title, verdict and note added; provenance <out stem>.verdicts.provenance.json.
+Both Records store a sha256 beside each input file (build: the selection and the cell polygons; merge: the filled
+sheet and the analysis table), so the merged table can be found older than what it was made from.
 """
 
 from pathlib import Path
@@ -84,6 +86,18 @@ def register(sub):
     m.set_defaults(func=run_merge)
 
 
+def with_hashes(inputs, names):
+    """`inputs` with `<name>_sha256` added for each named input file that is on disk, in the form `annotate
+    apply` uses, so that a file made by this command can be found older than what it was made from
+    (cartoagent.notebook.status.judgements_older). A file that is not on disk gets no hash."""
+    out = dict(inputs)
+    for name in names:
+        sha = tools.sha256_file(inputs[name])
+        if sha:
+            out[f"{name}_sha256"] = sha
+    return out
+
+
 def run_build(args):
     from cartoagent.commands.roi import catalog_id
     from cartoagent.dataset import open_from_args
@@ -111,9 +125,9 @@ def run_build(args):
                                    stage_js=args.stage_js)
     params = {"group": args.group, "order": args.order, "sheet_cols": sheet_cols, "colors": colors,
               "catalog_id": cat_id, "zoom": zoom, "stage_js": bool(args.stage_js), "id_col": args.id_col}
-    prov = tools.write_provenance(out / "review", inputs={
+    prov = tools.write_provenance(out / "review", inputs=with_hashes({
         "dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "select": str(args.select), **source},
-        outputs=outputs, params=params, notes={"verdicts": list(R.VERDICTS)})
+        ("select", *source)), outputs=outputs, params=params, notes={"verdicts": list(R.VERDICTS)})
     for row, r in zip(sheet, rois):
         echo(f"{row['list_order']:>3}  {row['title']:<28} cell {row['cell']:<14} {r['color']}  {row['reason']}")
     echo(f"{len(rois)} ROI(s) for {ds.name}/{ds.sample} -> {out}/per_roi/ ({len(rois)} files for one upload), "
@@ -139,7 +153,9 @@ def run_merge(args):
     stem = out.with_suffix("") if out.suffix in (".tsv", ".txt") else out
     if stem.suffix == ".tsv":
         stem = stem.with_suffix("")
-    prov = tools.write_provenance(stem, kind="verdicts", inputs={"sheet": str(args.sheet), "cells": str(args.cells)},
+    prov = tools.write_provenance(stem, kind="verdicts",
+                                  inputs=with_hashes({"sheet": str(args.sheet), "cells": str(args.cells)},
+                                                     ("sheet", "cells")),
                                   outputs=[out], params={"id_col": args.id_col}, notes=res)
     counts = ", ".join(f"{k} {v}" for k, v in sorted(res["verdicts"].items())) or "none"
     echo(f"{res['n_merged']} of {res['n_rows']} rows got a sheet row ({counts}); "

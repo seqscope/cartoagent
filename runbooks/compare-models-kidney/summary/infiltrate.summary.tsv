@@ -1,6 +1,0 @@
-region	layer	mean_f1_cell_types	resolved_cell_types	n_cell_types	mean_f1_programs	resolved_programs	n_programs	distinct_best_cell_types
-infiltrate	t12-f48	0.4671	4	8	0.6465	2	3	6
-infiltrate	t12-f24	0.3975	3	8	0.0731	0	3	4
-infiltrate	scres1	0.2612	0	8	0.3724	1	3	2
-infiltrate	xeniumranger-cell	0.1881	0	8	0.056	0	3	4
-infiltrate	xeniumranger	0.183	0	8	0.0429	0	3	1

@@ -1,0 +1,17 @@
+{
+  "name": "cartoagent-viewer",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Sources of the cartoagent map widget. Built into ../static/widget.js by build.mjs.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.18.0",
+    "pmtiles": "4.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

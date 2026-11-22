@@ -7,7 +7,8 @@
   `legend.tsv`, a `colors match` / `colors export` output and a cartloader `-rgb.tsv` all qualify.
 - **Repeating a layer merges in order** (later rows win): `--colors L:<matched>.colors.tsv --colors L:<fixes>.tsv`.
   A hand-fix TSV: header, `K` and `hex` required; `layer`, `name` and a `reason` column optional. Keep hand-made
-  tables in the Runbook (tracked), generated ones under `results/`.
+  tables at the top of the Runbook (tracked), generated ones in the `cache/` or `results/` folder of the unit
+  that makes them (the top-level `results/` in a Runbook of the earlier layout, one with `run.sh`).
 - In `draw`, labels missing from a table keep their colour. In `plot`, a table is the layer's whole palette
   (missing labels turn grey): give plots a complete table, i.e. a draw `legend.tsv`.
 - `draw` refuses a table for a layer it does not draw (exit 4).
@@ -40,7 +41,7 @@ missing stays black. Not combinable with `--channels/--colors`. Flows between gr
 
 - `--orient SPEC` on every `draw` subcommand, `roi show` and `plot panel`: `raw` (default, y down), `yup`
   (CartoScope view), `rot90|rot180|rot270` (clockwise, after any flip), combined as `yup+rot90`.
-- Work out the spec from the user's view (their mockup or CartoScope screenshot): draw once, Read both, compare
+- Work out the spec from the user's view (their mockup or CartoScope screenshot): draw once, look at both images, compare
   which edge holds which structure.
 - `--rotate-deg A`: any clockwise angle after `--orient` (nearest neighbour, frame expanded, black corners);
   prefer 90° multiples.
@@ -103,7 +104,7 @@ cartoagent align apply .../align/<B>_to_<A>.rigid.json -r <roi in B>.geojson -o 
 ```
 - Which labels count as the same group on both sides is the user's call: draft the groups file (`groups draft`),
   show it, and wait. Without `--groups` only the tissue outline is matched.
-- Read `<out>.overlay.png` and the margins in `<out>.rigid.json` before relying on the transform: a small margin
+- Look at `<out>.overlay.png` and read the margins in `<out>.rigid.json` before relying on the transform: a small margin
   over the runner-up angle or the other mirror means it is not pinned down. Ask the user.
 - `--rigid` draws in the FIXED Sample's µm: the same `--bbox`/`-r`, `--pad` and `--scale` on both draws give
   images that overlay pixel for pixel. The translation is rounded to whole pixels and a rigid scale other than 1 is

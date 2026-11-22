@@ -5,12 +5,23 @@ one. Someone in your group with cartoagent installed must be able to rebuild it 
 whether it still comes out the same. Only the images you name become display items; every other figure an
 analysis makes stays as it is.
 
-cartoagent does this from the records that every command already writes (`<output>.provenance.json`). You name
-an image; cartoagent follows the records back from it to the data, copies what the image needs into one folder
-of the Runbook, and writes a note for people and a script that rebuilds it. A check rebuilds the image with the
-code you have installed and compares it with the original, pixel by pixel.
+A display item has its own folder in the Runbook, `items/<name>/`, and is listed in the Runbook's `figures.yaml`.
+How the folder is filled depends on how the Runbook is laid out:
 
-The file format, with every field, is in [Display items: the file format](../reference/display-items-format.md).
+- **A Runbook made of notebooks** (it has `common/`, and each item folder has a `notebooks/` folder). The item
+  is a notebook that draws the image. A check runs the notebook from top to bottom in a fresh session and
+  compares the new image with the kept one, pixel by pixel. Most of this page is about this layout.
+- **A Runbook of the earlier layout** (its results are in one `results/` folder at the top, made by `run.sh`).
+  You name an image; cartoagent follows the records that every command writes (`<output>.provenance.json`) back
+  from it to the data, copies what the image needs into the item folder, and writes a note for people and a
+  script that rebuilds it. Such items work as they always did: see
+  [Items of the earlier layout](#items-of-the-earlier-layout).
+
+A Runbook may hold items of both kinds; each is checked in its own way.
+
+The file format of both kinds, with every field, is in
+[Display items: the file format](../reference/display-items-format.md). How notebooks work in general (cells,
+running, the status, repair) is in [Working with notebooks](notebooks.md).
 
 ## The commands in short
 
@@ -19,57 +30,235 @@ example in an item folder, it may be left out):
 
 | Command | What it does |
 |---|---|
-| `figures add IMAGE [--name NAME] [--figure ID]` | makes `IMAGE` a display item: traces it, fills `items/<name>/`, marks it *unchecked* |
-| `figures verify [NAME ...] [--from-source] [--recompute]` | rebuilds each item in a scratch folder and compares it with the original: *verified*, *differs* or *failed* |
-| `figures items` | one row per item: its figure number, its state, the date of the last check |
-| `figures refresh [NAME ...]` | rewrites the note and `rebuild.sh` after you edited `item.json` |
+| `figures add --item NAME [--figure ID]` | makes the item folder `items/NAME/` (written with `cartoagent notebook new --item`) a display item: runs its notebook and keeps the item when the run gives the image in its `results/` again |
+| `figures add IMAGE [--name NAME] [--figure ID]` | makes an image made while exploring a display item: traces it through the recorded steps, writes `items/<name>/` with its notebook, runs it and keeps the item when no pixel differs (earlier layout: fills `items/<name>/` and marks it *unchecked*) |
+| `figures verify [NAME ...] [--from-source]` | rebuilds each item and compares it with the kept image: *verified*, *differs* or *failed* |
+| `figures accept NAME` | takes the newest rebuilt image as the kept image, when you said it is the one you mean |
+| `figures items` | one row per item: its figure number, its state, the date of the last check, and whether it is out of date |
+| `figures collect --out DIR` | copies the kept files of every notebook item into `DIR`, with a table of the items |
+| `figures refresh [NAME ...]` | writes `rebuild.sh` again (earlier layout: also the note, after you edited `item.json`) |
 | `figures rename OLD NEW` | renames the item, its folder and its files |
-| `figures remove NAME` | stops treating the image as a display item and deletes `items/<name>/`; the image itself stays |
+| `figures remove NAME` | deletes the item folder `items/NAME/` with its notebook and its kept image, so make a copy first with `cartoagent notebook backup items/NAME` (earlier layout: deletes only the item folder, and the image where it was made stays); `cartoagent --dry-run figures remove NAME` says what would be deleted |
 
 ## A worked example
 
-The public Runbook [compare-models-kidney](../runbooks/compare-models-kidney.md) draws one glomerulus with four
-annotation layers side by side, `results/figures/glom_05.panel.png`. It was made in four kinds of steps, each by a
-cartoagent command: `roi detect` found the glomeruli, `annotate apply` wrote the Names tables, `draw factors`
-drew one map per layer, and `plot panel` laid the four maps out with their legends.
+Take a Runbook with the name `kidney-glomeruli` (a made-up name; put your own Runbook's name in its place). It
+draws one glomerulus with four annotation layers side by side. The image is a display item with the name
+`01-glom-panel`; a second item, `02-glom-zoom`, is a magnified view of the same glomerulus.
 
-The output below comes from a copy of that Runbook after `bash run.sh` had made its `results/`.
+Two notebooks of the Runbook's `common/` folder come first: `01-regions` finds the glomeruli (`roi detect`) and
+writes their outlines, and the Names tables in `names/` were written by `annotate apply`. The item's own notebook
+then draws one map for each layer (`draw factors`) and lays the four maps out with their legends (`plot panel`).
 
-### 1. Make the image a display item
+There are two ways to get the item's notebook. When the image already exists because it was made while
+exploring, `cartoagent figures add IMAGE --runbook kidney-glomeruli` writes the notebook from the recorded steps
+behind the image, one cell for each command, and you can skip to step 3. The steps below write the notebook by
+hand, which gives a tidier notebook.
+
+### 1. Write the item's notebook
 
 ```bash
-cartoagent figures add results/figures/glom_05.panel.png --runbook compare-models-kidney
+cartoagent notebook new --item glom-panel --runbook kidney-glomeruli
+```
+
+This makes `items/01-glom-panel/` (the next free two-digit number is put in front of the name) with a starter
+notebook. The notebook's first code cell says what it reads and what it makes; every drawing step is a cartoagent
+command:
+
+```python
+from cartoagent.nb import notebook
+
+nb = notebook(
+    needs=[
+        "dataset:kidney-sc",
+        "../../common/01-regions/results/glom.glom_01.geojson",
+        "../../names/kidney-sc.t12-f48.tsv",
+        "../../names/kidney-sc.scres1.tsv",
+        "../../names/kidney-sc.xeniumranger.tsv",
+    ],
+    makes=["results/glom.panel.png", "results/glom.panel.pdf"],
+)
+```
+
+The single maps are working files and go to the item's `cache/`; only the panel is written to `results/`.
+
+### 2. Make it a display item
+
+```bash
+cartoagent figures add --item 01-glom-panel --runbook kidney-glomeruli
+```
+
+`add` runs the notebook in a fresh session. When the run gives the image that is already in `results/`, with no
+pixel different, the item is kept and listed in `figures.yaml`. When there is no image in `results/` yet, the item
+is written as *unchecked* and the command exits with code 3: look at the new image in `cache/rebuilt/`, and when
+it is the one you mean, take it with `cartoagent figures accept 01-glom-panel`.
+
+`add` refuses (exit code 4) an item whose notebook reads the files of another item, or draws the image in code
+that is not a recorded step.
+
+### 3. What the folder holds
+
+```text
+items/01-glom-panel/
+  notebooks/01-glom-panel.ipynb      the notebook that draws the image
+  notebooks/01-glom-panel.run.json   what its last complete run read and wrote
+  results/glom.panel.png             the kept image: what a check compares with
+  results/glom.panel.pdf             its PDF
+  results/glom.panel.plot.provenance.json   the record of the step that wrote the image
+  item.json                          the record of the item: the kept image, what it was made from, the checks
+  rebuild.sh                         one line that runs the notebook
+  scripts/                           the item's own scripts (none here)
+  cache/                             working files: the single maps, the newest rebuild (never tracked)
+```
+
+Unlike an item of the earlier layout, the folder holds no copy of the data: the notebook reads the Dataset and
+the files it lists under `needs`, so it is rebuilt inside its Runbook.
+
+### 4. Check it
+
+```bash
+cartoagent figures verify 01-glom-panel --runbook kidney-glomeruli
+cartoagent figures items --runbook kidney-glomeruli
 ```
 
 ```text
-display item glom_05-panel: runbooks/compare-models-kidney/items/glom_05-panel
-  9 step(s), 6 input(s), data saved (9.518 MB)
-  s1 choice Find the regions (`roi detect`). Their outlines are kept in inputs/, so a rebuild uses the same outlines.
-  s2 saved  Kept as made by `cartoagent annotate apply`: inputs/names/kidney-sc.t12-f48.tsv.
-  s3 build  Draw the map of t12-f48 (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.
-  s4 saved  Kept as made by `cartoagent annotate apply`: inputs/names/kidney-sc.scres1.tsv.
-  s5 build  Draw the map of scres1 (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.
-  s6 saved  Kept as made by `cartoagent annotate apply`: inputs/names/kidney-sc.xeniumranger.tsv.
-  s7 build  Draw the map of xeniumranger (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.
-  s8 build  Draw the map of xeniumranger-cell (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm at 1 µm per pixel.
-  s9 build  Lay out the maps as one figure with titles, legends and scale bars.
-  quick check: ok
-  state: unchecked (run `cartoagent figures verify glom_05-panel --runbook compare-models-kidney`)
-  note: Draft names: some labels are draft names (`--draft-names`), not yet approved.
-  note: Some steps were recorded before records kept tool and library versions; only their cartoagent commit is known.
+01-glom-panel: verified (0 of 1565768 pixels differ)
+| item | figure | state | last check | image | out of date |
+|---|---|---|---|---|---|
+| 01-glom-panel |  | verified | 2026-11-15 | items/01-glom-panel/results/glom.panel.png | |
+| 02-glom-zoom |  | verified | 2026-11-15 | items/02-glom-zoom/results/glom.zoom.png | |
 ```
 
-The name comes from the image name (`glom_05.panel.png` becomes `glom_05-panel`); `--name` gives another one.
-Each step has one of three roles:
+`verify` ran the notebook with the installed cartoagent. The new image went to `cache/rebuilt/` and was found
+identical to the kept image: 0 of its 1,565,768 pixels differ. The kept image in `results/` is never changed by
+a check. The result, the date and the code version are added to `item.json`.
+
+The last column of the table says when an item is out of date, for example because its notebook was edited or
+a file it needs changed after the kept image was made.
+
+When something the item needs has to be made again first (here: the glomerulus outline of `01-regions`), `verify`
+runs nothing and names the notebooks to run. `--from-source` runs them first:
+
+```bash
+cartoagent figures verify 01-glom-panel --from-source --runbook kidney-glomeruli
+```
+
+For notebook items `verify` exits with code 4 when an item is not verified and with code 3 when a step needs a
+decision from you.
+
+### 5. When the image should change
+
+When the image is meant to change (new data, approved names, another layout), edit the notebook, run `verify`,
+look at the new image in `cache/rebuilt/` and the difference image in `cache/`, and then take it:
+
+```bash
+cartoagent figures accept 01-glom-panel --runbook kidney-glomeruli
+```
+
+`accept` copies the files of the newest rebuild over `results/` and records them as the kept image. It is refused
+unless the rebuild came from a complete run of the notebook as it is now and from the inputs as they are now.
+
+### 6. Hand the images over
+
+```bash
+cartoagent figures collect --out ~/kidney-figures --runbook kidney-glomeruli
+```
+
+copies the kept files of every notebook item into one local folder, with a table `items.tsv` (name, figure,
+state, out of date, files).
+
+## Rebuilding an item without an agent
+
+Anyone with cartoagent installed ([Getting started](../getting-started.md), steps 1 and 2) and its notebook
+extra (`pip install 'cartoagent[notebook]'`) can rebuild an item of a Runbook they have. Put cartoagent's
+`.venv/bin` first on PATH:
+
+```bash
+export PATH=/path/to/cartoagent/.venv/bin:$PATH
+cd runbooks/kidney-glomeruli/items/01-glom-panel
+bash rebuild.sh                  # runs the notebook; the new image goes to cache/rebuilt/
+```
+
+`cartoagent figures verify` does the same and compares the new image with the kept one. To make everything the
+item needs again first, run every notebook of the Runbook:
+`cartoagent notebook run --all --runbook kidney-glomeruli`.
+
+## When a check does not say "verified"
+
+| State | What it means | What to do |
+|---|---|---|
+| unchecked | added or edited, not rebuilt yet | `cartoagent figures verify NAME --runbook RUNBOOK` |
+| differs | the rebuild ran but the image is not identical | open the difference image: `items/<name>/cache/`, or `items/<name>/<name>.differences.png` in the earlier layout |
+| failed | the rebuild stopped with an error, or the item cannot be rebuilt (its `message` says why) | read the message; in the earlier layout, the end of the log in the last entry of `checks` in `item.json` |
+
+The difference image shows the original, the rebuilt image and, on the right, every pixel that differs in
+magenta; the check also gives how many pixels differ. A difference is never accepted silently. Common causes:
+
+- **The code changed** since the item was made. Each check records the cartoagent commit; compare it with the
+  commit of the steps (the note's *Versions*).
+- **The data changed.** Run `verify --from-source` (earlier layout: compare with the replay from the saved piece).
+- **A step read data that cannot be saved as a piece** (cell, hexagon and raster maps, or one command drawing
+  several regions). Those read the original data on every rebuild; the note says which steps do.
+
+Fix the cause, or explain the difference in the item's caption, then check again. For a notebook item, a
+difference you mean to keep is taken with `figures accept`.
+
+## Where display items show up
+
+These commands block nothing; you get warnings instead (only `figures verify` on a notebook item exits with
+an error code when the item is not verified):
+
+- `cartoagent figures items` and `figures status` list every item with its state and its figure's current number
+  (an item folder whose `item.json` cannot be read is warned about)
+  (`--figure ID` links an item to a figure of the
+  [figures manifest](../reference/display-items-format.md#the-list-and-the-folder)).
+- `cartoagent runbook check` warns about each item that is not verified, and `runbook promote` lists the items
+  with their state.
+- `cartoagent report export` and `cartoagent report check` warn about each display item that is not verified.
+  In a Runbook that has at least one display item they also warn about each image of the Report that is not
+  one; in a Runbook with none they do not. A display item that is not verified makes the
+  export a Draft report until `figures verify` passes ([Working with notebooks](notebooks.md#the-report)).
+- The Report shows a small mark under each image that is a display item: *verified* with its date, *unchecked*,
+  *differs* or *failed*.
+- An image that is not a display item may still be shown in the Report, and a claim may rest on it. In a
+  Runbook that has at least one display item, the Report says beside it "Rebuilt by its notebook; not
+  pixel-checked." In a Runbook with none, the Report says nothing there. In JupyterLab the cell of the Report
+  notebook that shows the image always says: "It is not a Display item, so a new image is not compared with the
+  old one." That is a statement, not a fault: the notebook makes the image again on every run, and nothing
+  compares the new image with the old one. Make it a display item when it must not change unnoticed.
+- `cartoagent figures items --runbook <name>` lists every display item, whether the Report shows it or not, and
+  `cartoagent figures verify --runbook <name>` gives the state of each.
+- The first note of a new item notebook gives the lines for `figures verify` and `figures accept`: a run
+  does not replace the kept
+  image, `figures verify` compares the two, and `figures accept` makes the new image the kept one.
+- `figures verify` rewrites `item.json`, which the Report notebook reads, so export the Report once more after
+  a verify.
+- In a Runbook whose page is still built from a `report.yaml`: `report check` warns in the same way (a WebP copy
+  in `summary/` is recognised by its pixels; with `--strict` the warnings are errors), and an image drawn again
+  after it became a display item is marked *image changed since*. For a notebook item run `figures verify`,
+  then `figures accept`; in the earlier layout add the item again.
+
+## Items of the earlier layout
+
+A Runbook that has not been converted to notebooks keeps its items as they are, and every command above treats
+them as before. The examples below show a glomerulus panel like the one above, as it was in compare-models-kidney
+before that Runbook was converted, when the item had the name `glom_05-panel` and its image was
+`results/figures/glom_05.panel.png`.
+
+```bash
+cartoagent figures add results/figures/glom_05.panel.png --runbook <runbook>
+```
+
+`add` follows the records from the image back to the data and lists the steps it found, each with one of three
+roles:
 
 - **build**: rerun every time the item is rebuilt (here the four maps and the panel);
 - **choice**: made once and replayed from the item folder (here the glomerulus outline that `roi detect` found);
 - **saved**: kept exactly as made and never rerun (Names tables and annotation).
 
-The quick check confirms that every input is there with the checksum its record gives. The item is *unchecked*
-until the first `verify`.
-
-### 2. What the folder holds
+The name comes from the image name (`glom_05.panel.png` becomes `glom_05-panel`); `--name` gives another one. A
+quick check confirms that every input is there with the checksum its record gives. The item is *unchecked* until
+the first `verify`.
 
 ```text
 items/glom_05-panel/
@@ -91,75 +280,34 @@ It is saved in the folder when all of an item's pieces together are at most 20 M
 limit). A bigger item keeps only the address of the data (the Catalog address, or a local path with its
 checksums), and its rebuild reads the original data.
 
-### 3. The note
+**The note.** `<name>.reproduce.md` reads on its own, for example as part of a paper's supplement. It says what
+the image shows, whether and when it was checked, where the data came from (the Catalog address, the Sample,
+every box and outline in µm), then every command in order, each with a sentence that says what it does. Paths
+are relative to the item folder. The note ends with how to use the original data instead, what is good to know
+(for example that names are drafts) and the versions of the code.
 
-`glom_05-panel.reproduce.md` reads on its own, for example as part of a paper's supplement. It says what the image
-shows, whether and when it was checked, where the data came from (the Catalog address, the Sample, every box and
-outline in µm), then every command in order, each with a sentence that says what it does:
-
-````markdown
-1. Draw the map of t12-f48 (each pixel coloured by its factor or cluster) over x 1335–1556 µm, y 1928–2150 µm
-   at 1 µm per pixel. From the saved data piece. *(step s3)*
-
-   ```bash
-   cartoagent draw factors -d s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml --top-only --others '#3a3a3a' --draft-names -l t12-f48 --roi inputs/rois/glom.glom_05.geojson --pad 25 --channels 31,5,27 --colors '#D55E00,#0072B2,#009E73' -o rebuilt/glom_05-t12 --scale 1 --names t12-f48:inputs/names/kidney-sc.t12-f48.tsv --molecules inputs/data/glom_05-t12.genes_all.tsv
-   ```
-````
-
-Paths are relative to the item folder. `--scale 1` was added because the scale was chosen automatically when
-the map was first drawn, `--names` points at the copied Names table, and `--molecules` reads the saved data piece
-instead of the Catalog. The note ends with how to use the original data instead, what is good to know (here: the
-names are drafts) and the versions of the code.
-
-### 4. Check it
-
-```bash
-cartoagent figures verify glom_05-panel --runbook compare-models-kidney
-cartoagent figures items --runbook compare-models-kidney
-```
-
-```text
-glom_05-panel: verified (0 of 1565768 pixels differ)
-| item | figure | state | last check | image |
-|---|---|---|---|---|
-| glom_05-panel |  | verified | 2026-11-10 | results/figures/glom_05.panel.png |
-```
-
-`verify` copied the folder to a scratch folder, ran `rebuild.sh` there with the installed cartoagent, and found
-the rebuilt image identical to the original: 0 of its 1,565,768 pixels differ. The result, the date and the
-code version are added to `item.json`, and the note now says when it was checked.
-
-### 5. Check it against the original data
-
-```bash
-cartoagent figures verify glom_05-panel --from-source --recompute --runbook compare-models-kidney
-```
+**Checking.** `verify` copies the folder to a scratch folder, runs `rebuild.sh` there with the installed
+cartoagent and compares the rebuilt image with the original. Two options apply to these items only:
 
 - `--from-source` draws the maps from the Catalog instead of the saved data piece. It also shows that the data
   online have not changed.
-- `--recompute` runs `roi detect` again and compares the new outlines with the saved ones. The rebuild still uses
-  the saved outlines; the check only says whether the choice comes out the same.
+- `--recompute` runs the steps that made a choice again (for example `roi detect`) and compares the new outlines
+  with the saved ones. The rebuild still uses the saved outlines; the check only says whether the choice comes
+  out the same.
 
-On this item both came out the same: the image is identical and the glomerulus outline is unchanged.
+For these items `verify` warns and never blocks (exit code 0).
 
-## Rebuilding an item without an agent
-
-Anyone with cartoagent installed ([Getting started](../getting-started.md), steps 1 and 2) can rebuild an item
-from its folder alone; the rest of the Runbook and its `results/` are not needed. Put cartoagent's `.venv/bin`
-first on PATH: it holds `cartoagent` and the `python` that the item's scripts need (a `python` without cartoagent
-cannot run them; `rebuild.sh` checks this and says so):
+**Rebuilding without an agent.** The item folder alone is enough; the rest of the Runbook and its `results/` are
+not needed:
 
 ```bash
 export PATH=/path/to/cartoagent/.venv/bin:$PATH
-cd runbooks/compare-models-kidney/items/glom_05-panel
+cd runbooks/<runbook>/items/<name>
 bash rebuild.sh                  # from the saved data piece; writes rebuilt/
 bash rebuild.sh --from-source    # from the original data instead
 ```
 
-The last command of the note names the rebuilt image (`rebuilt/glom_05.panel.png`), which should match the
-image in the folder. `cartoagent figures verify` does the comparison for you.
-
-## When `add` refuses
+### When `add` refuses
 
 `add` needs a record for every step between the image and the data. When one is missing it stops (exit code 4)
 and lists every file it cannot trace:
@@ -181,7 +329,7 @@ Remake the file with a cartoagent command or with a saved script that writes a r
 it is then copied into the item as it is. Names tables, ROI outlines drawn in CartoScope, colour tables and
 label groups outside `results/` are copied as they are too.
 
-## Your own scripts
+### Your own scripts
 
 A step that no cartoagent command does (a custom layout, a table reshaped for a plot) must be a saved Python
 script that ends by writing a record with `cartoagent.record`:
@@ -221,52 +369,15 @@ Run it with the Python that has cartoagent installed (the checkout's `.venv/bin/
 
 `record.write` refuses code run with `python -c` or from standard input: save it as a file first.
 
-## When a check does not say "verified"
-
-| State | What it means | What to do |
-|---|---|---|
-| unchecked | added or edited, not rebuilt yet | `cartoagent figures verify NAME --runbook RUNBOOK` |
-| differs | the rebuild ran but the image is not identical | open `items/<name>/<name>.differences.png` |
-| failed | `rebuild.sh` stopped with an error, or the item cannot be rebuilt (its `message` says why) | read the end of the log in the last entry of `checks` in `item.json` |
-
-`<name>.differences.png` shows the original, the rebuilt image and, on the right, every pixel that differs in
-magenta; the check also gives how many pixels differ. A difference is never accepted silently. Common causes:
-
-- **The code changed** since the item was made. Each check records the cartoagent commit; compare it with the
-  commit of the steps (the note's *Versions*).
-- **The data changed.** Run `verify --from-source` and compare with the replay from the saved piece.
-- **A step read data that cannot be saved as a piece** (cell, hexagon and raster maps, or one command drawing
-  several regions). Those read the original data on every rebuild; the note says which steps do.
-
-Fix the cause, or explain the difference in the item's caption, then check again.
-
-## Editing an item by hand
+### Editing an item of the earlier layout by hand
 
 `item.json` is the one place to edit: a comment on a step, a simpler command, a corrected sentence. Then
 regenerate the note and the script and check again:
 
 ```bash
-cartoagent figures refresh glom_05-panel --runbook compare-models-kidney
-cartoagent figures verify glom_05-panel --runbook compare-models-kidney
+cartoagent figures refresh <name> --runbook <runbook>
+cartoagent figures verify <name> --runbook <runbook>
 ```
 
 Do not edit the note or `rebuild.sh` directly: `refresh` and `verify` write them again from `item.json`. When the
 image itself is remade (new data, approved names), remove the item and add it again.
-
-## Where display items show up
-
-Nothing is ever blocked; you get warnings instead:
-
-- `cartoagent figures items` and `figures status` list every item with its state and its figure's current number
-  (an item folder whose `item.json` cannot be read is warned about)
-  (`--figure ID` links an item to a figure of the
-  [figures manifest](../reference/display-items-format.md#the-list-and-the-folder)).
-- `cartoagent runbook check` warns about each item that is not verified, and `runbook promote` lists the items
-  with their state.
-- `cartoagent report check` warns about each image of the Summary that is not a display item, and about each
-  display item that is not verified (a WebP copy in `summary/` is recognised by its pixels). With `--strict` these
-  warnings are errors.
-- The Summary page shows a small mark under each image that is a display item (also the static image of a
-  Sankey): *verified* with its date, *unchecked*, *differs* or *failed*. An image drawn again after it became a
-  display item is marked *image changed since*, and `report check` warns: the item keeps the older image, so add
-  it again.

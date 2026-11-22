@@ -1,6 +1,8 @@
 # Gradients around structures, along bands and along an Axis
 
-`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
+variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
+Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
 
 ## Gene trends with the distance to a structure (`profile distance`)
 

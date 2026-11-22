@@ -1,0 +1,1993 @@
+{
+ "format": "cartoagent claim checks",
+ "format_version": 1,
+ "claims": {
+  "c_inf": {
+   "checks": [
+    {
+     "date": "2026-11-21T12:06:41",
+     "by": "agent",
+     "note": "Rewritten for the trimmed scope (t12-f24 and the B-cell remark removed); 0.467 against 0.261/0.183/0.188 and 4 of 8 types resolved checked against infiltrate.summary.tsv.",
+     "status": "supported",
+     "wording_sha256": "fb8564fc571f753dbb4f8b1994c32f824dc3d928c890572bdc49ac426477dd4b",
+     "numbers": {
+      "inf_t48_prog": {
+       "display": "0.646",
+       "value": 0.6465,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_programs"
+      },
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xr": {
+       "display": "0.183",
+       "value": 0.183,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xrc": {
+       "display": "0.188",
+       "value": 0.1881,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_t48_res": {
+       "display": "4",
+       "value": 4,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "resolved_cell_types"
+      }
+     },
+     "figures": {
+      "inf_dot": {
+       "path": "common/07-flows-dotplots/results/infiltrate.dotplot.png",
+       "data_sha256": "22b2c58db11e11ede848a234d3619f0f8104f3a403fd03fe8054bb5a9d78c50a",
+       "image_sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f"
+      },
+      "inf_scores": {
+       "path": "common/04-scores/results/infiltrate.scores.png",
+       "data_sha256": "db5d58b6ecd1dd32f380fe1ffa2f865c1ee8d683d64476c2b3c64594a1c461fc",
+       "image_sha256": "0266fb693e407c40f13e8e95bfadceded07c7d974e8b3594199320f5f4223691"
+      },
+      "inf_tab": {
+       "path": "common/04-scores/results/infiltrate.scores.tsv",
+       "data_sha256": "7ec7354574bf66c901a7f28cf50e307b7bcf527ced2a6757992fef795a40e629",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "never-checked",
+       "what": "c_inf",
+       "was": null,
+       "now": null
+      }
+     ],
+     "pending_key": "032888ad7b8ce848",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:09:11",
+     "by": "agent",
+     "note": "Only the folder of the flows notebook was renamed (07 to 05); its figures were made again from the same tables, and the numbers are unchanged.",
+     "status": "supported",
+     "wording_sha256": "fb8564fc571f753dbb4f8b1994c32f824dc3d928c890572bdc49ac426477dd4b",
+     "numbers": {
+      "inf_t48_prog": {
+       "display": "0.646",
+       "value": 0.6465,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_programs"
+      },
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xr": {
+       "display": "0.183",
+       "value": 0.183,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xrc": {
+       "display": "0.188",
+       "value": 0.1881,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_t48_res": {
+       "display": "4",
+       "value": 4,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "resolved_cell_types"
+      }
+     },
+     "figures": {
+      "inf_dot": {
+       "path": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+       "data_sha256": "c95c85a623fceda8c654a7c3e95a95f6ea40d9af1a4848c0677f9724c8dc9829",
+       "image_sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f"
+      },
+      "inf_scores": {
+       "path": "common/04-scores/results/infiltrate.scores.png",
+       "data_sha256": "db5d58b6ecd1dd32f380fe1ffa2f865c1ee8d683d64476c2b3c64594a1c461fc",
+       "image_sha256": "0266fb693e407c40f13e8e95bfadceded07c7d974e8b3594199320f5f4223691"
+      },
+      "inf_tab": {
+       "path": "common/04-scores/results/infiltrate.scores.tsv",
+       "data_sha256": "7ec7354574bf66c901a7f28cf50e307b7bcf527ced2a6757992fef795a40e629",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "figure-data-changed",
+       "what": "inf_dot",
+       "was": "common/07-flows-dotplots/results/infiltrate.dotplot.png",
+       "now": "common/05-flows-dotplots/results/infiltrate.dotplot.png"
+      }
+     ],
+     "pending_key": "cc58789ed2107a52",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:18:55",
+     "by": "agent",
+     "note": "Numbers read again from infiltrate.summary.tsv: t12-f48 leads every other model by more than 0.2 and alone resolves any immune cell type.",
+     "status": "supported",
+     "wording_sha256": "108b5446686b8bab506a154614a866591d731f225106b0b488ed1b1690762be4",
+     "numbers": {
+      "inf_t48_prog": {
+       "display": "0.646",
+       "value": 0.6465,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_programs"
+      },
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xr": {
+       "display": "0.183",
+       "value": 0.183,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xrc": {
+       "display": "0.188",
+       "value": 0.1881,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_t48_res": {
+       "display": "4",
+       "value": 4,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "resolved_cell_types"
+      }
+     },
+     "figures": {
+      "inf_dot": {
+       "path": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+       "data_sha256": "c95c85a623fceda8c654a7c3e95a95f6ea40d9af1a4848c0677f9724c8dc9829",
+       "image_sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f"
+      },
+      "inf_scores": {
+       "path": "common/04-scores/results/infiltrate.scores.png",
+       "data_sha256": "db5d58b6ecd1dd32f380fe1ffa2f865c1ee8d683d64476c2b3c64594a1c461fc",
+       "image_sha256": "0266fb693e407c40f13e8e95bfadceded07c7d974e8b3594199320f5f4223691"
+      },
+      "inf_tab": {
+       "path": "common/04-scores/results/infiltrate.scores.tsv",
+       "data_sha256": "7ec7354574bf66c901a7f28cf50e307b7bcf527ced2a6757992fef795a40e629",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [],
+     "pending_key": "eb9597f5e489d0e4",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T19:17:21",
+     "by": "agent",
+     "note": "Reworded on 2026-11-21. The mean F1 values (0.467 against at most 0.261) and 4 of 8 cell types resolved were read again from infiltrate.summary.tsv; mast cells are shown but left out of the mean. t12-f48 remains the clear winner.",
+     "status": "supported",
+     "wording_sha256": "88941b3e0d42bd2b77731fe19c391cb9f4bc2b5f807dd98ad8157d0428abb4e4",
+     "numbers": {
+      "inf_t48_prog": {
+       "display": "0.646",
+       "value": 0.6465,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_programs"
+      },
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xrc": {
+       "display": "0.188",
+       "value": 0.1881,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xr": {
+       "display": "0.183",
+       "value": 0.183,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_t48_res": {
+       "display": "4",
+       "value": 4,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "resolved_cell_types"
+      },
+      "prolif_t48": {
+       "display": "0.89",
+       "value": 0.8873,
+       "tsv": "common/04-scores/results/infiltrate.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Proliferation"
+       },
+       "col": "f1"
+      },
+      "ifng_t48": {
+       "display": "0.85",
+       "value": 0.8484,
+       "tsv": "common/04-scores/results/infiltrate.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "IFN-gamma response"
+       },
+       "col": "f1"
+      },
+      "inf_sc29": {
+       "display": "72%",
+       "value": 0.719265,
+       "tsv": "common/03-region-tables/results/regions.composition.tsv",
+       "row": {
+        "roi": "infiltrate_01",
+        "layer": "scres1",
+        "K": 29
+       },
+       "col": "fraction"
+      },
+      "inf_xr23": {
+       "display": "84%",
+       "value": 0.835295,
+       "tsv": "common/03-region-tables/results/regions.composition.tsv",
+       "row": {
+        "roi": "infiltrate_01",
+        "layer": "xeniumranger",
+        "K": 23
+       },
+       "col": "fraction"
+      },
+      "inf_xrc23": {
+       "display": "61%",
+       "value": 0.607839,
+       "tsv": "common/03-region-tables/results/regions.composition.tsv",
+       "row": {
+        "roi": "infiltrate_01",
+        "layer": "xeniumranger-cell",
+        "K": 23
+       },
+       "col": "fraction"
+      },
+      "mast_molecules": {
+       "display": "89",
+       "value": 89,
+       "tsv": "common/04-scores/results/infiltrate.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Mast cell"
+       },
+       "col": "marker_molecules"
+      },
+      "mac_owned": {
+       "display": "46%",
+       "value": 0.4601,
+       "tsv": "common/04-scores/results/infiltrate.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Macrophage / monocyte"
+       },
+       "col": "owned_capture"
+      }
+     },
+     "figures": {
+      "inf_scores": {
+       "path": "common/04-scores/results/infiltrate.scores.png",
+       "data_sha256": "7ab4c1c58810f4d4ef811b7610587ef673aa6a56346cef55227affb2cd8eee87",
+       "image_sha256": "ca2b4be908243c4409f7dc2326c4c98af48af22d442fab14464bc79a42751f26"
+      },
+      "inf_dot": {
+       "path": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+       "data_sha256": "c95c85a623fceda8c654a7c3e95a95f6ea40d9af1a4848c0677f9724c8dc9829",
+       "image_sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f"
+      },
+      "inf_tab": {
+       "path": "common/04-scores/results/infiltrate.scores.tsv",
+       "data_sha256": "67c1e5678b7c64cc16c12e921bdc088409306fbe043d5ce3fba6d7dc10f442c3",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "quotes-changed",
+       "what": "prolif_t48",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "ifng_t48",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_sc29",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_xr23",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_xrc23",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "mast_molecules",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "mac_owned",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "inf_scores",
+       "was": "db5d58b6ecd1",
+       "now": "7ab4c1c58810"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "inf_tab",
+       "was": "7ec7354574bf",
+       "now": "67c1e5678b7c"
+      }
+     ],
+     "pending_key": "50c71bfcbfdcb5be",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    }
+   ]
+  },
+  "c_glom": {
+   "checks": [
+    {
+     "date": "2026-11-21T12:06:41",
+     "by": "agent",
+     "note": "Rewritten for the trimmed scope; the tie (0.773 against 0.764) and the per-glomerulus order checked against glomeruli.summary.tsv and glomeruli.per-roi-f1.tsv.",
+     "status": "supported",
+     "wording_sha256": "f4e9eb7c9a3e09e83279d26bdd5a13618e834cb10e93ef7e3a679c273c4ab934",
+     "numbers": {
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xrc": {
+       "display": "0.630",
+       "value": 0.6304,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_sc": {
+       "display": "0.700",
+       "value": 0.6997,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom03_sc": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "scres1"
+      },
+      "glom03_t48": {
+       "display": "0.758",
+       "value": 0.7578,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "t12-f48"
+      },
+      "pod_t48": {
+       "display": "90%",
+       "value": 0.8959,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xr": {
+       "display": "78%",
+       "value": 0.7799,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_sc": {
+       "display": "67%",
+       "value": 0.6668,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "scres1",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xrc": {
+       "display": "57%",
+       "value": 0.5702,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger-cell",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      }
+     },
+     "figures": {
+      "glom_dot": {
+       "path": "common/07-flows-dotplots/results/glomeruli.dotplot.png",
+       "data_sha256": "f62f0760dbbc624d521cec5e670da562bb0673bb2e10465a25b8114d4db35e1f",
+       "image_sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549"
+      },
+      "glom_scores": {
+       "path": "common/04-scores/results/glomeruli.scores.png",
+       "data_sha256": "6d1089be8ba64e71934e9be6aebfe5cdeec98bd1850b25e4af1e379395aaafe6",
+       "image_sha256": "e2d6562d2a3897fc9fbce6dcf4065a52c489ee0464e0342775e3536d7da283bd"
+      },
+      "glom_tab": {
+       "path": "common/04-scores/results/glomeruli.scores.tsv",
+       "data_sha256": "a5bb56aae84409ca8a154d21e2cfb8a3b707d51f162bca3391d1ecd2bb77c7e4",
+       "image_sha256": null
+      },
+      "glom_roi": {
+       "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "data_sha256": "09145a3819a5f38e4bfb9686da6c63de62b76572b70c608d00e9e7e414ed31b8",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "never-checked",
+       "what": "c_glom",
+       "was": null,
+       "now": null
+      }
+     ],
+     "pending_key": "70adb50ecbf96ca8",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:09:11",
+     "by": "agent",
+     "note": "Only the folder of the flows notebook was renamed (07 to 05); its figures were made again from the same tables, and the numbers are unchanged.",
+     "status": "supported",
+     "wording_sha256": "f4e9eb7c9a3e09e83279d26bdd5a13618e834cb10e93ef7e3a679c273c4ab934",
+     "numbers": {
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xrc": {
+       "display": "0.630",
+       "value": 0.6304,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_sc": {
+       "display": "0.700",
+       "value": 0.6997,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom03_sc": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "scres1"
+      },
+      "glom03_t48": {
+       "display": "0.758",
+       "value": 0.7578,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "t12-f48"
+      },
+      "pod_t48": {
+       "display": "90%",
+       "value": 0.8959,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xr": {
+       "display": "78%",
+       "value": 0.7799,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_sc": {
+       "display": "67%",
+       "value": 0.6668,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "scres1",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xrc": {
+       "display": "57%",
+       "value": 0.5702,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger-cell",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      }
+     },
+     "figures": {
+      "glom_dot": {
+       "path": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+       "data_sha256": "ce8a9fedd3344d24d5c869c18ff3a147330793a31ecdc03a1bed69194be25a7a",
+       "image_sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549"
+      },
+      "glom_scores": {
+       "path": "common/04-scores/results/glomeruli.scores.png",
+       "data_sha256": "6d1089be8ba64e71934e9be6aebfe5cdeec98bd1850b25e4af1e379395aaafe6",
+       "image_sha256": "e2d6562d2a3897fc9fbce6dcf4065a52c489ee0464e0342775e3536d7da283bd"
+      },
+      "glom_tab": {
+       "path": "common/04-scores/results/glomeruli.scores.tsv",
+       "data_sha256": "a5bb56aae84409ca8a154d21e2cfb8a3b707d51f162bca3391d1ecd2bb77c7e4",
+       "image_sha256": null
+      },
+      "glom_roi": {
+       "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "data_sha256": "09145a3819a5f38e4bfb9686da6c63de62b76572b70c608d00e9e7e414ed31b8",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_dot",
+       "was": "common/07-flows-dotplots/results/glomeruli.dotplot.png",
+       "now": "common/05-flows-dotplots/results/glomeruli.dotplot.png"
+      }
+     ],
+     "pending_key": "f3023d1abcb6a334",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:18:55",
+     "by": "agent",
+     "note": "Numbers read again from glomeruli.summary.tsv and glomeruli.per-roi-f1.tsv: the two leading models differ by 0.01 and each leads in some glomeruli.",
+     "status": "supported",
+     "wording_sha256": "c4759b38b47e0bf5caa801b42d9446c2ae5e2b552b1ef5d653f3148bd337324f",
+     "numbers": {
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xrc": {
+       "display": "0.630",
+       "value": 0.6304,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_sc": {
+       "display": "0.700",
+       "value": 0.6997,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom03_sc": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "scres1"
+      },
+      "glom03_t48": {
+       "display": "0.758",
+       "value": 0.7578,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "t12-f48"
+      },
+      "pod_t48": {
+       "display": "90%",
+       "value": 0.8959,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xr": {
+       "display": "78%",
+       "value": 0.7799,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_sc": {
+       "display": "67%",
+       "value": 0.6668,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "scres1",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xrc": {
+       "display": "57%",
+       "value": 0.5702,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger-cell",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      }
+     },
+     "figures": {
+      "glom_dot": {
+       "path": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+       "data_sha256": "ce8a9fedd3344d24d5c869c18ff3a147330793a31ecdc03a1bed69194be25a7a",
+       "image_sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549"
+      },
+      "glom_scores": {
+       "path": "common/04-scores/results/glomeruli.scores.png",
+       "data_sha256": "6d1089be8ba64e71934e9be6aebfe5cdeec98bd1850b25e4af1e379395aaafe6",
+       "image_sha256": "e2d6562d2a3897fc9fbce6dcf4065a52c489ee0464e0342775e3536d7da283bd"
+      },
+      "glom_tab": {
+       "path": "common/04-scores/results/glomeruli.scores.tsv",
+       "data_sha256": "a5bb56aae84409ca8a154d21e2cfb8a3b707d51f162bca3391d1ecd2bb77c7e4",
+       "image_sha256": null
+      },
+      "glom_roi": {
+       "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "data_sha256": "09145a3819a5f38e4bfb9686da6c63de62b76572b70c608d00e9e7e414ed31b8",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [],
+     "pending_key": "eb9597f5e489d0e4",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T19:17:21",
+     "by": "agent",
+     "note": "Reworded on 2026-11-21 for the trimmed scope. Every number quoted (0.773, 0.764, 0.700, 0.630 and the per-glomerulus values) was read again from glomeruli.summary.tsv and glomeruli.per-roi-f1.tsv; the tie between t12-f48 and Xenium Ranger pixels stands.",
+     "status": "supported",
+     "wording_sha256": "e35a4c7c78744818b185d48d620c86627beb0a1a28b390f6fc634aac8b39ef91",
+     "numbers": {
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_sc": {
+       "display": "0.700",
+       "value": 0.6997,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom03_sc": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "scres1"
+      },
+      "glom03_t48": {
+       "display": "0.758",
+       "value": 0.7578,
+       "tsv": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "row": {
+        "roi": "glom_03"
+       },
+       "col": "t12-f48"
+      },
+      "glom_xrc": {
+       "display": "0.630",
+       "value": 0.6304,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "pod_t48": {
+       "display": "90%",
+       "value": 0.8959,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xr": {
+       "display": "78%",
+       "value": 0.7799,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_sc": {
+       "display": "67%",
+       "value": 0.6668,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "scres1",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      },
+      "pod_xrc": {
+       "display": "57%",
+       "value": 0.5702,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "xeniumranger-cell",
+        "cell_type": "Podocyte"
+       },
+       "col": "capture"
+      }
+     },
+     "figures": {
+      "glom_scores": {
+       "path": "common/04-scores/results/glomeruli.scores.png",
+       "data_sha256": "8881e349a6f8d46268ad25e99a57c713aba7570c267ed455456f1d66c6c2600e",
+       "image_sha256": "40f35ed9dff44915f261ca95065b84f28c9dc3b7e271077a0d281171d9fc441d"
+      },
+      "glom_roi": {
+       "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+       "data_sha256": "7744fbc2bd50f9a9f00c1eaa0f37ba8a16f431edab31a6cc95d18701a44b634e",
+       "image_sha256": null
+      },
+      "glom_dot": {
+       "path": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+       "data_sha256": "ce8a9fedd3344d24d5c869c18ff3a147330793a31ecdc03a1bed69194be25a7a",
+       "image_sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549"
+      },
+      "glom_tab": {
+       "path": "common/04-scores/results/glomeruli.scores.tsv",
+       "data_sha256": "385a9953abb8fd00754301329074a85e05611b3b8ace8bb6d1ae6fbd5b2f9f6b",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_scores",
+       "was": "6d1089be8ba6",
+       "now": "8881e349a6f8"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_roi",
+       "was": "09145a3819a5",
+       "now": "7744fbc2bd50"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_tab",
+       "was": "a5bb56aae844",
+       "now": "385a9953abb8"
+      }
+     ],
+     "pending_key": "b9a1228082222c94",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    }
+   ]
+  },
+  "c_sim": {
+   "checks": [
+    {
+     "date": "2026-11-21T12:06:41",
+     "by": "agent",
+     "note": "Rewritten for the trimmed scope; NMI 0.55 and 0.38 and within-shares 0.54 and 0.16 checked against pairs.agreement.tsv; glomerular crosstabs now pool the five glomeruli.",
+     "status": "supported",
+     "wording_sha256": "54be5b17f1bf04b5193ca14b1b785a8ec3a4939c06e948b91cc1170d5c3647db",
+     "numbers": {
+      "nmi_glom": {
+       "display": "0.55",
+       "value": 0.5518,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "nmi"
+      },
+      "nmi_glom_sc": {
+       "display": "0.38",
+       "value": 0.3833,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "scres1"
+       },
+       "col": "nmi"
+      },
+      "inf_within": {
+       "display": "0.54",
+       "value": 0.5405,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "a_within_b"
+      },
+      "inf_within_rev": {
+       "display": "0.16",
+       "value": 0.1644,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "b_within_a"
+      }
+     },
+     "figures": {
+      "glom_flow": {
+       "path": "common/07-flows-dotplots/results/glomeruli.sankey.json",
+       "data_sha256": "716da4f44cfacec77056cd184ffd28a21e7505e275a1b1dbd0ab1f9ca892009a",
+       "image_sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797"
+      },
+      "inf_flow": {
+       "path": "common/07-flows-dotplots/results/infiltrate.sankey.json",
+       "data_sha256": "3d2b0d619f2e1faa0b0a569cf9a9b49c6a165b3b47ce615debd31c9d5bca83ad",
+       "image_sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140"
+      },
+      "glom_xt_sc": {
+       "path": "common/07-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+       "data_sha256": "a2ab2e0cb0c202d1965ef03c836c3e87961fd06f9f66ad2851930bb3e8791231",
+       "image_sha256": "16c9711cb1a0a288aa14b0f7e33ad0f8f126316e22e55cd8e5d68527dc0d25c6"
+      },
+      "glom_xt_xrc": {
+       "path": "common/07-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "a88f79e547cc7140f9b579a6eda11943aee73b49209c41bb26dda87ee5d49889",
+       "image_sha256": "404dd908778c4386d9040e010c43fa281dfbc6e674188d2d3c67c4672e511d86"
+      },
+      "inf_xt_sc": {
+       "path": "common/07-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+       "data_sha256": "253f86a53d1af76400f7e6429cb3229b5c8de8ce30b27ab63cc145d3877c8675",
+       "image_sha256": "ea5008b748348cd9cbdb00da11a943174407c549540953c0a0959db9c9ef129e"
+      },
+      "inf_xt_xrc": {
+       "path": "common/07-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "247670c33c5c5f5848a0b11363d019dc4f6aa3835d47adfb4e8b1067533aa42e",
+       "image_sha256": "e452b1109c549bd0d63da32965c61e1784905cfc9277e0dc591c0926ec577ca4"
+      },
+      "agreement": {
+       "path": "common/04-scores/results/pairs.agreement.tsv",
+       "data_sha256": "452531b0a52712f7a276752f8c100d544c2823122c9d09e63182e9df6320b45a",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "never-checked",
+       "what": "c_sim",
+       "was": null,
+       "now": null
+      }
+     ],
+     "pending_key": "f24ec661f1356b6b",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:09:11",
+     "by": "agent",
+     "note": "Only the folder of the flows notebook was renamed (07 to 05); its figures were made again from the same tables, and the numbers are unchanged.",
+     "status": "supported",
+     "wording_sha256": "54be5b17f1bf04b5193ca14b1b785a8ec3a4939c06e948b91cc1170d5c3647db",
+     "numbers": {
+      "nmi_glom": {
+       "display": "0.55",
+       "value": 0.5518,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "nmi"
+      },
+      "nmi_glom_sc": {
+       "display": "0.38",
+       "value": 0.3833,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "scres1"
+       },
+       "col": "nmi"
+      },
+      "inf_within": {
+       "display": "0.54",
+       "value": 0.5405,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "a_within_b"
+      },
+      "inf_within_rev": {
+       "display": "0.16",
+       "value": 0.1644,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "b_within_a"
+      }
+     },
+     "figures": {
+      "glom_flow": {
+       "path": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+       "data_sha256": "59cb4eb9bd28fd7cf0b347582695eaaf883dbd81c596003507a937853dfe1fb3",
+       "image_sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797"
+      },
+      "inf_flow": {
+       "path": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+       "data_sha256": "6551df8549656661b12fd4d05d57a62e8c4d0dd802461092b530091ddf6eb253",
+       "image_sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140"
+      },
+      "glom_xt_sc": {
+       "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+       "data_sha256": "95e923fd129665694390442a3c38274c1639e5069bacbe8489f07e0de18088e3",
+       "image_sha256": "16c9711cb1a0a288aa14b0f7e33ad0f8f126316e22e55cd8e5d68527dc0d25c6"
+      },
+      "glom_xt_xrc": {
+       "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "5f5f6b8b111f22a46c3e413f56201680d4b418b51f950ffdb9841031a57f2933",
+       "image_sha256": "404dd908778c4386d9040e010c43fa281dfbc6e674188d2d3c67c4672e511d86"
+      },
+      "inf_xt_sc": {
+       "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+       "data_sha256": "c342b5d8b8aaec7588b5861bc85e1240007519f01c0560214d140377adad7c36",
+       "image_sha256": "ea5008b748348cd9cbdb00da11a943174407c549540953c0a0959db9c9ef129e"
+      },
+      "inf_xt_xrc": {
+       "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "8025def1e7fd818c8ed80b84e7a00ae09b28b7adb83361b0b3a23680e2b45a21",
+       "image_sha256": "e452b1109c549bd0d63da32965c61e1784905cfc9277e0dc591c0926ec577ca4"
+      },
+      "agreement": {
+       "path": "common/04-scores/results/pairs.agreement.tsv",
+       "data_sha256": "452531b0a52712f7a276752f8c100d544c2823122c9d09e63182e9df6320b45a",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_flow",
+       "was": "common/07-flows-dotplots/results/glomeruli.sankey.json",
+       "now": "common/05-flows-dotplots/results/glomeruli.sankey.json"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "inf_flow",
+       "was": "common/07-flows-dotplots/results/infiltrate.sankey.json",
+       "now": "common/05-flows-dotplots/results/infiltrate.sankey.json"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_xt_sc",
+       "was": "common/07-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+       "now": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "glom_xt_xrc",
+       "was": "common/07-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+       "now": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "inf_xt_sc",
+       "was": "common/07-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+       "now": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "inf_xt_xrc",
+       "was": "common/07-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+       "now": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png"
+      }
+     ],
+     "pending_key": "6cf016e782ca249d",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:18:55",
+     "by": "agent",
+     "note": "NMI and within scores read again from pairs.agreement.tsv; the pooled crosstabs and the flows agree with them.",
+     "status": "supported",
+     "wording_sha256": "951b68a3d197fded81f898efc76659f10111827fe52821e24191760131cee453",
+     "numbers": {
+      "nmi_glom": {
+       "display": "0.55",
+       "value": 0.5518,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "nmi"
+      },
+      "nmi_glom_sc": {
+       "display": "0.38",
+       "value": 0.3833,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "scres1"
+       },
+       "col": "nmi"
+      },
+      "inf_within": {
+       "display": "0.54",
+       "value": 0.5405,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "a_within_b"
+      },
+      "inf_within_rev": {
+       "display": "0.16",
+       "value": 0.1644,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "b_within_a"
+      }
+     },
+     "figures": {
+      "glom_flow": {
+       "path": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+       "data_sha256": "59cb4eb9bd28fd7cf0b347582695eaaf883dbd81c596003507a937853dfe1fb3",
+       "image_sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797"
+      },
+      "inf_flow": {
+       "path": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+       "data_sha256": "6551df8549656661b12fd4d05d57a62e8c4d0dd802461092b530091ddf6eb253",
+       "image_sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140"
+      },
+      "glom_xt_sc": {
+       "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+       "data_sha256": "95e923fd129665694390442a3c38274c1639e5069bacbe8489f07e0de18088e3",
+       "image_sha256": "16c9711cb1a0a288aa14b0f7e33ad0f8f126316e22e55cd8e5d68527dc0d25c6"
+      },
+      "glom_xt_xrc": {
+       "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "5f5f6b8b111f22a46c3e413f56201680d4b418b51f950ffdb9841031a57f2933",
+       "image_sha256": "404dd908778c4386d9040e010c43fa281dfbc6e674188d2d3c67c4672e511d86"
+      },
+      "inf_xt_sc": {
+       "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+       "data_sha256": "c342b5d8b8aaec7588b5861bc85e1240007519f01c0560214d140377adad7c36",
+       "image_sha256": "ea5008b748348cd9cbdb00da11a943174407c549540953c0a0959db9c9ef129e"
+      },
+      "inf_xt_xrc": {
+       "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "8025def1e7fd818c8ed80b84e7a00ae09b28b7adb83361b0b3a23680e2b45a21",
+       "image_sha256": "e452b1109c549bd0d63da32965c61e1784905cfc9277e0dc591c0926ec577ca4"
+      },
+      "agreement": {
+       "path": "common/04-scores/results/pairs.agreement.tsv",
+       "data_sha256": "452531b0a52712f7a276752f8c100d544c2823122c9d09e63182e9df6320b45a",
+       "image_sha256": null
+      }
+     },
+     "judgements": [],
+     "cleared": [],
+     "pending_key": "eb9597f5e489d0e4",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T19:17:21",
+     "by": "agent",
+     "note": "Reworded on 2026-11-21 around NMI and the shares in the flow figures. Every NMI and within-score was read again from pairs.agreement.tsv; the highest infiltrate pair is 0.32.",
+     "status": "supported",
+     "wording_sha256": "2f0a703c0614f9e05856af6c294cc761ca56519e5117bb115caf4554ad495713",
+     "numbers": {
+      "nmi_glom": {
+       "display": "0.55",
+       "value": 0.5518,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "nmi"
+      },
+      "nmi_glom_sc": {
+       "display": "0.38",
+       "value": 0.3833,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "glomeruli",
+        "layer_a": "t12-f48",
+        "layer_b": "scres1"
+       },
+       "col": "nmi"
+      },
+      "nmi_inf_max": {
+       "display": "0.32",
+       "value": 0.3222,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "scres1",
+        "layer_b": "xeniumranger"
+       },
+       "col": "nmi"
+      },
+      "inf_29_to13": {
+       "display": "38%",
+       "value": 0.378354,
+       "tsv": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+       "row": {
+        "layer_from": "scres1",
+        "K_from": 29,
+        "layer_to": "t12-f48",
+        "K_to": 13
+       },
+       "col": "frac_of_from"
+      },
+      "inf_29_to17": {
+       "display": "37%",
+       "value": 0.365077,
+       "tsv": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+       "row": {
+        "layer_from": "scres1",
+        "K_from": 29,
+        "layer_to": "t12-f48",
+        "K_to": 17
+       },
+       "col": "frac_of_from"
+      },
+      "pod_17_in_31": {
+       "display": "97%",
+       "value": 0.9659,
+       "tsv": "common/04-scores/results/pairs.best-match.tsv",
+       "row": {
+        "region": "glomeruli",
+        "from_layer": "scres1",
+        "K": 17,
+        "to_layer": "t12-f48"
+       },
+       "col": "frac_to_best"
+      },
+      "k27_in_19": {
+       "display": "59%",
+       "value": 0.5948,
+       "tsv": "common/04-scores/results/pairs.best-match.tsv",
+       "row": {
+        "region": "glomeruli",
+        "from_layer": "t12-f48",
+        "K": 27,
+        "to_layer": "scres1"
+       },
+       "col": "frac_to_best"
+      },
+      "inf_within": {
+       "display": "0.54",
+       "value": 0.5405,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "a_within_b"
+      },
+      "inf_within_rev": {
+       "display": "0.16",
+       "value": 0.1644,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger"
+       },
+       "col": "b_within_a"
+      },
+      "inf_within_c": {
+       "display": "0.25",
+       "value": 0.2504,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger-cell"
+       },
+       "col": "a_within_b"
+      },
+      "inf_within_rev_c": {
+       "display": "0.14",
+       "value": 0.145,
+       "tsv": "common/04-scores/results/pairs.agreement.tsv",
+       "row": {
+        "region": "infiltrate",
+        "layer_a": "t12-f48",
+        "layer_b": "xeniumranger-cell"
+       },
+       "col": "b_within_a"
+      }
+     },
+     "figures": {
+      "agreement": {
+       "path": "common/04-scores/results/pairs.agreement.tsv",
+       "data_sha256": "e307522923704aba6f3b5ba986e9af286e4635ae07cb89c5c7c38fb7d18733eb",
+       "image_sha256": null
+      },
+      "glom_flow": {
+       "path": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+       "data_sha256": "59cb4eb9bd28fd7cf0b347582695eaaf883dbd81c596003507a937853dfe1fb3",
+       "image_sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797"
+      },
+      "inf_flow": {
+       "path": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+       "data_sha256": "6551df8549656661b12fd4d05d57a62e8c4d0dd802461092b530091ddf6eb253",
+       "image_sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140"
+      },
+      "glom_xt_sc": {
+       "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+       "data_sha256": "95e923fd129665694390442a3c38274c1639e5069bacbe8489f07e0de18088e3",
+       "image_sha256": "e6d4e0c190728ec9b011225accc8213f747183787f00d38bd1937d0bd758338f"
+      },
+      "glom_xt_xrc": {
+       "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "5f5f6b8b111f22a46c3e413f56201680d4b418b51f950ffdb9841031a57f2933",
+       "image_sha256": "e666818336143ffebcb70f51420eb8b3e784599486d8a0dda8f1677af1862c97"
+      },
+      "inf_xt_sc": {
+       "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+       "data_sha256": "c342b5d8b8aaec7588b5861bc85e1240007519f01c0560214d140377adad7c36",
+       "image_sha256": "6c5c3618f4aa023b0d626f416486a97397c338733f1ca582ce44d79db044538a"
+      },
+      "inf_xt_xrc": {
+       "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+       "data_sha256": "8025def1e7fd818c8ed80b84e7a00ae09b28b7adb83361b0b3a23680e2b45a21",
+       "image_sha256": "a5b20630450c871640d3d4ed3f0fce4ba266fb021ca6c3215d6fa3a53eb8eb76"
+      }
+     },
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "quotes-changed",
+       "what": "nmi_inf_max",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_29_to13",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_29_to17",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "pod_17_in_31",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "k27_in_19",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_within_c",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_within_rev_c",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "figure-data-changed",
+       "what": "agreement",
+       "was": "452531b0a527",
+       "now": "e30752292370"
+      }
+     ],
+     "pending_key": "fe61206cfe50b4c8",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    }
+   ]
+  },
+  "lead": {
+   "checks": [
+    {
+     "date": "2026-11-21T12:06:41",
+     "by": "agent",
+     "note": "Lead rewritten in plain words for the single reconstructed prompt; its numbers are the same as in the claims.",
+     "status": null,
+     "wording_sha256": "0eacbe38570360e9b1115f4b4a5fc2aaa9cd76cc0a9cab9f43c9baf62ad1255b",
+     "numbers": {
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xrc": {
+       "display": "0.188",
+       "value": 0.1881,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      }
+     },
+     "figures": {},
+     "judgements": [],
+     "cleared": [
+      {
+       "kind": "never-checked",
+       "what": "lead",
+       "was": null,
+       "now": null
+      }
+     ],
+     "pending_key": "5cbadb47353b52cc",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T12:18:55",
+     "by": "agent",
+     "note": "Its numbers are the same as in the claims; the scoring is defined in the section on how the regions and scores were made.",
+     "status": null,
+     "wording_sha256": "76f7efa46220677e8997c2ecf9f6571d2e880dbbb26ad708d02831de66c2f380",
+     "numbers": {
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_xrc": {
+       "display": "0.188",
+       "value": 0.1881,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "xeniumranger-cell"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      }
+     },
+     "figures": {},
+     "judgements": [],
+     "cleared": [],
+     "pending_key": "eb9597f5e489d0e4",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    },
+    {
+     "date": "2026-11-21T19:17:21",
+     "by": "agent",
+     "note": "Rewritten on 2026-11-21. Its numbers are those of the three claims and the label counts (48, 31, 24; 103 in all), read again from the tables. Two Xenium Ranger names were not checked by the second agent, and the text now says so.",
+     "status": null,
+     "wording_sha256": "35798005e1ff1a70031bf318694c0a77a5be3eeb18019cce2e3777c34c03fc93",
+     "numbers": {
+      "glom_n_types": {
+       "display": "3",
+       "value": 3,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "glom_t48": {
+       "display": "0.773",
+       "value": 0.7731,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "glom_xr": {
+       "display": "0.764",
+       "value": 0.7638,
+       "tsv": "common/04-scores/results/glomeruli.summary.tsv",
+       "row": {
+        "layer": "xeniumranger"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_n_types": {
+       "display": "8",
+       "value": 8,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "n_cell_types"
+      },
+      "inf_t48": {
+       "display": "0.467",
+       "value": 0.4671,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_sc": {
+       "display": "0.261",
+       "value": 0.2612,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "scres1"
+       },
+       "col": "mean_f1_cell_types"
+      },
+      "inf_t48_res": {
+       "display": "4",
+       "value": 4,
+       "tsv": "common/04-scores/results/infiltrate.summary.tsv",
+       "row": {
+        "layer": "t12-f48"
+       },
+       "col": "resolved_cell_types"
+      },
+      "mes_sc": {
+       "display": "0.78",
+       "value": 0.7823,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "scres1",
+        "cell_type": "Mesangial (candidate)"
+       },
+       "col": "f1"
+      },
+      "mes_t48": {
+       "display": "0.77",
+       "value": 0.7712,
+       "tsv": "common/04-scores/results/glomeruli.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Mesangial (candidate)"
+       },
+       "col": "f1"
+      },
+      "inf_molecules": {
+       "display": "187,556",
+       "value": 187556,
+       "tsv": "common/03-region-tables/results/regions.composition.tsv",
+       "row": {
+        "roi": "infiltrate_01",
+        "layer": "scres1",
+        "K": 29
+       },
+       "col": "total_count"
+      },
+      "mast_molecules": {
+       "display": "89",
+       "value": 89,
+       "tsv": "common/04-scores/results/infiltrate.scores.tsv",
+       "row": {
+        "layer": "t12-f48",
+        "cell_type": "Mast cell"
+       },
+       "col": "marker_molecules"
+      },
+      "n_labels": {
+       "display": "103",
+       "value": 103,
+       "tsv": "common/02-annotation-evidence/results/annotations.names-counts.tsv",
+       "row": {
+        "layer": "all",
+        "metric": "labels"
+       },
+       "col": "value"
+      }
+     },
+     "figures": {},
+     "judgements": [
+      {
+       "path": "common/02-annotation-evidence/results/scres1.verdicts.tsv",
+       "sha256": "57cd8a8b55848637f81bf4c0c95e20bf27210a31d88a35867d5b7322e304c047",
+       "record": null,
+       "basis": []
+      },
+      {
+       "path": "common/02-annotation-evidence/results/t12-f48.verdicts.tsv",
+       "sha256": "de80ed76a1e552008163fc9d3441f0aa8340c9865c240b3c26d2f42b22632ee0",
+       "record": null,
+       "basis": []
+      },
+      {
+       "path": "common/02-annotation-evidence/results/xeniumranger.verdicts.tsv",
+       "sha256": "012b1718f313f23c37f3f435949b22f5b05b6b8a41e3dfe0a379b1a2de54c621",
+       "record": null,
+       "basis": []
+      }
+     ],
+     "cleared": [
+      {
+       "kind": "quotes-changed",
+       "what": "glom_n_types",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_t48_res",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "mes_sc",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "mes_t48",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_molecules",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "mast_molecules",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "n_labels",
+       "was": null,
+       "now": "quoted"
+      },
+      {
+       "kind": "quotes-changed",
+       "what": "inf_xrc",
+       "was": "quoted",
+       "now": null
+      },
+      {
+       "kind": "judgement-changed",
+       "what": "common/02-annotation-evidence/results/scres1.verdicts.tsv",
+       "was": null,
+       "now": "57cd8a8b5584"
+      },
+      {
+       "kind": "judgement-changed",
+       "what": "common/02-annotation-evidence/results/t12-f48.verdicts.tsv",
+       "was": null,
+       "now": "de80ed76a1e5"
+      },
+      {
+       "kind": "judgement-changed",
+       "what": "common/02-annotation-evidence/results/xeniumranger.verdicts.tsv",
+       "was": null,
+       "now": "012b1718f313"
+      }
+     ],
+     "pending_key": "44b467f2981d44cb",
+     "tool": "cartoagent 0.1.0 (9f6ffc0)"
+    }
+   ]
+  }
+ },
+ "removed": []
+}

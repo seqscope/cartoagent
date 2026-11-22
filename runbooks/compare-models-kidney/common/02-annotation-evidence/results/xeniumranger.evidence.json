@@ -1,0 +1,1882 @@
+{
+ "schema_version": 2,
+ "dataset": "kidney-sc",
+ "dataset_id": "xenium-human-kidney-igan-bull2024-20260615-sc",
+ "catalog": "s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml",
+ "sample": "xenium-human-kidney-igan-bull2024-20260615-sc",
+ "samples": [],
+ "layer": "xeniumranger",
+ "layer_kind": "decode",
+ "model": "xeniumranger",
+ "model_id": "xeniumranger",
+ "family": "cell",
+ "layer_description": "Leiden clusters of segmented cells (cell types), their cluster profiles decoded per pixel",
+ "n_labels": 24,
+ "organism": "human",
+ "organism_source": "--organism",
+ "tissues": [
+  "kidney (IgA nephropathy study)"
+ ],
+ "tissue_summary": "kidney (IgA nephropathy study)",
+ "mode": "cell_type",
+ "mode_source": "family default (cell)",
+ "closed": false,
+ "candidate_files": [],
+ "candidates": [],
+ "schema": {
+  "type": "object",
+  "properties": {
+   "dataset_summary": {
+    "type": "string"
+   },
+   "annotations": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "factor": {
+       "type": "string"
+      },
+      "label": {
+       "type": "string"
+      },
+      "alias": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "cell_type",
+        "program",
+        "unresolved"
+       ]
+      },
+      "compartment": {
+       "type": "string",
+       "enum": [
+        "epithelial",
+        "immune",
+        "stromal",
+        "vascular",
+        "neural",
+        "program",
+        "other",
+        "malignant"
+       ]
+      },
+      "confidence": {
+       "type": "string",
+       "enum": [
+        "high",
+        "medium",
+        "low"
+       ]
+      },
+      "key_genes": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "alternatives": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "cell_type",
+           "program"
+          ]
+         },
+         "confidence": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ]
+         },
+         "genes": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "label",
+         "kind",
+         "confidence",
+         "genes"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "rationale": {
+       "type": "string"
+      },
+      "in_candidate_set": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "factor",
+      "label",
+      "alias",
+      "kind",
+      "compartment",
+      "confidence",
+      "key_genes",
+      "alternatives",
+      "rationale",
+      "in_candidate_set"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "dataset_summary",
+   "annotations"
+  ],
+  "additionalProperties": false
+ },
+ "sources": {
+  "model": "<cache>/remote/cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/xeniumranger-pseudobulk.tsv.gz",
+  "de": "<cache>/remote/cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/xeniumranger-bulk-de.tsv",
+  "evidence_source": null,
+  "samples": {},
+  "per_sample_ids": null
+ },
+ "params": {
+  "top_n": 10,
+  "primary_rank": "Chi2",
+  "secondary_rank": "FoldChange",
+  "min_markers": 5,
+  "no_specificity": false,
+  "no_sample_markers": false,
+  "batch_size": 0,
+  "extensions": true,
+  "multi_sample": false,
+  "sample_source": null,
+  "sample_kind": null
+ },
+ "panel_genes": [
+  "ABCC11",
+  "ACE2",
+  "ACKR1",
+  "ACTA2",
+  "ACTG2",
+  "ADAM28",
+  "ADAMTS1",
+  "ADGRE1",
+  "ADGRL4",
+  "ADH1C",
+  "ADH4",
+  "ADIPOQ",
+  "AGER",
+  "AGR3",
+  "AHSP",
+  "AIF1",
+  "ALAS2",
+  "ALDH1A3",
+  "AMY2A",
+  "ANGPT2",
+  "ANPEP",
+  "APCDD1",
+  "APOA5",
+  "APOBEC3A",
+  "APOLD1",
+  "AQP2",
+  "AQP3",
+  "AQP8",
+  "AQP9",
+  "AR",
+  "ARFGEF3",
+  "ASCL1",
+  "ASCL3",
+  "ASPN",
+  "BAMBI",
+  "BANK1",
+  "BASP1",
+  "BBOX1",
+  "BCL2L11",
+  "BMX",
+  "BTNL9",
+  "C15orf48",
+  "C1orf162",
+  "C1orf194",
+  "C20orf85",
+  "C5orf46",
+  "C6orf118",
+  "C7",
+  "CA4",
+  "CAPN8",
+  "CAV1",
+  "CAVIN1",
+  "CAVIN2",
+  "CCDC39",
+  "CCDC78",
+  "CCL19",
+  "CCL27",
+  "CCL5",
+  "CCNB2",
+  "CCR2",
+  "CCR7",
+  "CD14",
+  "CD163",
+  "CD19",
+  "CD1A",
+  "CD1C",
+  "CD1E",
+  "CD2",
+  "CD247",
+  "CD27",
+  "CD274",
+  "CD28",
+  "CD300E",
+  "CD34",
+  "CD3D",
+  "CD3E",
+  "CD4",
+  "CD5L",
+  "CD68",
+  "CD69",
+  "CD70",
+  "CD79A",
+  "CD83",
+  "CD86",
+  "CD8A",
+  "CD93",
+  "CDH16",
+  "CDK1",
+  "CENPF",
+  "CFAP53",
+  "CFB",
+  "CFHR1",
+  "CFHR3",
+  "CFTR",
+  "CHGA",
+  "CLCA1",
+  "CLCA2",
+  "CLEC10A",
+  "CLEC14A",
+  "CLEC4E",
+  "CLECL1",
+  "CLIC6",
+  "CNN1",
+  "COCH",
+  "COL17A1",
+  "COL5A2",
+  "CPA3",
+  "CRHBP",
+  "CRISPLD2",
+  "CSF2RA",
+  "CSF3",
+  "CTLA4",
+  "CTSG",
+  "CTSK",
+  "CXCL10",
+  "CXCL2",
+  "CXCL6",
+  "CXCL9",
+  "CXCR4",
+  "CYP1A1",
+  "CYP2A7",
+  "CYP2B6",
+  "CYP2F1",
+  "CYP3A4",
+  "CYP4B1",
+  "CYTIP",
+  "DERL3",
+  "DES",
+  "DIRAS3",
+  "DMBT1",
+  "DNAAF1",
+  "DNASE1L3",
+  "DPEP1",
+  "DPT",
+  "DST",
+  "DUSP2",
+  "ECSCR",
+  "EDN1",
+  "EDNRB",
+  "EGFL7",
+  "EGFR",
+  "EHF",
+  "ELF5",
+  "EPCAM",
+  "ERBB2",
+  "ERG",
+  "ESR1",
+  "FAS",
+  "FBLN1",
+  "FBN1",
+  "FCER1A",
+  "FCGR1A",
+  "FCGR3A",
+  "FCN1",
+  "FCN2",
+  "FGFBP1",
+  "FGFBP2",
+  "FGL2",
+  "FHL2",
+  "FKBP11",
+  "FOXA1",
+  "FOXI1",
+  "FOXJ1",
+  "FOXP3",
+  "FSTL3",
+  "FXYD2",
+  "GATA2",
+  "GATM",
+  "GCG",
+  "GDF15",
+  "GEM",
+  "GHRL",
+  "GKN2",
+  "GLIPR1",
+  "GLYATL1",
+  "GNG11",
+  "GNLY",
+  "GPC1",
+  "GPC3",
+  "GPR183",
+  "GPRC5A",
+  "GPX2",
+  "GYPA",
+  "GYPB",
+  "GZMA",
+  "GZMB",
+  "GZMK",
+  "HAMP",
+  "HAVCR2",
+  "HEMGN",
+  "HEPACAM2",
+  "HES4",
+  "HIGD1B",
+  "HLA-DQB2",
+  "HMGCS2",
+  "HPGDS",
+  "HPX",
+  "IGF1",
+  "IGSF6",
+  "IL1R2",
+  "IL1RL1",
+  "IL2RA",
+  "IL3RA",
+  "IL7R",
+  "INMT",
+  "INS",
+  "IRF8",
+  "KCNK3",
+  "KCNMA1",
+  "KIT",
+  "KLK11",
+  "KLRB1",
+  "KLRC1",
+  "KLRD1",
+  "KNG1",
+  "KRT20",
+  "KRT7",
+  "LAG3",
+  "LAMP3",
+  "LGI4",
+  "LGR5",
+  "LIF",
+  "LILRA4",
+  "LILRA5",
+  "LILRB2",
+  "LILRB4",
+  "LPL",
+  "LTBP2",
+  "LY86",
+  "LYVE1",
+  "MALL",
+  "MAMDC2",
+  "MARCO",
+  "MCEMP1",
+  "MCF2L",
+  "MDM2",
+  "MEDAG",
+  "MEF2C",
+  "MEST",
+  "MET",
+  "MFAP5",
+  "MKI67",
+  "MLANA",
+  "MLPH",
+  "MMRN1",
+  "MMRN2",
+  "MNDA",
+  "MPEG1",
+  "MRC1",
+  "MS4A1",
+  "MS4A2",
+  "MS4A4A",
+  "MS4A6A",
+  "MTRNR2L11",
+  "MYC",
+  "MYH11",
+  "MYLK",
+  "MZB1",
+  "NAT8",
+  "NKG7",
+  "NPDC1",
+  "NTN4",
+  "OGN",
+  "OPRPN",
+  "PCNA",
+  "PCOLCE",
+  "PCP4",
+  "PCSK2",
+  "PDCD1",
+  "PDGFRA",
+  "PDGFRB",
+  "PDPN",
+  "PEBP4",
+  "PECAM1",
+  "PGR",
+  "PLA2G7",
+  "PLAC9",
+  "PLCG2",
+  "PLD4",
+  "PLIN4",
+  "PMP22",
+  "PPARG",
+  "PPP1R1A",
+  "PPP1R1B",
+  "PPY",
+  "PRDM1",
+  "PRF1",
+  "PRG4",
+  "PROX1",
+  "PTGDS",
+  "PTN",
+  "PTPRC",
+  "PVALB",
+  "RAMP2",
+  "RAPGEF3",
+  "RBP5",
+  "RERGL",
+  "RETN",
+  "RGS16",
+  "RIDA",
+  "RND1",
+  "RTKN2",
+  "S100A1",
+  "S100A12",
+  "SCGB2A1",
+  "SCGN",
+  "SELE",
+  "SELL",
+  "SEMA3C",
+  "SERPINB2",
+  "SERPINB3",
+  "SERPINB9",
+  "SFRP2",
+  "SFRP4",
+  "SFTA2",
+  "SH2D3C",
+  "SLAMF1",
+  "SLAMF7",
+  "SLC18A2",
+  "SLC22A8",
+  "SLC26A2",
+  "SLC26A3",
+  "SLC4A1",
+  "SMIM24",
+  "SMYD2",
+  "SNAI1",
+  "SNCA",
+  "SNCG",
+  "SNTN",
+  "SOX17",
+  "SOX18",
+  "SOX2",
+  "SPDEF",
+  "SPI1",
+  "SPIB",
+  "SRPX",
+  "SST",
+  "STC1",
+  "STC2",
+  "STEAP4",
+  "TAC1",
+  "TAT",
+  "TBX3",
+  "TCF15",
+  "TCF4",
+  "TCIM",
+  "TCL1A",
+  "TENT5C",
+  "TFF2",
+  "TFPI",
+  "THAP2",
+  "THBS2",
+  "THY1",
+  "TIMP4",
+  "TM4SF18",
+  "TM4SF4",
+  "TMC5",
+  "TMEM100",
+  "TMEM174",
+  "TMEM52B",
+  "TNC",
+  "TNFRSF13B",
+  "TNFRSF17",
+  "TNFRSF9",
+  "TOP2A",
+  "TRAC",
+  "TREM2",
+  "TSPAN19",
+  "UBE2C",
+  "UMOD",
+  "UPK3B",
+  "VCAN",
+  "VSIG4",
+  "VWA5A",
+  "VWF"
+ ],
+ "profiles": [
+  {
+   "factor": "0",
+   "marker_genes": [
+    "UMOD",
+    "SST",
+    "MEST",
+    "CAPN8",
+    "FGL2",
+    "CA4",
+    "PPP1R1B",
+    "TCIM",
+    "EHF",
+    "FXYD2",
+    "RAPGEF3",
+    "COL17A1",
+    "KNG1",
+    "KRT7"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 42,
+    "abundance": "major",
+    "share": 0.05664268289799816,
+    "total": 171968.126,
+    "marker_specificity": {
+     "UMOD": "top3",
+     "SST": "top3",
+     "MEST": "highest",
+     "CAPN8": "highest",
+     "FGL2": "highest",
+     "CA4": "highest",
+     "PPP1R1B": "highest",
+     "TCIM": "top3",
+     "EHF": "top3",
+     "FXYD2": "shared",
+     "RAPGEF3": "top3",
+     "COL17A1": "shared",
+     "KNG1": "shared",
+     "KRT7": "shared"
+    }
+   }
+  },
+  {
+   "factor": "1",
+   "marker_genes": [
+    "GATM",
+    "THY1",
+    "SMIM24",
+    "NAT8",
+    "SLC22A8",
+    "ANPEP",
+    "BBOX1",
+    "GLYATL1",
+    "RBP5",
+    "ACE2",
+    "DPEP1"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 20,
+    "abundance": "minor",
+    "share": 0.0035759145623224468,
+    "total": 10856.536,
+    "marker_specificity": {
+     "GATM": "top3",
+     "THY1": "highest",
+     "SMIM24": "top3",
+     "NAT8": "top3",
+     "SLC22A8": "top3",
+     "ANPEP": "top3",
+     "BBOX1": "shared",
+     "GLYATL1": "shared",
+     "RBP5": "shared",
+     "ACE2": "shared",
+     "DPEP1": "top3"
+    }
+   }
+  },
+  {
+   "factor": "2",
+   "marker_genes": [
+    "ANPEP",
+    "GLYATL1",
+    "NAT8",
+    "COCH",
+    "ACE2",
+    "GATM",
+    "SMIM24",
+    "BBOX1",
+    "TMEM174",
+    "RBP5",
+    "DNAAF1",
+    "STC2",
+    "RIDA",
+    "GYPA"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 37,
+    "abundance": "major",
+    "share": 0.059183512213514214,
+    "total": 179682.126,
+    "marker_specificity": {
+     "ANPEP": "highest",
+     "GLYATL1": "top3",
+     "NAT8": "highest",
+     "COCH": "top3",
+     "ACE2": "top3",
+     "GATM": "top3",
+     "SMIM24": "shared",
+     "BBOX1": "highest",
+     "TMEM174": "top3",
+     "RBP5": "highest",
+     "DNAAF1": "top3",
+     "STC2": "top3",
+     "RIDA": "highest",
+     "GYPA": "top3"
+    }
+   }
+  },
+  {
+   "factor": "3",
+   "marker_genes": [
+    "NAT8",
+    "SMIM24",
+    "GATM",
+    "ANPEP"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 4,
+    "abundance": "trace",
+    "share": 0.0001782757046103748,
+    "total": 541.248,
+    "marker_specificity": {
+     "NAT8": "shared",
+     "SMIM24": "top3",
+     "GATM": "shared",
+     "ANPEP": "shared"
+    }
+   }
+  },
+  {
+   "factor": "4",
+   "marker_genes": [
+    "UMOD",
+    "KNG1",
+    "PROX1",
+    "TMEM52B",
+    "PPP1R1A",
+    "FXYD2",
+    "CDH16",
+    "PPP1R1B",
+    "ARFGEF3",
+    "PVALB",
+    "LPL",
+    "CA4",
+    "DIRAS3"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 34,
+    "abundance": "major",
+    "share": 0.09046922973881175,
+    "total": 274666.084,
+    "marker_specificity": {
+     "UMOD": "highest",
+     "KNG1": "top3",
+     "PROX1": "top3",
+     "TMEM52B": "top3",
+     "PPP1R1A": "highest",
+     "FXYD2": "top3",
+     "CDH16": "shared",
+     "PPP1R1B": "top3",
+     "ARFGEF3": "top3",
+     "PVALB": "shared",
+     "LPL": "top3",
+     "CA4": "top3",
+     "DIRAS3": "shared"
+    }
+   }
+  },
+  {
+   "factor": "5",
+   "marker_genes": [
+    "AQP2",
+    "HMGCS2",
+    "ELF5",
+    "STC1",
+    "AQP3",
+    "ADH1C",
+    "EPCAM",
+    "GATA2",
+    "CDH16",
+    "EHF",
+    "EDN1"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 42,
+    "abundance": "major",
+    "share": 0.03283529600507377,
+    "total": 99688.504,
+    "marker_specificity": {
+     "AQP2": "highest",
+     "HMGCS2": "highest",
+     "ELF5": "highest",
+     "STC1": "highest",
+     "AQP3": "highest",
+     "ADH1C": "highest",
+     "EPCAM": "top3",
+     "GATA2": "highest",
+     "CDH16": "top3",
+     "EHF": "highest",
+     "EDN1": "top3"
+    }
+   }
+  },
+  {
+   "factor": "6",
+   "marker_genes": [
+    "TMEM52B",
+    "KNG1",
+    "PROX1",
+    "FXYD2",
+    "PVALB",
+    "GDF15",
+    "CDH16",
+    "GPX2",
+    "LPL",
+    "AMY2A",
+    "EPCAM"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 24,
+    "abundance": "major",
+    "share": 0.017341945976601193,
+    "total": 52650.436,
+    "marker_specificity": {
+     "TMEM52B": "highest",
+     "KNG1": "highest",
+     "PROX1": "highest",
+     "FXYD2": "highest",
+     "PVALB": "top3",
+     "GDF15": "highest",
+     "CDH16": "shared",
+     "GPX2": "shared",
+     "LPL": "top3",
+     "AMY2A": "highest",
+     "EPCAM": "shared"
+    }
+   }
+  },
+  {
+   "factor": "7",
+   "marker_genes": [
+    "SPDEF"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 1,
+    "abundance": "trace",
+    "share": 5.187718656906634e-06,
+    "total": 15.749999999999995,
+    "marker_specificity": {
+     "SPDEF": "exclusive"
+    }
+   }
+  },
+  {
+   "factor": "8",
+   "marker_genes": [
+    "TMEM52B",
+    "PVALB",
+    "CDH16",
+    "KNG1",
+    "FXYD2",
+    "SLC4A1",
+    "EPCAM",
+    "HMGCS2",
+    "AMY2A",
+    "PLCG2",
+    "LTBP2",
+    "GATA2"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 17,
+    "abundance": "minor",
+    "share": 0.0018969230882415517,
+    "total": 5759.09,
+    "marker_specificity": {
+     "TMEM52B": "top3",
+     "PVALB": "highest",
+     "CDH16": "highest",
+     "KNG1": "top3",
+     "FXYD2": "top3",
+     "SLC4A1": "top3",
+     "EPCAM": "shared",
+     "HMGCS2": "shared",
+     "AMY2A": "top3",
+     "PLCG2": "top3",
+     "LTBP2": "highest",
+     "GATA2": "shared"
+    }
+   }
+  },
+  {
+   "factor": "9",
+   "marker_genes": [
+    "CXCL6",
+    "SCGN",
+    "MET",
+    "NTN4",
+    "TM4SF4",
+    "TNC",
+    "CLIC6",
+    "MYC",
+    "FSTL3",
+    "LIF",
+    "ANPEP",
+    "BAMBI",
+    "TFPI",
+    "CXCL2"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 58,
+    "abundance": "major",
+    "share": 0.02627895242396513,
+    "total": 79783.336,
+    "marker_specificity": {
+     "CXCL6": "highest",
+     "SCGN": "highest",
+     "MET": "top3",
+     "NTN4": "highest",
+     "TM4SF4": "top3",
+     "TNC": "top3",
+     "CLIC6": "highest",
+     "MYC": "highest",
+     "FSTL3": "highest",
+     "LIF": "top3",
+     "ANPEP": "shared",
+     "BAMBI": "top3",
+     "TFPI": "highest",
+     "CXCL2": "highest"
+    }
+   }
+  },
+  {
+   "factor": "10",
+   "marker_genes": [
+    "PECAM1",
+    "ACKR1",
+    "CD34",
+    "DNASE1L3",
+    "ADGRL4",
+    "SELE",
+    "SOX18",
+    "MMRN2",
+    "ECSCR",
+    "EGFL7",
+    "TM4SF18",
+    "VWF",
+    "CD93",
+    "GNG11",
+    "MMRN1"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 48,
+    "abundance": "major",
+    "share": 0.0997128932701807,
+    "total": 302730.0,
+    "marker_specificity": {
+     "PECAM1": "top3",
+     "ACKR1": "highest",
+     "CD34": "top3",
+     "DNASE1L3": "highest",
+     "ADGRL4": "top3",
+     "SELE": "top3",
+     "SOX18": "top3",
+     "MMRN2": "highest",
+     "ECSCR": "top3",
+     "EGFL7": "top3",
+     "TM4SF18": "highest",
+     "VWF": "highest",
+     "CD93": "highest",
+     "GNG11": "top3",
+     "MMRN1": "highest"
+    }
+   }
+  },
+  {
+   "factor": "11",
+   "marker_genes": [
+    "SLC4A1",
+    "KIT",
+    "CFTR",
+    "FOXI1",
+    "HEPACAM2",
+    "PLCG2",
+    "SEMA3C",
+    "CYP1A1",
+    "AQP2",
+    "EPCAM",
+    "GATA2",
+    "HMGCS2",
+    "STC1"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 33,
+    "abundance": "major",
+    "share": 0.014147695334346474,
+    "total": 42952.638000000006,
+    "marker_specificity": {
+     "SLC4A1": "exclusive",
+     "KIT": "exclusive",
+     "CFTR": "highest",
+     "FOXI1": "exclusive",
+     "HEPACAM2": "highest",
+     "PLCG2": "highest",
+     "SEMA3C": "highest",
+     "CYP1A1": "top3",
+     "AQP2": "shared",
+     "EPCAM": "top3",
+     "GATA2": "shared",
+     "HMGCS2": "top3",
+     "STC1": "shared"
+    }
+   }
+  },
+  {
+   "factor": "12",
+   "marker_genes": [
+    "PDPN",
+    "CHGA",
+    "AIF1",
+    "PTGDS",
+    "SNCA",
+    "GPRC5A",
+    "BAMBI",
+    "IGF1",
+    "PEBP4",
+    "DST",
+    "RND1",
+    "MYLK"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 41,
+    "abundance": "major",
+    "share": 0.006391509831951486,
+    "total": 19404.73,
+    "marker_specificity": {
+     "PDPN": "exclusive",
+     "CHGA": "top3",
+     "AIF1": "highest",
+     "PTGDS": "exclusive",
+     "SNCA": "exclusive",
+     "GPRC5A": "highest",
+     "BAMBI": "highest",
+     "IGF1": "exclusive",
+     "PEBP4": "top3",
+     "DST": "highest",
+     "RND1": "top3",
+     "MYLK": "highest"
+    }
+   }
+  },
+  {
+   "factor": "13",
+   "marker_genes": [
+    "GATM",
+    "CYP2B6",
+    "SLC22A8",
+    "SMIM24",
+    "DPEP1",
+    "NAT8",
+    "TMEM174",
+    "ANPEP",
+    "CYP3A4",
+    "RBP5",
+    "BBOX1",
+    "RIDA",
+    "S100A1"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 34,
+    "abundance": "major",
+    "share": 0.13876242998470448,
+    "total": 421285.042,
+    "marker_specificity": {
+     "GATM": "highest",
+     "CYP2B6": "top3",
+     "SLC22A8": "highest",
+     "SMIM24": "highest",
+     "DPEP1": "highest",
+     "NAT8": "shared",
+     "TMEM174": "highest",
+     "ANPEP": "top3",
+     "CYP3A4": "top3",
+     "RBP5": "top3",
+     "BBOX1": "top3",
+     "RIDA": "top3",
+     "S100A1": "highest"
+    }
+   }
+  },
+  {
+   "factor": "14",
+   "marker_genes": [
+    "FOXI1",
+    "HEPACAM2",
+    "SLC4A1",
+    "AQP2",
+    "KIT",
+    "PLCG2",
+    "SCGB2A1",
+    "CDH16",
+    "HMGCS2",
+    "KRT7",
+    "ASCL3",
+    "PVALB",
+    "EPCAM",
+    "GATA2"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 48,
+    "abundance": "major",
+    "share": 0.030229731207056694,
+    "total": 91777.96600000001,
+    "marker_specificity": {
+     "FOXI1": "top3",
+     "HEPACAM2": "top3",
+     "SLC4A1": "top3",
+     "AQP2": "top3",
+     "KIT": "top3",
+     "PLCG2": "top3",
+     "SCGB2A1": "top3",
+     "CDH16": "top3",
+     "HMGCS2": "top3",
+     "KRT7": "highest",
+     "ASCL3": "top3",
+     "PVALB": "top3",
+     "EPCAM": "shared",
+     "GATA2": "top3"
+    }
+   }
+  },
+  {
+   "factor": "15",
+   "marker_genes": [
+    "C7",
+    "DES",
+    "ACTA2",
+    "CNN1",
+    "FBLN1",
+    "MYH11",
+    "PDGFRB",
+    "OGN",
+    "PDGFRA",
+    "SFRP4",
+    "RERGL",
+    "EDNRB",
+    "PTN",
+    "LGI4",
+    "VCAN",
+    "SFRP2",
+    "MYLK"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 127,
+    "abundance": "major",
+    "share": 0.2642742460254684,
+    "total": 802341.0,
+    "marker_specificity": {
+     "C7": "highest",
+     "DES": "highest",
+     "ACTA2": "highest",
+     "CNN1": "highest",
+     "FBLN1": "highest",
+     "MYH11": "highest",
+     "PDGFRB": "top3",
+     "OGN": "highest",
+     "PDGFRA": "highest",
+     "SFRP4": "highest",
+     "RERGL": "top3",
+     "EDNRB": "highest",
+     "PTN": "highest",
+     "LGI4": "top3",
+     "VCAN": "top3",
+     "SFRP2": "top3",
+     "MYLK": "top3"
+    }
+   }
+  },
+  {
+   "factor": "16",
+   "marker_genes": [
+    "MET",
+    "CXCL6",
+    "TNC",
+    "LIF",
+    "MLPH",
+    "KRT7",
+    "SCGB2A1",
+    "EPCAM",
+    "SFTA2",
+    "NTN4",
+    "CLIC6",
+    "ADAMTS1",
+    "AGR3",
+    "FSTL3",
+    "CFB",
+    "FOXJ1"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 84,
+    "abundance": "major",
+    "share": 0.04011609346242417,
+    "total": 121793.126,
+    "marker_specificity": {
+     "MET": "highest",
+     "CXCL6": "top3",
+     "TNC": "highest",
+     "LIF": "highest",
+     "MLPH": "shared",
+     "KRT7": "top3",
+     "SCGB2A1": "top3",
+     "EPCAM": "shared",
+     "SFTA2": "shared",
+     "NTN4": "top3",
+     "CLIC6": "top3",
+     "ADAMTS1": "top3",
+     "AGR3": "top3",
+     "FSTL3": "top3",
+     "CFB": "highest",
+     "FOXJ1": "shared"
+    }
+   }
+  },
+  {
+   "factor": "17",
+   "marker_genes": [
+    "UMOD",
+    "IL1RL1",
+    "KNG1",
+    "CRHBP",
+    "PPP1R1A",
+    "PPP1R1B",
+    "TCIM",
+    "BTNL9",
+    "CD34",
+    "FGL2",
+    "CA4",
+    "TMEM52B",
+    "RAMP2"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 41,
+    "abundance": "major",
+    "share": 0.006913287610052494,
+    "total": 20988.856,
+    "marker_specificity": {
+     "UMOD": "top3",
+     "IL1RL1": "top3",
+     "KNG1": "shared",
+     "CRHBP": "shared",
+     "PPP1R1A": "top3",
+     "PPP1R1B": "top3",
+     "TCIM": "shared",
+     "BTNL9": "top3",
+     "CD34": "shared",
+     "FGL2": "top3",
+     "CA4": "top3",
+     "TMEM52B": "shared",
+     "RAMP2": "top3"
+    }
+   }
+  },
+  {
+   "factor": "18",
+   "marker_genes": [
+    "FHL2",
+    "ADAMTS1",
+    "EPCAM",
+    "KRT7",
+    "MET",
+    "NTN4",
+    "TCIM",
+    "FGL2"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 8,
+    "abundance": "trace",
+    "share": 0.0003239666072340537,
+    "total": 983.568,
+    "marker_specificity": {
+     "FHL2": "highest",
+     "ADAMTS1": "highest",
+     "EPCAM": "shared",
+     "KRT7": "top3",
+     "MET": "top3",
+     "NTN4": "shared",
+     "TCIM": "shared",
+     "FGL2": "shared"
+    }
+   }
+  },
+  {
+   "factor": "19",
+   "marker_genes": [
+    "CD34",
+    "ADIPOQ",
+    "BTNL9",
+    "SOX17",
+    "PECAM1",
+    "TIMP4",
+    "RAMP2",
+    "CRHBP",
+    "TCIM",
+    "TCF15",
+    "IL1RL1",
+    "ADGRL4",
+    "PLIN4",
+    "EGFL7",
+    "LPL"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 51,
+    "abundance": "major",
+    "share": 0.021929984778265084,
+    "total": 66579.798,
+    "marker_specificity": {
+     "CD34": "highest",
+     "ADIPOQ": "exclusive",
+     "BTNL9": "exclusive",
+     "SOX17": "highest",
+     "PECAM1": "highest",
+     "TIMP4": "highest",
+     "RAMP2": "highest",
+     "CRHBP": "highest",
+     "TCIM": "highest",
+     "TCF15": "top3",
+     "IL1RL1": "top3",
+     "ADGRL4": "highest",
+     "PLIN4": "highest",
+     "EGFL7": "highest",
+     "LPL": "highest"
+    }
+   }
+  },
+  {
+   "factor": "20",
+   "marker_genes": [
+    "EPCAM",
+    "AGR3",
+    "AQP2",
+    "SNCG",
+    "MLPH",
+    "CDH16",
+    "IL1R2",
+    "ELF5",
+    "EHF",
+    "GATA2",
+    "STC1"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 36,
+    "abundance": "minor",
+    "share": 0.0017794540338693695,
+    "total": 5402.452,
+    "marker_specificity": {
+     "EPCAM": "highest",
+     "AGR3": "highest",
+     "AQP2": "top3",
+     "SNCG": "highest",
+     "MLPH": "highest",
+     "CDH16": "shared",
+     "IL1R2": "highest",
+     "ELF5": "top3",
+     "EHF": "top3",
+     "GATA2": "top3",
+     "STC1": "top3"
+    }
+   }
+  },
+  {
+   "factor": "21",
+   "marker_genes": [
+    "GLYATL1",
+    "NAT8",
+    "SMIM24",
+    "ANPEP",
+    "GATM"
+   ],
+   "evidence": {
+    "de_support": "weak",
+    "n_de": 5,
+    "abundance": "trace",
+    "share": 0.00013046568946832325,
+    "total": 396.09600000000006,
+    "marker_specificity": {
+     "GLYATL1": "highest",
+     "NAT8": "top3",
+     "SMIM24": "shared",
+     "ANPEP": "shared",
+     "GATM": "shared"
+    }
+   }
+  },
+  {
+   "factor": "22",
+   "marker_genes": [
+    "IL1RL1",
+    "MS4A2",
+    "CPA3",
+    "CTSG",
+    "INMT",
+    "SLC18A2",
+    "PDGFRB",
+    "KIT",
+    "TBX3",
+    "HPGDS",
+    "PPARG",
+    "CRHBP"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 49,
+    "abundance": "major",
+    "share": 0.006893262027899947,
+    "total": 20928.057999999997,
+    "marker_specificity": {
+     "IL1RL1": "exclusive",
+     "MS4A2": "exclusive",
+     "CPA3": "exclusive",
+     "CTSG": "exclusive",
+     "INMT": "highest",
+     "SLC18A2": "exclusive",
+     "PDGFRB": "highest",
+     "KIT": "top3",
+     "TBX3": "highest",
+     "HPGDS": "top3",
+     "PPARG": "highest",
+     "CRHBP": "top3"
+    }
+   }
+  },
+  {
+   "factor": "23",
+   "marker_genes": [
+    "TRAC",
+    "CD5L",
+    "PTPRC",
+    "CCR7",
+    "IL7R",
+    "MS4A1",
+    "MARCO",
+    "MZB1",
+    "CD3D",
+    "CD2",
+    "TNFRSF13B",
+    "CD79A",
+    "SLAMF7",
+    "CD247",
+    "CD27",
+    "CD3E"
+   ],
+   "evidence": {
+    "de_support": "moderate",
+    "n_de": 127,
+    "abundance": "major",
+    "share": 0.07998705980728285,
+    "total": 242842.04200000002,
+    "marker_specificity": {
+     "TRAC": "highest",
+     "CD5L": "top3",
+     "PTPRC": "highest",
+     "CCR7": "exclusive",
+     "IL7R": "exclusive",
+     "MS4A1": "exclusive",
+     "MARCO": "top3",
+     "MZB1": "exclusive",
+     "CD3D": "exclusive",
+     "CD2": "exclusive",
+     "TNFRSF13B": "top3",
+     "CD79A": "exclusive",
+     "SLAMF7": "exclusive",
+     "CD247": "exclusive",
+     "CD27": "highest",
+     "CD3E": "exclusive"
+    }
+   }
+  }
+ ],
+ "usable": [
+  "0",
+  "1",
+  "2",
+  "4",
+  "5",
+  "6",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+  "13",
+  "14",
+  "15",
+  "16",
+  "17",
+  "18",
+  "19",
+  "20",
+  "21",
+  "22",
+  "23"
+ ],
+ "ext": {
+  "0": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.4% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "62%",
+    "squares": "4 23% (x2.2), 16 5% (x2.1), 15 34% (x1.3), 19 3% (x1.1), 23 14% (x1.1)",
+    "hotspots": "none",
+    "cited_by": "2 of 22"
+   }
+  },
+  "1": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "52%",
+    "squares": "9 19% (x5.0), 13 40% (x2.6), 10 8% (x1.4), 15 24% (x1.0), 19 2% (x0.7)",
+    "hotspots": "9 x1.6 (cited by 2)",
+    "cited_by": "2 of 22"
+   }
+  },
+  "2": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "65%",
+    "squares": "9 9% (x2.2), 10 11% (x1.7), 4 17% (x1.7), 16 3% (x1.0), 13 15% (x1.0)",
+    "hotspots": "none",
+    "cited_by": "0 of 22"
+   }
+  },
+  "3": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "5%",
+    "squares": "2 19% (x3.8), 4 27% (x2.8), 19 4% (x1.5), 15 22% (x0.9), 6 2% (x0.8)",
+    "hotspots": "21 x18.1 (cited by 3), 12 x8.1 (cited by 4), 19 x3.4 (cited by 5), 22 x3.1 (cited by 4), 1 x2.7 (cited by 2)",
+    "cited_by": "1 of 22"
+   }
+  },
+  "4": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "81%",
+    "squares": "17 5% (x16.9), 0 20% (x4.0), 19 5% (x1.5), 2 7% (x1.3), 10 8% (x1.3)",
+    "hotspots": "none",
+    "cited_by": "1 of 22"
+   }
+  },
+  "5": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.1% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "78%",
+    "squares": "14 17% (x23.7), 11 18% (x10.4), 8 4% (x3.4), 10 9% (x1.4), 15 29% (x1.1)",
+    "hotspots": "none",
+    "cited_by": "3 of 22"
+   }
+  },
+  "6": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "77%",
+    "squares": "11 15% (x8.7), 8 7% (x6.5), 19 7% (x2.2), 10 10% (x1.7), 16 4% (x1.4)",
+    "hotspots": "none",
+    "cited_by": "2 of 22"
+   }
+  },
+  "7": {
+   "roi": {
+    "glomeruli": "NA",
+    "infiltrate": "NA"
+   },
+   "neighbours": {
+    "self": "no decoded mass in the context region"
+   }
+  },
+  "8": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.6% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "41%",
+    "squares": "14 19% (x26.6), 11 32% (x19.4), 6 7% (x2.6), 5 6% (x1.5), 10 8% (x1.4)",
+    "hotspots": "14 x20.2 (cited by 2), 11 x11.7 (cited by 2), 6 x1.4 (cited by 2), 5 x1.1 (cited by 3)",
+    "cited_by": "3 of 22"
+   }
+  },
+  "9": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.1% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "68%",
+    "squares": "1 7% (x6.2), 16 5% (x1.8), 15 39% (x1.5), 2 7% (x1.3), 23 15% (x1.1)",
+    "hotspots": "none",
+    "cited_by": "2 of 22"
+   }
+  },
+  "10": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "4.6% of mass, x0.8"
+   },
+   "neighbours": {
+    "self": "32%",
+    "squares": "15 40% (x1.5), 11 3% (x1.5), 23 16% (x1.3), 13 14% (x0.8), 0 4% (x0.7)",
+    "hotspots": "21 x2.0 (cited by 3)",
+    "cited_by": "1 of 22"
+   }
+  },
+  "11": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.4% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "45%",
+    "squares": "8 20% (x19.7), 14 7% (x10.4), 5 19% (x4.6), 6 9% (x3.5), 10 8% (x1.4)",
+    "hotspots": "8 x10.5 (cited by 3), 14 x6.4 (cited by 2), 6 x2.7 (cited by 2), 5 x1.0 (cited by 3)",
+    "cited_by": "2 of 22"
+   }
+  },
+  "12": {
+   "roi": {
+    "glomeruli": "41.6% of mass, x23.4",
+    "infiltrate": "0.8% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "46%",
+    "squares": "22 13% (x13.6), 19 38% (x12.7), 9 5% (x1.3), 16 3% (x1.3), 15 24% (x1.0)",
+    "hotspots": "19 x7.1 (cited by 5), 22 x5.1 (cited by 4)",
+    "cited_by": "4 of 22"
+   }
+  },
+  "13": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "79%",
+    "squares": "1 8% (x6.2), 10 21% (x3.0), 9 6% (x1.3), 19 5% (x1.3), 6 4% (x1.2)",
+    "hotspots": "none",
+    "cited_by": "0 of 22"
+   }
+  },
+  "14": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.6% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "44%",
+    "squares": "8 24% (x24.2), 5 39% (x9.5), 11 15% (x9.3), 10 3% (x0.6), 15 9% (x0.4)",
+    "hotspots": "8 x19.2 (cited by 3), 11 x7.6 (cited by 2), 5 x6.2 (cited by 3), 21 x1.5 (cited by 3)",
+    "cited_by": "2 of 22"
+   }
+  },
+  "15": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "2.5% of mass, x0.4"
+   },
+   "neighbours": {
+    "self": "59%",
+    "squares": "10 15% (x1.9), 23 29% (x1.8), 16 5% (x1.5), 19 5% (x1.3), 0 7% (x1.2)",
+    "hotspots": "none",
+    "cited_by": "0 of 22"
+   }
+  },
+  "16": {
+   "roi": {
+    "glomeruli": "0.3% of mass, x0.1",
+    "infiltrate": "0.3% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "56%",
+    "squares": "20 12% (x12.7), 0 9% (x1.9), 15 39% (x1.5), 9 5% (x1.3), 23 12% (x0.9)",
+    "hotspots": "20 x1.4 (cited by 2), 18 x1.1 (cited by 2)",
+    "cited_by": "2 of 22"
+   }
+  },
+  "17": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "13%",
+    "squares": "4 49% (x5.0), 0 13% (x2.9), 10 7% (x1.3), 19 4% (x1.2), 15 17% (x0.7)",
+    "hotspots": "4 x4.2 (cited by 1), 0 x1.9 (cited by 2), 10 x1.6 (cited by 1), 19 x1.1 (cited by 5)",
+    "cited_by": "0 of 22"
+   }
+  },
+  "18": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.2% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "14%",
+    "squares": "16 16% (x6.6), 0 16% (x3.4), 20 2% (x2.4), 6 6% (x2.2), 9 5% (x1.3)",
+    "hotspots": "16 x5.9 (cited by 2), 0 x3.2 (cited by 2), 8 x1.8 (cited by 3), 9 x1.6 (cited by 2), 20 x1.5 (cited by 2)",
+    "cited_by": "2 of 22"
+   }
+  },
+  "19": {
+   "roi": {
+    "glomeruli": "28.8% of mass, x16.3",
+    "infiltrate": "0.4% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "43%",
+    "squares": "22 14% (x14.9), 12 8% (x10.0), 15 32% (x1.3), 6 3% (x1.2), 0 5% (x1.0)",
+    "hotspots": "22 x7.3 (cited by 4), 12 x2.9 (cited by 4)",
+    "cited_by": "5 of 22"
+   }
+  },
+  "20": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.1% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "61%",
+    "squares": "16 37% (x15.2), 11 5% (x3.0), 15 37% (x1.5), 19 2% (x0.7), 10 3% (x0.5)",
+    "hotspots": "16 x6.4 (cited by 2), 18 x1.1 (cited by 2)",
+    "cited_by": "2 of 22"
+   }
+  },
+  "21": {
+   "roi": {
+    "glomeruli": "0.0% of mass, x0.0",
+    "infiltrate": "0.0% of mass, x0.0"
+   },
+   "neighbours": {
+    "self": "26%",
+    "squares": "2 31% (x6.2), 5 10% (x2.4), 10 8% (x1.3), 23 15% (x1.2), 13 16% (x1.1)",
+    "hotspots": "12 x8.1 (cited by 4), 3 x6.8 (cited by 1), 19 x3.3 (cited by 5), 22 x3.1 (cited by 4), 1 x2.8 (cited by 2)",
+    "cited_by": "3 of 22"
+   }
+  },
+  "22": {
+   "roi": {
+    "glomeruli": "60.9% of mass, x34.3",
+    "infiltrate": "0.3% of mass, x0.1"
+   },
+   "neighbours": {
+    "self": "42%",
+    "squares": "19 47% (x15.5), 12 9% (x11.1), 6 3% (x1.1), 16 2% (x1.0), 15 17% (x0.7)",
+    "hotspots": "19 x8.9 (cited by 5), 12 x5.1 (cited by 4)",
+    "cited_by": "4 of 22"
+   }
+  },
+  "23": {
+   "roi": {
+    "glomeruli": "0.1% of mass, x0.1",
+    "infiltrate": "40.0% of mass, x7.0"
+   },
+   "neighbours": {
+    "self": "73%",
+    "squares": "15 59% (x2.1), 10 13% (x1.9), 0 6% (x1.2), 16 3% (x1.1), 9 4% (x0.9)",
+    "hotspots": "none",
+    "cited_by": "0 of 22"
+   }
+  }
+ },
+ "colors": {
+  "0": "#ff6565",
+  "1": "#edee00",
+  "2": "#65ff65",
+  "3": "#65feff",
+  "4": "#6565ff",
+  "5": "#ff65fe",
+  "6": "#ffb265",
+  "7": "#b2ff65",
+  "8": "#00df5f",
+  "9": "#65b2ff",
+  "10": "#b265ff",
+  "11": "#ff99cc",
+  "12": "#990000",
+  "13": "#999900",
+  "14": "#009900",
+  "15": "#009999",
+  "16": "#3232cc",
+  "17": "#990099",
+  "18": "#994c00",
+  "19": "#4c9900",
+  "20": "#007300",
+  "21": "#327fcc",
+  "22": "#7f32cc",
+  "23": "#993366"
+ },
+ "prompt_source": {
+  "file": "cartloader/scripts/annotate_factors_with_llm.py",
+  "candidates_file": "cartloader/scripts/generate_candidate_labels_with_llm.py",
+  "prompt": "JOINT_PROMPT, EVIDENCE_NOTES_*, response_schema(), CANDIDATE_PROMPT (verbatim)",
+  "prompt_version": "joint.v2",
+  "candidate_prompt_version": "candidates.v1",
+  "cartloader_commit": "7ac3c1c",
+  "checked_identical": {
+   "cartloader_commit": "a8ca14b",
+   "date": "2026-11-04"
+  },
+  "ported_via": "miniagent/annotate.py (section 'cartloader port')"
+ },
+ "context": {
+  "region": "sample",
+  "n_molecules": 3266118,
+  "roi_groups": {
+   "glomeruli": [
+    "glom_01",
+    "glom_02",
+    "glom_03",
+    "glom_04",
+    "glom_05"
+   ],
+   "infiltrate": [
+    "infiltrate_01"
+   ]
+  },
+  "context_layers": [],
+  "neighbor_um": 20.0,
+  "hotspot_frac": 0.01,
+  "neighbours": 5,
+  "decoded_markers": false,
+  "n_molecules_read": 3266118,
+  "route": "pmtiles",
+  "outputs": [
+   "results/xeniumranger.attractors.tsv"
+  ],
+  "roi_groups_measured": {
+   "glomeruli": {
+    "n_rois": 5,
+    "molecule_share": 0.0177,
+    "area_um2": 85443.5
+   },
+   "infiltrate": {
+    "n_rois": 1,
+    "molecule_share": 0.0574,
+    "area_um2": 168355.9
+   }
+  },
+  "neighbour_units": {
+   "squares": 18032,
+   "hotspot_units": 9791
+  }
+ },
+ "ext_keys": [
+  "roi",
+  "neighbours"
+ ],
+ "batches": [
+  {
+   "name": "batch01",
+   "factors": [
+    "0",
+    "1",
+    "2",
+    "4",
+    "5",
+    "6",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23"
+   ],
+   "prompt": "results/xeniumranger.prompt.md",
+   "annotations": "results/xeniumranger.annotations.json"
+  }
+ ],
+ "out": "results/xeniumranger"
+}

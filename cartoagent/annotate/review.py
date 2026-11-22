@@ -1,4 +1,4 @@
-"""Checks and review tables for an annotations JSON (agent mode: the Claude Code agent wrote it from the prompt of
+"""Checks and review tables for an annotations JSON (agent mode: the agent wrote it from the prompt of
 `cartoagent annotate evidence`; API mode: the Claude API's answer saved by cartoagent).
 
 validate() checks one answer against the evidence: cartloader's response schema, the factors the batch asked for,

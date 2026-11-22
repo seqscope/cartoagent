@@ -1,0 +1,250 @@
+{
+ "from": "runbooks/compare-models-kidney: notes and stored Markdown outputs, the shortest text for every combination of forms",
+ "texts": [
+  {
+   "notebook": "common/01-regions/notebooks/01-regions.ipynb",
+   "cell": 2,
+   "kind": "note",
+   "text": "The Dataset by its Alias in `runbook.yaml`, and the two gene lists. Glomeruli: podocyte genes and glomerular\ncapillary genes. Infiltrate: 33 genes of immune cells of any kind.",
+   "forms": [
+    "code"
+   ]
+  },
+  {
+   "notebook": "common/01-regions/notebooks/01-regions.ipynb",
+   "cell": 5,
+   "kind": "output",
+   "text": "`cartoagent info kidney-sc`\n\n- made no file\n\n```text\ndataset   kidney-sc  (= xenium-human-kidney-igan-bull2024-20260615-sc)\ncatalog   s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml\nrunbook   compare-models-kidney (Alias kidney-sc)\nsample    xenium-human-kidney-igan-bull2024-20260615-sc\ninput     a Catalog in a public bucket (remote): reads its PMTiles\nCartoScope yes\nmodel     -   (cell model xeniumranger)\nbbox      x 4.71..1835.01  y 6.53..7951.81 um  (1830 x 7945)\ncontext   organism human   tissue kidney (IgA nephropathy study)\ngenes     377   molecules 3,266,118\nmodels    (id  family  K  layers  [display name]; family = how to read the labels)\n  t12-f10        lda       K=10   layers: t12-f10   [FICTURE - 10 factor LDA with 12µm hexagons]\n  t12-f24        lda       K=24   layers: t12-f24   [FICTURE - 24 factor LDA with 12µm hexagons]\n  t12-f48        lda       K=48   layers: t12-f48   [FICTURE - 48 factor LDA with 12µm hexagons]\n  scres1         external  K=31   layers: scres1   [snRNA-seq projection from 31 celln types]\n  xeniumranger   cell      K=24   layers: xeniumranger, xeniumranger-cell   [cell: Xenium cell segmentation and clustering (Xenium Ranger)]\nfamilies\n  lda       pixel-level LDA (t{w}-f{n}), learned without segmentation: read labels as transcriptional programs (may coincide with cell types; can be subcellular, state or disease programs)\n  external  external model (e.g. scRNA clusters projected onto the data) or method: read labels as cell types or programs, depending on the source (check it; ask the user)\n  cell      Leiden (or other graph-based) clusters of segmented cells (layers <prefix> and <prefix>-cell): read labels as cell types (mixed clusters are common)\nlayers    t12-f10, t12-f24, t12-f48, scres1, xeniumranger, xeniumranger-cell\nassets\n  genes_all           s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/genes_all.pmtiles\n  n_gene_bins         50\n  rasters             sge, dapi, topact-1um, topact-pixel, t12-f10, t12-f24, t12-f48, scres1, xeniumranger\n  cells_pmtiles       s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/xeniumranger-cells.pmtiles\n  boundaries_pmtiles  s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/xeniumranger-boundaries.pmtiles\n  cell_profiles       <cache>/remote/cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/xeniumranger-pseudobulk.tsv.gz\n```",
+   "forms": [
+    "angle",
+    "code",
+    "fence",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "common/01-regions/notebooks/01-regions.ipynb",
+   "cell": 5,
+   "kind": "output",
+   "text": "`cartoagent info kidney-sc --factors xeniumranger-cell --top 8`\n\n- made no file\n\n```text\ndataset   kidney-sc   sample xenium-human-kidney-igan-bull2024-20260615-sc   model -\nfactors   xeniumranger-cell (K  name  source/status  color  top genes)\n    0  ThickAscendingLimb_1               alias_ai/draft         #ff6565  UMOD, MEST, FGL2, CA4, PPP1R1B, TCIM, EHF, FXYD2\n    1  ProximalTubule_1                   alias_ai/draft         #edee00  GATM, SMIM24, NAT8, THY1, ANPEP, SLC22A8, BBOX1, RBP5\n    2  ProximalTubule_2                   alias_ai/draft         #65ff65  ANPEP, NAT8, GLYATL1, GATM, SMIM24, BBOX1, RBP5, ACE2\n    3  ProximalTubule_3                   alias_ai/draft         #65feff  NAT8, SMIM24, GATM, ANPEP\n    4  DistalConvolutedTubule_1           alias_ai/draft         #6565ff  UMOD, KNG1, TMEM52B, PPP1R1A, FXYD2, CDH16, PROX1, PVALB\n    5  CollectingDuctPrincipalCell_1      alias_ai/draft         #ff65fe  AQP2, HMGCS2, STC1, ELF5, AQP3, EPCAM, GATA2, CDH16\n    6  DistalConvolutedTubule_2           alias_ai/draft         #ffb265  TMEM52B, KNG1, FXYD2, PVALB, PROX1, CDH16, GDF15, AMY2A\n    7  SecretoryEpithelialProgram         alias_ai/draft         #b2ff65  SPDEF\n    8  DistalConvolutedTubule_3           alias_ai/draft         #00df5f  TMEM52B, CDH16, PVALB, KNG1, FXYD2, EPCAM, SLC4A1, HMGCS2\n    9  InjuredProximalTubuleRegenerationP alias_ai/draft         #65b2ff  CXCL6, MET, NTN4, TNC, SCGN, FSTL3, ANPEP, BAMBI\n   10  EndothelialCell                    alias_ai/draft         #b265ff  PECAM1, CD34, ADGRL4, DNASE1L3, MMRN2, EGFL7, TM4SF18, ECSCR\n   11  CollectingDuctIntercalatedCell_1   alias_ai/draft         #ff99cc  SLC4A1, KIT, FOXI1, HEPACAM2, PLCG2, SEMA3C, CFTR, AQP2\n   12  ParietalEpithelialCell             alias_ai/draft         #990000  PDPN, AIF1, PTGDS, SNCA, GPRC5A, BAMBI, IGF1, CHGA\n   13  ProximalTubule_4                   alias_ai/draft         #999900  GATM, SLC22A8, SMIM24, NAT8, ANPEP, DPEP1, RBP5, BBOX1\n   14  CollectingDuctIntercalatedCell_2   alias_ai/draft         #009900  FOXI1, SLC4A1, HEPACAM2, AQP2, PLCG2, CDH16, HMGCS2, KRT7\n   15  VascularSmoothMuscleMyofibroblast  alias_ai/draft         #009999  C7, ACTA2, FBLN1, PDGFRB, PDGFRA, MYH11, EDNRB, PTN\n   16  InjuredTubularEpithelium           alias_ai/draft         #3232cc  MET, TNC, CXCL6, KRT7, LIF, EPCAM, NTN4, ADAMTS1\n   17  ThickAscendingLimb_2               alias_ai/draft         #990099  UMOD, IL1RL1, KNG1, PPP1R1A, TCIM, CD34, FGL2, PPP1R1B\n   18  InjuredProximalTubuleEMT           alias_ai/draft         #994c00  FHL2, ADAMTS1, EPCAM, KRT7, MET, NTN4, TCIM, FGL2\n   19  CapillaryEndothelium               alias_ai/draft         #4c9900  CD34, BTNL9, ADIPOQ, PECAM1, RAMP2, TCIM, SOX17, ADGRL4\n   20  CollectingDuctPrincipalCell_2      alias_ai/draft         #007300  EPCAM, AQP2, AGR3, CDH16, SNCG, EHF, ELF5, GATA2\n   21  ProximalTubule_5                   alias_ai/draft         #327fcc  GLYATL1, NAT8, SMIM24, ANPEP, GATM\n   22  MastCell                           alias_ai/draft         #7f32cc  IL1RL1, MS4A2, CPA3, CTSG, INMT, PDGFRB, SLC18A2, TBX3\n   23  LymphocyteInfiltrate               alias_ai/draft         #993366  TRAC, PTPRC, IL7R, MS4A1, MZB1, CD2, CD79A, SLAMF7\n```",
+   "forms": [
+    "code",
+    "fence",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "common/01-regions/notebooks/01-regions.ipynb",
+   "cell": 13,
+   "kind": "output",
+   "text": "`cartoagent roi show --dataset kidney-sc -m t12-f48 --map raster --roi results/glom.rois.geojson --roi results/infiltrate.infiltrate_01.geojson --orient rot90 --out results/overview`\n\n- made: [results/overview.overview.png](../results/overview.overview.png)\n\n![overview.overview.png](../results/overview.overview.png)",
+   "forms": [
+    "code",
+    "img",
+    "link",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "cell": 8,
+   "kind": "output",
+   "text": "`cartoagent pseudobulk --dataset kidney-sc -l t12-f48 --hard --out results/pb/t12-f48.whole`\n\n- warning: whole-sample export of s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/genes_all.pmtiles streams the full archive\n- made: [results/pb/t12-f48.whole.pseudobulk.tsv](../results/pb/t12-f48.whole.pseudobulk.tsv)",
+   "forms": [
+    "code",
+    "link",
+    "ul",
+    "warning"
+   ]
+  },
+  {
+   "notebook": "common/03-region-tables/notebooks/03-region-tables.ipynb",
+   "cell": 10,
+   "kind": "output",
+   "text": "`cartoagent pseudobulk --dataset kidney-sc --roi ../../common/01-regions/results/glom.rois.geojson -l scres1 --hard --pool --out results/pb/scres1.glomeruli`\n\n- made: [results/pb/scres1.glomeruli.pseudobulk.tsv](../results/pb/scres1.glomeruli.pseudobulk.tsv)",
+   "forms": [
+    "code",
+    "link",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "common/04-scores/notebooks/04-scores.ipynb",
+   "cell": 0,
+   "kind": "note",
+   "text": "# 04 Scores: how well each layer's labels fit known cell types, and how much the layers agree\n\nTwo things, both counted from tables only:\n\n1. Marker-set scores. For each cell type of `markers.tsv`, the label of each layer that holds its marker genes\n   best (`scripts/score.py markers`), after a look at which genes are enriched in the glomeruli at all\n   (`scripts/score.py enrich`).\n2. Agreement molecule by molecule between each pair of layers (`crosstab`, then `scripts/score.py agreement`).",
+   "forms": [
+    "code",
+    "heading",
+    "ol"
+   ]
+  },
+  {
+   "notebook": "common/06-maps/notebooks/06-maps.ipynb",
+   "cell": 0,
+   "kind": "note",
+   "text": "# 06 Maps: the infiltrate in each layer\n\nFour maps of the infiltrate, one for each layer, put side by side. In `t12-f48` each immune factor has its own\ncolour; the other layers have one immune label, shown in pink; every other label is grey.\n\nThe four single maps are working files (`cache/maps/`). The panel is the result.\n\nThe maps of glomerulus `glom_05` are not made here: they belong to the two Display items of this Runbook.",
+   "forms": [
+    "code",
+    "heading",
+    "item"
+   ]
+  },
+  {
+   "notebook": "common/06-maps/notebooks/06-maps.ipynb",
+   "cell": 5,
+   "kind": "note",
+   "text": "## The panel",
+   "forms": [
+    "heading"
+   ]
+  },
+  {
+   "notebook": "common/07-flows-dotplots/notebooks/07-flows-dotplots.ipynb",
+   "cell": 0,
+   "kind": "note",
+   "text": "# 07 Flows and dot plots: the layers against each other and against marker genes\n\nFour kinds of figure for the glomeruli and for the infiltrate:\n\n- flows of molecules between the labels of the three models (Sankey);\n- marker genes by label, for each model (dot plot);\n- which label of each layer receives the molecules of each marker set (marker shares);\n- the labels of `t12-f48` against the labels of each other model (crosstab dot plot).\n\nAll names on the figures are draft names.",
+   "forms": [
+    "code",
+    "heading",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "common/08-radial/notebooks/08-radial.ipynb",
+   "cell": 8,
+   "kind": "note",
+   "text": "## The radial profile\n\nEach series is `name=K:<factor>` (molecules whose top label is that factor) or `name=G:<genes>`.",
+   "forms": [
+    "angle",
+    "code",
+    "heading"
+   ]
+  },
+  {
+   "notebook": "common/08-radial/notebooks/08-radial.ipynb",
+   "cell": 12,
+   "kind": "output",
+   "text": "`cartoagent roi show --dataset kidney-sc -m t12-f48 -k 31,27 --colors '#D55E00,#0072B2' --others '#2a2a2a' --roi ../../common/01-regions/results/glom.rois.geojson --orient rot90 --draft-names --out results/k31-overview`\n\n- warning: whole-sample export of s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/genes_all.pmtiles streams the full archive\n- warning: kidney-sc t12-f48: draft names applied for K 0-47 (--draft-names): outputs and captions must say 'draft names'\n- draft names used\n- made: [results/k31-overview.overview.png](../results/k31-overview.overview.png)\n\n![k31-overview.overview.png](../results/k31-overview.overview.png)",
+   "forms": [
+    "code",
+    "img",
+    "link",
+    "ul",
+    "warning"
+   ]
+  },
+  {
+   "notebook": "items/01-glom_05-panel/notebooks/01-glom_05-panel.ipynb",
+   "cell": 9,
+   "kind": "output",
+   "text": "![glom_05.panel.png](../results/glom_05.panel.png)",
+   "forms": [
+    "img"
+   ]
+  },
+  {
+   "notebook": "items/02-glom_05-zoom/notebooks/02-glom_05-zoom.ipynb",
+   "cell": 13,
+   "kind": "output",
+   "text": "![glom_05.zoom.panel.png](../results/glom_05.zoom.panel.png)\n\n**Glomerulus glom_05, magnified: t12-f48 factors beside the transcripts of their marker genes (draft names).**\nTop: the t12-f48 map of glom_05 (1 µm per pixel) with the magnified field boxed (x 1355–1415 µm, y 1995–2055 µm).\nBottom left: the same field at 0.5 µm per pixel, each pixel coloured by its top t12-f48 factor: 31 (podocyte-like,\nvermillion), 5 (capillary endothelium, blue), 27 (glomerular tuft program, green); every other factor dark grey; empty\npixels within 2 pixels of a coloured one are filled at half brightness. Bottom right: the transcripts of two marker\ngenes per factor in the same colours (PDPN, GPRC5A; EGFL7, RAMP2; IL1RL1, CRHBP) over the grey density of all\ntranscripts. Factor names are DRAFT names.",
+   "forms": [
+    "bold",
+    "img"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 7,
+   "kind": "output",
+   "text": "`nmi_glom` = **0.55**  (common/04-scores/results/pairs.agreement.tsv, row 9, nmi)",
+   "forms": [
+    "bold",
+    "code",
+    "number"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 16,
+   "kind": "output",
+   "text": "`glom_maps`: glom_05 in each layer (draft names)\n\n![glom_05.panel.png](../../items/01-glom_05-panel/results/glom_05.panel.png)\n\nOrange = the podocyte label; blue = the endothelial label holding most glomerular endothelium markers (snRNA-seq 25; its label 24 'Glomerular endothelium' is grey); green = the mesangial-candidate label; all other labels grey. The Xenium Ranger cells panel uses the xeniumranger colours (draft names).\n\n- Display item 01-glom_05-panel: verified\n- small copy for the README: glomerulus-maps.webp (written by `cartoagent report export`)",
+   "forms": [
+    "code",
+    "img",
+    "item",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 23,
+   "kind": "output",
+   "text": "`inf_dot`: Infiltrate: marker genes by label of each model (draft names)\n\n![infiltrate.dotplot.png](../../common/07-flows-dotplots/results/infiltrate.dotplot.png)\n\nAs the glomerular dot plot (draft names).\n\n- small copy for the README: infiltrate-dotplot.webp (written by `cartoagent report export`)\n\n- warning: item inf_dot: common/07-flows-dotplots/results/infiltrate.dotplot.png is not a display item; make it one with `cartoagent figures add <its source image>` so that it can be rebuilt without an agent",
+   "forms": [
+    "angle",
+    "code",
+    "img",
+    "ul",
+    "warning"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 27,
+   "kind": "output",
+   "text": "`inf_flow`: Infiltrate: flows of molecules (draft names) (flow: common/07-flows-dotplots/results/infiltrate.sankey.json)\n\n![infiltrate.sankey.png](../../common/07-flows-dotplots/results/infiltrate.sankey.png)\n\nAs the glomerular flows (draft names).\n\n- small copy for the README: infiltrate-flows.webp (written by `cartoagent report export`)\n\n- warning: item inf_flow: common/07-flows-dotplots/results/infiltrate.sankey.png is not a display item; make it one with `cartoagent figures add <its source image>` so that it can be rebuilt without an agent",
+   "forms": [
+    "angle",
+    "code",
+    "flow",
+    "img",
+    "ul",
+    "warning"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 33,
+   "kind": "output",
+   "text": "`glomeruli.per-roi-f1`: glomeruli.per-roi-f1.tsv (table: common/04-scores/results/glomeruli.per-roi-f1.tsv, 5 rows)\n\n```text\nroi      scres1  t12-f24  t12-f48  xeniumranger  xeniumranger-cell  best\n-------  ------  -------  -------  ------------  -----------------  -------\nglom_01  0.7144  0.796    0.8156   0.7775        0.6387             t12-f48\nglom_02  0.6722  0.7907   0.7818   0.7473        0.6252             t12-f24\nglom_03  0.7731  0.8041   0.7578   0.7766        0.6147             t12-f24\nglom_04  0.6881  0.8113   0.7587   0.7638        0.6349             t12-f24\nglom_05  0.7039  0.8177   0.7624   0.7577        0.6339             t12-f24\n```",
+   "forms": [
+    "code",
+    "fence"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 35,
+   "kind": "note",
+   "text": "## The claims\n\nEach claim as `claims.yaml` has it, with its numbers filled in.",
+   "forms": [
+    "code",
+    "heading"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 41,
+   "kind": "output",
+   "text": "`c_b` · open · **(agent observation) Xenium Ranger's cells put B-cell-rich cells into a proximal-tubule cluster**\n\nIn the infiltrate, **23%** of t12-f48's naive B factor 17 falls in Xenium Ranger cluster 2, a proximal-tubule cluster across the section; the same B-cell genes then mark cluster 2 inside the infiltrate. See [Infiltrate: t12-f48 x Xenium Ranger cells crosstab (draft names)].\n\nEvidence:\n- [Infiltrate: t12-f48 x Xenium Ranger cells crosstab (draft names)]\n- [Infiltrate: flows of molecules (draft names)]\n\nCaveats:\n- Whether segmentation merged B cells with tubule cells or the clustering grouped them was not tested.\n\nNext:\n- Look at the segmented cells of cluster 2 inside the infiltrate (cell boundaries over DAPI).\n\nsaved file; to change it, ask the agent",
+   "forms": [
+    "bold",
+    "code",
+    "ul"
+   ]
+  },
+  {
+   "notebook": "summary/notebooks/summary.ipynb",
+   "cell": 43,
+   "kind": "output",
+   "text": "**compare-models-kidney: three models of one kidney section, glomeruli and an immune infiltrate**\n\n**Question** (2026-11-04): compare t12-f48 (48-factor pixel-level LDA), the snRNA-seq projection (scres1, 31\nreference cell types) and Xenium Ranger's 24 cell clusters on (a) the glomeruli and (b) the immune infiltrate in\nthe middle of one Xenium kidney section: (i) how well cell types and programs are characterized, (ii) how similar\nthe pixel-level labels are, (iii) advantages and disadvantages, and a winner if there is a clear one.\n\n**How it is scored.** For each canonical marker set, the label of each layer with the best F1 is reported. F1\n(`f1`) is the harmonic mean of capture (the share of the set's molecules the label holds) and specificity (the\nshare of the label's marker molecules that belong to the set). A set is *resolved* when the labels in which it\nholds at least half of the label's marker molecules and is at least 2x enriched together hold at least half of\nthe set (`owned_capture`).\n\n**Answer.** In the **infiltrate, t12-f48 is the clear winner**: mean marker F1 over eight immune cell types\n**0.467** against **0.261** (snRNA-seq), **0.183** (Xenium Ranger, pixels) and\n**0.188** (Xenium Ranger, cells); it resolves **4** of the eight types and the others none.\nIn the **glomeruli there is no clear winner**: t12-f48 **0.773** and Xenium Ranger's pixel decode\n**0.764** are tied, ahead of snRNA-seq **0.700** and Xenium Ranger's cells **0.630**.\n\n**Round 2** (2026-11-05, the user's second prompt): every layer was re-annotated without the Catalog's AI names,\nby an Annotator agent and an independent Verifier agent. The genes contradict the old name of\n**20** of **127** labels. t12-f48 factor 31 (old name \"StromalFibroblastProgram\") is\nglomerular epithelium: draft name \"Glomerular epithelium, podocyte-like\"; Verifier verdict UNCERTAIN, second\nbest parietal epithelial cells; podocyte versus parietal epithelium stays open (claim 5, partial). The scores\nignore names, so they did not change. The maps, dot plots, crosstabs and flows show factor numbers with the new\n**draft names**, which the user has not approved yet; the score heatmaps show the factor number only. Round 1\n(2026-11-04) had no Summary page, so this page has no earlier round to compare with.\n\n- Dataset: kidney-sc (xenium-human-kidney-igan-bull2024-20260615-sc), one Xenium section, 377 genes\n- Layers: t12-f48, scres1, xeniumranger (cluster profiles decoded per pixel), xeniumranger-cell (segmented cells); t12-f24 as a check\n- Regions: 5 glomeruli and 1 infiltrate, detected from marker genes alone (no model)\n- Names: draft names from the re-annotation (names/), not approved\n\n**(iii) Advantages and disadvantages (properties of these fitted models)**\n\n- **t12-f48** (pixel-level LDA, 48 factors). *Advantages:* the finest immune resolution, including programs\n  that are not cell types; tied best in glomeruli; needs no reference and no segmentation. *Disadvantages:*\n  factors must be named from their genes; a factor can mix neighbouring cells (27); some factors are noise\n  (45-47); 24 factors give cleaner glomerular cell types and 48 resolve the immune cells.\n- **snRNA-seq projection** (31 reference types). *Advantages:* a clean podocyte label; labels fixed in\n  advance. *Disadvantages:* one immune type in its reference; on this panel a few labels hold most molecules\n  and genes of missing types land in unrelated labels (9). *What would help:* a reference with immune subtypes.\n- **Xenium Ranger** (24 clusters of segmented cells). *Advantages:* a cell-level view; its profiles decoded\n  per pixel are tied best in glomeruli. *Disadvantages:* one cluster for the whole infiltrate; B-cell-rich\n  cells in a tubule cluster; several mixed clusters. *What would help:* re-clustering the immune cells.\n\n**How the regions and scores were made**\n\nRegions come from marker genes alone (`roi detect --target genes`): five glomeruli (podocyte proxy plus\ncapillary genes) and one infiltrate (33 pan-immune genes). Marker sets are canonical genes on the panel\n(markers.tsv). Scores ignore label names. Details and every command: README.md and the notebooks.\n\nQuestions:\n- Approve, rename or reject the 127 draft names (names/); the five class disagreements first: t12-f24 4 and snRNA-seq 9, 18, 22, 23. Xenium Ranger 3 and 7 were not annotated (too few markers). (claim c_names)\n- Factor 31: 'Podocytes' (Annotator, medium confidence) or 'Glomerular epithelium, podocyte-like' (Verifier, UNCERTAIN; second best parietal epithelial cells)? (claim c_k31)\n- One K per region: t12-f24 for glomeruli and t12-f48 for the infiltrate? (claim c_glom)\n\nsaved file; to change it, ask the agent",
+   "forms": [
+    "bold",
+    "code",
+    "italic",
+    "ul"
+   ]
+  }
+ ]
+}

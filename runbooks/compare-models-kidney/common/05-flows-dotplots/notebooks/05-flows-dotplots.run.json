@@ -1,0 +1,2358 @@
+{
+ "format": "cartoagent notebook run",
+ "format_version": 1,
+ "notebook": "common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb",
+ "steps": [
+  {
+   "key": "f1e845038a80:0",
+   "cell_sha256": "f1e845038a80c627743636ac941a5fc1993166f2b39eac88bd7f0922187ed110",
+   "context_sha256": "738bd9df9179468b0dcc0d047ceafe898e087b3e7e2669e866136733b17e9823",
+   "clean": true,
+   "command": "cartoagent sankey",
+   "record": "common/05-flows-dotplots/results/glomeruli.sankey.provenance.json",
+   "reads": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.tsv",
+     "sha256": "d905c882f2d9757c4dab0ecd995b1c833e15ebe2fbd9314818e5217fc7ff7531",
+     "size": 14395
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.nodes.tsv",
+     "sha256": "a6574f814ea63388637101ef5700a24d4b3376f87fd43a27e147f43cdc572e2f",
+     "size": 3610
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.pdf",
+     "sha256": "e397fa51e76361748f969b9822589194e7ba7b7360c032e71a0c5eaee15bb066",
+     "size": 161349
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.png",
+     "sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797",
+     "size": 498724
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.html",
+     "sha256": "34d2f19d9b8abe73f3fd5ca9dba9b109e73eb3ec0c30c4a31281d5fa4a48d35b",
+     "size": 676717
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+     "sha256": "319dc3369a717a963353fa6f8e083c2f32bdc860a25b73a1f9f3721b7b2870d4",
+     "size": 40102
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.provenance.json",
+     "sha256": "75bbcb8e646a5d30cb15ac32527bd7c51fd135c8630610f1e1c7c5c8581d398a",
+     "size": 29043
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "f1e845038a80:1",
+   "cell_sha256": "f1e845038a80c627743636ac941a5fc1993166f2b39eac88bd7f0922187ed110",
+   "context_sha256": "738bd9df9179468b0dcc0d047ceafe898e087b3e7e2669e866136733b17e9823",
+   "clean": true,
+   "command": "cartoagent sankey",
+   "record": "common/05-flows-dotplots/results/infiltrate.sankey.provenance.json",
+   "reads": [
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+     "sha256": "9243e84dd625fbe66df495aec703049728f2e86fc89727532a3923906696e898",
+     "size": 30848
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.nodes.tsv",
+     "sha256": "2475c152489af10d0413d772c2432711f3405acf1743a6d7c265417bca2056d4",
+     "size": 4623
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.pdf",
+     "sha256": "aae1c63f6677f98cf0cf9995b82f2fb230c28ec27004b1d137cf235f95fae444",
+     "size": 254730
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.png",
+     "sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140",
+     "size": 944531
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.html",
+     "sha256": "4c8c551ce105cc410ed63736b31638431817b320d27dfe9d127dcef0522b53c7",
+     "size": 1278186
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+     "sha256": "2d1e2a2955b20fd57825784b6d30b415e064646894fceb2eca09f50dc3b2172a",
+     "size": 74904
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.provenance.json",
+     "sha256": "07555a95f2912d2d1a64c57027b4c278836c880d9398bb9cc7acf9c5a56a034c",
+     "size": 24591
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "17519d423a9e:0",
+   "cell_sha256": "17519d423a9e88e0270d7c5ceeaa502bdfb0becc260b9d4007e99175a2793720",
+   "context_sha256": "7dd1f40f4e4fdf55ea2bb7bc7dddccf4ef90f2e5987813c84ba382970c6082d4",
+   "clean": true,
+   "command": "cartoagent plot dotplot",
+   "record": "common/05-flows-dotplots/results/glomeruli.dotplot.plot.provenance.json",
+   "reads": [
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.pdf",
+     "sha256": "889f0b0575be45f4990949014339182d97428d1616ab7bccd280449fd2bb391e",
+     "size": 144581
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+     "sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549",
+     "size": 444490
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.svg",
+     "sha256": "395acb06f96b69ca8e1c4430b0d5043dba4db3ddf4ad132bc2405923cc9deb1a",
+     "size": 322398
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.tsv",
+     "sha256": "91a9fa6652c03899904f5f3724f7db0dc25e067bab80149590a011190e0207db",
+     "size": 85082
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.plot.provenance.json",
+     "sha256": "3190ea84e44caf6780b227aba54510b7371077a46dc4c9bc879a36263a8683e8",
+     "size": 32000
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "3aaf57009327:0",
+   "cell_sha256": "3aaf57009327f98a21a942a61c991a00f999a2f702f7a35687113e948d41e9ab",
+   "context_sha256": "b7db6da5929ac0ee348990742137561d7141b6fe8404600bb240f20b21a5eaf7",
+   "clean": true,
+   "command": "cartoagent plot dotplot",
+   "record": "common/05-flows-dotplots/results/infiltrate.dotplot.plot.provenance.json",
+   "reads": [
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.pdf",
+     "sha256": "e1d73f2af3a04def5210737913e2487a0421d49b3833b4120716611379d08bc7",
+     "size": 197583
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+     "sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f",
+     "size": 634839
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.svg",
+     "sha256": "ce98dc4fefc08ecd2949231d38ef7f6c3d0678360fb6fbb62477b7b8429337a5",
+     "size": 756128
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.tsv",
+     "sha256": "b6d2f930ea0cfee25078c72bd6fd236e2a09f496b111808bb51a4e8ea03f713e",
+     "size": 183209
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.plot.provenance.json",
+     "sha256": "d91fc1580cb23bb39b7463d1092cee47475df34a4e530772d35f6306e0c482d2",
+     "size": 33845
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "1452a92824d0:0",
+   "cell_sha256": "1452a92824d087d3cb2f51fe3509010538470e380f86baf10ed95402e3796fb6",
+   "context_sha256": "ad38438c70878a98fdf470c3ab3280190b88c4e7a666a9430d825fceb51ce3bd",
+   "clean": true,
+   "command": "cartoagent plot crosstab",
+   "record": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.plot.provenance.json",
+   "reads": [
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.pdf",
+     "sha256": "06c65c3a2c5d2d14191a35b319ea195254c14c2afbeef7cbdf2c6e853d7f0df8",
+     "size": 55340
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+     "sha256": "e6d4e0c190728ec9b011225accc8213f747183787f00d38bd1937d0bd758338f",
+     "size": 173849
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.plot.provenance.json",
+     "sha256": "bfcc3c86b711e02534f00155b3488816611e54127dd48a647e12b70232b91c2b",
+     "size": 22920
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "1452a92824d0:1",
+   "cell_sha256": "1452a92824d087d3cb2f51fe3509010538470e380f86baf10ed95402e3796fb6",
+   "context_sha256": "ad38438c70878a98fdf470c3ab3280190b88c4e7a666a9430d825fceb51ce3bd",
+   "clean": true,
+   "command": "cartoagent plot crosstab",
+   "record": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+   "reads": [
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.pdf",
+     "sha256": "2c89d499fc2f3d250772fdd6577f7c17924fd07a519c3bf37be3ec0eb44b7b4c",
+     "size": 57601
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+     "sha256": "e666818336143ffebcb70f51420eb8b3e784599486d8a0dda8f1677af1862c97",
+     "size": 219308
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+     "sha256": "0a1ce0b6eb7cd7dcb568c07603051d47a81d3643633908a263b64fc643a32bcd",
+     "size": 22714
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "1452a92824d0:2",
+   "cell_sha256": "1452a92824d087d3cb2f51fe3509010538470e380f86baf10ed95402e3796fb6",
+   "context_sha256": "ad38438c70878a98fdf470c3ab3280190b88c4e7a666a9430d825fceb51ce3bd",
+   "clean": true,
+   "command": "cartoagent plot crosstab",
+   "record": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.plot.provenance.json",
+   "reads": [
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.pdf",
+     "sha256": "40175135c922739aefb47d2998666ebec369e7f22f5c543a4319a76a812beb5c",
+     "size": 64554
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+     "sha256": "6c5c3618f4aa023b0d626f416486a97397c338733f1ca582ce44d79db044538a",
+     "size": 251234
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.plot.provenance.json",
+     "sha256": "eec6ee9301993103e8edc0d49f7fa2d692e8473b7d2dfa0144f8eb58d1c14d4e",
+     "size": 22925
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  },
+  {
+   "key": "1452a92824d0:3",
+   "cell_sha256": "1452a92824d087d3cb2f51fe3509010538470e380f86baf10ed95402e3796fb6",
+   "context_sha256": "ad38438c70878a98fdf470c3ab3280190b88c4e7a666a9430d825fceb51ce3bd",
+   "clean": true,
+   "command": "cartoagent plot crosstab",
+   "record": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+   "reads": [
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "0afb716b6f79fc5840c3d7b46b823792ae3d6ab15bb9741bb6c946b527290cde",
+     "size": 354822
+    }
+   ],
+   "needs": [
+    {
+     "path": "common/01-regions/results/glom.rois.geojson",
+     "sha256": "cb1504cb3e504a6d0ef7bb144a23f45af2d6f94e28ef04afb5384c07c6b2f096",
+     "size": 33115
+    },
+    {
+     "path": "common/01-regions/results/infiltrate.infiltrate_01.geojson",
+     "sha256": "e79fda3bdf72f64c683b1b87ec580eacf26fb3b3be41125da9b9c87102fb1c32",
+     "size": 11419
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_01.pseudobulk.tsv",
+     "sha256": "19aed819d98dad206a7574e8b2619a0e11695233fe53d21f4c7a5c454fc1e4f2",
+     "size": 14964
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_02.pseudobulk.tsv",
+     "sha256": "ebf964f3647f875edc57c491ce87ec7d5cb5350c4d6dc777ae64aea1149cdb59",
+     "size": 18044
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_03.pseudobulk.tsv",
+     "sha256": "f4efcf0b738e99d2913f7dcb6421fac7ef9c89dce7828d5afa6d119e54031f22",
+     "size": 17528
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_04.pseudobulk.tsv",
+     "sha256": "2e8bca6ff3dc2bb26ba27909041d723259b0a268193a789eb772e2f274f7cd17",
+     "size": 14558
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glom_05.pseudobulk.tsv",
+     "sha256": "b97f56b9e6afa989c8f8345bdd2a23ecc03018eaba0f137c85d43a4c5b10d885",
+     "size": 18481
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.glomeruli.pseudobulk.tsv",
+     "sha256": "1721991208190cabf73ae2d0335b06a4b0ad0f0144566c0cfd07a68482be252f",
+     "size": 23514
+    },
+    {
+     "path": "common/03-region-tables/results/pb/scres1.infiltrate_01.pseudobulk.tsv",
+     "sha256": "07542cc956f0993811af97d8536fa4976d835c8f6c2e23afc5cd0075be405eb6",
+     "size": 26132
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_01.pseudobulk.tsv",
+     "sha256": "0f98698d6ec2401f2efc8cc9c0130dbb4784d421bc42467eb6fa84f4f35151dd",
+     "size": 22376
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_02.pseudobulk.tsv",
+     "sha256": "824047cdd5fef4b2a24c797433003a47c3e0bc74216b123963de2156cc957d39",
+     "size": 26937
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_03.pseudobulk.tsv",
+     "sha256": "1e3786daf5b7ccaa7f1370731343fb7d8f3745437b65839643d57fe170a0d353",
+     "size": 26190
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_04.pseudobulk.tsv",
+     "sha256": "2c104a937aeddda5dd0263570a0334cff546e498b9adfad8db642f2cc5648310",
+     "size": 21771
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glom_05.pseudobulk.tsv",
+     "sha256": "78e166956e0ea245f3a47bc48e2525ccf1220eb4401c33eea7b0f7a5993d46bd",
+     "size": 27577
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.glomeruli.pseudobulk.tsv",
+     "sha256": "424374f22c1b48b2f28a774cb1a389c1d73740c7d225153706c634cd47a3291f",
+     "size": 34917
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.infiltrate_01.pseudobulk.tsv",
+     "sha256": "91cdc8f37cbcc7acecb04bc7c04f124fb4b6b6e193155a54219fa56dabc87987",
+     "size": 39523
+    },
+    {
+     "path": "common/03-region-tables/results/pb/t12-f48.whole.pseudobulk.tsv",
+     "sha256": "fb316d564f222d48299980f5b6b76be7bd43595bd7dbf6272a39f789b08ad7d3",
+     "size": 49001
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_01.pseudobulk.tsv",
+     "sha256": "1c16ef124a282833ca1bca4801715682397cf8f1386d72172a45ef945dbbe31f",
+     "size": 11908
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_02.pseudobulk.tsv",
+     "sha256": "ff69b8412729638a6f9902e2305a6e19fdd1b104689d1186fe50b6d53a7b49ef",
+     "size": 14385
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_03.pseudobulk.tsv",
+     "sha256": "694324dc6fe7dea6e5b54795ff6d10a76d12438db9b7793fdfacdcc50e75ea2e",
+     "size": 13976
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_04.pseudobulk.tsv",
+     "sha256": "7714c67be84f8cf42550905d6df7215e6631eab6d51620f6edb21450d476e58b",
+     "size": 11591
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glom_05.pseudobulk.tsv",
+     "sha256": "3c16ba5ed4a0f3c5bb988f4cdda4429598ace608741788f01391a7d2f3c2e615",
+     "size": 14750
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.glomeruli.pseudobulk.tsv",
+     "sha256": "21b0b27d932e53712fbaaf0893a9061a9f22bc7a11533cc28901a5a6299d8a2c",
+     "size": 18817
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger-cell.infiltrate_01.pseudobulk.tsv",
+     "sha256": "4e1847e0946fdeb73938b85f9564587dc22ef94b4d8d7f8e8613a539fabf4b73",
+     "size": 21384
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_01.pseudobulk.tsv",
+     "sha256": "072aceaa3fbafffc002806f54077dec4a5b2d05fb166dde7854aa63a2d20eee4",
+     "size": 11881
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_02.pseudobulk.tsv",
+     "sha256": "7ea89dcdec0da7986e4cd85b31b878eb2fb6265000574ede73f0b3aa76494c71",
+     "size": 14334
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_03.pseudobulk.tsv",
+     "sha256": "69e20f176309ae9e6fdb9d16e9b7ed06b5ee0043349d470cb7e5d05dfa6ca80b",
+     "size": 13940
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_04.pseudobulk.tsv",
+     "sha256": "7143b8b369e2ea4482a787a2ed678932a98faa6ad44a52c2a7210a3b519c4e5b",
+     "size": 11566
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glom_05.pseudobulk.tsv",
+     "sha256": "feb860612f7b9784c7eef8cd0a9e2f5eda2af8b770c579ce7a6cc929efd96fe6",
+     "size": 14685
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.glomeruli.pseudobulk.tsv",
+     "sha256": "d9628e05eb3092ce13c93e1713eed3c05dfb5936f385e5a52d18366b98339928",
+     "size": 18682
+    },
+    {
+     "path": "common/03-region-tables/results/pb/xeniumranger.infiltrate_01.pseudobulk.tsv",
+     "sha256": "96f6af2be24f0fbe17aaa34adc092ea605ade353f91c3cce2ed6f816b93bc458",
+     "size": 20966
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.glomeruli.markers.tsv",
+     "sha256": "e4bad0a9d2e0f3d137cce51f4f0aafb583ab71382b3d3b68e15117e490ac33e6",
+     "size": 4361
+    },
+    {
+     "path": "common/03-region-tables/results/markers/scres1.infiltrate.markers.tsv",
+     "sha256": "c0680d97c0ee7336b5461dccf0872f7be16d42e1135fd0393e1d86539a4b859e",
+     "size": 5863
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.glomeruli.markers.tsv",
+     "sha256": "b36cad10c24ef42a839cbf2a34a05125bd8f022298455fa984394131381d4f0e",
+     "size": 3011
+    },
+    {
+     "path": "common/03-region-tables/results/markers/t12-f48.infiltrate.markers.tsv",
+     "sha256": "1159ea062b314f9a1c393cf6526c9969c14b4a800276a4115652c83da56f6dda",
+     "size": 17354
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.glomeruli.markers.tsv",
+     "sha256": "568b178aaabe808050ac9111b672cf455d62347a40ee60e0b51587c333708459",
+     "size": 4167
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger-cell.infiltrate.markers.tsv",
+     "sha256": "a656a041e1a21a34456176fd9bab50bcb32d1de60933139dfa40313ee162ddef",
+     "size": 6828
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.glomeruli.markers.tsv",
+     "sha256": "6d6a1a409011a512fbe498f3984bee3edbbcc42757633a7a6747990fe2a26f25",
+     "size": 3047
+    },
+    {
+     "path": "common/03-region-tables/results/markers/xeniumranger.infiltrate.markers.tsv",
+     "sha256": "2e42a0135cea3b441831e05f865acbe2918f0355288bedc8d852c98a9ad812c2",
+     "size": 6566
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.scres1.crosstab.tsv",
+     "sha256": "93055859ec285b20ace4283ce02dcaee925c583ac9e229a3a47c2065b298a2c2",
+     "size": 162132
+    },
+    {
+     "path": "common/04-scores/results/crosstab/glomeruli.t12-f48.xeniumranger-cell.crosstab.tsv",
+     "sha256": "fae9a3aaa6fcdf01072b1ee8ad3f5b5a454004b4fe67f1e18e5a71c711f1c75b",
+     "size": 99146
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger-cell.crosstab.tsv",
+     "sha256": "dda24422e0adc80b7754dbfdb0f8e46f9daf585c6b0c205eeadb5ccf8983de07",
+     "size": 161092
+    },
+    {
+     "path": "common/04-scores/results/crosstab/scres1.xeniumranger.crosstab.tsv",
+     "sha256": "4746cbc353108ff7a75530c337e97d63c3c0d97004e6f7ea3baa74de2b421ce5",
+     "size": 132451
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.scres1.crosstab.tsv",
+     "sha256": "60c85e31a279a2a56f155b9e620372d2bb388c1aa3b4b39bd96b8e44fe98274a",
+     "size": 475098
+    },
+    {
+     "path": "common/04-scores/results/crosstab/t12-f48.xeniumranger.crosstab.tsv",
+     "sha256": "abf94fb476e21a61a4c1c5ee1060902d6fc6f7ae4f7125b99487968a40a18187",
+     "size": 298387
+    },
+    {
+     "path": "common/04-scores/results/crosstab/xeniumranger.xeniumranger-cell.crosstab.tsv",
+     "sha256": "bac6c4efe565789e6031839f5cf8ec8e2cb789f7d9a02733708b89e29ec4dd92",
+     "size": 101052
+    },
+    {
+     "path": "names/kidney-sc.scres1.tsv",
+     "sha256": "6c0d833dac162cf1b7ac3a4fe29af153bf1c20123ff10aa997353cc8e5a6c1ca",
+     "size": 7021
+    },
+    {
+     "path": "names/kidney-sc.t12-f48.tsv",
+     "sha256": "4cccfb95fb5b49fb212e3c88346daeea9befa660a56089fe658ead378090734d",
+     "size": 10681
+    },
+    {
+     "path": "names/kidney-sc.xeniumranger.tsv",
+     "sha256": "91c3b3f92e146b5a76e7c22a9be5d735f33d504d0a8e371191ced5c8a6d6b004",
+     "size": 5910
+    }
+   ],
+   "writes": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.pdf",
+     "sha256": "cf11f2d21918a81fcbca19775372434ad39376f0ffee556305af4be2647df6ec",
+     "size": 67409
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+     "sha256": "a5b20630450c871640d3d4ed3f0fce4ba266fb021ca6c3215d6fa3a53eb8eb76",
+     "size": 286492
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+     "sha256": "06e570bd5abf7b9206f50aff2d9554050f5073e355bed151ffb28d0acdedd433",
+     "size": 22807
+    }
+   ],
+   "datasets": [
+    {
+     "alias": "kidney-sc",
+     "sha256": "1332e2da7c9800cdfa1cd8e8e79d700e04d81461ff59f417bed2f6f174f4d5fb"
+    }
+   ]
+  }
+ ],
+ "clean": {
+  "ok": true,
+  "date": "2026-11-21T12:56:33",
+  "code_sha256": "d58f9751f34a9cf48684d3520d45a9947a4f5fd23167b3002600b99f406c3f1a",
+  "seconds": 17,
+  "cartoagent": {
+   "version": "0.1.0",
+   "commit": "9f6ffc0ae74641012a3ffa7935d3e4cd1ebc09b3"
+  }
+ },
+ "last_failure": null
+}

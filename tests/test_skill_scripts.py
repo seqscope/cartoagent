@@ -303,10 +303,48 @@ def _description(skill_md):
 
 @pytest.mark.parametrize("skill_md", sorted((REPO / "skills").glob("*/SKILL.md")), ids=lambda p: p.parent.name)
 def test_skill_description_fits(skill_md):
-    """Claude Code may not load a skill whose description is longer than 1024 characters."""
+    """A coding agent may not load a skill whose description is longer than 1024 characters."""
     d = _description(skill_md)
     assert isinstance(d, str) and d.strip(), skill_md
     assert len(d) <= 1024, f"{skill_md.parent.name}: description has {len(d)} characters (at most 1024)"
+
+
+# The skills are read by any coding agent. "Claude" stays only where it is the right name: the Claude API of API
+# mode, its model ids, the browser driver "Claude in Chrome", and "Claude Code" in the few pages that say what
+# differs for that one agent (its Transcript, its recorded name, its browser driver).
+CLAUDE_RIGHTLY = re.compile(r"Claude API|Claude in Chrome|claude-(?:opus|sonnet|haiku)-[\d-]+")
+CLAUDE_CODE_PAGES = {"runbooks/SKILL.md", "annotate-factors/reference/modes.md", "cartoscope-browser/SKILL.md",
+                     "cartoscope-browser/reference/harness.md"}
+ONE_AGENT_WORDS = re.compile(r"the Claude Code agent|restart Claude|claude\.ai|Read (?:the|every|any) PNGs?\b"
+                             r"|\b(?:Edit|Write) tool\b|Edit/Write|\bsubagents?\b")
+
+
+def _one_agent_lines(rel, text):
+    """Lines of a skill page that name one coding agent, or one agent's tools, where any agent is meant."""
+    bad = []
+    for n, line in enumerate(text.splitlines(), 1):
+        rest = CLAUDE_RIGHTLY.sub("", line)
+        if rel in CLAUDE_CODE_PAGES and not ONE_AGENT_WORDS.search(rest):
+            rest = rest.replace("Claude Code", "")
+        if re.search("claude", rest, re.I) or ONE_AGENT_WORDS.search(rest):
+            bad.append(f"skills/{rel}:{n}: {line.strip()[:110]}")
+    return bad
+
+
+def test_skills_name_no_single_agent():
+    root = REPO / "skills"
+    bad = [b for p in sorted(root.rglob("*.md"))
+           for b in _one_agent_lines(p.relative_to(root).as_posix(), p.read_text(encoding="utf-8"))]
+    assert not bad, "\n".join(bad)
+
+
+def test_one_agent_wording_is_caught():
+    assert _one_agent_lines("x/SKILL.md", "the Claude API (API mode), or Claude in Chrome; claude-opus-5-5") == []
+    assert _one_agent_lines("runbooks/SKILL.md", "Claude Code: the latest session") == []
+    assert _one_agent_lines("x/SKILL.md", "Claude Code: the latest session")
+    assert _one_agent_lines("runbooks/SKILL.md", "with the Claude Code agent as the Annotator")
+    assert _one_agent_lines("x/SKILL.md", "Read the PNG.") and _one_agent_lines("x/SKILL.md", "with the Edit tool")
+    assert _one_agent_lines("x/SKILL.md", "no claude.ai artifacts") and _one_agent_lines("x/SKILL.md", "in subagent prompts")
 
 
 @pytest.mark.parametrize("skill", GUARDED_SKILLS)

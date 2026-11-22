@@ -12,12 +12,12 @@ the user can look at, gives them a sheet to fill, and joins the verdicts back on
    (or `cell_id`) is the id used by the analysis table, the other properties are the calls and metrics, and the
    geometry is the cell's fragments as a Polygon or MultiPolygon in the Catalog's µm frame.
 2. **Selection** (`selection.tsv`: `cell`, `title`, `reason`, optional `color`), chosen by a rule you write down
-   in the Runbook README (for example: the three strongest cases per class, plus two clean references per class).
+   in the note above the step (for example: the three strongest cases per class, plus two clean references per class).
 3. **Build:**
    ```bash
    cartoagent roi review build <ds> -s <sample> --geojson cells.geojson --select selection.tsv \
        --sheet-cols call,depth,n_foreign --colors ABC=#3399FF,DEF=#FF9900 --group <token> \
-       -o <runbook>/results/review/<set>
+       -o <runbook>/common/<NN>-<what>/results/review/<set>
    ```
    Outputs: `per_roi/NN_<title>.geojson` (one ROI per cell, the files to upload, in list order),
    `rois_native.json` (all of them), `verification_sheet.tsv`, `stage_rois.js` with `--stage-js`, and
@@ -27,7 +27,10 @@ the user can look at, gives them a sheet to fill, and joins the verdicts back on
    into a CartoScope session of the same Dataset, adds the layers under and over the ROIs, and saves an Unlisted
    Bookmark for the reviewer. Each Bookmark save is approved on its own and is always Unlisted; the `per_roi/`
    upload is confirmed once for the batch.
-5. **Fill** `verdict` and `note` in the sheet, one row per cell.
+5. **Fill** `verdict` and `note` in the sheet, one row per cell. The filled sheet is a Judgement: it is kept in
+   the group's `results/` (never in `cache/`, which a full run empties) and listed under `judgements:` in
+   `runbook.yaml`. In a Runbook of the earlier layout (one with `run.sh`) the set is under
+   `<runbook>/results/review/<set>`.
 6. **Merge:**
    ```bash
    cartoagent roi review merge --sheet <set>/verification_sheet.tsv --cells cells.tsv [--id-col cell_id] \

@@ -16,7 +16,7 @@ cartloader's schema), `cartoagent annotate verify OUT` writes, from OUT.evidence
   OUT.batchNN.verify.prompt.md        (agent mode) one verify prompt per batch -> OUT.batchNN.review.json
   OUT.verify.manifest.json            the batches and the sha256 of the bundle they were written from
 
-The Verifier (the Claude Code agent, or the Claude API in API mode) answers each batch with OUT.batchNN.review.json
+The Verifier (the agent, or the Claude API in API mode) answers each batch with OUT.batchNN.review.json
 (review_schema()). `annotate verify OUT --merge` (API mode: automatically) checks every answer against the manifest
 and writes OUT.verdicts.tsv (COLUMNS + EXTRA_COLUMNS), and OUT.verify.synthesize.prompt.md for the report.
 
@@ -51,6 +51,7 @@ from string import Template
 
 import pandas as pd
 
+from cartoagent import agents
 from cartoagent.annotate import review as RV, scheme as S
 from cartoagent.annotate.schema import UNITS, VERDICTS  # noqa: F401 (the rubric's lists, one source; display order)
 from cartoagent.errors import UserFixableError
@@ -62,7 +63,14 @@ PROMPTS = Path(__file__).with_name("prompts")
 CLASSES = ("cell_type", "program", "unresolved")
 SHORT = {"RELIABLE-PROGRAM": "RP", "REAL-BUT-UNSTABLE": "RBU", "UNCERTAIN": "UNC", "NOISE": "NOISE"}
 BATCH_SIZE = 24          # CONVENTION: carto-ops factor_vet_driver / ms_vet_driver batches of 24 factors
-AGENT = "Claude Code agent"
+
+
+def agent():
+    """The Verifier recorded when a review file names none: `agents.agent_name()` ($CARTOAGENT_AGENT; else
+    'Claude Code agent' in a shell started by Claude Code, else 'agent')."""
+    return agents.agent_name()
+
+
 VERIFIED = "verified"
 INHERITED, AUDIT_AGREE, AUDIT_DISAGREE = "inherited", "inherited+audit-agree", "inherited+audit-disagree"
 INHERITED_CONFIDENCE = "inherited"
@@ -808,7 +816,7 @@ def apply_verification(out, inherited=None, write=True):
                 probs.append(f"{rp.name}: factor {f} is also answered in {where[f]}")
                 continue
             reviews[f], where[f] = r, rp.name
-        verifiers[name] = str(data.get("verifier") or AGENT) if isinstance(data, dict) else AGENT
+        verifiers[name] = str(data.get("verifier") or agent()) if isinstance(data, dict) else agent()
     want = {f for ids in expected.values() for f in ids}
     if set(raw) != want:
         probs.append(f"the annotated factors {sorted(set(raw) ^ want, key=S.factor_sort_key)} differ from the "
@@ -848,7 +856,7 @@ def apply_verification(out, inherited=None, write=True):
             "current_name": current.get(f, ""), "provenance": VERIFIED, "unit": rec["unit"],
             "annotator_class": rec["annotator_class"], "verifier_class": rec["verifier_class"],
             "proposed_label": a.get("label", ""), "proposed_alias": a.get("alias", ""),
-            "verifier": verifiers.get(batch_of[f], AGENT), "batch": batch_of[f],
+            "verifier": verifiers.get(batch_of[f]) or agent(), "batch": batch_of[f],
             "inherited_verdict": inh.get(f, "")})
     df = pd.DataFrame(rows, columns=COLUMNS + EXTRA_COLUMNS)
     counts = {k: int((df["verdict"] == k).sum()) for k in VERDICTS}

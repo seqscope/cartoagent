@@ -1,6 +1,6 @@
 """API mode of factor annotation: cartloader's Claude request, sent with the user's ANTHROPIC_API_KEY.
 
-Agent mode (the default) needs none of this: the Claude Code agent reads the prompt of `cartoagent annotate
+Agent mode (the default) needs none of this: the agent reads the prompt of `cartoagent annotate
 evidence` and writes the annotations JSON itself. API mode is opt-in (`annotate call`, `annotate run --api`,
 `annotate candidates --api`) and sends exactly the request cartloader's scripts send:
 
@@ -78,7 +78,7 @@ def require_credentials():
     if not any(os.environ.get(v) for v in KEY_ENVS):
         raise UserFixableError(
             "API mode needs an Anthropic API key in the environment: export ANTHROPIC_API_KEY=... (or "
-            "ANTHROPIC_AUTH_TOKEN) in the shell that runs cartoagent. Without a key, use agent mode: the Claude Code "
+            "ANTHROPIC_AUTH_TOKEN) in the shell that runs cartoagent. Without a key, use agent mode: the "
             "agent answers the prompt of `cartoagent annotate evidence`")
 
 

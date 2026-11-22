@@ -1,18 +1,23 @@
 ---
 name: characterize-programs
 description: >
-  Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation cell cluster,
-  an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`, `plot
-  markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,
-  `roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which cell clusters carry it
-  (`crosstab`), its vetting row (`annotate evidence --vet`), a reference cell type (`annotate reference`), how
-  another Model splits it, and a DRAFT name chosen by the shared-core test (cell type vs program). Whole-layer
-  naming is annotate-factors. Use for "what is factor K", "what is cluster X", "is this name right", "which factor
-  is the injured / immune / X program", "where is factor K", "which cell types carry K", "is K specific to
-  structure X", "top genes of K", "is K a cell type or a program".
+  Work out what one or a few labels of a layer are (a factor, a cell cluster, an external label), or which label
+  carries a named biology, with cartoagent: marker genes, size and location, which cells carry it, and a DRAFT
+  name. Use for "what is factor K", "what is cluster X", "is this name right", "which factor is the immune / X
+  program", "where is factor K", "top genes of K". A whole layer: annotate-factors.
 ---
 
 # Characterize programs
+
+**Scope in full.** Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation
+cell cluster, an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`,
+`plot markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,
+`roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which cell clusters carry it
+(`crosstab`), its vetting row (`annotate evidence --vet`), a reference cell type (`annotate reference`), how
+another Model splits it, and a DRAFT name chosen by the shared-core test (cell type vs program). Whole-layer naming
+is annotate-factors. Use for "what is factor K", "what is cluster X", "is this name right", "which factor is the
+injured / immune / X program", "where is factor K", "which cell types carry K", "is K specific to structure X",
+"top genes of K", "is K a cell type or a program".
 
 A label means something only inside one model of one Dataset: K of a K=24 Model has nothing to do with K of a K=48
 Model. Catalog names are **AI-generated**: guesses that are often wrong (e.g. a structure's epithelial program named
@@ -21,7 +26,9 @@ DRAFT table: [reference/naming.md](reference/naming.md). To name every label of 
 layer's names, use the `annotate-factors` skill.
 
 `<ds>`/`<sample>`/`<model>`/`<cm>` as `cartoagent info` lists them; `-s` only on a Multi-sample dataset; `<out>` =
-`<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell variables);
+a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a Runbook of
+the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
 
 ## Read the label by its family (`cartoagent info` → `models`, `families`)
 
@@ -179,7 +186,7 @@ summary. Cite every number from a TSV.
 ## Ask the user when
 
 - Several labels qualify for a named biology, or none does.
-- A name would change (approve or rename every DRAFT; record the decision (who, when, why) in the README's How the prompt was handled).
+- A name would change (approve or rename every DRAFT; record the decision (who, when, why) in the note above the step that reads the names).
 - The source of an `external` model is unknown.
 - Zone or structure bounds you read off a map go into a figure.
 

@@ -6,8 +6,10 @@ Runbooks come in three tiers, told apart by their folder alone:
   personal  <workspace>/personal/<name>/                this machine only; tracking it is the user's business
 
 A Workspace (`cartoagent workspace init`) is a folder outside the checkout whose .claude/settings.local.json names
-this checkout as CARTOAGENT_HOME. A Claude Code session there gets CARTOAGENT_WORKSPACE from those settings; a plain
-terminal finds it by walking up from the current directory. The checkout holds no private work.
+this checkout as CARTOAGENT_HOME. cartoagent reads that file itself, so the Workspace is found under any coding
+agent and in a plain terminal, by walking up from the current directory (Claude Code also passes the settings on
+as environment variables). The other settings of the file (the Runbook, the threads, offline) are put into the
+environment when a command starts (`apply_workspace_env`). The checkout holds no private work.
 
 Environment overrides (all optional):
   CARTOAGENT_HOME       the cartoagent checkout (default: the directory above this package, if it has pyproject.toml)
@@ -84,6 +86,28 @@ def workspace_dir(start=None):
         if named:
             return d if Path(named).expanduser().resolve() == h else None
     return None
+
+
+WORKSPACE_ENV_KEYS = ("CARTOAGENT_RUNBOOK", "CARTOAGENT_THREADS", "CARTOAGENT_OFFLINE")
+
+
+def apply_workspace_env():
+    """Put the Runbook, threads and offline settings of the Workspace (`workspace init --runbook / --threads /
+    --offline`) into the environment of this process, each only when it is not set already. Claude Code passes
+    the settings file on by itself; another coding agent or a plain terminal does not, and without this a
+    Workspace set to offline would still read the network there. Returns what was applied; never raises."""
+    applied = {}
+    try:
+        ws = workspace_dir()
+        if ws is None:
+            return applied
+        env = workspace_env(ws)
+        for key in WORKSPACE_ENV_KEYS:
+            if env.get(key) and key not in os.environ:
+                os.environ[key] = applied[key] = env[key]
+    except Exception:   # noqa: BLE001 - settings that cannot be read never stop a command
+        pass
+    return applied
 
 
 def personal_dir():

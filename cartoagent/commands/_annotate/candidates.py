@@ -5,7 +5,7 @@ One list per organism, tissue context and annotation mode; no marker genes are s
 of that tissue. Two ways to make one:
 
 - agent mode (default): writes cartloader's prompt (<stem>.prompt.md) and schema (<stem>.schema.json) beside the
-  cache entry; the Claude Code agent writes the JSON answer, and `--ingest RAW.json` applies cartloader's
+  cache entry; the agent writes the JSON answer, and `--ingest RAW.json` applies cartloader's
   post-processing (normalised UpperCamelCase labels, duplicates and 'Unknown' dropped, kind forced to the mode)
   and caches it. No API key.
 - API mode (--api): sends cartloader's exact candidate request to the Claude API (ANTHROPIC_API_KEY), default
@@ -35,7 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
-from cartoagent import tools
+from cartoagent import agents, tools
 from cartoagent.annotate import evidence as E, llm, review as V, scheme as S
 from cartoagent.cli import echo, stripped
 from cartoagent.errors import UserFixableError
@@ -43,7 +43,8 @@ from cartoagent.errors import UserFixableError
 log = logging.getLogger("cartoagent")
 
 AGENT = "agent"                       # model and effort folder of agent-written lists
-DEFAULT_AUTHOR = "Claude Code agent"
+AUTHOR_HELP = (f"the name in ${agents.ENV_AGENT}; else '{agents.CLAUDE_CODE_AGENT}' in a shell started by "
+               "Claude Code, else 'agent'")
 CANDIDATE_THREADS = 8                 # generate_candidate_labels_with_llm.py --threads
 RUNBOOK_SUBDIR = Path("names") / "candidates"
 
@@ -55,7 +56,7 @@ def register(sub):
                     "generate_candidate_labels_with_llm.py does (prompt candidates.v1), and cache it under "
                     "$CARTOAGENT_CACHE/annotate/candidates/<model|agent>/<effort|agent>/candidates/<organism>/<mode>/"
                     "<tissue>__candidates.v1.json for `annotate evidence --candidates auto`. Agent mode (default): "
-                    "writes the prompt and schema for the Claude Code agent; --ingest RAW.json post-processes its "
+                    "writes the prompt and schema for the agent; --ingest RAW.json post-processes its "
                     "answer and caches it. API mode (--api): sends cartloader's exact request to the Claude API "
                     "(ANTHROPIC_API_KEY); a list of the same model at the same effort or higher is reused.")
     p.add_argument("--organism", required=True, type=stripped, help="e.g. human, mouse")
@@ -68,7 +69,7 @@ def register(sub):
     p.add_argument("--force", action="store_true",
                    help="write the prompt (agent mode) or send the request (--api) even when a list is cached")
     p.add_argument("--author", type=stripped,
-                   help=f"who wrote the list, recorded in generated_by [agent mode: '{DEFAULT_AUTHOR}'; API mode: the "
+                   help=f"who wrote the list, recorded in generated_by [agent mode: {AUTHOR_HELP}; API mode: the "
                         "model that answered]")
     p.add_argument("--out", metavar="FILE",
                    help="also write the union of the lists to FILE (cartloader's --out), for `annotate evidence "
@@ -145,9 +146,10 @@ def write_agent_prompt(organism, tissue, mode, root=None):
     return str(prompt), raw
 
 
-def ingest(raw, organism, tissue, mode, author=DEFAULT_AUTHOR, root=None, write=True):
+def ingest(raw, organism, tissue, mode, author=None, root=None, write=True):
     """Post-process an agent-written answer (CANDIDATES_SCHEMA) and cache it in cartloader's candidate format
     (write=False: check and post-process only). Returns (path, list)."""
+    author = author or agents.agent_name()
     issues = []
     V.check_schema(raw, S.CANDIDATES_SCHEMA, "$", issues)
     errs = [m for _, s, m in issues if s == "error"]
@@ -158,8 +160,8 @@ def ingest(raw, organism, tissue, mode, author=DEFAULT_AUTHOR, root=None, write=
     if not cands:
         raise UserFixableError("the candidate JSON holds no usable label")
     out = {"schema_version": 1, "key": key, "candidates": cands,
-           "generated_by": {"provider": "claude-code-agent", "model": AGENT, "effort": AGENT, "usage": {},
-                            "author": author or DEFAULT_AUTHOR, "created_at": _now(), "tissue_context_as_given": tissue,
+           "generated_by": {"provider": agents.provider(), "model": AGENT, "effort": AGENT, "usage": {},
+                            "author": author, "created_at": _now(), "tissue_context_as_given": tissue,
                             "prompt": f"{S.CARTLOADER_CANDIDATES_SCRIPT} CANDIDATE_PROMPT "
                                       f"({S.CANDIDATE_PROMPT_VERSION})"}}
     path = S.cache_path(str(root or cache_root()), key, AGENT, AGENT)
@@ -245,7 +247,7 @@ def _dry_run(args, tissues, root):
     rows = []
     if args.ingest:
         raw = V.load_json(args.ingest, "candidate JSON")
-        path, out = ingest(raw, args.organism, tissues[0], args.mode, author=args.author or DEFAULT_AUTHOR,
+        path, out = ingest(raw, args.organism, tissues[0], args.mode, author=args.author,
                            root=root, write=False)
         rows.append({"tissue": tissues[0], "status": "would ingest", "path": path,
                      "n_candidates": len(out["candidates"])})
@@ -283,7 +285,7 @@ def run(args):
         return _dry_run(args, tissues, root)
     if args.ingest:
         raw = V.load_json(args.ingest, "candidate JSON")
-        path, out = ingest(raw, args.organism, tissues[0], args.mode, author=args.author or DEFAULT_AUTHOR,
+        path, out = ingest(raw, args.organism, tissues[0], args.mode, author=args.author,
                            root=root)
         rows = [{"tissue": tissues[0], "status": "ingested", "path": path, "n_candidates": len(out["candidates"])}]
         sets = [out]
@@ -323,7 +325,7 @@ def run(args):
         out_file = _write(args.out, union(sets))
     for r in rows:
         if r["status"] == "prompt":
-            echo(f"{r['tissue']}: no cached list; the Claude Code agent answers {r['prompt']} and writes {r['raw']}, "
+            echo(f"{r['tissue']}: no cached list; the agent answers {r['prompt']} and writes {r['raw']}, "
                  f"then runs `cartoagent annotate candidates --organism {shlex.quote(args.organism)} --tissue "
                  f"{shlex.quote(r['tissue'])} --mode {args.mode} --ingest {shlex.quote(r['raw'])}`")
         else:

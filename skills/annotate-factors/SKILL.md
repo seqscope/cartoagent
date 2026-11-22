@@ -1,23 +1,28 @@
 ---
 name: annotate-factors
 description: >
-  Name every label of one Layer at once with cartoagent (LDA programs, Cell-model clusters or external labels),
-  following cartloader's joint annotation scheme (prompt joint.v2) with the Claude Code agent as the Annotator:
-  `annotate evidence` (marker genes, abundance, DE support, specificity, per-Sample spread, plus cartoagent additions:
-  ROI shares, cell context, neighbours, vetting checks, a single-cell reference), the agent's annotations JSON,
-  `annotate apply --names-out` (checks, a diff against the names in use, DRAFT rows in the Names table), an optional
-  adversarial `annotate verify`, the review page `annotate view`, and `names approve` only on the user's word. API
-  mode only when the user asks. Use for "name all factors", "re-annotate / refine the AI names", "name the new fit",
-  "name the segmentation clusters", "vet the names", "are these names right" (a whole layer), "check the names
-  adversarially". One factor in depth: characterize-programs; regions and domains: annotate-regions.
+  Name every label of one Layer at once with cartoagent (LDA factors, cell clusters or external labels):
+  evidence, the agent's annotations, checks, DRAFT names, an optional adversarial check and the review page;
+  approval only on the user's word. Use for "name all factors", "re-annotate", "name the clusters", "vet the
+  names", "are these names right". One factor in depth: characterize-programs.
 ---
 
 # Annotate factors
 
+**Scope in full.** Name every label of one Layer at once with cartoagent (LDA programs, Cell-model clusters or
+external labels), following cartloader's joint annotation scheme (prompt joint.v2) with the agent as the Annotator:
+`annotate evidence` (marker genes, abundance, DE support, specificity, per-Sample spread, plus cartoagent
+additions: ROI shares, cell context, neighbours, vetting checks, a single-cell reference), the agent's annotations
+JSON, `annotate apply --names-out` (checks, a diff against the names in use, DRAFT rows in the Names table), an
+optional adversarial `annotate verify`, the review page `annotate view`, and `names approve` only on the user's
+word. API mode only when the user asks. Use for "name all factors", "re-annotate / refine the AI names", "name the
+new fit", "name the segmentation clusters", "vet the names", "are these names right" (a whole layer), "check the
+names adversarially". One factor in depth: characterize-programs; regions and domains: annotate-regions.
+
 This skill names **every label of one Layer jointly**: the Factors of an LDA model (`t{w}-f{n}`), the clusters of
 a Cell model or square-bin model (`<cm>` and `<cm>-cell` give the same evidence), or the labels of an external
 model. It follows cartloader's `annotate_factors_with_llm.py` (prompt joint.v2): the same evidence, the same prompt
-text, the same response schema and the same post-processing, with the Claude Code agent in place of the API call.
+text, the same response schema and the same post-processing, with the agent (you) in place of the API call.
 No API key is needed. Every output is a local file, and every name stays draft until the user approves it.
 
 This is the breadth pass. For one label in depth (maps, ROI markers, which cells carry it) use
@@ -26,7 +31,11 @@ This is the breadth pass. For one label in depth (maps, ROI markers, which cells
 the loop.
 
 Placeholders: `<ds>` the Dataset (an Alias of the Runbook), `<sample>` only for a Multi-sample dataset, `<model>`
-and `<layer>` as `cartoagent info` lists them, `<out>` = `<runbook>/results/annotate/<layer>`,
+and `<layer>` as `cartoagent info` lists them, `<out>` = `<runbook>/common/<NN>-<what>/results/annotate/<layer>`
+(the `results/` of a common group, not its `cache/`: the files `annotate apply` and `annotate verify --merge`
+write are Judgements and must not be emptied with the cache; list them under `judgements:` in `runbook.yaml`,
+and put the `annotate evidence` command into a notebook step of that group; in a Runbook of the earlier layout,
+one with `run.sh`, `<runbook>/results/annotate/<layer>`; skill `cartoagent`, *Where outputs go*),
 `<names>` = `<runbook>/names/<alias>.<model>.tsv` (a per-Sample cell model:
 `names/<alias>.<sample>.<model>.tsv`), `<store>` = the Labels store beside it
 (`names/<alias>.<model>.labels.json`). Write paths out in full; no shell variables.
@@ -178,8 +187,8 @@ final; where its class differs from the Annotator's, the label is flagged for th
   annotations JSON and re-run `apply --names-out`.
 - Approve only the rows the user approved in their own words:
   `cartoagent names approve <names> --k <K,K> --by <who> [--note <why>]` (`--all` only when the user approved every
-  draft row); `names reject` likewise. Record the decision (who, when, why) in the README's *How the prompt was
-  handled*. Format, precedence and wiring: [reference/names-table.md](reference/names-table.md).
+  draft row); `names reject` likewise. Record the decision (who, when, why) in the note above the step that reads
+  the Names table. Format, precedence and wiring: [reference/names-table.md](reference/names-table.md).
 - Names are read when a figure is drawn: re-run the `plot` / `draw` commands of every display item, or pass
   `--names <layer>:<names>`. Draft names show only with `--draft-names`, and every caption then says "draft names".
 
@@ -226,7 +235,7 @@ For the loop over regions and domains, see the `annotate-regions` skill.
   Stale labels keep their text until the next naming pass.
 - When the rule says stop and the user asks for it: `cartoagent names release <store> --version <n> --budget <b>
   -o <dir>` writes a local, versioned Label release (`release_v<n>/`; `--allow-open` only on the user's word).
-  Record the folder in the Runbook README. Nothing is uploaded.
+  Record the folder in the note above the step that wrote it. Nothing is uploaded.
 
 ## API mode (only when the user asks)
 

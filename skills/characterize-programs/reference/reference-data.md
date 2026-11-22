@@ -75,7 +75,7 @@ cartoagent genesets ora STATS.tsv --score-col z --top 50 \
 
 ## What the Runbook records
 
-Name every reference with its source and version in the README's *How the prompt was handled* and in the Summary:
+Name every reference with its source and version in the note above the step that uses it and in the Report:
 "Census RELEASE, collection X (N datasets), types with at least M nuclei" or "MSigDB RELEASE Hs, H and
 C2:CP:REACTOME". Keep local reference files in the Runbook, or name where they came from; the provenance JSONs
 hold the sha256 of what was read.

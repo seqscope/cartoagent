@@ -1,24 +1,31 @@
 ---
 name: compare-annotations
 description: >
-  Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level programs vs
-  segmented-cell clusters vs the same cluster profiles decoded per pixel vs external labels. Covers one colour
-  table for all layers (`colors match`), aligned maps, composition with coverage, crosstabs (heatmap or the
-  manuscript dot style) and a resolution summary, marker shares of Gene sets (`composition --gene-sets`, `plot
-  marker-shares`), the marker ceiling of one-label-per-cell annotations (`marker-ceiling`), what segmentation
-  misses (`--seg-metrics`), label groups (`groups draft|show`) with member ids in labels, Sankey flows (`sankey`,
-  merged or coloured by group), and how to keep the comparison fair. Use for "segmentation vs pixel factors",
-  "compare cell types with programs", "what does segmentation miss here", "which programs split cluster X",
-  "marker shares", "ceiling", "Sankey", "label groups", "method comparison", "match colours between layers".
+  Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level programs,
+  segmented-cell clusters and external labels, with matched colours, composition, crosstabs, marker shares, label
+  groups and Sankey flows. Use for "segmentation vs pixel factors", "compare cell types with programs", "what
+  does segmentation miss", "marker shares", "Sankey", "label groups", "match colours between layers".
 ---
 
 # Compare annotation layers
+
+**Scope in full.** Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level
+programs vs segmented-cell clusters vs the same cluster profiles decoded per pixel vs external labels. Covers one
+colour table for all layers (`colors match`), aligned maps, composition with coverage, crosstabs (heatmap or the
+manuscript dot style) and a resolution summary, marker shares of Gene sets (`composition --gene-sets`, `plot
+marker-shares`), the marker ceiling of one-label-per-cell annotations (`marker-ceiling`), what segmentation misses
+(`--seg-metrics`), label groups (`groups draft|show`) with member ids in labels, Sankey flows (`sankey`, merged or
+coloured by group), and how to keep the comparison fair. Use for "segmentation vs pixel factors", "compare cell
+types with programs", "what does segmentation miss here", "which programs split cluster X", "marker shares",
+"ceiling", "Sankey", "label groups", "method comparison", "match colours between layers".
 
 This skill compares layers **within one Sample** (`cartoagent info` lists them). Programs of other Models, Samples or
 Datasets: skill `compare-models`. Regions: skill `define-regions`. Fairness checks and reading details:
 [reference/fair-comparison.md](reference/fair-comparison.md).
 
-`<out>` = `<runbook>/results/<topic>/<prefix>`, written out literally (no shell variables).
+`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
+variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
+Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
 
 ## Choose the layers (ask if unclear)
 
@@ -54,8 +61,8 @@ cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-s
   over several columns. **Clusters sharing a program:** a column fed by several rows (`--value frac_of_b`).
   **Misassignment:** a cluster whose mass in the ROI is mostly another type's program; confirm with that
   cluster's own genes in the ROI: `markers -r <roi> -l <cm>-cell -k <K>` or `pseudobulk -l <cm>-cell --hard`.
-- **Resolution summary** (arithmetic on the tables, no test): `.venv/bin/python
-  skills/compare-annotations/scripts/resolution_summary.py --composition <out>.composition.tsv --crosstab
+- **Resolution summary** (arithmetic on the tables, no test): `<checkout>/.venv/bin/python
+  <checkout>/skills/compare-annotations/scripts/resolution_summary.py --composition <out>.composition.tsv --crosstab
   <out>.xt.crosstab.tsv -o <out>.resolution` writes, per ROI and layer, coverage, labels >= 5% / >= 1%, the
   effective number of labels and the top 3 (`.summary.tsv`), how each A label splits over B labels
   (`.splits.tsv`) and which A labels share each B label (`.shared.tsv`); `--min-a`, `--min-split`, `--min-b` and

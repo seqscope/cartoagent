@@ -57,7 +57,8 @@ def cart(run_json, monkeypatch, *args):
 def rb(checkout, run_json):
     code, res = run_json("runbook", "new", "rb-items", "--dataset", "kid=some-dataset-id")
     assert code == 0, res
-    return (checkout.parent / "ws" / "personal" / "rb-items").resolve()
+    from helpers import earlier_layout               # these tests are about items of the earlier layout
+    return earlier_layout.make((checkout.parent / "ws" / "personal" / "rb-items").resolve())
 
 
 @pytest.fixture
@@ -767,3 +768,11 @@ def test_summary_image_redrawn_and_sankey_images(chain, run_json):
     code, res = run_json("report", "build", "--runbook", "rb-items", "--no-cdn", "--no-history")
     page = (rb / "summary" / "report.html").read_text()
     assert "image changed since" in page and "fig-a: verified" not in page
+
+
+def test_cmd_key_skips_the_value_of_a_global_option():
+    from cartoagent.items import _cmd_key
+    assert _cmd_key(["cartoagent", "--json", "draw", "factors"]) == ("draw", "factors")
+    assert _cmd_key(["cartoagent", "--threads", "4", "draw", "factors"]) == ("draw", "factors")
+    assert _cmd_key(["cartoagent", "--json", "-t", "4", "roi", "detect", "-o", "x"]) == ("roi", "detect")
+    assert _cmd_key(["cartoagent", "--threads=4", "draw", "factors"]) == ("draw", "factors")

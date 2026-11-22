@@ -12,7 +12,8 @@ discusses even when they are small. Missing (a negative numeric K) is never list
 group or label name) is kept as text, and the layers holding such K are named on stderr. Fractions are of the
 labelled mass, as in the table; report coverage separately.
 
-In run.sh, write the lists to a file with -o and read them from there, so the commands stay checkable.
+In a notebook, run it as a step that writes the lists to a file (nb.script with -o) and read them from there, so
+the commands stay checkable; in the run.sh of a Runbook of the earlier layout, the same with -o.
 """
 import argparse
 import sys

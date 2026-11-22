@@ -75,6 +75,33 @@ trace a display item through it.
 Commands that share an output prefix use different `<kind>`s, so they never overwrite each other's
 provenance.
 
+**A command run as a step of a notebook** (through the cell helper, [Notebooks reference](notebooks.md)) writes
+the same record, with two differences: the record has a `step` key (`notebook`, `key`, `cell_sha256`, `reads`)
+naming the cell that ran it, and its paths are relative to the Runbook, so a record kept beside tracked results
+holds no machine path. The helper tells the command about the step through environment variables:
+
+| Variable | Set by | Meaning |
+|---|---|---|
+| `CARTOAGENT_NOTEBOOK` | `notebook run`, for the session | the notebook being run |
+| `CARTOAGENT_CLEAN_RUN` | `notebook run`, for the session | `1` during a run of the whole notebook in a fresh session |
+| `CARTOAGENT_STEP` | the helper, for one step | JSON `{notebook, key, cell_sha256, reads}`, copied into the record |
+| `CARTOAGENT_STEP_LOG` | the helper, for one step | a file that gets the path of each record the step writes |
+| `CARTOAGENT_RECORD_ROOT` | the helper, for one step | the Runbook folder that record paths are relative to |
+
+`cartoagent notebook run` exits 0 when every notebook ran; 3 when a step needs a decision (its `choices` are
+passed through) or when `--out-of-date` is given alone; 4 when a notebook failed in its own code, something must
+be run first, or a layout rule is broken; 5 when a tool of a step failed. `cartoagent notebook status --strict`
+exits 4 when a required notebook is not in order. `cartoagent figures verify` exits 4 for an item of the
+notebook layout that is not verified, and 3 when a step needs a decision.
+
+`cartoagent report export` exits 0 for the Report and for a Draft report alike; `--strict` exits 4 for a Draft,
+which is still written. It exits 4 or 5 and writes no page when the Report notebook fails for another reason
+than a number whose row is gone. Its `--json` result says which page was written (`is_draft`, `html`, `draft`),
+lists the findings (`pending`) and gives the commands to run next (`next`). `cartoagent report recheck` exits 4
+and stores nothing when the findings are not the ones the last export listed. `cartoagent report check` and
+`report build` with a spec path keep their exit codes: 4 on errors, and on warnings with `--strict`. The files
+and fields: [Notebooks reference](notebooks.md#the-report).
+
 ## Global options
 
 | Option | Effect |
@@ -86,7 +113,7 @@ provenance.
 
 ## Subcommand plugins
 
-A command group (`cartoagent plot`, `roi`, `de`, `draw`, `annotate`) loads extra subcommands from its plugin
+A command group (`cartoagent plot`, `roi`, `de`, `draw`, `annotate`, `notebook`, `figures`) loads extra subcommands from its plugin
 package `cartoagent/commands/_<group>/`. The rule is one file per subcommand:
 
 ```python

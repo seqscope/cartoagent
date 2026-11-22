@@ -15,16 +15,26 @@ Display items (`figures add | remove | rename | verify | refresh | items`): the 
 with its own tracked folder <Runbook>/items/<name>/ (item.json, <name>.reproduce.md, rebuild.sh, inputs/,
 scripts/) so that a person can rebuild it without an agent; listed under `items:` in the manifest. Library:
 cartoagent/items.py; format: docs/reference/display-items-format.md.
+
+In a Runbook in the notebook layout an item is made by its own notebook (items/<NN>-<name>/notebooks/): write the
+notebook (`cartoagent notebook new --item NAME`), then `figures add --item NAME`. Its folder holds item.json
+(format 2), rebuild.sh, notebooks/, scripts/, results/ (the kept image) and cache/ (cache/rebuilt/: the newest
+rebuild). `figures verify` runs the notebook in a fresh session and compares; `figures accept` (in _figures/, only
+on the user's word) makes the rebuild the kept image; `figures collect` (in _figures/) copies every item's results/
+into one folder. The manifest's own outputs then go to summary/results/figures/. An Item folder of the earlier
+layout keeps working as before. Library: cartoagent/item_notebook.py.
 """
 
 import os
 from pathlib import Path
 
-from cartoagent import figures as F, items as I, tools
+from cartoagent import figures as F, item_notebook as N, items as I, tools
 import logging
 
 from cartoagent.cli import add_group, echo
-from cartoagent.errors import UserFixableError
+from cartoagent.errors import AmbiguousError, UsageError, UserFixableError
+from cartoagent.notebook import layout
+from cartoagent.plugins import register_subcommands
 
 log = logging.getLogger("cartoagent")
 
@@ -123,6 +133,8 @@ def register(subparsers):
     p.add_argument("id", metavar="ID", help="figure id, as in the manifest")
     p.add_argument("panel", nargs="?", default="", metavar="PANEL", help="panel letter(s), e.g. B")
     p.set_defaults(func=run_label)
+
+    register_subcommands(sub, "cartoagent.commands._figures")      # accept, collect
 
 
 def _load(args):
@@ -259,29 +271,45 @@ def _register_items(sub):
                                    "every input is there with the checksum its record gives, and marks the item "
                                    "unchecked. It refuses, listing what is missing, when a step has no record (e.g. "
                                    "an image made by `python -c` or by hand). A custom step must be a saved script "
-                                   "that calls cartoagent.record.write.")
+                                   "that calls cartoagent.record.write. In a Runbook in the notebook layout use "
+                                   "--item NAME instead: the Item folder items/NAME/ and its notebook are already "
+                                   "there (`cartoagent notebook new --item`); the notebook is run in a fresh "
+                                   "session, and the item is kept when the run reproduces the image in its "
+                                   "results/ with no pixel different. With no image in results/ yet, the item "
+                                   "is written as unchecked and the command exits 3: the first image is taken "
+                                   "with `figures accept NAME`, on the user's word.")
     _manifest_args(p)
-    p.add_argument("image", metavar="IMAGE", help="the image (its .png; a .pdf/.svg of the same name is kept too)")
+    p.add_argument("image", metavar="IMAGE", nargs="?",
+                   help="the image (its .png; a .pdf/.svg of the same name is kept too)")
+    p.add_argument("--item", metavar="NAME",
+                   help="notebook layout: make the Item folder items/NAME/ (written with `notebook new --item`) a "
+                        "display item, instead of giving IMAGE")
     p.add_argument("--name", help="item name (default: from the image name, e.g. glom_05.panel.png -> "
                                   "glom_05-panel); letters, digits, '.', '-', '_'")
     p.add_argument("--figure", metavar="ID", help="the manifest figure this item belongs to (its current number "
                                                   "is shown beside the item)")
-    p.add_argument("--max-data-mb", type=float, default=I.DATA_LIMIT_MB, metavar="MB",
+    p.add_argument("--max-data-mb", type=float, default=None, metavar="MB",
                    help=f"keep the data pieces in inputs/ when together they are at most MB (default "
                         f"{I.DATA_LIMIT_MB:g}); otherwise the rebuild reads the original data")
     p.set_defaults(func=run_add)
 
     p = sub.add_parser("remove", help="stop treating an image as a display item: delete its items/<name>/ folder",
-                       description="Take the item off the manifest's list and delete its folder items/<name>/ (the "
-                                   "copies, item.json, the note and rebuild.sh). The image and scripts where you made "
-                                   "them stay.")
+                       description="Take the item off the manifest's list and delete its folder items/<name>/. In "
+                                   "the notebook layout the whole Item folder goes: its notebook, the kept image in "
+                                   "results/, item.json and rebuild.sh; make a copy first with `cartoagent notebook "
+                                   "backup items/<name>`. In the earlier layout the folder holds copies (with "
+                                   "item.json, the note and rebuild.sh), and the image and scripts where you made "
+                                   "them stay. With --dry-run it says what would be deleted and deletes nothing.")
     _manifest_args(p)
     p.add_argument("name", metavar="NAME")
     p.set_defaults(func=run_remove)
 
     p = sub.add_parser("rename", help="rename a display item (its folder, files and list entry)",
-                       description="Rename a display item: its folder, the files named after it, item.json, the "
-                                   "note, rebuild.sh and its entry in the manifest's list.")
+                       description="Rename a display item and its entry in the manifest's list. Notebook layout: "
+                                   "the Item folder, its notebook and run file when they are named after the item, "
+                                   "item.json and rebuild.sh; the files in results/ keep their names, so the item "
+                                   "stays as it was checked. Earlier layout: the folder, the files named after the "
+                                   "item, item.json, the note and rebuild.sh.")
     _manifest_args(p)
     p.add_argument("old", metavar="OLD")
     p.add_argument("new", metavar="NEW")
@@ -293,21 +321,30 @@ def _register_items(sub):
                                    "made, pixel by pixel: identical -> verified; otherwise differs, with the number "
                                    "of pixels that differ and <name>.differences.png (original | rebuilt | "
                                    "difference) in the item folder; a rebuild that stops -> failed. The result and "
-                                   "its date go into item.json (status, checks) and the note. Warns, never blocks.")
+                                   "its date go into item.json (status, checks) and the note. Warns, never blocks. "
+                                   "An item of the notebook layout is checked by a clean run of its notebook: the "
+                                   "new image goes to its cache/rebuilt/ and is compared with the kept image in "
+                                   "results/, which is never changed (a difference image goes to cache/). When "
+                                   "something the item needs must be made again first, nothing runs and the "
+                                   "message names the notebooks to run (--from-source runs them first). For such "
+                                   "items the command exits 4 when one is not verified and 3 when a step needs a "
+                                   "decision; --recompute and --keep do not apply to them.")
     _manifest_args(p)
     p.add_argument("names", nargs="*", metavar="NAME", help="items (default: all)")
     p.add_argument("--from-source", action="store_true",
                    help="read the original data instead of the saved data pieces (also checks that the source has "
-                        "not changed)")
+                        "not changed); notebook layout: first run the notebooks the item needs, clean")
     p.add_argument("--recompute", action="store_true",
                    help="also rerun the steps that made saved choices (ROI detection, colour matching, groups) and "
                         "say whether they come out the same; the rebuild still uses the saved choices")
     p.add_argument("--keep", metavar="DIR", help="rebuild in DIR and keep it (default: a temporary folder)")
     p.set_defaults(func=run_verify)
 
-    p = sub.add_parser("refresh", help="regenerate the note and rebuild.sh from item.json (after editing it)",
-                       description="Regenerate <name>.reproduce.md and rebuild.sh from item.json, e.g. after you "
-                                   "edited a step's command or added a comment in item.json.")
+    p = sub.add_parser("refresh", help="write rebuild.sh again (earlier layout: also the note, from item.json)",
+                       description="Notebook layout: write rebuild.sh again and read the item's image and kept "
+                                   "files again from its notebook; the kept files themselves are not changed. "
+                                   "Earlier layout: regenerate <name>.reproduce.md and rebuild.sh from item.json, "
+                                   "e.g. after you edited a step's command or added a comment in item.json.")
     _manifest_args(p)
     p.add_argument("names", nargs="*", metavar="NAME", help="items (default: all)")
     p.set_defaults(func=run_refresh)
@@ -342,17 +379,73 @@ def _numbers(manifest):
 
 
 def _items_table(rows):
-    lines = ["| item | figure | state | last check | image |", "|---|---|---|---|---|"]
+    late = any("out_of_date" in r for r in rows)          # a column only items of the notebook layout have
+    lines = ["| item | figure | state | last check | image |" + (" out of date |" if late else ""),
+             "|---|---|---|---|---|" + ("---|" if late else "")]
     for r in rows:
         fig = (f"Fig {r['number']} (`{r['figure']}`)" if r.get("number") else
                (f"`{r['figure']}`" if r.get("figure") else ""))
         st = r["status"] + (f" ({r['pixels_differ']} px)" if r["status"] == "differs" and r.get("pixels_differ")
                             is not None else "")
-        lines.append(f"| {r['name']} | {fig} | {st} | {r.get('checked') or ''} | {r.get('image') or ''} |")
+        lines.append(f"| {r['name']} | {fig} | {st} | {r.get('checked') or ''} | {r.get('image') or ''} |"
+                     + ((f" {r.get('out_of_date_reason') or 'yes'} |" if r.get("out_of_date") else " |")
+                        if late else ""))
     return "\n".join(lines)
 
 
+def _add_notebook_item(args, manifest, root):
+    """`figures add --item NAME`: see cartoagent.item_notebook.add_item."""
+    if args.max_data_mb is not None:
+        raise UserFixableError(N.MAX_DATA_LINE)
+    if args.name:
+        raise UsageError("--name goes with IMAGE; with --item the item is named after its folder")
+    if tools.is_dry_run():
+        folder = N.find_folder(root, args.item)
+        echo(f"would run {N.notebook_of(folder).relative_to(root)} and make {folder.name} a display item")
+        return {"name": folder.name, "folder": str(folder), "dry_run": True}
+    res = N.add_item(root, args.item, figure=args.figure)
+    lst = [i for i in F.manifest_items(manifest) if i.get("name") != res["name"]]
+    lst.append({"name": res["name"], "image": res["image"], "figure": args.figure})
+    F.write_manifest_items(manifest, lst)
+    res["manifest"] = str(manifest)
+    echo(f"display item {res['name']}: {res['folder']}")
+    for w in res["warnings"]:
+        echo(f"  warning: {w}")
+    if res.get("ask"):
+        echo(f"  state: unchecked; there is no kept image yet. The rebuilt image: {res['rebuilt']}")
+        err = AmbiguousError(
+            f"{res['name']} has no kept image yet: {res['image']} is not there, so there is nothing to compare "
+            f"the rebuilt image ({res['rebuilt']}) with. Show it to the user; when they say it is the image they "
+            f"mean, run the choice.", choices=res["choices"])
+        err.result = {k: v for k, v in res.items() if k != "ask"}
+        raise err
+    echo(f"  state: verified (0 of {res['pixels_total']} pixels differ from {res['image']})")
+    return res
+
+
+def _add_notebook_image(args, manifest, root):
+    """`figures add IMAGE` in the notebook layout: see cartoagent.item_notebook.add_image."""
+    if args.max_data_mb is not None:
+        raise UserFixableError(N.MAX_DATA_LINE)
+    res = N.add_image(root, args.image, name=args.name, figure=args.figure, dry_run=tools.is_dry_run())
+    if res.get("dry_run"):
+        echo(f"would make {res['name']} from {len(res['steps'])} recorded step(s): " + ", ".join(res["steps"]))
+        return res
+    lst = [i for i in F.manifest_items(manifest) if i.get("name") != res["name"]]
+    lst.append({"name": res["name"], "image": res["image"], "figure": args.figure})
+    F.write_manifest_items(manifest, lst)
+    res["manifest"] = str(manifest)
+    echo(f"display item {res['name']}: {res['folder']} (its notebook was written from "
+         f"{len(res['written_from'])} recorded step(s))")
+    for w in res["warnings"]:
+        echo(f"  warning: {w}")
+    echo(f"  state: verified (0 of {res['pixels_total']} pixels differ from {res['image']})")
+    return res
+
+
 def run_add(args):
+    if bool(args.item) == bool(args.image):
+        raise UsageError("give IMAGE, or --item NAME (notebook layout), not both")
     manifest, root = _items_root(args, near=args.image)
     if args.figure:
         man = F.load(manifest) if Path(manifest).is_file() else {"figures": []}
@@ -360,7 +453,12 @@ def run_add(args):
         if args.figure not in ids:
             raise UserFixableError(f"--figure {args.figure}: no such figure in {manifest} (ids: "
                                    f"{', '.join(map(str, ids)) or 'none'})")
-    item = I.add(root, args.image, name=args.name, figure=args.figure, data_limit_mb=args.max_data_mb,
+    if args.item:
+        return _add_notebook_item(args, manifest, root)
+    if layout.is_notebook_layout(root) and not N.has_old_items(root):
+        return _add_notebook_image(args, manifest, root)
+    item = I.add(root, args.image, name=args.name, figure=args.figure,
+                 data_limit_mb=I.DATA_LIMIT_MB if args.max_data_mb is None else args.max_data_mb,
                  dry_run=tools.is_dry_run())
     if item.get("dry_run"):
         echo(f"would make {item['name']} from {len(item['steps'])} step(s): " + ", ".join(item["steps"]))
@@ -389,21 +487,44 @@ def run_add(args):
 
 def run_remove(args):
     manifest, root = _items_root(args)
+    if tools.is_dry_run():
+        folder = I.item_dir(root, I.check_name(args.name))
+        if not folder.is_dir():
+            raise UserFixableError(f"no display item '{args.name}' in {root / I.ITEMS_DIR}")
+        whole = N.is_v2(folder)
+        echo(f"dry-run: would delete {folder}"
+             + (" with its notebook and the kept image in results/" if whole else
+                " (the image and scripts where you made them stay)")
+             + f" and take {args.name} off the list in {Path(manifest).name}; nothing is deleted")
+        return {"name": args.name, "would_remove": str(folder), "notebook_layout": whole, "dry_run": True}
     res = I.remove(root, args.name)
     if Path(manifest).is_file():
         F.write_manifest_items(manifest, [i for i in F.manifest_items(manifest) if i.get("name") != args.name])
-    echo(f"removed display item {args.name} ({res['removed']}); the image stays at {res['image_kept']}")
+    echo(f"removed display item {args.name} ({res['removed']})"
+         + (f"; the image stays at {res['image_kept']}" if res.get("image_kept") else ""))
     return dict(res, manifest=str(manifest))
 
 
 def run_rename(args):
     manifest, root = _items_root(args)
+    if tools.is_dry_run():
+        folder = I.item_dir(root, I.check_name(args.old))
+        if not folder.is_dir():
+            raise UserFixableError(f"no display item '{args.old}' in {root / I.ITEMS_DIR}")
+        dest = I.item_dir(root, I.check_name(args.new))
+        if dest.exists():
+            raise UserFixableError(f"display item '{args.new}' exists")
+        echo(f"dry-run: would rename {args.old} -> {args.new}: {dest}; nothing is changed")
+        return {"old": args.old, "new": args.new, "folder": str(dest), "dry_run": True}
     item = I.rename(root, args.old, args.new)
     if Path(manifest).is_file():
         lst = F.manifest_items(manifest)
         for i in lst:
             if i.get("name") == args.old:
                 i["name"] = args.new
+                pre = f"{I.ITEMS_DIR}/{args.old}/"         # notebook layout: the kept image is inside the folder
+                if str(i.get("image") or "").startswith(pre):
+                    i["image"] = f"{I.ITEMS_DIR}/{args.new}/" + i["image"][len(pre):]
         F.write_manifest_items(manifest, lst)
     echo(f"renamed {args.old} -> {args.new}: {item['folder']}")
     return {"old": args.old, "new": args.new, "folder": item["folder"], "manifest": str(manifest)}
@@ -418,28 +539,47 @@ def run_verify(args):
     names = _names(root, args.names)
     if not names:
         raise UserFixableError(f"no display items in {root / I.ITEMS_DIR} (add one with `cartoagent figures add`)")
-    out = []
+    if names and all(N.is_v2(I.item_dir(root, I.check_name(n))) for n in names):
+        if args.recompute:
+            raise UserFixableError(N.RECOMPUTE_LINE)
+        if args.keep:
+            raise UserFixableError(N.KEEP_LINE)
+    out, session, notebook_items = [], {}, set()
     for n in names:
         if tools.is_dry_run():
             out.append({"name": n, "dry_run": True})
             continue
         try:
-            res = I.verify(root, n, from_source=args.from_source, recompute=args.recompute,
-                           keep=str(Path(args.keep) / "verify") if args.keep else None)
+            if N.is_v2(I.item_dir(root, I.check_name(n))):       # notebook layout
+                notebook_items.add(n)
+                res = N.verify(root, n, from_source=args.from_source, recompute=args.recompute, keep=args.keep,
+                               session=session)
+            else:
+                res = I.verify(root, n, from_source=args.from_source, recompute=args.recompute,
+                               keep=str(Path(args.keep) / "verify") if args.keep else None)
         except UserFixableError as e:      # one item that cannot be rebuilt does not stop the others
             echo(f"{n}: cannot be checked: {e}")
             log.warning("display item %s: cannot be checked: %s", n, e)
-            out.append({"name": n, "result": "failed", "message": str(e)})
+            row = {"name": n, "result": "failed", "message": str(e)}
+            if n in notebook_items and isinstance(getattr(e, "result", None), dict) and "rerun" in e.result:
+                row.update(result="not-run", rerun=e.result["rerun"], problems=e.result["problems"])
+            out.append(row)
             continue
         line = f"{n}: {res['result']}"
         if res["result"] == "verified":
             line += f" (0 of {res.get('pixels_total')} pixels differ)"
+            if res.get("same_as"):
+                line += f"; the same as the check of {res['same_as']}, so item.json was left as it is"
         elif res["result"] == "differs":
             line += (f", {res['pixels_differ']} of {res['pixels_total']} pixels differ"
                      if res.get("pixels_differ") is not None else f", {res.get('message')}")
             line += f"; side by side: {Path(res['folder']) / res['side_by_side']}"
         elif res["result"] == "failed":
             line += f" ({res.get('message')}); " + " | ".join(res.get("log_tail") or [])[-400:]
+        elif res["result"] in ("stopped", "unchecked", "kept-changed"):
+            line += f" ({res.get('message')})"
+        if res.get("out_of_date"):
+            line += f"; out of date: {res.get('out_of_date_reason')}"
         if res.get("inputs_changed"):
             line += "; since it was added: " + ", ".join(res["inputs_changed"])
         if args.recompute and "choices_same" in res:
@@ -453,17 +593,35 @@ def run_verify(args):
         if res["result"] != "verified":
             log.warning("display item %s: %s", n, res["result"])
         out.append({k: v for k, v in res.items() if k not in ("python", "tools")})
-    return {"manifest": str(manifest), "items": out}
+    result = {"manifest": str(manifest), "items": out}
+    # items of the notebook layout: a step that needs a decision is passed on (exit 3); one not verified is exit 4
+    mine = [r for r in out if r["name"] in notebook_items]
+    stopped = next((r for r in mine if r.get("result") == "stopped"), None)
+    bad = [r for r in mine if r.get("result") != "verified"]
+    if stopped:
+        err = AmbiguousError(f"{stopped['name']}: {stopped.get('message')}", choices=stopped.get("choices"))
+    elif bad:
+        err = UserFixableError(f"{len(bad)} display item(s) not verified: "
+                               + "; ".join(f"{r['name']} ({r.get('result')})" for r in bad)
+                               + ". This command changed nothing in results/.")
+    else:
+        return result
+    err.result = result
+    raise err
 
 
 def run_refresh(args):
     manifest, root = _items_root(args)
     done = []
     for n in _names(root, args.names):
+        if tools.is_dry_run():
+            echo(f"dry-run: would write {I.item_dir(root, I.check_name(n)) / I.REBUILD_SH} again")
+            continue
         it = I.refresh(root, n)
-        echo(f"{n}: {Path(it['folder']) / (n + '.reproduce.md')}, {Path(it['folder']) / I.REBUILD_SH}")
+        echo(f"{n}: " + ("" if it.get("format_version") == 2 else f"{Path(it['folder']) / (n + '.reproduce.md')}, ")
+             + f"{Path(it['folder']) / I.REBUILD_SH}")
         done.append(n)
-    return {"manifest": str(manifest), "refreshed": done}
+    return {"manifest": str(manifest), "refreshed": done, "dry_run": tools.is_dry_run()}
 
 
 def run_items(args):

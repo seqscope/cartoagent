@@ -175,8 +175,6 @@ def test_new_runbook_has_names(checkout, run_json):
     d = checkout.parent / "ws" / "personal" / "with-names"
     meta = yaml.safe_load((d / "runbook.yaml").read_text())
     assert meta["names"] == {} and (d / "names").is_dir()
-    assert "cartoagent names check" in (d / "README.md").read_text()
-    assert "names" in runbook.TRACKED_PARTS
 
 
 # ---------------------------------------------------------------- approve / reject / check / export

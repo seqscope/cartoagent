@@ -24,7 +24,16 @@ def test_init_links_skills_and_writes_settings(run_json, checkout, tmp_path):
     assert env == {"CARTOAGENT_HOME": str(checkout), "CARTOAGENT_WORKSPACE": str(ws), "CARTOAGENT_THREADS": "4"}
     assert not (ws / ".claude" / "settings.json").exists()
     assert (ws / ".claude" / ".gitignore").read_text().splitlines() == ["skills/", "settings.local.json"]
-    assert "cartoagent" in (ws / "CLAUDE.md").read_text()
+    assert (ws / "CLAUDE.md").read_text() == "@AGENTS.md\n"          # Claude Code reads AGENTS.md through it
+    agents_md = (ws / "AGENTS.md").read_text()
+    assert f"{checkout}/skills/cartoagent/SKILL.md" in agents_md and "cartoagent agents skills" in agents_md
+    assert payload["result"]["agents_md"] == "written" and payload["result"]["claude_md"] == "written"
+    for rel in (".agents/skills", ".github/skills"):                 # where the other coding agents look
+        assert sorted(p.name for p in (ws / rel).iterdir()) == ["cartoagent", "define-regions"]
+        assert (ws / rel / "cartoagent").is_symlink()
+        assert (ws / rel / "cartoagent").resolve() == (checkout / "skills" / "cartoagent").resolve()
+        assert (ws / rel).parent.joinpath(".gitignore").read_text().splitlines() == ["skills/"]
+        assert payload["result"]["skill_folders"][rel]["mode"] == "links"
     assert (ws / "personal").is_dir() and (ws / "groups").is_dir()
     assert {"cache/", "groups/", "personal/*/results/"} <= set((ws / ".gitignore").read_text().splitlines())
 
@@ -82,8 +91,14 @@ def test_doctor_reports_an_out_of_date_workspace(run_json, checkout, tmp_path, m
     monkeypatch.setattr(doctor, "_probe", lambda url, timeout=10: (True, "HTTP 200"))
     code, payload = run_json("doctor", "--offline")
     assert code == 0
-    assert payload["result"]["workspace"] == {"folder": str(ws.resolve()), "skills": 1,
-                                              "missing": ["added-later"], "stale": []}
+    status = payload["result"]["workspace"]
+    assert {k: status[k] for k in ("folder", "skills", "missing", "stale")} == {
+        "folder": str(ws.resolve()), "skills": 1, "missing": ["added-later"], "stale": []}
+    assert status["not_set_up"] == [] and set(status["folders"]) == set(workspace.SKILL_DIRS)
+    assert all(f == {"skills": 1, "missing": ["added-later"], "stale": []} for f in status["folders"].values())
+    line = workspace.describe_status(status)
+    assert "1 skills in .claude/skills, .agents/skills, .github/skills" in line
+    assert "out of date: added-later; run `cartoagent workspace init`" in line
 
 
 def _plain_terminal(monkeypatch, folder):
@@ -139,7 +154,8 @@ def test_init_switches_checkout_and_migrates_settings(run_json, checkout, tmp_pa
     assert code == 0
     res = payload["result"]
     assert (ws / ".claude" / "skills" / "cartoagent").resolve() == (checkout / "skills" / "cartoagent").resolve()
-    assert res["claude_md"] == "refreshed" and str(checkout) in (ws / "CLAUDE.md").read_text()
+    assert res["claude_md"] == "refreshed" and (ws / "CLAUDE.md").read_text() == "@AGENTS.md\n"
+    assert res["agents_md"] == "written" and str(checkout) in (ws / "AGENTS.md").read_text()
     assert "CARTOAGENT_PRIVATE" not in res["env"] and res["env"]["CARTOAGENT_WORKSPACE"] == str(ws.resolve())
     assert any("now uses" in w for w in res["warnings"])
     assert any("earlier version" in w and "personal/" in w for w in res["warnings"])
@@ -164,6 +180,8 @@ def test_workspace_remove_keeps_the_work(run_json, checkout, tmp_path, monkeypat
     res = payload["result"]
     assert sorted(res["skill_links"]) == ["cartoagent", "define-regions"]
     assert "CLAUDE.md" in res["files"] and not (ws / "CLAUDE.md").exists()
+    assert "AGENTS.md" in res["files"] and not (ws / "AGENTS.md").exists()
+    assert not (ws / ".agents").exists() and not (ws / ".github").exists()
     assert json.loads(settings.read_text()) == {"permissions": {"allow": ["Bash(ls:*)"]}}
     assert (ws / "personal" / "keep-me" / "runbook.yaml").is_file()
     assert any(k.startswith("personal/ (1 Runbook)") for k in res["kept"])
@@ -197,6 +215,7 @@ def test_uninstall_removes_link_and_workspaces_only(run_json, checkout, tmp_path
     assert res["command_link"]["action"] == "remove" and not (bindir / "cartoagent").exists()
     assert {w["folder"] for w in res["workspaces"]} == {str(ws1.resolve()), str(ws2.resolve())}
     assert not (ws1 / ".claude").exists() and (ws1 / "personal").is_dir()
+    assert not (ws1 / ".agents").exists() and not (ws1 / ".github").exists() and not (ws1 / "AGENTS.md").exists()
     assert (ws2 / "CLAUDE.md").read_text() == "my notes\n"          # edited: kept
     assert res["private"]["runbooks"] == 1
     assert any("uncommitted" in w for w in res["warnings"])
@@ -229,3 +248,162 @@ def test_doctor_warns_when_another_cartoagent_comes_first_on_path(tmp_path, monk
     fine = doctor.command_on_path(os.pathsep.join([ours_dir, str(old)]))
     assert fine["is_ours"]
     assert doctor.command_on_path(str(tmp_path / "nothing"))["first"] is None
+
+
+def _skill_with_file(home, name, text="reference text\n"):
+    _skills(home, name)
+    ref = home / "skills" / name / "reference"
+    ref.mkdir(exist_ok=True)
+    (ref / "notes.md").write_text(text)
+
+
+def test_copy_skills_writes_real_folders_and_refreshes_them(run_json, checkout, tmp_path):
+    from cartoagent import agents
+    _skill_with_file(checkout, "cartoagent")
+    _skill_with_file(checkout, "define-regions")
+    ws = tmp_path / "analysis"
+    code, payload = run_json("workspace", "init", str(ws), "--copy-skills")
+    assert code == 0
+    assert (ws / ".claude" / "skills" / "cartoagent").is_symlink()            # Claude Code always gets links
+    for rel in (".agents/skills", ".github/skills"):
+        copy = ws / rel / "cartoagent"
+        assert copy.is_dir() and not copy.is_symlink()
+        assert (copy / "reference" / "notes.md").read_text() == "reference text\n"
+        assert payload["result"]["skill_folders"][rel]["copied"] == ["cartoagent", "define-regions"]
+        assert agents.skill_state(copy, checkout / "skills" / "cartoagent") == "copied"
+
+    # the skill changes in the checkout: the copy is out of date until init runs again (no option needed)
+    (checkout / "skills" / "cartoagent" / "reference" / "notes.md").write_text("new text\n")
+    copy = ws / ".agents" / "skills" / "cartoagent"
+    assert agents.skill_state(copy, checkout / "skills" / "cartoagent") == "out of date"
+    status = workspace.workspace_status(ws, checkout)
+    assert status["skills"] == 2 and status["stale"] == []                  # .claude/skills: links, current
+    assert status["folders"][".agents/skills"] == {"skills": 1, "missing": [], "stale": ["cartoagent"]}
+    assert "out of date: cartoagent" in workspace.describe_status(status)
+    # a copy edited by hand is the user's: kept and reported
+    mine = ws / ".github" / "skills" / "define-regions" / "SKILL.md"
+    mine.write_text("my own version\n")
+    code, payload = run_json("workspace", "init", str(ws))
+    assert code == 0
+    assert (copy / "reference" / "notes.md").read_text() == "new text\n" and not copy.is_symlink()
+    assert payload["result"]["skill_folders"][".github/skills"]["kept_own"] == ["define-regions"]
+    assert mine.read_text() == "my own version\n"
+    assert any("define-regions" in w for w in payload["result"]["warnings"])
+
+    # back to links; the edited copy stays
+    code, payload = run_json("workspace", "init", str(ws), "--no-copy-skills")
+    assert (ws / ".agents" / "skills" / "cartoagent").is_symlink()
+    assert (ws / ".github" / "skills" / "cartoagent").is_symlink() and mine.read_text() == "my own version\n"
+
+    code, payload = run_json("workspace", "remove", str(ws))
+    assert code == 0 and not (ws / ".agents").exists()
+    assert mine.read_text() == "my own version\n"                           # never deleted
+    assert any("define-regions" in k for k in payload["result"]["kept"])
+
+
+def test_remove_deletes_unedited_copies_and_keeps_other_files(run_json, checkout, tmp_path):
+    _skill_with_file(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    (ws / ".github" / "workflows").mkdir(parents=True)
+    (ws / ".github" / "workflows" / "ci.yml").write_text("on: push\n")
+    run_json("workspace", "init", str(ws), "--copy-skills")
+    code, payload = run_json("workspace", "remove", str(ws))
+    assert code == 0
+    assert not (ws / ".agents").exists() and not (ws / ".github" / "skills").exists()
+    assert not (ws / ".github" / ".gitignore").exists()
+    assert (ws / ".github" / "workflows" / "ci.yml").read_text() == "on: push\n"
+    assert set(payload["result"]["skill_folders"]) == {".claude/skills", ".agents/skills", ".github/skills"}
+    assert payload["result"]["skill_links"] == ["cartoagent"]
+
+
+def test_own_instruction_files_are_kept_with_a_note(run_json, checkout, tmp_path):
+    _skills(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    ws.mkdir()
+    (ws / "AGENTS.md").write_text("my rules\n")
+    (ws / "CLAUDE.md").write_text("my notes\n")
+    code, payload = run_json("workspace", "init", str(ws))
+    res = payload["result"]
+    assert res["agents_md"] == "kept" and res["claude_md"] == "kept" and not res["claude_md_written"]
+    assert (ws / "AGENTS.md").read_text() == "my rules\n" and (ws / "CLAUDE.md").read_text() == "my notes\n"
+    assert any("@AGENTS.md" in w for w in res["warnings"]) and any("SKILL.md" in w for w in res["warnings"])
+    # a CLAUDE.md that already imports AGENTS.md needs no note, and init leaves a current pointer alone
+    (ws / "CLAUDE.md").write_text("my notes\n@AGENTS.md\n")
+    res = run_json("workspace", "init", str(ws))[1]["result"]
+    assert not any("@AGENTS.md" in w for w in res["warnings"])
+    code, payload = run_json("workspace", "remove", str(ws))
+    assert (ws / "AGENTS.md").exists() and (ws / "CLAUDE.md").exists()
+    assert "AGENTS.md (edited)" in payload["result"]["kept"]
+
+
+def test_every_earlier_claude_md_is_refreshed_to_the_pointer(run_json, checkout, tmp_path):
+    _skills(checkout, "cartoagent")
+    for i, old in enumerate(workspace._OLD_CLAUDE_MD):
+        ws = tmp_path / f"ws{i}"
+        ws.mkdir()
+        (ws / "CLAUDE.md").write_text(old.format(home="/some/earlier/checkout"))
+        res = run_json("workspace", "init", str(ws))[1]["result"]
+        assert res["claude_md"] == "refreshed" and (ws / "CLAUDE.md").read_text() == "@AGENTS.md\n"
+        assert run_json("workspace", "init", str(ws))[1]["result"]["claude_md"] == "kept"
+        assert run_json("workspace", "init", str(ws))[1]["result"]["agents_md"] == "kept"
+
+
+def test_doctor_reports_a_workspace_of_an_earlier_version_folder_by_folder(run_json, checkout, tmp_path):
+    """A Workspace made before the other coding agents: skills only in .claude/skills. For Claude Code nothing
+    is wrong there, and the line says so: the count is that of .claude/skills, the other folders are named."""
+    _skills(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    (ws / ".claude" / "skills").mkdir(parents=True)
+    (ws / ".claude" / "skills" / "cartoagent").symlink_to(checkout / "skills" / "cartoagent")
+    status = workspace.workspace_status(ws, checkout)
+    assert (status["skills"], status["missing"], status["stale"]) == (1, [], [])
+    assert status["not_set_up"] == [".agents/skills", ".github/skills"]
+    line = workspace.describe_status(status)
+    assert "1 skills in .claude/skills; none in .agents/skills, .github/skills" in line
+    assert "to set up the other coding agents" in line and "out of date" not in line
+    run_json("workspace", "init", str(ws))
+    status = workspace.workspace_status(ws, checkout)
+    assert status["skills"] == 1 and status["not_set_up"] == []
+    assert workspace.describe_status(status).endswith("1 skills in .claude/skills, .agents/skills, .github/skills")
+
+
+def test_workspace_instructions_send_the_agent_to_the_rules(run_json, checkout, tmp_path):
+    """The short AGENTS.md of a Workspace tells the agent to read the rules of the checkout's AGENTS.md, which
+    no skill repeats in full; a Workspace file written before that line is refreshed."""
+    _skills(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    run_json("workspace", "init", str(ws))
+    text = (ws / "AGENTS.md").read_text()
+    assert f"read `{checkout}/AGENTS.md`" in text and "*Rules*" in text and "*How to work with the user*" in text
+    assert len(text.encode()) < 2000
+    (ws / "AGENTS.md").write_text(workspace._OLD_AGENTS_MD[0].format(home=checkout))
+    assert run_json("workspace", "init", str(ws))[1]["result"]["agents_md"] == "refreshed"
+    assert (ws / "AGENTS.md").read_text() == text
+
+
+def test_workspace_settings_reach_the_environment_under_any_agent(run_json, checkout, tmp_path, monkeypatch):
+    """`workspace init --offline --threads --runbook` writes Claude Code's settings file; another coding agent
+    does not pass it on, so cartoagent reads it itself when a command starts."""
+    import os
+    from cartoagent import dataset, tools
+    _skills(checkout, "cartoagent")
+    ws = tmp_path / "analysis"
+    run_json("workspace", "init", str(ws), "--offline", "--threads", "3", "--runbook", "kidney")
+    keys = ("CARTOAGENT_OFFLINE", "CARTOAGENT_THREADS", "CARTOAGENT_RUNBOOK")
+    for k in keys:                         # registered with monkeypatch, so what the command sets is undone
+        monkeypatch.setenv(k, "x")
+        monkeypatch.delenv(k)
+    _plain_terminal(monkeypatch, ws)
+    assert not dataset.offline()
+    assert paths.apply_workspace_env() == {"CARTOAGENT_RUNBOOK": "kidney", "CARTOAGENT_THREADS": "3",
+                                           "CARTOAGENT_OFFLINE": "1"}
+    assert dataset.offline() and tools.threads() == 3
+    for k in keys:
+        monkeypatch.delenv(k)
+    monkeypatch.setenv("CARTOAGENT_THREADS", "16")                 # what the shell already set wins
+    code, payload = run_json("agents", "skills")                   # any command, through the entry point
+    assert code == 0 and os.environ["CARTOAGENT_OFFLINE"] == "1" and os.environ["CARTOAGENT_THREADS"] == "16"
+    monkeypatch.chdir(tmp_path)                                    # outside a Workspace nothing is applied
+    for k in keys:
+        monkeypatch.delenv(k, raising=False)
+    assert paths.apply_workspace_env() == {}

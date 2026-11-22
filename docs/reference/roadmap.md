@@ -33,9 +33,9 @@ id ([Datasets and Catalogs](../concepts/datasets.md)). The commands are grouped 
   first session in [Getting started](../getting-started.md)
 - Skills: find-datasets, define-regions, spatial-maps, characterize-programs, compare-annotations,
   compare-conditions, compare-models, session-report (the core skill routes to them)
-- Runbook README format: answer, Prompt, How the prompt was handled, Results, Reproduce, Open questions
-  (checked by `cartoagent runbook check`)
-- Public Runbooks: [compare-models-kidney](../runbooks/compare-models-kidney.md) (three models of one kidney
+- Runbook pages: the Front page, the Prompt page and the Report, written by cartoagent from `runbook.yaml`,
+  `prompts/` and `summary/claims.yaml` (checked by `cartoagent runbook check`)
+- Public Runbooks: [compare-models-kidney](../runbooks/compare-models-kidney/index.html) (three models of one kidney
   section on glomeruli and an immune infiltrate)
 
 **Deferred to later tiers.** These miniagent parts were not ported in Tier 1:
@@ -182,6 +182,34 @@ A local cartloader Run directory can be named as a Dataset, and the input decide
 Known gaps: `align search` and `sections detect` have no route choice (their `--source` is the input kind; they
 read on the `auto` route and record it); without the Bookmark read configured, `cartoscope script alias-upload` cannot check that a Bookmark shows the same Dataset and
 asks you to confirm it on the page.
+
+## Notebooks and the interactive map
+
+Landed:
+
+- The analysis of a Runbook as notebooks: `notebook new / run / status / show / graph / backup`, the cell helper
+  `cartoagent.nb`, the run file beside each notebook, and the status with its seven categories
+  ([Working with notebooks](../guides/notebooks.md), [reference](notebooks.md)).
+- Display items as notebooks: `figures add IMAGE`, `figures add --item`, `figures verify`, `figures accept`,
+  `figures collect` ([Reproducible display items](../guides/reproducible-display-items.md)).
+- `runbook new` creates the notebook layout; a Runbook of the earlier layout (`run.sh`) keeps working.
+- The public Runbook compare-models-kidney, converted to notebooks.
+- The interactive map in JupyterLab for image layers, cells and outlines, with tiles from a public bucket or
+  from local files, and a one-file HTML page ([The interactive map](../guides/interactive-map.md)).
+- The Report: the Report notebook (`notebook new --report`) with its cells for numbers, figures, flows, tables
+  and claims; the words in `summary/claims.yaml`; `report export`, which writes the Report or, when results
+  changed since the claims were last checked, a Draft report that lists each change; `report recheck`, which
+  records with a note that a claim was read again; `report convert`, from `report.yaml`
+  ([Working with notebooks](../guides/notebooks.md#the-report), [reference](notebooks.md#the-report)). The
+  `report.yaml` route (`report init / check / build`) stays for a page with no Runbook and for a Runbook of the
+  earlier layout.
+
+Not built yet:
+
+- A record for code typed straight into a cell, so that its results could be display items. Until then the
+  Report marks a figure or table such code made, and a hand edit of such a file is not found.
+- Maps coloured by label (factors, hexagons) and molecules or genes on the interactive map.
+- A command that converts a Runbook of the earlier layout.
 
 ## Tier 4: the rest
 

@@ -13,7 +13,8 @@ name are in `skills/characterize-programs/reference/naming.md`.
 | `names/<alias>.<model>.labels.json` | the Labels store beside the table: every naming pass, with history and independent checks |
 
 A Runbook tracks `names/` (tables, Labels stores, and the annotations JSON the agent wrote). API responses
-(`<out>.llm/`) stay untracked in `results/`, with their sha256 in the provenance.
+(`<out>.llm/`) stay untracked (`*.llm/` is in the ignore list) beside the files they belong to, with their
+sha256 in the provenance.
 
 ## Format
 
@@ -69,7 +70,7 @@ Rejected rows never apply. A row applied from a Names table keeps its status, so
   draft row. `names reject` marks names the user turned down. Neither touches any other row.
 - Approving also writes a human pass into the Labels store. A store written for another build of the Model (a
   refitted model) refuses (exit 4): tell the user, and move the old store away only on their word.
-- Record each decision (who, when, why) in the README's *How the prompt was handled*.
+- Record each decision (who, when, why) in the note above the step that reads the Names table.
 - A rename the user asks for: edit the label in the annotations JSON and re-run `annotate apply --names-out`, then
   approve. `apply` never overwrites an approved or rejected row; a different proposal for such a row goes into its
   note.

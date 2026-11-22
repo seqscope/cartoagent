@@ -7,14 +7,18 @@ encoding, `plot panel` print options, and the figures manifest that `cartoagent 
 
 | File | What it holds | Where |
 |---|---|---|
-| `<item>.message.md` | the main-text paragraph the item supports, with its key numbers; written first | `results/` |
-| `<item>.png` | the item at 300 dpi or more (what you Read and the user looks at) | `results/` |
-| `<item>.pdf` | the same item, vector, text editable (TrueType embedded) | `results/` |
-| `<item>.svg` | strongly encouraged for matplotlib or R plots (`--svg`), skipped for raster maps; text stays text | `results/` |
-| `<item>.caption.md` | the legend: title, encodings, methods, thresholds, numbers, caveats, "draft names" | `results/` |
-| `<item>.*.provenance.json` | the command, inputs, parameters and the font used | `results/` |
+| `<item>.message.md` | the main-text paragraph the item supports, with its key numbers; written first | the item's folder |
+| `<item>.png` | the item at 300 dpi or more (what you and the user look at) | the item's folder |
+| `<item>.pdf` | the same item, vector, text editable (TrueType embedded) | the item's folder |
+| `<item>.svg` | strongly encouraged for matplotlib or R plots (`--svg`), skipped for raster maps; text stays text | the item's folder |
+| `<item>.caption.md` | the legend: title, encodings, methods, thresholds, numbers, caveats, "draft names" | the item's folder |
+| `<item>.*.provenance.json` | the command, inputs, parameters and the font used | the item's folder |
 
-The items the README or Summary shows are copied into `summary/` (`cartoagent report image`, lossless WebP). A
+"The item's folder" is `items/<NN>-<name>/results/` for a display item, the `results/` of a common group for a
+figure other notebooks read, and the group's `cache/` while exploring. In a Runbook of the earlier layout (one
+with `run.sh`) it is the top-level `results/`.
+
+Do not copy an item into `summary/`: the Report reads it from the item's folder. A
 legend may refer to another figure as `{fig:ID}` or `{fig:ID:B}`; `cartoagent figures legends` resolves it.
 
 ## Sizes, text and fonts at print
@@ -63,8 +67,10 @@ Never scale across methods. `plot dotplot` writes the tidy table beside the figu
 
 ## The figures manifest
 
-`<Runbook>/figures.yaml`; every path in it is relative to the Runbook. Outputs go to `results/figures/`
-(`build_record.json`, `STATUS.md`, `figures.pdf`, `legends.md`, `proof/`).
+`<Runbook>/figures.yaml`; every path in it is relative to the Runbook. Its own outputs (`build_record.json`,
+`STATUS.md`, `figures.pdf`, `legends.md`, `proof/`) go to `summary/results/figures/` (`results/figures/` in a
+Runbook of the earlier layout, one with `run.sh`; the key `out_dir:` names another folder). The example below
+uses the folders of the notebook layout; in the earlier layout the same keys take paths under `results/`.
 
 ```yaml
 title: Figures of <the analysis>
@@ -85,14 +91,14 @@ figures:
     scheme: {page: 1}                    # its page in scheme_pdf (optional clip_mm: [x0, y0, x1, y1] from top left)
     parts:                               # stacked top to bottom on the page
       - source: built
-        file: results/items/overview.panel.pdf
-        build: cartoagent plot panel results/maps/a.png results/maps/b.png --print-width-mm 180 -o results/items/overview
-        inputs: [results/maps/a.png, results/maps/b.png]
+        file: common/<NN>-<what>/results/overview.panel.pdf
+        build: cartoagent plot panel common/<NN>-<what>/cache/maps/a.png common/<NN>-<what>/cache/maps/b.png --print-width-mm 180 -o common/<NN>-<what>/results/overview
+        inputs: [common/<NN>-<what>/cache/maps/a.png, common/<NN>-<what>/cache/maps/b.png]
       - source: external                 # a file the owner supplied
         file: external/schematic.pdf
         width_mm: 120                    # printed width (a PNG without dpi needs it)
         raster_text_pt: 6                # smallest text drawn into pixels, pt at that width
-    legend: {file: results/items/overview.caption.md}     # default: per part, its file name without .pdf/.png
+    legend: {file: common/<NN>-<what>/results/overview.caption.md}     # default: per part, its file name without .pdf/.png
                                          # plus .caption.md (overview.panel.caption.md), else the item prefix
                                          # without the plot kind (overview.caption.md)
     approved: "2026-11-04 (owner)"       # only on the owner's word
@@ -103,8 +109,8 @@ figures:
     hold: waiting for the owner's schematic
     text_waiver: {min_pt: 4.5, note: "owner, <date>: dense axis labels"}
 items:                                   # display items, kept by `figures add | remove | rename`
-  - name: overview-maps                  # folder items/overview-maps/
-    image: results/items/overview.panel.png
+  - name: 01-overview-maps               # folder items/01-overview-maps/
+    image: items/01-overview-maps/results/overview.panel.png
     figure: overview                     # optional: the figure it belongs to (its number is shown beside it)
 ```
 

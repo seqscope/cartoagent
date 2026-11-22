@@ -1,0 +1,1165 @@
+{
+ "format": "cartoagent notebook run",
+ "format_version": 1,
+ "notebook": "summary/notebooks/summary.ipynb",
+ "steps": [
+  {
+   "key": "56844b60b058:0",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.summary.tsv",
+     "sha256": "d1445d6d6bd8799f269e85a43816a0b1506d9fe023642fd9d73c5e5b69ffcc1e",
+     "size": 294
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:1",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.summary.tsv",
+     "sha256": "d1445d6d6bd8799f269e85a43816a0b1506d9fe023642fd9d73c5e5b69ffcc1e",
+     "size": 294
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:2",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.summary.tsv",
+     "sha256": "d1445d6d6bd8799f269e85a43816a0b1506d9fe023642fd9d73c5e5b69ffcc1e",
+     "size": 294
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:3",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.summary.tsv",
+     "sha256": "d1445d6d6bd8799f269e85a43816a0b1506d9fe023642fd9d73c5e5b69ffcc1e",
+     "size": 294
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:4",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.summary.tsv",
+     "sha256": "d1445d6d6bd8799f269e85a43816a0b1506d9fe023642fd9d73c5e5b69ffcc1e",
+     "size": 294
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:5",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+     "sha256": "d9e40d3ec1a465362c599b2e98fb967d3efb704d53fe5489210b2316327f5ef1",
+     "size": 285
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:6",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+     "sha256": "d9e40d3ec1a465362c599b2e98fb967d3efb704d53fe5489210b2316327f5ef1",
+     "size": 285
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:7",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:8",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:9",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:10",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:11",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "56844b60b058:12",
+   "cell_sha256": "56844b60b0588bfea58af6a54346f9851e4b4feba73523ea85766177efde2dd0",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:0",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:1",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:2",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:3",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:4",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:5",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:6",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.summary.tsv",
+     "sha256": "b9766d9a2474955beeac4a8b7993c33ecb24f835d069e9058b8d1893ee94a849",
+     "size": 320
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:7",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.scores.tsv",
+     "sha256": "df1539d5c126544278f36e2be91e71c1fb6dd6dbee02a363ba22cb439af9c196",
+     "size": 11002
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:8",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.scores.tsv",
+     "sha256": "df1539d5c126544278f36e2be91e71c1fb6dd6dbee02a363ba22cb439af9c196",
+     "size": 11002
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:9",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.scores.tsv",
+     "sha256": "df1539d5c126544278f36e2be91e71c1fb6dd6dbee02a363ba22cb439af9c196",
+     "size": 11002
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "a2306324ea7b:10",
+   "cell_sha256": "a2306324ea7ba5a0dd002f27cd3fb70deb210b7726a367c3774e491ae8f52139",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.scores.tsv",
+     "sha256": "df1539d5c126544278f36e2be91e71c1fb6dd6dbee02a363ba22cb439af9c196",
+     "size": 11002
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:0",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:1",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:2",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:3",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:4",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:5",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:6",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:7",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.best-match.tsv",
+     "sha256": "b3c4bc6a14afb45018b060fc4263895b9a81f84d3f1532eec8808d0ca1d58f2e",
+     "size": 22489
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7c5cc7f3d764:8",
+   "cell_sha256": "7c5cc7f3d76461b762703930956a62b0dee2c1e883ada61132cb5a2585c984c9",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.best-match.tsv",
+     "sha256": "b3c4bc6a14afb45018b060fc4263895b9a81f84d3f1532eec8808d0ca1d58f2e",
+     "size": 22489
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:0",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/03-region-tables/results/regions.composition.tsv",
+     "sha256": "7736b14cb2b43a0fae7628d056667b9d9317acf61ca7e4a6af54d04407a90493",
+     "size": 121959
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:1",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/02-annotation-evidence/results/annotations.names-counts.tsv",
+     "sha256": "380c1e9c9ea551a56675b7a0db095840bd2224f1facc50a01bb99869b12b500f",
+     "size": 748
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:2",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/03-region-tables/results/regions.composition.tsv",
+     "sha256": "7736b14cb2b43a0fae7628d056667b9d9317acf61ca7e4a6af54d04407a90493",
+     "size": 121959
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:3",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/03-region-tables/results/regions.composition.tsv",
+     "sha256": "7736b14cb2b43a0fae7628d056667b9d9317acf61ca7e4a6af54d04407a90493",
+     "size": 121959
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:4",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/03-region-tables/results/regions.composition.tsv",
+     "sha256": "7736b14cb2b43a0fae7628d056667b9d9317acf61ca7e4a6af54d04407a90493",
+     "size": 121959
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:5",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+     "sha256": "9243e84dd625fbe66df495aec703049728f2e86fc89727532a3923906696e898",
+     "size": 30848
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "b7daba78183c:6",
+   "cell_sha256": "b7daba78183c8ee1f34ed095824fce8a901371ca6343700aea0894e9abda2fd7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.number",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.tsv",
+     "sha256": "9243e84dd625fbe66df495aec703049728f2e86fc89727532a3923906696e898",
+     "size": 30848
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "385496836421:0",
+   "cell_sha256": "385496836421ed150cb36b413645f6993c2d50545306bfcc4a87398a880c5026",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/01-regions/results/overview.overview.png",
+     "sha256": "56214ec569bb8e130878ed51b715cea60695725f9ee4d4659500596d50fd7337",
+     "size": 1037589
+    },
+    {
+     "path": "common/01-regions/results/overview.overview.provenance.json",
+     "sha256": "91b19445809e5da25e970dd777c8dc97882458ed53cd912623b125530790b8b5",
+     "size": 66222
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "c8a26c81a3fd:0",
+   "cell_sha256": "c8a26c81a3fda62dd0716cce5b81de66bf0b08a974bbf919a3e10f87884fd96e",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.png",
+     "sha256": "4066ac7d22f4589df282125ecaf5de5e7345b43df55a4911809222334cc76549",
+     "size": 444490
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.dotplot.plot.provenance.json",
+     "sha256": "3190ea84e44caf6780b227aba54510b7371077a46dc4c9bc879a36263a8683e8",
+     "size": 32000
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "7396c6fca782:0",
+   "cell_sha256": "7396c6fca782799a69844d63d5177012f4307d6f38d78d9592e53a297d0a004e",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.png",
+     "sha256": "e6d4e0c190728ec9b011225accc8213f747183787f00d38bd1937d0bd758338f",
+     "size": 173849
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.scres1.crosstab.plot.provenance.json",
+     "sha256": "bfcc3c86b711e02534f00155b3488816611e54127dd48a647e12b70232b91c2b",
+     "size": 22920
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "d99d1c6bcfd6:0",
+   "cell_sha256": "d99d1c6bcfd6bbd347ff29c26440d5ac84f3cd432e48fbc14a15c5c3e5701cf8",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.png",
+     "sha256": "e666818336143ffebcb70f51420eb8b3e784599486d8a0dda8f1677af1862c97",
+     "size": 219308
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+     "sha256": "0a1ce0b6eb7cd7dcb568c07603051d47a81d3643633908a263b64fc643a32bcd",
+     "size": 22714
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "2ad1ecb47eb8:0",
+   "cell_sha256": "2ad1ecb47eb803e3e1cfc0604f7922274ed129e0b956aae5a400de300a70f5c7",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.sankey",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.json",
+     "sha256": "319dc3369a717a963353fa6f8e083c2f32bdc860a25b73a1f9f3721b7b2870d4",
+     "size": 40102
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.png",
+     "sha256": "45ac159ce7f243769ebd3e4f7153cf59d1961054ebe1cab6124d3f920e42e797",
+     "size": 498724
+    },
+    {
+     "path": "common/05-flows-dotplots/results/glomeruli.sankey.provenance.json",
+     "sha256": "75bbcb8e646a5d30cb15ac32527bd7c51fd135c8630610f1e1c7c5c8581d398a",
+     "size": 29043
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "1f83f6cddc24:0",
+   "cell_sha256": "1f83f6cddc2435617d920f986050ee653665d4b8b0029ebbe659103d540a7e2f",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.png",
+     "sha256": "40f35ed9dff44915f261ca95065b84f28c9dc3b7e271077a0d281171d9fc441d",
+     "size": 100217
+    },
+    {
+     "path": "common/04-scores/results/glomeruli.scores.provenance.json",
+     "sha256": "ad96fd1438be3798d4b3224d0529c7dcbc69cb9b3b0719691de2c4851d25ce08",
+     "size": 25008
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "5f08153133d4:0",
+   "cell_sha256": "5f08153133d42d81c701b0d4cb2d24db75575a802cf5c54e1b5e19dea6ee3e17",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.png",
+     "sha256": "38073552f43ae7645f8df545b9f6300654ad8584c086d44189fe9dd6edccd60f",
+     "size": 634839
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.dotplot.plot.provenance.json",
+     "sha256": "d91fc1580cb23bb39b7463d1092cee47475df34a4e530772d35f6306e0c482d2",
+     "size": 33845
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "fdfbb48e4bd7:0",
+   "cell_sha256": "fdfbb48e4bd781f0408ae5398bb7d63fc80577ae3237071bc5246bd5bd0d8941",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.png",
+     "sha256": "6c5c3618f4aa023b0d626f416486a97397c338733f1ca582ce44d79db044538a",
+     "size": 251234
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.scres1.crosstab.plot.provenance.json",
+     "sha256": "eec6ee9301993103e8edc0d49f7fa2d692e8473b7d2dfa0144f8eb58d1c14d4e",
+     "size": 22925
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "5b20aa3921f1:0",
+   "cell_sha256": "5b20aa3921f1ec5d96426f1e8fecf6ad01a2ab83d9ac2930c0554720d32d3bea",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.png",
+     "sha256": "a5b20630450c871640d3d4ed3f0fce4ba266fb021ca6c3215d6fa3a53eb8eb76",
+     "size": 286492
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate_01.t12-f48.xeniumranger-cell.crosstab.plot.provenance.json",
+     "sha256": "06e570bd5abf7b9206f50aff2d9554050f5073e355bed151ffb28d0acdedd433",
+     "size": 22807
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "bf0475149e2b:0",
+   "cell_sha256": "bf0475149e2b4c4cce0210256756301310754d16d3941a8d8bab3140e54b5f73",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.sankey",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.json",
+     "sha256": "2d1e2a2955b20fd57825784b6d30b415e064646894fceb2eca09f50dc3b2172a",
+     "size": 74904
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.png",
+     "sha256": "48aba20b5587fe083ed49bc24a993f71a5dabc18a0d2a734cfdab992e0e8a140",
+     "size": 944531
+    },
+    {
+     "path": "common/05-flows-dotplots/results/infiltrate.sankey.provenance.json",
+     "sha256": "07555a95f2912d2d1a64c57027b4c278836c880d9398bb9cc7acf9c5a56a034c",
+     "size": 24591
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "8f8b07fec193:0",
+   "cell_sha256": "8f8b07fec19309fe9925d381770cf32bb18cd93c8db455aff9e48044e7b4b55d",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.figure",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.scores.png",
+     "sha256": "ca2b4be908243c4409f7dc2326c4c98af48af22d442fab14464bc79a42751f26",
+     "size": 341850
+    },
+    {
+     "path": "common/04-scores/results/infiltrate.scores.provenance.json",
+     "sha256": "57e8d0ed0c53b81667a1279ecca1c66fcdc8d85b74d3f32ed2f1eebb56c4c486",
+     "size": 19968
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "d654a30fc489:0",
+   "cell_sha256": "d654a30fc4894f96196f24fd93b5337d750e9353a160ad5a6ce7362fdce7cd29",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.data_table",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.scores.tsv",
+     "sha256": "f75efc84a1632e80c8620a86e18145dadf2cd944c0064a07b301fbc367e841d9",
+     "size": 3160
+    },
+    {
+     "path": "common/04-scores/results/glomeruli.scores.provenance.json",
+     "sha256": "ad96fd1438be3798d4b3224d0529c7dcbc69cb9b3b0719691de2c4851d25ce08",
+     "size": 25008
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "23056bfd67ec:0",
+   "cell_sha256": "23056bfd67ec3a6c3b60c0d2dc1a7a7d43955f4e4d65a60828e7b4fd63540ffd",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.data_table",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/glomeruli.per-roi-f1.tsv",
+     "sha256": "d9e40d3ec1a465362c599b2e98fb967d3efb704d53fe5489210b2316327f5ef1",
+     "size": 285
+    },
+    {
+     "path": "common/04-scores/results/glomeruli.scores.provenance.json",
+     "sha256": "ad96fd1438be3798d4b3224d0529c7dcbc69cb9b3b0719691de2c4851d25ce08",
+     "size": 25008
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "fdb2f18f3c99:0",
+   "cell_sha256": "fdb2f18f3c99345ca065a1c7a13a9cd11c4a4219247782d601e8ae67e1013469",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.data_table",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/infiltrate.scores.tsv",
+     "sha256": "df1539d5c126544278f36e2be91e71c1fb6dd6dbee02a363ba22cb439af9c196",
+     "size": 11002
+    },
+    {
+     "path": "common/04-scores/results/infiltrate.scores.provenance.json",
+     "sha256": "57e8d0ed0c53b81667a1279ecca1c66fcdc8d85b74d3f32ed2f1eebb56c4c486",
+     "size": 19968
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "0637e8b6fc41:0",
+   "cell_sha256": "0637e8b6fc4111788d65d1e81d8b05aafbf10b9a4dd6d060a45a34add4d7da27",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.data_table",
+   "record": null,
+   "reads": [
+    {
+     "path": "common/04-scores/results/pairs.agreement.tsv",
+     "sha256": "900adae25f8c707b075bc0e442fec30bf21592665519fdd36f905565691a872f",
+     "size": 876
+    },
+    {
+     "path": "common/04-scores/results/pairs.agreement.provenance.json",
+     "sha256": "ae1e8998efa8620bc391931f90adf9c1530cbfbe063ffd8dbe299b901072d76c",
+     "size": 19476
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "55e557c92003:0",
+   "cell_sha256": "55e557c920030f8167eebe4fd7ada40d2135f97dec2b52b9512c3e3d8b83a03b",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.claim",
+   "record": null,
+   "reads": [
+    {
+     "path": "summary/claims.yaml",
+     "sha256": "2b3860193dabf85b9f6a2b38d6054ac78ff7a92cc75d655889e8cd359577f37d",
+     "size": 25225
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "8a8ebc2bf5a5:0",
+   "cell_sha256": "8a8ebc2bf5a5d444a1108efc18401aebf2386efb49e6ec1481f96a86085b4622",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.claim",
+   "record": null,
+   "reads": [
+    {
+     "path": "summary/claims.yaml",
+     "sha256": "2b3860193dabf85b9f6a2b38d6054ac78ff7a92cc75d655889e8cd359577f37d",
+     "size": 25225
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "08ed99973022:0",
+   "cell_sha256": "08ed99973022eb241e908186b962998bcf59aca58ae1d93e7ce1bcbbd3ca1e85",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.claim",
+   "record": null,
+   "reads": [
+    {
+     "path": "summary/claims.yaml",
+     "sha256": "2b3860193dabf85b9f6a2b38d6054ac78ff7a92cc75d655889e8cd359577f37d",
+     "size": 25225
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  },
+  {
+   "key": "037d4fba2c7f:0",
+   "cell_sha256": "037d4fba2c7f0a22d04cffe950b19dd5be002cf104689be6104022ae0a09ea8a",
+   "context_sha256": "286437ffddb6817b9bfc9d39abf1b7c7123985b545c32a2f0f5a66a091dd4a9f",
+   "clean": true,
+   "command": "nb.lead",
+   "record": null,
+   "reads": [
+    {
+     "path": "summary/claims.yaml",
+     "sha256": "2b3860193dabf85b9f6a2b38d6054ac78ff7a92cc75d655889e8cd359577f37d",
+     "size": 25225
+    }
+   ],
+   "needs": [],
+   "writes": [],
+   "datasets": []
+  }
+ ],
+ "clean": {
+  "ok": true,
+  "date": "2026-11-21T19:17:25",
+  "code_sha256": "4813202f5a94636514ac672efc85d9d0f1446dd438692a45f48ffa30c5d39cbb",
+  "seconds": 2,
+  "cartoagent": {
+   "version": "0.1.0",
+   "commit": "9f6ffc0ae74641012a3ffa7935d3e4cd1ebc09b3"
+  }
+ },
+ "last_failure": null
+}

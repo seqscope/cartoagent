@@ -1,0 +1,24 @@
+roi	layer	column	K	label	color	mass	pct	coverage	pct_of_labeled	members	background	total	all_layers_coverage	sample	dataset
+infiltrate_01	scres1	0	29	29:Immune cells T cell and macrophage	#ff98ff	133087	0.709585	0.986543	0.719265		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	0	19	19:Stromal cells: fibroblast, VSMC/pericyte and mesangial	#4c9900	35138	0.187347	0.986543	0.189902		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	0	16	16:Peritubular capillary endothelium	#3232cc	6314	0.0336646	0.986543	0.0341238		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	0	9	9:Residual sink for unmatched immune and cycling genes (reference thin-limb profile)	#65b2ff	5841	0.0311427	0.986543	0.0315675		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	0	-2	Other labels	#a6a6a6	4652	0.0248033	0.986543	0.0251416	0,3,6,8,11,15,17,18,20,21,22,24,25,26,27,28	False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	scres1	0	-1	Unlabeled	#d9d9d9	2524	0.0134573	0.986543			False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	10	10:Resident macrophages (CD163+ MRC1+ LYVE1+)	#b265ff	4179	0.0222813	0.998523	0.0223143		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	15	15:Classical monocytes (FCN1+ RETN+)	#009999	11518	0.061411	0.998523	0.0615018		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	23	23:Plasma cells	#993366	6334	0.0337712	0.998523	0.0338212		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	22	22:Cytotoxic CD8 T cells (GZMK+)	#7f32cc	6485	0.0345763	0.998523	0.0346275		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	13	13:T-cell zone program (CCR7+ IL7R+ T cells with LAMP3+ and LILRA4+ DC)	#999900	58742	0.313197	0.998523	0.31366		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	17	17:Naive B cells	#990099	60979	0.325124	0.998523	0.325605		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	20	20:Interstitial fibroblasts (PTGDS+ DPT+ CCL19+)	#007300	14918	0.0795389	0.998523	0.0796566		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	1	1:Interstitial fibroblasts (C7+ KCNK3+)	#edee00	4889	0.0260669	0.998523	0.0261054		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	12	12:Venous peritubular endothelium (DNASE1L3+ ACKR1+)	#990000	5645	0.0300977	0.998523	0.0301422		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	-2	Other labels	#a6a6a6	13590	0.0724584	0.998523	0.0725655	0,2,4,5,6,7,9,11,14,18,19,21,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47	False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	t12-f48	1	-1	Unlabeled	#d9d9d9	277	0.00147689	0.998523			False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	23	23:Immune infiltrate, mixed T, B and plasma cells with macrophages	#993366	113872	0.607136	0.998843	0.607839		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	2	2:Proximal tubule, ANPEP/NAT8-high (likely straight segment)	#65ff65	18381	0.0980027	0.998843	0.0981162		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	15	15:Stromal cells, mixed fibroblasts and vascular smooth muscle	#009999	38727	0.206482	0.998843	0.206722		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	10	10:Peritubular capillary and venular endothelium (ACKR1+)	#b265ff	11558	0.0616243	0.998843	0.0616956		False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	-2	Other labels	#a6a6a6	4801	0.0255977	0.998843	0.0256273	0,5,7,8,9,11,12,13,14,16,17,22	False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc
+infiltrate_01	xeniumranger-cell	2	-1	Unlabeled	#d9d9d9	217	0.00115699	0.998843			False	187556	0.986191	xenium-human-kidney-igan-bull2024-20260615-sc	kidney-sc

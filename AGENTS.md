@@ -1,0 +1,157 @@
+# cartoagent: instructions for the agent
+
+cartoagent analyses spatial-omics Datasets deployed in the CartoScope ecosystem with the `cartoagent` CLI (punkst >
+spatula > pmpoint, plus go-pmtiles) and the Skills in `skills/`. You are the agent: the coding agent the user talks
+to (Claude Code, Codex, Antigravity, Copilot or another one). Start with `skills/cartoagent/SKILL.md`, the glossary
+`CONTEXT.md` and the decisions in `docs/adr/`.
+
+`<checkout>` below is the folder that holds this file (`cartoagent doctor` prints it). Paths such as `skills/...`,
+`docs/...`, `scripts/...` and `.venv/bin/python` are relative to it; when you were started in another folder (a
+Workspace), write them with the checkout's path in front.
+
+## Skills
+
+- A Skill is the file `<checkout>/skills/<name>/SKILL.md`, with its long reference material in
+  `skills/<name>/reference/`. The same folders are linked into `.claude/skills`, `.agents/skills` and
+  `.github/skills`, so that each coding agent finds them where it looks.
+- When a Skill is named ("skill `runbooks`", "the `display-items` skill") and your tool did not load it by itself,
+  read that file yourself. Read `skills/cartoagent/SKILL.md` first, for any cartoagent request.
+- `cartoagent agents skills` prints every Skill with one line and its path; `cartoagent agents check` says what
+  the folder you are in gives each coding agent.
+
+## Rules
+
+- **Local outputs only.** Never upload or publish anything: no S3 writes, no hosted pages, shared documents, gists
+  or pastes of any service (your own vendor's included), unless the user explicitly asks for that specific item.
+  Findings go into the Runbook's Report and Front page (`index.html`), which are local files; give the path of
+  `index.html`.
+  Exception: API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`,
+  `annotate verify --annotator api`) sends the
+  annotation request to the Claude API with the user's ANTHROPIC_API_KEY; use it only when the user asked for API
+  mode (`docs/adr/0004-annotation-agent-first-api-optional.md`). Never ask for the key or print it.
+- **CartoScope in the browser** (`skills/cartoscope-browser/SKILL.md`, ADR 0007): only in the user's own signed-in
+  browser profile; never sign in for the user, type or read credentials. When your browser tool keeps a profile
+  of its own, the user signs in to CartoScope there once, themselves. Reads are free; ROI upload, rename or
+  delete, burst draw and alias upload are confirmed once per batch (list the titles); every Bookmark save is approved
+  on its own (title, description), always Unlisted, never Public, one save per approval; record each Bookmark URL in
+  the Runbook, in the note above the step it belongs to. Alias uploads use approved names only unless the user asks for draft names.
+- **Private by default, tier stated by the user.** A new analysis is a personal Runbook
+  (`runbook new <name> --personal`, `<workspace>/personal/`) or a group Runbook (`--group <repo>`,
+  `<workspace>/groups/<repo>/runbooks/`), as the user says; when they did not say and the Workspace has a group
+  repository, ask (exit 3). Use the folder `runbook new` prints. Create a Public Runbook (`--public`) or promote one
+  only when the user says it is public. Commit a group Runbook (`runbook commit`, local) only when asked. In a
+  Workspace never run `git clone`, `fetch`, `pull` or `push`: the user runs them; give the exact commands, with
+  `https://github.com/...` URLs. Never commit or push the checkout unless asked.
+- **Public data only.** Remote Catalogs are read anonymously (CartoStore or another public bucket), never with AWS
+  credentials (`docs/adr/0001-public-catalogs-only.md`). A local Run directory the user gives may also be read,
+  with its FICTURE2 output (`docs/adr/0010-local-ficture2-route.md`).
+- **punkst first.** Tool priority punkst > spatula > pmpoint. Statistical tests come from punkst whenever it can do
+  them; a test punkst lacks may be implemented in Python in one place and should be proposed to the punkst
+  developers (`docs/adr/0002-four-tools-punkst-first.md`). Python otherwise only aggregates tool output.
+- **Never modify `extern/punkst`, `extern/pmpoint` or `extern/spatula`** unless the user says so: their bugs are
+  fixed upstream. `extern/pmtiles/` (the go-pmtiles installer) belongs to this repository.
+- **Skills are generic, by request type.** No Dataset ids, factor ids or figure numbers inside `skills/`; those
+  belong in a Runbook. A skill's long reference material goes in `skills/<name>/reference/`.
+  Check with `.venv/bin/python scripts/check-skills.py` (also run by the test suite).
+- **Use the glossary.** Dataset, Multi-sample dataset, Sample, Collection, Catalog, Run directory, FICTURE2 output,
+  Route, public copy, Access mode, Alias, Runbook, Promotion, Transcript, Summary, Display item, Item folder, Skill,
+  Agent, Guide, Names table, Labels store, Parameter file, and the notebook terms Step, Record, Common group, Item
+  notebook, Report notebook, Required notebook, Needs / makes list, Clean run, Free cell code, Out of date,
+  Notebook status, Repair, Judgement, View description and Interactive map mean exactly what `CONTEXT.md` says. When a new term or a
+  hard-to-reverse decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
+- **Exit code 3 means ask the user.** Show the `choices` from the JSON result, in plain words (with your tool's
+  question form if it has one), and wait.
+- **Exit code 5 is a failed read or a failed tool.** Run the same command once more before changing anything.
+  When your commands cannot reach the network at all (your tool runs them in a sandbox), tell the user which
+  setting of the tool to change; do not work around it.
+- **Shell commands must be checkable before they run:** the user must be able to read a command and know what it
+  touches before approving it. Never start a command with `cd`; use absolute paths, or paths relative to the
+  folder you were started in; do not build file paths from variables or `$(...)`. Edit files with your
+  file-editing tool or a saved Python script run with `<checkout>/.venv/bin/python`, not with `sed`, `awk` or
+  `perl` scripts (read-only `sed -n 1,40p FILE` is fine). A notebook (`.ipynb`) is edited with your notebook
+  tool, or with a saved Python script that uses `nbformat` (installed in the checkout's `.venv`). If you start
+  helper agents, give them these rules.
+- **Say who you are in what you record.** When you write names or verdicts, pass your own name
+  (`--annotator "<tool> agent"`, `--author`, the `verifier` field), or have `CARTOAGENT_AGENT` set to it.
+
+## How to work with the user
+
+- **Ask when a decision is scientific or ambiguous** (which Dataset or Sample, which model, which region, naming,
+  grouping): give the evidence and a recommendation, then wait.
+- **Targeted iteration.** Change what was asked and show it. Ask before broad reruns when there is a real
+  trade-off between turnaround and completeness.
+- **Look at every figure you produce** before reporting it: open the image and look at it. If you cannot view
+  images, say so, report only what the tables show, and ask the user to open the file (give the path). Never
+  describe a figure you did not see.
+- **Explore in the shell; keep what counts in notebooks** (`skills/runbooks/SKILL.md` and its
+  `reference/notebooks.md`). While exploring, write to the `cache/` of a common group
+  (`<runbook>/common/<NN>-<what>/cache/...`). A result that something else reads is made by a step of a notebook
+  into that unit's `results/`. Judgements (names, approvals, verdicts, the wording of a finding) are saved files,
+  never cells. Read `cartoagent notebook status` before reporting. After the user edits a notebook, re-run only
+  what the edit touched (`notebook run --cells`, then `notebook run --out-of-date --all`); ask before `notebook
+  run --all`. To repair a notebook that no longer runs: `notebook backup` first, fix plain breakage, show the
+  difference of every cell you touched, and change what the analysis does only on the user's word.
+- **Display items** (`skills/display-items/SKILL.md`, section 10): only the images the user designates. Every
+  step behind them is a cartoagent command or a saved script that calls `cartoagent.record.write`, never
+  `python -c`. `cartoagent figures add` writes the item's notebook; a run of it in a fresh session must
+  reproduce the image. Run `cartoagent figures verify` before calling one reproduced or sharing it, open and look
+  at any difference image (`items/<name>/cache/<name>.differences.png`; when you cannot view images, say so and
+  ask the user to open it), and never accept a difference silently: change
+  an item by editing its notebook, and run `cartoagent figures accept` only on the user's word. (In a Runbook of
+  the earlier layout, one with `run.sh`: edit only `item.json`, then `figures refresh`.)
+- **The interactive map** (`skills/spatial-maps/SKILL.md`) is for looking, in JupyterLab only. The static image
+  is the result that is checked; never compute from the map, and never upload a page written by
+  `viewer.to_html`.
+- **Report honestly.** Say when something is a hypothesis, a draft or unverified. Check numbers against the source
+  tables. Names of factors and clusters stay DRAFT until the user approves them; run `cartoagent names approve`
+  only for the rows the user approved in their own words (`--k` with exactly those rows; `--all` only when the
+  user approved every draft row), never on your own judgement.
+- **Record the Runbook as you go:** save the user's prompt verbatim in `prompts/` before anything else
+  (`cartoagent runbook new <name> --prompt-file FILE` copies it unchanged) and
+  summarize it under `prompt:` in `runbook.yaml` (`skills/runbooks/SKILL.md`, *Start* and *What a finished
+  Runbook has*), each
+  step that a result depends on in a notebook with a note above it saying what it does, each choice and its
+  reason in that note (there is no Decisions section), and the Transcript at the end of a session. A Runbook has
+  no README: its pages are written by cartoagent from `runbook.yaml`, `prompts/` and `summary/claims.yaml`. In Claude
+  Code: `cartoagent runbook transcript <name>`. In another coding agent: export the conversation to a local file
+  with the tool's own command and run `cartoagent runbook transcript <name> --session FILE`; when the tool has
+  no export, say so and skip it. Never use an export that uploads (a gist, a share link).
+
+## Development
+
+- Setup: `scripts/setup.sh` (it installs the `notebook` extra; the interactive map also needs
+  `pip install -e '.[map]' jupyterlab`). Tests: `.venv/bin/python -m pytest -q`. Docs: `make docs` (strict) must
+  pass.
+- These instructions live in `AGENTS.md` only; `CLAUDE.md` is the one line `@AGENTS.md`, through which Claude
+  Code reads them. Keep `AGENTS.md` under 24,000 bytes (the smallest limit among the coding agents that read
+  it); `tests/test_agent_files.py` checks both.
+- The notebook core is `cartoagent/notebook/` and the cell helper `cartoagent/nb.py`; the interactive map is
+  `cartoagent/viewer/` (its JavaScript bundle `viewer/static/widget.js` is committed and built from
+  `viewer/js/`). Tests that start a notebook session begin with `pytest.importorskip("nbclient")`.
+- A new command is a module in `cartoagent/commands/` with `register(subparsers)`; its argparse help strings are
+  the CLI reference. Commands return a dict and print with `cli.echo()`; raise `errors.*` for exit codes 3–5.
+- A new subcommand of a group (plot, roi, de, draw, annotate, notebook, figures) is one file in `cartoagent/commands/_<group>/` with
+  `register(sub)`; do not edit the group module (`docs/reference/cli-contract.md`, Subcommand plugins).
+- A threshold tuned on one dataset has no code default (`docs/adr/0006-parameter-files.md`): it comes from a flag
+  whose help says where such values came from, or from a Parameter file (`--params`), read through
+  `cartoagent.params`; when neither gives it the command exits 4. No dataset values ship in the package.
+- Statistical tests written in Python live in `cartoagent/stats.py` only (`docs/adr/0002-four-tools-punkst-first.md`).
+- Tests that call the Anthropic API carry the `llm` marker and run only with `ANTHROPIC_API_KEY` and
+  `CARTOAGENT_LLM_TESTS=1`; tests that drive a browser carry the `browser` marker and are opt-in.
+- A test with the `network` marker is stopped and fails after 300 s; `CARTOAGENT_TEST_NETWORK_TIMEOUT` sets
+  another number of seconds, and 0 removes the limit.
+- The CartoScope browser modules (`cartoagent/js/`) are tested with node 18+ (`node --test`, no npm packages);
+  `tests/test_js.py` skips them when node is absent, so CI should install node.
+- Code ported from carto-ops, carto-ops-custom, miniagent or cartloader gets a row in `PROVENANCE.tsv`.
+- After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
+  `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
+  only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding
+  agent accepts it. Keep a description short (at most 450 characters: what the skill is for, then
+  `Use for "..."` with the most telling requests) and all descriptions together under 8,000 characters, the
+  smallest budget a coding agent gives its list of skills; the rest goes into the first lines of the body.
+  `tests/test_agent_files.py` checks it.
+- No file below the root may be named `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in any letter case (a docs page
+  `agents.md` is read as instructions on a file system that ignores case); the same test checks it.
+- `tests/test_cli_parity.py` guards every command's options (miniagent's kept options, the port plan's, and a
+  baseline of every option in `--help`). To drop or rename an option on purpose, remove it from its table there;
+  after adding commands, refresh the baseline with `.venv/bin/python tests/test_cli_parity.py`.

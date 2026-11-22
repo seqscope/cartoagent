@@ -20,7 +20,7 @@ from cartoagent.errors import ToolFailure, UserFixableError
 
 log = logging.getLogger("cartoagent")
 
-_STATE = {"dry_run": False, "threads": None, "commands": []}
+_STATE = {"dry_run": False, "threads": None, "commands": [], "argv": None}
 
 KNOWN_TOOLS = ("punkst", "spatula", "pmpoint", "pmtiles")
 
@@ -36,6 +36,23 @@ def configure(dry_run=False, threads=None):
     _STATE["dry_run"] = bool(dry_run)
     _STATE["threads"] = threads
     _STATE["commands"] = []
+
+
+def set_invoked_argv(argv):
+    """Set the command line that records written from now on carry (cli.invoke: the argv it was given, with
+    'cartoagent' first), or None for the command line of this process. Returns the previous value, which the
+    caller puts back when its command ends. Not touched by configure()."""
+    previous = _STATE["argv"]
+    _STATE["argv"] = list(argv) if argv is not None else None
+    return previous
+
+
+def command_line():
+    """The cartoagent command line a record carries: the argv of the command running through cli.invoke, else
+    the command line of this process (a `cartoagent` run from the shell)."""
+    if _STATE["argv"] is not None:
+        return list(_STATE["argv"])
+    return ["cartoagent"] + sys.argv[1:]
 
 
 def is_dry_run():
@@ -262,6 +279,106 @@ def relativize(obj, folder):
     return fix(obj)
 
 
+CACHE_MARK, TMP_MARK, CHECKOUT_MARK, HOME_MARK = "<cache>", "<tmp>", "<checkout>", "<user-home>"
+# Keys of a Record that hold what the user typed and what was read and written. In a notebook step a path there
+# that is outside the Runbook stays as typed (the notebook's run file finds the files a step read through it),
+# except a path in the cache or a program path.
+_TYPED_KEYS = ("argv", "inputs", "outputs", "output_checksums", "script", "step", "names")
+
+
+def in_notebook_step():
+    """True in the process of one step of a notebook: the cell helper (cartoagent.nb) sets
+    $CARTOAGENT_RECORD_ROOT, the Runbook folder, for the process it starts."""
+    return bool(os.environ.get("CARTOAGENT_RECORD_ROOT"))
+
+
+def mask_machine_paths(obj, folder=None, internal=True):
+    """`obj` (a string, or lists/dicts of them) without the absolute paths of this machine, for a file a notebook
+    step writes into a tracked folder. A path inside `folder` (the Runbook) becomes relative to it; the path of
+    an external tool or of this Python becomes the program's name (`pmtiles`, `python`); the cache folder
+    becomes `<cache>`. With `internal` also: the temporary folders become `<tmp>`, the rest of the checkout
+    `<checkout>` and of the user's home folder `<user-home>`. A path is replaced only where it starts a word."""
+    import re
+    import tempfile
+    if folder is not None:
+        obj = relativize(obj, folder)
+    subs = {}
+
+    def add(p, to, is_file=False):
+        if p:
+            for s in (str(Path(p).absolute()), str(Path(p).resolve())):
+                if s != "/":
+                    subs.setdefault(s, (to, is_file))
+
+    for tool in KNOWN_TOOLS:
+        add(find_binary(tool), tool, True)
+    add(sys.executable, "python", True)
+    add(paths.cache_dir(), CACHE_MARK)
+    if internal:
+        for t in (tempfile.gettempdir(), "/tmp", "/var/tmp"):
+            add(t, TMP_MARK)
+        add(paths.home(), CHECKOUT_MARK)
+        add(Path.home(), HOME_MARK)
+    pat = re.compile(r"(?<![\w.~/-])(" + "|".join(re.escape(s) for s in sorted(subs, key=len, reverse=True))
+                     + r")(/|(?=[\s'\"=:,;)\]>]|$))")
+
+    def sub(m):
+        to, is_file = subs[m.group(1)]
+        return m.group(0) if is_file and m.group(2) else to + m.group(2)
+
+    def fix(v):
+        if isinstance(v, str):
+            return pat.sub(sub, v)
+        if isinstance(v, Path):
+            return fix(str(v))
+        if isinstance(v, dict):
+            return {k: fix(x) for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [fix(x) for x in v]
+        return v
+    return fix(obj)
+
+
+def unmask_machine_path(p):
+    """A path that mask_machine_paths wrote (`<cache>/...`, `<tmp>/...`, `<checkout>/...`, `<user-home>/...`) as the
+    path on this machine; any other text comes back unchanged."""
+    import tempfile
+    s = str(p)
+    for mark, real in ((CACHE_MARK, paths.cache_dir), (TMP_MARK, tempfile.gettempdir), (CHECKOUT_MARK, paths.home),
+                       (HOME_MARK, Path.home)):
+        if s == mark or s.startswith(mark + "/"):
+            base = real()
+            return str(Path(base)) + s[len(mark):] if base else s
+    return s
+
+
+def machine_paths_left(obj):
+    """The absolute paths of this machine still in `obj` (strings, or lists/dicts of them): any text holding the
+    home folder or the checkout, and any word that starts with `/` (also after `-I` or `file://`) whose first
+    folder exists here (`/Volumes/x`, `/scratch/me/x`, `/tmp/x`). Used to say so when a notebook step's Record keeps such a path."""
+    import re
+    known = [str(Path(p).resolve()) for p in (Path.home(), paths.home()) if p]
+    known += [str(Path(p).absolute()) for p in (Path.home(), paths.home()) if p]
+    word = re.compile(r"(?:^|(?<=[\s'\"=(\[,])|(?<=-[A-Za-z])|(?<=://))(/[^\s'\"=:,;)\]]+)")
+    found = []
+
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            hits = [m.group(1) for m in word.finditer(v)
+                    if len(Path(m.group(1)).parts) > 2 and Path("/", Path(m.group(1)).parts[1]).is_dir()]
+            if not hits and any(k != "/" and k in v for k in known):
+                hits = [v]
+            found.extend(h for h in hits if h not in found)
+    walk(obj)
+    return found
+
+
 def _relative_cwd(folder):
     """cwd relative to `folder` when one contains the other (e.g. '../../..' from a Runbook to the checkout),
     else None: a path through unrelated directories would still name the machine's layout."""
@@ -289,20 +406,43 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
                      argv=None, script=None):
     """Write <out_prefix>[.<kind>].provenance.json describing how the outputs were made. relative_to: a folder
     (a Runbook) whose absolute paths are recorded relative to it, cwd included, for a file tracked there.
-    argv: the command line to record (default: this `cartoagent` command); script: {path, sha256} of a custom
+    argv: the command line to record (default: command_line()); script: {path, sha256} of a custom
     script that made the outputs (cartoagent.record). Besides the original keys (record version 1) every record
     carries record_version, code (full commit, uncommitted edits and their files), tool_versions, python (library
     versions), output_checksums, and sha256 + size of every input dict naming a local `file`
-    (docs/reference/display-items-format.md)."""
+    (docs/reference/display-items-format.md).
+
+    The Record of a notebook step (written with $CARTOAGENT_RECORD_ROOT set) has paths of two kinds. Relative
+    to the Runbook: its outputs, the script, cwd, an argument that is an existing path with a slash in it, and
+    any path that was absolute. As typed, relative to the unit folder (the Record's cwd): `--out`, a
+    `name=path` value, an argument without a slash, and a relative `file` under inputs. To know which files a
+    step read and wrote, read the notebook's run file (cartoagent.notebook.runfile), not the Record. Such a
+    Record holds no path of the checkout's cache, temporary folders or programs (mask_machine_paths): programs
+    by name, the cache as `<cache>/...`, temporary folders as `<tmp>/...`. It is not free of every absolute
+    path: a file outside the Runbook that the user typed or the command read (argv, inputs) keeps its path,
+    unless it is in the cache, and a path glued to other text (`-I/dir`, `file:///dir`) is not recognised. When
+    such a path stays, the command warns (the warning shows in the cell), naming the keys, not the paths."""
     if _STATE["dry_run"]:
         return None
     path = Path(f"{out_prefix}{'.' + kind if kind else ''}.provenance.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     outputs = [str(o) for o in (outputs or [])]
+    # A step of a notebook (cartoagent.nb sets these three for the process of one step): the Record is written
+    # relative to the Runbook, says which step made it, and its path is added to the step's list of Records.
+    step_root = os.environ.get("CARTOAGENT_RECORD_ROOT") if relative_to is None else None
+    if step_root:
+        relative_to = step_root
+        outputs = [str(Path(o).resolve()) for o in outputs]     # then every output is relative to the Runbook
+    step = None
+    if os.environ.get("CARTOAGENT_STEP"):
+        try:
+            step = json.loads(os.environ["CARTOAGENT_STEP"])
+        except ValueError:
+            log.warning("CARTOAGENT_STEP is not JSON; the Record does not name its step")
     rec = {
         "cartoagent_version": __version__,
         "git_commit": git_commit(),
-        "argv": list(argv) if argv is not None else ["cartoagent"] + sys.argv[1:],
+        "argv": list(argv) if argv is not None else command_line(),
         "cwd": os.getcwd() if relative_to is None else _relative_cwd(relative_to),
         "time": _dt.datetime.now().isoformat(timespec="seconds"),
         "inputs": _add_input_checksums(inputs or {}),
@@ -318,6 +458,8 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     }
     if script is not None:
         rec["script"] = script
+    if step is not None:
+        rec["step"] = step          # {notebook, key, cell_sha256, reads}
     dsmod = sys.modules.get("cartoagent.dataset")   # label names this command read (Names tables, draft use)
     names = dsmod.session_names_summary() if dsmod is not None else {}
     if names:
@@ -330,7 +472,22 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
         rec["argv"] = [str(Path(a).resolve()) if not a.startswith("-") and os.sep in a and Path(a).exists() else a
                        for a in rec["argv"]]
         rec = relativize(json.loads(json.dumps(rec, default=str)), relative_to)
+        if in_notebook_step():      # the Record sits beside tracked results: no path of this machine in it
+            rec = {k: mask_machine_paths(v, internal=k not in _TYPED_KEYS) for k, v in rec.items()}
+            left = {k: machine_paths_left(v) for k, v in rec.items()}
+            left = {k: v for k, v in left.items() if v}
+            if left:
+                log.warning("the Record %s keeps %d path(s) of this machine (under %s): this step names a file "
+                            "outside the Runbook, so the Record is not the same on another machine",
+                            path.name, sum(len(v) for v in left.values()), ", ".join(sorted(left)))
     path.write_text(json.dumps(json_safe(rec), indent=2, default=str, allow_nan=False) + "\n")
+    step_log = os.environ.get("CARTOAGENT_STEP_LOG")
+    if step_log:
+        try:
+            with open(step_log, "a") as fh:
+                fh.write(str(path.resolve()) + "\n")
+        except OSError as e:
+            log.warning("cannot append to CARTOAGENT_STEP_LOG=%s: %s", step_log, e)
     return path
 
 

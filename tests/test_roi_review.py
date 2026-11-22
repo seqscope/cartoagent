@@ -292,3 +292,52 @@ def test_merge_cli_writes_provenance(tmp_path, run_json):
     code, res = run_json("roi", "review", "merge", "--sheet", str(filled), "--cells", str(cells),
                          "-o", str(cells))
     assert code == 4
+
+
+def test_records_store_the_hashes_of_their_inputs(tmp_path, run_json):
+    """Both Records of `roi review` hold a sha256 beside each input file, in the form the notebook status reads,
+    so the merged table is found older than its basis; a Record written before that is still read."""
+    from pathlib import Path
+
+    from cartoagent import tools
+    from cartoagent.notebook import status as ST
+    root = tmp_path / "rb"
+    root.mkdir()
+    cat = make_single(tmp_path / "cat")
+    gj, sel = _fc(root), _sel(root, SEL)
+    code, res = run_json("roi", "review", "build", str(cat), "--geojson", str(gj), "--select", str(sel),
+                         "--sheet-cols", "call", "-o", str(root / "rv"))
+    assert code == 0, res
+    inp = json.loads((root / "rv" / "review.provenance.json").read_text())["inputs"]
+    assert inp["select_sha256"] == tools.sha256_file(sel) and inp["geojson_sha256"] == tools.sha256_file(gj)
+    assert inp["select"] == str(sel) and inp["geojson"] == str(gj) and "boundaries_sha256" not in inp
+    rows = _read(root / "rv" / "verification_sheet.tsv")
+    for r in rows:
+        r["verdict"] = "clean"
+    filled = root / "filled.tsv"
+    with open(filled, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter="\t")
+        w.writeheader()
+        w.writerows(rows)
+    cells = root / "cells.tsv"
+    cells.write_text("cell_id\tcall\nc1\ta\nc2\tb\n")
+    code, res = run_json("roi", "review", "merge", "--sheet", str(filled), "--cells", str(cells),
+                         "-o", str(root / "cells_verified.tsv"))
+    assert code == 0, res
+    rec_path = root / "cells_verified.verdicts.provenance.json"
+    rec = json.loads(rec_path.read_text())
+    inp = rec["inputs"]
+    assert inp == {"sheet": str(filled), "cells": str(cells), "sheet_sha256": tools.sha256_file(filled),
+                   "cells_sha256": tools.sha256_file(cells)}
+    assert sorted(Path(t).name for _, t, _, _ in ST._basis(inp)) == ["cells.tsv", "filled.tsv"]
+    assert ST.judgements_older(root) == []
+    # the sheet filled in again after the merge: the merged table is older than it
+    filled.write_text(filled.read_text().replace("clean", "spillover"))
+    notes = [n for n in ST.judgements_older(root) if n["path"] == "cells_verified.tsv"]
+    assert len(notes) == 1 and notes[0]["command"] == "roi review"
+    assert notes[0]["basis"] == [{"path": "filled.tsv", "detail": "changed"}]
+    # a Record written before the hashes were stored is still read: it has no basis, so nothing is reported
+    old = dict(rec, inputs={"sheet": str(filled), "cells": str(cells)})
+    assert ST._basis(old["inputs"]) == []
+    rec_path.write_text(json.dumps(old))
+    assert ST.judgements_older(root) == []

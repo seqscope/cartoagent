@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="cartoagent report">
+<title>toy: findings</title>
+<style>
+/* ma report: single-file findings report. Light/dark via tokens; no external fonts. */
+:root {
+  --bg: #fbfaf8; --surface: #ffffff; --surface-2: #f3f1ed; --border: #dedad3;
+  --text: #1d1c1a; --muted: #5f5b54; --faint: #8a857c;
+  --accent: #2856b8; --accent-soft: #e6ecfa; --hl: #fff3b0;
+  --ok: #1e7a3c; --ok-bg: #e2f3e7; --warn: #8a5a00; --warn-bg: #fbefd2;
+  --bad: #b3261e; --bad-bg: #fbe3e1; --open: #4a5568; --open-bg: #e9ecf1;
+  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.05);
+  --code-bg: #f4f2ee;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
+    --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
+    --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
+    --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
+    --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
+    --shadow: 0 1px 2px rgba(0,0,0,.4); --code-bg: #232321; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
+  --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
+  --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
+  --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
+  --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
+  --shadow: 0 1px 2px rgba(0,0,0,.4); --code-bg: #232321; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 64px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+code, pre { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code-bg); padding: .05em .3em; border-radius: 4px; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
+h2 { font-size: 1.45rem; margin: 0 0 .75rem; }
+h3 { font-size: 1.1rem; }
+h4 { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  margin: 1rem 0 .4rem; }
+p { margin: .5rem 0; }
+button { font: inherit; color: inherit; }
+
+.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1280px; margin: 0 auto; padding: .5rem 16px; display: flex; gap: 1rem;
+  align-items: center; }
+.topbar .brand { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 34ch; }
+.toc { display: flex; gap: .15rem; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.toc a { color: var(--muted); text-decoration: none; padding: .3rem .55rem; border-radius: 6px;
+  white-space: nowrap; font-size: .9rem; }
+.toc a:hover { background: var(--surface-2); color: var(--text); }
+.iconbtn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
+  padding: .3rem .6rem; cursor: pointer; font-size: .85rem; white-space: nowrap; }
+.iconbtn:hover { background: var(--surface-2); }
+
+main { max-width: 1280px; margin: 0 auto; padding: 0 16px 6rem; }
+section { padding: 2.2rem 0 .5rem; border-bottom: 1px solid var(--border); }
+section:last-child { border-bottom: 0; }
+.hero { padding: 2rem 0 1rem; }
+.hero h1 { font-size: 1.9rem; letter-spacing: -.01em; }
+.hero .sub { color: var(--muted); font-size: 1.05rem; margin-top: .3rem; }
+.meta-line { color: var(--faint); font-size: .85rem; margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.prose { max-width: 78ch; }
+.prose ul, .prose ol { padding-left: 1.3rem; margin: .4rem 0; }
+.badge { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-weight: 600; vertical-align: middle; }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.ditem { font-size: .75rem; padding: .02rem .4rem; border-radius: 999px; border: 1px solid var(--border); }
+.ditem.verified { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.ditem.unchecked { background: var(--open-bg); color: var(--open); border-color: transparent; }
+.ditem.differs, .ditem.failed { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+.note-local { font-size: .82rem; color: var(--faint); }
+
+.strip { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: .55rem .9rem; min-width: 8.5rem; }
+.stat .n { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .l { font-size: .8rem; color: var(--muted); }
+.ctx { border-collapse: collapse; margin: .8rem 0; font-size: .92rem; }
+.ctx th { text-align: left; color: var(--muted); font-weight: 500; padding: .2rem 1rem .2rem 0; vertical-align: top; white-space: nowrap; }
+.ctx td { padding: .2rem 0; }
+
+.pill { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .03em;
+  text-transform: uppercase; border-radius: 999px; padding: .12rem .55rem; white-space: nowrap; }
+.st-supported { color: var(--ok); background: var(--ok-bg); }
+.st-partial { color: var(--warn); background: var(--warn-bg); }
+.st-not-supported { color: var(--bad); background: var(--bad-bg); }
+.st-open { color: var(--open); background: var(--open-bg); }
+
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 1rem; align-items: center; }
+.chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  padding: .2rem .7rem; cursor: pointer; font-size: .85rem; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.search { border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 8px; padding: .3rem .6rem; font: inherit; font-size: .9rem; min-width: 14rem; }
+
+.claim { background: var(--surface); border: 1px solid var(--border); border-left-width: 4px;
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 0 0 1rem; box-shadow: var(--shadow); }
+.claim[data-status="supported"] { border-left-color: var(--ok); }
+.claim[data-status="partial"] { border-left-color: var(--warn); }
+.claim[data-status="not-supported"] { border-left-color: var(--bad); }
+.claim[data-status="open"] { border-left-color: var(--open); }
+.claim > header { display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap; }
+.claim .stmt { font-size: 1.02rem; max-width: 80ch; }
+.claim .chg { font-size: .75rem; color: var(--accent); }
+.claim .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 2rem; }
+@media (max-width: 860px) { .claim .cols { grid-template-columns: minmax(0, 1fr); } }
+.ev-thumbs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.thumb { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 0;
+  cursor: zoom-in; width: 148px; text-align: left; overflow: hidden; }
+.thumb img { width: 100%; height: 104px; object-fit: contain; display: block; background: #000; }
+.thumb span { display: block; font-size: .74rem; padding: .25rem .4rem; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-list { list-style: none; padding: 0; margin: .3rem 0; }
+.ev-list li { padding: .3rem 0; border-top: 1px dashed var(--border); font-size: .94rem; }
+.ev-list li:first-child { border-top: 0; }
+.num { font-variant-numeric: tabular-nums; font-weight: 650; text-decoration: none;
+  border-bottom: 1px dotted currentColor; }
+.num.lit { color: var(--warn); border-bottom-style: dashed; }
+.src { color: var(--faint); font-size: .8rem; }
+.caveats li { color: var(--muted); }
+
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+.card { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.card.wide { grid-column: 1 / -1; }
+.card .media { background: #0b0b0b; display: flex; align-items: center; justify-content: center;
+  height: 230px; cursor: zoom-in; }
+.card .media img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.card figcaption { padding: .7rem .9rem .8rem; font-size: .9rem; }
+.card figcaption .t { font-weight: 650; }
+.card .cap { color: var(--muted); }
+.card .row { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: center; margin-top: .4rem;
+  font-size: .82rem; color: var(--faint); }
+.card .row label { cursor: pointer; color: var(--muted); }
+.card .group-h { grid-column: 1 / -1; }
+.group-title { grid-column: 1 / -1; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--muted); margin-top: .6rem; }
+details.how summary { cursor: pointer; }
+details.how pre { white-space: pre-wrap; word-break: break-all; max-height: 14rem; overflow: auto;
+  background: var(--code-bg); padding: .5rem; border-radius: 6px; }
+.textcard { padding: 1rem 1.1rem; }
+
+.sankey { background: var(--surface); padding: .5rem; position: relative; }
+.sankey .sk-plot { width: 100%; min-height: 360px; }
+.sankey img.sk-png { max-width: 100%; display: block; margin: 0 auto; }
+.sankey svg text { fill: var(--text); font: 12px var(--font); }
+.sankey svg .stage { fill: var(--muted); font-weight: 600; }
+.sankey .sk-tools { display: flex; gap: .5rem; justify-content: flex-end; font-size: .8rem; color: var(--faint); align-items: center; }
+
+details.tbl { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  margin: 0 0 1rem; box-shadow: var(--shadow); }
+details.tbl > summary { padding: .7rem 1rem; cursor: pointer; font-weight: 600; }
+details.tbl > summary .src { font-weight: 400; margin-left: .5rem; }
+.tbl-body { padding: 0 1rem 1rem; }
+.tbl-tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .2rem 0 .6rem;
+  font-size: .85rem; color: var(--muted); }
+.tbl-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: 8px; }
+table.data { border-collapse: collapse; font-size: .84rem; width: max-content; min-width: 100%; }
+table.data th { position: sticky; top: 0; background: var(--surface-2); text-align: left;
+  padding: .4rem .6rem; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap;
+  user-select: none; }
+table.data th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .7em; }
+table.data th[aria-sort="descending"]::after { content: " \25BC"; font-size: .7em; }
+table.data td { padding: .3rem .6rem; border-bottom: 1px solid var(--border); white-space: nowrap;
+  max-width: 48ch; overflow: hidden; text-overflow: ellipsis; }
+table.data td.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.data tr.hl td { background: var(--hl); }
+table.data td.rn { color: var(--faint); text-align: right; }
+
+.diff ul { margin: .3rem 0 .8rem; padding-left: 1.2rem; }
+.diff .old { color: var(--faint); text-decoration: line-through; }
+.wdiff { max-width: 80ch; margin: .2rem 0 .4rem; }
+.wdiff del { color: var(--bad); background: var(--bad-bg); text-decoration: line-through; }
+.wdiff ins { color: var(--ok); background: var(--ok-bg); text-decoration: none; }
+.qlist li { margin: .5rem 0; max-width: 80ch; }
+pre.code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .8rem;
+  overflow: auto; max-height: 480px; font-size: .8rem; line-height: 1.45; }
+.codebar { display: flex; gap: .6rem; align-items: center; margin: .4rem 0; font-size: .85rem; }
+details.block { margin: 0 0 1rem; }
+details.block > summary { cursor: pointer; font-weight: 600; }
+
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(8,8,8,.92); color: #eee;
+  display: flex; flex-direction: column; }
+.overlay[hidden] { display: none; }
+.ov-bar { display: flex; gap: .8rem; align-items: center; padding: .6rem 16px; border-bottom: 1px solid #333; }
+.ov-bar .t { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-bar button, .ov-bar a { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 7px;
+  padding: .25rem .65rem; cursor: pointer; text-decoration: none; font-size: .85rem; }
+.ov-main { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; }
+.ov-main img { max-width: 96vw; max-height: calc(100vh - 140px); cursor: zoom-in; image-rendering: auto; }
+.ov-main.zoom { align-items: flex-start; justify-content: flex-start; }
+.ov-main.zoom img { max-width: none; max-height: none; cursor: zoom-out; image-rendering: pixelated; }
+.ov-cap { padding: .5rem 16px .8rem; font-size: .88rem; color: #ccc; max-height: 22vh; overflow: auto; }
+.ov-cap pre { white-space: pre-wrap; word-break: break-all; color: #aaa; }
+.cmp-grid { flex: 1; display: grid; gap: 6px; padding: 6px; min-height: 0; }
+.cmp-cell { display: flex; flex-direction: column; min-height: 0; border: 1px solid #333; border-radius: 6px; }
+.cmp-cell .h { font-size: .8rem; padding: .25rem .5rem; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-cell .s { flex: 1; overflow: auto; min-height: 0; }
+.cmp-cell img { display: block; width: calc(var(--z, 100) * 1%); }
+.cmpbar { position: fixed; right: 16px; bottom: 16px; z-index: 30; background: var(--text); color: var(--bg);
+  border-radius: 999px; padding: .45rem .6rem .45rem 1rem; display: flex; gap: .5rem; align-items: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.cmpbar[hidden] { display: none; }
+.cmpbar button { background: var(--bg); color: var(--text); border: 0; border-radius: 999px; padding: .25rem .7rem; cursor: pointer; }
+@media (max-width: 640px) {
+  .topbar .brand { display: none; }
+  .hero h1 { font-size: 1.5rem; }
+  .search { min-width: 0; width: 100%; }
+}
+@media print {
+  .topbar, .cmpbar, .chips, .tbl-tools { display: none; }
+  .claim, .card { break-inside: avoid; box-shadow: none; }
+}
+
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-in"><span class="brand">toy: findings</span>
+<nav class="toc" aria-label="Sections"><a href="#summary">Summary</a><a href="#claims">Claims (3)</a><a href="#sec-1">How the tiles were made</a><a href="#gallery">Gallery</a><a href="#tables">Tables</a><a href="#questions">Questions (1)</a><a href="#changes">Changes</a><a href="#commands">Commands</a><a href="#provenance">Provenance</a></nav>
+<button class="iconbtn" id="theme-btn" type="button" title="Switch theme">Theme: auto</button></div></div>
+<main>
+<div class="hero"><h1>toy: findings</h1><div class="meta-line"><span>Runbook <code>toy</code></span><span>Round 1</span><span>Date 2026-11-15</span><span>Built 2026-11-15T12:00:00</span><span>Local file; not published</span></div></div><section id="summary"><h2>Summary</h2><div class="prose"><p>Tile a carries <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> of the red signal of the two tiles. Both tiles: <a href="#item-panel" data-open="panel">Both tiles</a>.</p></div><div class="strip"><div class="stat"><div class="n">1</div><div class="l"><span class="pill st-supported">Supported</span></div></div><div class="stat"><div class="n">1</div><div class="l"><span class="pill st-partial">Partial</span></div></div><div class="stat"><div class="n">0</div><div class="l"><span class="pill st-not-supported">Not supported</span></div></div><div class="stat"><div class="n">1</div><div class="l"><span class="pill st-open">Open</span></div></div></div><table class="ctx"><tr><th>Dataset</th><td>none (two synthetic tiles)</td></tr><tr><th>Layers</th><td><code>tiles</code></td></tr></table><details class="block"><summary><span class="badge warn">2 check warnings</span></summary><ul><li>item tile_a: common/01-tiles/results/tiles.a.png is not a display item; make it one with `cartoagent figures add &lt;its source image&gt;` so that it can be rebuilt without an agent</li><li>item flow: common/03-flow/results/flow.sankey.png is not a display item; make it one with `cartoagent figures add &lt;its source image&gt;` so that it can be rebuilt without an agent</li></ul></details></section><section id="claims"><h2>Key messages and evidence</h2><div class="chips" id="claim-filter" data-active="all" role="group" aria-label="Filter claims"><button class="chip" data-v="all" aria-pressed="true">All</button><button class="chip" data-v="supported" aria-pressed="false">Supported (1)</button><button class="chip" data-v="partial" aria-pressed="false">Partial (1)</button><button class="chip" data-v="open" aria-pressed="false">Open (1)</button></div><article class="claim" id="claim-c_size" data-status="supported"><header><span class="pill st-supported">Supported</span><h3>1. The two tiles have the same size</h3></header><div class="stmt prose"><p>Tile a is <a class="num" href="#row-tiles-0" title="tile a, side in pixels (common/01-tiles/results/tiles.tsv, row 1, column size)">24</a> pixels wide, as tile b is. <a href="#item-panel" data-open="panel">Both tiles</a></p></div><div class="cols"><div><h4>Evidence</h4><div class="ev-thumbs"><button class="thumb" type="button" data-open="panel" title="Both tiles"><img data-ref="panel" alt="Both tiles"><span>Both tiles</span></button></div><ul class="ev-list"><li><a href="#item-panel" data-open="panel">Both tiles</a> <span class="src">both tiles side by side</span></li><li>tile a, side in pixels: <a class="num" href="#row-tiles-0" title="tile a, side in pixels (common/01-tiles/results/tiles.tsv, row 1, column size)">24</a> <span class="src">tiles.tsv row 1, size</span></li></ul></div><div><h4>Interpretation</h4><div class="prose"><p>The tiles can be compared pixel by pixel.</p></div><h4>Caveats</h4><ul class="caveats"><li>Only two tiles.</li></ul></div></div></article><article class="claim" id="claim-c_red" data-status="partial"><header><span class="pill st-partial">Partial</span><h3>2. Tile a carries about half of the red signal</h3></header><div class="stmt prose"><p>Its share is <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> (red sum <a class="num" href="#row-tiles-0" title="tile a, red sum (common/01-tiles/results/tiles.tsv, row 1, column red_sum)">73,316</a>; tile b: <a class="num" href="#row-tiles-1" title="tile b, red sum (common/01-tiles/results/tiles.tsv, row 2, column red_sum)">71,248</a>). <a href="#item-flow" data-open="flow">Red signal by tile</a></p></div><div class="cols"><div><h4>Evidence</h4><div class="ev-thumbs"><button class="thumb" type="button" data-open="flow" title="Red signal by tile"><img data-ref="flow" alt="Red signal by tile"><span>Red signal by tile</span></button><button class="thumb" type="button" data-open="tile_a" title="Tile a"><img data-ref="tile_a" alt="Tile a"><span>Tile a</span></button></div><ul class="ev-list"><li><a href="#item-tile_a" data-open="tile_a">Tile a</a> <span class="src">tile a alone</span></li><li>tile a, share of the red signal: <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> <span class="src">flow.shares.tsv row 1, share</span></li><li>Table: <a href="#item-tiles">The tiles table</a></li></ul></div><div><h4>Next</h4><ul><li>Draw a third tile.</li></ul></div></div></article><article class="claim" id="claim-c_names" data-status="open"><header><span class="pill st-open">Open</span><h3>3. The tile names are settled</h3></header><div class="stmt prose"><p>The names are in the names table; they follow <a href="#claim-c_size">The two tiles have the same size</a>.</p></div><div class="cols"><div></div><div></div></div></article></section><section id="sec-1"><h2>How the tiles were made</h2><div class="prose"><p>Colours are drawn from a seed; see the tiles notebook.</p></div></section><section id="gallery"><h2>Display items</h2><div class="chips" id="gallery-filter" data-active="all" role="group" aria-label="Filter display items"><button class="chip" data-v="all" aria-pressed="true">All</button><button class="chip" data-v="Tiles" aria-pressed="false">Tiles</button><button class="chip" data-v="Flows" aria-pressed="false">Flows</button><input class="search" id="gallery-q" type="search" placeholder="Search titles and captions" aria-label="Search gallery"></div><p class="note-local">Click an image to enlarge (arrow keys step, z or click zooms). Tick "compare" on two to six items to view them side by side.</p><div class="gallery"><div class="group-title" data-group="Tiles">Tiles</div><figure class="card" id="item-panel" data-item="panel" data-kind="image" data-has-png="0" data-group="Tiles" data-search="Both tiles Tile a (left) and tile b (right). items/01-panel/results/panel.panel.png Tiles"><div class="media" data-open="panel" tabindex="0" role="button" aria-label="Enlarge: Both tiles"><img id="img-panel" src="data:image/png;base64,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" alt="Both tiles"></div><figcaption><div class="t">Both tiles</div><div class="cap"><p>Tile a (left) and tile b (right).</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="panel"> compare</label><a href="../items/01-panel/results/panel.panel.png" target="_blank" rel="noopener">original</a><span class="ditem verified" title="rebuilt without an agent and identical to the original">display item 01-panel: verified 2026-11-15</span></div><details class="how"><summary>How it was made</summary><pre>cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel</pre></details></figcaption></figure><figure class="card" id="item-tile_a" data-item="tile_a" data-kind="image" data-has-png="0" data-group="Tiles" data-search="Tile a Tile a alone. common/01-tiles/results/tiles.a.png Tiles"><div class="media" data-open="tile_a" tabindex="0" role="button" aria-label="Enlarge: Tile a"><img id="img-tile_a" src="data:image/png;base64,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" alt="Tile a"></div><figcaption><div class="t">Tile a</div><div class="cap"><p>Tile a alone.</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="tile_a"> compare</label><a href="../common/01-tiles/results/tiles.a.png" target="_blank" rel="noopener">original</a></div><details class="how"><summary>How it was made</summary><pre>python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles</pre></details></figcaption></figure><div class="group-title" data-group="Flows">Flows</div><figure class="card wide" id="item-flow" data-item="flow" data-kind="sankey" data-has-png="1" data-group="Flows" data-search="Red signal by tile Each tile&#x27;s red sum.  Flows"><div class="sankey" data-spec="sk-flow" data-view="chart"><div class="sk-tools"><span class="sk-engine">static image (JavaScript off)</span><button class="iconbtn sk-toggle" type="button">Show static image</button></div><img class="sk-png" id="img-flow" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAJf0lEQVR4AQF0CYv2AP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+l1/i7Mjek3gAAAABJRU5ErkJggg==" alt="Red signal by tile (static image)"><div class="sk-plot" style="display:none"></div><script type="application/json" id="sk-flow">{"title": "Red signal by tile", "unit": "red", "stages": ["tile", "all"], "nodes": [{"id": "t:a", "label": "tile a", "stage": 0}, {"id": "t:b", "label": "tile b", "stage": 0}, {"id": "all", "label": "all tiles", "stage": 1}], "links": [{"source": 0, "target": 2, "value": 73316.0}, {"source": 1, "target": 2, "value": 71248.0}]}</script></div><figcaption><div class="t">Red signal by tile</div><div class="cap"><p>Each tile&#x27;s red sum.</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="flow"> compare</label><a href="../common/03-flow/results/flow.sankey.png" target="_blank" rel="noopener">original</a></div><details class="how"><summary>How it was made</summary><pre>python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow</pre></details></figcaption></figure></div></section><section id="tables"><h2>Tables</h2><p class="note-local">Numbers in the claims link to their source row, which is highlighted.</p><details class="tbl" id="item-tiles" open><summary>The tiles table<span class="src">common/01-tiles/results/tiles.tsv</span></summary><div class="tbl-body"><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter rows" data-table="tbl-tiles" data-count="cnt-tiles" aria-label="Filter rows"><span id="cnt-tiles">2 of 2 rows</span><span>Click a header to sort.</span><a href="../common/01-tiles/results/tiles.tsv" class="note-local">local file</a></div><div class="tbl-wrap"><table class="data" id="tbl-tiles"><thead><tr><th>#</th><th>tile</th><th>size</th><th>red_sum</th></tr></thead><tbody><tr id="row-tiles-0"><td class="rn" data-v="1">1</td><td title="a">a</td><td class="n">24</td><td class="n">73316</td></tr><tr id="row-tiles-1"><td class="rn" data-v="2">2</td><td title="b">b</td><td class="n">24</td><td class="n">71248</td></tr></tbody></table></div></div></details><details class="tbl" id="item-src-common-03-flow-results-flow-shares-tsv"><summary>flow.shares.tsv<span class="src">common/03-flow/results/flow.shares.tsv</span></summary><div class="tbl-body"><div class="cap prose"><p>Source table of numbers cited above (added automatically).</p></div><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter rows" data-table="tbl-src-common-03-flow-results-flow-shares-tsv" data-count="cnt-src-common-03-flow-results-flow-shares-tsv" aria-label="Filter rows"><span id="cnt-src-common-03-flow-results-flow-shares-tsv">2 of 2 rows</span><span>Click a header to sort.</span><a href="../common/03-flow/results/flow.shares.tsv" class="note-local">local file</a></div><div class="tbl-wrap"><table class="data" id="tbl-src-common-03-flow-results-flow-shares-tsv"><thead><tr><th>#</th><th>tile</th><th>red_sum</th><th>share</th></tr></thead><tbody><tr id="row-src-common-03-flow-results-flow-shares-tsv-0"><td class="rn" data-v="1">1</td><td title="a">a</td><td class="n">73316</td><td class="n">0.507153</td></tr><tr id="row-src-common-03-flow-results-flow-shares-tsv-1"><td class="rn" data-v="2">2</td><td title="b">b</td><td class="n">71248</td><td class="n">0.492847</td></tr></tbody></table></div></div></details></section><section id="questions"><h2>Open questions</h2><ol class="qlist"><li id="q-q1">Is a third tile needed? <span class="src">(claim: <a href="#claim-c_red">Tile a carries about half of the red signal</a>)</span></li></ol></section><section id="changes"><h2>Changes since the previous round</h2><p>First round for this report: nothing to compare yet. The next build will show what changed.</p><h4>Round history</h4><div class="tbl-wrap"><table class="data"><thead><tr><th>Round</th><th>Date</th><th>Supported</th><th>Partial</th><th>Not supported</th><th>Open</th><th>Numbers</th><th>Items</th></tr></thead><tbody><tr><td class="n">1</td><td>2026-11-15</td><td class="n">1</td><td class="n">1</td><td class="n">0</td><td class="n">1</td><td class="n">4</td><td class="n">4</td></tr></tbody></table></div><p class="note-local">Snapshots: <code>report/history</code></p></section><section id="commands"><h2>Commands</h2><details class="block" open><summary>README.md <span class="src">4 lines</span></summary><div class="codebar"><button class="iconbtn copy" type="button" data-target="cmd-1">Copy</button><code class="note-local">README.md</code></div><pre class="code" id="cmd-1"><code># toy
+
+A small Runbook for the notebook tests.
+</code></pre></details></section><section id="provenance"><h2>Provenance</h2><table class="ctx"><tr><th>Spec</th><td><code>report.yaml</code></td></tr><tr><th>Paths relative to</th><td><code>..</code></td></tr><tr><th>Built</th><td><code>2026-11-15T12:00:00</code></td></tr><tr><th>Build command</th><td><code>cartoagent report build</code></td></tr><tr><th>cartoagent</th><td><code>0.0.0-test (git n/a)</code></td></tr><tr><th>Images embedded</th><td><code>3 (0.0 MB; long side &lt;= 2000 px)</code></td></tr><tr><th>Interactive Sankey</th><td><code>plotly.js https://cdn.plot.ly/plotly-2.35.2.min.js if online, else built-in SVG</code></td></tr></table><details class="tbl" id="prov-files"><summary>4 provenance records</summary><div class="tbl-body"><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter (file or command)" data-table="tbl-prov" data-count="cnt-prov" aria-label="Filter provenance records"><span id="cnt-prov">4 rows</span></div><div class="tbl-wrap"><table class="data" id="tbl-prov"><thead><tr><th>Record</th><th>Command</th><th>Time</th></tr></thead><tbody><tr id="prov-0"><td>common/01-tiles/results/tiles.provenance.json</td><td title="python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles">python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles</td><td></td></tr><tr id="prov-1"><td>common/02-loose/results/loose.provenance.json</td><td title="python common/02-loose/scripts/loose.py --n 3 --out common/02-loose/results/loose">python common/02-loose/scripts/loose.py --n 3 --out common/02-loose/results/loose</td><td></td></tr><tr id="prov-2"><td>common/03-flow/results/flow.provenance.json</td><td title="python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow">python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow</td><td></td></tr><tr id="prov-3"><td>items/01-panel/results/panel.panel.plot.provenance.json</td><td title="cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel">cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel</td><td></td></tr></tbody></table></div></div></details></section>
+</main>
+<div class="overlay" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
+ <div class="ov-bar"><span class="t" id="lb-title"></span><button id="lb-prev" type="button">Prev</button>
+ <button id="lb-next" type="button">Next</button><a id="lb-orig" href="#" target="_blank" rel="noopener">Original file</a>
+ <button id="lb-close" type="button">Close (Esc)</button></div>
+ <div class="ov-main" id="lb-main"><img id="lb-img" alt=""></div>
+ <div class="ov-cap" id="lb-cap"></div>
+</div>
+<div class="overlay" id="compare" hidden role="dialog" aria-modal="true" aria-label="Compare items">
+ <div class="ov-bar"><span class="t">Side by side</span>
+ <label>Zoom <input type="range" id="cmp-zoom" min="50" max="400" step="10" value="100"></label><span id="cmp-zv">100%</span>
+ <label><input type="checkbox" id="cmp-sync" checked> sync scroll</label>
+ <button id="cmp-close" type="button">Close (Esc)</button></div>
+ <div class="cmp-grid" id="cmp-grid"></div>
+</div>
+<div class="cmpbar" id="cmpbar" hidden><span id="cmp-n">0 selected</span>
+<button id="cmp-open" type="button">Compare</button><button id="cmp-clear" type="button">Clear</button></div>
+<script type="application/json" id="report-data">{"items": {"panel": {"title": "Both tiles", "kind": "image", "caption_html": "\u003cp\u003eTile a (left) and tile b (right).\u003c/p\u003e", "orig": "../items/01-panel/results/panel.panel.png", "how": "cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel"}, "tile_a": {"title": "Tile a", "kind": "image", "caption_html": "\u003cp\u003eTile a alone.\u003c/p\u003e", "orig": "../common/01-tiles/results/tiles.a.png", "how": "python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles"}, "flow": {"title": "Red signal by tile", "kind": "sankey", "caption_html": "\u003cp\u003eEach tile\u0026#x27;s red sum.\u003c/p\u003e", "orig": "../common/03-flow/results/flow.sankey.png", "how": "python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow"}}, "round": 1}</script>
+<script>
+/* ma report: vanilla JS, no build step, works from file:// and offline. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var DATA = {};
+  try { DATA = JSON.parse(($("#report-data") || {}).textContent || "{}"); } catch (e) { DATA = {}; }
+  var ITEMS = DATA.items || {};
+
+  /* ---------------- theme ---------------- */
+  var THEME_KEY = "ca-report-theme";
+  function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
+  function setTheme(t) {
+    if (t === "auto") { document.documentElement.removeAttribute("data-theme"); }
+    else { document.documentElement.setAttribute("data-theme", t); }
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* storage blocked */ }
+    var b = $("#theme-btn"); if (b) { b.textContent = "Theme: " + t; }
+    renderAllSankeys();
+  }
+  function initTheme() {
+    var b = $("#theme-btn");
+    if (!b) { return; }
+    var t = getTheme();
+    if (t !== "auto") { document.documentElement.setAttribute("data-theme", t); }
+    b.textContent = "Theme: " + t;
+    b.addEventListener("click", function () {
+      var order = ["auto", "light", "dark"];
+      setTheme(order[(order.indexOf(getTheme()) + 1) % order.length]);
+    });
+  }
+  function isDark() {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t) { return t === "dark"; }
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+  /* ---------------- images: evidence thumbnails share the gallery's embedded data ---------------- */
+  function srcOf(id) { var im = document.getElementById("img-" + id); return im ? im.getAttribute("src") : null; }
+  function initThumbs() {
+    $$("img[data-ref]").forEach(function (im) {
+      var s = srcOf(im.getAttribute("data-ref"));
+      if (s) { im.src = s; }
+    });
+  }
+
+  /* ---------------- lightbox ---------------- */
+  var lb = null, lbIds = [], lbPos = 0, lastFocus = null;
+  function galleryImageIds() {
+    return $$(".card[data-kind='image'], .card[data-kind='sankey'][data-has-png='1']").filter(function (c) {
+      return c.style.display !== "none";
+    }).map(function (c) { return c.getAttribute("data-item"); });
+  }
+  function openLightbox(id) {
+    lb = lb || $("#lightbox");
+    if (!lb || !srcOf(id)) { var el = document.getElementById("item-" + id); if (el) { el.scrollIntoView({ block: "center" }); } return; }
+    lbIds = galleryImageIds();
+    if (lbIds.indexOf(id) < 0) { lbIds.unshift(id); }
+    lbPos = lbIds.indexOf(id);
+    if (lb.hidden) { lastFocus = document.activeElement; }
+    showLightbox();
+    lb.hidden = false;
+    document.body.style.overflow = "hidden";
+    $("#lb-close").focus();
+  }
+  function showLightbox() {
+    var id = lbIds[lbPos], it = ITEMS[id] || {};
+    var main = $("#lb-main");
+    main.classList.remove("zoom");
+    $("#lb-img").src = srcOf(id);
+    $("#lb-img").alt = it.title || id;
+    $("#lb-title").textContent = (lbPos + 1) + "/" + lbIds.length + "  " + (it.title || id);
+    $("#lb-cap").innerHTML = (it.caption_html || "") + (it.how ? "<pre>" + escapeHtml(it.how) + "</pre>" : "") +
+      (it.note ? "<div>" + escapeHtml(it.note) + "</div>" : "");
+    var o = $("#lb-orig");
+    if (it.orig) { o.href = it.orig; o.hidden = false; } else { o.hidden = true; }
+  }
+  function closeOverlays() {
+    var wasOpen = false;
+    ["#lightbox", "#compare"].forEach(function (s) { var e = $(s); if (e) { wasOpen = wasOpen || !e.hidden; e.hidden = true; } });
+    document.body.style.overflow = "";
+    /* give focus back to the thumbnail / button that opened the overlay */
+    if (wasOpen && lastFocus && lastFocus.focus && document.body.contains(lastFocus)) { lastFocus.focus(); }
+    lastFocus = null;
+  }
+  function initLightbox() {
+    lb = $("#lightbox");
+    if (!lb) { return; }
+    $("#lb-close").addEventListener("click", closeOverlays);
+    $("#lb-prev").addEventListener("click", function () { lbPos = (lbPos - 1 + lbIds.length) % lbIds.length; showLightbox(); });
+    $("#lb-next").addEventListener("click", function () { lbPos = (lbPos + 1) % lbIds.length; showLightbox(); });
+    $("#lb-img").addEventListener("click", function () { $("#lb-main").classList.toggle("zoom"); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { closeOverlays(); return; }
+      if (lb.hidden) { return; }
+      if (e.key === "ArrowLeft") { $("#lb-prev").click(); }
+      else if (e.key === "ArrowRight") { $("#lb-next").click(); }
+      else if (e.key === "z") { $("#lb-main").classList.toggle("zoom"); }
+    });
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-open]");
+      if (t) { e.preventDefault(); openLightbox(t.getAttribute("data-open")); }
+    });
+    document.addEventListener("keydown", function (e) {
+      var t = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("div[data-open]");
+      if (t && lb.hidden) { e.preventDefault(); openLightbox(t.getAttribute("data-open")); }
+    });
+  }
+
+  /* ---------------- compare ---------------- */
+  function selectedCompare() { return $$("input.cmp:checked").map(function (c) { return c.getAttribute("data-item"); }); }
+  function updateCmpBar() {
+    var n = selectedCompare().length, bar = $("#cmpbar");
+    if (!bar) { return; }
+    bar.hidden = n === 0;
+    $("#cmp-n").textContent = n + " selected";
+    $("#cmp-open").disabled = n < 2;
+  }
+  function openCompare() {
+    var ids = selectedCompare().filter(function (id) { return !!srcOf(id); });
+    if (ids.length < 2) { return; }
+    var grid = $("#cmp-grid");
+    grid.innerHTML = "";
+    var cols = ids.length <= 3 ? ids.length : (ids.length === 4 ? 2 : 3);
+    grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+    ids.forEach(function (id) {
+      var cell = document.createElement("div"); cell.className = "cmp-cell";
+      var h = document.createElement("div"); h.className = "h"; h.textContent = (ITEMS[id] || {}).title || id;
+      var s = document.createElement("div"); s.className = "s";
+      var im = document.createElement("img"); im.src = srcOf(id); im.alt = h.textContent;
+      s.appendChild(im); cell.appendChild(h); cell.appendChild(s); grid.appendChild(cell);
+    });
+    var syncing = false;
+    $$(".cmp-cell .s", grid).forEach(function (s) {
+      s.addEventListener("scroll", function () {
+        if (syncing || !$("#cmp-sync").checked) { return; }
+        syncing = true;
+        var fx = s.scrollLeft / Math.max(1, s.scrollWidth - s.clientWidth);
+        var fy = s.scrollTop / Math.max(1, s.scrollHeight - s.clientHeight);
+        $$(".cmp-cell .s", grid).forEach(function (o) {
+          if (o !== s) {
+            o.scrollLeft = fx * (o.scrollWidth - o.clientWidth);
+            o.scrollTop = fy * (o.scrollHeight - o.clientHeight);
+          }
+        });
+        window.requestAnimationFrame(function () { syncing = false; });
+      });
+    });
+    setZoom($("#cmp-zoom").value);
+    lastFocus = document.activeElement;
+    $("#compare").hidden = false;
+    $("#cmp-close").focus();
+    document.body.style.overflow = "hidden";
+  }
+  function setZoom(v) { $("#cmp-grid").style.setProperty("--z", v); $("#cmp-zv").textContent = v + "%"; }
+  function initCompare() {
+    if (!$("#compare")) { return; }
+    $$("input.cmp").forEach(function (c) { c.addEventListener("change", updateCmpBar); });
+    $("#cmp-open").addEventListener("click", openCompare);
+    $("#cmp-clear").addEventListener("click", function () { $$("input.cmp").forEach(function (c) { c.checked = false; }); updateCmpBar(); });
+    $("#cmp-close").addEventListener("click", closeOverlays);
+    $("#cmp-zoom").addEventListener("input", function (e) { setZoom(e.target.value); });
+    updateCmpBar();
+  }
+
+  /* ---------------- filters (claims by status, gallery by group/search) ---------------- */
+  function initChips(container, attr, targets, onChange) {
+    var chips = $$(".chip", container);
+    chips.forEach(function (ch) {
+      ch.addEventListener("click", function () {
+        var v = ch.getAttribute("data-v");
+        chips.forEach(function (o) { o.setAttribute("aria-pressed", o === ch ? "true" : "false"); });
+        container.setAttribute("data-active", v);
+        if (onChange) { onChange(); }
+      });
+    });
+  }
+  function initClaimFilter() {
+    var box = $("#claim-filter");
+    if (!box) { return; }
+    initChips(box, "data-status", null, function () {
+      var v = box.getAttribute("data-active") || "all";
+      $$(".claim").forEach(function (c) { c.style.display = (v === "all" || c.getAttribute("data-status") === v) ? "" : "none"; });
+    });
+  }
+  function initGalleryFilter() {
+    var box = $("#gallery-filter");
+    if (!box) { return; }
+    var q = $("#gallery-q");
+    function apply() {
+      var g = box.getAttribute("data-active") || "all";
+      var terms = (q && q.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+      $$(".gallery .card").forEach(function (c) {
+        var okG = g === "all" || c.getAttribute("data-group") === g;
+        var hay = (c.getAttribute("data-search") || "").toLowerCase();
+        var okQ = terms.every(function (t) { return hay.indexOf(t) >= 0; });
+        c.style.display = okG && okQ ? "" : "none";
+      });
+      $$(".gallery .group-title").forEach(function (h) {
+        var grp = h.getAttribute("data-group");
+        var any = $$(".gallery .card[data-group='" + cssEsc(grp) + "']").some(function (c) { return c.style.display !== "none"; });
+        h.style.display = any ? "" : "none";
+      });
+    }
+    initChips(box, "data-group", null, apply);
+    if (q) { q.addEventListener("input", apply); }
+  }
+  function cssEsc(s) { return String(s).replace(/["'\\]/g, "\\$&"); }
+
+  /* ---------------- tables: sort, filter, row highlight ---------------- */
+  function cellVal(td) { var t = td.getAttribute("data-v"); return t === null ? td.textContent : t; }
+  function initTables() {
+    $$("table.data").forEach(function (tbl) {
+      var ths = $$("thead th", tbl);
+      ths.forEach(function (th, ci) {
+        th.tabIndex = 0;   /* sortable from the keyboard too */
+        th.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); th.click(); } });
+        th.addEventListener("click", function () {
+          var dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+          ths.forEach(function (o) { o.removeAttribute("aria-sort"); });
+          th.setAttribute("aria-sort", dir);
+          var body = tbl.tBodies[0], rows = Array.prototype.slice.call(body.rows);
+          var numeric = rows.every(function (r) { var v = cellVal(r.cells[ci]).trim(); return v === "" || v === "NA" || !isNaN(Number(v)); });
+          var sgn = dir === "ascending" ? 1 : -1;
+          rows.sort(function (a, b) {
+            var x = cellVal(a.cells[ci]).trim(), y = cellVal(b.cells[ci]).trim();
+            if (numeric) {
+              var nx = x === "" || x === "NA" ? NaN : Number(x), ny = y === "" || y === "NA" ? NaN : Number(y);
+              if (isNaN(nx) && isNaN(ny)) { return 0; }
+              if (isNaN(nx)) { return 1; }
+              if (isNaN(ny)) { return -1; }
+              return sgn * (nx - ny);
+            }
+            return sgn * x.localeCompare(y, undefined, { numeric: true });
+          });
+          rows.forEach(function (r) { body.appendChild(r); });
+        });
+      });
+    });
+    $$("input.tbl-q").forEach(function (q) {
+      q.addEventListener("input", function () { filterTable(q); });
+    });
+  }
+  function filterTable(q) {
+    var tbl = document.getElementById(q.getAttribute("data-table"));
+    var terms = q.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, rows = tbl.tBodies[0].rows;
+    for (var i = 0; i < rows.length; i++) {
+      var txt = rows[i].textContent.toLowerCase();
+      var ok = terms.every(function (t) { return txt.indexOf(t) >= 0; });
+      rows[i].style.display = ok ? "" : "none";
+      if (ok) { shown++; }
+    }
+    var c = document.getElementById(q.getAttribute("data-count"));
+    if (c) { c.textContent = shown + " of " + rows.length + " rows shown"; }
+  }
+  function revealRow(id) {
+    var tr = document.getElementById(id);
+    if (!tr || tr.tagName !== "TR") { return false; }
+    var d = tr.closest("details");
+    if (d) { d.open = true; }
+    var tbl = tr.closest("table");
+    var q = $("input.tbl-q[data-table='" + tbl.id + "']");
+    if (q && q.value) { q.value = ""; filterTable(q); }
+    $$("tr.hl").forEach(function (r) { r.classList.remove("hl"); });
+    tr.classList.add("hl");
+    tr.scrollIntoView({ block: "center" });
+    return true;
+  }
+  function revealHash() {
+    var h = decodeURIComponent(location.hash.slice(1));
+    if (!h) { return; }
+    if (h.indexOf("row-") === 0) { revealRow(h); return; }
+    var el = document.getElementById(h);
+    if (el && el.tagName === "DETAILS") { el.open = true; }
+  }
+
+  /* ---------------- copy buttons ---------------- */
+  function initCopy() {
+    $$("button.copy").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var el = document.getElementById(b.getAttribute("data-target"));
+        var txt = el ? el.textContent : "";
+        function done() { var o = b.textContent; b.textContent = "Copied"; setTimeout(function () { b.textContent = o; }, 1200); }
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(el); done(); });
+        } else { fallbackCopy(el); done(); }
+      });
+    });
+  }
+  function fallbackCopy(el) {
+    try {
+      var r = document.createRange(); r.selectNodeContents(el);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      document.execCommand("copy"); s.removeAllRanges();
+    } catch (e) { /* select manually */ }
+  }
+
+  /* ---------------- Sankey: plotly when loaded, else a built-in SVG renderer ---------------- */
+  var plotlyOk = false;
+  function hexToRgba(c, a) {
+    if (!c) { return "rgba(128,128,128," + a + ")"; }
+    if (c.indexOf("rgb") === 0) { return c.replace(/rgba?\(([^)]+)\)/, function (m, x) { var p = x.split(","); return "rgba(" + p.slice(0, 3).join(",") + "," + a + ")"; }); }
+    var h = c.replace("#", "");
+    if (h.length === 3) { h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; }
+    var n = parseInt(h.slice(0, 6), 16);
+    if (isNaN(n)) { return "rgba(128,128,128," + a + ")"; }
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+  var PALETTE = ["#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f", "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#bab0ac"];
+  function nodeColor(n, i) { return n.color || PALETTE[i % PALETTE.length]; }
+  function fmt(v) { return v >= 100 ? Math.round(v).toLocaleString() : (Math.round(v * 100) / 100).toString(); }
+  function specOf(box) {
+    if (box._spec) { return box._spec; }
+    var s = document.getElementById(box.getAttribute("data-spec"));
+    try { box._spec = JSON.parse(s.textContent); } catch (e) { box._spec = null; }
+    return box._spec;
+  }
+  function renderAllSankeys() {
+    $$(".sankey[data-spec]").forEach(function (box) {
+      var sp = specOf(box), plot = $(".sk-plot", box);
+      if (!sp || !plot) { return; }
+      var png = $("img.sk-png", box);
+      if (box.getAttribute("data-view") === "png" && png) { png.style.display = ""; plot.style.display = "none"; return; }
+      if (png) { png.style.display = "none"; }
+      plot.style.display = "";
+      if (plotlyOk && window.Plotly) {
+        try { renderPlotly(plot, sp); box.setAttribute("data-engine", "plotly"); updateEngine(box); return; }
+        catch (e) { if (window.console) { console.warn("ma report: plotly failed, using the SVG renderer:", e); } }
+      }
+      renderSvg(plot, sp);
+      box.setAttribute("data-engine", "svg");
+      updateEngine(box);
+    });
+  }
+  function updateEngine(box) {
+    var e = $(".sk-engine", box);
+    if (e) { e.textContent = box.getAttribute("data-engine") === "plotly" ? "interactive (plotly.js)" : "built-in SVG (offline)"; }
+  }
+  function renderPlotly(el, sp) {
+    el.innerHTML = "";
+    var nodes = sp.nodes, total = {};
+    sp.links.forEach(function (l) { total[l.source] = (total[l.source] || 0) + l.value; });
+    var pos = nodePositions(sp);
+    var data = [{
+      type: "sankey", arrangement: "snap", valueformat: ",.0f", valuesuffix: sp.unit ? " " + sp.unit : "",
+      /* x/y keep the spec's stage columns and node order (plotly would otherwise re-sort the nodes);
+         nodes under 1% of their column get no text label (hover still names them) */
+      node: { label: nodes.map(function (n, i) { return pos.share[i] < 0.01 ? "" : n.label; }), x: pos.x, y: pos.y,
+        customdata: nodes.map(function (n) { return n.label; }), hovertemplate: "%{customdata}<br>%{value}<extra></extra>",
+        color: nodes.map(nodeColor), pad: 12, thickness: 16, line: { width: 0 } },
+      link: { source: sp.links.map(function (l) { return l.source; }), target: sp.links.map(function (l) { return l.target; }),
+        value: sp.links.map(function (l) { return l.value; }),
+        color: sp.links.map(function (l) { return l.color || hexToRgba(nodeColor(nodes[l.source], l.source), 0.38); }),
+        customdata: sp.links.map(function (l) { return nodes[l.source].label + " \u2192 " + nodes[l.target].label + "<br>" +
+          (100 * l.value / total[l.source]).toFixed(1) + "% of " + nodes[l.source].label; }),
+        hovertemplate: "%{customdata}<br>%{value}<extra></extra>" }
+    }];
+    var fg = cssVar("--text") || (isDark() ? "#eee" : "#222");
+    var nS = (sp.stages || []).length, ann = [];
+    (sp.stages || []).forEach(function (s, i) {
+      if (!s) { return; }   /* keep the stage index: an unnamed stage must not shift the others */
+      ann.push({ x: nS > 1 ? i / (nS - 1) : 0.5, y: 1, yanchor: "bottom", yshift: 6, xref: "paper", yref: "paper", text: "<b>" + escapeHtml(s) + "</b>",
+        showarrow: false, xanchor: nS === 1 ? "center" : (i === 0 ? "left" : (i === nS - 1 ? "right" : "center")), font: { color: fg } });
+    });
+    var h = Math.max(360, Math.min(900, 22 * maxStageCount(sp) + 120));
+    Plotly.newPlot(el, data, { margin: { l: 8, r: 8, t: 36, b: 8 }, height: h, font: { color: fg, size: 12 },
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", annotations: ann },
+      { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["select2d", "lasso2d"] });
+  }
+  function nodePositions(sp) {
+    /* plotly node centres in (0,1): column by stage, stacked in spec order, gaps of `gap` between nodes */
+    var n = sp.nodes.length, v = new Array(n).fill(0), vin = new Array(n).fill(0), byStage = {};
+    sp.links.forEach(function (l) { v[l.source] += l.value; vin[l.target] += l.value; });
+    var nS = Math.max(1, (sp.stages || []).length), x = [], y = [], share = [];
+    sp.nodes.forEach(function (nd, i) { v[i] = Math.max(v[i], vin[i]); (byStage[nd.stage] = byStage[nd.stage] || []).push(i); });
+    var clamp = function (a) { return Math.min(0.999, Math.max(0.001, a)); };
+    Object.keys(byStage).forEach(function (st) {
+      var ids = byStage[st].filter(function (i) { return v[i] > 0; });
+      var tot = ids.reduce(function (a, i) { return a + v[i]; }, 0) || 1, gap = ids.length > 1 ? 0.02 : 0;
+      var scale = 1 - gap * (ids.length - 1), acc = 0;
+      ids.forEach(function (i, k) {
+        share[i] = v[i] / tot;
+        y[i] = clamp(acc * scale + k * gap + share[i] * scale / 2);
+        acc += share[i];
+      });
+      byStage[st].forEach(function (i) {
+        x[i] = clamp(nS > 1 ? Number(st) / (nS - 1) : 0.5);
+        if (y[i] === undefined) { y[i] = 0.999; share[i] = 0; }
+      });
+    });
+    return { x: x, y: y, share: share };
+  }
+  function maxStageCount(sp) {
+    var c = {}; sp.nodes.forEach(function (n) { c[n.stage] = (c[n.stage] || 0) + 1; });
+    return Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; }));
+  }
+  function renderSvg(el, sp) {
+    var NS = "http://www.w3.org/2000/svg";
+    var W = Math.max(480, el.clientWidth || 900), nS = sp.stages.length || 1;
+    var nodes = sp.nodes.map(function (n, i) { return { i: i, n: n, inV: 0, outV: 0, inOff: 0, outOff: 0 }; });
+    sp.links.forEach(function (l) { nodes[l.source].outV += l.value; nodes[l.target].inV += l.value; });
+    var byStage = [];
+    nodes.forEach(function (d) { d.v = Math.max(d.inV, d.outV); (byStage[d.n.stage] = byStage[d.n.stage] || []).push(d); });
+    var pad = 10, top = 28, maxN = 0;
+    byStage.forEach(function (s) { if (s) { maxN = Math.max(maxN, s.length); } });
+    var H = Math.max(320, Math.min(900, 22 * maxN + 120)), avail = H - top - 10;
+    var k = Infinity;
+    byStage.forEach(function (s) {
+      if (!s) { return; }
+      var tot = s.reduce(function (a, d) { return a + d.v; }, 0);
+      if (tot > 0) { k = Math.min(k, (avail - pad * (s.length - 1)) / tot); }
+    });
+    if (!isFinite(k) || k <= 0) { k = 1; }
+    var nodeW = 14;
+    var x0 = 4, x1 = W - nodeW - 4;
+    var colX = function (s) { return nS === 1 ? x0 : x0 + (x1 - x0) * s / (nS - 1); };
+    byStage.forEach(function (s) {
+      if (!s) { return; }
+      var y = top;
+      s.forEach(function (d) { d.x = colX(d.n.stage); d.y = y; d.h = Math.max(1, d.v * k); y += d.h + pad; });
+    });
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", "100%");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", sp.title || "Sankey diagram");
+    var links = sp.links.map(function (l) { return { l: l, s: nodes[l.source], t: nodes[l.target] }; });
+    links.slice().sort(function (a, b) { return a.t.y - b.t.y; }).forEach(function (o) { o.sy = o.s.y + o.s.outOff; o.s.outOff += o.l.value * k; });
+    links.slice().sort(function (a, b) { return a.s.y - b.s.y; }).forEach(function (o) { o.ty = o.t.y + o.t.inOff; o.t.inOff += o.l.value * k; });
+    var gL = document.createElementNS(NS, "g");
+    links.forEach(function (o) {
+      var w = Math.max(0.5, o.l.value * k), xa = o.s.x + nodeW, xb = o.t.x, ya = o.sy + w / 2, yb = o.ty + w / 2, xm = (xa + xb) / 2;
+      var p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M" + xa + "," + ya + " C" + xm + "," + ya + " " + xm + "," + yb + " " + xb + "," + yb);
+      p.setAttribute("fill", "none"); p.setAttribute("stroke", o.l.color || nodeColor(o.s.n, o.s.i));
+      p.setAttribute("stroke-opacity", o.l.color ? "0.8" : "0.38"); p.setAttribute("stroke-width", w);
+      var t = document.createElementNS(NS, "title");
+      t.textContent = o.s.n.label + " \u2192 " + o.t.n.label + ": " + fmt(o.l.value) + (sp.unit ? " " + sp.unit : "") +
+        " (" + (100 * o.l.value / o.s.outV).toFixed(1) + "% of " + o.s.n.label + ")";
+      p.appendChild(t);
+      p.addEventListener("mouseenter", function () { p.setAttribute("stroke-opacity", "0.75"); });
+      p.addEventListener("mouseleave", function () { p.setAttribute("stroke-opacity", o.l.color ? "0.8" : "0.38"); });
+      gL.appendChild(p);
+    });
+    svg.appendChild(gL);
+    nodes.forEach(function (d) {
+      if (d.x === undefined) { return; }
+      var r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", d.x); r.setAttribute("y", d.y); r.setAttribute("width", nodeW); r.setAttribute("height", d.h);
+      r.setAttribute("fill", nodeColor(d.n, d.i));
+      var t = document.createElementNS(NS, "title"); t.textContent = d.n.label + ": " + fmt(d.v) + (sp.unit ? " " + sp.unit : "");
+      r.appendChild(t); svg.appendChild(r);
+      if (d.h >= 7) {
+        var last = d.n.stage === nS - 1 && nS > 1;
+        var tx = document.createElementNS(NS, "text");
+        tx.setAttribute("x", last ? d.x - 4 : d.x + nodeW + 4); tx.setAttribute("y", d.y + d.h / 2 + 4);
+        tx.setAttribute("text-anchor", last ? "end" : "start");
+        var lab = d.n.label.length > 40 ? d.n.label.slice(0, 39) + "\u2026" : d.n.label;
+        tx.textContent = lab; svg.appendChild(tx);
+      }
+    });
+    (sp.stages || []).forEach(function (s, i) {
+      if (!s) { return; }
+      var tx = document.createElementNS(NS, "text");
+      tx.setAttribute("class", "stage"); tx.setAttribute("y", 16);
+      tx.setAttribute("x", nS === 1 ? x0 : (i === 0 ? x0 : (i === nS - 1 ? x1 + nodeW : colX(i) + nodeW / 2)));
+      tx.setAttribute("text-anchor", i === 0 ? "start" : (i === nS - 1 ? "end" : "middle"));
+      tx.textContent = s; svg.appendChild(tx);
+    });
+    el.innerHTML = ""; el.appendChild(svg);
+  }
+  function initSankeyTools() {
+    $$(".sk-toggle").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var box = b.closest(".sankey");
+        box.setAttribute("data-view", box.getAttribute("data-view") === "png" ? "chart" : "png");
+        b.textContent = box.getAttribute("data-view") === "png" ? "Show chart" : "Show static image";
+        renderAllSankeys();
+      });
+    });
+    var t = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(t);
+      t = setTimeout(function () { if (!plotlyOk) { renderAllSankeys(); } }, 200);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
+
+  window.CAReport = {
+    plotlyReady: function () { plotlyOk = !!window.Plotly; renderAllSankeys(); },
+    plotlyFailed: function () { plotlyOk = false; }
+  };
+
+  function init() {
+    initTheme(); initThumbs(); initLightbox(); initCompare(); initClaimFilter(); initGalleryFilter();
+    initTables(); initCopy(); initSankeyTools();
+    if (window.Plotly) { plotlyOk = true; }
+    renderAllSankeys();
+    revealHash();
+    window.addEventListener("hashchange", revealHash);
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest("a[href^='#row-']");
+      if (a) { e.preventDefault(); var id = a.getAttribute("href").slice(1); history.replaceState(null, "", "#" + id); revealRow(id); }
+    });
+  }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
+})();
+
+</script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" async onload="CAReport.plotlyReady()" onerror="CAReport.plotlyFailed()"></script>
+</body>
+</html>

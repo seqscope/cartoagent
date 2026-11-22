@@ -98,7 +98,7 @@ def cmd_handoff_done(args):
         echo(f"dry run: would record {args.bookmark} for {args.id}; nothing written")
         return {"dry_run": True}
     e = VW.handoff_done(args.view_dir, args.id, args.bookmark)
-    echo(f"{e['id']}: done, Bookmark {e['bookmark']} (record it in the Runbook README)")
+    echo(f"{e['id']}: done, Bookmark {e['bookmark']} (record it in the Runbook, in a note of the notebook that uses it)")
     return e
 
 

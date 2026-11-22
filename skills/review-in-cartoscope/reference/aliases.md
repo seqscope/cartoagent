@@ -39,7 +39,7 @@ Bookmark only.
      same report; reload the page to start over.
    If a call throws, the message names the layer and the step; the next call retries that step.
 4. **Ask, then save** one Unlisted Bookmark with `cartoscope script save-bookmark` (approved on its own; say
-   "draft names" in the description when any were uploaded). Record the new URL in the Runbook README; the
+   "draft names" in the description when any were uploaded). Record the new URL in the note above the step it belongs to; the
    Bookmark it was made from stays as it was.
 5. **Check** that the names were saved: render the script again with `--check-only --bookmark '<new link>'` and run
    it once. It opens the new Bookmark in a second page and compares every layer's names with the table (`ok`). With

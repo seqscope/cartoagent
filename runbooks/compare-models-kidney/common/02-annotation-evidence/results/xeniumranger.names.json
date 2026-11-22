@@ -1,0 +1,170 @@
+{
+ "0": {
+  "current": "ThickAscendingLimb_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_1"
+ },
+ "1": {
+  "current": "ProximalTubule_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_1"
+ },
+ "2": {
+  "current": "ProximalTubule_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_2"
+ },
+ "3": {
+  "current": "ProximalTubule_3",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_3"
+ },
+ "4": {
+  "current": "DistalConvolutedTubule_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule_1"
+ },
+ "5": {
+  "current": "CollectingDuctPrincipalCell_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CollectingDuctPrincipalCell_1"
+ },
+ "6": {
+  "current": "DistalConvolutedTubule_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule_2"
+ },
+ "7": {
+  "current": "SecretoryEpithelialProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "SecretoryEpithelialProgram"
+ },
+ "8": {
+  "current": "DistalConvolutedTubule_3",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "DistalConvolutedTubule_3"
+ },
+ "9": {
+  "current": "InjuredProximalTubuleRegenerationProgram",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "InjuredProximalTubuleRegenerationProgram"
+ },
+ "10": {
+  "current": "EndothelialCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "EndothelialCell"
+ },
+ "11": {
+  "current": "CollectingDuctIntercalatedCell_1",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CollectingDuctIntercalatedCell_1"
+ },
+ "12": {
+  "current": "ParietalEpithelialCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ParietalEpithelialCell"
+ },
+ "13": {
+  "current": "ProximalTubule_4",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_4"
+ },
+ "14": {
+  "current": "CollectingDuctIntercalatedCell_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CollectingDuctIntercalatedCell_2"
+ },
+ "15": {
+  "current": "VascularSmoothMuscleMyofibroblast",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "VascularSmoothMuscleMyofibroblast"
+ },
+ "16": {
+  "current": "InjuredTubularEpithelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "InjuredTubularEpithelium"
+ },
+ "17": {
+  "current": "ThickAscendingLimb_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ThickAscendingLimb_2"
+ },
+ "18": {
+  "current": "InjuredProximalTubuleEMT",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "InjuredProximalTubuleEMT"
+ },
+ "19": {
+  "current": "CapillaryEndothelium",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CapillaryEndothelium"
+ },
+ "20": {
+  "current": "CollectingDuctPrincipalCell_2",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "CollectingDuctPrincipalCell_2"
+ },
+ "21": {
+  "current": "ProximalTubule_5",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "ProximalTubule_5"
+ },
+ "22": {
+  "current": "MastCell",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "MastCell"
+ },
+ "23": {
+  "current": "LymphocyteInfiltrate",
+  "source": "alias_ai",
+  "status": "draft",
+  "alias": "",
+  "alias_ai": "LymphocyteInfiltrate"
+ }
+}

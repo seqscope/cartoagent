@@ -1,18 +1,24 @@
 ---
 name: tissue-domains
 description: >
-  Map the tissue domains of one Sample with cartoagent in three layers: Tissue regions (a small-K domain model, stable
-  across seed fits), and Large and Small program domains (one program of a fine LDA Model dominating an area at or
-  above, or below, an area floor), each program checked by the home check ('program supported' or not). Two routes:
-  quick, with no new fit (`domains partition`, the mandatory `domains subfloor`, then `domains tree` and `domains
-  compose`), and full, with local or SLURM seed fits (`fit prep`, `fit lda`, `tissue-domains init / dry-run / run /
-  status / figures`). Covers the stop points (NO-CLEAN-CUT, a descended kit, stale stages), report names and honest
-  labels. Use for "tissue domains", "domain map", "partition the tissue", "which tissues are where", "tissue regions",
-  "thin structures / sheaths under the floor", "small program domains", "fragment pools", "home check", "is this
-  program supported where it sits", "peel", "tree regions", "upload the domains to CartoScope".
+  Map the tissue domains of one Sample with cartoagent in three layers: Tissue regions, and Large and Small
+  program domains, each program checked by the home check; a quick route with no new fit (`domains partition`)
+  and a full route with seed fits (`tissue-domains run`). Use for "tissue domains", "domain map", "partition the
+  tissue", "tissue regions", "thin structures under the floor", "home check".
 ---
 
 # Tissue domains
+
+**Scope in full.** Map the tissue domains of one Sample with cartoagent in three layers: Tissue regions (a small-K
+domain model, stable across seed fits), and Large and Small program domains (one program of a fine LDA Model
+dominating an area at or above, or below, an area floor), each program checked by the home check ('program
+supported' or not). Two routes: quick, with no new fit (`domains partition`, the mandatory `domains subfloor`, then
+`domains tree` and `domains compose`), and full, with local or SLURM seed fits (`fit prep`, `fit lda`,
+`tissue-domains init / dry-run / run / status / figures`). Covers the stop points (NO-CLEAN-CUT, a descended kit,
+stale stages), report names and honest labels. Use for "tissue domains", "domain map", "partition the tissue",
+"which tissues are where", "tissue regions", "thin structures / sheaths under the floor", "small program domains",
+"fragment pools", "home check", "is this program supported where it sits", "peel", "tree regions", "upload the
+domains to CartoScope".
 
 A domain map answers four questions about one Sample: where each tissue is, which programs dominate contiguous
 areas, which thin structures lie inside or between those areas, and whether each program carries its own genes
@@ -21,7 +27,10 @@ and every output stays local.
 
 `<ds>`, `<sample>` and `<model>` are as `cartoagent info` lists them (`-s` only on a Multi-sample dataset). `<pf>` is
 the Runbook's Parameter file, `<runbook>/params/tissue-domains.yaml`. `<dir>` is the run's directory,
-`<runbook>/results/tissue/<run>`. Write paths out literally: no shell variables.
+`<runbook>/common/<NN>-<what>/results/tissue/<run>`: the `results/` of a common group, not its `cache/`, because
+a full run of the Runbook empties `cache/` and these fits take long; a large `results/` is left out of tracking
+without asking (`<runbook>/results/tissue/<run>` in a Runbook of the earlier layout, one with `run.sh`; skill
+`cartoagent`, *Where outputs go*). Write paths out literally: no shell variables.
 
 References:
 
@@ -58,8 +67,8 @@ References:
 
 ## 0 · Before running
 
-- Work in a Private Runbook (`runbooks` skill). Write the completion criteria (below) into its README before the
-  first run.
+- Work in a Private Runbook (`runbooks` skill). Write the completion criteria (below) into the first note of its first
+  notebook before the first run.
 - **Choose the route with the user.**
 
   | | Quick: Domain partition | Full: tissue-domain pipeline |
@@ -83,7 +92,7 @@ References:
 ## Quick route: Domain partition (no new fit)
 
 1. **Partition.** `cartoagent domains partition <ds> [-s <sample>] -m <model> --params <pf> -o
-   <dir>/partition/<prefix>`. Read `<prefix>.map.png` yourself, then show it to the user. The printed metrics (coverage, fragment share, boundary
+   <dir>/partition/<prefix>`. Open `<prefix>.map.png` and look at it yourself, then show it to the user. The printed metrics (coverage, fragment share, boundary
    density, number of domains) advise; they do not pick a run. Sweep the Model, `--smooth` and the floor as the user
    directs; the user decides from the maps.
 2. **Sub-floor sweep (mandatory).** `cartoagent domains subfloor <dir>/partition/<prefix> -k <K list> -o
@@ -94,7 +103,7 @@ References:
 3. **Label the classes with the user.** Build one table from `<prefix>.classes.tsv` (top factors per class, with the
    Runbook's names) and the map; drill into ambiguous classes only. Write the user's labels as
    `class_token<TAB>label` lines in the Runbook and rerun the partition with `--labels`. Two tokens with one label
-   merge. The labels stay DRAFT until the user approves them; record the approval in the README.
+   merge. The labels stay DRAFT until the user approves them; record the approval in the note above the step that reads the labels.
 4. **Tree and compose (when asked).** `cartoagent domains tree <dir>/partition/<prefix> -o <dir>/partition/tree`
    (exit 4 when the cut does not reproduce every class: report it), then `cartoagent domains compose
    <dir>/partition/<prefix> --tree <dir>/partition/tree/tree.json --expand <groups> -o <frontier>.geojson`. The user
@@ -146,7 +155,7 @@ word.
 | Stop | Exit | What to do |
 |---|---|---|
 | a Parameter value is missing | 4 | it names `module.key`; ask the user where the value comes from (section 0) |
-| Tissue sections to review (`gate: sections-review`) | 3 | Read `<dir>/sections/review.png` yourself, then show it with `sections.tsv` (and `review_flags.tsv` when written). Choices: accept (`run --accept-sections`), pin a grouping (a file of one section id per hex row, built with the `section-identification` skill, set as `"sections"` in the config), or one section (`"sections": "none"`). Never tune detection to one slide |
+| Tissue sections to review (`gate: sections-review`) | 3 | Open `<dir>/sections/review.png` and look at it yourself, then show it with `sections.tsv` (and `review_flags.tsv` when written). Choices: accept (`run --accept-sections`), pin a grouping (a file of one section id per hex row, built with the `section-identification` skill, set as `"sections"` in the config), or one section (`"sections": "none"`). Never tune detection to one slide |
 | NO-CLEAN-CUT | 0, outcome `NO-CLEAN-CUT` | A completed result, not an error: the gap rule found no clean cut between Tissue classes, so there are no Tissue regions and the later stages do not run. Report it with the gap lines of `kit/kit_report.txt` (tree route: `tree/lambda_path.tsv`). Never set a cut by hand or borrow another Dataset's |
 | a descended kit (`gate: descended-kit`) | 3 | Too few domains reached the gap rule's band at the area floor, so the kit cut at a lower floor. Show `kit/kit_report.txt`, `kit/class_sections.tsv` (do classes span Tissue sections, chips, batches?) and `kit/class_seed_ari.tsv`. A lower floor can unblock the cut without making the classes tissue classes. `run --proceed-descended` only on the user's ruling |
 | tree: no λ reaches `--min-classes` | 3 | The choices are the clean-cut λ values. Show `tree/lambda_path.tsv`; lower `--min-classes` only with the user's reason |
@@ -214,7 +223,7 @@ their own words.
 
 ## Look at the figures
 
-Read every PNG yourself before reporting it: `<prefix>.map.png` of each partition, `sections/review.png`,
+Open every image and look at it yourself before reporting it: `<prefix>.map.png` of each partition, `sections/review.png`,
 `figures/overview.png` and `figures/zooms.png`. Check the orientation (the CartoScope view is y up), that unassigned
 tissue is not most of the Sample, that the zoom windows land on real anatomy, and that the legends' names say
 "draft" where they are. Report what you saw, not what the figure was meant to show.
@@ -241,7 +250,7 @@ Quick route:
 - Class labels are DRAFT unless the user approved them.
 
 Both: the commands are in the Runbook script, the Parameter file and labels files are in the Runbook, and the choices
-are in the README's *How the prompt was handled*.
+are in the notes above the steps.
 
 ## Report back
 

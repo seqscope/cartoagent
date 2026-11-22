@@ -16,6 +16,8 @@ Call it at the end of the script, after the outputs are written. The record hold
 script (python + the script path + its arguments), the script's path and sha256, each input with its sha256 and
 size, each output with its sha256, the cartoagent commit (and any uncommitted edits), the versions of punkst,
 spatula, pmpoint, pmtiles and the Python libraries. `python -c` code cannot be recorded: save it as a script.
+Code typed in a notebook cell, IPython or the `python` prompt cannot be recorded either (record.write refuses
+there): run a cartoagent command, or save the code as a .py file and run that file as its own process.
 Format: docs/reference/display-items-format.md.
 """
 
@@ -26,6 +28,21 @@ from cartoagent import tools
 from cartoagent.errors import UserFixableError
 
 ROLES = ("build", "choice")
+
+
+def _live_session():
+    """What kind of long-lived Python session this is ('a notebook or IPython session', 'an interactive Python
+    session'), or None when a saved script or a command is running. There the code that made the outputs is
+    what was typed, not a file: sys.argv[0] is the kernel launcher or empty."""
+    ipython = sys.modules.get("IPython")      # imported already when a kernel or IPython is running; never import it
+    try:
+        if ipython is not None and ipython.get_ipython() is not None:
+            return "a notebook or IPython session"
+    except Exception:   # noqa: BLE001 - an odd IPython must not break a script's record
+        pass
+    if hasattr(sys, "ps1"):   # set only at the interactive prompt (not by `python -i` while the script runs)
+        return "an interactive Python session"
+    return None
 
 
 def _script_path(script):
@@ -60,6 +77,13 @@ def write(out_prefix, inputs=(), outputs=(), params=None, script=None, kind=None
     display item keeps them and replays them; `figures verify --recompute` reruns the script and compares)."""
     if role not in ROLES:
         raise UserFixableError(f"record.write: role must be one of {', '.join(ROLES)}")
+    session = _live_session()
+    if session:
+        raise UserFixableError(
+            f"record.write cannot be used in {session}: there is no saved script file to point to, so the "
+            "result could not be rebuilt. Either run the step as a cartoagent command, or save the code as a .py "
+            "file that calls record.write(..., script=__file__) and run that file with python as its own process "
+            "(from a notebook cell: `!python my_step.py ...`)")
     sp = _script_path(script)
     argv = ["python"] + [str(Path(sys.argv[0]).resolve()) if sys.argv and sys.argv[0] and
                          Path(sys.argv[0]).is_file() else str(sp)] + list(sys.argv[1:])

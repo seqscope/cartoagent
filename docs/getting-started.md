@@ -1,16 +1,18 @@
 # Getting started
 
 This page takes you from nothing to your own recorded analysis: install cartoagent, check it, make your
-Workspace, try the public Runbook, then ask your own question in Claude Code. Follow the steps in order; each
+Workspace, try the public Runbook, then ask your own question in your coding agent. Follow the steps in order; each
 ends with a check. Plan about 30 minutes; the first build of the tools takes a few minutes more.
 
 ## What you need
 
 - **macOS or Linux.**
 - **Access to the repository** on GitHub (`seqscope/cartoagent`) and git.
-- **Claude Code** with a Claude subscription (Pro or Max). Install it with
-  `curl -fsSL https://claude.ai/install.sh | bash`, run `claude` once and log in. If it asks whether to use an
-  `ANTHROPIC_API_KEY` from your environment, say no: that bills the API instead of your subscription.
+- **A coding agent** that can run shell commands and edit files: Claude Code, Codex, Antigravity, Copilot (in
+  VS Code or its CLI), Cursor or Gemini CLI, installed and signed in as its vendor describes.
+  [Using your coding agent](coding-agents.md) says what each one needs and what has been run so far. (Claude Code: if
+  it asks whether to use an `ANTHROPIC_API_KEY` from your environment, say no: that bills the API instead of
+  your subscription.)
 - **Build tools** for the three C++ tools, and [uv](https://docs.astral.sh/uv/) for Python:
 
 === "macOS"
@@ -48,7 +50,8 @@ bash scripts/setup.sh
 2. downloads go-pmtiles into `extern/pmtiles/bin/`;
 3. creates `.venv` with uv and installs cartoagent into it. Without uv on PATH it first installs uv into
    `extern/.uv/` (plain pip can take a very long time to work out the package versions);
-4. links the skills into `.claude/skills/`, so Claude Code started in the checkout finds them;
+4. links the skills into `.claude/skills/`, `.agents/skills/` and `.github/skills/`, the folders where the
+   coding agents look for them, so an agent started in the checkout finds them;
 5. links the `cartoagent` command into `~/.local/bin`, so every terminal finds it. Only that command is linked;
    the venv's `python3` stays out of your PATH.
 
@@ -84,11 +87,12 @@ until the next step; the Bookmark read is optional.
 
 ## 3. Your Workspace
 
-A Workspace is a folder of your own where you start Claude Code. It holds all your private work; the checkout only
+A Workspace is a folder of your own where you start your coding agent. It holds all your private work; the checkout only
 provides the tools, the skills and the public Runbooks, so it can be updated or replaced without touching your work.
 
 ```bash
-cartoagent workspace init ~/carto-work      # links the skills, writes its settings, makes personal/ and groups/
+cartoagent workspace init ~/carto-work      # links the skills, writes the agent's instructions and its settings,
+                                            # makes personal/ and groups/
 ```
 
 ```text
@@ -114,31 +118,52 @@ group repositories.
 
 ## 4. Try the public Runbook (optional, about 15 minutes)
 
-A Runbook is one recorded analysis: the prompt, how it was handled, a script that rebuilds every result, and a
-Summary page. Re-running the public one shows what yours will look like:
+A Runbook is one recorded analysis: the prompt, the notebooks (or, in the earlier layout, a script) that
+rebuild every result, and three local pages to read in a web browser. The public one shows what yours will
+look like:
 
 ```bash
-CARTOAGENT=.venv/bin/cartoagent bash runbooks/compare-models-kidney/run.sh
-open runbooks/compare-models-kidney/summary/report.html           # Linux: xdg-open
+open runbooks/compare-models-kidney/index.html   # Linux: xdg-open
 ```
 
-Its README is also on this site under *Runbooks*: [compare-models-kidney](runbooks/compare-models-kidney.md).
+This is the front page of the Runbook: the answer, what was asked (with a link to the full prompt), the
+findings, and each notebook with the line that opens it. The Report, with every figure, is linked from it. The
+same pages are on this site under *Runbooks*: [compare-models-kidney](runbooks/compare-models-kidney/index.html).
+[Working with an agent](guides/working-with-an-agent.md) reads this Runbook with you, starting from its prompt.
+
+To make its results again on your computer:
+
+```bash
+.venv/bin/cartoagent notebook run --all --runbook compare-models-kidney
+.venv/bin/cartoagent report export --runbook compare-models-kidney
+```
+
+`report export` prints the path of the Report it wrote (`summary/results/report.html`). When a result came out
+differently on your machine, it writes a Draft report (`report.draft.html`) instead and lists what changed.
 
 ## 5. Your own investigation
 
-### Where to start Claude Code
+### Where to start your agent
 
-Start Claude Code in your Workspace (step 3); it loads the cartoagent skills from there:
+Start your coding agent in your Workspace (step 3); it finds its instructions (`AGENTS.md`) and the cartoagent
+skills there:
 
 ```bash
-cd ~/carto-work && claude
+cd ~/carto-work
+claude          # or: codex, agy, copilot ...; for Copilot in VS Code, open the folder and use the chat panel
 ```
 
-Commands you type in a terminal in the Workspace (or any folder below it) use it too. Claude Code started in the
-checkout also loads the skills, but the checkout holds no private work: there, only Public Runbooks can be made.
+Commands you type in a terminal in the Workspace (or any folder below it) use it too. An agent started in the
+checkout also finds the skills, but the checkout holds no private work: there, only Public Runbooks can be made.
 
-The first time, Claude Code asks whether you trust the folder: say yes. **Check:** type `/skills` in Claude Code;
-the list includes `cartoagent`, `define-regions`, `runbooks` and the other cartoagent skills.
+The first time, most agents ask whether you trust the folder: say yes. **Check:** ask the agent *"which
+cartoagent skills do you have?"*; the answer includes `cartoagent`, `define-regions`, `runbooks` and the other
+cartoagent skills. In a terminal, `cartoagent agents check` says the same from the files' side: which instructions
+and skills each agent finds in this folder. What each agent needs (network access for the commands, approval of
+terminal commands, where its skills are) is on [Using your coding agent](coding-agents.md).
+
+**A first request with known answers.** [A first analysis: IgAN kidney](first-analysis.md) gives a short request,
+what the agent should ask and do, and the numbers a correct run gives. Use it once on each agent you try.
 
 ### Ask your question
 
@@ -160,32 +185,48 @@ are there?" if you do not have one.
 
 What happens next:
 
-- **Claude creates the Runbook** where you said: "personal Runbook" → `personal/igan-glomeruli/`, "group Runbook in
+- **The agent creates the Runbook** where you said: "personal Runbook" → `personal/igan-glomeruli/`, "group Runbook in
   cartoagent-seqscope" → `groups/cartoagent-seqscope/runbooks/igan-glomeruli/`. If you do not say and the Workspace
-  has a group repository, Claude asks; without one, the Runbook is personal and Claude tells you how to move it to
+  has a group repository, the agent asks; without one, the Runbook is personal and it tells you how to move it to
   a group later (`cartoagent runbook share`). It saves your prompt verbatim in `prompts/` and gives the Dataset a
   short Alias.
 - **It stops at scientific choices** (which marker genes, which model, which region, what to call a factor):
   it shows the evidence and a recommendation, and waits for you. When a command cannot decide, it exits with
   code 3 and lists the choices.
-- **It looks at every figure it makes** before reporting it, and writes each command into `run.sh` and each
-  choice and its reason into the README.
+- **It looks at every figure it makes** before reporting it, and writes each choice and its reason into the
+  note above the step that makes it. An agent that cannot view images says so and asks you to open the file.
+- **It explores from the command line and keeps what counts in notebooks.** A result that is used again is made
+  by a notebook in the Runbook's `common/` folder. You can open any notebook in JupyterLab, edit a cell, and ask
+  the agent to *"re-run what I changed"*; *"what is out of date?"* runs `cartoagent notebook status`
+  ([Working with notebooks](guides/notebooks.md)). In JupyterLab you can also look at a region live, with pan
+  and zoom, beside its static image ([The interactive map](guides/interactive-map.md); it needs
+  `pip install 'cartoagent[map]' jupyterlab`).
 - **Factor names stay DRAFT** until you approve them in your own words (`cartoagent names approve`).
 
 ### End a round
 
-Ask Claude to **"write the Summary"**: it builds `summary/report.html` (skill `session-report`), a self-contained
-local page with the claims, the numbers from their tables and the figures. Then:
+Ask the agent to **"write the Report"**: it writes the findings into `summary/claims.yaml`, says in the Report
+notebook where each number and figure comes from, and exports `summary/results/report.html` (skill
+`session-report`), a self-contained local page with the claims, the numbers from their tables and the figures.
+When results change later, the next export is a Draft report that marks the claims concerned, until the agent has
+read each of them again and recorded that with a note ([Working with notebooks](guides/notebooks.md#the-report)).
+To read the result, open `index.html` in the Runbook folder: it shows your prompt, the answer and the findings,
+and links to the Report. Then:
 
 ```bash
 cartoagent runbook check igan-glomeruli          # warnings list what is unfinished
-cartoagent runbook transcript igan-glomeruli     # the session, into transcripts/
+cartoagent runbook transcript igan-glomeruli     # Claude Code: the session, into transcripts/
 ```
 
+With another agent, export the conversation to a local file with the agent's own command and give it with
+`--session FILE` ([Using your coding agent](coding-agents.md)); ask the agent to do so, or to say that it cannot.
+
 **Keep a figure as a result.** When a figure is one you will show others (a Summary image, a panel for a paper),
-ask Claude to **"make this figure a display item"**. It runs `cartoagent figures add` on the image, which copies
-everything the figure needs into the Runbook's `items/<name>/` folder with a note and a `rebuild.sh`, and
-`cartoagent figures verify`, which rebuilds the figure and compares it with the original pixel by pixel. Anyone in
+ask the agent to **"make this figure a display item"**. It runs `cartoagent figures add` on the image, which writes
+a notebook that draws the figure into the Runbook's `items/<name>/` folder and keeps the item only when a run of
+that notebook gives the same image again, and
+`cartoagent figures verify`, which rebuilds the figure and compares it with the kept one pixel by pixel. When you
+ask for a change, the new image waits beside the kept one until you say it is the one you mean. Anyone in
 your group with cartoagent installed can then rebuild it without an agent. See
 [Reproducible display items](guides/reproducible-display-items.md).
 
@@ -218,7 +259,7 @@ cartoagent doctor
 ```
 
 If you work in a Workspace, run `cartoagent workspace init` there again when `cartoagent doctor` (run in that
-folder) says its skills are out of date, then restart `claude`. When a submodule moves to a new commit, rebuild that
+folder) says its skills are out of date, then start a new session of your agent. When a submodule moves to a new commit, rebuild that
 tool with `scripts/build-tools.sh <tool>`; `cartoagent doctor` shows each tool's version.
 
 ## 7. Move to another checkout, or uninstall
@@ -252,18 +293,20 @@ checkout and are left alone.
 |---|---|
 | `cartoagent: command not found` | `~/.local/bin` is not on your PATH: see step 1, then open a new terminal |
 | `doctor` says a tool is `MISSING` | `scripts/build-tools.sh <tool>`; dependencies in [Building the tools](guides/building-tools.md) |
-| `/skills` shows no cartoagent skills | start Claude Code in the checkout, or run `cartoagent workspace init .` in your folder and restart `claude` |
+| the agent lists no cartoagent skills | run `cartoagent agents check` in the folder: it says what each agent finds there. Run `cartoagent workspace init .` in your folder and start a new session of the agent; if the skills are still not listed, `cartoagent workspace init . --copy-skills` writes copies for an agent that does not follow links ([Using your coding agent](coding-agents.md)) |
 | a command exits with code 3 | it needs a choice from you: the message lists the options |
-| `doctor` in a Workspace says "out of date" | run `cartoagent workspace init` there and restart `claude` |
-| "personal and group Runbooks live in a Workspace" | you are in the checkout or a folder that is not a Workspace: `cartoagent workspace init <folder>` (step 3), then start `claude` there |
+| `doctor` in a Workspace says "out of date" | run `cartoagent workspace init` there and start a new session of your agent |
+| "personal and group Runbooks live in a Workspace" | you are in the checkout or a folder that is not a Workspace: `cartoagent workspace init <folder>` (step 3), then start your agent there |
 | `runbook new` exits 3 asking `--personal` or `--group` | say which: a personal Runbook, or a group Runbook in which repository |
 | `ModuleNotFoundError: No module named 'cartoagent'`, or `doctor` warns that a terminal runs another `cartoagent` | an older `cartoagent` comes earlier on PATH, often in a virtual environment that VS Code activates in every terminal (`python.defaultInterpreterPath`). Remove it: `<that environment>/bin/python -m pip uninstall cartoagent`, then `hash -r`; `which cartoagent` should print `~/.local/bin/cartoagent` |
 | `cartoagent` uses the wrong checkout (a test copy) | run `bash scripts/setup.sh` in the right one and `cartoagent workspace init` in your Workspace; see section 7 |
-| `/skills` also lists `carto-ops:*` skills | the carto-ops plugin is installed too; its skills overlap cartoagent's (e.g. `tissue-domains`). Name the cartoagent skill in your prompt, or `claude plugin disable carto-ops` while you work with cartoagent |
+| Claude Code also lists `carto-ops:*` skills (`/skills`) | the carto-ops plugin is installed too; its skills overlap cartoagent's (e.g. `tissue-domains`). Name the cartoagent skill in your prompt, or `claude plugin disable carto-ops` while you work with cartoagent |
+| a command fails with exit code 5 and a network error under an agent, but works in your terminal | the agent runs commands in a sandbox without network: allow network access in the agent's settings ([Using your coding agent](coding-agents.md)) |
 
 ## Running the commands yourself
 
-Claude runs the same commands you can type. A first look at a Dataset, by hand; the commands read only public
+The agent runs the same commands you can type. A first look at a Dataset, by hand
+([A first analysis: IgAN kidney](first-analysis.md) has a longer one, with a map); the commands read only public
 Catalogs, and the small ROI keeps the downloads small.
 
 **Find a Dataset** in the CartoStore index (downloaded once, then refreshed every 24 h):
@@ -338,13 +381,14 @@ All optional.
 |---|---|---|
 | `CARTOAGENT_PUNKST`, `CARTOAGENT_PMPOINT`, `CARTOAGENT_SPATULA`, `CARTOAGENT_PMTILES` | tool binaries | `extern/<tool>/bin/<tool>`, then `PATH` |
 | `CARTOAGENT_HOME` | the checkout (skills, runbooks) | the directory above the package |
-| `CARTOAGENT_WORKSPACE` | the Workspace (`personal/`, `groups/`, `cache/`); set by its Claude Code settings | the Workspace the current folder is in |
+| `CARTOAGENT_WORKSPACE` | the Workspace (`personal/`, `groups/`, `cache/`); `workspace init` writes it into the Workspace's settings, which cartoagent reads under every agent | the Workspace the current folder is in |
 | `CARTOAGENT_CACHE` | extract and download cache | `<workspace>/cache`, else `<checkout>/cache`, else `~/.cache/cartoagent` (`/tmp/cartoagent-cache` in Lambda) |
 | `CARTOAGENT_OFFLINE` | `1`: no network; cached Catalog files and Extracts only ([Datasets and Catalogs](concepts/datasets.md#working-offline)) | unset |
 | `CARTOAGENT_RUNBOOK` | the Runbook whose Aliases name Datasets (like `--runbook`) | the Runbook an `--out` path lies in |
 | `CARTOAGENT_INDEX_URL` | the CartoStore index (`metadb/`), a URL or a local directory | `https://cartostore.s3.amazonaws.com/metadb/` |
 | `CARTOAGENT_S3_REGION` | regional S3 host for the `https://` form of `s3://` URLs | unset |
 | `CARTOAGENT_THREADS` | threads for the tools | 8 |
+| `CARTOAGENT_AGENT` | the name recorded for names and verdicts the agent writes, for example `Codex agent` (for Claude Code: `Claude Code agent`) | `Claude Code agent` for a command run by Claude Code; else `agent`, also for a command you type in your own terminal or run from JupyterLab |
 | `CARTOAGENT_CMDLOG` | append every `cartoagent` command line to this file | unset |
 | `CARTOAGENT_BIN_DIR` | where `setup.sh` links the `cartoagent` command; empty skips the link | `~/.local/bin` |
 | `CARTOAGENT_CARTLOADER` | a local cartloader checkout, only read: warns when cartloader's annotation prompt version moves; used by `scripts/refresh-annotate-goldens.py` and the live parity test | unset |
