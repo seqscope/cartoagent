@@ -1,0 +1,419 @@
+"""Which command makes which figure or table: one list, keyed by the words a scientist uses.
+
+The list (ROWS) is the single source of
+- `cartoagent agents figures` (text, `--markdown`, `--json`),
+- the table of the core skill (skills/cartoagent/SKILL.md, between the two marker comments BEGIN / END; the text
+  there must equal `markdown_block()`, tests/test_figure_commands.py),
+- the `example:` lines that end the `--help` of every command on the list (EXAMPLES, attached with
+  `help_example(command)` where the command's parser is made).
+
+A row: `ask` (the request in plain words), `steps` (the commands in the order they run; a step that is a tuple
+gives alternatives), `skill` (the skill that holds the worked recipe), `example` (one line with placeholders) and,
+where a figure can be drawn again from its own table, `redraw` (that line, written to another prefix). Placeholders are upper case: DS (a Dataset: an Alias of the Runbook, a CartoStore id, or a Catalog
+path or URL), ROI.geojson / ROIS.geojson (one or several regions), LAYER, MODEL, OUT (an output prefix).
+
+This module imports nothing heavy: every command module reads it while the parser is built.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+
+BEGIN = "<!-- figure-commands:begin (written by `cartoagent agents figures --markdown`; do not edit by hand) -->"
+END = "<!-- figure-commands:end -->"
+
+HEADING = "Which command makes which figure or table"
+RULE = ("A figure or table on this list is made with its command. A saved script is only for work that no "
+        "command does.")
+HELP_HINT = "The `--help` of each command ends with an example; put your own names in place of DS and OUT."
+
+ROWS = [
+    {"id": "marker-dotplot",
+     "ask": "dot plot of marker genes by label, for one or several models (layers) in a region",
+     "steps": ["pseudobulk --hard --pool", "markers --pseudobulk", "plot dotplot"],
+     "skill": "compare-annotations",
+     "example": "cartoagent plot dotplot -d DS --block 'TITLE=LAYER:OUT.pseudobulk.tsv:OUT.markers.tsv' "
+                "--rows 'TITLE:12,31,others' --genes 'THEME:GENE1,GENE2' -o OUT",
+     "redraw": "cartoagent plot dotplot --tidy OUT.dotplot.tsv --cell-mm 3.2 -o OUT.wide"},
+    {"id": "top-markers",
+     "ask": "top marker genes of one layer, picked by rank (dot plot or heatmap); to choose the genes yourself "
+            "or to show several models, use the row above",
+     "steps": ["markers", "plot markers"],
+     "skill": "characterize-programs",
+     "example": "cartoagent plot markers OUT.markers.tsv --pseudobulk OUT.pseudobulk.tsv -d DS --top 5 -o OUT"},
+    {"id": "crosstab-table",
+     "ask": "crosstab: a table of how the labels of two layers overlap",
+     "steps": ["crosstab"],
+     "skill": "compare-annotations",
+     "example": "cartoagent crosstab -d DS -r ROIS.geojson --a LAYER_A --b LAYER_B -o OUT"},
+    {"id": "crosstab-figure",
+     "ask": "crosstab figure: heatmap, or dot plot with share bars",
+     "steps": ["crosstab", "plot crosstab --style dot"],
+     "skill": "compare-annotations",
+     "example": "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage -o OUT"},
+    {"id": "flows",
+     "ask": "flows between the labels of two or three layers (Sankey): one figure per region, or one for "
+            "several regions together",
+     "steps": ["sankey"],
+     "skill": "compare-annotations",
+     "example": "cartoagent sankey -d DS -r ROIS.geojson -l LAYER_A,LAYER_B,LAYER_C --hard --pool NAME -o OUT"},
+    {"id": "composition-table",
+     "ask": "composition: the share of each label in a region, with the coverage",
+     "steps": ["composition"],
+     "skill": "compare-annotations",
+     "example": "cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT"},
+    {"id": "composition-bars",
+     "ask": "stacked bars of composition, per region and layer",
+     "steps": ["composition", "plot composition"],
+     "skill": "compare-annotations",
+     "example": "cartoagent plot composition OUT.composition.tsv -d DS --missing -o OUT"},
+    {"id": "marker-shares",
+     "ask": "marker shares: which labels receive the molecules of known marker genes",
+     "steps": ["composition --gene-sets", "plot marker-shares"],
+     "skill": "compare-annotations",
+     "example": "cartoagent plot marker-shares OUT.marker-shares.tsv -o OUT"},
+    {"id": "marker-ceiling",
+     "ask": "marker ceiling: the largest marker share any labelling could reach",
+     "steps": ["marker-ceiling", "plot ceiling"],
+     "skill": "compare-annotations",
+     "example": "cartoagent plot ceiling OUT.ceiling.tsv -o OUT"},
+    {"id": "similarity",
+     "ask": "similarity heatmap between the factors of two models",
+     "steps": ["compare-models", "plot similarity"],
+     "skill": "compare-models",
+     "example": "cartoagent plot similarity OUT.compare-models.tsv -o OUT"},
+    {"id": "de",
+     "ask": "differential expression between two regions or two Samples: volcano or dot plot",
+     "steps": [("de region", "de samples"), "plot de"],
+     "skill": "compare-conditions",
+     "example": "cartoagent plot de OUT.A_vs_B.tidy.tsv -d DS --style both -o OUT"},
+    {"id": "abundance",
+     "ask": "abundance of each factor across Samples: test and strip plot",
+     "steps": ["da samples", "plot da"],
+     "skill": "compare-conditions",
+     "example": "cartoagent plot da OUT.da.tsv -o OUT"},
+    {"id": "profiles",
+     "ask": "profile lines: how labels or genes change along an axis in the tissue",
+     "steps": ["profile axis", "plot profile"],
+     "skill": "gradient-profiles",
+     "example": "cartoagent plot profile OUT.profile.tsv -d DS --smooth 3 -o OUT"},
+    {"id": "map-factors",
+     "ask": "map of factors or clusters, pixel by pixel",
+     "steps": ["draw factors"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw factors -d DS -r ROI.geojson --pad 40 --outline -l LAYER_A,LAYER_B -o OUT"},
+    {"id": "map-genes",
+     "ask": "map of chosen genes, one colour each",
+     "steps": ["draw genes"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw genes -d DS -r ROI.geojson --pad 40 -g GENE1,GENE2 -o OUT"},
+    {"id": "map-raster",
+     "ask": "stain image of a region (DAPI, H&E)",
+     "steps": ["draw raster"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw raster -d DS -r ROI.geojson --pad 40 --raster dapi -o OUT"},
+    {"id": "map-cells",
+     "ask": "map of cell outlines coloured by cluster",
+     "steps": ["draw cells"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw cells -d DS -r ROI.geojson --pad 40 --cell-model CELL_MODEL -o OUT"},
+    {"id": "map-molecules",
+     "ask": "map of single molecules as points",
+     "steps": ["draw molecules"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw molecules -d DS -r ROI.geojson -l LAYER -o OUT"},
+    {"id": "map-hex",
+     "ask": "hexagon map of a whole Sample, or one factor as a heat map",
+     "steps": ["draw hex"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw hex -d DS -m MODEL --scale 5 -o OUT"},
+    {"id": "panel",
+     "ask": "several images side by side at one scale, with titles, a scale bar and legends",
+     "steps": ["plot panel"],
+     "skill": "display-items",
+     "example": "cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' -o OUT"},
+    {"id": "roi-review",
+     "ask": "review map of regions (ROIs) on the tissue",
+     "steps": ["roi show"],
+     "skill": "define-regions",
+     "example": "cartoagent roi show -d DS -r ROIS.geojson --zoom -o OUT"},
+]
+
+
+# ---------------------------------------------------------------- examples shown at the end of --help
+
+DS_NOTE = ("DS is the Dataset: an Alias of the Runbook, a CartoStore id, or a Catalog path or URL. Add -s SAMPLE "
+           "and -m MODEL when it has several.")
+
+DOTPLOT_LINES = [
+    "cartoagent pseudobulk -d DS -r glom.rois.geojson -l t12-f48 --hard --pool -o pb/t12-f48.glom",
+    "cartoagent markers -d DS -l t12-f48 --pseudobulk pb/t12-f48.glom.pseudobulk.tsv --top 0 -o mk/t12-f48.glom",
+    "cartoagent plot dotplot -d DS --draft-names --label-mode K:name \\\n"
+    "    --block 'Pixel programs=t12-f48:pb/t12-f48.glom.pseudobulk.tsv:mk/t12-f48.glom.markers.tsv' \\\n"
+    "    --block 'Segmented cells=xeniumranger-cell:pb/xeniumranger-cell.glom.pseudobulk.tsv:"
+    "mk/xeniumranger-cell.glom.markers.tsv' \\\n"
+    "    --rows 'Pixel programs:31,27,5,others' --rows 'Segmented cells:12,22,19,others' \\\n"
+    "    --genes 'Podocyte:PDPN,GPRC5A;Endothelium:EGFL7,PECAM1;Immune:PTPRC,CD14' -o fig/glom",
+    "cartoagent plot dotplot --tidy fig/glom.dotplot.tsv --cell-mm 3.2 -o fig/glom.wide",
+]
+DOTPLOT_NOTE = (
+    "--block computes the standard measures (dot size and colour) from each layer's gene counts table "
+    "(`cartoagent pseudobulk`) and its markers table (`cartoagent markers --pseudobulk` on that same table). "
+    "--tidy OUT.dotplot.tsv redraws a table that an earlier run of this command wrote, without computing "
+    "anything; a table that holds other measures (for example the share of all molecules in the region) is "
+    "not such a table. Write a redraw to another prefix than the first run (the last line): at the same prefix "
+    "it replaces the Record that names the gene counts and markers tables. Leave out --rows to show every label.")
+
+EXAMPLES = {
+    "pseudobulk": {
+        "lines": ["cartoagent pseudobulk -d DS -r ROIS.geojson -l LAYER --hard --pool -o OUT"],
+        "note": "Writes OUT.pseudobulk.tsv: one gene counts table for all the ROIs together (--pool), each "
+                "molecule counted for its top label (--hard). `cartoagent markers --pseudobulk` and `cartoagent "
+                "plot dotplot --block` read it. " + DS_NOTE},
+    "markers": {
+        "lines": ["cartoagent markers -d DS -l LAYER -r ROI.geojson --top 10 -o OUT",
+                  "cartoagent markers -d DS -l LAYER --pseudobulk OUT.pseudobulk.tsv --top 0 -o OUT"],
+        "note": "The first line tests the labels inside one ROI. The second tests a gene counts table from "
+                "`cartoagent pseudobulk` (several ROIs together) and keeps every gene that passes (--top 0): "
+                "this is the markers table `cartoagent plot dotplot --block` takes. " + DS_NOTE},
+    "crosstab": {
+        "lines": ["cartoagent crosstab -d DS -r ROIS.geojson --a LAYER_A --b LAYER_B -o OUT",
+                  "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage -o OUT"],
+        "note": "The first line writes the table OUT.crosstab.tsv, the second draws it. " + DS_NOTE},
+    "sankey": {
+        "lines": ["cartoagent sankey -d DS -r ROI.geojson -l LAYER_A,LAYER_B --titles 'Cells,Pixel programs' -o OUT",
+                  "cartoagent sankey -d DS -r ROIS.geojson -l LAYER_A,LAYER_B,LAYER_C --hard --pool NAME -o OUT"],
+        "note": "The second line draws three layers as three columns, for all the ROIs together under the name "
+                "NAME. " + DS_NOTE},
+    "composition": {
+        "lines": ["cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT",
+                  "cartoagent plot composition OUT.composition.tsv -d DS --missing -o OUT",
+                  "cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B --gene-sets SETS.tsv -o OUT"],
+        "note": "The first line writes OUT.composition.tsv and the second draws its stacked bars. The third "
+                "writes the marker shares, OUT.marker-shares.tsv, which `cartoagent plot marker-shares` draws. "
+                + DS_NOTE},
+    "marker-ceiling": {
+        "lines": ["cartoagent marker-ceiling DS -r ROIS.geojson --gene-sets SETS.tsv --layer LAYER -o OUT",
+                  "cartoagent plot ceiling OUT.ceiling.tsv -o OUT"],
+        "note": DS_NOTE},
+    "compare-models": {
+        "lines": ["cartoagent compare-models -d DS --models MODEL_A,MODEL_B -o OUT",
+                  "cartoagent plot similarity OUT.compare-models.tsv -o OUT"],
+        "note": "The first line writes OUT.compare-models.tsv and a first heatmap; the second redraws the "
+                "heatmap with other options."},
+    "de region": {
+        "lines": ["cartoagent de region -d DS -r A.geojson -r B.geojson -o OUT",
+                  "cartoagent plot de OUT.A_vs_B.tidy.tsv -d DS --style both -o OUT"],
+        "note": DS_NOTE},
+    "de samples": {
+        "lines": ["cartoagent de samples -d DS --samples SAMPLE_A,SAMPLE_B -o OUT",
+                  "cartoagent plot de OUT.SAMPLE_A_vs_SAMPLE_B.tidy.tsv -d DS --style both -o OUT"],
+        "note": None},
+    "da samples": {
+        "lines": ["cartoagent da samples DS -l MODEL --group-by FIELD --order A,B -o OUT",
+                  "cartoagent plot da OUT.da.tsv -o OUT"],
+        "note": None},
+    "profile axis": {
+        "lines": ["cartoagent profile axis -d DS --axis-file AXIS.geojson --band 150 -o OUT",
+                  "cartoagent plot profile OUT.profile.tsv -d DS --smooth 3 -o OUT"],
+        "note": DS_NOTE},
+    "draw factors": {
+        "lines": ["cartoagent draw factors -d DS -r ROI.geojson --pad 40 --outline -l LAYER_A,LAYER_B -o OUT"],
+        "note": "One map per layer, each with its legend. " + DS_NOTE},
+    "draw genes": {
+        "lines": ["cartoagent draw genes -d DS -r ROI.geojson --pad 40 -g GENE1,GENE2 --density-background -o OUT"],
+        "note": DS_NOTE},
+    "draw cells": {
+        "lines": ["cartoagent draw cells -d DS -r ROI.geojson --pad 40 --cell-model CELL_MODEL -o OUT"],
+        "note": DS_NOTE},
+    "draw hex": {
+        "lines": ["cartoagent draw hex -d DS -m MODEL --scale 5 -o OUT",
+                  "cartoagent draw hex -d DS -m MODEL --heat 12 -o OUT"],
+        "note": "The first line draws the whole Sample at 5 µm per pixel; the second draws factor 12 alone as "
+                "a heat map. " + DS_NOTE},
+    "draw raster": {
+        "lines": ["cartoagent draw raster -d DS -r ROI.geojson --pad 40 --raster dapi -o OUT"],
+        "note": "`cartoagent raster show` lists the stain images a Sample has. " + DS_NOTE},
+    "draw molecules": {
+        "lines": ["cartoagent draw molecules -d DS -r ROI.geojson -l LAYER -o OUT",
+                  "cartoagent draw molecules -d DS --density --scale 5 -o OUT"],
+        "note": "The first line colours each molecule by its label; the second draws how dense the molecules "
+                "are over the whole Sample. " + DS_NOTE},
+    "roi show": {
+        "lines": ["cartoagent roi show -d DS -r ROIS.geojson -o OUT",
+                  "cartoagent roi show -d DS -r ROIS.geojson -k 12,31 --zoom -o OUT"],
+        "note": "The second line shows only the area around the ROIs and highlights factors 12 and 31. "
+                + DS_NOTE},
+    "plot composition": {
+        "lines": ["cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT",
+                  "cartoagent plot composition OUT.composition.tsv -d DS --missing --label-mode name -o OUT"],
+        "note": None},
+    "plot crosstab": {
+        "lines": ["cartoagent crosstab -d DS -r ROIS.geojson --a LAYER_A --b LAYER_B -o OUT",
+                  "cartoagent plot crosstab OUT.crosstab.tsv -d DS -o OUT",
+                  "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage -o OUT.dot"],
+        "note": "The second line draws the heatmap, the third the dot plot with share bars on top."},
+    "plot markers": {
+        "lines": ["cartoagent markers -d DS -l LAYER -r ROI.geojson -o OUT",
+                  "cartoagent plot markers OUT.markers.tsv --pseudobulk OUT.pseudobulk.tsv -d DS --top 5 -o OUT"],
+        "note": "This figure shows the top genes of ONE layer, picked by rank. For genes you choose, or for "
+                "several layers or models in one figure, use `cartoagent plot dotplot`."},
+    "plot de": {
+        "lines": ["cartoagent de region -d DS -r A.geojson -r B.geojson -o OUT",
+                  "cartoagent plot de OUT.A_vs_B.tidy.tsv -d DS --style both -o OUT"],
+        "note": "--style both writes the volcano and the dot plot."},
+    "plot similarity": {
+        "lines": ["cartoagent compare-models -d DS --models MODEL_A,MODEL_B -o OUT",
+                  "cartoagent plot similarity OUT.compare-models.tsv -o OUT"],
+        "note": None},
+    "plot panel": {
+        "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
+        "note": "The images come from `cartoagent draw`, whose files beside each image give its scale."},
+    "plot dotplot": {"lines": DOTPLOT_LINES, "note": DOTPLOT_NOTE,
+                     "title": "example (two layers in one region; run the first two lines once per layer; the "
+                              "last line draws the figure again with wider cells):"},
+    "plot marker-shares": {
+        "lines": ["cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B --gene-sets SETS.tsv -o OUT",
+                  "cartoagent plot marker-shares OUT.marker-shares.tsv -o OUT"],
+        "note": None},
+    "plot ceiling": {
+        "lines": ["cartoagent marker-ceiling DS -r ROIS.geojson --gene-sets SETS.tsv --layer LAYER -o OUT",
+                  "cartoagent plot ceiling OUT.ceiling.tsv -o OUT"],
+        "note": None},
+    "plot da": {
+        "lines": ["cartoagent da samples DS -l MODEL --group-by FIELD --order A,B -o OUT",
+                  "cartoagent plot da OUT.da.tsv -o OUT"],
+        "note": None},
+    "plot profile": {
+        "lines": ["cartoagent profile axis -d DS --axis-file AXIS.geojson --band 150 -o OUT",
+                  "cartoagent plot profile OUT.profile.tsv -d DS -k LAYER:12,31 --smooth 3 -o OUT"],
+        "note": None},
+}
+
+GROUP_EPILOG = (
+    "Which command makes which figure or table, by the words of the request: `cartoagent agents figures`. "
+    "The --help of each subcommand ends with an example; put your own names in place of DS and OUT.")
+
+
+class ExampleHelp(argparse.HelpFormatter):
+    """The usual help layout, except that a paragraph holding indented lines (an example) is printed as written.
+    Paragraphs are separated by an empty line; the others are wrapped to the terminal as usual."""
+
+    def _fill_text(self, text, width, indent):
+        out = []
+        for block in re.split(r"\n[ \t]*\n", text.strip("\n")):
+            lines = block.splitlines()
+            if any(line.startswith("  ") for line in lines):
+                out.append("\n".join(indent + line for line in lines))
+            else:
+                out.append(super()._fill_text(block, width, indent))
+        return "\n\n".join(out)
+
+
+def epilog(command, note=None):
+    """The end of a command's --help: its example lines as written, then the example's own note and `note` (the
+    command's other closing words), each as a paragraph."""
+    ex = EXAMPLES[command]
+    parts = [ex.get("title", "example:") + "\n" + "\n".join("  " + line for line in ex["lines"])]
+    parts += [t for t in (ex.get("note"), note) if t]
+    return "\n\n".join(parts)
+
+
+def help_example(command, note=None):
+    """Keyword arguments for `add_parser`: the epilog of `command` and the formatter that keeps its layout."""
+    return {"epilog": epilog(command, note), "formatter_class": ExampleHelp}
+
+
+def group_epilog(parser):
+    """End the --help of a command group (`cartoagent plot`, `cartoagent draw`) with the pointer to the list."""
+    parser.epilog = GROUP_EPILOG
+    return parser
+
+
+# ---------------------------------------------------------------- the list, in three forms
+
+def _alternatives(step):
+    return list(step) if isinstance(step, (tuple, list)) else [step]
+
+
+def command_of(step):
+    """'plot crosstab --style dot' -> 'plot crosstab' (the words before the first option)."""
+    words = []
+    for w in step.split():
+        if w.startswith("-"):
+            break
+        words.append(w)
+    return " ".join(words)
+
+
+def options_of(step):
+    return [w for w in step.split() if w.startswith("-")]
+
+
+def commands(row):
+    """Every command a row names, in order, each once."""
+    out = []
+    for step in row["steps"]:
+        for alt in _alternatives(step):
+            c = command_of(alt)
+            if c not in out:
+                out.append(c)
+    return out
+
+
+def all_commands():
+    out = []
+    for row in ROWS:
+        out += [c for c in commands(row) if c not in out]
+    return out
+
+
+def chain(row, code=False):
+    """'pseudobulk --hard --pool -> markers --pseudobulk -> plot dotplot'; code: each command in a code span."""
+    q = "`" if code else ""
+    return (", then " if code else " -> ").join(
+        " or ".join(f"{q}{alt}{q}" for alt in _alternatives(step)) for step in row["steps"])
+
+
+def rows():
+    """The list as plain data (the `--json` result)."""
+    return [{"id": r["id"], "ask": r["ask"], "commands": commands(r), "chain": chain(r), "skill": r["skill"],
+             "example": r["example"], **({"redraw": r["redraw"]} if r.get("redraw") else {})} for r in ROWS]
+
+
+def text():
+    out = [HEADING + " (the request in plain words, then what to run)", ""]
+    for r in ROWS:
+        out += [r["ask"], f"  commands: {chain(r)}", f"  recipe:   skill {r['skill']}",
+                f"  example:  {r['example']}"]
+        if r.get("redraw"):
+            out += [f"  redraw:   {r['redraw']}",
+                    "            (another prefix than the first run: at the same prefix the redraw replaces the "
+                    "Record that names the gene counts and markers tables)"]
+        out.append("")
+    out += [RULE, HELP_HINT.replace("`", ""),
+            "A skill is the file skills/NAME/SKILL.md of the checkout: `cartoagent agents skills` gives the paths."]
+    return "\n".join(out)
+
+
+def markdown():
+    """The Markdown table: what is asked for, the commands in order, the skill with the recipe."""
+    out = ["| Asked for | Commands, in order | Recipe in skill |", "|---|---|---|"]
+    out += [f"| {r['ask']} | {chain(r, code=True)} | `{r['skill']}` |" for r in ROWS]
+    return "\n".join(out)
+
+
+def markdown_block():
+    """What the core skill holds: BEGIN, the table, the rule, END."""
+    return "\n".join([BEGIN, markdown(), "", f"{RULE} {HELP_HINT} `cartoagent agents figures` prints this list "
+                      "with one example for each row.", END])
+
+
+def block_in(skill_text):
+    """The block between BEGIN and END of a skill file's text (both lines included), or None when the markers are
+    not there."""
+    i, j = skill_text.find(BEGIN), skill_text.find(END)
+    if i < 0 or j < 0 or j < i:
+        return None
+    return skill_text[i:j + len(END)]

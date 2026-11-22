@@ -7,6 +7,12 @@ import pytest
 from cartoagent import cli
 
 
+def pytest_sessionstart(session):
+    """Run from the checkout's top folder. A test that expects "no Runbook here" would otherwise find the Runbook
+    the shell happens to stand in, and write into it."""
+    os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
 def pytest_collection_modifyitems(config, items):
     """Opt-in markers: `llm` tests need ANTHROPIC_API_KEY and CARTOAGENT_LLM_TESTS=1 (they spend API credit);
     `browser` tests need CARTOAGENT_BROWSER_TESTS=1; `appsync` tests (a live CartoScope Bookmark read) need

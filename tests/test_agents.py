@@ -216,6 +216,34 @@ def test_check_prints_one_row_per_tool_and_runs_nothing(checkout, monkeypatch, c
         assert any(line.startswith(t["name"]) and f"{t['program']}: not found" in line for line in out.splitlines())
     assert "AGENTS.md, 41 bytes; CLAUDE.md imports it" in out and "the checkout" in out
     assert "Nothing was run" in out
+    assert "notebooks can run here: " in out
+
+
+def test_check_says_whether_notebooks_can_run_here(run_json, checkout, monkeypatch):
+    pytest.importorskip("nbclient")
+    pytest.importorskip("ipykernel")
+    import socket
+
+    from cartoagent.notebook import runner
+    _checkout_files(checkout)
+    monkeypatch.chdir(checkout)
+    monkeypatch.delenv(runner.ENV_SESSION, raising=False)
+    nbs = run_json("agents", "check")[1]["result"]["notebooks"]
+    assert (nbs["ok"], nbs["way"], nbs["text"]) == (True, "kernel", "notebooks can run here: yes")
+
+    def bind(self, address):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(socket.socket, "bind", bind)        # a shell that may not open a local connection
+    nbs = run_json("agents", "check")[1]["result"]["notebooks"]
+    assert (nbs["ok"], nbs["way"], nbs["local_connection"]) == (True, "pipes", False)
+    assert nbs["text"].startswith("notebooks can run here: yes (this shell may not open local connections")
+    monkeypatch.setenv(runner.ENV_SESSION, "kernel")
+    code, payload = run_json("agents", "check")
+    nbs = payload["result"]["notebooks"]
+    assert code == 0 and nbs["ok"] is False
+    assert nbs["text"].startswith("notebooks can run here: no: this shell may not open a local connection")
+    assert "Tell the user to allow local network access for commands in their tool" in nbs["text"]
 
 
 def test_check_reports_what_is_missing(run_json, checkout, monkeypatch):

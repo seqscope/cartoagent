@@ -63,7 +63,10 @@ Workspace), write them with the checkout's path in front.
   question form if it has one), and wait.
 - **Exit code 5 is a failed read or a failed tool.** Run the same command once more before changing anything.
   When your commands cannot reach the network at all (your tool runs them in a sandbox), tell the user which
-  setting of the tool to change; do not work around it.
+  setting of the tool to change; do not work around it. Do not work around it either when no notebook session
+  can start ("nothing was run: this shell may not open a local connection", `NoLocalConnection`; rare, since
+  notebooks also run without a local connection): stop, and tell the user to allow local network access for
+  commands in their tool or to run the command of the message themselves.
 - **Shell commands must be checkable before they run:** the user must be able to read a command and know what it
   touches before approving it. Never start a command with `cd`; use absolute paths, or paths relative to the
   folder you were started in; do not build file paths from variables or `$(...)`. Edit files with your
@@ -83,16 +86,29 @@ Workspace), write them with the checkout's path in front.
 - **Look at every figure you produce** before reporting it: open the image and look at it. If you cannot view
   images, say so, report only what the tables show, and ask the user to open the file (give the path). Never
   describe a figure you did not see.
+- **Use the command that makes the figure.** A figure or table that a cartoagent command makes is made with that
+  command; a script of your own is only for work no command does. Before you write any plotting code, look at the
+  table *Which command makes which figure or table* in the core skill (`cartoagent agents figures` prints it). Never
+  draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code; when the command cannot do
+  what is asked, say so to the user.
 - **Explore in the shell; keep what counts in notebooks** (`skills/runbooks/SKILL.md` and its
   `reference/notebooks.md`). While exploring, write to the `cache/` of a common group
   (`<runbook>/common/<NN>-<what>/cache/...`). A result that something else reads is made by a step of a notebook
   into that unit's `results/`. Judgements (names, approvals, verdicts, the wording of a finding) are saved files,
-  never cells. Read `cartoagent notebook status` before reporting. After the user edits a notebook, re-run only
-  what the edit touched (`notebook run --cells`, then `notebook run --out-of-date --all`); ask before `notebook
+  never cells. After the user edits a notebook, re-run only what the edit touched
+  (`notebook run --cells`, then `notebook run --out-of-date --all`); ask before `notebook
   run --all`. To repair a notebook that no longer runs: `notebook backup` first, fix plain breakage, show the
   difference of every cell you touched, and change what the analysis does only on the user's word.
+- **Hand over only notebooks that were run.** Write the cell, then run it: never write cells for commands you already
+  typed in the shell and leave them unrun. Before you hand over, run `cartoagent notebook run --out-of-date --all
+  --runbook <name>`, without asking: it runs every notebook that is out of date or whose `.ipynb` file does not hold
+  the outputs of a run. Then `cartoagent notebook status --strict --runbook <name>` and `cartoagent runbook check
+  <name>` must pass. This holds for every notebook of the Runbook: one that nothing reads may stay out of date after
+  an edit, but it is never handed over unrun: run it or delete it. When a notebook session cannot start, stop and
+  tell the user: never write the Report or the notebooks another way.
 - **Display items** (`skills/display-items/SKILL.md`, section 10): only the images the user designates. Every
-  step behind them is a cartoagent command or a saved script that calls `cartoagent.record.write`, never
+  step behind them is a cartoagent command, or, for work no command does, a saved script that calls
+  `cartoagent.record.write`, never
   `python -c`. `cartoagent figures add` writes the item's notebook; a run of it in a fresh session must
   reproduce the image. Run `cartoagent figures verify` before calling one reproduced or sharing it, open and look
   at any difference image (`items/<name>/cache/<name>.differences.png`; when you cannot view images, say so and

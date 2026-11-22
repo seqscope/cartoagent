@@ -30,6 +30,7 @@ import time
 from types import SimpleNamespace
 
 from cartoagent import compare as C, molecules as M, roi as roimod, summaries as S, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_output_args, echo, stripped
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import write_tsv
@@ -47,11 +48,12 @@ def register(subparsers):
                     "the Catalogs' model matrices; rank, mutual-best and Hungarian matching; optional spatial "
                     "co-occurrence when both models decode the same molecules. Similarities are descriptive: "
                     "no p-values.",
-        epilog=f"A side is {SPEC}: DATASET is an Alias of the active Runbook, a CartoStore Dataset or "
+        **FC.help_example("compare-models", note=f"A side is {SPEC}: DATASET is an Alias of the active "
+               "Runbook, a CartoStore Dataset or "
                "Multi-sample dataset id, a local Catalog path or an s3:// / https:// Catalog URL; SAMPLE picks a "
                "Sample of a Multi-sample dataset. A jointly fitted model of a Multi-sample dataset has one matrix "
                "for all its Samples, so SAMPLE may be left out (the first Sample's Catalog is read); a model "
-               "fitted per Sample, and --spatial, need it (exit 3 lists the Samples).")
+               "fitted per Sample, and --spatial, need it (exit 3 lists the Samples)."))
     add_output_args(p)
     p.add_argument("--a", metavar=SPEC, help="model A (rows), e.g. DATASET:t12-f48; a bare MODEL uses -d/-s")
     p.add_argument("--b", metavar=SPEC, help="model B (columns), e.g. MULTI:igan:t12-f48")

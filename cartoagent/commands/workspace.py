@@ -51,10 +51,63 @@ AGENTS_MD = """# cartoagent Workspace
 - Once at the start of a session, read `{home}/AGENTS.md`, sections *Rules* and *How to work with the user*:
   they hold for all work here, and some of them are in no skill.
 - Shell commands: no leading `cd`; paths relative to this folder, or absolute.
+- A figure or table that a cartoagent command makes is made with that command; a script of your own is only for work
+  no command does. Before you write any plotting code, look at the table *Which command makes which figure or table*
+  in the core skill (`cartoagent agents figures` prints it). Never draw a dot plot, crosstab, Sankey, composition
+  chart or map with your own plotting code; when the command cannot do what is asked, say so to the user.
+- Hand over only notebooks that were run. Write the cell, then run it: never write cells for commands you already
+  typed in the shell and leave them unrun. Before you hand over, run `cartoagent notebook run --out-of-date --all
+  --runbook <name>`, without asking: it runs every notebook that is out of date or whose `.ipynb` file does not hold
+  the outputs of a run. Then `cartoagent notebook status --strict --runbook <name>` and `cartoagent runbook check
+  <name>` must pass. This holds for every notebook of the Runbook: one that nothing reads may stay out of date after
+  an edit, but it is never handed over unrun: run it or delete it. When a notebook session cannot start, stop and
+  tell the user: never write the Report or the notebooks another way.
 - Exact options: `cartoagent <command> --help`; never invent one.
 """
 # Earlier templates of AGENTS.md: recognised so that init can refresh (and remove can delete) one nobody edited.
 _OLD_AGENTS_MD = ("""# cartoagent Workspace
+
+- Spatial analyses here use cartoagent. Read `{home}/skills/cartoagent/SKILL.md` first (when your tool lists
+  skills, load the `cartoagent` skill): it sets the ground rules and routes to the other skills.
+- A skill is the file `{home}/skills/<name>/SKILL.md`. When a skill is named and your tool did not load it by
+  itself, read that file yourself. `cartoagent agents skills` prints every skill with one line and its path.
+- Work stays in this folder: personal Runbooks in `personal/`, group repositories in `groups/<repo>/runbooks/`,
+  the cache in `cache/`. Public Runbooks exist only in the checkout, by Promotion.
+- Never run `git clone`, `fetch`, `pull` or `push` here: the user does, with `https://github.com/...` URLs; give
+  them the commands. `cartoagent runbook commit` (local) only when asked.
+- The cartoagent checkout is {home} (`<checkout>` in the skills); its docs are there. Do not edit it from this
+  folder.
+- Once at the start of a session, read `{home}/AGENTS.md`, sections *Rules* and *How to work with the user*:
+  they hold for all work here, and some of them are in no skill.
+- Shell commands: no leading `cd`; paths relative to this folder, or absolute.
+- A figure or table that a cartoagent command makes is made with that command; a script of your own is only for work
+  no command does. Before you write any plotting code, look at the table *Which command makes which figure or table*
+  in the core skill (`cartoagent agents figures` prints it). Never draw a dot plot, crosstab, Sankey, composition
+  chart or map with your own plotting code; when the command cannot do what is asked, say so to the user.
+- A notebook is handed over run. Write the cell, then run it: never write cells for commands you already typed in the
+  shell and leave them unrun. Before you hand over, every notebook is run as a whole (`cartoagent notebook run
+  --out-of-date --all --runbook <name>`), so that its `.ipynb` file holds the outputs of that run, and `cartoagent
+  notebook status --strict --runbook <name>` and `cartoagent runbook check <name>` must pass. A notebook that was
+  never run is always run; you do not ask first. When a notebook session cannot start, stop and tell the user: never
+  write the Report or the notebooks another way.
+- Exact options: `cartoagent <command> --help`; never invent one.
+""", """# cartoagent Workspace
+
+- Spatial analyses here use cartoagent. Read `{home}/skills/cartoagent/SKILL.md` first (when your tool lists
+  skills, load the `cartoagent` skill): it sets the ground rules and routes to the other skills.
+- A skill is the file `{home}/skills/<name>/SKILL.md`. When a skill is named and your tool did not load it by
+  itself, read that file yourself. `cartoagent agents skills` prints every skill with one line and its path.
+- Work stays in this folder: personal Runbooks in `personal/`, group repositories in `groups/<repo>/runbooks/`,
+  the cache in `cache/`. Public Runbooks exist only in the checkout, by Promotion.
+- Never run `git clone`, `fetch`, `pull` or `push` here: the user does, with `https://github.com/...` URLs; give
+  them the commands. `cartoagent runbook commit` (local) only when asked.
+- The cartoagent checkout is {home} (`<checkout>` in the skills); its docs are there. Do not edit it from this
+  folder.
+- Once at the start of a session, read `{home}/AGENTS.md`, sections *Rules* and *How to work with the user*:
+  they hold for all work here, and some of them are in no skill.
+- Shell commands: no leading `cd`; paths relative to this folder, or absolute.
+- Exact options: `cartoagent <command> --help`; never invent one.
+""", """# cartoagent Workspace
 
 - Spatial analyses here use cartoagent. Read `{home}/skills/cartoagent/SKILL.md` first (when your tool lists
   skills, load the `cartoagent` skill): it sets the ground rules and routes to the other skills.

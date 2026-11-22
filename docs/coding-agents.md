@@ -133,12 +133,12 @@ else, and only a Workspace can hold copies (`--copy-skills`) for a tool that doe
 
     A folder that is not under version control (a new Workspace is not) may start read-only until you trust it;
     cartoagent has to write into the Workspace (`personal/`, `groups/`, `cache/`).
-- **Setting: notebooks.** `cartoagent notebook run` and `cartoagent report export` start a Python session (a
-  Jupyter kernel) on your computer and talk to it over local connections (127.0.0.1). cartoagent keeps the
-  kernel's connection file inside the Workspace (`cache/kernels/`), so nothing is written outside it. Whether
-  the sandbox lets a command open local connections is not documented: if these two commands fail under Codex
-  where the others work, approve them outside the sandbox when Codex asks, or run that one command in your own
-  terminal.
+- **Setting: notebooks.** None is needed to run them. Codex's default sandbox (`workspace-write` with
+  `network_access = false`) refuses local connections as well as the network, and a notebook session normally
+  uses one (127.0.0.1). cartoagent then runs the notebook without a connection and says so in one line; the
+  notebooks and the results are the same. Whether `network_access = true` also allows local connections we
+  have not tested. `cartoagent doctor` says which case you are in:
+  [Can notebooks run under your agent?](#can-notebooks-run-under-your-agent)
 - **Conversation:** an export command is not documented. To keep a Transcript, save the conversation's text
   to a local file yourself and give it: `cartoagent runbook transcript <name> --session FILE`.
 
@@ -152,9 +152,10 @@ else, and only a Workspace can hold copies (`--copy-skills`) for a tool that doe
 - **Setting: network.** With the default permissions Antigravity runs commands in a sandbox and asks when one
   needs the network. Approve it, or add an allow rule for the command to your own settings
   (`~/.gemini/antigravity-cli/settings.json`); the rule has the form `command(cartoagent)`.
-- **Setting: notebooks.** As for Codex: `notebook run` and `report export` start a Python session on your
-  computer and talk to it over local connections. If they fail where other commands work, approve them
-  outside the sandbox, or run that one command in your own terminal.
+- **Setting: notebooks.** As for Codex: where the sandbox refuses local connections, cartoagent runs the
+  notebooks without one. If `cartoagent doctor` still says no, approve the command outside the sandbox, or
+  run that one command in your own terminal
+  ([Can notebooks run under your agent?](#can-notebooks-run-under-your-agent)).
 - **Conversation:** an export command is not documented. Save the text to a local file yourself, as for Codex.
 
 ### Copilot in VS Code
@@ -212,6 +213,24 @@ Google has announced that Gemini CLI is replaced by the Antigravity command-line
 
 - **Skills:** `.agents/skills/`. It asks you before it loads one.
 - **Setting and conversation:** not looked up.
+
+## Can notebooks run under your agent?
+
+A Runbook is finished only when each of its notebooks has been run, also one that nothing else reads, so that
+the notebook file holds what every step printed. Ask the agent to run `cartoagent doctor` at the start (it is told to), and read this line:
+
+| `cartoagent doctor` prints | It means | What to do |
+|---|---|---|
+| `notebooks can run here: yes` | commands the agent runs may open local connections | nothing |
+| `notebooks can run here: yes (this shell may not open local connections, so notebooks run without one; ...)` | the agent's sandbox refuses local connections; cartoagent runs notebooks another way, with the same results | nothing. JupyterLab (`cartoagent notebook open`) needs a terminal of your own |
+| `notebooks can run here: no: this shell may not open a local connection, ...` | no notebook can run where the agent works | allow local network access for commands in the tool's settings (Codex: the sandbox's network setting above; Antigravity: approve the command outside the sandbox). Or type the command the line gives in your own terminal, `cartoagent notebook run --out-of-date --all --runbook NAME`, and tell the agent to go on |
+| `notebooks can run here: no (install the notebook extra: pip install 'cartoagent[notebook]')` | the notebook packages are missing | run `scripts/setup.sh` in the checkout again |
+
+When a notebook cannot run, the agent is told to stop and tell you. It must never write the Report or the
+notebooks another way. A Runbook made that way shows it: the front page says how many notebooks were never run
+and marks the findings "Not confirmed", `cartoagent runbook check` fails, and `cartoagent report export` and
+`cartoagent report build` write no page ("no page was written: ...", "nothing was written: ..."). One command
+puts it right once notebooks can run: `cartoagent notebook run --out-of-date --all --runbook NAME`.
 
 ## What differs by tool
 
@@ -292,8 +311,9 @@ These can only be settled by running each tool; the [first analysis](first-analy
   descriptions of the cartoagent skills are about 7,800 characters together, under the smaller of the two;
   the limits of the other tools are not documented. If an agent does not pick a skill by itself, name the
   skill in your prompt or ask it to read the skill file.
-- Whether the sandbox of Codex or Antigravity lets `notebook run` and `report export` talk to the Python
-  session they start (local connections on 127.0.0.1), and what the command prints when it does not.
+- Whether notebooks run without a local connection under Codex's and Antigravity's own sandboxes. We tested
+  it on macOS in a sandbox that denies all network, not under those tools themselves. Also whether Codex's
+  `network_access = true` allows local connections.
 - Whether a tool that reads two skills folders lists each skill twice.
 - Whether Codex, Antigravity and Copilot can open a PNG that a command wrote.
 - What a command blocked by a sandbox prints, and so how clearly the agent can tell you which setting to

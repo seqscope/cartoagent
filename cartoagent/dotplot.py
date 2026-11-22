@@ -226,12 +226,82 @@ def theme_of(gene_blocks):
     return {g: th for th, gs in gene_blocks for g in gs}
 
 
+OTHER_MEASURES = ("A table with other measures (for example the share of all molecules in the region) cannot be "
+                  "redrawn as a marker dot plot: compute it with --block.")
+SHARE_TOL = 1e-4     # a share against count / gene_total (the table is written with 6 significant digits)
+SUM_TOL = 1e-3       # the shares of one gene in one block against 1
+
+
+def _members(v):
+    return [x.strip() for x in str(v).split(",") if x.strip()]
+
+
+def check_shares(tab, what="tidy table"):
+    """The dot sizes are what the figure says they are: share_within_method = the share of the gene's molecules
+    that the label holds within its method.
+
+    - Every share lies in 0..1.
+    - With the columns count and gene_total: share = count / gene_total (0 when the gene has no molecules).
+    - Per block and gene the shares do not add up above 1, and add up to 1 when the block shows every molecule of
+      the method: it has an 'All other ...' row (K = OTHER_K), or its rows' label_total add up to method_total.
+      A gene without molecules in the method adds up to 0. A block whose rows share labels (a label that is also
+      in a group row, known from the members column) counts molecules twice on purpose and is not summed.
+    Genes absent from a block (empty share) are skipped."""
+    share = pd.to_numeric(tab["share_within_method"], errors="coerce")
+
+    def _where(i):
+        return f"{tab['gene'].iloc[i]} in '{tab['label'].iloc[i]}' (block '{tab['block'].iloc[i]}')"
+
+    off = np.flatnonzero(((share < -SHARE_TOL) | (share > 1 + SHARE_TOL)).to_numpy())
+    if len(off):
+        raise UserFixableError(f"{what}: share_within_method must lie between 0 and 1 (the share of a gene's "
+                               f"molecules that one label holds), but it is {share.iloc[off[0]]:g} for "
+                               f"{_where(off[0])}. {OTHER_MEASURES}")
+    if {"count", "gene_total"} <= set(tab.columns):
+        c = pd.to_numeric(tab["count"], errors="coerce")
+        t = pd.to_numeric(tab["gene_total"], errors="coerce")
+        want = (c / t).where(t > 0, 0.0)
+        bad = np.flatnonzero((share.notna() & c.notna() & t.notna() & ((share - want).abs() > SHARE_TOL)).to_numpy())
+        if len(bad):
+            i = bad[0]
+            raise UserFixableError(f"{what}: share_within_method is not count / gene_total in {len(bad)} row(s); "
+                                   f"the first is {_where(i)}: {share.iloc[i]:g}, but {c.iloc[i]:g} / "
+                                   f"{t.iloc[i]:g} = {want.iloc[i]:g}. {OTHER_MEASURES}")
+    for b, tb in tab.assign(_share=share).groupby("block", sort=False):
+        first = tb.drop_duplicates("label")
+        if "members" in tb.columns:
+            mem = [m for v in first["members"] for m in _members(v)]
+            if len(mem) != len(set(mem)):
+                continue
+        sums = tb.groupby("gene", sort=False)["_share"].sum(min_count=1).dropna()
+        over = sums[sums > 1 + SUM_TOL]
+        if len(over):
+            raise UserFixableError(f"{what}: in block '{b}' the shares of {over.index[0]} add up to "
+                                   f"{over.iloc[0]:.3g}, more than 1. The rows of a block cannot hold more than all "
+                                   f"of a gene's molecules. {OTHER_MEASURES}")
+        whole = ((pd.to_numeric(first["K"], errors="coerce") == OTHER_K).any() if "K" in tb.columns
+                 else first["label"].astype(str).str.startswith("All other").any())
+        if not whole and {"label_total", "method_total"} <= set(tb.columns):
+            lt = pd.to_numeric(first["label_total"], errors="coerce").sum()
+            mt = pd.to_numeric(first["method_total"], errors="coerce").max()
+            whole = bool(mt > 0 and abs(lt - mt) <= SUM_TOL * mt)
+        if whole:
+            short = sums[((sums - 1).abs() > SUM_TOL) & (sums > SUM_TOL)]
+            if len(short):
+                raise UserFixableError(f"{what}: in block '{b}' the shares of {short.index[0]} add up to "
+                                       f"{short.iloc[0]:.3g}, not 1, although the block shows every label (or has "
+                                       f"an 'All other ...' row). {OTHER_MEASURES}")
+    return tab
+
+
 def check_tidy(tab, what="tidy table"):
-    """The tidy columns are present and each row of a block is one label text: rows are drawn by their label, so
-    two rows reading the same (or one label x gene given twice) would be merged into one row."""
+    """The tidy columns are present, the shares are shares within the method (check_shares), and each row of a
+    block is one label text: rows are drawn by their label, so two rows reading the same (or one label x gene
+    given twice) would be merged into one row."""
     miss = [c for c in TIDY_COLS if c not in tab.columns]
     if miss:
-        raise UserFixableError(f"{what}: missing columns {miss} (expected {' '.join(TIDY_COLS)})")
+        raise UserFixableError(f"{what}: this is not a marker dot plot table: it has no column "
+                               f"{', '.join(miss)} (the columns needed are {' '.join(TIDY_COLS)}). {OTHER_MEASURES}")
     lab = tab["label"].astype(str)
     dup = tab.assign(label=lab).duplicated(["block", "label", "gene"], keep=False)
     keys = [c for c in ("K", "members") if c in tab.columns]
@@ -245,7 +315,7 @@ def check_tidy(tab, what="tidy table"):
         which = clash or list(dict.fromkeys(f"{b}: {lbl}" for b, lbl in zip(tab.loc[dup, "block"], lab[dup])))
         raise UserFixableError(f"{what}: several rows of a block read the same label ({'; '.join(which[:5])}); "
                                "give each row its own label text (e.g. --label-mode K:name or members:name)")
-    return tab
+    return check_shares(tab, what)
 
 
 # ---------------------------------------------------------------- drawing

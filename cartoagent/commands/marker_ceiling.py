@@ -20,6 +20,7 @@ import time
 import numpy as np
 import pandas as pd
 
+from cartoagent import figure_commands as FC
 from cartoagent import ceiling as CE, groups as G, layers as laymod, markershares as MS, summaries as S, tools
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -48,7 +49,8 @@ def register(subparsers):
                                  "label for the Layer) and OUT.ceiling.by-class.tsv. Units: cells from the "
                                  "molecules' cell_id; on a platform without cell ids (Visium HD) cells only from "
                                  "a point-in-polygon join on a cell model's boundaries, else square bins only. "
-                                 "Draw with `cartoagent plot ceiling`.")
+                                 "Draw with `cartoagent plot ceiling`.",
+        **FC.help_example("marker-ceiling"))
     add_dataset_args(p, positional=True)
     add_output_args(p)
     p.add_argument("--gene-sets", required=True, metavar="SETS.tsv",

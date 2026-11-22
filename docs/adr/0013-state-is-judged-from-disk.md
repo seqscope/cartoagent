@@ -23,7 +23,8 @@ Three rules for the sorting (2026-11-15):
 - **Only code cells count as an edit of a notebook.** Editing text cells alone leaves it as it was.
 - **Which common notebooks are required notebooks is derived:** a required notebook must pass a clean run for
   the Runbook to be clean. A notebook in a common group is required when it makes something another notebook
-  reads. The other notebooks in `common/` are exploration and are never run automatically.
+  reads. The other notebooks in `common/` are exploration and may stay out of date (since ADR 0019, one
+  whose file holds no outputs of a run is still run before the Runbook is handed over).
 
 Judgement files ([0014](0014-judgements-are-not-steps.md)) are not listed as "a result that no notebook makes".
 

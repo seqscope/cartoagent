@@ -53,6 +53,7 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import groups as G, plotting as P, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_group, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.orient import Orient, Placement
@@ -145,12 +146,14 @@ def register(subparsers):
                                 "commands. Plotting never computes statistics: p-values, FDR and fold changes "
                                 "are read from the tables (from punkst). Each figure gets a "
                                 "<out>.<kind>.plot.provenance.json.")
+    FC.group_epilog(subparsers.choices["plot"])
 
     p = sub.add_parser("composition", help="stacked bars of label composition per ROI x layer",
                        description="Horizontal stacked bars of <out>.composition.tsv: one bar per ROI x layer, "
                                    "segments = label shares of the labeled mass (or of all molecules with "
                                    "--missing), coverage printed at the right. Labels beyond --top or below "
-                                   "--min-fraction are lumped into a grey 'other' segment.")
+                                   "--min-fraction are lumped into a grey 'other' segment.",
+                       **FC.help_example("plot composition"))
     _common(p, "composition")
     p.add_argument("--rois", help="comma list of ROIs to show, in order (full `sample/roi` label or bare ROI "
                                   "name; default: all)")
@@ -180,7 +183,8 @@ def register(subparsers):
                                    "mass with their share of the joint mass, columns next to their best row partner; "
                                    "optional stacked share bars (--bars), an 'All other' row and column (--others) "
                                    "and the share labelled in both layers (--coverage). Values come from the table "
-                                   "(punkst); only the lumped 'All other' cells are re-derived from summed joints.")
+                                   "(punkst); only the lumped 'All other' cells are re-derived from summed joints.",
+                       **FC.help_example("plot crosstab"))
     _common(p, "crosstab")
     p.add_argument("--style", choices=("heatmap", "dot"), default="heatmap",
                    help="heatmap (default; --value) or dot (--size, --color, --vlim, --size-ref, --bars, --others, "
@@ -242,12 +246,13 @@ def register(subparsers):
     _groups_arg(p)
     p.set_defaults(func=run_crosstab, label_mode=None)
 
-    p = sub.add_parser("markers", help="dot plot / heatmap of top marker genes per factor",
+    p = sub.add_parser("markers", help="top marker genes of ONE layer (dot plot or heatmap)",
                        description="Genes x factors of <out>.markers.tsv (`cartoagent markers`, punkst de-chisq): "
                                    "the --top genes of each factor by rank. Dot colour = log2 fold change "
                                    "(enrichment in the factor), dot area = share of the gene's molecules in "
                                    "the factor (or count). Tables from `markers --compare/--rest` are drawn as "
-                                   "log2 FC between the two sides.")
+                                   "log2 FC between the two sides.",
+                       **FC.help_example("plot markers"))
     _common(p, "markers")
     p.add_argument("--layer", "-l", help="layer to plot when the table has several (exit 3 without it)")
     p.add_argument("--factors", "-k", help="comma list of K to show, in order (default: all)")
@@ -285,7 +290,8 @@ def register(subparsers):
                                    "(genes x factors, colour = beta, size = -log10 p) of <out>.<A>_vs_<B>"
                                    ".tidy.tsv. Highlighted: fdr < --fdr and not low_n. beta > 0 = higher "
                                    "in B (the second label of the contrast). p-values and fdr are punkst's "
-                                   "(conditional DE corrects for inflation); nothing is recomputed here.")
+                                   "(conditional DE corrects for inflation); nothing is recomputed here.",
+                       **FC.help_example("plot de"))
     _common(p, "de", in_help="<out>.<A>_vs_<B>.tidy.tsv file(s) from `cartoagent de` (several are concatenated)",
             out_help="output prefix (local); writes <out>.volcano.pdf/.png and/or <out>.de-dot.pdf/.png "
                      "(default: input path without .tidy.tsv)")
@@ -318,7 +324,8 @@ def register(subparsers):
     p = sub.add_parser("similarity", help="heatmap of a `cartoagent compare-models` table (model A x model B)",
                        description="Factor x factor heatmap of <out>.compare-models.tsv. Rows = model A, "
                                    "columns = model B, ordered so the Hungarian matches lie on the diagonal; "
-                                   "matched cells are boxed. Descriptive (no p-values).")
+                                   "matched cells are boxed. Descriptive (no p-values).",
+                       **FC.help_example("plot similarity"))
     _common(p, "similarity", in_help="<out>.compare-models.tsv from `cartoagent compare-models`",
             out_help="output prefix (local); writes <out>.similarity.pdf/.png (default: input path without "
                      ".compare-models.tsv)")
@@ -329,7 +336,8 @@ def register(subparsers):
                        description="Place PNG images (maps, DAPI crops) side by side at one common µm scale "
                                    "(read from each image's sidecar or provenance JSON, or --um-per-px), with "
                                    "titles, one scale bar, optional ROI outlines and colour legends. The PDF "
-                                   "keeps every image pixel; the PNG preview is at --dpi.")
+                                   "keeps every image pixel; the PNG preview is at --dpi.",
+                       **FC.help_example("plot panel"))
     p.add_argument("images", nargs="+", metavar="PNG", help="images, in panel order")
     _common(p, "panel", inputs=False, out_help="output prefix (local); writes <out>.panel.pdf/.png (default: "
                                                "the first image path without its last suffix part)")

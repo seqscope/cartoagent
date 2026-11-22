@@ -117,7 +117,14 @@ def test_the_file_changes_nothing_in_the_status_or_the_runbook_check(fx):
 
     assert pages.write_text(path, text_of(fx)) is True
     assert status.judge(fx.root) == judged
-    assert [str(i) for i in runbook.check(fx.root).issues] == issues
+    # but for the one hint the file makes possible: a warning (never an error) for each script that drew a
+    # figure the file lists, one line per script; every other line of the check is as it was
+    from cartoagent.report import export as E
+    said = [str(i) for i in runbook.check(fx.root).issues]
+    hints = [f"warning: {figure}: {E.script_figure_text(script)}"
+             for figure, script in ((NB.TILE_A, "common/01-tiles/scripts/tiles.py"), (S.FLOW_JSON, S.FLOW_SCRIPT))]
+    assert [line for line in said if line not in hints] == issues
+    assert sorted(line for line in said if line in hints) == sorted(hints) and len(said) == len(issues) + 2
     assert not [r for r in status.judge(fx.root)["results"] if r["path"].startswith("summary/")]
     assert {rel.as_posix() for _, rel in runbook._tracked_files(fx.root)} == tracked | {pages.SOURCES_FILE}
     assert pages.check_sources(pages.read_sources(fx.root)) == []

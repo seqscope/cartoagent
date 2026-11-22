@@ -95,6 +95,10 @@ The run file, notebooks/<stem>.run.json (tracked; written by the helper after ea
      ],
      "clean": {"ok": true, "date": "2026-11-15T10:02:11", "code_sha256": "...", "seconds": 41,
                "cartoagent": {"version": "0.1.0", "commit": "..."}},       or null: never run clean
+                                        + "outputs_saved": false when that run did not write its outputs
+                                        into the notebook file (--no-save, or the file was changed while it
+                                        ran); the key is absent when they were stored. Such a notebook is
+                                        without the outputs of a run (cartoagent.notebook.stored)
      "last_failure": null}              or {date, code_sha256, cell_index, cell_id, kind: stop | step | python,
                                             exit_code, message, choices}
 

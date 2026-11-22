@@ -706,8 +706,11 @@ def _shown(data):
 
 
 def _loose_nb(fx, *outputs, source="print('x')", decl=DECL_CELL, metadata=None):
-    """Rewrite the notebook of common/02-loose: its declaration, then one cell with these stored outputs."""
+    """Rewrite the notebook of common/02-loose: its declaration, then one cell with these stored outputs. The
+    cells are numbered, as an editor leaves a notebook that was run and then changed: it is out of date, which
+    a notebook that nothing reads may be, and it is not without the outputs of a run."""
     NB.write_nb(fx.loose_nb, [decl, {"cell_type": "code", "source": source, "outputs": list(outputs)}])
+    NB.number_cells(fx.loose_nb)
     if metadata:
         nb = json.loads(fx.loose_nb.read_text())
         nb["metadata"].update(metadata)
@@ -1008,7 +1011,7 @@ def test_notebook_output_over_the_size_rule_is_refused(workspace):
     _loose_nb(fx, _stream("x" * 100_001))
     errs = _at(runbook.check(fx.root), nb, "error")
     assert len(errs) == 1 and "cell 1: one stored output is 100 kB, over the 100 kB limit" in errs[0]
-    assert FIX in errs[0] and "clear the outputs and save" in errs[0]
+    assert FIX in errs[0] and "clear the outputs" not in errs[0]      # a notebook keeps the outputs of its run
     _loose_nb(fx, *[_stream("x" * 95_000) for _ in range(11)])               # none too large alone
     errs = _at(runbook.check(fx.root), nb, "error")
     assert len(errs) == 1 and "the stored outputs are 1.0 MB together, over the 1 MB limit" in errs[0]
@@ -1072,7 +1075,7 @@ def test_widget_outputs_and_stderr_are_refused(workspace):
     assert len(errs) == 1 and "marked transient" in errs[0] and FIX in errs[0]
     _loose_nb(fx, _stream("ok\n"), metadata={"widgets": {"application/vnd.jupyter.widget-state+json": {}}})
     errs = _at(runbook.check(fx.root), nb, "error")
-    assert len(errs) == 1 and "metadata.widgets" in errs[0] and "clear the outputs and save" in errs[0]
+    assert len(errs) == 1 and "metadata.widgets" in errs[0] and FIX in errs[0] and "clear the outputs" not in errs[0]
     fx.loose_nb.write_text("{not json")
     assert any("not a notebook file" in m for m in _at(runbook.check(fx.root), nb, "error"))
     _add_meta(fx.root, "untracked:\n  - common/02-loose/notebooks/02-loose.ipynb\n")   # not tracked: not checked
@@ -1083,7 +1086,7 @@ def test_two_step_cells_with_the_same_text_warn(workspace):
     fx = _toy(workspace / "personal")
     step = f'nb.script("scripts/loose.py", n={NB.ROWS}, out="results/loose")'
     show = 'nb.table("results/loose.tsv")'
-    NB.write_nb(fx.loose_nb, [DECL_CELL, step, show, ("md", "again"), step + "   ", show])
+    NB.store_outputs(NB.write_nb(fx.loose_nb, [DECL_CELL, step, show, ("md", "again"), step + "   ", show]))
     rep = runbook.check(fx.root)
     warn = _at(rep, "common/02-loose/notebooks/02-loose.ipynb", "warning")
     assert not rep.errors and len(warn) == 1                # the two cells that only show a table are fine
@@ -1091,14 +1094,15 @@ def test_two_step_cells_with_the_same_text_warn(workspace):
 
 
 TILES_NB = "common/01-tiles/notebooks/01-tiles.ipynb"
+LOOSE_NB = "common/02-loose/notebooks/02-loose.ipynb"
 PANEL_NB = "items/01-panel/notebooks/01-panel.ipynb"
 
 
 def test_not_clean_notebooks_warn(workspace):
     fx = _toy(workspace / "personal")
     assert not runbook.check(fx.root).issues
-    # a notebook that nothing reads never counts, whatever its state
-    NB.write_nb(fx.loose_nb, [DECL_CELL, 'nb.script("scripts/loose.py", n=7, out="results/loose")'])
+    # a notebook that nothing reads may stay out of date (edited after its run, the outputs still in the file)
+    NB.store_outputs(NB.write_nb(fx.loose_nb, [DECL_CELL, 'nb.script("scripts/loose.py", n=7, out="results/loose")']))
     assert not runbook.check(fx.root).issues
     # a result deleted by hand: its maker is out of date, and so is the item that reads it
     (fx.root / NB.TILE_A).unlink()
@@ -1113,11 +1117,171 @@ def test_not_clean_notebooks_warn(workspace):
     assert "something it reads has changed since its results were made" in panel[0]
 
 
+NBK_RUN_SUFFIX = ".run.json"        # the run file beside a notebook
+
+
+def test_a_notebook_without_its_outputs_is_an_error(workspace, checkout, run_json):
+    """A notebook that was written but never run fails the check, under the private and the public rules alike,
+    and so stops Promotion; also one that nothing reads."""
+    fx = _toy(workspace / "personal")
+    assert not runbook.check(fx.root).issues
+    # written by hand, never run: no cell has a number or an output, and there is no run file
+    NB.clear_outputs(fx.tiles_nb)
+    fx.tiles_nb.with_name("01-tiles" + NBK_RUN_SUFFIX).unlink()
+    said = ("this notebook was never run as a whole, so its file holds no outputs (4 code cells). "
+            "Run: cartoagent notebook run 01-tiles --runbook toy")
+    for public in (False, True):
+        rep = runbook.check(fx.root, public=public)
+        assert _at(rep, TILES_NB, "error") == [said]
+        assert not _at(rep, TILES_NB, "warning")             # not also "not clean": one finding for one cause
+        assert not rep.as_dict()["ok"]
+    code, out = run_json("runbook", "check", "toy")
+    assert code == 4
+    code, out = run_json("runbook", "promote", "toy", "--no-transcripts", "--check-only")
+    assert code == 4 and "never run as a whole" in out["message"]
+    assert not (checkout / "runbooks" / "toy").exists()
+    # a notebook that nothing reads (exploration) may be out of date, but not without the outputs of a run
+    fx = _toy(workspace / "personal", name="toy2")
+    NB.clear_outputs(fx.loose_nb)
+    fx.loose_nb.with_name("02-loose" + NBK_RUN_SUFFIX).unlink()
+    rep = runbook.check(fx.root)
+    assert _at(rep, LOOSE_NB, "error") == [
+        "this notebook was never run as a whole, so its file holds no outputs (2 code cells). "
+        "Run: cartoagent notebook run 02-loose --runbook toy2"]
+    assert [i.path for i in rep.issues] == [LOOSE_NB]
+    NB.make_results(fx)
+    assert not runbook.check(fx.root).issues
+    # run as a whole, then the outputs of one step cleared: the cell is named
+    nb = json.loads(fx.panel_nb.read_text())
+    nb["cells"][NB.PANEL_STEP].update(execution_count=None, outputs=[])
+    fx.panel_nb.write_text(json.dumps(nb))
+    errs = _at(runbook.check(fx.root), PANEL_NB, "error")
+    assert errs == [f"cell {NB.PANEL_STEP} holds no stored output. This happens when cells were run one at a "
+                    "time, when a cell was added after the last run, when the notebook was run with --no-save, or when the outputs were cleared in an "
+                    "editor. Run the whole notebook: cartoagent notebook run 01-panel --runbook toy2"]
+    nb["cells"][NB.PANEL_STEP + 1].update(outputs=[])
+    fx.panel_nb.write_text(json.dumps(nb))
+    errs = _at(runbook.check(fx.root), PANEL_NB, "error")
+    assert len(errs) == 1 and errs[0].startswith(f"cells {NB.PANEL_STEP}, {NB.PANEL_STEP + 1} hold no stored output. ")
+
+
+def test_a_run_with_no_save_is_an_error_with_its_own_reason(workspace):
+    """The run file records a run of the whole notebook, but its outputs were not stored: the file still shows
+    those of an older run, so the notebook is without the outputs of its run."""
+    fx = _toy(workspace / "personal")
+    rf = fx.tiles_nb.with_name("01-tiles" + NBK_RUN_SUFFIX)
+    obj = json.loads(rf.read_text())
+    obj["clean"]["outputs_saved"] = False
+    rf.write_text(json.dumps(obj))
+    rep = runbook.check(fx.root)
+    assert _at(rep, TILES_NB, "error") == [
+        "the last run of this notebook did not store its outputs (it was run with --no-save, or the file was "
+        "changed while it ran), so the file shows older outputs. Run: cartoagent notebook run 01-tiles "
+        "--runbook toy"]
+    assert [rel for rel, _ in runbook.without_outputs(fx.root)] == [TILES_NB]
+    assert runbook.run_without_outputs(fx.root) == "cartoagent notebook run --out-of-date --all --runbook toy"
+
+
+def test_an_edited_notebook_holds_its_outputs_and_a_never_run_one_is_never_called_edited(workspace):
+    """Run as a whole, then edited: out of date (a warning), not "holds no outputs". And no notebook that was
+    never run gets the words "edited since its results were made", also one the check does not track."""
+    fx = _toy(workspace / "personal")
+    cells = list(NB.TILES_CELLS)
+    cells[NB.TILES_STEP] += "\n# a new line"
+    NB.store_outputs(NB.write_nb(fx.tiles_nb, cells))
+    assert runbook.without_outputs(fx.root) == []
+    rep = runbook.check(fx.root)
+    assert not rep.errors and any(i.path == TILES_NB and "edited since its results were made" in i.message
+                                  for i in rep.warnings)
+    fx = _toy(workspace / "personal", name="toy2")
+    NB.clear_outputs(fx.tiles_nb)
+    fx.tiles_nb.with_name("01-tiles" + NBK_RUN_SUFFIX).unlink()
+    _add_meta(fx.root, "untracked:\n  - common/01-tiles/notebooks/01-tiles.ipynb\n")
+    rep = runbook.check(fx.root)
+    said = _at(rep, TILES_NB)
+    assert len(said) == 1 and said[0].startswith("not clean: never run as a whole.")
+    assert not [i for i in rep.issues if "edited since" in i.message]
+
+
+def test_commit_refuses_a_notebook_that_was_never_run(checkout, group_clone):
+    fx = _toy(group_clone / "runbooks")
+    NB.clear_outputs(fx.panel_nb)
+    fx.panel_nb.with_name("01-panel" + NBK_RUN_SUFFIX).unlink()
+    with pytest.raises(UserFixableError) as e:
+        runbook.commit("toy")
+    assert "never run as a whole" in str(e.value) and "cartoagent notebook run 01-panel" in str(e.value)
+    assert "runbooks/toy/runbook.yaml" not in _git("-C", str(group_clone), "ls-files").split()
+
+
+def test_a_figure_of_the_report_drawn_by_a_script_gets_a_warning(workspace):
+    """A hint, never an error: a figure the Report shows whose Record names a script. One a cartoagent command
+    drew, and one with no Record, get no line."""
+    fx = _toy(workspace / "personal")
+    NB.store_outputs(NB.write_nb(fx.root / "summary" / "notebooks" / "summary.ipynb", REPORT_CELLS))
+    (fx.root / "summary" / "sources.json").write_text(json.dumps({"version": 1, "entries": [
+        {"id": "fig_a", "kind": "figure", "file": NB.TILE_A}, {"id": "fig_p", "kind": "figure", "file": NB.PANEL_PNG},
+        {"id": "fig_x", "kind": "figure", "file": "common/01-tiles/results/none.png"},
+        {"id": "t", "kind": "table", "file": NB.TILE_TABLE}]}))
+    rep = runbook.check(fx.root)
+    said = [(i.level, i.path, i.message) for i in rep.issues if "drawn by the script" in i.message]
+    assert said == [("warning", NB.TILE_A,
+                     "was drawn by the script common/01-tiles/scripts/tiles.py, not by a cartoagent command. If it "
+                     "is a dot plot, crosstab, Sankey, composition bar chart or map, draw it with the command "
+                     "instead: cartoagent agents figures lists them.")]
+    assert not rep.errors
+    # several figures of one script: one line for the script, which names them
+    (fx.root / "summary" / "sources.json").write_text(json.dumps({"version": 1, "entries": [
+        {"id": "fig_a", "kind": "figure", "file": NB.TILE_A}, {"id": "fig_b", "kind": "figure", "file": NB.TILE_B},
+        {"id": "fig_p", "kind": "figure", "file": NB.PANEL_PNG}]}))
+    said = [(i.level, i.path, i.message) for i in runbook.check(fx.root).issues if "drawn by the script" in i.message]
+    assert said == [("warning", "summary/",
+                     "2 figures were drawn by the script common/01-tiles/scripts/tiles.py, not by a cartoagent "
+                     "command: tiles.a.png, tiles.b.png. If one of them is a dot plot, crosstab, Sankey, "
+                     "composition bar chart or map, draw it with the command instead: cartoagent agents figures "
+                     "lists them.")]
+
+
+def test_a_report_page_that_report_export_did_not_write_is_an_error(checkout, run_json):
+    from cartoagent.report import shapes
+    run_json("runbook", "new", "sidepage")
+    d = checkout.parent / "ws" / "personal" / "sidepage"
+    f = shapes.files(d)
+    f["claims"].write_text("title: t\n")
+    f["html"].parent.mkdir(parents=True, exist_ok=True)
+    f["html"].write_text("<html></html>")
+    page = "summary/results/report.html"
+    # no Record beside the page: nothing shows who wrote it
+    assert _at(runbook.check(d), page, "error") == [
+        "this page has no Record, so nothing shows that cartoagent report export wrote it. Run: cartoagent "
+        "report export --runbook sidepage"]
+    f["record"].write_text(json.dumps({"argv": ["cartoagent", "--json", "report", "export"],
+                                       "inputs": {"claims": "summary/claims.yaml", "collected": {}}}))
+    assert not _at(runbook.check(d), page)
+    f["record"].write_text(json.dumps({"argv": ["cartoagent", "report", "build", "summary/local.yaml", "--out",
+                                                page], "inputs": {"spec": "summary/local.yaml"}}))
+    for public in (False, True):
+        assert _at(runbook.check(d, public=public), page, "error") == [
+            "this page was not written by `cartoagent report export` (its Record says: cartoagent report build), "
+            "so no notebook was run or checked for it. Run: cartoagent report export --runbook sidepage"]
+    # the command words are read as a pair: a Runbook named "build" exported by `report export` is fine, and
+    # `report build` is not the export even when its Record names a claims file
+    from cartoagent.pages import context
+    assert context._record_of_export({"argv": ["cartoagent", "report", "export", "--runbook", "build"],
+                                      "inputs": {"claims": "summary/claims.yaml"}}) is True
+    assert context._record_of_export({"argv": ["cartoagent", "report", "export", "--runbook", "build"]}) is True
+    assert context._record_of_export({"argv": ["cartoagent", "report", "build", "x.yaml"],
+                                      "inputs": {"claims": "summary/claims.yaml"}}) is False
+    f["record"].write_text(json.dumps({"argv": ["cartoagent", "report", "export", "--runbook", "build"],
+                                       "inputs": {"claims": "summary/claims.yaml", "collected": {}}}))
+    assert not _at(runbook.check(d), page)
+
+
 def test_edited_and_undeclared_notebooks_warn(workspace):
     fx = _toy(workspace / "personal")
     cells = list(NB.PANEL_CELLS)
     cells[NB.PANEL_STEP] = cells[NB.PANEL_STEP] + "\n# a new line"
     NB.write_nb(fx.panel_nb, cells)
+    NB.store_outputs(fx.panel_nb)          # an edit in an editor keeps the outputs of the last run
     rep = runbook.check(fx.root)
     assert [i.path for i in rep.warnings] == [PANEL_NB] and not rep.errors
     assert rep.warnings[0].message.startswith("not clean: notebook edited since its results were made.")
@@ -1387,8 +1551,7 @@ def test_transcript_keeps_the_export_of_another_agent_unchanged(checkout, run_js
     code, payload = run_json("runbook", "transcript", "talk", "--session", str(tmp_path / "chat.txt"))
     assert code == 0 and payload["result"]["out"].endswith("_chat.export.txt")
     # an export counts as a Transcript: Promotion asks about it and --remove-private does not lose it
-    assert all(p.name.startswith("2026-11-21_chat") and ".export." in p.name
-               for p in runbook.transcript_files(folder))
+    assert all("_chat" in p.name and ".export." in p.name for p in runbook.transcript_files(folder))
     assert any("transcripts will be public" in str(i) for i in runbook.check(folder, public=True).issues)
 
 
@@ -1556,7 +1719,7 @@ def test_a_runbook_that_breaks_the_structure_is_not_promoted(workspace, checkout
     bullets of what was asked, a claim without evidence, a step without its result."""
     fx = _toy(workspace / "personal")
     root = fx.root
-    NB.write_nb(root / "summary" / "notebooks" / "summary.ipynb", REPORT_CELLS)
+    NB.store_outputs(NB.write_nb(root / "summary" / "notebooks" / "summary.ipynb", REPORT_CELLS))
     _words(root, [{"id": "c_shown", "title": "T", "status": "supported", "statement": "It is so."}], [])
     meta = yaml.safe_load((root / "runbook.yaml").read_text())
     meta["summary"] = ""

@@ -9,6 +9,7 @@
     names_tables(meta)               the Names tables runbook.yaml lists, relative to the Runbook
     draft_names(root, meta)          whether a Names table of the Runbook holds a name that nobody approved
     draft_on_record(root)            whether the Draft report was written from claims.yaml as it is now
+    report_by_export(root)           whether the Report page was written by `cartoagent report export`
 
 Everything here is read from files; nothing is run and nothing is written. A part that cannot be read is
 left empty, never an error: a page shows what it has.
@@ -33,7 +34,20 @@ same export, so a page never shows new words beside old numbers:
        claims.yaml as it is now: nothing on record says what either page says, so no words and no numbers
        are shown (`Context.words_unknown`); the pages point to the Report and to the Draft.
 
-A number found in none of them is shown as "(see the Report)".
+A number found in none of them is shown as "(see the Report)"; while the file of the Report notebook does not
+hold the outputs of a run, as "(not collected: the Report notebook has not been run)"; and beside a page that
+`report export` did not write, as "(not collected: the Report has not been exported)" (`Context.not_found`).
+
+Two more facts are read from tracked files, so every copy of a Runbook gives the same answer:
+
+    - whether the file of each notebook holds the outputs of its run (`cartoagent.notebook.stored`;
+      `Context.not_run`, `Context.never_run`). A notebook that was written but never run made none of the
+      results, so the Front page says so, and does not show the findings as settled when the notebook is a
+      required one (`Context.not_run_required`); nothing in the Report rests on a notebook that nothing reads.
+    - whether the page at summary/results/report.html was written by `cartoagent report export`, from its
+      Record summary/results/report.report.provenance.json (`report_by_export`). A page that another command
+      put there (`cartoagent report build SPEC --out ...`) was checked against no notebook, so the pages do
+      not call it the Report.
 """
 import datetime as _dt
 import json
@@ -45,7 +59,9 @@ from cartoagent.notebook import layout, parse, where
 from cartoagent.pages import DRAFT_PAGE, REPORT_NOTEBOOK, REPORT_PAGE, read_sources
 
 __all__ = ["Context", "prompt_of", "numbers_of", "report_round", "judgement_kinds", "names_tables", "draft_names",
-           "draft_on_record", "replace_refs", "PROMPTS_DIR", "NOT_FOUND", "REF_RE"]
+           "draft_on_record", "report_by_export", "replace_refs", "PROMPTS_DIR", "NOT_FOUND", "NOT_COLLECTED",
+           "NOT_EXPORTED",
+           "REF_RE"]
 
 PROMPTS_DIR = "prompts"
 CLAIMS_FILE = "summary/claims.yaml"
@@ -54,7 +70,10 @@ COLLECTED_FILE = "summary/cache/summary.collected.json"
 HISTORY_DIR = "summary/results/report/history"
 DRAFT_RECORD_FILE = "summary/results/report.draft.report.provenance.json"   # tracked; written by the export
 PENDING_FILE = "summary/cache/report.pending.json"                          # never tracked
+REPORT_RECORD_FILE = "summary/results/report.report.provenance.json"        # tracked; written with the Report
 NOT_FOUND = "(see the Report)"
+NOT_COLLECTED = "(not collected: the Report notebook has not been run)"
+NOT_EXPORTED = "(not collected: the Report has not been exported)"
 # {{num:ID}}, {{item:ID}}, {{claim:ID}}: the same form as cartoagent.report.spec.REF_RE
 REF_RE = re.compile(r"\{\{\s*(num|item|claim)\s*:\s*([A-Za-z0-9_.\-]+)\s*\}\}")
 
@@ -266,6 +285,78 @@ def draft_on_record(root):
         return False
 
 
+def _record_of_export(record):
+    """Whether a Record of the Report page is one `cartoagent report export` wrote. This is the one place that
+    decides it (`cartoagent runbook check` asks through `report_by_export` too). The command words are read as
+    a pair next to each other: `report build` is never the export, whatever else the line holds (a Runbook
+    may itself be named "build" or "export"); otherwise the Record names claims.yaml among its inputs, or its
+    command line holds `report export`. (`report build SPEC` names a `spec` instead.)"""
+    argv = record.get("argv")
+    argv = [str(a) for a in argv] if isinstance(argv, list) else []
+    pairs = list(zip(argv, argv[1:]))
+    if ("report", "build") in pairs:
+        return False
+    inputs = record.get("inputs")
+    if isinstance(inputs, dict) and "claims" in inputs:
+        return True
+    return ("report", "export") in pairs
+
+
+def report_by_export(root):
+    """Whether the page at summary/results/report.html of a Runbook folder was written by `cartoagent report
+    export`: True or False, read from its Record (tracked, so the answer is the same on every computer); None
+    when there is no such page, or no Record that can be read (then nothing says who wrote the page).
+
+    The export writes the pages before its Record. While it does, the Record on the disk may still be that of
+    another command; then the working file summary/cache/report.pending.json says it, which the same export
+    wrote after that Record and before the Report page."""
+    root = Path(root)
+    page, record = root / REPORT_PAGE, root / REPORT_RECORD_FILE
+    if not page.is_file():
+        return None
+    rec = _json(record)
+    if not rec:
+        return None
+    if _record_of_export(rec):
+        return True
+    try:
+        pending = (root / PENDING_FILE).stat().st_mtime_ns
+        return record.stat().st_mtime_ns < pending <= page.stat().st_mtime_ns
+    except OSError:
+        return False
+
+
+def _stored(path):
+    """`stored.state` of a notebook file, or None when it cannot be read."""
+    try:
+        from cartoagent.notebook import stored
+        return stored.state(path)
+    except Exception:                                   # noqa: BLE001  (unreadable: notebook status says so)
+        return None
+
+
+def _without_outputs(root, notebooks):
+    """The notebooks whose file is without the outputs of a run, by the one rule every check uses
+    (`cartoagent.runbook.without_outputs`); none when it cannot be asked."""
+    try:
+        from cartoagent import runbook as rbmod
+        return [rel for rel, _ in rbmod.without_outputs(root, notebooks)]
+    except Exception:                                   # noqa: BLE001  (a page shows what it has)
+        return []
+
+
+def _required(root, notebooks):
+    """{notebook: whether it is a required notebook} (`cartoagent.notebook.status.required`: something reads
+    what it makes, or it is an Item notebook or the Report notebook). A notebook that cannot be judged counts
+    as required."""
+    try:
+        from cartoagent.notebook import status
+        found = status.required(root)
+    except Exception:                                   # noqa: BLE001
+        found = {}
+    return {rel: bool(found.get(rel, True)) for rel in notebooks}
+
+
 def numbers_of(root, sources=None, only_sources=False):
     """{number id: its text} for a Runbook that has no Report yet (see the module text for the order of the
     sources). With a Report, the numbers are those of `report_round`. `only_sources`: read summary/sources.json
@@ -336,6 +427,18 @@ class Context:
     .needs(nb)       (datasets, [(file, maker or None)])
     .run_order()     the notebooks with every maker before the notebooks that read it; the Report notebook last
     .report_notebook the Report notebook (summary/notebooks/summary.ipynb) when there is one, else None
+    .stored          {notebook: what `cartoagent.notebook.stored.state` says of its file, or None}
+    .not_run         the notebooks whose file does not hold the outputs of a run, as
+                     `cartoagent.runbook.without_outputs` lists them (the rule notebook status, runbook check
+                     and report export use): never run, a code cell without a number, a cell that shows
+                     something without its output, or a last run that did not store its outputs. A notebook
+                     that was run and edited afterwards still holds its outputs and is not one of them
+    .never_run       those of `.not_run` that were never run at all
+    .required        {notebook: whether something reads what it makes, or it is an Item notebook or the Report
+                     notebook}; the others are exploration notebooks
+    .not_run_required  those of `.not_run` that are required: only they make the findings unconfirmed
+    .report_by_export  `report_by_export`: False when another command wrote the page where the Report is
+    .not_found       what stands in for a number that could not be collected
     .claims          the claims of `.words` that have an id
     .figures         {id: title} of the figures, flows and tables of the Report (`figures:` of the words)
     .figure_short    {id: the short name of a figure for use inside a sentence} (`figures: ID: short:`)
@@ -362,6 +465,14 @@ class Context:
             self._writes[rel] = {p for s in book.steps for p in where._written(s)}
         self.report_notebook = REPORT_NOTEBOOK if REPORT_NOTEBOOK in self.notebooks else \
             next((n for n in self.notebooks if self.unit(n) == "summary"), None)
+        self.stored = {rel: _stored(self.root / rel) for rel in self.notebooks}
+        self.not_run = _without_outputs(self.root, self.notebooks)
+        self.never_run = [rel for rel in self.not_run if (self.stored.get(rel) or {}).get("never_run")]
+        self.required = _required(self.root, self.notebooks)
+        self.not_run_required = [rel for rel in self.not_run if self.required[rel]]
+        self.report_by_export = report_by_export(self.root)
+        self.not_found = NOT_COLLECTED if self.report_notebook in self.not_run else \
+            NOT_EXPORTED if self.report_by_export is False else NOT_FOUND
         self.sources = read_sources(self.root) if sources is ... else sources
         self.round = report_round(self.root)
         self.draft_shown = self.round is None and draft_on_record(self.root)

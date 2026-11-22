@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from cartoagent import dotplot as D, groups as G, plotting as P, tools
+from cartoagent import dotplot as D, figure_commands as FC, groups as G, plotting as P, tools
 from cartoagent.cli import echo
 from cartoagent.commands import plot as PL
 from cartoagent.errors import UserFixableError
@@ -39,7 +39,8 @@ KIND = "dotplot"
 
 def register(sub):
     p = sub.add_parser(
-        "dotplot", help="multi-method marker dot plot with gene themes (manuscript style)",
+        "dotplot", help="chosen marker genes by label, for one or several layers or models (the standard marker "
+                        "dot plot)",
         description="Marker dot plot of several methods (layers) in one figure: one block of rows per --block, "
                     "genes in columns grouped into themes (bracketed headers on top, italic rotated gene names "
                     "below). Dot size = share of the gene's molecules held by the label within its method "
@@ -47,7 +48,8 @@ def register(sub):
                     "colour = log2 enrichment vs the other labels of the same method: punkst de-chisq fold "
                     "change from the block's markers table where reported, else the pseudobulk rate ratio "
                     "(pseudocount 0.5, descriptive), RdBu_r clipped at +-vlim. Never scaled across methods. "
-                    "Writes OUT.dotplot.{pdf,png,svg}, the tidy table OUT.dotplot.tsv and provenance.")
+                    "Writes OUT.dotplot.{pdf,png,svg}, the tidy table OUT.dotplot.tsv and provenance.",
+        **FC.help_example("plot dotplot"))
     src = p.add_argument_group("inputs")
     src.add_argument("--block", action="append", default=[], metavar="TITLE=LAYER:PB.tsv[:MARKERS.tsv]",
                      help="one method block, in display order (repeatable): bold TITLE, the layer id, its "
@@ -56,8 +58,10 @@ def register(sub):
                           "of the SAME scope (`cartoagent markers`, punkst de-chisq) for the colour. Without "
                           "'TITLE=' the layer id is the title")
     src.add_argument("--tidy", metavar="TIDY.tsv",
-                     help="redraw a tidy table (block label colour gene theme share_within_method log2_enrichment; "
-                          "e.g. an earlier OUT.dotplot.tsv) instead of computing from --block")
+                     help="redraw the table an earlier run of this command wrote (OUT.dotplot.tsv: block label "
+                          "colour gene theme share_within_method log2_enrichment), to change only the look; "
+                          "nothing is computed, and --rows, names and colours are not read again. Not with "
+                          "--block. A table that holds other measures cannot be redrawn: compute it with --block")
     src.add_argument("--rows", action="append", default=[], metavar="KEY:K,K[,others]",
                      help="rows of a block, in order (repeatable): KEY = a block title or layer id; tokens = label "
                           "K, 'others' (one 'All other ...' row of every label of the method not shown) or, with "
@@ -140,6 +144,20 @@ def others_name(layer, given=None):
         return given
     lid = D.layer_key(layer)
     return "All other programs" if re.match(r"^t\d+-f\d+", lid) or "lda" in lid else "All other labels"
+
+
+# options that --tidy does not read: the table already holds its rows, their label text and their colours
+TIDY_IGNORES = (("rows", "--rows"), ("groups", "--groups"), ("others_name", "--others-name"),
+                ("max_members", "--max-members"), ("name_genes", "--name-genes"), ("colors", "--colors"),
+                ("names", "--names"), ("draft_names", "--draft-names"), ("dataset", "-d"), ("sample", "-s"))
+
+
+def ignored_with_tidy(args):
+    """The options given that --tidy does not read (--label-mode counts when it is not the default)."""
+    given = [flag for dest, flag in TIDY_IGNORES if getattr(args, dest, None)]
+    if getattr(args, "label_mode", "members:name") != "members:name":
+        given.append("--label-mode")
+    return given
 
 
 def _size_ref(spec):
@@ -329,6 +347,11 @@ def run(args):
         if not Path(args.tidy).exists():
             raise UserFixableError(f"--tidy table not found: {args.tidy}")
         tab = D.check_tidy(read_tsv(args.tidy, dtype={"label": str}), args.tidy)
+        ignored = ignored_with_tidy(args)
+        if ignored:
+            log.warning("--tidy redraws the table as it is, so %s %s not used: the rows, their names and their "
+                        "colours come from the table. To change them, run the command with --block instead",
+                        ", ".join(ignored), "was" if len(ignored) == 1 else "were")
         if args.genes or args.genes_tsv:   # reorder / subset the genes of the table
             gb = D.parse_genes(args.genes) if args.genes else D.read_genes_tsv(args.genes_tsv)
             want = [g for _, gs in gb for g in gs]

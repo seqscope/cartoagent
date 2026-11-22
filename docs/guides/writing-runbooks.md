@@ -13,8 +13,11 @@ The public Runbook [compare-models-kidney](../runbooks/compare-models-kidney/ind
 ```bash
 cartoagent runbook new kidney-glomeruli --personal \
     --title "Glomeruli in a kidney Dataset" \
-    --dataset kidney=xenium-human-kidney-igan-bull2024-20260516
+    --dataset kidney=s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 ```
+
+`--dataset` gives the Dataset a short name, the Alias `kidney`, and the full address of its Catalog. Later
+commands in this Runbook name the Dataset by the Alias (`-d kidney`).
 
 Run in a Workspace, this creates `personal/kidney-glomeruli/` from the template (`--group <repo>` instead:
 `groups/<repo>/runbooks/kidney-glomeruli/`):
@@ -55,9 +58,10 @@ Expansion factor and a Sample sheet; `organism:` and `tissue:` give context by `
 
 ```yaml
 datasets:
-  kidney: xenium-human-kidney-igan-bull2024-20260516          # Alias -> reference
+  # Alias -> reference
+  kidney: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
   brain:
-    ref: <Multi-sample dataset id>                           # the reference
+    ref: <Catalog address (s3://.../multi-catalog.yaml)>     # the reference
     expansion: 1                                             # Expansion factor (overrides cartoagent's table)
     samples:                                                 # Sample sheet: what you concluded, with its basis
       s1: {region: hippocampus, patient: m1, basis: "Sample name; user, 2026-11-04"}
@@ -80,7 +84,8 @@ Runbook that defines it.
 datasets:
   kidney:
     local: ../../data/kidney-run                             # relative to the Runbook folder, or ~/...
-    public: xenium-human-kidney-igan-bull2024-20260516       # its public copy (ref: is a synonym)
+    # its public copy (ref: is a synonym)
+    public: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 ```
 
 Commands use `local:` when that path exists on this machine and `public:` otherwise, with a warning, so the notebooks also
@@ -93,10 +98,12 @@ relative or start with `~`. Promotion needs `public:` for every Alias with `loca
 
 Save the prompt before anything else, word for word, in `prompts/`: one Markdown file per prompt, with the date
 in its name. The command that creates the Runbook can save it for you. Put the prompt in a text file and pass
-it:
+it in the command under [Create](#create):
 
 ```bash
-cartoagent runbook new kidney-glomeruli --personal --prompt-file question.md
+cartoagent runbook new kidney-glomeruli --personal --prompt-file question.md \
+    --title "Glomeruli in a kidney Dataset" \
+    --dataset kidney=s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 ```
 
 `--prompt-file` copies the file unchanged to `prompts/<today>-question.md` and names it under `prompt:` in
@@ -205,8 +212,9 @@ the fic route.
   does not work when opened from inside JupyterLab.
 - What a person or the agent decided (names, approvals, verdicts) is a saved file that notebooks read. A run
   never makes it again.
-- Before sharing, run the notebooks that are out of date in a fresh session
-  (`cartoagent notebook run --out-of-date --all`), not cell by cell.
+- Before sharing, run the notebooks that are out of date, or that hold no outputs of a run, in a fresh session
+  (`cartoagent notebook run --out-of-date --all`), not cell by cell. This holds for every notebook, also one
+  that nothing else reads: run it or delete it.
 
 ## Check, commit, promote
 

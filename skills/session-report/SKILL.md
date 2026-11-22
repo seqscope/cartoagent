@@ -29,14 +29,18 @@ Draft; do not paste the HTML.
 | The work is in | The page is made by | Read |
 |---|---|---|
 | a Runbook with `summary/claims.yaml` | `cartoagent report export` (the Report notebook) | this page, and [reference/cells-and-claims.md](reference/cells-and-claims.md) |
-| a Runbook in the notebook layout with no `summary/` words yet | `cartoagent notebook new --report --runbook <name>`, then as above | the same |
-| a Runbook in the notebook layout whose `summary/` still has a `report.yaml` | `cartoagent report convert --runbook <name>` once (on the user's word), then as above; until then `report check` and `report build` keep working | *Converting*, below |
+| a Runbook that has notebooks and no `summary/claims.yaml` yet | `cartoagent notebook new --report --runbook <name>`, then as above. Never write a new `report.yaml` into it: `report init` and `report build` stop there (exit 4) | the same |
+| a Runbook that already had a `summary/report.yaml` before it got notebooks | `cartoagent report convert --runbook <name>` once (on the user's word), then as above; until then `report check` and `report build` keep working on that spec | *Converting*, below |
 | no Runbook yet, or a Runbook of the earlier layout (one with `run.sh`) | `cartoagent report init`, `report check`, `report build` on a `report.yaml` | *The report.yaml route*, below, and [reference/spec-format.md](reference/spec-format.md) |
 
-One file decides: a Runbook with `summary/claims.yaml` is on the Report route. There `cartoagent report build`
-with no spec path stops and names `report export`; a spec path given by hand always takes the `report.yaml`
-route. An exploratory session without a Runbook: keep it in scratch; do not create a Runbook uninvited, but
-offer to.
+A Runbook with `summary/claims.yaml`, and a Runbook that has notebooks and no `summary/report.yaml`, are on the
+Report route. There the Report is written only by `cartoagent report export`, which runs the notebooks and
+checks every number against them. `cartoagent report build` stops (exit 4, "nothing was written: ...")
+whenever its page would land in that Runbook's `summary/`, with or without a spec path; in a Runbook with
+notebooks and no claims file `report init` stops the same way. Run the command the message gives; if that one
+stops, tell the user what it says. `runbook check` fails on a `report.html` that the export did not write. A
+page built from a spec of your own somewhere else is not the Report, and you never hand one over in its place.
+An exploratory session without a Runbook: keep it in scratch; do not create a Runbook uninvited, but offer to.
 
 ## Where things live (Report route)
 
@@ -82,7 +86,8 @@ To find the step behind an id of the Report without reading the page: `cartoagen
    the notebooks, and the tables and images the notebooks made (the `results/` folders of `common/` and `items/`).
    **Open and look at every image you will cite.** Read `cartoagent notebook status --runbook <name>` first: a notebook that
    is out of date makes a Draft, so run what is out of date before writing
-   (`cartoagent notebook run --out-of-date --all --runbook <name>`; ask first when that takes long).
+   (`cartoagent notebook run --out-of-date --all --runbook <name>`; ask first when that takes long, but a
+   notebook whose file holds no outputs of a run is always run, also one that nothing reads).
 2. **Claims answer the questions of the prompt, and nothing else:** one per question or key message, in the
    user's words. Do not add side findings nobody asked for; tell the user about an observation of your own in
    your reply, and make it a claim only when they ask. Also fill `steps:` (one entry per notebook, in the order
@@ -114,7 +119,13 @@ To find the step behind an id of the Report without reading the page: `cartoagen
    ```bash
    cartoagent report export --runbook <name>
    ```
-   It runs the Report notebook in a fresh session, only that notebook, and prints `Report: <path>` or
+   It first looks at the other notebooks, also those nothing reads. When one was never run, or does not hold
+   the outputs of its run, it writes no page (exit 4, "no page was written: ...") and gives the command: run
+   it, then export again. When no notebook session can start (exit 5, "nothing was run: this shell may not
+   open a local connection"), stop and tell the user; never write the page another way. A line "Warning: FILE
+   was drawn by the script ..., not by a cartoagent command" names a figure to draw with the command when it is
+   a dot plot, crosstab, Sankey, composition chart or map (`cartoagent agents figures`).
+   Then it runs the Report notebook in a fresh session, only that notebook, and prints `Report: <path>` or
    `DRAFT report: <path>  (N of M claims marked)` with one line for each finding and the commands to run next.
    Fix every error and justify or fix each warning. For the next round raise `round:` in `claims.yaml`; the
    Report then shows what changed since the previous round. The export also writes `summary/sources.json` and
@@ -127,7 +138,8 @@ To find the step behind an id of the Report without reading the page: `cartoagen
     folder, opened by double-click. Offer, do not perform, any sharing.
 
 `cartoagent report check --runbook <name>` on this route does the same without writing a page (`--numbers`
-lists every number with its table, row and column). It does run the Report notebook, so it rewrites that
+lists every number with its table, row and column; with a notebook that holds no outputs it stops with
+"nothing was checked: ..." and the command to run). It does run the Report notebook, so it rewrites that
 notebook's run file and stored outputs.
 
 ## A Draft report
@@ -187,7 +199,8 @@ compare the page with the old one, and remove the old `report.yaml` and page onl
 
 ## The report.yaml route
 
-For a session with no Runbook and for a Runbook of the earlier layout. The words, the number sources and the
+For a session with no Runbook and for a Runbook of the earlier layout; never start it in a Runbook that has
+notebooks (`report init` and `report build` stop there, exit 4: use `cartoagent notebook new --report`). The words, the number sources and the
 paths are all in one hand-written spec ([reference/spec-format.md](reference/spec-format.md)). There is no
 Draft mark and no re-check on this route: the checks below are all there is.
 
@@ -295,6 +308,7 @@ Then:
   it; restore the earlier wording.
 - An image redrawn after it became a Display item: change the item by editing its notebook and verify again
   (skill `display-items`); the mark on the page is about the kept image.
-- An exploration notebook (one nothing reads) never makes a Draft. A new cartoagent version and a result kept
+- An exploration notebook (one nothing reads) that is out of date never makes a Draft; one whose file holds no
+  outputs of a run stops the export until it is run or deleted. A new cartoagent version and a result kept
   though it cannot be made again do not either; the page says so in a plain note.
 - Run-specific facts belong in the Runbook's `claims.yaml` and notebooks, not in this skill.

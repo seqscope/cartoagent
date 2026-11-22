@@ -306,7 +306,7 @@ def _comment(runbook):
     return "<!-- " + words.replace("--", "- -").replace(">", "") + " -->"
 
 
-def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None, draft=False):
+def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None, draft=False, report=None):
     """One whole page as text.
 
     title      the title of the page (plain text)
@@ -319,10 +319,12 @@ def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None
     foot_more  one more sentence for the foot
     draft      True when the page shows the findings of the Draft report: the top bar then links the Draft
                report in place of the Report
+    report     False when the page at summary/results/report.html is not the Report (`cartoagent report export`
+               did not write it): the top bar then names the Report without a link, as before the first export
 
     The text has no date and no time; the same arguments give the same bytes."""
     import os
-    has_report = root is None or os.path.isfile(os.path.join(str(root), REPORT_PAGE))
+    has_report = report is not False and (root is None or os.path.isfile(os.path.join(str(root), REPORT_PAGE)))
     text = "\n".join([
         _comment(runbook),
         "<!doctype html>",

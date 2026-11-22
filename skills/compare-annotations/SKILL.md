@@ -1,10 +1,10 @@
 ---
 name: compare-annotations
 description: >
-  Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level programs,
-  segmented-cell clusters and external labels, with matched colours, composition, crosstabs, marker shares, label
-  groups and Sankey flows. Use for "segmentation vs pixel factors", "compare cell types with programs", "what
-  does segmentation miss", "marker shares", "Sankey", "label groups", "match colours between layers".
+  Compare annotation layers (models) of one Sample in the same regions with cartoagent: pixel-level programs,
+  segmented-cell clusters and external labels, with composition, crosstabs, marker dot plots, marker shares,
+  label groups and Sankey flows. Use for "segmentation vs pixel factors", "compare cell types with programs",
+  "what does segmentation miss", "dot plot of marker genes by label", "crosstab", "Sankey", "label groups".
 ---
 
 # Compare annotation layers
@@ -12,14 +12,20 @@ description: >
 **Scope in full.** Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level
 programs vs segmented-cell clusters vs the same cluster profiles decoded per pixel vs external labels. Covers one
 colour table for all layers (`colors match`), aligned maps, composition with coverage, crosstabs (heatmap or the
-manuscript dot style) and a resolution summary, marker shares of Gene sets (`composition --gene-sets`, `plot
-marker-shares`), the marker ceiling of one-label-per-cell annotations (`marker-ceiling`), what segmentation misses
-(`--seg-metrics`), label groups (`groups draft|show`) with member ids in labels, Sankey flows (`sankey`, merged or
-coloured by group), and how to keep the comparison fair. Use for "segmentation vs pixel factors", "compare cell
-types with programs", "what does segmentation miss here", "which programs split cluster X", "marker shares",
-"ceiling", "Sankey", "label groups", "method comparison", "match colours between layers".
+manuscript dot style) and a resolution summary, marker genes by label as a dot plot (`pseudobulk`, `markers`,
+`plot dotplot`; section 1c), marker shares of Gene sets (`composition --gene-sets`, `plot marker-shares`), the
+marker ceiling of one-label-per-cell annotations (`marker-ceiling`), what segmentation misses (`--seg-metrics`),
+label groups (`groups draft|show`) with member ids in labels, Sankey flows (`sankey`, merged or coloured by
+group), and how to keep the comparison fair. Use for "segmentation vs pixel factors", "compare cell types with
+programs", "what does segmentation miss here", "which programs split cluster X", "dot plot of marker genes by
+label", "crosstab", "marker shares", "ceiling", "Sankey", "label groups", "method comparison", "match colours
+between layers".
 
-This skill compares layers **within one Sample** (`cartoagent info` lists them). Programs of other Models, Samples or
+This skill compares layers **within one Sample** (`cartoagent info` lists them), also when the user calls them
+"models" or "projections": three models of one Sample compared in regions, with dot plots, crosstabs and flows,
+is this skill. **Every figure and table here is made with its command** (`cartoagent agents figures` lists
+them): never draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code, and when a
+command cannot do what is asked, say so to the user. Programs of other Models, Samples or
 Datasets: skill `compare-models`. Regions: skill `define-regions`. Fairness checks and reading details:
 [reference/fair-comparison.md](reference/fair-comparison.md).
 
@@ -76,9 +82,7 @@ cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-s
   `--bars top[,right]` adds stacked share bars, `--others` lumps the labels not shown into 'All other <layer>
   labels' (summed mass), `--coverage` prints 'Labelled in both'. `--name-genes 2` cuts gene lists in names to two
   genes.
-- `plot dotplot` is the manuscript marker dot plot across layers: one block of rows per layer, gene themes on
-  top, never scaled across methods; `--groups FILE` colours each label chip with its label group (colours shared
-  across methods) and lets `--rows` name a group to sum its labels into one row ('10, 37 Macrophage').
+- Marker genes by label, for one or several layers: `plot dotplot`, section 1c.
 - **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> --a
   <joint model> --b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
   on the concatenated molecules); it exits 3 when a layer is fitted per Sample: run crosstab per Sample instead.
@@ -103,6 +107,79 @@ cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson --layers
   and per top pixel Factor the share outside cells; NA for square-bin models.
 - File format, weighting, units and reading: [reference/marker-shares.md](reference/marker-shares.md).
 
+## 1c. Marker genes by label (dot plot)
+
+"Dot plots of marker genes by label", "which label holds the marker genes of this structure in each model",
+"markers across methods": this is the figure, also when the user never says "display item" or "manuscript". It is drawn by
+`cartoagent plot dotplot` and by nothing else. **Do not reinvent what the dots mean:** the size of a dot is the
+share of the gene's molecules that the label holds within its own layer, and its colour is the log2 enrichment
+against the other labels of that layer. Never another measure (a share of all molecules in the region, CPM,
+colours scaled per row) and never scaled across layers.
+
+Three commands, in this order. The first two run once per layer; `<region>` is a word of your own for the ROIs.
+
+```bash
+cartoagent pseudobulk -d <ds> -s <sample> -r <rois>.geojson -l <layer> --hard --pool -o <out>.pb/<layer>.<region>
+cartoagent markers -d <ds> -s <sample> -l <layer> --pseudobulk <out>.pb/<layer>.<region>.pseudobulk.tsv --top 0 -o <out>.mk/<layer>.<region>
+cartoagent plot dotplot -d <ds> --draft-names --label-mode K:name --name-genes 2 \
+  --block '<Title A>=<layerA>:<out>.pb/<layerA>.<region>.pseudobulk.tsv:<out>.mk/<layerA>.<region>.markers.tsv' \
+  --block '<Title B>=<layerB>:<out>.pb/<layerB>.<region>.pseudobulk.tsv:<out>.mk/<layerB>.<region>.markers.tsv' \
+  --rows '<Title A>:<K>,<K>,others' --rows '<Title B>:<K>,<K>,<K>,others' \
+  --genes '<Theme 1>:<GENE>,<GENE>;<Theme 2>:<GENE>,<GENE>' --title '<region>: marker genes by label (draft names)' -o <out>.<region>
+# every label: the same plot dotplot command without the --rows options, with -o <out>.<region>.all
+cartoagent plot dotplot --tidy <out>.<region>.dotplot.tsv --cell-mm 3.2 -o <out>.<region>.wide   # a redraw (the look only), to another prefix
+```
+
+The same as notebook cells (`nb.step`: an option is a keyword, a list repeats it, `True` is a bare flag):
+
+```python
+D, ROI = "<alias>", "../../common/<NN>-<regions>/results/<rois>.geojson"
+LAYERS = ["<layerA>", "<layerB>"]
+for L in LAYERS:   # one gene counts table per layer, for all the ROIs together; then markers on that same table
+    nb.step("pseudobulk", dataset=D, roi=ROI, l=L, hard=True, pool=True, out=f"results/pb/{L}.<region>")
+    nb.step("markers", dataset=D, l=L, pseudobulk=f"results/pb/{L}.<region>.pseudobulk.tsv", top=0,
+            out=f"results/markers/{L}.<region>")
+BLOCKS = ["<Title A>=<layerA>:results/pb/<layerA>.<region>.pseudobulk.tsv:results/markers/<layerA>.<region>.markers.tsv",
+          "<Title B>=<layerB>:results/pb/<layerB>.<region>.pseudobulk.tsv:results/markers/<layerB>.<region>.markers.tsv"]
+GENES = "<Theme 1>:<GENE>,<GENE>;<Theme 2>:<GENE>,<GENE>"
+nb.step("plot dotplot", dataset=D, draft_names=True, label_mode="K:name", name_genes=2, block=BLOCKS,
+        rows=["<Title A>:<K>,<K>,others", "<Title B>:<K>,<K>,<K>,others"], genes=GENES,
+        title="<region>: marker genes by label (draft names)", out="results/<region>")
+nb.step("plot dotplot", dataset=D, draft_names=True, label_mode="K:name", name_genes=2, block=BLOCKS,
+        genes=GENES, title="<region>: every label (draft names)", out="results/<region>.all")
+```
+
+- **One gene counts table per layer and region.** `--pool` sums all the ROIs into one `<out>.pseudobulk.tsv`
+  (without it: one table per ROI); `--hard` counts each molecule for its top label, which the dot plot needs.
+- **Markers on that same table**, also for a single ROI: `markers --pseudobulk <the block's table>`, never
+  `markers -r <roi>` (that one counts differently). `--top 0` keeps every gene that passes the test, so more
+  dots take their colour from the punkst test; the others, and every `others` row, take the ratio of rates
+  from the gene counts table.
+- **`--block '<title>=<layer>:<gene counts table>:<markers table>'`**, one per layer, drawn in the order given.
+  Titles must differ, and a path may hold no `:` or `=`.
+- **`--genes '<Theme>:<GENE>,<GENE>;<Theme>:<GENE>'`** gives the gene columns under bracketed headings, or
+  `--genes-tsv FILE` (columns `gene` and `theme`, in file order). The genes are the user's marker list or come
+  from the markers tables; say which. A gene named twice, or found in no block, exits 4.
+- **`--rows '<title>:<K>,<K>,others'`**, one per block, gives the chosen labels in the chosen order; `others`
+  adds one row that sums every label not shown ('All other programs' or 'All other labels'), so the shares of
+  a gene add up to 1. `--groups FILE` colours the colour square beside each row by its label group and lets `--rows` name a group to
+  sum its labels into one row ('10, 37 Macrophage').
+- **The companion with every label:** the same command without `--rows`. Make both when the user asks for
+  marker genes "by label" without choosing labels; with many labels, one figure per layer reads better.
+- **Names:** `--label-mode K:name` writes '<K>:<name>' so that each row can be found in the maps;
+  `--draft-names` uses the Runbook's DRAFT names, and the title or caption must then say "draft names".
+- **Redrawing:** the run writes `<out>.dotplot.tsv` beside the figure. `--tidy` on that table changes the look
+  only (sizes, fonts, the order or choice of genes); it computes nothing and reads no `--rows`, names or
+  colours. Write a redraw to another prefix than the first run (`-o <out>.<region>.wide`): at the same prefix
+  it replaces the Record of the first run, the one that names the gene counts and markers tables behind the
+  figure. A table with other measures cannot be passed to `--tidy`: compute with `--block`.
+- **Pixel projection or segmented cells?** A cell-based model has two layers. `<cm>` is its cluster profiles
+  projected onto every pixel: every molecule gets a label. `<cm>-cell` gives each molecule the cluster of the
+  segmented cell it lies in: molecules outside cells have no label and are left out of the shares. "Pixel-level
+  labels" or "projection" means `<cm>`; "segmented cells" or "cell types" means `<cm>-cell`. When the request
+  does not say, ask. The block title says which one it is ('<Method> cells', '<Method>, per pixel'); never
+  title a `-cell` block as pixel-level. Both as two blocks show what segmentation alone changes.
+
 ## 2. Label groups and Sankeys (different label sets)
 
 ```bash
@@ -112,6 +189,7 @@ cartoagent composition ... -l <cm>-cell,<model> --groups <out>.groups.tsv -o <ou
 cartoagent crosstab ... --a <cm>-cell --b <model> --groups <out>.groups.tsv -o <out>.grp
 cartoagent sankey -d <ds> -s <sample> -m <model> -r <roi>.geojson -l <cm>-cell,<model> --groups <out>.groups.tsv --titles 'Segmented cells,Pixel programs' -o <out>
 cartoagent sankey ... --groups <out>.groups.tsv --group-mode color --group-headers --label-mode K:name -o <out>.bylabel
+cartoagent sankey -d <ds> -s <sample> -r <rois>.geojson -l <layerA>,<layerB>,<layerC> --hard --pool <region> --titles '<Title A>,<Title B>,<Title C>' -o <out>   # three layers, all the ROIs in one figure
 cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members:name --bars top --coverage -o <out>.grp.dot
 ```
 - **Map by K, not by name regex:** AI-generated names are wrong often enough that a name rule puts labels in the wrong
@@ -119,8 +197,9 @@ cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members
   abbreviation matches a different compartment). Read each label's
   genes (skill `characterize-programs`), hand-edit the drafted TSV by K, re-check with `groups show`.
 - A label holding two biologies gets its own group; never force it into one to match an expectation.
-- Sankeys are descriptive, posterior-weighted (count × P), share one mass scale; a less-covered layer gets a
-  bigger "Unlabeled" node. Several ROIs give one figure each; `--pool NAME` merges them.
+- Sankeys are descriptive, posterior-weighted (count × P; with `--hard` each molecule counts once, for its top
+  label), share one mass scale; a less-covered layer gets a bigger "Unlabeled" node. Two or three layers give
+  two or three columns, in the order of `-l`. Several ROIs give one figure each; `--pool NAME` merges them.
 - `--group-mode color` keeps one node per label, coloured by its group and ordered by group then mass; its flows
   summed by group equal the merged Sankey (the run checks this: `group_flow_check` in the provenance).
   `--group-headers` adds a bracket with the group name beside each group's nodes.

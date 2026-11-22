@@ -4,6 +4,7 @@ and a smoke test of the figure with two blocks, gene themes and an 'others' row.
 
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -241,10 +242,11 @@ def test_repeated_rows_and_duplicate_label_text_exit_4(tmp_path, run_json):
 
 def test_dot_size_matches_the_source(tmp_path):
     """A 100% dot is the source's S_MAX = 56 pt^2 at the 2.9 mm cell; area ~ sqrt(share)."""
-    tab = pd.DataFrame({"block": "B", "label": ["a", "b"], "colour": "#000000", "gene": "G1", "theme": "",
+    # one block per share: within a block the shares of a gene cannot add up above 1 (check_shares)
+    tab = pd.DataFrame({"block": ["B1", "B2"], "label": ["a", "b"], "colour": "#000000", "gene": "G1", "theme": "",
                         "share_within_method": [1.0, 0.25], "log2_enrichment": [1.0, -1.0]})
     fig, _ = D.plot_dotplot(tab)
-    sizes = fig.axes[0].collections[0].get_sizes()
+    sizes = [fig.axes[i].collections[0].get_sizes()[0] for i in (0, 1)]
     assert sizes[0] == pytest.approx(D.S_MAX) and sizes[1] == pytest.approx(D.S_MAX * 0.5)
 
 
@@ -298,3 +300,186 @@ def test_svg_is_the_same_on_two_runs_with_a_fixed_date(tmp_path, run_json, monke
         assert code == 0, res.get("message")
         made.append([Path(f"{out}.dotplot.{ext}").read_bytes() for ext in ("svg", "pdf")])
     assert made[0][0] == made[1][0] and made[0][1] == made[1][1]
+
+
+# ---------------------------------------------------------------- the look of the figure (the tracked reference table)
+
+REFERENCE = (Path(__file__).resolve().parents[1] / "runbooks" / "compare-models-kidney" / "common"
+             / "05-flows-dotplots" / "results" / "glomeruli.dotplot.tsv")
+
+
+def _svg_texts(svg):
+    """[(style, other attributes, text)] of every <text> of an SVG written with text kept as text."""
+    import html
+    return [(style, rest, html.unescape(text))
+            for style, rest, text in re.findall(r'<text style="([^"]*)"([^>]*)>([^<]*)</text>', svg)]
+
+
+def _y(rest):
+    m = re.search(r'\by="([-\d.]+)"', rest) or re.search(r"translate\([-\d.]+ ([-\d.]+)\)", rest)
+    return float(m.group(1))
+
+
+def test_reference_table_redraws_with_the_standard_look(tmp_path, run_json):
+    """`--tidy` on the tracked table of the reference Runbook: bold method headers, numbered rows with colour
+    chips in table order, bracketed themes, italic gene symbols and both legends. Always written into tmp_path
+    (-o): without -o the redraw would land beside the tracked table."""
+    before = REFERENCE.read_bytes()
+    tab = pd.read_csv(REFERENCE, sep="\t", dtype={"label": str})
+    D.check_tidy(tab, str(REFERENCE))                       # the reference passes the checks of a --tidy table
+    blocks = list(dict.fromkeys(tab.block))
+    rows = tab.drop_duplicates(["block", "label"])
+    genes = list(dict.fromkeys(tab.gene))
+    themes = list(dict.fromkeys(tab.theme))
+    assert (len(tab), len(blocks), len(rows), len(genes), len(themes)) == (420, 3, 15, 28, 5)
+
+    out = tmp_path / "redraw"
+    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--title", "Glomeruli: marker genes by label",
+                         "-o", str(out))
+    assert code == 0, res.get("message")
+    assert not res.get("warnings"), res.get("warnings")
+    assert REFERENCE.read_bytes() == before
+    made = {p.name for p in tmp_path.iterdir()}
+    assert made == {"redraw.dotplot.pdf", "redraw.dotplot.png", "redraw.dotplot.svg",
+                    "redraw.dotplot.plot.provenance.json"}        # a redraw writes no table
+    texts = _svg_texts((tmp_path / "redraw.dotplot.svg").read_text())
+    said = [t for _, _, t in texts]
+
+    # bold method headers, top to bottom in the order of the table
+    bold = [(s, r, t) for s, r, t in texts if "font-weight: 700" in s]
+    assert [t for _, _, t in bold] == blocks == ["t12-f48", "snRNA-seq (scres1)", "Xenium Ranger cells"]
+    assert [_y(r) for _, r, _ in bold] == sorted(_y(r) for _, r, _ in bold)
+    # numbered rows, right-aligned beside the plot, in table order
+    labels = [t for s, _, t in texts if "text-anchor: end" in s]
+    assert labels == list(rows.label)
+    assert all(re.match(r"^\d+:", t) or t in ("All other programs", "All other labels") for t in labels)
+    assert sum(t.startswith("All other") for t in labels) == 3
+    # one colour chip per row, in the row's colour
+    svg = (tmp_path / "redraw.dotplot.svg").read_text()
+    chips = re.findall(r'style="fill: (#[0-9a-f]{6}); stroke: #333333; stroke-width: 0\.3[;"]', svg)
+    assert chips == [c.lower() for c in rows.colour]
+    # themes: one bracket line each, and their headings (a long heading is wrapped onto two lines)
+    assert len(re.findall(r'style="fill: none; stroke: #333333; stroke-width: 0\.5[;"]', svg)) == len(themes)
+    small = " ".join(t for s, _, t in texts if "font-size: 6px" in s)
+    for th in themes:
+        assert all(word in small for word in th.split()), th
+    # gene symbols: italic, turned by 90 degrees, in column order
+    italic = [(r, t) for s, r, t in texts if "font-style: italic" in s]
+    assert [t for r, t in italic if "rotate(-90)" in r] == genes
+    assert [t for r, t in italic if "rotate(-90)" not in r] == ["Glomeruli: marker genes by label"]
+    # both legends
+    for word in ("Share of gene's", "molecules", "(within method)", "5%", "10%", "20%", "50%", "100%",
+                 "log2 enrichment", "vs other labels", "<-6", "-3", "0", "3", ">6"):
+        assert word in said, word
+    assert svg.count("<image") == 1                                  # the colour bar
+    assert len(set(re.findall(r'id="(PathCollection_\d+)"', svg))) == len(blocks)   # one set of dots per block
+
+
+# ---------------------------------------------------------------- what --tidy accepts
+
+def _reference(**changes):
+    tab = pd.read_csv(REFERENCE, sep="\t", dtype={"label": str})
+    return tab.assign(**changes) if changes else tab
+
+
+def test_tidy_refuses_a_table_with_other_measures(tmp_path, run_json):
+    """A table of another script (the share of all molecules of the region, an observed / expected ratio) is not a
+    marker dot plot table, whatever it looks like."""
+    tab = _reference()
+    other = pd.DataFrame({"region": "glomeruli", "model": tab.block, "K": tab.K, "name": tab.label, "gene": tab.gene,
+                          "count": tab["count"], "gene_capture": tab.share_within_method,
+                          "fold_enrichment": 2.0 ** tab.log2_enrichment})
+    p = tmp_path / "marker-dots.tsv"
+    other.to_csv(p, sep="\t", index=False)
+    code, res = run_json("plot", "dotplot", "--tidy", str(p), "-o", str(tmp_path / "x"))
+    assert code == 4
+    msg = res["message"]
+    assert "this is not a marker dot plot table" in msg
+    for col in ("block", "label", "colour", "theme", "share_within_method", "log2_enrichment"):
+        assert col in msg.split("(the columns needed")[0], col
+    assert "it has no column block, label, colour, theme, share_within_method, log2_enrichment" in msg
+    assert msg.endswith("A table with other measures (for example the share of all molecules in the region) cannot "
+                        "be redrawn as a marker dot plot: compute it with --block.")
+    assert not list(tmp_path.glob("x.*"))
+
+
+def test_tidy_refuses_shares_that_are_not_shares_within_the_method(tmp_path, run_json):
+    tab = _reference()
+    # 1. the columns renamed, the numbers still "of all molecules": share is no longer count / gene_total
+    low = tab.assign(share_within_method=(tab.share_within_method * 0.8).round(6))
+    with pytest.raises(UserFixableError, match="share_within_method is not count / gene_total in .* row"):
+        D.check_tidy(low)
+    p = tmp_path / "renamed.tsv"
+    low.to_csv(p, sep="\t", index=False)
+    code, res = run_json("plot", "dotplot", "--tidy", str(p), "-o", str(tmp_path / "x"))
+    assert code == 4 and "count / gene_total" in res["message"] and "compute it with --block" in res["message"]
+    assert "PDPN in '31:" in res["message"]                       # names the first row that is off
+    # 2. the same without the count columns: an 'All other ...' row means the shares of a gene add up to 1
+    with pytest.raises(UserFixableError, match="add up to 0.8, not 1, although the block shows every label"):
+        D.check_tidy(low[D.TIDY_COLS + ["K"]])
+    with pytest.raises(UserFixableError, match="not 1"):
+        D.check_tidy(low[D.TIDY_COLS])                            # the row is known by its text, too
+    # 3. shares above all of a gene's molecules
+    high = tab.assign(share_within_method=(tab.share_within_method * 1.3).clip(upper=1.0))
+    with pytest.raises(UserFixableError, match="more than 1"):
+        D.check_tidy(high[D.TIDY_COLS])
+    with pytest.raises(UserFixableError, match="must lie between 0 and 1"):
+        D.check_tidy(tab.assign(share_within_method=tab.share_within_method * 1.3)[D.TIDY_COLS])
+    # 4. a block that shows every label (its label totals make up the method total), without an 'others' row
+    one = tab[tab.block == "t12-f48"]
+    every = one.assign(label_total=one.method_total / one.label.nunique())
+    every = every.assign(K=every.K.where(every.K != D.OTHER_K, 99))
+    D.check_tidy(every)
+    with pytest.raises(UserFixableError, match="not 1"):
+        D.check_tidy(every.assign(share_within_method=every.share_within_method * 0.5,
+                                  count=every["count"] * 0.5))
+    # what stays allowed: chosen rows only (no 'others' row), and a gene without molecules in the method
+    some = tab[tab.K != D.OTHER_K]
+    D.check_tidy(some)
+    D.check_tidy(some[D.TIDY_COLS])
+    none = tab.copy()
+    gene = none.gene.iloc[0]
+    sel = (none.gene == gene) & (none.block == "t12-f48")
+    none.loc[sel, ["share_within_method", "count", "gene_total"]] = 0.0
+    D.check_tidy(none)
+
+
+def test_group_and_label_rows_that_share_a_label_are_not_summed(tmp_path, run_json):
+    """A label drawn in its own row and inside a group row counts twice on purpose (warned when computed): the
+    shares of that block may add up above 1, and the table redraws."""
+    pa, pc, mk, ca, cc = _inputs(tmp_path)
+    g = tmp_path / "groups.tsv"
+    g.write_text(GROUPS_TSV)
+    code, res = run_json("plot", "dotplot", "--block", f"Programs=t12-f8:{pa}:{mk}", "--rows",
+                         "Programs:4,Lymphoid,others", "--genes", THEMES, "--groups", str(g),
+                         "--colors", f"t12-f8:{ca}", "-o", str(tmp_path / "twice"))
+    assert code == 0, res.get("message")
+    assert any("more than one row" in w for w in res["warnings"])
+    tab = pd.read_csv(tmp_path / "twice.dotplot.tsv", sep="\t", dtype={"members": str})
+    assert tab.groupby("gene")["share_within_method"].sum().max() > 1.0
+    code, res = run_json("plot", "dotplot", "--tidy", str(tmp_path / "twice.dotplot.tsv"), "-o",
+                         str(tmp_path / "again"))
+    assert code == 0, res.get("message")
+
+
+def test_tidy_says_which_options_it_does_not_use(tmp_path, run_json):
+    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--rows", "t12-f48:31,others",
+                         "--label-mode", "name", "--others-name", "Rest", "--name-genes", "2", "--max-members", "3",
+                         "--colors", "t12-f48:colours.tsv", "--groups", "groups.tsv", "--names", "t12-f48:names.tsv",
+                         "--draft-names", "-d", "some-dataset", "-s", "a-sample", "-o", str(tmp_path / "w"))
+    assert code == 0, res.get("message")
+    said = [w for w in res["warnings"] if "--tidy redraws the table as it is" in w]
+    assert len(said) == 1
+    assert ("so --rows, --groups, --others-name, --max-members, --name-genes, --colors, --names, --draft-names, -d, "
+            "-s, --label-mode were not used: the rows, their names and their colours come from the table. To change "
+            "them, run the command with --block instead") in said[0]
+    # one option: 'was'; the options that change the look, and the genes, are used and not named
+    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--rows", "t12-f48:31", "--cell-mm", "3.2",
+                         "--vlim", "4", "--genes", "Podocyte:PDPN,GPRC5A", "--title", "T", "--size-scale", "linear",
+                         "-o", str(tmp_path / "w2"))
+    assert code == 0, res.get("message")
+    said = [w for w in res["warnings"] if "--tidy" in w]
+    assert len(said) == 1 and "so --rows was not used" in said[0]
+    assert res["result"]["genes"] == ["PDPN", "GPRC5A"]
+    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--cell-mm", "3.2", "-o", str(tmp_path / "w3"))
+    assert code == 0 and not [w for w in res.get("warnings", []) if "--tidy" in w]

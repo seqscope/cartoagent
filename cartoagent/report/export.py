@@ -6,6 +6,12 @@
 
 What `run` does, in this order (steps 2 to 5 of the export; finding the Runbook is the command's part):
 
+  Before anything is run or written: every other required notebook must hold the outputs of its run
+  (`need_outputs`). When one was never run, or has cells with no stored output, the export stops with exit
+  code 4 and writes no page, neither the Report nor a Draft: a page would rest on results no notebook made. A
+  notebook that was run and is out of date is another matter: that is a finding, and makes a Draft. The Report
+  notebook itself is judged the same way right after its own run (step 1).
+
   0. Brings the first cell of the Report notebook up to date (`cartoagent.pages.report_cell`) before the
      notebook is run. (A new Report changes the numbers that cell quotes, so it is brought up to date once
      more with the other pages, before the Record is written: the Record names the notebook as it is on disk.)
@@ -64,6 +70,7 @@ from cartoagent.report import collect, shapes
 from cartoagent.report import history as H
 
 EXPORT_CMD = "cartoagent report export"
+CHECK_CMD = "cartoagent report check"            # on this route: the export without its page
 OLD_SPEC_LINE = (f"{shapes.SUMMARY_DIR}/{shapes.OLD_SPEC_FILE} is still there; the page is made from "
                  f"{shapes.SUMMARY_DIR}/{shapes.CLAIMS_FILE} and the Report notebook, and the old file is not read")
 RUN_OUT_OF_DATE = "cartoagent notebook run --out-of-date --all"      # alone, --out-of-date only lists and exits 3
@@ -148,6 +155,127 @@ def check_route(root):
             f"this Runbook has {shapes.SUMMARY_DIR}/{shapes.CLAIMS_FILE} and no Report notebook "
             f"({shapes.SUMMARY_DIR}/{shapes.NOTEBOOK_FILE}); `cartoagent notebook new --report` writes one")
     return [OLD_SPEC_LINE] if f["old_spec"].is_file() else []
+
+
+def need_outputs(root, report_notebook=False, write_page=True):
+    """Stop (UserFixableError, exit code 4) when a notebook of the Runbook does not hold the outputs of its run
+    (`cartoagent.runbook.without_outputs`): no page is written then. report_notebook=False: every
+    notebook but the Report notebook, asked before that one is run. True: the Report notebook alone, asked
+    after its run. write_page=False: asked by `report check`, which writes no page; the message then starts
+    with "nothing was checked:" and ends with the check, not the export."""
+    from cartoagent import runbook as rbmod
+    from cartoagent.notebook import status
+    root = Path(root)
+    own = (Path(shapes.SUMMARY_DIR) / shapes.NOTEBOOK_FILE).as_posix()
+    rows = status.judge(root)["notebooks"]
+    name = _reach(root)
+    export_cmd = for_runbook(EXPORT_CMD if write_page else CHECK_CMD, name)
+    stopped = "no page was written" if write_page else "nothing was checked"
+    if report_notebook:
+        found = rbmod.without_outputs(root, [r for r in rows if r["notebook"] == own])
+        if found:
+            raise errors.UserFixableError(
+                f"{stopped}: the Report notebook ({own}) was run, but its file does not hold the "
+                "outputs of that run. This happens when the file is changed while it runs: save and close it "
+                f"in the editor where it is open, then run: {export_cmd}")
+        return
+    found = rbmod.without_outputs(root, rows, skip=(own,))
+    if not found:
+        return
+    n = len(found)
+    if all(st["never_run"] for _, st in found):
+        what = "1 notebook was never run" if n == 1 else f"{n} notebooks were never run"
+    else:
+        what = ("1 notebook does not hold the outputs of its run" if n == 1 else
+                f"{n} notebooks were never run or do not hold the outputs of their run")
+    # `--out-of-date --all` runs every notebook on this list, also one that is otherwise up to date
+    unread = {r["notebook"] for r in rows if r.get("exploration")}
+    why = ("and a Runbook is handed over only with every notebook run" if all(rel in unread for rel, _ in found)
+           else "so the Report would rest on results no notebook made")
+    raise errors.UserFixableError(
+        f"{stopped}: {what}, {why}: " + ", ".join(rel for rel, _ in found)
+        + ". Run: " + ", then ".join([for_runbook(RUN_OUT_OF_DATE, name), export_cmd]))
+
+
+def _record_beside(root, rel, hint=None):
+    """The Record (a dict) of the file `rel` of the Runbook `root`: the one a cell named (`hint`), else the
+    `*.provenance.json` in the file's folder that lists a file of that name among its outputs. None when
+    there is none."""
+    root = Path(root)
+    target = root / rel
+    paths = [root / hint] if hint else []
+    try:
+        paths += sorted(target.parent.glob("*.provenance.json"))
+    except OSError:
+        pass
+    for p in dict.fromkeys(paths):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(rec, dict) and any(Path(str(o)).name == target.name for o in rec.get("outputs") or []):
+            return rec
+    return None
+
+
+def _script_of(root, rec):
+    """The script that a Record says made its outputs, relative to the Runbook when it lies there; None when a
+    cartoagent command made them. A script's Record (cartoagent.record.write) has a `script` entry and a
+    command line that starts with python; a command's Record has neither."""
+    script = rec.get("script") if isinstance(rec.get("script"), dict) else {}
+    path = script.get("path")
+    argv = [str(a) for a in rec.get("argv") or []]
+    if not path and len(argv) > 1 and Path(argv[0]).name.startswith("python") and argv[1].endswith(".py"):
+        path = argv[1]
+    if not path:
+        return None
+    root = Path(root).resolve()
+    p = Path(str(path))
+    for cand in ([p] if p.is_absolute() else [root / p, root / str(rec.get("cwd") or "") / p]):
+        try:
+            return cand.resolve().relative_to(root).as_posix()
+        except (OSError, ValueError):
+            continue
+    return p.as_posix()
+
+
+def script_figures(root, collected=None):
+    """[(file, script)] for each figure or flow the Report shows that a script drew: the file relative to the
+    Runbook, and the script its Record names (`_script_of`). The figures are those of `collected` (the
+    collected file of the Report notebook, as a dict); without it, those of summary/sources.json, else of the
+    collected file on disk. A figure whose Record is not found is left out: nothing can be said about it."""
+    root = Path(root)
+    f = shapes.files(root)
+    rows = []
+    if collected is None:
+        try:
+            entries = json.loads(f["sources"].read_text(encoding="utf-8")).get("entries") or []
+            rows = [(e.get("file"), None) for e in entries
+                    if isinstance(e, dict) and e.get("kind") in ("figure", "flow")]
+        except (OSError, ValueError, AttributeError):
+            try:
+                collected = json.loads(f["collected"].read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return []
+    if isinstance(collected, dict):
+        rows = [(fig.get("path"), fig.get("record")) for fig in collected.get("figures") or []
+                if isinstance(fig, dict) and fig.get("kind") != "table"]
+    out = []
+    for file, hint in rows:
+        if not isinstance(file, str) or not file or Path(file).is_absolute():
+            continue
+        rec = _record_beside(root, file, hint if isinstance(hint, str) else None)
+        script = _script_of(root, rec) if rec else None
+        if script and (file, script) not in out:
+            out.append((file, script))
+    return out
+
+
+def script_figure_text(script):
+    """What is said about a figure that the script `script` drew; the figure's file goes in front."""
+    return (f"was drawn by the script {script}, not by a cartoagent command. If it is a dot plot, crosstab, "
+            "Sankey, composition bar chart or map, draw it with the command instead: cartoagent agents figures "
+            "lists them.")
 
 
 def clean_run(root, timeout=None, progress=None):
@@ -435,10 +563,12 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
     root = Path(root).resolve()
     f = shapes.files(root)
     messages = check_route(root)
+    need_outputs(root, write_page=write_page)       # the other notebooks, before anything is run or written
     early = []
     if write_page:
         first_cell(root, early)
     collected = clean_run(root, timeout=timeout, progress=progress)
+    need_outputs(root, report_notebook=True, write_page=write_page)     # the Report notebook, after its run
 
     state = status.load(root)
     spec, numbers, pr = collect.to_spec(root, state=state, collected=collected)
@@ -487,6 +617,11 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
               "runbook_arg": _reach(root), "history_dir": str(hdir),
               "what_changed": changed_lines(pending, names, _reach(root)), "names": names,
               "check_warnings": checked_lines + [f"ERROR: {e}" for e in pr.errors]}
+    try:        # a hint, printed with the result; it is not counted among the warnings of the page
+        result["script_figures"] = [f"{file} {script_figure_text(script)}"
+                                    for file, script in script_figures(root, collected)]
+    except Exception:   # noqa: BLE001 - a hint never fails an export
+        result["script_figures"] = []
     if not write_page:
         return result
 
@@ -891,10 +1026,12 @@ def lines(result):
     if copies:
         out.append(f"Small copies written in {shapes.SUMMARY_DIR}/"
                    + (", from results that have not been re-checked" if result["is_draft"] else "") + f": {copies}")
+    out += [f"Warning: {line}" for line in result.get("script_figures") or []]
     return out + [""] + result_lines(result)
 
 
 __all__ = ["run", "lines", "check_route", "clean_run", "find_pending", "write_pending", "write_copies",
            "page_notes", "next_commands", "finding_line", "is_draft", "EXPORT_CMD", "RUN_OUT_OF_DATE",
            "for_runbook", "no_basis_lines", "no_basis_short", "write_sources", "write_pages", "brief_lines",
-           "result_lines", "next_steps", "warning_summary", "round_text", "changed_lines", "in_plain_words", "plain_names"]
+           "result_lines", "next_steps", "warning_summary", "round_text", "changed_lines", "in_plain_words", "plain_names",
+           "need_outputs", "script_figures", "script_figure_text"]

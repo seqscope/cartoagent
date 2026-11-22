@@ -14,6 +14,7 @@ import logging
 
 import numpy as np
 
+from cartoagent import figure_commands as FC
 from cartoagent import ceiling as CE, plotting as P
 from cartoagent.commands import plot as PL
 from cartoagent.errors import UserFixableError
@@ -32,7 +33,8 @@ def register(sub):
                     "in the matching class that any annotation giving one label per unit (cell or square bin) can "
                     "reach, given the marker classes; the layer's actual share is its own per-molecule labels. "
                     "Left: a dumbbell per class; right: the ceiling of all classes against unit area, the layer as "
-                    "a dashed line.")
+                    "a dashed line.",
+        **FC.help_example("plot ceiling"))
     PL._common(p, KIND, in_help="OUT.ceiling.tsv from `cartoagent marker-ceiling`")
     p.add_argument("--unit", default=None, metavar="UNIT[,UNIT]",
                    help="the unit(s) of the dumbbells: cells or bin<side> (e.g. bin6); the first is drawn filled "

@@ -42,6 +42,7 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import layers as laymod, molecules as M, roi as roimod, summaries as S, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.dataset import is_remote, open_from_args
 from cartoagent.errors import UserFixableError
@@ -65,7 +66,8 @@ def register(subparsers):
                     "--roi vs the rest of the Sample): pairwise de-chisq within each label, fold_change > 1 "
                     "meaning higher in the first. Writes <out>.markers.tsv (layer K name rank gene fold_change "
                     "log10p chi2 count gene_total frac_in_K) plus the raw punkst table and provenance. For "
-                    "conditional DE with unit-level variance (ROI vs ROI, Sample vs Sample) use `cartoagent de`.")
+                    "conditional DE with unit-level variance (ROI vs ROI, Sample vs Sample) use `cartoagent de`.",
+        **FC.help_example("markers"))
     add_dataset_args(p, positional=True)   # the Dataset is optional when only pseudobulk files are given
     add_output_args(p)
     p.add_argument("--layer", "--layers", "-l", dest="layer",

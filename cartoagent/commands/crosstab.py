@@ -45,6 +45,7 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import groups as G, layers as laymod, summaries as S, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.commands.composition import num
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -62,7 +63,8 @@ def register(subparsers):
                     "many). Writes <out>.crosstab.tsv (roi layer_a K_a name_a layer_b K_b name_b joint expected "
                     "log2oe frac_of_a frac_of_b log10p total both_coverage sample dataset color_a color_b) and its "
                     "provenance. log10p is punkst's two-sided 1-df chi-square (tile-op --prob-dot); log2oe gives "
-                    "the direction.")
+                    "the direction.",
+        **FC.help_example("crosstab"))
     add_dataset_args(p, positional=True)
     add_output_args(p)
     p.add_argument("--a", required=True, metavar="LAYER", type=str.strip,

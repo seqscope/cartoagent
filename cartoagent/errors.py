@@ -30,3 +30,9 @@ class UserFixableError(CartoagentError):
 
 class ToolFailure(CartoagentError):
     exit_code = 5
+
+
+class NoLocalConnection(ToolFailure):
+    """A notebook session could not start because this shell may not open a local connection (a coding agent
+    that runs its commands in a sandbox). Nothing was run. Exit code 5; the `error` key of the JSON result is
+    this name, so that a caller can tell it from a tool that failed."""

@@ -54,6 +54,7 @@ import pandas as pd
 
 from cartoagent import colors as colmod, groups as G, layers as laymod, molecules as M, plotting as P, \
     summaries as S, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import write_tsv
@@ -75,7 +76,8 @@ def register(subparsers):
                     "(or, with --drop-unlabeled, every column keeps only molecules labeled in all layers); "
                     "per-column coverage is reported in the figure, the tables and the JSON. Descriptive: "
                     "no tests or p-values.",
-        epilog="Several ROIs give one figure set each (<out>.<roi>.sankey.*); --pool NAME merges them into one.")
+        **FC.help_example("sankey", note="Several ROIs give one figure set each (<out>.<roi>.sankey.*); "
+                                         "--pool NAME merges them into one."))
     add_dataset_args(p, positional=True)
     add_output_args(p)
     p.add_argument("--layers", "-l", required=True,

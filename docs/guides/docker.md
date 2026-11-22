@@ -47,7 +47,8 @@ make docker-test
 ```
 
 This runs `doctor --strict`, then `docker/smoke-test.sh` inside the image. Each tool reads the public kidney
-Dataset `xenium-human-kidney-igan-bull2024-20260516` remotely:
+Dataset `xenium-human-kidney-igan-bull2024-20260516` remotely, from
+`s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/`:
 
 - punkst: molecules of a 100 × 100 µm box
 - pmpoint: the cell boundaries in that box

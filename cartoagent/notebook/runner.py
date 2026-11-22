@@ -18,6 +18,8 @@
         The one output rule, applied on every write-back: see the function.
     require_extra()
         Raises the "install the notebook extra" message when nbclient, nbformat or ipykernel is missing.
+    can_run_here()
+        Whether a notebook can run in this shell, and in which of the two ways (see "The session" below).
 
 Both runs give one dict, an entry of `ran` or of `failed` in the result of `cartoagent notebook run`:
 
@@ -44,6 +46,17 @@ user has registered under the name python3, so the cartoagent that runs the step
 Its working folder is the notebook's folder; it gets CARTOAGENT_NOTEBOOK, MPLBACKEND=Agg and, for a clean run
 only, CARTOAGENT_CLEAN_RUN=1.
 
+The session is reached in one of two ways. The usual one is a Jupyter kernel, over local network connections.
+A shell that may not open any (a coding agent that runs its commands in a sandbox) cannot start one; there the
+same cells run in a process reached over pipes (`cartoagent.notebook.pipes`), and one line says so. The
+notebook file, the run file and the result are the same in both ways. CARTOAGENT_NOTEBOOK_SESSION chooses one:
+`pipes` (never a local connection) or `kernel` (never the other way: when no connection may be opened the run
+stops with `NoLocalConnection`, exit code 5, and nothing is run). Unset: a kernel when a connection may be
+opened, else pipes.
+
+A clean run that did not write the notebook file (save=False, or the file was changed while it ran) says so in
+the run file: `clean.outputs_saved` is false. The key is absent when the outputs were stored.
+
 Progress: one line when each cell starts and one when it ends, to `progress` (a function of one text; by
 default the line is printed to stderr):
 
@@ -61,7 +74,9 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -83,6 +98,16 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _SETUP = ("from cartoagent.notebook import runner as _cartoagent_runner\n"
           "_cartoagent_runner.note_steps()\n"
           "del _cartoagent_runner")
+ENV_SESSION = "CARTOAGENT_NOTEBOOK_SESSION"    # 'pipes' or 'kernel': the way the session is reached (see above)
+SESSION_WAYS = ("kernel", "pipes")
+RUN_ALL = "cartoagent notebook run --out-of-date --all"
+NO_CONNECTION_NOTICE = "this shell may not open local connections; the notebook was run without one"
+NO_CONNECTION_WHY = (
+    "this shell may not open a local connection, which a notebook session needs (your coding agent runs its "
+    "commands in a sandbox). Do not work around it, and do not write the Report or the notebooks another way. "
+    "Tell the user to allow local network access for commands in their tool, or to run this themselves in a "
+    "terminal: {command}")
+NO_CONNECTION = "nothing was run: " + NO_CONNECTION_WHY
 
 
 def require_extra():
@@ -93,6 +118,95 @@ def require_extra():
         import nbformat       # noqa: F401
     except ImportError as e:
         raise errors.UserFixableError(EXTRA_MESSAGE) from e
+
+
+# ================================================================ whether a session can start here
+
+def local_connection():
+    """(True, None) when this shell may open a local network connection, which a Jupyter kernel needs; else
+    (False, what the system said). Nothing is sent anywhere: one address on this computer is taken and given
+    back."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.bind(("127.0.0.1", 0))
+        finally:
+            sock.close()
+    except OSError as e:
+        return False, f"{type(e).__name__}: {e}"
+    return True, None
+
+
+def no_connection_error(root=None, cause=None):
+    """The error of a session that cannot start because no local connection may be opened (exit code 5, the
+    key `NoLocalConnection` in --json). `root`: the Runbook folder, for the command the message gives."""
+    option = " --runbook NAME"
+    if root is not None:
+        try:
+            from cartoagent import runbook as rbmod
+            option = rbmod.option(root)
+        except Exception:   # noqa: BLE001 - the message is given whatever the Runbook looks like
+            pass
+    err = errors.NoLocalConnection(NO_CONNECTION.format(command=RUN_ALL + option))
+    err.result = {"reason": "no-local-connection", "detail": cause, "command": RUN_ALL + option}
+    return err
+
+
+def _session_way():
+    """The way chosen with CARTOAGENT_NOTEBOOK_SESSION, or None."""
+    way = (os.environ.get(ENV_SESSION) or "").strip().lower()
+    if way and way not in SESSION_WAYS:
+        raise errors.UserFixableError(
+            f"{ENV_SESSION}={way}: not one of {', '.join(SESSION_WAYS)} (or leave it unset)")
+    return way or None
+
+
+def _pipes_work():
+    """(True, None) when the session without a local connection starts and runs a cell here."""
+    from cartoagent.notebook import pipes
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            cell = {"cell_type": "code", "source": "print(6 * 7)", "outputs": [], "metadata": {}}
+            session = pipes.Session(None, timeout=pipes.START_SECONDS)
+            with session.setup_kernel(cwd=folder, env=dict(os.environ)):
+                session.execute_cell(cell, 0)
+        text = "".join(o.get("text", "") for o in cell["outputs"])
+        return (True, None) if text.strip() == "42" else (False, "a cell gave no output")
+    except Exception as e:   # noqa: BLE001 - whatever stops it, the answer is no, with the reason
+        return False, f"{type(e).__name__}: {e}"
+
+
+def can_run_here():
+    """Whether `cartoagent notebook run` can start a session in this shell:
+    {"ok", "way": "kernel" | "pipes" | None, "local_connection": true | false | None, "detail", "text"}.
+    `text` is the line `cartoagent doctor` and `cartoagent agents check` print. No kernel is started; when no
+    local connection may be opened, the other way is tried with one small cell, so that "yes" is measured."""
+    head = "notebooks can run here: "
+    out = {"ok": False, "way": None, "local_connection": None, "detail": None}
+    try:
+        require_extra()
+        chosen = _session_way()
+    except errors.UserFixableError as e:
+        return dict(out, detail=str(e), text=f"{head}no ({e})")
+    free, why = local_connection()
+    out["local_connection"] = free
+    if free and chosen != "pipes":
+        return dict(out, ok=True, way="kernel", text=head + "yes")
+    advice = NO_CONNECTION_WHY.format(command=RUN_ALL + " --runbook NAME")
+    if chosen == "kernel":
+        return dict(out, detail=why, text=f"{head}no: {advice} ({ENV_SESSION}=kernel is set; without it "
+                                          "notebooks run here without a local connection.)")
+    works, problem = _pipes_work()
+    if not works:
+        return dict(out, detail=problem or why,
+                    text=f"{head}no: {advice} (Running without a local connection was tried and did not "
+                         f"start: {problem}.)")
+    if free:
+        note = f"{ENV_SESSION}=pipes is set: notebooks run without a local connection"
+    else:
+        note = ("this shell may not open local connections, so notebooks run without one; the notebooks and "
+                "results come out the same. JupyterLab, `cartoagent notebook open`, needs a terminal of your own")
+    return dict(out, ok=True, way="pipes", detail=why, text=f"{head}yes ({note})")
 
 
 # ================================================================ the one output rule
@@ -244,6 +358,36 @@ def _kernel_manager():
     return km
 
 
+def _pipes():
+    from cartoagent.notebook import pipes
+    return pipes
+
+
+def _client(nb, way, timeout):
+    """What runs the cells: nbclient with a kernel of this interpreter, or the session reached over pipes
+    (`cartoagent.notebook.pipes`), which has the same calls and raises the same errors."""
+    if way == "pipes":
+        client = _pipes().Session(nb, timeout=timeout)
+    else:
+        from nbclient import NotebookClient
+        client = NotebookClient(nb, km=_kernel_manager(), timeout=timeout, interrupt_on_timeout=False,
+                                record_timing=False, store_widget_state=False, allow_errors=False,
+                                extra_arguments=["--log-level=ERROR"])      # no notices of the session itself
+    client.reset_execution_trackers()
+    return client
+
+
+_noticed = False
+
+
+def _notice_no_connection():
+    """Say once, on stderr, that the notebooks of this call ran without a local connection."""
+    global _noticed
+    if not _noticed:
+        _noticed = True
+        _say(f"note: {NO_CONNECTION_NOTICE}")
+
+
 def _connection_dir():
     """Where the kernel's connection file goes: `kernels/` in the cartoagent cache (in a Workspace,
     <Workspace>/cache/kernels), so that a coding agent whose commands may write only inside the folder it was
@@ -304,10 +448,10 @@ def _traceback(lines, root):
 def _run(notebook, cells, timeout, save, progress):
     require_extra()
     import nbformat
-    from nbclient import NotebookClient
     from nbclient.exceptions import CellExecutionError, CellTimeoutError, DeadKernelError
 
     say = progress or _say
+    chosen_way = _session_way()
     path = Path(notebook).resolve()
     unit = layout.unit_of(path)
     root = layout.unit_root(unit)
@@ -344,21 +488,14 @@ def _run(notebook, cells, timeout, save, progress):
     else:
         env.pop(NBK.ENV_CLEAN_RUN, None)
 
-    client = NotebookClient(nb, km=_kernel_manager(), timeout=timeout, interrupt_on_timeout=False,
-                            record_timing=False, store_widget_state=False, allow_errors=False,
-                            extra_arguments=["--log-level=ERROR"])      # no notices of the session itself
+    # how the session is reached: a kernel, or pipes where no local connection may be opened
+    free, refused = (True, None) if chosen_way == "pipes" else local_connection()
+    if not free and chosen_way == "kernel":
+        raise no_connection_error(root, refused)
+    ways = ["pipes"] if chosen_way == "pipes" or not free else ["kernel"] + ([] if chosen_way else ["pipes"])
     label = f"{unit.rel} {path.name}"
     steps, ran, failure, seen = [], [], None, 0
     started = time.monotonic()
-
-    def hidden(code):
-        # nbclient puts the cell it ran at the given place of the notebook: use a place after the last cell,
-        # and take the cell away again
-        nb.cells.append(nbformat.v4.new_code_cell(code))
-        try:
-            client.execute_cell(nb.cells[-1], len(nb.cells) - 1, store_history=False)
-        finally:
-            nb.cells.pop()
 
     def new_steps(index):
         nonlocal seen
@@ -376,58 +513,92 @@ def _run(notebook, cells, timeout, save, progress):
             out["traceback"] = traceback
         return out
 
-    client.reset_execution_trackers()
-    try:
-        with client.setup_kernel(cwd=str(path.parent), env=env, cleanup_kc=True):
-            index = plan[0][0]
+    def cells_in(client):
+        """Run the planned cells in the session that has started. Returns the failure entry, or None."""
+        def hidden(code):
+            # the cell that ran is put at the given place of the notebook: use a place after the last cell,
+            # and take the cell away again
+            nb.cells.append(nbformat.v4.new_code_cell(code))
             try:
-                hidden(_SETUP)
-                done = 0
-                for index, what, code in plan:
-                    if what == "carry":
-                        hidden(code)
-                        continue
-                    done += 1
-                    line = f"{label} [{done}/{total}] cell {index}: {_first_line(by_index[index]['source'])}"
-                    say(line)
-                    t0 = time.monotonic()
-                    try:
-                        client.execute_cell(nb.cells[index], index)
-                    except BaseException:
-                        fresh = new_steps(index)
-                        steps += [{k: v for k, v in s.items() if k not in ("message", "choices")} for s in fresh]
-                        bad = next((s for s in reversed(fresh) if s.get("exit_code")), None)
-                        say(f"{line}  {'needs a decision' if bad and bad['exit_code'] == 3 else 'failed'} "
-                            f"{round(time.monotonic() - t0)} s")
-                        raise
-                    steps += new_steps(index)
-                    ran.append(index)
-                    say(f"{line}  ok {round(time.monotonic() - t0)} s")
-            except CellExecutionError as e:
-                bad = next((s for s in reversed(_step_lines(steps_path, rel)) if s.get("exit_code")), None) \
-                    if e.ename in _STEP_ERRORS else None
-                if bad is not None:
-                    failure = failed(index, "stop" if bad["exit_code"] == 3 else "step", bad["exit_code"],
-                                     bad.get("message") or e.evalue, choices=bad.get("choices"), log=bad.get("log"))
-                elif e.ename in _STEP_ERRORS:
-                    # no line of the step was found: in a clean run the cell helper has also noted the step
-                    # that stopped or failed in the partial run file, with its exit code and choices
-                    noted = ((runfile.load(path, partial=True) or {}).get("last_failure") or {}) if clean else {}
-                    if noted.get("exit_code"):
-                        failure = failed(index, "stop" if noted["exit_code"] == 3 else "step", noted["exit_code"],
-                                         noted.get("message") or e.evalue, choices=noted.get("choices"))
-                    else:
-                        failure = failed(index, "step", 4, e.evalue)
-                else:
-                    failure = failed(index, "python", 4, f"{e.ename}: {e.evalue}",
-                                     traceback=_traceback(str(e.traceback or "").splitlines(), root))
-            except CellTimeoutError:
-                failure = failed(index, "python", 4, f"cell {index} ran longer than {timeout} s (--timeout)")
-            except DeadKernelError:
-                failure = failed(index, "python", 4, f"the session ended while cell {index} ran")
+                client.execute_cell(nb.cells[-1], len(nb.cells) - 1, store_history=False)
+            finally:
+                nb.cells.pop()
+
+        index = plan[0][0]
+        try:
+            hidden(_SETUP)
+            done = 0
+            for index, what, code in plan:
+                if what == "carry":
+                    hidden(code)
+                    continue
+                done += 1
+                line = f"{label} [{done}/{total}] cell {index}: {_first_line(by_index[index]['source'])}"
+                say(line)
+                t0 = time.monotonic()
+                try:
+                    client.execute_cell(nb.cells[index], index)
+                except BaseException:
+                    fresh = new_steps(index)
+                    steps.extend({k: v for k, v in s.items() if k not in ("message", "choices")} for s in fresh)
+                    bad = next((s for s in reversed(fresh) if s.get("exit_code")), None)
+                    say(f"{line}  {'needs a decision' if bad and bad['exit_code'] == 3 else 'failed'} "
+                        f"{round(time.monotonic() - t0)} s")
+                    raise
+                steps.extend(new_steps(index))
+                ran.append(index)
+                say(f"{line}  ok {round(time.monotonic() - t0)} s")
+        except CellExecutionError as e:
+            bad = next((s for s in reversed(_step_lines(steps_path, rel)) if s.get("exit_code")), None) \
+                if e.ename in _STEP_ERRORS else None
+            if bad is not None:
+                return failed(index, "stop" if bad["exit_code"] == 3 else "step", bad["exit_code"],
+                              bad.get("message") or e.evalue, choices=bad.get("choices"), log=bad.get("log"))
+            if e.ename in _STEP_ERRORS:
+                # no line of the step was found: in a clean run the cell helper has also noted the step
+                # that stopped or failed in the partial run file, with its exit code and choices
+                noted = ((runfile.load(path, partial=True) or {}).get("last_failure") or {}) if clean else {}
+                if noted.get("exit_code"):
+                    return failed(index, "stop" if noted["exit_code"] == 3 else "step", noted["exit_code"],
+                                  noted.get("message") or e.evalue, choices=noted.get("choices"))
+                return failed(index, "step", 4, e.evalue)
+            return failed(index, "python", 4, f"{e.ename}: {e.evalue}",
+                          traceback=_traceback(str(e.traceback or "").splitlines(), root))
+        except CellTimeoutError:
+            return failed(index, "python", 4, f"cell {index} ran longer than {timeout} s (--timeout)")
+        except DeadKernelError:
+            return failed(index, "python", 4, f"the session ended while cell {index} ran")
+        return None
+
+    completed = False
+    try:
+        while True:
+            client, begun = _client(nb, ways.pop(0), timeout), False
+            try:
+                with client.setup_kernel(cwd=str(path.parent), env=env, cleanup_kc=True):
+                    begun = True
+                    failure = cells_in(client)
+            except (OSError, _pipes().SessionNotStarted) as e:
+                # A kernel that did not start because the local connection was refused: the same cells run
+                # without one, or the run stops with the message that says what to tell the user. It is never
+                # reported as an internal error.
+                if begun:
+                    raise
+                if isinstance(client, _pipes().Session):
+                    if refused:
+                        raise no_connection_error(root, f"{refused}; without a connection: {e}") from e
+                    raise errors.ToolFailure(f"nothing was run: the notebook session could not start ({e})") from e
+                refused = f"{type(e).__name__}: {e}"
+                if not ways:
+                    raise no_connection_error(root, refused) from e
+                continue
+            break
+        completed = True
     finally:
-        if failure is None and clean and len(ran) < total:      # stopped from outside (Ctrl-C, a bug)
+        if not completed and clean:                             # stopped from outside (Ctrl-C, a bug)
             partial.unlink(missing_ok=True)
+    if refused and not chosen_way:
+        _notice_no_connection()
 
     seconds = round(time.monotonic() - started)
     if failure is None and hashing.code_sha256(path) != code_before:
@@ -464,10 +635,14 @@ def _run(notebook, cells, timeout, save, progress):
     if clean:
         if runfile.load(path, partial=True) is None:
             runfile.save(path, runfile.empty(rel), partial=True)
-        runfile.finish_clean(path, {
-            "ok": True, "date": datetime.datetime.now().isoformat(timespec="seconds"),
-            "code_sha256": code_before, "seconds": seconds,
-            "cartoagent": {"version": __version__, "commit": tools.code_version().get("commit")}})
+        block = {"ok": True, "date": datetime.datetime.now().isoformat(timespec="seconds"),
+                 "code_sha256": code_before, "seconds": seconds,
+                 "cartoagent": {"version": __version__, "commit": tools.code_version().get("commit")}}
+        if not save:
+            # the notebook file does not hold the outputs of this run (--no-save, or it was changed while it
+            # ran): said here, so that the run is not taken for one whose outputs are stored
+            block["outputs_saved"] = False
+        runfile.finish_clean(path, block)
     out = dict(base, ok=True, seconds=seconds, cells=len(ran), cell_indexes=ran, saved=bool(save), steps=steps)
     if warning:
         out["warning"] = warning

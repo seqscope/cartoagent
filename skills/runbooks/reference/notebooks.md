@@ -63,7 +63,9 @@ Rules for writing cells:
    manual. For a dot plot: "In `genes="<heading>:<gene>,<gene>;<heading>:<gene>"`, the words before each `:` are
    a heading, the genes after it are its columns, and `;` starts the next heading." The first note of a new
    notebook (`notebook new`) carries this rule and one example.
-2. **A step is a cartoagent command or a saved script.** Work that no command does goes into a saved script
+2. **A step is a cartoagent command; a saved script is only for work no command does.** A figure or table that
+   a command makes is made with that command (`cartoagent agents figures` lists them, by the words of the
+   request). Work that no command does goes into a saved script
    under the unit's `scripts/` (it takes its input and output files as arguments and ends with
    `cartoagent.record.write`), and a cell runs it with `nb.script`.
 3. **Free cell code is allowed for looking**, not for results that count: it is listed by `notebook status`, its
@@ -146,7 +148,7 @@ step cell, reads only the files named on the needs list and writes no file of it
 cartoagent notebook run <notebook> --runbook <name>               # a clean run: fresh session, top to bottom
 cartoagent notebook run <notebook> --cells 3,5 --runbook <name>   # only these cells; quick, not a clean run
 cartoagent notebook run --out-of-date --runbook <name>            # runs nothing: lists what is out of date (exit 3)
-cartoagent notebook run --out-of-date --all --runbook <name>      # runs those, makers before readers
+cartoagent notebook run --out-of-date --all --runbook <name>      # runs those, and every notebook without the outputs of a run
 cartoagent notebook run --all --runbook <name>                    # redoes the whole Runbook
 ```
 
@@ -156,9 +158,23 @@ cartoagent notebook run --all --runbook <name>                    # redoes the w
   status then says, for a required notebook, that its results come from cells run by themselves (`run_clean`
   false under `--json`) until it has been run clean. The notebook and its readers count as out of date until
   then, also when the cell was not changed: this is expected; tell the user so.
+- **The notebook file holds the outputs of its clean run.** That is what makes a notebook ready to hand over.
+  `notebook status --strict`, `runbook check` and `report export` refuse any notebook of the Runbook that was
+  never run as a whole, that has cells with no stored output (run one at a time, or cleared in an editor), or
+  whose last run did not store its outputs (`--no-save`). `notebook run --out-of-date --all` runs every such
+  notebook; with `--out-of-date` alone the list marks it "does not hold the outputs of a run". A notebook that holds
+  its outputs and was edited afterwards is out of date, which is another thing.
+- **When no session can start** (exit 5, `"error": "NoLocalConnection"`, "nothing was run: this shell may not
+  open a local connection"): stop and tell the user to allow local network access for commands in their tool,
+  or to run the command of the message in their own terminal. Never write the Report or the notebooks another
+  way. Usually you will not meet it: where the shell refuses local connections, the notebook is run without
+  one and a note says so; the notebook and the results are the same.
 - **A required notebook** is every item notebook, the Report notebook, and a common notebook that makes
-  something another notebook reads. A common notebook nothing reads is an exploration notebook: it is listed,
-  never run by `--all`, and never makes the Runbook not clean.
+  something another notebook reads. A common notebook nothing reads is an exploration notebook (the status
+  marks it "exploration: nothing reads it"): it is listed, plain `--all` does not run it, and it may stay out
+  of date after an edit without making the Runbook not clean. It is still never handed over unrun: when its
+  file does not hold the outputs of a run, `--out-of-date --all` runs it, and until then the status with
+  `--strict`, `runbook check` and `report export` refuse. Run it or delete it.
 - `--all` without `--out-of-date` empties the `cache/` of each unit it runs. Ask before using it when the
   Runbook takes long to run (`notebook status` prints about how long each notebook took).
 - Needs the notebook extra: `pip install 'cartoagent[notebook]'` (`<checkout>/scripts/setup.sh` installs it).
@@ -184,15 +200,18 @@ match those sentences: decide from `cartoagent --json notebook status`, whose ke
 | Category | Key under `--json` | What it means | What to do |
 |---|---|---|---|
 | up to date | `up-to-date` | results match the code and the inputs | nothing; when `run_clean` is false (results from cells run by themselves), run the notebook once |
-| notebook edited since its results were made | `edited` | a code cell or a saved script changed (`never_run`: no run yet) | run the changed cells (`--cells`) to try them, then the notebook |
+| notebook edited since its results were made | `edited` | a code cell or a saved script changed. A notebook that was never run as a whole reads "never run" instead (detail `never_run`, or listed in `hand_over.never_run`) | run the changed cells (`--cells`) to try them, then the notebook. Never run: run the notebook, without asking |
 | something it reads has changed since its results were made | `input-changed` | a needed file or a Dataset changed | `notebook run --out-of-date --all` re-runs it after its makers |
 | a result was changed or deleted by hand | `result-changed` | a file in `results/` differs from what the step wrote | tell the user; a re-run overwrites the hand edit, so they choose. A deleted file is made again by a run |
 | reads or writes something it does not declare | `undeclared` | the needs / makes list and the last run disagree (`read-not-declared`, `write-not-declared`, `declared-not-made`) | a plain repair: correct the list, or write working files to `cache/` |
 | fails to run | `fails` | the last run stopped; the line names the cell and the message | exit code 3: ask the user. Otherwise repair (section 7) |
 | a result no notebook makes | `no-notebook` | a file under `results/` that no step wrote (`--files` lists them) | move its making into a step, or delete it on the user's word. Judgement files are not listed |
 
-`--strict` exits 4 when a required notebook is out of date, fails or is undeclared: use it before a commit, a
-Promotion or a Summary round. `notebook graph` prints the order of a run and which notebook reads what;
+`--strict` exits 4 when a required notebook is out of date, fails or is undeclared, or when any notebook
+(required or not) does not hold the outputs of its run: it must pass before you hand over, and before a
+commit, a Promotion or a Summary round. Under `--json`, `hand_over` holds `ready`, the notebooks without
+outputs (`no_outputs`), those of them never run (`never_run`), a sentence for each (`why`) and the `command`
+to run, always `cartoagent notebook run --out-of-date --all --runbook <name>`. `notebook graph` prints the order of a run and which notebook reads what;
 `--format mermaid -o <file>` writes it as a diagram. A note under the status names each Judgement file that is
 older than what it was based on: tell the user; nothing is re-made.
 

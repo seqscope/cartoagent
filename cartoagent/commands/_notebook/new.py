@@ -278,6 +278,7 @@ def run(args):
             echo(f"  the words of the Report: {out['claims']} (already there; left as it is)")
         echo("  write the page with: cartoagent report export")
     echo(f"  read it with: cartoagent notebook show {nb_rel}")
+    echo("  run it before you hand over: a notebook that was never run fails `cartoagent runbook check`")
     for w in warnings:
         echo(f"  note: {w}")
     return dict(out, warnings=warnings) if warnings else out

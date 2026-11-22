@@ -27,6 +27,7 @@ import logging
 import time
 
 from cartoagent import layers as laymod, molecules as M, summaries as S, tools
+from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.commands.composition import num
 from cartoagent.errors import UserFixableError
@@ -47,7 +48,8 @@ def register(subparsers):
                     "<out>.<roi>.pseudobulk.tsv, plus provenance. --write-punkst adds the `Feature 0 ..` copy "
                     "that `punkst de-chisq` reads; --verify cross-checks with `spatula pseudobulk-from-decode`; "
                     "--long adds <out>.pseudobulk.long.tsv (roi K gene count, CartoScope Compare > Conditional "
-                    "order).")
+                    "order).",
+        **FC.help_example("pseudobulk"))
     add_dataset_args(p)
     add_output_args(p)
     p.add_argument("--layer", "--layers", "-l", dest="layer",

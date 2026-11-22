@@ -1,8 +1,14 @@
 # Report spec format (the report.yaml route)
 
 This file is for the `report.yaml` route only: a session with no Runbook, a Runbook of the earlier layout (one
-with `run.sh`), and a Runbook in the notebook layout that has not been changed over yet (`cartoagent report
-convert`). A Runbook with `summary/claims.yaml` has no spec: see [cells-and-claims.md](cells-and-claims.md).
+with `run.sh`), and a Runbook that already had a `summary/report.yaml` before it got notebooks and has not been
+changed over yet (`cartoagent report convert`). A Runbook with `summary/claims.yaml` has no spec: see
+[cells-and-claims.md](cells-and-claims.md). In such a Runbook `report build` refuses (exit 4, "nothing was
+written: ...") to write a page into `summary/`, also with a spec given by path: its Report is written only by
+`cartoagent report export`, which runs its notebooks and checks every number against them. Never write a new
+`report.yaml` into a Runbook that has notebooks: there `report init` and `report build` refuse the same way.
+Start its Report with `cartoagent notebook new --report --runbook <name>`, then `cartoagent report export
+--runbook <name>`.
 
 `cartoagent report --help` lists the keys; `report init` writes a commented starter. Paths are relative to the
 Runbook folder (or to `base:` / `--base`). A spec outside a Runbook must keep `base:` (`report init -o` writes

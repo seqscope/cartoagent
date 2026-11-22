@@ -48,17 +48,96 @@ region".
 6. **Look at every figure you make** before reporting it: open the image and look at it. If you cannot view
    images, say so, report only what the tables show, and ask the user to open the file (give its path). Never
    describe a figure you did not see. Check numbers against the source tables.
-7. **Make figures from recorded steps.** Every step behind a figure the user may keep is a cartoagent command or
-   a saved script that calls `cartoagent.record.write`, never `python -c`: only then can the figure become a
-   display item (`display-items` skill). Call a display item reproduced only after `figures verify` says verified.
-8. **Explore in the shell; what counts lives in a notebook.** You work as before: run commands, look, ask. A
-   result that something else reads is made by a step of a notebook, and an image the user keeps becomes a
-   display item with `figures add`, which writes its notebook; a run of that notebook in a fresh session must
-   reproduce it (section *Where outputs go*, skill `runbooks`).
+7. **Use the command that makes the figure.** A figure or table that a cartoagent command makes is made with that
+   command; a script of your own is only for work no command does. Before you write any plotting code, look at the
+   table *Which command makes which figure or table* below (`cartoagent agents figures` prints it). Never
+   draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code; when the command cannot do
+   what is asked, say so to the user.
+   A step no command does is a saved script that calls `cartoagent.record.write`, never `python -c`: only a
+   recorded step can stand behind a display item (`display-items` skill). Call a display item reproduced only
+   after `figures verify` says verified.
+8. **Explore in the shell; what counts lives in a notebook. Hand over only notebooks that were run.** A result
+   that something else reads is made by a step of a notebook, and an image the user keeps becomes a display item
+   with `figures add`, which writes its notebook (section *Where outputs go*, skill `runbooks`). Write the
+   cell, then run it: never write cells for commands you already typed in the shell and leave them unrun.
+   Before you hand over, run `cartoagent notebook run --out-of-date --all --runbook <name>`, without asking: it
+   runs every notebook that is out of date or whose `.ipynb` file does not hold the outputs of a run. Then
+   `cartoagent notebook status --strict --runbook <name>` and `cartoagent runbook check <name>` must pass. This
+   holds for every notebook of the Runbook: one that nothing reads may stay out of date after an edit, but it is
+   never handed over unrun: run it or delete it. When a notebook session cannot start, stop and tell the user:
+   never write the Report or the notebooks another way.
 9. **A Runbook starts with the prompt.** Before `cartoagent runbook new`, read skill `runbooks`, sections
    *Start* and *What a finished Runbook has*: save the user's prompt word for word in `prompts/` (`runbook new
    --prompt-file FILE` does it) and summarize it under `prompt:` in `runbook.yaml`. The Front page (`index.html`), which the user opens first, is written
    from it, from `summary:` in `runbook.yaml` and from `summary/claims.yaml`; give its path when you report.
+
+## Routing
+
+| Request | Skill |
+|---|---|
+| start, record, check or promote an analysis; export a transcript; the notebooks of a Runbook: run, re-run what an edit touched, status, repair after hand edits; change one figure or number and bring the Report up to date; the pages for a web browser (`index.html`, `prompt.html`) | `runbooks` |
+| find Datasets (also from CartoScope dataset or gallery links); open a local Run directory; describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue, Sample sheet and `local:`/`public:` Aliases in runbook.yaml | `find-datasets` |
+| ROIs: make from coordinates, detect structures or fields, copy, buffer, rings, choose, review, export; the ROIs of a saved Bookmark; one ROI per Tissue section (route), domain ROI sets (`domains compose`), staging ROIs for CartoScope (`cartoscope stage`) | `define-regions` |
+| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
+| cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `review-in-cartoscope` |
+| Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
+| tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |
+| maps of Factors, genes, cells, hexagons, rasters, molecules; locators; is DAPI / H&E on the transcripts (`raster register`) | `spatial-maps` |
+| "what is factor K", "which factor is X", name a Factor | `characterize-programs` |
+| "name all factors", "name the clusters", "vet the names", "are these names right" (a whole Layer), "re-annotate the AI names"; naming rounds, the stop rule, a Label release | `annotate-factors` |
+| name the tissue regions / label the regions / name the domains; the annotation loop over regions and factors (round 0, evidence packets, the anatomy gate, the review page with regions, the stop rule); release the labels | `annotate-regions` |
+| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; dot plots of marker genes by label, crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
+| ROI vs ROI, Sample vs Sample, condition vs condition; DE | `compare-conditions` |
+| how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
+| Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
+| match Factors across Models, Datasets or platforms; which published K to use | `compare-models` |
+| make a figure / panel / display item, print size, number or assemble figures, figure legends; make an image rebuildable without an agent (designate, verify, rename, remove a display item) | `display-items` |
+| the Report: a local HTML page of the findings of a round; why it is a Draft; re-checking claims after results changed | `session-report` |
+
+## Which command makes which figure or table
+
+How do I draw a dot plot, a crosstab, a Sankey, a bar chart, a heatmap, a volcano, a map? Find the request in
+the left column, run the commands in the middle one, and read the recipe in the skill on the right.
+
+<!-- figure-commands:begin (written by `cartoagent agents figures --markdown`; do not edit by hand) -->
+| Asked for | Commands, in order | Recipe in skill |
+|---|---|---|
+| dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `compare-annotations` |
+| top marker genes of one layer, picked by rank (dot plot or heatmap); to choose the genes yourself or to show several models, use the row above | `markers`, then `plot markers` | `characterize-programs` |
+| crosstab: a table of how the labels of two layers overlap | `crosstab` | `compare-annotations` |
+| crosstab figure: heatmap, or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
+| flows between the labels of two or three layers (Sankey): one figure per region, or one for several regions together | `sankey` | `compare-annotations` |
+| composition: the share of each label in a region, with the coverage | `composition` | `compare-annotations` |
+| stacked bars of composition, per region and layer | `composition`, then `plot composition` | `compare-annotations` |
+| marker shares: which labels receive the molecules of known marker genes | `composition --gene-sets`, then `plot marker-shares` | `compare-annotations` |
+| marker ceiling: the largest marker share any labelling could reach | `marker-ceiling`, then `plot ceiling` | `compare-annotations` |
+| similarity heatmap between the factors of two models | `compare-models`, then `plot similarity` | `compare-models` |
+| differential expression between two regions or two Samples: volcano or dot plot | `de region` or `de samples`, then `plot de` | `compare-conditions` |
+| abundance of each factor across Samples: test and strip plot | `da samples`, then `plot da` | `compare-conditions` |
+| profile lines: how labels or genes change along an axis in the tissue | `profile axis`, then `plot profile` | `gradient-profiles` |
+| map of factors or clusters, pixel by pixel | `draw factors` | `spatial-maps` |
+| map of chosen genes, one colour each | `draw genes` | `spatial-maps` |
+| stain image of a region (DAPI, H&E) | `draw raster` | `spatial-maps` |
+| map of cell outlines coloured by cluster | `draw cells` | `spatial-maps` |
+| map of single molecules as points | `draw molecules` | `spatial-maps` |
+| hexagon map of a whole Sample, or one factor as a heat map | `draw hex` | `spatial-maps` |
+| several images side by side at one scale, with titles, a scale bar and legends | `plot panel` | `display-items` |
+| review map of regions (ROIs) on the tissue | `roi show` | `define-regions` |
+
+A figure or table on this list is made with its command. A saved script is only for work that no command does. The `--help` of each command ends with an example; put your own names in place of DS and OUT. `cartoagent agents figures` prints this list with one example for each row.
+<!-- figure-commands:end -->
+
+`plot verdicts` draws the checks of a naming round (skill `annotate-factors`). On every `plot` command, `--names
+LAYER:TSV` relabels from a Names table; `--draft-names` adds draft rows, and the caption must then say "draft
+names".
+
+Most requests chain several skills (table *Routing*): `find-datasets`, then `define-regions`, then the analysis skill, then
+`session-report`. A request no skill covers: use the command map below and ask the user when a step is a
+scientific decision.
+
+**A skill is a file.** Skill `<name>` is `<checkout>/skills/<name>/SKILL.md`, with its longer material in
+`reference/` beside it. When a skill is named here and your tool did not load it, read that file yourself.
+`cartoagent agents skills` prints every skill with one line and its path.
 
 ## Before the first command
 
@@ -66,6 +145,10 @@ region".
 cartoagent doctor            # checkout, Workspace (personal/, group repositories), cache, tools, CartoStore
 cartoagent runbook list      # existing Runbooks: tier and folder
 ```
+
+- **`doctor` prints `notebooks can run here:`.** `yes`: go on (it may add that this shell may not open local
+  connections and that notebooks run without one; the results are the same). `no`: no notebook can run in this
+  shell, so no Runbook can be finished here. Tell the user what the line says before any analysis.
 
 - **A tool is missing:** point the user to `<checkout>/scripts/setup.sh` or
   `<checkout>/scripts/build-tools.sh <tool>`.
@@ -163,7 +246,7 @@ Multi-sample dataset.
   | 2 | usage error | fix the call |
   | 3 | ambiguous | ask the user, showing `choices` |
   | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles or decode labels lost on export: on a `local-run` or `local-fic` Dataset rerun with `--source fic` (the FICTURE2 output has neither problem); otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads them anyway, only if the user accepts partial counts or labels, and the report must say so. Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
-  | 5 | a tool failed | read the tool's stderr tail in the message. When it is a failed read of a public bucket, run the command once more before changing anything. When your commands cannot reach the network at all (your tool runs them in a sandbox), tell the user which setting of the tool allows it; do not work around it |
+  | 5 | a tool failed | read the tool's stderr tail in the message. When it is a failed read of a public bucket, run the command once more before changing anything. When your commands cannot reach the network at all (your tool runs them in a sandbox), tell the user which setting of the tool allows it; do not work around it. `NoLocalConnection` ("nothing was run: this shell may not open a local connection"): no notebook session can start in this shell. Stop. Tell the user to allow local network access for commands in their tool, or to run the command the message gives in their own terminal. Never write the Report or the notebooks another way |
 
 - `--dry-run` prints the tool commands without running them, which is useful to show the user a plan.
 - Outputs go under the Runbook (next section). Every output gets a `.provenance.json`, its Record.
@@ -199,7 +282,8 @@ This is the one path rule; the request-type skills refer to it as `<out>`.
 
 Notebook commands (skill `runbooks`, with `reference/notebooks.md`): `notebook new` (a unit with a starter
 notebook), `notebook show` (read a notebook cell by cell), `notebook run` (a fresh-session run, or chosen cells
-with `--cells`), `notebook status` (what is up to date, edited, out of date or not declared; runs nothing),
+with `--cells`), `notebook status` (what is up to date, never run, edited, out of date or not declared; runs
+nothing; its last line says when the Runbook is not ready to hand over, and `--strict` then exits 4),
 `notebook graph` (which notebook reads what, and the order of a run), `notebook backup` (a copy before a repair),
 `notebook made-by` (which notebook and cell made a file or a part of the Report; runs nothing), `notebook open`
 (starts JupyterLab at the Runbook folder for the user; give them the line, and start it only when they ask).
@@ -207,40 +291,10 @@ with `--cells`), `notebook status` (what is up to date, edited, out of date or n
 of the Report notebook: they are for people, are local files that are never published, and you never read or
 edit them.
 
-## Routing
-
-| Request | Skill |
-|---|---|
-| start, record, check or promote an analysis; export a transcript; the notebooks of a Runbook: run, re-run what an edit touched, status, repair after hand edits; change one figure or number and bring the Report up to date; the pages for a web browser (`index.html`, `prompt.html`) | `runbooks` |
-| find Datasets (also from CartoScope dataset or gallery links); open a local Run directory; describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue, Sample sheet and `local:`/`public:` Aliases in runbook.yaml | `find-datasets` |
-| ROIs: make from coordinates, detect structures or fields, copy, buffer, rings, choose, review, export; the ROIs of a saved Bookmark; one ROI per Tissue section (route), domain ROI sets (`domains compose`), staging ROIs for CartoScope (`cartoscope stage`) | `define-regions` |
-| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
-| cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `review-in-cartoscope` |
-| Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
-| tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |
-| maps of Factors, genes, cells, hexagons, rasters, molecules; locators; is DAPI / H&E on the transcripts (`raster register`) | `spatial-maps` |
-| "what is factor K", "which factor is X", name a Factor | `characterize-programs` |
-| "name all factors", "name the clusters", "vet the names", "are these names right" (a whole Layer), "re-annotate the AI names"; naming rounds, the stop rule, a Label release | `annotate-factors` |
-| name the tissue regions / label the regions / name the domains; the annotation loop over regions and factors (round 0, evidence packets, the anatomy gate, the review page with regions, the stop rule); release the labels | `annotate-regions` |
-| Layers in the same ROIs: segmentation vs pixel decode vs external labels; marker shares and the marker ceiling; marker dot plots across methods | `compare-annotations` |
-| ROI vs ROI, Sample vs Sample, condition vs condition; DE | `compare-conditions` |
-| how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
-| Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
-| match Factors across Models, Datasets or platforms; which published K to use | `compare-models` |
-| make a figure / panel / display item, print size, number or assemble figures, figure legends; make an image rebuildable without an agent (designate, verify, rename, remove a display item) | `display-items` |
-| the Report: a local HTML page of the findings of a round; why it is a Draft; re-checking claims after results changed | `session-report` |
-
-Most requests chain several skills: `find-datasets`, then `define-regions`, then the analysis skill, then
-`session-report`. A request no skill covers: use the command map below and ask the user when a step is a
-scientific decision.
-
-**A skill is a file.** Skill `<name>` is `<checkout>/skills/<name>/SKILL.md`, with its longer material in
-`reference/` beside it. When a skill is named here and your tool did not load it, read that file yourself.
-`cartoagent agents skills` prints every skill with one line and its path.
-
 ## Command map
 
-Exact options: `cartoagent <command> [<sub>] --help`. Never invent an option.
+Exact options: `cartoagent <command> [<sub>] --help`; the `--help` of each figure or table command ends with an
+example (put your own names in place of DS and OUT). Never invent an option.
 
 | Question | Command |
 |---|---|
@@ -253,7 +307,7 @@ Exact options: `cartoagent <command> [<sub>] --help`. Never invent an option.
 | which label does each Layer give to known marker genes? how far could one label per cell go? | `composition --gene-sets`, `marker-ceiling`; `plot marker-shares`, `plot ceiling` |
 | how do two Layers relate here? | `crosstab`, `sankey`; `groups` to align labels across Layers first |
 | marker genes of a Factor (published, or within an ROI) | `markers` |
-| gene x Factor counts of a region (for punkst or elsewhere) | `pseudobulk` |
+| gene x Factor counts of a region (the input of the marker dot plot; also for punkst or elsewhere) | `pseudobulk` (`--hard --pool` for the dot plot) |
 | what differs within each Factor between two ROIs or Samples? which genes differ between two regions, without labels? | `de region`, `de samples` (`--method pois\|nb`: whole Samples on hexagon units with the model's mixture); `de genes` (label-free, two regions of one Sample) |
 | which genes differ within one cell type between two groups of Samples (segmented cells)? | `sc mex`, then `de cells` |
 | does a Factor's share differ between groups of Samples? does it follow the donor? | `da samples` (Sample sheet groups), `plot da`; `samples profile` for evidence about each Sample |
@@ -276,7 +330,7 @@ Exact options: `cartoagent <command> [<sub>] --help`. Never invent an option.
 | tuned gate values for a Dataset: print them, or start a Parameter file from another | `params show`, `params init` |
 | show it on the tissue | `draw factors / genes / cells / hex / raster / molecules`; `colors` for colour tables; `raster register` before overlaying on DAPI / H&E |
 | open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
-| a figure from the tables | `plot composition / crosstab / markers / de / similarity / panel / dotplot / marker-shares / ceiling / da / profile / verdicts`; `--names LAYER:TSV` relabels from a Names table (`--draft-names` adds draft rows; the caption must then say "draft names") |
+| a figure or a table of a kind people ask for by name (dot plot, crosstab, Sankey, bars, heatmap, volcano, map) | the table *Which command makes which figure or table*, above |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
 | keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add IMAGE` or `figures add --item NAME` (then `figures verify`, `--from-source`), `figures accept` (only on the user's word), `figures items / collect / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |
 | the notebooks of a Runbook: what is up to date, run them, read one, the order of a run, a copy before a repair | `notebook status / run / show / graph / new / backup` (`runbooks` skill) |

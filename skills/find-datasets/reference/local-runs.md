@@ -132,7 +132,7 @@ layout) run on any machine:
 datasets:
   <alias>:
     local: <path to the Run directory, relative to the Runbook folder>
-    public: <CartoStore id or Catalog URL of the public copy>
+    public: <Catalog address of the public copy>
 ```
 
 The local path is used where it exists, else the public reference with a warning. `runbook check` warns about an

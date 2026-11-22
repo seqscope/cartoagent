@@ -2,9 +2,17 @@
 output rule, progress lines, the `steps` list, the run file and the failure entry. The tests that start a
 session need the notebook extra; steps run as real processes (`plot panel` and small saved scripts need no
 Dataset). No network.
+
+Every test that takes `fx` runs twice: with the usual session (a Jupyter kernel) and with the one that needs no
+local connection (`cartoagent.notebook.pipes`, CARTOAGENT_NOTEBOOK_SESSION=pipes), so the two cannot drift
+apart. The tests at the end are about the choice between them and about a shell that refuses connections.
 """
 
 import json
+import os
+import shutil
+import socket
+import subprocess
 import sys
 import textwrap
 
@@ -12,7 +20,7 @@ import pytest
 
 from cartoagent import errors
 from cartoagent import notebook as NBK
-from cartoagent.notebook import hashing, runfile, runner
+from cartoagent.notebook import hashing, runfile, runner, stored
 from cartoagent.notebook import write as nb_write
 from helpers import notebooks as NB
 
@@ -69,15 +77,37 @@ FAKE_COMMAND_CELL = textwrap.dedent("""\
     helper.Notebook._process = process""")
 
 
-@pytest.fixture
-def fx(checkout, workspace, monkeypatch):
-    """The small notebook Runbook, not yet run, as a personal Runbook of an isolated Workspace."""
+def _unrun(workspace, monkeypatch):
     pytest.importorskip("nbclient")
     pytest.importorskip("ipykernel")
     monkeypatch.chdir(workspace)
-    for name in (NBK.ENV_CLEAN_RUN, NBK.ENV_NOTEBOOK, "JPY_SESSION_NAME", "CARTOAGENT_RUNBOOK"):
+    for name in (NBK.ENV_CLEAN_RUN, NBK.ENV_NOTEBOOK, "JPY_SESSION_NAME", "CARTOAGENT_RUNBOOK", runner.ENV_SESSION):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(runner, "_noticed", False)
     return NB.fixture_runbook(workspace / "personal", made=False)
+
+
+@pytest.fixture(params=runner.SESSION_WAYS)
+def fx(request, checkout, workspace, monkeypatch):
+    """The small notebook Runbook, not yet run, as a personal Runbook of an isolated Workspace; once for each
+    way a session is reached."""
+    out = _unrun(workspace, monkeypatch)
+    monkeypatch.setenv(runner.ENV_SESSION, request.param)
+    return out
+
+
+@pytest.fixture
+def auto(checkout, workspace, monkeypatch):
+    """The same Runbook with the way left to cartoagent (CARTOAGENT_NOTEBOOK_SESSION unset)."""
+    return _unrun(workspace, monkeypatch)
+
+
+def refuse_connections(monkeypatch):
+    """Make this process a shell that may not open a local connection, as a coding agent's sandbox is: every
+    bind fails the way it does there."""
+    def bind(self, address):
+        raise PermissionError(1, "Operation not permitted")
+    monkeypatch.setattr(socket.socket, "bind", bind)
 
 
 def cells_of(path):
@@ -232,6 +262,14 @@ def test_no_save_leaves_the_notebook_file_and_writes_the_run_file(fx):
     assert fx.loose_nb.read_bytes() == before
     rf = NB.read_runfile(fx.loose_nb)
     assert [s["key"] for s in rf["steps"]] == keys(fx.loose_nb, NB.LOOSE_STEP) and rf["clean"]["ok"] is True
+    # the run file says that the notebook file does not hold the outputs of this run, so it is not taken for a
+    # whole stored run; a run that stores them takes the mark away again
+    assert rf["clean"]["outputs_saved"] is False and NBK.runfile_problems(rf) == []
+    st = stored.state(fx.loose_nb)
+    assert st["run_whole"] is False and st["ok"] is False
+    assert runner.run_clean(fx.loose_nb, progress=lambda line: None)["saved"] is True
+    assert "outputs_saved" not in NB.read_runfile(fx.loose_nb)["clean"]
+    assert stored.state(fx.loose_nb)["ok"] is True
 
 
 def test_two_runs_give_the_same_file(fx):
@@ -373,6 +411,7 @@ def test_note_changed_while_it_ran_is_kept(fx):
     assert NBK.runfile_problems(rf) == []
     assert [s["key"] for s in rf["steps"]] == keys(fx.tiles_nb, NB.TILES_STEP)
     assert rf["clean"]["ok"] is True and rf["clean"]["code_sha256"] == code and rf["last_failure"] is None
+    assert rf["clean"]["outputs_saved"] is False and stored.state(fx.tiles_nb)["run_whole"] is False
     # an untouched file gives no warning
     NB.write_nb(fx.loose_nb, [DECL, "A = 1"])
     assert "warning" not in runner.run_clean(fx.loose_nb, progress=lambda line: None)
@@ -607,3 +646,215 @@ def test_clean_run_of_the_report_notebook_goes_ahead_when_a_needed_file_is_not_g
     assert r["out_of_date"] is True and judged["clean"] is False
     assert [(y["path"], y["reason"]) for y in r["why"] if y.get("detail") == "needs-not-ready"] == [
         (SM.FLOW_TABLE, "changed-by-hand")]
+
+
+# ---------------------------------------------------------------- the two ways a session is reached
+
+# what a cell can show: printed lines with a line to stderr between them, a value, displays with an id that
+# are shown again and updated, a cleared output, a table, a line a process prints, code that waits
+SHOW_CELLS = [
+    DECL,
+    "import sys\nprint('one')\nprint('to stderr', file=sys.stderr)\nprint('two')\n6 * 7",
+    textwrap.dedent("""\
+        from IPython.display import Markdown, clear_output, display, update_display
+        display({"text/plain": "first"}, raw=True, display_id="d1")
+        print("between")
+        display({"text/plain": "second"}, raw=True, display_id="d1")
+        display(Markdown("**bold**"))"""),
+    'update_display({"text/plain": "third"}, raw=True, display_id="d1")\nprint("after the update")',
+    'print("gone")\nclear_output()\nprint("kept")\nclear_output(wait=True)\nprint("replaces it")',
+    "import asyncio\nawait asyncio.sleep(0)\n{'a': 1}",
+    "class T:\n    def __repr__(self):\n        return 'T'\n    def _repr_html_(self):\n"
+    "        return '<b>t</b>'\nT()",
+    "X = 1\nX",
+    "None",
+    "!echo with a bang",
+    "%%capture kept\nprint('held back')",
+    "print(kept.stdout.strip())",
+]
+
+
+def _both_ways(fx, monkeypatch, cells):
+    """The cells of each code cell after a clean run with a kernel and after one over pipes."""
+    out = {}
+    for way in runner.SESSION_WAYS:
+        monkeypatch.setenv(runner.ENV_SESSION, way)
+        NB.write_nb(fx.loose_nb, cells)
+        res = runner.run_clean(fx.loose_nb, progress=lambda line: None)
+        assert res["ok"] is True, res
+        rf = NB.read_runfile(fx.loose_nb)
+        rf["clean"].pop("date"), rf["clean"].pop("seconds")
+        out[way] = (fx.loose_nb.read_bytes(), rf, res["cell_indexes"])
+    return out
+
+
+def test_both_ways_store_the_same_notebook_and_run_file(auto, monkeypatch):
+    fx = auto
+    got = _both_ways(fx, monkeypatch, SHOW_CELLS)
+    assert got["pipes"] == got["kernel"]
+    cells = cells_of(fx.loose_nb)
+    assert [c["execution_count"] for c in cells] == list(range(1, len(SHOW_CELLS) + 1))
+    assert [(o["output_type"], o.get("text") or o["data"]) for o in cells[1]["outputs"]] == [
+        ("stream", "one\ntwo\n"), ("execute_result", {"text/plain": "42"})]
+    assert cells[1]["outputs"][1]["execution_count"] == 2
+    # a display shown again under one id, and updated from a later cell: every copy holds the last text
+    assert [o.get("text") or o["data"] for o in cells[2]["outputs"]] == [
+        {"text/plain": "third"}, "between\n", {"text/plain": "third"},
+        {"text/markdown": "**bold**", "text/plain": "<IPython.core.display.Markdown object>"}]
+    assert texts(cells[3]) == "after the update\n" and texts(cells[4]) == "replaces it\n"
+    assert cells[5]["outputs"][0]["data"] == {"text/plain": "{'a': 1}"}
+    assert cells[6]["outputs"][0]["data"]["text/html"] == "<b>t</b>" and cells[8]["outputs"] == []
+    assert "with a bang" in texts(cells[9]) and cells[10]["outputs"] == [] and texts(cells[11]) == "held back\n"
+    # the same for the notebooks of the fixture, with their steps (the panel's PDF is new at every run, so of
+    # the run file only what does not depend on the bytes written is compared)
+    for path in fx.notebooks:
+        made = {}
+        for way in runner.SESSION_WAYS:
+            monkeypatch.setenv(runner.ENV_SESSION, way)
+            res = runner.run_clean(path, progress=lambda line: None)
+            assert res["ok"] is True
+            rf = NB.read_runfile(path)
+            made[way] = (path.read_bytes(), res["steps"], sorted(rf["clean"]), rf["clean"]["code_sha256"],
+                         [(s["key"], s["clean"], s["command"], s["record"], [w["path"] for w in s["writes"]],
+                           [r["path"] for r in s["reads"]]) for s in rf["steps"]])
+        assert made["pipes"] == made["kernel"], path.name
+
+
+def test_without_a_connection_a_cell_has_what_a_kernel_gives_it(auto, monkeypatch):
+    fx = auto
+    monkeypatch.setenv(runner.ENV_SESSION, "pipes")
+    (fx.loose / "mod_here.py").write_text("VALUE = 7\n")
+    NB.write_nb(fx.loose_nb, [
+        DECL,
+        # a module beside the notebook, the shell, no terminal, what a kernel sets for processes, no history file
+        "import os, sys\nimport mod_here\nprint(mod_here.VALUE, sys.path[0] == '', get_ipython() is not None, "
+        "sys.stdout.isatty(), os.environ['PAGER'])\n"
+        "print(get_ipython().history_manager.hist_file)",
+        # what a process writes straight to the two files of the session is the cell's, in its order
+        "import subprocess, sys\nprint('before')\n"
+        "subprocess.run([sys.executable, '-c', \"import sys; print('from a process'); "
+        "print('its stderr', file=sys.stderr)\"])\nprint('after')",
+        "try:\n    input()\nexcept Exception as e:\n    print(type(e).__name__)",
+    ])
+    out = runner.run_clean(fx.loose_nb, progress=lambda line: None)
+    assert out["ok"] is True, out
+    cells = cells_of(fx.loose_nb)
+    assert texts(cells[1]) == "7 True True False cat\n:memory:\n"
+    assert texts(cells[2]) == "before\nfrom a process\nafter\n"
+    assert texts(cells[3]) == "StdinNotImplementedError\n"
+    assert '"stderr"' not in stored_outputs(fx.loose_nb)
+    # a cell that fails: the kind of error, its text and the line, as with a kernel
+    NB.write_nb(fx.loose_nb, [DECL, "def f(:\n    pass"])
+    out = runner.run_clean(fx.loose_nb, progress=lambda line: None)
+    assert (out["ok"], out["kind"], out["exit_code"], out["cell_index"]) == (False, "python", 4, 1)
+    assert out["message"].startswith("SyntaxError: ") and "def f(:" in out["traceback"]
+    NB.write_nb(fx.loose_nb, [DECL, "import sys\nsys.exit(3)"])
+    assert runner.run_clean(fx.loose_nb, progress=lambda line: None)["message"] == "SystemExit: 3"
+
+
+def test_refused_connection_runs_without_one_and_says_so(auto, monkeypatch, capsys):
+    fx = auto
+    refuse_connections(monkeypatch)
+    assert runner.local_connection() == (False, "PermissionError: [Errno 1] Operation not permitted")
+    out = runner.run_clean(fx.tiles_nb, progress=lambda line: None)
+    assert out["ok"] is True and out["saved"] is True and out["cells"] == 4
+    assert stored.state(fx.tiles_nb)["ok"] is True
+    assert NB.read_runfile(fx.tiles_nb)["clean"]["ok"] is True
+    # one line, once for the call, on stderr
+    assert runner.run_cells(fx.tiles_nb, [NB.TILES_STEP], progress=lambda line: None)["ok"] is True
+    assert capsys.readouterr().err.splitlines() == [
+        "note: this shell may not open local connections; the notebook was run without one"]
+    info = runner.can_run_here()
+    assert (info["ok"], info["way"], info["local_connection"]) == (True, "pipes", False)
+    assert info["text"].startswith("notebooks can run here: yes (this shell may not open local connections")
+
+
+def test_refused_connection_with_the_kernel_asked_for_is_a_clear_stop(auto, monkeypatch, capsys):
+    """Never "internal error": exit code 5, a key of its own, and what to tell the user."""
+    fx = auto
+    refuse_connections(monkeypatch)
+    monkeypatch.setenv(runner.ENV_SESSION, "kernel")
+    before = fx.tiles_nb.read_bytes()
+    for refused_late in (False, True):
+        if refused_late:        # the first look finds nothing wrong; the kernel's own connection is refused
+            monkeypatch.setattr(runner, "local_connection", lambda: (True, None))
+        with pytest.raises(errors.NoLocalConnection) as e:
+            runner.run_clean(fx.tiles_nb, progress=lambda line: None)
+        assert e.value.exit_code == 5 and isinstance(e.value, errors.ToolFailure)
+        assert str(e.value) == (
+            "nothing was run: this shell may not open a local connection, which a notebook session needs (your "
+            "coding agent runs its commands in a sandbox). Do not work around it, and do not write the Report or "
+            "the notebooks another way. Tell the user to allow local network access for commands in their tool, "
+            "or to run this themselves in a terminal: cartoagent notebook run --out-of-date --all --runbook toy")
+        assert e.value.result["reason"] == "no-local-connection" and "PermissionError" in e.value.result["detail"]
+        assert fx.tiles_nb.read_bytes() == before and NB.read_runfile(fx.tiles_nb) is None
+        assert not runfile.path_of(fx.tiles_nb, partial=True).exists()
+    # with the way left open, a kernel whose connection is refused late gives way to the run without one
+    monkeypatch.delenv(runner.ENV_SESSION)
+    assert runner.run_clean(fx.tiles_nb, progress=lambda line: None)["ok"] is True
+    assert "run without one" in capsys.readouterr().err
+    monkeypatch.undo()
+    info = {}
+    monkeypatch.setenv(runner.ENV_SESSION, "kernel")
+    refuse_connections(monkeypatch)
+    info = runner.can_run_here()
+    assert info["ok"] is False and info["way"] is None and info["text"].startswith(
+        "notebooks can run here: no: this shell may not open a local connection")
+    assert "Tell the user to allow local network access" in info["text"]
+    monkeypatch.setenv(runner.ENV_SESSION, "sockets")
+    with pytest.raises(errors.UserFixableError) as e:
+        runner.run_clean(fx.tiles_nb)
+    assert "CARTOAGENT_NOTEBOOK_SESSION=sockets: not one of kernel, pipes" in str(e.value)
+
+
+def test_the_session_without_a_connection_opens_none(auto, monkeypatch, tmp_path):
+    """The session and the steps it starts run with every bind and connect refused inside them."""
+    fx = auto
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "sitecustomize.py").write_text(textwrap.dedent("""\
+        import socket
+
+        def _refuse(self, *args, **kwargs):
+            raise PermissionError(1, "Operation not permitted")
+
+        socket.socket.bind = socket.socket.connect = socket.socket.connect_ex = socket.socket.listen = _refuse
+        """))
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(
+        [str(site)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])))
+    monkeypatch.setenv(runner.ENV_SESSION, "pipes")
+    NB.write_nb(fx.tiles_nb, NB.TILES_CELLS + [
+        "import socket\ntry:\n    socket.socket().bind(('127.0.0.1', 0))\nexcept PermissionError:\n"
+        "    print('refused in the session')"])
+    out = runner.run_clean(fx.tiles_nb, progress=lambda line: None)
+    assert out["ok"] is True and len(out["steps"]) == 1
+    assert texts(cells_of(fx.tiles_nb)[5]) == "refused in the session\n"
+    assert stored.state(fx.tiles_nb)["ok"] is True
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("sandbox-exec"),
+                    reason="needs macOS sandbox-exec, which refuses connections the way a coding agent's sandbox does")
+def test_notebook_run_in_a_shell_that_refuses_connections(auto):
+    """The whole command in a real sandbox with no network at all: `notebook run` goes through and stores the
+    outputs; with the kernel asked for it stops with exit code 5 and the key NoLocalConnection."""
+    fx = auto
+    profile = "(version 1)(allow default)(deny network*)"
+    base = ["sandbox-exec", "-p", profile, sys.executable, "-m", "cartoagent", "--json"]
+    env = dict(os.environ)
+    got = subprocess.run(base + ["notebook", "run", "01-tiles", "--runbook", str(fx.root)], env=env,
+                         capture_output=True, text=True, timeout=600)
+    if "sandbox_apply" in got.stderr or "Operation not permitted" in got.stderr and not got.stdout:
+        pytest.skip("sandbox-exec cannot be used here (already inside a sandbox)")
+    out = json.loads(got.stdout)
+    assert got.returncode == 0 and out["ok"] is True, got.stderr
+    assert "note: this shell may not open local connections; the notebook was run without one" in got.stderr
+    assert stored.state(fx.tiles_nb)["ok"] is True
+    got = subprocess.run(base + ["doctor", "--offline"], env=env, capture_output=True, text=True, timeout=600)
+    assert json.loads(got.stdout)["result"]["notebooks"]["way"] == "pipes"
+    env[runner.ENV_SESSION] = "kernel"
+    got = subprocess.run(base + ["notebook", "run", "01-tiles", "--runbook", str(fx.root)], env=env,
+                         capture_output=True, text=True, timeout=600)
+    out = json.loads(got.stdout)
+    assert got.returncode == 5 and out["error"] == "NoLocalConnection" and out["exit_code"] == 5
+    assert out["message"].startswith("nothing was run: this shell may not open a local connection")
+    assert "internal error" not in got.stderr and "a cartoagent bug" not in got.stderr

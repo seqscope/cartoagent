@@ -50,14 +50,15 @@ cartoagent/                       Python package
   orient.py                       image orientation of maps (--orient, --rotate-deg)
   plotting.py                     matplotlib helpers: style, mm sizes, PDF+PNG save, scale bars, legends
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
-  dotplot.py                      multi-method marker dot plot (`plot dotplot`): share within method, punkst fold change else rate ratio
+  dotplot.py                      chosen marker genes by label, for one or several layers (`plot dotplot`): share within method, punkst fold change else rate ratio
+  figure_commands.py              which command makes which figure or table: the one list behind `agents figures`, the table in the core skill and the example at the end of each `--help`
   images.py                       compact images for Summaries and reports (lossless WebP)
   items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
   item_notebook.py                display items of the notebook layout: an item made by its own notebook (item.json format 2), add --item, add IMAGE, verify by a clean run into cache/rebuilt/, accept, collect
   record.py                       records (.provenance.json) for custom scripts, so display items can trace through them
   record_index.py                 reading Records: find the Record that made a file, read one Record as a step, list the files a step read (used by display items and notebooks)
   nb.py                           the cell helper of a notebook: each call (a cartoagent command or a saved script) runs as one step in its own process and writes its Record; the cells of the Report notebook (number, figure, sankey, data_table, judgement, claim, lead)
-  notebook/                       the notebook core: parse.py (reading a notebook's cells and steps), hashing.py, layout.py (the folders of a Runbook in the notebook layout), runfile.py (the run file beside a notebook)
+  notebook/                       the notebook core: parse.py (reading a notebook's cells and steps), hashing.py, layout.py (the folders of a Runbook in the notebook layout), runfile.py (the run file beside a notebook), status.py (the state of each notebook, judged from disk), stored.py (the one rule for whether a notebook file holds the outputs of a run), runner.py (a run in a fresh session), pipes.py (a session that needs no local connection, for a shell that may not open one)
   viewer/                         the interactive map of a notebook: description.py (the view description and its draw commands), coords.py, resolve.py (the files and styles of a description), widget.py (the map shown in a cell), host.py, js/ (sources of the map), static/ (the built bundle)
   tsv.py                          TSV helpers (read by header name)
   runbook.py                      Runbook create, check, promote
@@ -107,7 +108,7 @@ cartoagent/                       Python package
   commands/                       one module per command or group, each with register(subparsers);
                                   a group (plot, roi, de, draw, annotate) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
-    agents.py                     `agents check|skills`: what a folder gives each coding agent; every skill with one line and its path
+    agents.py                     `agents check|skills|figures`: what a folder gives each coding agent; every skill with one line and its path; which command makes which figure
     doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
     repo.py                       `repo list`: group repositories the user cloned into a Workspace's groups/ (local only)
     uninstall.py                  `uninstall`: remove the command link and the Workspace setup that use this checkout

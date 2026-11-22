@@ -78,7 +78,13 @@ def test_the_walk_from_a_first_run_to_an_accepted_change(fx, run_json):
     image_1 = (fx.root / NB.PANEL_PNG).read_bytes()
     assert len(item_json(fx)["accepted"]) == 1
 
-    # ---- 4. status: clean (the exploration notebook does not count)
+    # ---- 4. status: clean. The exploration notebook does not count for that, but it was never run, and no
+    # notebook may be handed over without the outputs of a run: the one command runs it, and nothing else
+    code, out = run_json("notebook", "status", "--strict", *at)
+    assert code == 4 and out["result"]["clean"] is True, out
+    assert out["result"]["hand_over"]["no_outputs"] == [LOOSE]
+    code, out = run_json("notebook", "run", "--out-of-date", "--all", *at)
+    assert code == 0 and [r["notebook"] for r in out["result"]["ran"]] == [LOOSE], out
     code, out = run_json("notebook", "status", "--strict", *at)
     assert code == 0, out
     st = out["result"]
@@ -184,5 +190,5 @@ def test_the_walk_from_a_first_run_to_an_accepted_change(fx, run_json):
     row = out["result"]["items"][0]
     assert row["status"] == "verified" and row["out_of_date"] is False and out["result"]["warnings"] == []
     assert (fx.root / NB.PANEL_PNG).read_bytes() == image_2
-    # the exploration notebook was never run and nothing was written at the top of the Runbook
-    assert not (fx.root / NB.LOOSE_TABLE).exists() and not (fx.root / "results").exists()
+    # the exploration notebook ran once (step 4) and nothing was written at the top of the Runbook
+    assert (fx.root / NB.LOOSE_TABLE).exists() and not (fx.root / "results").exists()
