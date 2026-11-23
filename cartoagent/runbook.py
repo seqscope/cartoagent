@@ -907,14 +907,37 @@ CLAIMS_FILE = "summary/claims.yaml"
 def _report_cells(folder):
     """(the claim ids the cells of the Report notebook show, the ids of the numbers, figures, flows and tables
     they give), read from the code of the notebook without running it; (None, None) when the notebook is not
-    there or cannot be read."""
+    there or cannot be read. An id that the code builds (`nb.number(f"n_glom_{i}")` in a loop) cannot be read
+    from the text, so the ids the last run of the notebook wrote down are added (`_collected_ids`)."""
     try:
         nb = json.loads((Path(folder) / REPORT_NOTEBOOK).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None, None
     code = "\n".join(_joined(c.get("source")) for c in (nb.get("cells") or []) if isinstance(nb, dict)
                      and isinstance(c, dict) and c.get("cell_type") == "code")
-    return set(_CLAIM_CELL.findall(code)), set(_GIVEN_CELL.findall(code))
+    shown, given = _collected_ids(folder)
+    return set(_CLAIM_CELL.findall(code)) | shown, set(_GIVEN_CELL.findall(code)) | given
+
+
+def _collected_ids(folder):
+    """(claim ids, ids of numbers, figures, flows and tables) that the last run of the Report notebook wrote
+    down in summary/cache/summary.collected.json; two empty sets when that file is not there, cannot be read,
+    or was written by a run of other code than the notebook holds now (it is then not current: an id it names
+    may be gone). Nothing is run."""
+    from cartoagent.notebook import hashing
+    from cartoagent.report import shapes
+    folder = Path(folder)
+    try:
+        obj = json.loads(shapes.files(folder)["collected"].read_text(encoding="utf-8"))
+        if not isinstance(obj, dict) or obj.get("code_sha256") != hashing.code_sha256(folder / REPORT_NOTEBOOK):
+            return set(), set()
+    except Exception:   # noqa: BLE001 - a file that cannot be read adds no id; the check goes on from the code
+        return set(), set()
+    numbers, figures, claims = obj.get("numbers"), obj.get("figures"), obj.get("claims")
+    given = {str(k) for k in numbers} if isinstance(numbers, dict) else set()
+    given |= {str(f["id"]) for f in figures or [] if isinstance(f, dict) and f.get("id")} \
+        if isinstance(figures, list) else set()
+    return ({str(c) for c in claims} if isinstance(claims, list) else set()), given
 
 
 def _check_claims(folder, public, add):
@@ -1565,6 +1588,8 @@ def check(folder, public=None, include_transcripts=True):
         _check_notebooks(folder, public, rules, add)
         _check_notebook_state(folder, add, rules)
         _check_script_figures(folder, add)
+        _check_claims_checked(folder, add)
+        _check_left_behind(folder, meta, public, add)
     _check_pages(folder, rules, add)
     _check_old_pages(folder, rules, public, add)
     if new_layout:
@@ -1586,9 +1611,8 @@ def check(folder, public=None, include_transcripts=True):
             found = _record_machine_path(p)
             if found:                      # under the public rules the checks below report every one, as errors
                 add(Issue("warning", str(rel), f"this Record holds a path of this machine ({found}); a Record "
-                                               "kept beside tracked results should hold none: make the file again "
-                                               "by running its notebook (cartoagent notebook run), with the "
-                                               "Dataset given by its Alias"))
+                                               "kept beside tracked results should hold none. "
+                                               + _record_path_advice(p)))
         if public and _is_text(p) and size <= 20 * 1024 ** 2:
             in_transcript = rel.parts[0] == "transcripts"
             try:
@@ -1733,8 +1757,9 @@ def _check_pages(folder, rules, add):
             count = "this page is behind" if len(names) == 1 else \
                 f"{len(names)} pages are behind: {', '.join(names[:_PAGE_LINKS_NAMED])}{more}"
             add(Issue("warning", names[0], f"{count}. A page is behind when a notebook, a claim, a prompt or "
-                                           "runbook.yaml changed after the page was written, so the page no "
-                                           f"longer shows what is in the Runbook. To write the pages again: "
+                                           "runbook.yaml changed after the page was written, or when a newer "
+                                           "cartoagent writes the page differently, so the page no longer shows "
+                                           f"what would be written now. To write the pages again: "
                                            f"{index_cmd}"))
     # a Report that was not exported yet (or a Draft that is gone) has a warning of its own: _check_summary_page
     draft = REPORT_PAGE.replace("report.html", "report.draft.html")
@@ -1880,6 +1905,29 @@ def _git_has_files(folder, rel):
     return r.returncode == 0 and bool(r.stdout.strip())
 
 
+def _record_path_advice(path):
+    """What to do about a Record that holds a path of this machine, said so that it can be done. A Record of a
+    Judgement command (`annotate apply`, `annotate verify`, `names ...`: `notebook.status.JUDGEMENT_COMMANDS`)
+    was written by a command typed in a terminal, which no notebook may run, so "run its notebook" would be
+    wrong advice for it; the other Records come from steps of notebooks."""
+    from cartoagent import record_index
+    from cartoagent.notebook import status
+    try:
+        rec = json.loads(Path(path).read_text(encoding="utf-8"))
+        argv = [str(a) for a in rec.get("argv") or []] if isinstance(rec, dict) else []
+        key = tuple(record_index._cmd_key(argv))
+    except Exception:   # noqa: BLE001 - a Record that cannot be read gets the general advice
+        argv, key = [], ()
+    if key and any(key[:len(c)] == c for c in status.JUDGEMENT_COMMANDS):
+        words = " ".join(key[:2])
+        return (f"This one was written by `cartoagent {words}`, a command that is typed in a terminal and not run "
+                "by a notebook. Type the same command again in the Workspace folder (the folder that holds "
+                "personal/ and groups/); it then stores paths relative to the Runbook. No notebook has to be run "
+                "again for this")
+    return ("Make the file again by running its notebook (cartoagent notebook run), with the Dataset given by "
+            "its Alias")
+
+
 def _record_machine_path(path):
     """The first path of this machine in a Record (a *.provenance.json file), or None: an absolute path under
     the usual home and scratch folders anywhere in the file, or any absolute path in a Dataset record."""
@@ -1928,6 +1976,11 @@ def _stores_image(out):
     return None
 
 
+# the first sentence of the note `cartoagent notebook new` writes (commands/_notebook/new.py, NOTE; a test
+# holds the two together): a notebook that still has it was handed over with its note unwritten
+STARTER_SENTENCE = "Say here what this notebook is for."
+
+
 def _cells_text(indexes):
     shown = ", ".join(str(i) for i in indexes[:5]) + (", ..." if len(indexes) > 5 else "")
     return ("cell " if len(indexes) == 1 else "cells ") + shown
@@ -1956,6 +2009,13 @@ def _check_notebooks(folder, public, rules, add):
             continue
         decl = parse.declaration(nb)
         embed = bool(decl.embed_images) if decl.ok else False
+        starters = [i for i, cell in enumerate(nb["cells"]) if cell.get("cell_type") != "code"
+                    and STARTER_SENTENCE in " ".join(_joined(cell.get("source")).split())]
+        if starters:
+            add(Issue("warning", where,
+                      f"{_cells_text(starters)}: the note still holds the text that `cartoagent notebook new` "
+                      f"puts there (\"{STARTER_SENTENCE} ...\"). Replace it with one or two sentences that say "
+                      "what this notebook does"))
         total, big, images, widgets, stderr, paths, code_paths, inline, transient = 0, [], [], [], [], [], [], [], []
         first_path = first_code_path = None
         for i, cell in enumerate(nb["cells"]):
@@ -2080,6 +2140,91 @@ def without_outputs(folder, rows=None, skip=()):
     return out
 
 
+def run_elsewhere(folder, rows=None):
+    """[(notebook, name of the other Runbook)] for each notebook of the Runbook at `folder` whose run record
+    says that its last run of the whole notebook was made in another Runbook: the notebook, its record and its
+    results were copied here, so nothing shows that they were made here. The name is the `name:` of
+    runbook.yaml, which a run of the whole notebook writes into the record (`notebook.runfile.runbook_name`,
+    `made_in`). A record written before the name was kept names no Runbook and is never listed. `notebook
+    status`, `runbook check` and `notebook run --out-of-date` share this rule.
+
+    rows: the notebooks to look at, as rows of status.judge or as paths relative to the Runbook (default:
+    every notebook of the Runbook)."""
+    from cartoagent.notebook import runfile
+    folder = Path(folder)
+    own = runfile.runbook_name(folder)
+    if rows is None:
+        rows = [nblayout.rel_to_root(folder, p) for p in nblayout.notebooks(folder)]
+    out = []
+    for row in rows:
+        rel = row["notebook"] if isinstance(row, dict) else str(row)
+        other = runfile.made_in(runfile.load(folder / rel))
+        if other is not None and other != own:
+            out.append((rel, other))
+    return out
+
+
+def run_elsewhere_sentence(folder, other):
+    """What is said about a notebook whose run record names the Runbook `other`, with the one command."""
+    return (f"this notebook was run in another Runbook ({other}), so its outputs were not made here. "
+            f"Run: {run_without_outputs(folder)}")
+
+
+def claims_checked_elsewhere(folder):
+    """{name of the other Runbook: [claim ids]} for the claims whose newest re-check in
+    summary/claims.checked.json was recorded in another Runbook (`report recheck` writes the name of the
+    Runbook into each entry). Empty when the file is not there or cannot be read (another check says that),
+    and for entries written before the name was kept."""
+    from cartoagent.notebook import runfile
+    from cartoagent.report import shapes
+    folder = Path(folder)
+    try:
+        obj = json.loads(shapes.files(folder)["checked"].read_text(encoding="utf-8"))
+        claims = obj.get("claims") if isinstance(obj, dict) else None
+    except (OSError, ValueError):
+        return {}
+    own, out = runfile.runbook_name(folder), {}
+    for cid, c in (claims.items() if isinstance(claims, dict) else []):
+        checks = c.get("checks") if isinstance(c, dict) else None
+        last = checks[-1] if isinstance(checks, list) and checks else None
+        other = last.get("runbook") if isinstance(last, dict) else None
+        if isinstance(other, str) and other and other != own:
+            out.setdefault(other, []).append(str(cid))
+    return out
+
+
+def _check_claims_checked(folder, add):
+    """One error for each other Runbook that the re-checks of the claims were recorded in: the file was copied
+    here with the claims, so nobody read the claims against the results of this Runbook."""
+    from cartoagent.report import shapes
+    where = f"{shapes.SUMMARY_DIR}/{shapes.CHECKED_FILE}"
+    for other, ids in claims_checked_elsewhere(folder).items():
+        add(Issue("error", where,
+                  f"the claims were checked in another Runbook ({other}), so nobody has read them against the "
+                  f"results of this one: {', '.join(ids)}. Delete {where}, then run: cartoagent report export"
+                  f"{option(folder)} (it writes a Draft that lists every claim to read again here)"))
+
+
+def _check_left_behind(folder, meta, public, add):
+    """Two things a hand-over tends to forget. A warning for each `.ipynb_checkpoints` folder (JupyterLab
+    leaves old copies of notebooks there; cache/ and backups/ are not looked into). A note when the Runbook has
+    notebooks and transcripts/ holds no Transcript; not for a public Runbook or a promoted one, whose
+    Transcripts may have been left out on purpose."""
+    for base, dirs, _ in os.walk(folder):
+        if ".ipynb_checkpoints" in dirs:
+            rel = (Path(base) / ".ipynb_checkpoints").relative_to(folder).as_posix()
+            add(Issue("warning", rel + "/", "left by JupyterLab; delete the folder (it holds old copies of "
+                                            "notebooks that nothing reads)"))
+        dirs[:] = sorted(d for d in dirs if d not in UNTRACKED_DIRS and d != ".git")
+    if public or (meta or {}).get("promoted") or transcript_files(folder) or not nblayout.notebooks(folder):
+        return
+    name = reach(folder)
+    add(Issue("note", "transcripts/",
+              "no Transcript was saved; to keep the record of this session, in Claude Code run: cartoagent "
+              f"runbook transcript {name}  In another coding agent, export the conversation to a local file "
+              f"with that agent's own command, then run: cartoagent runbook transcript {name} --session FILE"))
+
+
 RUN_WITHOUT_OUTPUTS = "cartoagent notebook run --out-of-date --all"
 
 
@@ -2099,6 +2244,8 @@ def _check_notebook_state(folder, add, rules=None):
     One error for every tracked notebook whose file does not hold the outputs of its run (`without_outputs`):
     never run, cells with no stored output, or a last run that did not store them. Also for a notebook that
     nothing reads. Private and public rules alike, so `runbook commit` and `runbook promote` refuse.
+    One error for every tracked notebook whose run record names another Runbook (`run_elsewhere`): it was
+    copied here with its outputs.
     One warning for a required notebook (something reads what it makes, or it is an Item notebook or the Report
     notebook) that is not clean: out of date, fails to run, reads or writes something it does not declare, or
     breaks a layout rule. A notebook that got the error for never having been run gets no warning, and no
@@ -2116,6 +2263,9 @@ def _check_notebook_state(folder, add, rules=None):
         if rel in tracked:
             add(Issue("error", rel, stored.sentence(st, nblayout.short_name(folder, rel), reach(folder))))
             said.add(rel)
+    for rel, other in run_elsewhere(folder, state["notebooks"]):
+        if rel in tracked and rel not in said:           # one error for a notebook: the outputs come first
+            add(Issue("error", rel, run_elsewhere_sentence(folder, other)))
     for row in state["notebooks"]:
         details = {y.get("detail") for y in row["why"]}
         if "never_run" in details:              # no run file at all: nothing was "edited since"

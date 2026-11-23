@@ -13,6 +13,15 @@ two-sided: the direction comes from log2oe. NA where punkst has no entry (joint 
 punkst's Joint is checked against the Python joint (provenance `probdot_check`). both_coverage = fraction
 of the ROI's count labeled in both layers. color_a / color_b: the label colours.
 
+--pool NAME: the ROIs are merged into one ROI NAME before the table is made (sankey.pool_rois, the meaning --pool
+has in `cartoagent sankey`): a molecule in several ROIs counts once, so with ROIs that do not overlap every joint is
+the sum of the per-ROI joints, and expected, log2oe, the shares, total, both_coverage and log10p are those of the
+merged molecules.
+
+Agreement numbers: the JSON result and the log give, per ROI, `nmi` and `ari` (stats.table_agreement on the ROI's
+joint table: normalized mutual information and adjusted Rand index over the molecules labelled in both layers;
+descriptive, no p-value; with --hard they are the usual NMI and ARI of the top labels).
+
 --groups FILE (cartoagent/groups.py): both layers are mapped to their label groups in the molecule table
 first (slots of one molecule in the same group merged), so joint, expected, log2oe and the punkst p-values
 are computed on groups; K_a/K_b = group numbers, name_a/name_b = groups, plus a `groups` column, the group
@@ -47,8 +56,10 @@ import pandas as pd
 from cartoagent import groups as G, layers as laymod, summaries as S, tools
 from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
-from cartoagent.commands.composition import num
+from cartoagent.commands.composition import num, warn_stored_names
+from cartoagent.commands.sankey import pool_rois
 from cartoagent.errors import AmbiguousError, UserFixableError
+from cartoagent.stats import table_agreement
 from cartoagent.summaries import missing_rois, require_molecules
 from cartoagent.tsv import write_tsv
 
@@ -67,15 +78,20 @@ def register(subparsers):
         **FC.help_example("crosstab"))
     add_dataset_args(p, positional=True)
     add_output_args(p)
-    p.add_argument("--a", required=True, metavar="LAYER", type=str.strip,
+    p.add_argument("--a", "-a", required=True, metavar="LAYER", type=str.strip,
                    help="row layer, e.g. xeniumranger-cell (each molecule's cell cluster)")
-    p.add_argument("--b", required=True, metavar="LAYER", type=str.strip,
+    p.add_argument("--b", "-b", required=True, metavar="LAYER", type=str.strip,
                    help="column layer, e.g. t12-f48 (the model's per-molecule decode)")
     S.add_molecule_args(p)
     p.add_argument("--no-pvalue", action="store_true", help="skip punkst prob-dot (log10p = NA)")
     p.add_argument("--groups", metavar="GROUPS.tsv",
                    help="cross-tabulate label groups instead of labels (a groups file; see `cartoagent groups draft`)")
     p.add_argument("--top", type=int, default=3, help="cells per ROI shown in the summary, by joint mass (default 3)")
+    p.add_argument("--pool", metavar="NAME",
+                   help="pool all ROIs into one table whose `roi` is NAME (as `cartoagent sankey --pool`): the "
+                        "molecules of every ROI are put together, so the joint of a pair of labels is the sum over "
+                        "the ROIs, and expected, log2oe, the shares and the p-values are those of the pooled "
+                        "molecules; a molecule in several (overlapping or nested) ROIs is counted once")
     p.add_argument("--samples", metavar="A,B|all", type=str.strip,
                    help="Samples of a Multi-sample dataset to pool (needs --pool-samples); 'all' = every Sample. "
                         "Give ROIs as -r SAMPLE=roi.geojson, or none for whole Samples")
@@ -101,11 +117,16 @@ def add_colors(ct, la, lb):
 
 
 def summarize(ct, top=3):
-    """[{roi, total, both_coverage, top: [{K_a, name_a, K_b, name_b, joint, log2oe, log10p}]}] per ROI."""
+    """[{roi, total, both_coverage, nmi, ari, top: [{K_a, name_a, K_b, name_b, joint, log2oe, log10p}]}] per ROI.
+    nmi, ari: agreement of the two layers over the molecules labelled in both, from the ROI's joint table
+    (stats.table_agreement: descriptive, no p-value; None when a layer has one label there)."""
     out = []
     for roi, g in ct.groupby("roi", sort=False):
         t = g.nlargest(top, "joint")
+        agree = table_agreement(g.pivot_table(index="K_a", columns="K_b", values="joint", aggfunc="sum",
+                                              fill_value=0.0).to_numpy())
         out.append({"roi": str(roi), "total": num(g["total"].iloc[0]), "both_coverage": num(g["both_coverage"].iloc[0]),
+                    "nmi": num(agree["nmi"], 4), "ari": num(agree["ari"], 4),
                     "top": [{"K_a": int(r.K_a), "name_a": str(r.name_a), "K_b": int(r.K_b), "name_b": str(r.name_b),
                              "joint": num(r.joint), "log2oe": num(r.log2oe, 3), "log10p": num(r.log10p, 3)}
                             for r in t.itertuples()]})
@@ -318,7 +339,9 @@ def run_pooled(args, out, t0):
 def _echo_summary(summary):
     for s in summary:
         cov = "NA" if s["both_coverage"] is None else f"{s['both_coverage']:.3f}"
-        echo(f"  {s['roi']:<12} total {s['total'] or 0:.1f}, labeled in both {cov}; top: "
+        agree = "" if s.get("nmi") is None else (
+            f", agreement NMI {s['nmi']:.3f}" + ("" if s.get("ari") is None else f" ARI {s['ari']:.3f}"))
+        echo(f"  {s['roi']:<12} total {s['total'] or 0:.1f}, labeled in both {cov}{agree}; top: "
              + ", ".join(f"({t['K_a']}:{t['name_a']}, {t['K_b']}:{t['name_b']}) {t['joint']:.1f} log2oe "
                          f"{t['log2oe']:.2f}" + (f" log10p {t['log10p']:.1f}" if t["log10p"] is not None else "")
                          for t in s["top"]))
@@ -331,6 +354,9 @@ def run(args):
         raise UserFixableError("--samples and --pool-samples go together: --samples a,b --pool-samples NAME pools "
                                "Samples; for one Sample use --sample")
     if args.samples:
+        if args.pool:
+            raise UserFixableError("--pool merges the ROIs of one Sample; with --samples the ROIs of the pooled "
+                                   "Samples are already merged into one table: drop --pool")
         return run_pooled(args, out, t0)
     ds, df, inputs = S.load_for(args, [args.a, args.b])
     if df is None:   # --dry-run
@@ -339,6 +365,13 @@ def run(args):
         raise UserFixableError("--a and --b must be different layers")
     require_molecules(ds, df, inputs)
     a, b = df.attrs["layers"]
+    miss = missing_rois(inputs, df["roi"].unique())
+    pooled, pool_dups = None, 0
+    if args.pool:
+        pooled = [str(r) for r in dict.fromkeys(df["roi"].astype(str))]
+        df, pool_dups = pool_rois(df, args.pool)
+        if pool_dups:
+            log.warning("--pool: %d molecules lie in more than one ROI; each is counted once", pool_dups)
     maps, groups = None, None
     if args.groups:
         groups = G.load_groups(args.groups)
@@ -354,16 +387,19 @@ def run(args):
         ct = G.annotate_crosstab(ct, groups, maps)
         ct["background_a"] = ct["name_a"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
         ct["background_b"] = ct["name_b"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
-    miss = missing_rois(inputs, ct["roi"].unique() if len(ct) else [])
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
+    names_warning = None if groups is not None else warn_stored_names(ds, [a, b])
+    if pooled:
+        echo(f"pooled {len(pooled)} ROIs ({', '.join(pooled)}) into '{args.pool}'")
     echo(f"crosstab  {ds.name}  sample {ds.sample}  {a} x {b}  ("
          f"{'hard K1' if args.hard else 'posterior-weighted K1..K3'}" + (f", groups {args.groups}" if args.groups else "")
          + ")")
     _echo_summary(summary)
     params = {"a": a, "b": b, "hard": args.hard, "bbox": args.bbox, "groups": args.groups,
               "source": args.source, "route": inputs.get("route"),
-              "genes": inputs.get("genes"),
+              "genes": inputs.get("genes"), "pool": args.pool, "pooled_rois": pooled,
+              "pool_duplicates_dropped": pool_dups,
               "pseudocount_log2oe": S.PSEUDO,
               "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot on merged indexed TSV",
               "elapsed_s": round(time.time() - t0, 2)}
@@ -372,6 +408,6 @@ def run(args):
                                          "group_map": maps, "empty_rois": miss})
     echo(str(path))
     return {"dataset": ds.name, "sample": ds.sample, "route": inputs.get("route"), "a": a, "b": b, "hard": args.hard,
-            "groups": args.groups,
+            "groups": args.groups, "pool": args.pool, "pooled_rois": pooled,
             "outputs": [str(path)], "provenance": str(prov) if prov else None, "probdot_check": check,
-            "empty_rois": miss, "summary": summary}
+            "empty_rois": miss, "summary": summary, "names_warning": names_warning}

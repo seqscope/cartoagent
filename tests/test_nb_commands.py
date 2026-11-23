@@ -159,7 +159,7 @@ def test_status_up_to_date_without_stored_outputs_is_not_ready_to_hand_over(fx, 
     root = str(fx.root)
     code, out = run_json("notebook", "status", "--runbook", root)
     assert out["result"]["hand_over"] == {"ready": True, "no_outputs": [], "never_run": [], "why": {},
-                                          "command": None}
+                                          "run_elsewhere": {}, "command": None}
     code, text = _status_text(capsys, "--runbook", root)
     assert "hand over" not in text and text.rstrip().endswith("Nothing to run: every notebook is up to date.")
     # outputs cleared in an editor: the code is as it was, so nothing is out of date, and the file shows nothing
@@ -217,7 +217,7 @@ def test_status_of_an_edited_notebook_is_out_of_date_and_not_without_outputs(fx,
     edit_tiles_step(fx)
     code, out = run_json("notebook", "status", "--runbook", root)
     assert out["result"]["hand_over"] == {"ready": True, "no_outputs": [], "never_run": [], "why": {},
-                                          "command": None}
+                                          "run_elsewhere": {}, "command": None}
     code, text = _status_text(capsys, "--runbook", root)
     assert "hold the outputs" not in text and "no outputs" not in text and "hand over" not in text
     assert f"  {TILES}: notebook edited since its results were made [out of date]" in text
@@ -1052,8 +1052,8 @@ def test_run_all_then_out_of_date_all_remakes_a_deleted_result(unrun, run_json):
     assert code == 4 and st["result"]["hand_over"]["no_outputs"] == [LOOSE]
     code, out = run_json("notebook", "run", "--out-of-date", "--runbook", root)
     assert code == 3 and out["result"]["no_outputs"] == [LOOSE]
-    assert out["message"].startswith(f"1 notebook(s) are out of date or do not hold the outputs of a run, in the order "
-                                     f"of a run: {LOOSE} (")
+    assert out["message"].startswith("1 notebook(s) are out of date or do not hold the outputs of a run made in "
+                                     f"this Runbook, in the order of a run: {LOOSE} (")
     code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
     assert code == 0, out
     assert [r["notebook"] for r in out["result"]["ran"]] == [LOOSE] and out["result"]["skipped"] == []
@@ -1280,3 +1280,85 @@ def test_a_shell_that_refuses_connections_is_never_an_internal_error(unrun, run_
     assert run_json("notebook", "status", "--runbook", root)[1]["result"]["hand_over"]["ready"] is True
     code, out = run_json("report", "export", "--runbook", str(sfx.root))
     assert code == 0, out
+
+
+# ================================================================ a notebook copied from another Runbook
+
+def _name_the_run(notebook, name):
+    rf = NB.read_runfile(notebook)
+    rf["clean"]["runbook"] = name
+    notebook.with_name(notebook.stem + NBK.RUN_SUFFIX).write_text(json.dumps(rf, indent=1) + "\n")
+
+
+def test_status_says_when_a_notebook_was_run_in_another_runbook(fx, run_json, capsys):
+    root = str(fx.root)
+    _name_the_run(fx.tiles_nb, "toy")                      # made here: nothing to say
+    assert run_json("notebook", "status", "--strict", "--runbook", root)[0] == 0
+    _name_the_run(fx.tiles_nb, "compare-models-kidney")
+    _name_the_run(fx.loose_nb, "compare-models-kidney")    # also one that nothing reads
+    said = ("this notebook was run in another Runbook (compare-models-kidney), so its outputs were not made here. "
+            "Run: cartoagent notebook run --out-of-date --all --runbook toy")
+    code, out = run_json("notebook", "status", "--runbook", root)
+    hand = out["result"]["hand_over"]
+    assert code == 0 and hand == {"ready": False, "no_outputs": [], "never_run": [],
+                                  "why": {TILES: said, LOOSE: said},
+                                  "run_elsewhere": {TILES: "compare-models-kidney", LOOSE: "compare-models-kidney"},
+                                  "command": "cartoagent notebook run --out-of-date --all --runbook toy"}
+    code, text = _status_text(capsys, "--runbook", root)
+    assert f"      {said}" in text and "Nothing to run" not in text
+    assert text.rstrip().endswith(
+        "Not ready to hand over: 2 notebooks were run in another Runbook (compare-models-kidney), so their outputs "
+        "were not made here. Run: cartoagent notebook run --out-of-date --all --runbook toy")
+    code, out = run_json("notebook", "status", "--strict", "--runbook", root)
+    assert code == 4 and out["message"] == (
+        "the Runbook toy is not ready to hand over: 2 notebooks were run in another Runbook "
+        f"(compare-models-kidney), so their outputs were not made here ({TILES}, {LOOSE}). "
+        "Run: cartoagent notebook run --out-of-date --all --runbook toy")
+    # --out-of-date lists them, although nothing about them is out of date
+    code, out = run_json("notebook", "run", "--out-of-date", "--runbook", root)
+    assert code == 3 and out["result"]["no_outputs"] == [TILES, LOOSE]
+    code, out = run_json("--dry-run", "notebook", "run", "--out-of-date", "--all", "--runbook", root)
+    assert code == 0 and out["result"]["would_run"] == [TILES, LOOSE]
+
+
+def test_out_of_date_all_runs_a_notebook_that_was_run_in_another_runbook(unrun, run_json):
+    root = str(unrun.root)
+    code, out = run_json("notebook", "run", "--all", "--runbook", root)
+    assert code == 0, out
+    assert NB.read_runfile(unrun.tiles_nb)["clean"]["runbook"] == "toy"     # a run of the whole notebook names it
+    _name_the_run(unrun.tiles_nb, "another")
+    assert run_json("notebook", "status", "--strict", "--runbook", root)[0] == 4
+    # chosen cells are not a run of the whole notebook: the record still names the other Runbook
+    code, out = run_json("notebook", "run", "01-tiles", "--cells", str(NB.TILES_STEP), "--runbook", root)
+    assert code == 0 and NB.read_runfile(unrun.tiles_nb)["clean"]["runbook"] == "another"
+    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
+    assert code == 0 and TILES in [r["notebook"] for r in out["result"]["ran"]]
+    assert NB.read_runfile(unrun.tiles_nb)["clean"]["runbook"] == "toy"
+    hand = run_json("notebook", "status", "--strict", "--runbook", root)[1]["result"]["hand_over"]
+    assert hand["ready"] and hand["run_elsewhere"] == {}
+
+
+# ================================================================ a file that only an old run record names
+
+def test_a_deleted_file_that_no_needs_list_names_does_not_block_a_run(fx, run_json):
+    """The record of the last run says a step read gene_sets.tsv; the file is gone and the needs list does not
+    name it (the notebook was changed since). The next run is not refused for it."""
+    root = str(fx.root)
+    rf = NB.read_runfile(fx.panel_nb)
+    rf["steps"][0]["needs"].append({"path": "gene_sets.tsv", "sha256": "0" * 64, "size": 3})
+    fx.panel_nb.with_name(fx.panel_nb.stem + NBK.RUN_SUFFIX).write_text(json.dumps(rf, indent=1) + "\n")
+    code, out = run_json("--dry-run", "notebook", "run", "items/01-panel", "--runbook", root)
+    assert code == 0 and out["result"]["would_run"] == [PANEL], out
+
+
+def test_a_missing_file_on_the_needs_list_blocks_with_a_way_out(fx, run_json):
+    root = str(fx.root)
+    nb = json.loads(fx.panel_nb.read_text())
+    cell = next(c for c in nb["cells"] if c["cell_type"] == "code" and "needs=[" in "".join(c["source"]))
+    cell["source"] = "".join(cell["source"]).replace("needs=[", 'needs=["../../gene_sets.tsv", ', 1)
+    fx.panel_nb.write_text(json.dumps(nb, indent=1) + "\n")
+    code, out = run_json("--dry-run", "notebook", "run", "items/01-panel", "--runbook", root)
+    assert code == 4 and out["message"] == (
+        "nothing was run: gene_sets.tsv (missing: it is not there, made by no notebook). A file that is not there "
+        "and that no notebook makes: put it back, or, when it is no longer used, take it off the needs list in "
+        "the first code cell of 01-panel and run again.")

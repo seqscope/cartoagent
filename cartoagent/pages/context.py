@@ -7,6 +7,7 @@
     judgement_kinds(paths, names)    of which kinds a list of Judgement files is, in a few words
     replace_refs(text, on_ref)       a text with its {{num:ID}}, {{item:ID}} and {{claim:ID}} replaced
     names_tables(meta)               the Names tables runbook.yaml lists, relative to the Runbook
+    datasets_of(meta)                the Datasets runbook.yaml lists: Alias, full address (or id), Samples
     draft_names(root, meta)          whether a Names table of the Runbook holds a name that nobody approved
     draft_on_record(root)            whether the Draft report was written from claims.yaml as it is now
     report_by_export(root)           whether the Report page was written by `cartoagent report export`
@@ -58,7 +59,8 @@ from pathlib import Path
 from cartoagent.notebook import layout, parse, where
 from cartoagent.pages import DRAFT_PAGE, REPORT_NOTEBOOK, REPORT_PAGE, read_sources
 
-__all__ = ["Context", "prompt_of", "numbers_of", "report_round", "judgement_kinds", "names_tables", "draft_names",
+__all__ = ["Context", "prompt_of", "numbers_of", "report_round", "judgement_kinds", "names_tables", "datasets_of",
+           "LOCAL_DATASET", "NO_ADDRESS", "draft_names",
            "draft_on_record", "report_by_export", "replace_refs", "PROMPTS_DIR", "NOT_FOUND", "NOT_COLLECTED",
            "NOT_EXPORTED",
            "REF_RE"]
@@ -132,6 +134,43 @@ def names_tables(meta):
             if n not in out:
                 out.append(n)
     return out
+
+
+def datasets_of(meta):
+    """The Datasets a Runbook examined, from `datasets:` of runbook.yaml, in the order written:
+
+        [{"alias": the Alias, "address": the s3:// or https:// address of its Catalog, or None,
+          "id": the reference when it is not an address (a CartoStore id), or None,
+          "local": True when runbook.yaml names only a folder of the computer of the analysis,
+          "samples": [the Samples runbook.yaml names for the Alias (`samples:`), in the order written]}]
+
+    Only what runbook.yaml says is given: an id is never turned into an address here, and a path of a
+    computer is never given (the pages hold none). An Alias with `local:` and `public:` gives its public
+    copy. Empty when runbook.yaml names no Dataset or cannot be read."""
+    try:
+        from cartoagent import runbook
+        entries, _ = runbook.dataset_entries(meta or {})
+    except Exception:                                   # noqa: BLE001  (an unreadable datasets: nothing)
+        return []
+    out = []
+    for alias, e in entries.items():
+        ref = _text(e.get("ref"))
+        row = {"alias": str(alias), "address": None, "id": None, "local": False,
+               "samples": [str(s) for s in e["samples"]] if isinstance(e.get("samples"), dict) else []}
+        if ref and runbook.is_remote_ref(ref):
+            row["address"] = ref
+        elif ref and not runbook.is_local_ref(ref):
+            row["id"] = ref
+        elif ref or _text(e.get("local")):
+            row["local"] = True
+        else:
+            continue                                    # an Alias with no reference: nothing to say
+        out.append(row)
+    return out
+
+
+LOCAL_DATASET = "a folder on the computer where the analysis was run (runbook.yaml names no public copy)"
+NO_ADDRESS = "runbook.yaml gives this id and no address"
 
 
 def judgement_kinds(paths, names=()):

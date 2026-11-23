@@ -413,8 +413,26 @@ def group_brackets(nodes):
     return out
 
 
-def figure(nodes, flows, titles, title, args, drop_unlabeled, all_cov, total, brackets=None):
-    """Static alluvial figure. Returns (fig, geometry). brackets: group_brackets(nodes) (--group-headers)."""
+def draft_names_used(ds, lays):
+    """True when a node label of one of the Layers is a DRAFT row of a Names table (--draft-names with a Runbook's
+    Names table, or a --names table): the image must then say 'draft names'."""
+    from cartoagent import names as nmod   # lazy: data layer
+    if ds is None or not getattr(ds, "draft_names", False):
+        return False
+    given = getattr(ds, "name_overrides", None) or {}
+    for ly in lays:
+        try:
+            for path in (nmod.runbook_table(ds, ly.id), given.get(nmod._model_of(ly.id))):
+                if path is not None and len(nmod.applied_rows(path, draft=True)) > len(nmod.applied_rows(path)):
+                    return True
+        except Exception:   # noqa: BLE001 - a group layer or an unreadable table: no draft names from it
+            continue
+    return False
+
+
+def figure(nodes, flows, titles, title, args, drop_unlabeled, all_cov, total, brackets=None, draft_names=False):
+    """Static alluvial figure. Returns (fig, geometry). brackets: group_brackets(nodes) (--group-headers).
+    draft_names: the subtitle ends with 'draft names' (labels that are DRAFT rows of a Names table)."""
     P.style(args.font_size)
     cols, fl = _columns(nodes, flows, titles)
     fs = args.font_size
@@ -445,7 +463,8 @@ def figure(nodes, flows, titles, title, args, drop_unlabeled, all_cov, total, br
                          brackets=brackets)
     sub = (f"{total:,.0f} molecules; labeled in all layers {100 * all_cov:.0f}%"
            + ("; unlabeled molecules dropped" if drop_unlabeled else "")
-           + ("; hard labels (K1)" if args.hard else "; posterior-weighted"))
+           + ("; hard labels (K1)" if args.hard else "; posterior-weighted")
+           + ("; draft names" if draft_names else ""))
     if not args.no_title:
         fig.text(2 / W, (H - 0.5) / H, title, ha="left", va="top", fontweight="bold",
                  fontsize=P.plt.rcParams["axes.titlesize"] + 0.5)
@@ -671,6 +690,7 @@ def run(args):
     lays = laymod.resolve_many(ds, df.attrs["layers"])
     if len(lays) != len(spec):
         raise UserFixableError("--layers lists a layer twice")
+    drafts = draft_names_used(ds, lays)   # before --groups remaps the Layers: group names are not draft names
     if df.empty:
         raise UserFixableError("no molecules in the ROI(s)/bbox: check the region against `cartoagent info` bbox")
     titles = titles or [ly.id for ly in lays]
@@ -720,12 +740,14 @@ def run(args):
         pre = f"{out}.sankey" if len(rois) == 1 else f"{out}.{M.safe_name(roi)}.sankey"
         title = args.title or str(roi)
         fig, geom = figure(nodes, flows, titles, title, args, args.drop_unlabeled, res["all_coverage"], res["total"],
-                           brackets=group_brackets(nodes) if args.group_headers else None)
+                           brackets=group_brackets(nodes) if args.group_headers else None,
+                           draft_names=drafts and not grouped)
         paths = [str(p) for p in P.save_figure(fig, pre, dpi=args.dpi)]
         outputs += paths
         sub = (f"{res['total']:,.0f} molecules; coverage {cov}; labeled in all layers "
                f"{100 * res['all_coverage']:.1f}%" + ("; unlabeled molecules dropped" if args.drop_unlabeled else "")
-               + ("; hard labels (K1)" if args.hard else "; posterior-weighted (count*P)"))
+               + ("; hard labels (K1)" if args.hard else "; posterior-weighted (count*P)")
+               + ("; draft names" if drafts and not grouped else ""))
         pfig = plotly_figure(nodes, flows, titles, geom, args.band_color, min_label=args.min_label)
         note = ("Flows: molecules' mass between labels of consecutive columns "
                 + ("(K1 labels, weight count). " if args.hard else
@@ -768,6 +790,7 @@ def run(args):
               "order": how, "pool": args.pool, "pool_duplicates_dropped": pool_dups, "label_mode": args.label_mode, "min_label": args.min_label,
               "colors": args.colors, "group_mode": args.group_mode if args.groups else None,
               "group_headers": args.group_headers, "max_members": args.max_members, "name_genes": args.name_genes,
+              "names_note": "draft names" if drafts and not grouped else None,
               "weights": "count" if args.hard else "count * P_from * P_to (P renormalised over top-k per molecule)",
               "elapsed_s": round(time.time() - t0, 2)}
     prov = tools.write_provenance(f"{out}.sankey", inputs=inputs, outputs=outputs, params=params,

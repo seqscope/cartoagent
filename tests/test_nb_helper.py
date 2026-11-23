@@ -170,6 +170,15 @@ def test_options_become_command_line_words():
                      "--lambda", "0.5", "--roi", "a.geojson", "--roi", "b=c.geojson"]
 
 
+def test_a_one_letter_keyword_is_a_one_dash_option():
+    """The rule: a keyword of one letter is written with one dash (a="x" -> `-a x`), a longer one with two
+    (ab="x" -> `--ab x`). So a command whose option exists only in the long form (`--a`) cannot take the keyword
+    a=...: it needs the short form `-a` as well, or the words are given as they are: nb.step("cmd", "--a", "x")."""
+    assert nbmod._option_args(dict(a="x", b="y")) == ["-a", "x", "-b", "y"]
+    assert nbmod._option_args(dict(ab="x")) == ["--ab", "x"]
+    assert nbmod._option_args(dict(a_="x", k=True, n=["1", "2"])) == ["-a", "x", "-k", "-n", "1", "-n", "2"]
+
+
 def test_step_runs_the_command_in_the_unit_folder_with_out_last(fx, monkeypatch):
     seen = []
     monkeypatch.setattr(nbmod.Notebook, "_process", fake_process({"ok": True, "result": {"n": 1}}, seen=seen))
@@ -386,6 +395,52 @@ def test_name_equals_path_argument_is_a_read(fx, monkeypatch, capsys):
     log = (fx.panel / res.log).read_text()
     assert "a line for the log, not for the cell" in log and log.startswith("$ python scripts/pair.py")
     assert not list((fx.panel / "cache" / "logs").glob("*.records"))
+
+
+LONG_SCRIPT = textwrap.dedent('''\
+    """Write the number of gene sets in a text given as name:gene,gene;name:gene,..."""
+    import argparse
+    from pathlib import Path
+
+    from cartoagent import record
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--genes", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    out = Path(a.out + ".txt")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(str(len(a.genes.split(";"))) + "\\n")
+    record.write(a.out, outputs=[out], params={"genes": a.genes}, script=__file__)
+    ''')
+
+
+def test_a_long_option_text_is_not_taken_for_a_file(fx, monkeypatch):
+    """A text longer than a file name may be (a --genes list of some 300 letters) made the step stop with
+    "File name too long" after the command had run well."""
+    (fx.loose / "scripts" / "long.py").write_text(LONG_SCRIPT)
+    genes = "Podocyte:" + ",".join(f"GENE{i}" for i in range(80)) + ";Immune:" + ",".join(f"IG{i}" for i in range(80))
+    assert len(genes) > 600 and not nbmod._is_file(genes) and not nbmod._is_file("a\0b")
+    nb = start(monkeypatch, fx.loose_nb)
+    nb._cell(NB.LOOSE_STEP)
+    res = nb.script("scripts/long.py", genes=genes, out="cache/long")
+    assert (fx.loose / "cache" / "long.txt").read_text() == "2\n"
+    entry = NB.read_runfile(fx.loose_nb)["steps"][0]
+    assert [r["path"] for r in entry["reads"]] == ["common/02-loose/scripts/long.py"]
+    assert res.key == entry["key"]
+
+
+def test_a_script_of_another_folder_says_the_two_ways_out(fx, monkeypatch):
+    nb = start(monkeypatch, fx.loose_nb)
+    nb._cell(NB.LOOSE_STEP)
+    with pytest.raises(nbmod.StepFailed) as e:
+        nb.script("../01-tiles/scripts/tiles.py", out="cache/t")
+    assert e.value.exit_code == 4
+    assert ("is not a saved script in common/02-loose/scripts/ (a notebook runs only the scripts of its own "
+            "folder: copy the script into common/02-loose/scripts/, or run the step in a notebook of the folder "
+            "that owns the script)") in str(e.value)
+    with pytest.raises(nbmod.StepFailed, match="there is no such file"):
+        nb.script("scripts/absent.py")
 
 
 def test_file_of_the_same_name_at_the_runbook_root_is_not_a_read(fx, monkeypatch):

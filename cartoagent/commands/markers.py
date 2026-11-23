@@ -438,6 +438,9 @@ def run(args):
         ly = laymod.resolve(ds, layer)
     layer_id = ly.id if ly is not None else (args.layer or "layer")
     names = ly.names if ly is not None else {}
+    if ly is not None:   # stored Catalog names in the table while the Runbook has draft names: say so once
+        from cartoagent.commands.composition import warn_stored_names
+        warn_stored_names(ds, [layer_id])
     outputs, inputs, notes = [], {}, {}
     if ds is not None:
         inputs.update(dataset=None, sample=ds.sample, model=ds.model, layer=layer_id)

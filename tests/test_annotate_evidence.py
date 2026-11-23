@@ -596,3 +596,27 @@ def test_kidney_multi(online, tmp_path, run_json):
     assert len(js["result"]["batches"]) == len(reqs) >= 2
     for bt, rq in zip(js["result"]["batches"], reqs):
         assert Path(bt["prompt"]).read_text() == S.prompt_text(rq[1], rq[2])
+
+
+def test_marker_genes_the_dataset_does_not_measure_are_marked():
+    """An external model's profiles can hold genes that are not on the Dataset's panel: they are listed per label,
+    in the prompt notes and in the evidence table. Other families are made from the Dataset's own molecules."""
+    ds = SimpleNamespace(genes=lambda: pd.DataFrame({"gene": ["A", "B", "C"]}))
+    bundle = SimpleNamespace(genes={"A", "B", "C", "X", "Y"}, profiles=[
+        {"factor": "0", "marker_genes": ["A", "X", "B"], "evidence": {"markers_by_sample": {"s1": ["Y", "A"]}}},
+        {"factor": "1", "marker_genes": ["C", "B"], "evidence": {}}])
+    nm = E.not_measured(ds, "external", bundle)
+    assert nm == {"n_model_genes": 5, "n_not_measured": 2, "factors": {"0": ["X", "Y"]}}
+    assert E.not_measured(ds, "lda", bundle) == {}
+    assert E.not_measured(SimpleNamespace(), "external", bundle) == {}          # no gene list at hand
+    assert E.not_measured(SimpleNamespace(genes=lambda: pd.DataFrame({"gene": list("ABCXY")})), "external",
+                          bundle) == {}
+    evi = {"model_id": "scres1", "family": "external", "dataset": "d", "layer": "scres1", "layer_description": "x",
+           "n_labels": 2, "sources": {"model": None, "de": None}, "samples": [], "panel_genes": list("ABCXY"),
+           "not_measured": nm, "usable": ["0", "1"], "ext": {},
+           "profiles": [dict(p, evidence={}) for p in bundle.profiles]}
+    notes = E.ext_notes(evi, {"notes": []})
+    assert "NOT MEASURED HERE: 2 of the 5 genes" in notes and notes.rstrip().endswith("0: X, Y")
+    t = E.evidence_table(evi).set_index("factor")
+    assert t.loc["0", "not_measured"] == "X,Y" and pd.isna(t.loc["1", "not_measured"])
+    assert "NOT MEASURED" not in E.ext_notes(dict(evi, not_measured={}), {"notes": []})

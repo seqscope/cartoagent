@@ -46,6 +46,9 @@ Tests, sources and callers ("planned" = a command still being ported will call i
                           carto-ops-custom islet_meta.py fixed / dl.
                           Callers: profile meta (profile_distance.meta_estimate).
     empirical_p           two-sided empirical p against null draws. Callers: profile distance (--null).
+  Agreement of two labelings (descriptive measures, no p-value)
+    table_agreement       NMI and ARI of a contingency table of (weighted) counts. Callers: crosstab (the `nmi` and
+                          `ari` of each ROI in its JSON result and log).
 
 One exception lives outside this module: the home check's Monte Carlo random-core null (tissue/home.py v1_null and
 small_core_chance) is drawn from the census arrays that only the home check builds, so it stays beside them; it is a
@@ -717,3 +720,37 @@ def empirical_p(null_z, z):
         ge = np.sum(np.abs(Zn) >= np.abs(z)[None, :], axis=0)
     p = (ge + 1) / (Zn.shape[0] + 1)
     return np.where(np.isnan(z), np.nan, p)
+
+
+# ---------------------------------------------------------------- agreement of two labelings
+
+def table_agreement(table):
+    """{'nmi', 'ari', 'n'} of a contingency table (rows = labels of A, columns = labels of B, cells = counts or
+    weighted counts of the items labelled in both; zero rows and columns are ignored).
+
+    nmi: normalized mutual information, 2 I(A;B) / (H(A) + H(B)) (the arithmetic normalisation), 0 = independent,
+    1 = one labeling determines the other. ari: adjusted Rand index from the table (Hubert and Arabie 1985), with
+    x (x - 1) / 2 pairs for a cell of x; 0 = chance, 1 = the same partition. With fractional cells (posterior-
+    weighted joints) the pair counts are the same formula on real numbers, so ARI is then an approximation; use
+    hard labels for a strict ARI. Both are NaN when a side has a single label or the table is empty. Descriptive:
+    no test, no p-value.
+    Source: the usual definitions (as sklearn normalized_mutual_info_score and adjusted_rand_score on hard labels;
+    modelqc.adjusted_rand is the same ARI from two label vectors). Upstream: not proposed (table-level summary)."""
+    J = np.asarray(table, np.float64)
+    J = J[J.sum(axis=1) > 0][:, J.sum(axis=0) > 0] if J.size else J
+    n = float(J.sum()) if J.size else 0.0
+    if n <= 0 or min(J.shape) < 2:
+        return {"nmi": math.nan, "ari": math.nan, "n": n}
+    pa, pb, pj = J.sum(axis=1) / n, J.sum(axis=0) / n, J / n
+    nz = pj > 0
+    mi = float((pj[nz] * np.log(pj[nz] / np.outer(pa, pb)[nz])).sum())
+    ha, hb = float(-(pa * np.log(pa)).sum()), float(-(pb * np.log(pb)).sum())
+
+    def c2(x):
+        return float((x * (x - 1) / 2).sum())
+
+    sij, sa, sb = c2(J), c2(J.sum(axis=1)), c2(J.sum(axis=0))
+    exp = sa * sb / (n * (n - 1) / 2) if n > 1 else math.nan
+    mx = (sa + sb) / 2
+    return {"nmi": max(0.0, 2 * mi / (ha + hb)) if ha + hb > 0 else math.nan,
+            "ari": (sij - exp) / (mx - exp) if n > 1 and mx != exp else math.nan, "n": n}

@@ -442,7 +442,7 @@ BASELINE_OPTIONS = {
         '--out --refine --refine-angles --runbook --smooth-px --source --tissue-frac --um-per-px'
     ),
     'annotate': '',
-    'annotate apply': '--allow-errors --annotator --evidence --names-out --out --title',
+    'annotate apply': '--allow-errors --annotator --evidence --names-out --out --runbook --title',
     'annotate call': (
         '--allow-extensions --effort --max-output-tokens --model-name --no-fallbacks --no-reuse '
         '--report-only --threads'
@@ -547,7 +547,7 @@ BASELINE_OPTIONS = {
     ),
     'crosstab': (
         '--a --b --bbox --cell-model --dataset --draft-names --genes --groups --hard --model --names '
-        '--no-pvalue --out --pool-samples --refresh --roi --runbook --sample --samples --source --top'
+        '--no-pvalue --out --pool --pool-samples --refresh --roi --runbook --sample --samples --source --top'
     ),
     'da': '',
     'da samples': (
@@ -754,7 +754,7 @@ BASELINE_OPTIONS = {
         '--annot --bars --cell-mm --color --colors --cols --coverage --dataset --dpi --draft-names '
         '--font-size --groups --label-mode --layer-a --layer-b --max-members --min-cell --min-share '
         '--name-genes --names --order --others --out --roi --row-share --rows --runbook --sample '
-        '--size --size-ref --size-scale --style --title --top-cols --top-rows --value --vlim --vmax '
+        '--size --size-ref --size-scale --style --title --titles --top-cols --top-rows --value --vlim --vmax '
         '--width'
     ),
     'plot da': (

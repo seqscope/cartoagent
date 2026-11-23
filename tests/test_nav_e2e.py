@@ -274,6 +274,7 @@ def trail_env(workspace, monkeypatch):
 def _fill(root, rel, cells):
     """Write the cells of a notebook under the first note that `notebook new` gave it."""
     first = "".join(json.loads((root / rel).read_text(encoding="utf-8"))["cells"][0]["source"])
+    first = first.replace("Say here what this notebook is for.", "What this notebook does, in the agent's words.")
     NB.write_nb(root / rel, [("md", first)] + cells)
 
 

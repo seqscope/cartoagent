@@ -1532,6 +1532,7 @@ def _records(store, evi, raw, verdicts):
             "annotator_class": v.get("annotator_class") or ((a or {}).get("kind") or ""),
             "verifier_class": v.get("verifier_class", ""), "verifier": v.get("verifier", ""),
             "inherited_verdict": v.get("inherited_verdict", ""),
+            "annotator": v.get("annotator", ""), "self_check": v.get("self_check", ""),
             "proposed_label": v.get("proposed_label") or (a or {}).get("label", ""),
             "proposed_alias": v.get("proposed_alias") or (a or {}).get("alias", ""),
             "verified": bool(v), "proposal": a, "store": _store_entry(store, k),
@@ -1586,6 +1587,13 @@ def build(store, out_dir, evidence=None, verdicts=None, probes=None, maps=None, 
     elif vpath is not None:
         log.warning("%s: no verdicts table; the cards show the annotator's proposals (not verified)", vpath)
         vpath = None
+    own = [k for k, r in vt.items() if str(r.get("self_check", "")) == "1"]
+    if own:
+        log.warning("%s: %d of %d verdicts were written by the agent that wrote the names (%s); this is not an "
+                    "independent check. Have another agent or a person answer the verify prompts, then run "
+                    "`cartoagent annotate verify %s --merge` and build this page again",
+                    vpath, len(own), len(vt), vt[own[0]].get("annotator") or "the annotator",
+                    V.out_of(vpath))
     srcs, rdoc, rarr = [], None, None
     if regions:
         seen = []
@@ -1641,6 +1649,7 @@ def build(store, out_dir, evidence=None, verdicts=None, probes=None, maps=None, 
         "factors": recs, "images": imgs, "overview_maps": refs.get("_overview", []),
         "notes": (notes or {}).get("notes", {}), "tier_labels": {str(k): v for k, v in TIER_LABEL.items()},
         "verdict_text": VERDICT_TEXT, "unit_text": UNIT_TEXT, "probe_top": PROBE_TOP, "scope_text": SCOPE_TEXT,
+        "self_checked": own, "annotator": (vt[own[0]].get("annotator") or "") if own else "",
         "sources": {"evidence": Path(V.paths(out)["evidence"]).name if out else "",
                     "verdicts": vpath.name if vpath else "", "annotations": [Path(f).name for f in ann_files],
                     "probes": str(probes or ""), "maps": str(maps or "")},

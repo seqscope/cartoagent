@@ -44,7 +44,7 @@ Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`,
 ## 0. One colour table, matched on the whole Sample
 
 ```bash
-cartoagent crosstab -d <ds> -s <sample> -m <model> --a <cm>-cell --b <model> --no-pvalue -o <out>.colors/whole
+cartoagent crosstab -d <ds> -s <sample> -m <model> -a <cm>-cell -b <model> --no-pvalue -o <out>.colors/whole
 cartoagent colors match <out>.colors/whole.crosstab.tsv --reverse -d <ds> -s <sample> -o <out>.colors/cell_by_model
 ```
 Pass `--colors <cm>-cell:<out>.colors/cell_by_model.colors.tsv` to every `draw`, `plot` and `sankey` below. Check
@@ -55,11 +55,31 @@ mostly the program it was misassigned to, so it would take that colour and hide 
 
 ```bash
 cartoagent draw factors -d <ds> -s <sample> -m <model> -r <roi>.geojson --pad 30 --outline --top-only -l <model>,<cm>-cell --colors <cm>-cell:<colors.tsv> -o <out>
-cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson -l <model>,<cm>,<cm>-cell -o <out>
+cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson -l <model>,<cm>,<cm>-cell --draft-names -o <out>
 cartoagent plot composition <out>.composition.tsv -d <ds> --missing --label-mode name --segment-labels none -k <model>:<K,K> -o <out>.comp
-cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson --a <cm>-cell --b <model> -o <out>.xt
-cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-share 0.01 --row-share --colors <cm>-cell:<colors.tsv> -o <out>.xt
+cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson -a <cm>-cell -b <model> --draft-names -o <out>.xt
+cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson -a <cm>-cell -b <model> --hard --pool <region> --draft-names -o <out>.xt.<region>
+cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-share 0.01 --row-share --titles '<Name A>,<Name B>' --colors <cm>-cell:<colors.tsv> -o <out>.xt
 ```
+The crosstab in a notebook cell (the one-letter keywords `a` and `b` become `-a` and `-b`):
+```python
+nb.step("crosstab", dataset=D, roi=ROI, a="<cm>-cell", b="<model>", hard=True, pool="<region>", draft_names=True,
+        out="results/xt/<region>")
+nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="dot", bars="top", coverage=True,
+        titles="<Name A>,<Name B>", draft_names=True, out="results/xt/<region>")
+```
+- **Draft names go on the table commands too.** When the Runbook has DRAFT names, put `--draft-names` on
+  `composition`, `crosstab` and `markers`, not only on the plots: without it the tables hold the names stored in
+  the Catalog and do not match the figures (the command warns: "the Runbook has draft names for ..., but this
+  table is written with the names stored in the Catalog").
+- **Several ROIs as one region:** `crosstab --pool <region>` puts the molecules of all the ROIs into one table
+  (a molecule in several ROIs counts once); never sum per-ROI tables in a script of your own. Not with
+  `--samples`.
+- **Agreement numbers:** each ROI of `summary` in the crosstab's JSON result carries `nmi` and `ari` (the log
+  line reads "agreement NMI ... ARI ..."); take them from there, with `--hard` (without it ARI is an
+  approximation, and you say so). Do not write a script for them.
+- **`plot crosstab --titles '<Name A>,<Name B>'`** gives the two layers plain names (rows, then columns) on the
+  axes and in the title; long label names are wrapped by the command.
 - Same `-r` and `--pad` = one pixel-aligned frame for every layer (skill `spatial-maps`). Add raw gene maps of
   each claimed compartment (`draw genes`): the evidence no method controls.
 - **Quote the coverage of every layer.** `-cell` layers miss molecules outside cells; `--missing` shows them.
@@ -83,8 +103,8 @@ cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-s
   labels' (summed mass), `--coverage` prints 'Labelled in both'. `--name-genes 2` cuts gene lists in names to two
   genes.
 - Marker genes by label, for one or several layers: `plot dotplot`, section 1c.
-- **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> --a
-  <joint model> --b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
+- **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> -a
+  <joint model> -b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
   on the concatenated molecules); it exits 3 when a layer is fitted per Sample: run crosstab per Sample instead.
 
 ## 1b. Where do the markers go? Marker shares, the ceiling, what segmentation misses
@@ -97,9 +117,12 @@ cartoagent plot ceiling <out>.ceil.ceiling.tsv -o <out>.ceil
 cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson --layers <model>,<cm>-cell --seg-metrics -o <out>.seg
 ```
 - **Marker shares:** for each Gene set, how its marker molecules spread over each layer's labels, and the share
-  in the set's matching labels. The matching labels are the user's decision, recorded in the gene-sets file's
-  `match` column (`LAYER:K,K`, or a group name with `--groups`); ask, never pick silently. Report the share with its
-  coverage, and the share of the labelled molecules when a layer leaves some unlabelled.
+  in the set's matching labels. **Ask the user to fix the gene sets and the matching labels before you read any
+  share**: show the sets and labels you propose and wait; never pick them alone after seeing the numbers. Give
+  every model the same number of matching labels per set, or say why not. They are recorded in the gene-sets
+  file's `match` column (`LAYER:K,K`, or a group name with `--groups`); the file is kept in the Runbook's
+  `inputs/`. Report the share with its coverage, and the share of the labelled molecules when a layer leaves
+  some unlabelled.
 - **Marker ceiling:** the most marker molecules any one-label-per-cell (or per-bin) annotation can put in the
   matching class; `kind = actual` rows give the layer's own share beside it. A pixel-level layer above the cell
   ceiling shows what one label per cell cannot reach. Quote `outside_share` with it.
@@ -120,7 +143,7 @@ Three commands, in this order. The first two run once per layer; `<region>` is a
 
 ```bash
 cartoagent pseudobulk -d <ds> -s <sample> -r <rois>.geojson -l <layer> --hard --pool -o <out>.pb/<layer>.<region>
-cartoagent markers -d <ds> -s <sample> -l <layer> --pseudobulk <out>.pb/<layer>.<region>.pseudobulk.tsv --top 0 -o <out>.mk/<layer>.<region>
+cartoagent markers -d <ds> -s <sample> -l <layer> --pseudobulk <out>.pb/<layer>.<region>.pseudobulk.tsv --top 0 --draft-names -o <out>.mk/<layer>.<region>
 cartoagent plot dotplot -d <ds> --draft-names --label-mode K:name --name-genes 2 \
   --block '<Title A>=<layerA>:<out>.pb/<layerA>.<region>.pseudobulk.tsv:<out>.mk/<layerA>.<region>.markers.tsv' \
   --block '<Title B>=<layerB>:<out>.pb/<layerB>.<region>.pseudobulk.tsv:<out>.mk/<layerB>.<region>.markers.tsv' \
@@ -138,7 +161,7 @@ LAYERS = ["<layerA>", "<layerB>"]
 for L in LAYERS:   # one gene counts table per layer, for all the ROIs together; then markers on that same table
     nb.step("pseudobulk", dataset=D, roi=ROI, l=L, hard=True, pool=True, out=f"results/pb/{L}.<region>")
     nb.step("markers", dataset=D, l=L, pseudobulk=f"results/pb/{L}.<region>.pseudobulk.tsv", top=0,
-            out=f"results/markers/{L}.<region>")
+            draft_names=True, out=f"results/markers/{L}.<region>")
 BLOCKS = ["<Title A>=<layerA>:results/pb/<layerA>.<region>.pseudobulk.tsv:results/markers/<layerA>.<region>.markers.tsv",
           "<Title B>=<layerB>:results/pb/<layerB>.<region>.pseudobulk.tsv:results/markers/<layerB>.<region>.markers.tsv"]
 GENES = "<Theme 1>:<GENE>,<GENE>;<Theme 2>:<GENE>,<GENE>"
@@ -166,6 +189,7 @@ nb.step("plot dotplot", dataset=D, draft_names=True, label_mode="K:name", name_g
   sum its labels into one row ('10, 37 Macrophage').
 - **The companion with every label:** the same command without `--rows`. Make both when the user asks for
   marker genes "by label" without choosing labels; with many labels, one figure per layer reads better.
+  **Link the chosen-rows dot plot in the answer**; the every-label one is a companion, named after it.
 - **Names:** `--label-mode K:name` writes '<K>:<name>' so that each row can be found in the maps;
   `--draft-names` uses the Runbook's DRAFT names, and the title or caption must then say "draft names".
 - **Redrawing:** the run writes `<out>.dotplot.tsv` beside the figure. `--tidy` on that table changes the look

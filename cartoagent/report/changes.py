@@ -78,6 +78,8 @@ new tool version, Free cell code as such, a basis that is not found, a result ke
 
 import hashlib
 import json
+import os
+from pathlib import Path
 
 from cartoagent import record_index, tools
 from cartoagent.notebook import status as nbstatus
@@ -388,20 +390,74 @@ def state(root, collected, claims, claim_id):
     return _state(_Ground(root, collected, claims), claim_id)
 
 
+def records_elsewhere(root, state=None):
+    """{file: its Record}, both relative to the Runbook, for every file that a Record anywhere in the Runbook
+    lists among its outputs, when that Record was written by a Judgement command (`annotate apply`,
+    `annotate verify`, `names ...`, `roi review`); of several Records the newest. This is how the Record of a
+    Names table is found: `annotate apply --names-out` is typed in the shell and writes its Record beside the
+    annotations, not beside the Names table, so the folder of the table holds none. The paths of a Record may
+    be relative to the Runbook, to the folder the command was typed in, or to the Record's own folder
+    (`status._record_paths` gives each place). The same Records are read by `status.judgements_older`."""
+    st = state or nbstatus.load(root)
+    newest = {}
+    for base, dirs, files in os.walk(st.root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in nbstatus._NO_RECORDS_IN)
+        for name in sorted(files):
+            if not name.endswith(nbstatus.RECORD_SUFFIX):
+                continue
+            rp = Path(base) / name
+            rec = record_index._load_json(rp)
+            if not isinstance(rec, dict):
+                continue
+            key = record_index._cmd_key(rec.get("argv") or [])
+            if not any(key[:len(c)] == c for c in nbstatus.JUDGEMENT_COMMANDS):
+                continue
+            when = str(rec.get("time") or "")
+            for o in rec.get("outputs") or []:
+                # the file in THIS Runbook: a Record typed in the folder above names the same file of the
+                # folder it was written in first, which is another file once the Runbook was copied
+                file = next((p for p in nbstatus._record_paths(st, rec, rp.parent, o)
+                             if st.root in p.parents and p.is_file()), None)
+                if file is not None and file != rp and (file not in newest or when >= newest[file][0]):
+                    newest[file] = (when, rp)
+    return {file.relative_to(st.root).as_posix(): rp.relative_to(st.root).as_posix()
+            for file, (_, rp) in newest.items()}
+
+
 def no_recorded_basis(root, collected, claims):
     """{Judgement file: [the ids that rest on it]} for the Judgement files a claim (or the lead text) rests on
     that have no Record naming what they were made from: no Record at all, or one that stores no input with
     its hash. For such a file `judgement-older` can never be found: only a change of the file itself is. The
-    export says so on the page and prints it (`export.no_basis_lines`). Nothing is run or written."""
+    export says so on the page and prints it (`export.no_basis_lines`). Nothing is run or written.
+
+    The Record is the one the cell of the Report notebook found beside the file; when it found none (or one
+    without a basis), the Record a Judgement command wrote elsewhere in the Runbook (`records_elsewhere`):
+    the notebook status compares that Record's basis (`status.judgements_older`), so a change of the evidence
+    is found for it and the file is not named here."""
     g = _Ground(root, collected, claims)
-    out = {}
+    out, elsewhere = {}, None
     for cid in g.ids + [shapes.LEAD_ID]:
         for path, record in g.rests_on(cid).items():
             if path in out:
                 out[path].append(cid)
             elif not record or not C.judgement_basis(g.root, record, g.st):
-                out[path] = [cid]
+                if elsewhere is None:
+                    elsewhere = records_elsewhere(g.root, g.st)
+                other = elsewhere.get(path)
+                if not other or not _stores_basis(g.st, other):
+                    out[path] = [cid]
     return out
+
+
+def _stores_basis(st, record):
+    """Whether the Record `record` (relative to the Runbook) stores, with its hash, at least one input file
+    that is on disk: then `status.judgements_older` can compare it."""
+    rp = st.root / record
+    rec = record_index._load_json(rp)
+    if not isinstance(rec, dict):
+        return False
+    return any(p.is_file() for _, text, _, _ in nbstatus._basis(rec.get("inputs"))
+               for p in nbstatus._record_paths(st, rec, rp.parent, text))
 
 
 # ------------------------------------------------------------------------------------------------ the five kinds
@@ -689,4 +745,4 @@ def pending(root, collected, claims, checks, status):
     return out
 
 
-__all__ = ["DRAWING_OPTIONS", "data_options", "data_sha256", "state", "pending", "no_recorded_basis"]
+__all__ = ["DRAWING_OPTIONS", "data_options", "data_sha256", "state", "pending", "no_recorded_basis", "records_elsewhere"]

@@ -38,7 +38,9 @@ names the files. A common notebook that nothing reads (exploration) is not run b
 exception: a notebook whose file does not hold the outputs of a run of the whole notebook (never run, outputs
 cleared, last run with --no-save; `cartoagent.runbook.without_outputs`) is run by --out-of-date, required or
 not and also when it is otherwise up to date, because no notebook of a Runbook may stay that way. So
-`--out-of-date --all` is the one command that clears that list.
+`--out-of-date --all` is the one command that clears that list. The same holds for a notebook whose run record
+names another Runbook (`cartoagent.runbook.run_elsewhere`): it was copied here with its outputs and results,
+and running it here is what makes them this Runbook's own.
 
 --cells runs, in a fresh session, the needs / makes cell, the cells above the last chosen cell that set values,
 and the chosen cells. Their entries in the run file are marked as not from a clean run, so for what they wrote
@@ -77,8 +79,9 @@ def register(sub):
     p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK", help=C.NOTEBOOK_HELP)
     C.add_runbook_arg(p)
     p.add_argument("--out-of-date", action="store_true",
-                   help="only notebooks that are out of date or whose file holds no outputs of a run (never "
-                        "run, outputs cleared, run with --no-save). Alone: run nothing, list them and exit 3; "
+                   help="only notebooks that are out of date or whose file holds no outputs of a run made in "
+                        "this Runbook (never run, outputs cleared, run with --no-save, or run in another "
+                        "Runbook and copied here). Alone: run nothing, list them and exit 3; "
                         "with --all: run all of them; with names: run those of the named ones")
     p.add_argument("--all", action="store_true",
                    help="every required notebook (not the exploration ones, except with --out-of-date one "
@@ -165,13 +168,18 @@ class Progress:
 
 
 def _lacking(root, rows):
-    """The notebooks whose file does not hold the outputs of a run of the whole notebook (the one rule,
-    `cartoagent.runbook.without_outputs`): never run, outputs cleared, or last run with --no-save."""
+    """The notebooks whose file does not hold the outputs of a run of the whole notebook made in this Runbook:
+    never run, outputs cleared, or last run with --no-save (the one rule, `cartoagent.runbook.without_outputs`),
+    and those whose run record names another Runbook (`cartoagent.runbook.run_elsewhere`: the notebook was
+    copied here with its outputs)."""
     from cartoagent import runbook as rbmod
-    try:
-        return {rel for rel, _ in rbmod.without_outputs(root, list(rows))}
-    except Exception:   # noqa: BLE001 - a notebook that cannot be read is said by `notebook status`
-        return set()
+    out = set()
+    for rule in (rbmod.without_outputs, rbmod.run_elsewhere):
+        try:
+            out |= {rel for rel, _ in rule(root, list(rows))}
+        except Exception:   # noqa: BLE001 - a notebook that cannot be read is said by `notebook status`
+            pass
+    return out
 
 
 def _ask_out_of_date(state, rows, root=None, lacking=()):
@@ -182,9 +190,11 @@ def _ask_out_of_date(state, rows, root=None, lacking=()):
         return {"ran": [], "failed": [], "skipped": [], "warnings": [], "out_of_date": [], "no_outputs": [],
                 "message": "nothing is out of date"}
     no_outputs = [n for n in listed if n in lacking]
-    parts = [f"{n} ({C.rough_time(rows[n].get('seconds'))}" + (", does not hold the outputs of a run)" if n in lacking
-                                                                 else ")") for n in listed]
-    what = "are out of date" if not no_outputs else "are out of date or do not hold the outputs of a run"
+    parts = [f"{n} ({C.rough_time(rows[n].get('seconds'))}"
+             + (", does not hold the outputs of a run made in this Runbook)" if n in lacking else ")")
+             for n in listed]
+    what = "are out of date" if not no_outputs else \
+        "are out of date or do not hold the outputs of a run made in this Runbook"
     err = errors.AmbiguousError(
         f"{len(listed)} notebook(s) {what}, in the order of a run: " + "; ".join(parts)
         + ". Ask whether to run all of them or only some, then run one of the choices. To run all of them: "
@@ -239,6 +249,11 @@ def _check_needs(root, state, todo, cells=False):
             if e["notebook"] in todo or (e["path"], e["reason"]) in seen:
                 continue
             seen.add((e["path"], e["reason"]))
+            if e["reason"] == "missing" and e["notebook"] is None and not _still_needed(st, e["path"]):
+                # only the record of an earlier run names this file: the notebook read it then, and its
+                # needs list names it no longer. The run that is asked for writes that record anew; a cell
+                # that still reads the file stops with its own message.
+                continue
             found.append(dict(e, needed_by=n))
     if not found or cells:
         return found
@@ -256,12 +271,26 @@ def _check_needs(root, state, todo, cells=False):
         msg += (" Run these first, or together: cartoagent notebook run " + " ".join(short(n) for n in both)
                 + _option(root))
     if problems:
-        msg += (" A file that no notebook makes has to be put there by hand, or declared in the makes list of "
-                "the notebook that writes it.")
+        gone = [e for e in problems if e["reason"] == "missing"]
+        if gone:
+            short = _short(root)
+            names = ", ".join(dict.fromkeys(short(e["needed_by"]) for e in gone))
+            msg += (f" A file that is not there and that no notebook makes: put it back, or, when it is no "
+                    f"longer used, take it off the needs list in the first code cell of {names} and run again.")
+        if len(gone) < len(problems):
+            msg += (" A file under results/ that no notebook makes has to be declared in the makes list of the "
+                    "notebook that writes it.")
     err = errors.UserFixableError(msg)
     err.result = {"rerun": rerun, "problems": problems,
                   "command": "cartoagent notebook run " + " ".join(both) if makers else None}
     raise err
+
+
+def _still_needed(st, path):
+    """Whether the needs list of a notebook of the Runbook, as it stands now, names the file `path` (relative
+    to the Runbook). `st`: the Runbook as `status.load` read it."""
+    from cartoagent.notebook import layout
+    return any(layout.matches(rb, path) for n in st.nbs for _, rb in n.needs_rb)
 
 
 def empty_cache(unit_folder, kind):

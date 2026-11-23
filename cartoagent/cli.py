@@ -127,8 +127,31 @@ def _discover(subparsers):
             module.register(subparsers)
 
 
+class _Parser(argparse.ArgumentParser):
+    """The parser of every command and subcommand (argparse makes subparsers of the same class). When an option
+    is given without the value it needs (`info --genes`), the usage error also says what the option takes: its
+    help text, which names the form that is expected."""
+
+    def error(self, message):
+        self.exit(2, f"{self.format_usage()}{self.prog}: error: {message}\n{self._what_it_takes(message)}")
+
+    def _what_it_takes(self, message):
+        try:
+            if not message.startswith("argument ") or ": expected " not in message:
+                return ""
+            name = message[len("argument "):].split(": expected ", 1)[0]
+            for action in self._actions:
+                if action.help and action.help is not argparse.SUPPRESS and name in (
+                        "/".join(action.option_strings), action.metavar, action.dest):
+                    takes = " ".join(self._get_formatter()._expand_help(action).split())
+                    return f"{name} needs a value after it. It takes: {takes}\n"
+        except Exception:   # noqa: BLE001 - the plain usage error is still printed
+            pass
+        return ""
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="cartoagent",
         description="cartoagent: analyse spatial-omics Datasets deployed in the CartoScope ecosystem "
                     "(punkst > spatula > pmpoint, plus go-pmtiles)",
@@ -415,10 +438,65 @@ def _add_genes_all_kept(payload):
         payload["genes_all_kept"] = ga   # {'<dataset>/<sample>': {kept, decode_labelled, decode_kept, ...}}
 
 
+def _folder_usable(folder):
+    """Whether a program could keep its files in `folder`: it is a writable folder, or it is not there yet and
+    could be made (the nearest folder above it that exists is writable). Nothing is created."""
+    p = folder
+    while not p.exists():
+        if p.parent == p:
+            return False
+        p = p.parent
+    return p.is_dir() and os.access(p, os.W_OK | os.X_OK)
+
+
+def _default_config_folders():
+    """{variable: the folders the program uses when the variable is not set}, for matplotlib and IPython. Both
+    keep them under the home folder; matplotlib on Linux follows XDG_CONFIG_HOME and XDG_CACHE_HOME."""
+    from pathlib import Path
+    home = Path.home()
+    if sys.platform.startswith(("linux", "freebsd")):
+        mpl = [Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "matplotlib",
+               Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "matplotlib"]
+    else:
+        mpl = [home / ".matplotlib"]
+    return {"MPLCONFIGDIR": mpl, "IPYTHONDIR": [home / ".ipython"]}
+
+
+def use_writable_config_folders():
+    """Where the home folder is not writable (a coding agent that runs its commands in a sandbox), matplotlib and
+    IPython each make a temporary folder on every command, with a warning, and matplotlib builds its font list
+    again each time (10 to 40 s). So when one of their default folders cannot be written and MPLCONFIGDIR /
+    IPYTHONDIR is not set, set it to a folder under the cache (<workspace>/cache/config/, or the checkout's
+    cache when there is no Workspace), which is kept between commands. Called at start-up, before matplotlib
+    is imported; the processes a command starts (notebook sessions, steps) inherit the variables. A variable that
+    is set is left alone. Returns what was set; never raises."""
+    applied = {}
+    try:
+        from cartoagent import paths
+        for var, folders in _default_config_folders().items():
+            if os.environ.get(var) or all(_folder_usable(f) for f in folders):
+                continue
+            own = paths.cache_dir() / "config" / ("matplotlib" if var == "MPLCONFIGDIR" else "ipython")
+            try:
+                own.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                continue
+            if os.access(own, os.W_OK | os.X_OK):
+                os.environ[var] = applied[var] = str(own)
+    except Exception:   # noqa: BLE001 - a folder that cannot be made never stops a command
+        pass
+    return applied
+
+
 def main(argv=None):
     from cartoagent import paths
     paths.apply_workspace_env()   # the Workspace's Runbook, threads and offline settings, under any coding agent
-    code, payload = invoke(argv)
+    use_writable_config_folders()   # before any command imports matplotlib
+    try:
+        code, payload = invoke(argv)
+    except KeyboardInterrupt:   # Ctrl-C, also the one an editor's terminal sends before it types a command
+        print("cartoagent: stopped by Ctrl-C before it finished; run the command again", file=sys.stderr)
+        sys.exit(130)
     if _OUT["json"]:
         print(json.dumps(tools.json_safe(payload), default=str, allow_nan=False))
     sys.exit(code)

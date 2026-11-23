@@ -64,6 +64,7 @@ import json
 import logging
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -76,7 +77,7 @@ import yaml
 
 from cartoagent import fic as ficmod
 from cartoagent import paths
-from cartoagent.errors import AmbiguousError, UsageError, UserFixableError
+from cartoagent.errors import AmbiguousError, ToolFailure, UsageError, UserFixableError
 from cartoagent.tsv import read_tsv
 
 log = logging.getLogger("cartoagent")
@@ -296,8 +297,41 @@ def fetch(ref, cached_only=False, refresh=False, missing_ok=False):
     except UserFixableError as e:
         if age is None:
             raise
-        log.warning("%s; using the cached copy (%.0f h old)", e, age)
+        log.warning("%s; using the cached copy (%.0f h old)", getattr(e, "short", e), age)
         return dest
+
+
+NO_NETWORK_ADVICE = ("Run the command once more. If it fails the same way, no command can read the data from "
+                     "here: stop and tell the user to allow network access for commands in their coding tool (or "
+                     "to connect this computer to the network); do not copy a cache from another folder. The "
+                     "setting for each coding tool is in docs/coding-agents.md of the checkout; a session that is "
+                     "already running keeps its setting, so start a new one with the same prompt, word for word.")
+
+
+class NoNetwork(ToolFailure, UserFixableError):
+    """A remote file could not be read because the server could not be reached: its name could not be looked up,
+    or the connection was refused, blocked or timed out (a coding agent that runs its commands in a sandbox
+    without network access; a machine that is not online). Exit code 5, the code of a failed read; the `error`
+    key of the JSON result is this name. It is also a UserFixableError, so that code which goes on without an
+    optional remote file (the CartoStore index, a public copy) still does."""
+
+
+def network_failure(e):
+    """In plain words why the server could not be reached, when `e` (raised by urlopen or while reading) is a
+    failed name lookup or a failed connection; None for anything else (a truncated body, a bad URL)."""
+    if isinstance(e, urllib.error.HTTPError):
+        return None
+    reason = e.reason if isinstance(e, urllib.error.URLError) else e
+    detail = str(reason).strip() or type(reason).__name__
+    if isinstance(reason, socket.gaierror):
+        return f"the name of the server could not be looked up ({detail})"
+    if isinstance(reason, TimeoutError):
+        return f"the server did not answer in time ({detail})"
+    if isinstance(reason, (ConnectionError, PermissionError)):
+        return f"the connection was refused or blocked ({detail})"
+    if isinstance(e, urllib.error.URLError):
+        return f"the server could not be reached ({detail})"
+    return None
 
 
 def _download(ref, dest, missing_ok):
@@ -313,6 +347,11 @@ def _download(ref, dest, missing_ok):
             raise UserFixableError(f"cannot fetch {ref}: HTTP {e.code} (missing, or not public)") from e
         raise UserFixableError(f"cannot fetch {ref}: HTTP {e.code}") from e
     except (OSError, http.client.HTTPException) as e:   # HTTPException: e.g. IncompleteRead (truncated body)
+        why = network_failure(e)
+        if why:
+            err = NoNetwork(f"cannot read {ref}: {why}. {NO_NETWORK_ADVICE}")
+            err.short = f"cannot read {ref}: {why}"     # for the warning when a cached copy is used instead
+            raise err from e
         raise UserFixableError(f"cannot fetch {ref}: {e!r}") from e
     # a temp name per writer: parallel commands fetching the same file never share one; os.replace is atomic,
     # so the last finished writer wins and no reader sees a partial file

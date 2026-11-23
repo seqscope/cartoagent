@@ -694,3 +694,64 @@ def test_records_store_the_hashes_of_their_inputs(env, run_json):
     assert ST._basis(old["inputs"]) == []
     rec_path.write_text(json.dumps(old))
     assert [n for n in ST.judgements_older(root) if n["path"] == "x.verdicts.tsv"] == []
+
+
+# ---------------------------------------------------------------- who wrote the names, who wrote the reviews
+
+def test_merge_warns_when_the_reviewer_wrote_the_names(env, run_json):
+    """A review written by the annotator is not an independent check: --merge says so and writes it into the
+    verdicts table and its Record. A review that names another writer is not marked."""
+    out, evi = _setup(env)
+    Path(f"{out}.annotations.provenance.json").write_text(json.dumps({"params": {"annotator": "Agent A"}}))
+    assert V.annotator_of(out) == ("Agent A", "annotate apply")
+    assert V.same_writer("Agent A", "agent-a") and not V.same_writer("Agent A", "Agent B") and not V.same_writer("", "")
+    code, js = run_json("annotate", "verify", str(out), "--batch", "4")
+    assert code == 0, js
+    assert '"verifier": your own name' in Path(f"{out}.batch01.verify.prompt.md").read_text()
+    _write_reviews(out, verifier="agent a")
+    code, js = run_json("annotate", "verify", str(out), "--merge")
+    assert code == 0, js
+    warn = [w for w in js["warnings"] if "independent" in w]
+    assert len(warn) == 1 and warn[0].endswith(
+        "these names were checked by the agent that wrote them (Agent A); this is not an independent check. To make "
+        "it one, have another agent or a person answer the verify prompts and put their own name in the "
+        f'"verifier" field of each review file ({out}.batchNN.review.json), then run '
+        f"`cartoagent annotate verify {out} --merge` again")
+    df = pd.read_csv(f"{out}.verdicts.tsv", sep="\t", dtype=str, keep_default_na=False)
+    assert set(df["annotator"]) == {"Agent A"} and set(df["self_check"]) == {"1"}
+    notes = json.loads(Path(f"{out}.verdicts.provenance.json").read_text())["notes"]
+    assert notes["self_check"] is True and notes["annotator"] == "Agent A" and notes["verifiers"] == ["agent a"]
+    assert notes["self_check_batches"] == ["batch01", "batch02"] and notes["unnamed_reviews"] == []
+    # another writer: no warning, nothing marked
+    _write_reviews(out, verifier="Agent B")
+    code, js = run_json("annotate", "verify", str(out), "--merge")
+    assert code == 0 and not [w for w in js["warnings"] if "independent" in w], js
+    df = pd.read_csv(f"{out}.verdicts.tsv", sep="\t", dtype=str, keep_default_na=False)
+    assert set(df["self_check"]) == {"0"} and set(df["verifier"]) == {"Agent B"}
+    # a review file that names no writer counts as written by the agent of this shell
+    Path(f"{out}.annotations.provenance.json").write_text(json.dumps({"params": {"annotator": V.agent()}}))
+    _write_reviews(out)
+    code, js = run_json("annotate", "verify", str(out), "--merge")
+    warn = [w for w in js["warnings"] if "independent" in w]
+    assert code == 0 and len(warn) == 1 and "the review files do not say who wrote them" in warn[0], js
+    assert f"({V.agent()}), which also wrote the names; this is not an independent check" in warn[0]
+
+
+def test_verify_records_in_a_runbook_are_relative(env, run_json):
+    (env / "runbook.yaml").write_text("name: toyrb\n")
+    out, evi = _setup(env)
+    code, js = run_json("annotate", "verify", str(out), "--batch", "4")
+    assert code == 0, js
+    _write_reviews(out, verifier="Agent B")
+    code, js = run_json("annotate", "verify", str(out), "--merge")
+    assert code == 0, js
+    rel = str(Path(str(out)).resolve().relative_to(env.resolve()))
+    for name in ("verify", "verdicts"):
+        p = Path(f"{out}.{name}.provenance.json")
+        text = p.read_text()
+        assert str(env) not in text and str(env.resolve()) not in text, p
+        rec = json.loads(text)
+        assert rec["inputs"]["evidence"] == f"{rel}.evidence.json" and rec["inputs"]["annotations"] == [
+            f"{rel}.annotations.json"]
+    assert f"{rel}.verdicts.tsv" in rec["outputs"] and rec["inputs"]["reviews"] == [
+        f"{rel}.batch01.review.json", f"{rel}.batch02.review.json"]

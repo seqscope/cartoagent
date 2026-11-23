@@ -115,6 +115,7 @@ blockquote { margin: .6rem 0; padding: .1rem 1rem; border-left: 4px solid var(--
 <section id="asked"><h2>What was asked <span class="label">(not a verbatim prompt; reconstructed post-hoc)</span></h2>
 <ul><li>One Xenium section of human kidney (an IgA nephropathy study), from CartoStore.</li><li>Compare three models: t12-f48 (48-factor LDA), the snRNA-seq projection and Xenium Ranger.</li><li>Two regions, each on its own: (a) the glomeruli and (b) the immune infiltrate in the middle of the section.</li><li>Questions: (i) how well each model shows the cell types and gene programs, (ii) how similar the models&#x27; pixel-level labels are, (iii) the advantages and disadvantages of each; name a winner if there is a clear one.</li><li>Name every label from its genes, not from the names stored with the dataset.</li><li>Figures: dot plots of marker genes, crosstabs of t12-f48 against the other two, and Sankey flows, with the label number on every label.</li></ul>
 <p class="muted small">Prompt written on 21 Nov 2026.</p>
+<p class="small" id="datasets">Dataset examined: <b>kidney-sc</b>, read from <code>s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml</code></p>
 <p>To ask the same of your own data, copy <a href="prompt.html">the full prompt</a> and change the dataset and the names in it.</p>
 </section>
 <section id="findings"><h2>Findings</h2>

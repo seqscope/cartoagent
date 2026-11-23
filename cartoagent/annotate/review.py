@@ -165,6 +165,17 @@ def validate(data, evi, requested=None):
                     issues.append((f, "error", f"{where}: {g} is not on the gene panel (invented)"))
                 elif g not in allowed:
                     issues.append((f, sev, f"{where}: {g} is not in this factor's evidence"))
+        miss = ((evi.get("not_measured") or {}).get("factors") or {}).get(f) or []
+        named = [g for g in miss if re.search(rf"(?<![A-Za-z0-9]){re.escape(g)}(?![A-Za-z0-9])",
+                                              str(a.get("label", "")))]
+        if named and not unresolved:
+            issues.append((f, "warning", f"the label names {', '.join(named)}, which this Dataset does not measure "
+                                         "(not on its gene panel; the gene comes from the data the profiles were "
+                                         "made from): take it out of the label and the alias"))
+        cited = [g for g in kg if g in miss and g not in named]
+        if cited and not unresolved:
+            issues.append((f, "flag", f"key gene(s) {', '.join(cited)} not measured in this Dataset (not on its "
+                                      "gene panel)"))
         al = a.get("alias", "")
         if al and S.normalize_alias(al) != al:
             issues.append((f, "warning", f"alias {al!r} normalised to {S.normalize_alias(al)!r}"))

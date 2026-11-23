@@ -290,7 +290,7 @@ def judgement_basis(root, record, state=None):
     return out
 
 
-def record_check(root, claim, note, by, now, state, cleared, key, tool=None):
+def record_check(root, claim, note, by, now, state, cleared, key, tool=None, runbook=None):
     """Adds one entry for the claim `claim` (an id, or shapes.LEAD_ID) to claims.checked.json and returns it.
 
     `state` is what the claim rests on now: {"status", "wording_sha256", "numbers", "figures", "judgements"}
@@ -336,6 +336,8 @@ def record_check(root, claim, note, by, now, state, cleared, key, tool=None):
              "cleared": [shapes.cleared(f) for f in cleared or []] if by in shapes.CLEARS_DRAFT else [],
              "pending_key": key,
              "tool": tool or _tool()}
+    if runbook:                             # the Runbook the re-check was made in (`runbook check` compares it)
+        entry["runbook"] = str(runbook)
     checked["claims"].setdefault(claim, {"checks": []})["checks"].append(entry)
     _write_checked(root, checked)
     return entry

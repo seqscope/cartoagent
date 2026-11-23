@@ -375,7 +375,8 @@ def test_workspace_instructions_send_the_agent_to_the_rules(run_json, checkout, 
     run_json("workspace", "init", str(ws))
     text = (ws / "AGENTS.md").read_text()
     assert f"read `{checkout}/AGENTS.md`" in text and "*Rules*" in text and "*How to work with the user*" in text
-    assert len(text.encode()) < 3000      # short: the two rules an agent must have before it reads anything else
+    assert "A public Runbook" in text and "Never copy its files" in text and "say so and ask how to go on" in text
+    assert len(text.encode()) < 3500      # short: the few rules an agent must have before it reads anything else
     (ws / "AGENTS.md").write_text(workspace._OLD_AGENTS_MD[0].format(home=checkout))
     assert run_json("workspace", "init", str(ws))[1]["result"]["agents_md"] == "refreshed"
     assert (ws / "AGENTS.md").read_text() == text

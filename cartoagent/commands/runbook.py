@@ -210,10 +210,17 @@ def cmd_transcript(args):
     source = transcript.kind_of(session)
     if source is None:
         raise UserFixableError(
-            f"{session} is not a Claude Code session (a .jsonl file with its user and assistant entries); export "
+            f"{session} cannot be read as a conversation: it is neither a Claude Code session nor a log with one "
+            "JSON object per line that says who spoke (role, type or source) and what (content or text). Export "
             "the conversation with your agent's own command and pass that file "
             f"({', '.join(transcript.EXPORT_SUFFIXES)}: kept as exported)")
     sid = Path(session).stem
+    if source == "log":
+        # the file name of a log is often the same for every conversation (transcript_full.jsonl): a few
+        # characters from its first line keep two conversations of one day apart
+        import hashlib
+        with open(session, "rb") as fh:
+            sid = f"{sid[:24]}-{hashlib.sha256(fh.readline()).hexdigest()[:8]}"
     if source == "export":
         date = args.date or dt.date.fromtimestamp(Path(session).stat().st_mtime).isoformat()
         first = folder / "transcripts" / f"{date}_{sid}.export{Path(session).suffix.lower()}"
@@ -227,15 +234,18 @@ def cmd_transcript(args):
             cli.echo(f"  {first.name} holds another conversation and was left as it is; this one got a number "
                      "in its name")
         if args.replies or args.title:
-            cli.echo("  --replies and --title apply to a Claude Code session only; the export was not changed")
+            cli.echo("  --replies and --title apply to a Claude Code session or a conversation log (.jsonl) "
+                     "only; the export was not changed")
         return {"runbook": args.name, "session": str(session), "out": str(out), "entries": None, "kind": source,
                 "bytes": size, "note": transcript.EXPORT_NOTE, "target": state}
     kind = "dialogue" if args.replies else "prompts"
-    out = folder / "transcripts" / f"{args.date or _session_date(session)}_{sid[:8]}.{kind}.md"
-    n = transcript.export(session, out, replies=args.replies, title=args.title)
+    name = sid if source == "log" else sid[:8]
+    out = folder / "transcripts" / f"{args.date or _session_date(session)}_{name}.{kind}.md"
+    n = transcript.export(session, out, replies=args.replies, title=args.title,
+                          what="the conversation log" if source == "log" else "Claude Code session")
     what = transcript.describe(session)
     cli.echo(f"{out}: {n} entries")
-    cli.echo(f"  session {session} ({what['span']})")
+    cli.echo(f"  {'conversation log' if source == 'log' else 'session'} {session} ({what['span']})")
     cli.echo(f"  first prompt: {what['first_prompt'] or '(none)'}")
     if found:
         cli.echo("  This is the latest Claude Code session of the current folder. If you worked in another coding "
@@ -393,18 +403,23 @@ def register(subparsers):
         description="Put the record of a session into the Runbook's transcripts/. A Claude Code session file "
                     "(.jsonl; without --session the latest one of the current folder) is written as Markdown: the "
                     "user's prompts, and with --replies the agent's replies; tool calls and tool output are left "
-                    "out. The export of another coding agent, made with that agent's own command "
+                    "out. The conversation log of another coding agent (.jsonl with one JSON object per "
+                    "line that says who spoke, in role, type or source, and what, in content or text; for "
+                    "example Antigravity's transcript_full.jsonl) is given with --session and written as "
+                    "Markdown the same way. The export of another coding agent, made with that agent's own command "
                     f"({', '.join(transcript.EXPORT_SUFFIXES)}), is given with --session and copied unchanged to "
                     "transcripts/<date>_<name>.export.<ext>: it is not filtered, so review it before Promotion. "
-                    "Any other file is refused (exit 4); no other agent's session format is read. With "
+                    "Any other file is refused (exit 4). With "
                     f"{agents.ENV_AGENT} naming another agent, --session is required. The message names the "
                     "session file, its time span and its first prompt.")
     p.add_argument("name")
     p.add_argument("--session", metavar="FILE",
-                   help="a Claude Code session .jsonl (default: the latest session of the current directory), or "
+                   help="a Claude Code session .jsonl (default: the latest session of the current directory), "
+                        "the conversation log of another coding agent (.jsonl, one JSON object per line), or "
                         "the export of another coding agent (.md, .txt, .html, .json), kept as it is")
     p.add_argument("--replies", action="store_true",
-                   help="include the agent's replies (*.dialogue.md); a Claude Code session only")
+                   help="include the agent's replies (*.dialogue.md); a Claude Code session or a "
+                        "conversation log (.jsonl) only")
     p.add_argument("--title", help="document title")
     p.add_argument("--date", help="date prefix of the file name (default: the session's first message)")
     p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",

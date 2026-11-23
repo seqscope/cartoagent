@@ -5,7 +5,10 @@ who gives a similar prompt to an agent should get similar results, so the prompt
 Runbook keeps. A reader reads a Runbook in a web browser, in three pages that cartoagent writes, and works on it
 in JupyterLab, in its notebooks. A Runbook has no `README.md`.
 
-The public Runbook [compare-models-kidney](../runbooks/compare-models-kidney/index.html) is the example to follow.
+The public Runbook [compare-models-kidney](../runbooks/compare-models-kidney/index.html) shows what a finished
+Runbook looks like. It is an example of the layout only: a new Runbook never copies its files, and never takes its
+regions, gene sets, scripts, names, notebooks, claims or numbers. Every result is made in the new Runbook from the
+Dataset. When a public Runbook already answers what you ask, the agent says so and asks how to go on.
 [Working with an agent](working-with-an-agent.md) explains what to ask the agent and how to read the results.
 
 ## Create
@@ -190,8 +193,9 @@ the fic route.
 - **Transcripts.** With Claude Code, `cartoagent runbook transcript <name>` exports the latest session of the
   current directory: your messages only by default, add `--replies` for the agent's replies too. Pass
   `--session FILE` for another session. With another agent, export the conversation to a local file with the
-  agent's own command and pass that file with `--session FILE`: it is kept as exported, not filtered, so read it
-  before Promotion. An agent with no export leaves no Transcript ([Using your coding agent](../coding-agents.md)).
+  agent's own command and pass that file with `--session FILE`: a log with one JSON object per line that says who spoke and what (Codex's session file, Antigravity's `transcript_full.jsonl`) is written as Markdown like a Claude Code session, without tool output; any other file is kept as exported, not filtered, so read it
+  before Promotion. An agent with no export leaves no Transcript ([Using your coding agent](../coding-agents.md)),
+  and `runbook check` then notes "no Transcript was saved".
 - **Choices.** Note each scientific choice and its reason in the note above the step, when it is made.
 
 ## Keep the notebooks honest

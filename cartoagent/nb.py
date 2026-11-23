@@ -464,6 +464,15 @@ def _option_args(options):
     return out
 
 
+def _is_file(path):
+    """Whether `path` names a file. A text that cannot be a file name at all (longer than the file system
+    allows: "File name too long") names none."""
+    try:
+        return Path(path).is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def _option_values(argv, opts):
     """The values of an option in an argument list (`--out x`, `-o x`, `--out=x`)."""
     out = []
@@ -701,7 +710,13 @@ class Notebook:
         sp = self._abs(script)
         scripts = self.unit / "scripts"
         if not sp.is_file() or scripts.resolve() not in sp.resolve().parents:
-            raise StepFailed(f"nb.script: {script} is not a saved script in {self.unit_rel}/scripts/", exit_code=4)
+            # (a file that is there but in another folder: say the two ways out; a notebook runs only the
+            # scripts of its own folder, so that the folder can be read and re-run by itself)
+            advice = ("there is no such file" if not sp.is_file() else
+                      f"a notebook runs only the scripts of its own folder: copy the script into "
+                      f"{self.unit_rel}/scripts/, or run the step in a notebook of the folder that owns the script")
+            raise StepFailed(f"nb.script: {script} is not a saved script in {self.unit_rel}/scripts/ ({advice})",
+                             exit_code=4)
         argv = [self._unit_path(sp), *[str(a) for a in args], *_option_args(options)]
         if out is not None:
             argv += ["--out", str(self._out_path(out))]
@@ -917,8 +932,10 @@ class Notebook:
         seen = {runfile.rel_path(o, self.root) for o in written}
         read_entries = []
         for r in reads:
+            if not _is_file(r):         # also a long text that only looked like a path (a --genes list)
+                continue
             rel = runfile.rel_path(r, self.root)
-            if rel not in seen and Path(r).is_file():
+            if rel not in seen:
                 seen.add(rel)
                 read_entries.append(runfile.file_entry(r, self.root))
         need_entries = []

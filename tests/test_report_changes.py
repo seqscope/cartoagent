@@ -715,3 +715,50 @@ def test_state_is_what_a_recheck_stores(fx):
     assert lead["judgements"] == [] and shapes.state_problems(lead) == []
     with pytest.raises(KeyError):
         changes.state(fx.root, c, words, "c_nobody")
+
+
+def test_a_record_written_elsewhere_in_the_runbook_counts(fx):
+    """`annotate apply --names-out` is typed in the shell, in the folder above the Runbook, and writes its Record
+    beside the annotations: the folder of the Names table holds none, and the paths of the Record start at the
+    folder the command was typed in. The Names table still has a Record of what it was made from, so the
+    export does not say it has none."""
+    import json
+    from cartoagent.report import export as E
+    words = C.load(fx.claims)
+    rec = json.loads((fx.root / S.NAMES_RECORD).read_text())
+    (fx.root / S.NAMES_RECORD).unlink()
+    c = export(fx)
+    assert [j["record"] for j in c["judgements"] if j["path"] == S.NAMES] == [None]     # none beside the table
+    assert changes.no_recorded_basis(fx.root, c, words) == {S.NAMES: ["c_names"]}
+    above = f"personal/{fx.root.name}/"
+    rec.update(cwd=str(fx.root.parent.parent), outputs=[above + S.NAMES],
+               inputs={"evidence": above + S.FLOW_TABLE, "evidence_sha256": rec["inputs"]["evidence_sha256"]})
+    elsewhere = "common/annotate.annotations.provenance.json"
+    (fx.root / elsewhere).write_text(json.dumps(rec))
+    assert changes.records_elsewhere(fx.root) == {S.NAMES: elsewhere}
+    assert changes.no_recorded_basis(fx.root, c, words) == {}
+    spec = type("Spec", (), {"collected": c, "words": words})
+    assert E.no_basis_lines(fx.root, spec) == []
+    # a Record of a command that writes no Judgement, or one that stores no input with its hash, does not count
+    (fx.root / elsewhere).write_text(json.dumps(dict(rec, argv=["cartoagent", "composition"])))
+    assert changes.no_recorded_basis(fx.root, c, words) == {S.NAMES: ["c_names"]}
+    (fx.root / elsewhere).write_text(json.dumps(dict(rec, inputs={"evidence": above + S.FLOW_TABLE})))
+    assert changes.no_recorded_basis(fx.root, c, words) == {S.NAMES: ["c_names"]}
+
+
+def test_the_note_about_a_file_with_no_record_can_be_followed(fx):
+    """What remains of the note says that nothing has to be run again, and names commands that are typed in a
+    terminal: it never sends the reader to a notebook, which refuses those commands."""
+    from cartoagent.report import export as E
+    words = C.load(fx.claims)
+    (fx.root / S.NAMES_RECORD).unlink()
+    spec = type("Spec", (), {"collected": export(fx), "words": words})
+    (line,) = E.no_basis_lines(fx.root, spec)
+    assert line.endswith(
+        "A change of such a file itself is found and makes a Draft; a change of the evidence behind it is not "
+        "found. Nothing has to be run again for this, and a file written by hand has no Record. A Names table or "
+        "a verdicts table gets its Record from the command that writes it, typed in a terminal and not in a "
+        "notebook cell (names: `cartoagent annotate apply --names-out`; verdicts: `cartoagent annotate verify "
+        "--merge`); keep the Record that command writes beside its other results.")
+    assert "run its notebook" not in line and "notebook run" not in line
+    assert E.no_basis_short(line)[2] == f"Nothing to do now. The file: {S.NAMES}."

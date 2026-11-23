@@ -6,7 +6,9 @@ from the Catalog's molecules and reports shares.
 ## The gene-sets file
 
 One file feeds `composition --gene-sets`, `plot marker-shares` and `marker-ceiling`, so every table and figure
-reads the same decision.
+reads the same decision. Keep it, and any other input file written by hand (a marker list for `--genes-tsv`, a
+groups table), in the Runbook's `inputs/` folder (`<runbook>/inputs/<sets>.tsv`), not loose beside
+`runbook.yaml`; a notebook that reads it lists it in `needs` (`../../inputs/<sets>.tsv`).
 
 ```text
 set	gene	match	class
@@ -17,7 +19,9 @@ set	gene	match	class
 - `match`: the set's **matching labels**, the labels that should hold its markers, as items `LAYER:K,K` or
   `LAYER:NAME`, or `NAME` / `GROUP` for every layer (with `--groups`), separated by `;`. An item for a model also
   covers its `-cell` layer. Which label matches is the **user's decision**: show the candidates (genes, crosstab,
-  `characterize-programs`) and ask; record the answer in the file and in the note above the step that reads it. Never pick it silently.
+  `characterize-programs`) and ask, before you read any share; record the answer in the file and in the note above
+  the step that reads it. Never pick it silently. Give every model the same number of matching labels per set, or
+  say why not.
 - `class` (optional): sets that match the same labels form one marker class; this column overrides that.
 - Markers must be specific at the panel's resolution: a gene expressed by two compartments puts a share ceiling on
   both. Check each marker on a map (`draw genes`) before trusting a share.

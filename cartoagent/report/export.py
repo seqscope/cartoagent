@@ -93,7 +93,9 @@ def _reach(root):
 def no_basis_lines(root, spec):
     """One plain line (or none) about the saved files a claim rests on that have no Record of what they were
     made from: for them a change of their evidence cannot be found. Printed as a warning and put in the notes
-    of the page."""
+    of the page. A file whose Record a Judgement command wrote elsewhere in the Runbook is not named: `annotate
+    apply --names-out` and `annotate verify --merge` are typed in the shell and write their Record beside the
+    annotations, not beside the Names table (`changes.records_elsewhere`)."""
     from cartoagent.report import changes
     find = getattr(changes, "no_recorded_basis", None)
     found = find(root, spec.collected, spec.words) if find else {}
@@ -107,8 +109,11 @@ def no_basis_lines(root, spec):
     return [f"{len(names)} saved file(s) that {who} rest{'s' if len(parts) == 1 else ''} on have no Record of "
             "what they were made from "
             f"({shown}). A change of such a file itself is found and makes a Draft; a change of the evidence "
-            "behind it is not found. For that, the command that made the file must have written its Record (for "
-            "names: `cartoagent annotate apply --names-out`)."]
+            "behind it is not found. Nothing has to be run again for this, and a file written by hand has no "
+            "Record. A Names table or a verdicts table gets its Record from the command that writes it, typed in "
+            "a terminal and not in a notebook cell (names: `cartoagent annotate apply --names-out`; verdicts: "
+            "`cartoagent annotate verify --merge`); keep the Record that command writes beside its other "
+            "results."]
 
 
 def no_basis_short(note, names=None):
@@ -179,6 +184,13 @@ def need_outputs(root, report_notebook=False, write_page=True):
                 "outputs of that run. This happens when the file is changed while it runs: save and close it "
                 f"in the editor where it is open, then run: {export_cmd}")
         return
+    elsewhere = rbmod.run_elsewhere(root, rows)
+    if elsewhere:      # copied here with their outputs: nothing shows that the results were made in this Runbook
+        raise errors.UserFixableError(
+            f"{stopped}: {len(elsewhere)} notebook{'' if len(elsewhere) == 1 else 's'} of this Runbook "
+            f"{'was' if len(elsewhere) == 1 else 'were'} run in another Runbook ({elsewhere[0][1]}), so the "
+            "outputs and results were not made here: " + ", ".join(rel for rel, _ in elsewhere)
+            + ". Run: " + ", then ".join([for_runbook(RUN_OUT_OF_DATE, name), export_cmd]))
     found = rbmod.without_outputs(root, rows, skip=(own,))
     if not found:
         return
@@ -952,6 +964,8 @@ def next_steps(pending, runbook=None):
         recheck = "cartoagent report recheck"
         out += ["To turn the Draft into the Report, ask the agent:",
                 f"    \"{ASK_AGENT}\"",
+                "If you are the agent: hand this over as a Draft. Read the marked claims again only when the user "
+                "asks for the Report, one claim at a time, and tell the user that the re-checks are your own.",
                 "You can record your own reading of a marked Claim as well:",
                 "    " + for_runbook(f'{recheck} --claim {claims[0]} --by user --note "{USER_NOTE}"', runbook)]
         if len(claims) > 1:
