@@ -637,7 +637,9 @@ def _run(notebook, cells, timeout, save, progress):
             runfile.save(path, runfile.empty(rel), partial=True)
         block = {"ok": True, "date": datetime.datetime.now().isoformat(timespec="seconds"),
                  "code_sha256": code_before, "seconds": seconds,
-                 "cartoagent": {"version": __version__, "commit": tools.code_version().get("commit")}}
+                 "cartoagent": {"version": __version__, "commit": tools.code_version().get("commit")},
+                 # the Runbook this run was made in: a run file copied to another Runbook still names this one
+                 "runbook": runfile.runbook_name(root)}
         if not save:
             # the notebook file does not hold the outputs of this run (--no-save, or it was changed while it
             # ran): said here, so that the run is not taken for one whose outputs are stored

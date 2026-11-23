@@ -43,15 +43,17 @@ ROWS = [
      "skill": "characterize-programs",
      "example": "cartoagent plot markers OUT.markers.tsv --pseudobulk OUT.pseudobulk.tsv -d DS --top 5 -o OUT"},
     {"id": "crosstab-table",
-     "ask": "crosstab: a table of how the labels of two layers overlap",
+     "ask": "crosstab: a table of how the labels of two layers overlap, per region or for several regions "
+            "together, with two agreement numbers (NMI, ARI)",
      "steps": ["crosstab"],
      "skill": "compare-annotations",
-     "example": "cartoagent crosstab -d DS -r ROIS.geojson --a LAYER_A --b LAYER_B -o OUT"},
+     "example": "cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B --hard --pool NAME -o OUT"},
     {"id": "crosstab-figure",
      "ask": "crosstab figure: heatmap, or dot plot with share bars",
      "steps": ["crosstab", "plot crosstab --style dot"],
      "skill": "compare-annotations",
-     "example": "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage -o OUT"},
+     "example": "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage "
+                "--titles 'NAME_A,NAME_B' -o OUT"},
     {"id": "flows",
      "ask": "flows between the labels of two or three layers (Sankey): one figure per region, or one for "
             "several regions together",
@@ -178,9 +180,14 @@ EXAMPLES = {
                 "`cartoagent pseudobulk` (several ROIs together) and keeps every gene that passes (--top 0): "
                 "this is the markers table `cartoagent plot dotplot --block` takes. " + DS_NOTE},
     "crosstab": {
-        "lines": ["cartoagent crosstab -d DS -r ROIS.geojson --a LAYER_A --b LAYER_B -o OUT",
-                  "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage -o OUT"],
-        "note": "The first line writes the table OUT.crosstab.tsv, the second draws it. " + DS_NOTE},
+        "lines": ["cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B -o OUT",
+                  "cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B --hard --pool NAME -o OUT.pooled",
+                  "cartoagent plot crosstab OUT.pooled.crosstab.tsv -d DS --style dot --bars top --coverage "
+                  "--titles 'NAME_A,NAME_B' -o OUT.pooled"],
+        "note": "The first line writes OUT.crosstab.tsv with one block per ROI. The second puts all the ROIs "
+                "together under the name NAME, each molecule counted for its top label (--hard). The third draws "
+                "it, with plain names for the two layers. Each run also prints two agreement numbers of the two "
+                "layers per ROI (NMI and ARI; `nmi` and `ari` in the JSON result). " + DS_NOTE},
     "sankey": {
         "lines": ["cartoagent sankey -d DS -r ROI.geojson -l LAYER_A,LAYER_B --titles 'Cells,Pixel programs' -o OUT",
                   "cartoagent sankey -d DS -r ROIS.geojson -l LAYER_A,LAYER_B,LAYER_C --hard --pool NAME -o OUT"],
@@ -250,10 +257,12 @@ EXAMPLES = {
                   "cartoagent plot composition OUT.composition.tsv -d DS --missing --label-mode name -o OUT"],
         "note": None},
     "plot crosstab": {
-        "lines": ["cartoagent crosstab -d DS -r ROIS.geojson --a LAYER_A --b LAYER_B -o OUT",
+        "lines": ["cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B -o OUT",
                   "cartoagent plot crosstab OUT.crosstab.tsv -d DS -o OUT",
-                  "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage -o OUT.dot"],
-        "note": "The second line draws the heatmap, the third the dot plot with share bars on top."},
+                  "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage "
+                  "--titles 'NAME_A,NAME_B' -o OUT.dot"],
+        "note": "The second line draws the heatmap, the third the dot plot with share bars on top. --titles "
+                "gives the two layers plain names for the axes and the title, in place of their ids."},
     "plot markers": {
         "lines": ["cartoagent markers -d DS -l LAYER -r ROI.geojson -o OUT",
                   "cartoagent plot markers OUT.markers.tsv --pseudobulk OUT.pseudobulk.tsv -d DS --top 5 -o OUT"],
@@ -269,7 +278,9 @@ EXAMPLES = {
         "note": None},
     "plot panel": {
         "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
-        "note": "The images come from `cartoagent draw`, whose files beside each image give its scale."},
+        "note": "The images come from `cartoagent draw`, whose files beside each image give its scale. An "
+                "image drawn with `cartoagent draw --scalebar` keeps its own scale bar and gets no second one "
+                "here. For a title that holds a comma, give --titles once per image."},
     "plot dotplot": {"lines": DOTPLOT_LINES, "note": DOTPLOT_NOTE,
                      "title": "example (two layers in one region; run the first two lines once per layer; the "
                               "last line draws the figure again with wider cells):"},

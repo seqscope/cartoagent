@@ -18,11 +18,18 @@ responses are saved in OUT.llm/ (local, untracked; reused unless --no-reuse) and
 The merge refuses (exit 4, nothing written) a missing manifest, a bundle that changed since the prompts were
 written, a missing batch answer and any malformed record. OUT.verdicts.tsv has the columns K verdict label alias
 second_best confidence upheld class_disagreement issue evidence current_name provenance, then unit,
-annotator_class, verifier_class, proposed_label, proposed_alias, verifier, batch, inherited_verdict. Rows with
+annotator_class, verifier_class, proposed_label, proposed_alias, verifier, batch, inherited_verdict, annotator, self_check. Rows with
 class_disagreement 1 go to the user. --inherited PRIOR.tsv records a prior verdict per factor and writes
 OUT.agreement.tsv (for `annotate ingest --audit` and `plot verdicts --vs inherited`); the prior verdicts never
 reach the prompts. The names stay DRAFT: nothing here writes a Names table.
 
+Who wrote what: a review file names its writer in a top-level "verifier" field (the verify prompt asks for it; API
+mode writes the answering model); a file without it is taken to be written by the agent of this shell. The annotator
+is the one `annotate apply` recorded for these annotations. When the two are the same in agent mode, --merge prints a
+warning (the names were checked by the agent that wrote them: not an independent check) and writes it into the
+merged table: the columns annotator and self_check (1 on those rows) of OUT.verdicts.tsv, and the notes of its Record.
+
+When OUT lies in a Runbook both Records store their paths relative to it.
 Both Records (OUT.verify.provenance.json and OUT.verdicts.provenance.json) store a sha256 beside each input file
 they name (basis_hashes: the evidence, the annotations, and for the merge the review answers and the --inherited
 table), so a verdicts table can be found older than what it was made from. The API responses in OUT.llm/ are not
@@ -36,7 +43,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from cartoagent import tools
-from cartoagent.annotate import llm, verify as V
+from cartoagent.annotate import llm, records as AR, verify as V
 from cartoagent.cli import echo
 from cartoagent.errors import UserFixableError
 
@@ -150,20 +157,29 @@ def _merge(out, args, t0, extra_inputs=None, extra_notes=None):
     man = V.read_manifest(out) or {}
     reviews = [V.batch_paths(out, n)["review"] for n in man.get("batches", {})]
     answers = [str(f) for f in V.annotation_files(out, V.load_evidence(out))]
-    prov = tools.write_provenance(
-        p["verdicts"][:-len(".tsv")], kind=None,
-        inputs={"evidence": p["evidence"], "manifest": p["manifest"], "bundle_sha256": man.get("bundle_sha256"),
-                "reviews": reviews, "inherited": args.inherited, "annotations": answers,
+    root = AR.runbook_folder(out)           # Records hold paths relative to the Runbook the files lie in
+    who = res["who"]
+    prov = AR.write(
+        p["verdicts"][:-len(".tsv")], root,
+        inputs={"evidence": AR.full(root, p["evidence"]), "manifest": AR.full(root, p["manifest"]),
+                "bundle_sha256": man.get("bundle_sha256"),
+                "reviews": [AR.full(root, f) for f in reviews], "inherited": AR.full(root, args.inherited),
+                "annotations": [AR.full(root, f) for f in answers],
                 **basis_hashes(p["evidence"], args.inherited, annotations=answers, reviews=reviews),
-                **(extra_inputs or {})},
+                **{k: [AR.full(root, f) for f in v] for k, v in (extra_inputs or {}).items()}},
         outputs=res["outputs"],
         params={"verifier": args.verifier, "prompt_version": V.PROMPT_VERSION,
                 "elapsed_s": round(time.time() - t0, 2)},
         notes={"counts": res["counts"], "units": res["units"], "n_corrected": res["n_corrected"],
                "n_class_disagreement": res["n_disagree"],
                "agreement": {k: v for k, v in (res["agreement"] or {}).items() if k != "path"} or None,
+               "annotator": who["annotator"], "annotator_source": who["annotator_source"],
+               "verifiers": who["verifiers"], "self_check": who["self_check"],
+               "self_check_batches": who["self_check_batches"], "unnamed_reviews": who["unnamed_batches"],
                "next": nxt, **(extra_notes or {})})
     _echo_merge(res)
+    if who["self_check"]:
+        log.warning("%s", V.self_check_message(who, out))
     for o in res["outputs"] + ([str(prov)] if prov else []):
         echo(f"  {o}")
     echo(f"next: {nxt}")
@@ -203,9 +219,11 @@ def run(args):
         nxt = (f"the agent answers {p['anchor_prompt']} (-> {p['anchor']}), then each verify prompt "
                f"({', '.join(prompts)}) with its review JSON ({', '.join(reviews)}); then run "
                f"`cartoagent annotate verify {out} --merge`")
-        prov = tools.write_provenance(
-            f"{out}.verify", kind=None,
-            inputs={"evidence": p["evidence"], "annotations": emitted["files"],
+        root = AR.runbook_folder(out)
+        prov = AR.write(
+            f"{out}.verify", root,
+            inputs={"evidence": AR.full(root, p["evidence"]),
+                    "annotations": [AR.full(root, f) for f in emitted["files"]],
                     **basis_hashes(p["evidence"], annotations=emitted["files"])},
             outputs=emitted["outputs"],
             params={"verifier": "agent", "batch": args.batch, "prompt_version": V.PROMPT_VERSION,

@@ -295,6 +295,57 @@ def test_missing_remote_file(store, monkeypatch):
         open_dataset("s3://toy-bucket/data/nothing-here")
 
 
+def test_no_network_is_a_failed_read_with_the_next_step(env, monkeypatch, caplog):
+    """A name that cannot be looked up or a refused connection: exit 5 (a failed read), in plain words, with
+    what to do. An answer of the server (HTTP 404) and a cut-off body stay exit 4."""
+    import socket
+    from cartoagent.errors import ToolFailure
+    ref = "s3://toy-bucket/data/single/catalog.yaml"
+    from cartoagent.dataset import NO_NETWORK_ADVICE as advice
+    assert "Run the command once more" in advice and "do not copy a cache from another folder" in advice
+    cases = [
+        (urllib.error.URLError(socket.gaierror(8, "nodename nor servname provided, or not known")),
+         "the name of the server could not be looked up ([Errno 8] nodename nor servname provided, or not known)"),
+        (urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")),
+         "the connection was refused or blocked ([Errno 61] Connection refused)"),
+        (urllib.error.URLError(PermissionError(1, "Operation not permitted")),
+         "the connection was refused or blocked ([Errno 1] Operation not permitted)"),
+        (TimeoutError("timed out"), "the server did not answer in time (timed out)"),
+        (urllib.error.URLError("network down"), "the server could not be reached (network down)"),
+    ]
+    for raised, why in cases:
+        def fail(url, timeout=None, raised=raised):
+            raise raised
+        monkeypatch.setattr(D.urllib.request, "urlopen", fail)
+        with pytest.raises(D.NoNetwork) as e:
+            D.fetch(ref)
+        assert str(e.value) == f"cannot read {ref}: {why}. {advice}"
+        assert e.value.exit_code == 5 and isinstance(e.value, ToolFailure) and isinstance(e.value, UserFixableError)
+    with pytest.raises(D.NoNetwork):
+        open_dataset(ref)
+    # a cached copy is still used, with a warning that does not say to stop
+    dest = D.remote_cache_path(ref)
+    dest.parent.mkdir(parents=True)
+    dest.write_text("x: 1\n")
+    import os
+    import time
+    old = time.time() - (D.MAX_AGE_HOURS + 1) * 3600
+    os.utime(dest, (old, old))
+    assert D.fetch(ref) == dest
+    assert "using the cached copy" in caplog.text and "Stop and tell the user" not in caplog.text
+    assert D.network_failure(OSError("disk")) is None and D.network_failure(ValueError("x")) is None
+
+
+def test_no_network_exit_code_and_json(run_json, env, monkeypatch):
+    def fail(url, timeout=None):
+        raise urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+    monkeypatch.setattr(D.urllib.request, "urlopen", fail)
+    code, payload = run_json("info", "s3://toy-bucket/data/single/catalog.yaml")
+    assert code == 5 and payload["error"] == "NoNetwork"
+    assert payload["message"].startswith("cannot read s3://toy-bucket/data/single/catalog.yaml: the connection was "
+                                         "refused or blocked ([Errno 61] Connection refused). Run the command once more")
+
+
 # ---------------------------------------------------------------- real CartoStore
 
 @pytest.mark.network

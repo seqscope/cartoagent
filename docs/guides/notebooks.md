@@ -11,7 +11,7 @@ results that count are kept:
   changed.
 
 Every file, list and field named on this page is described in the [Notebooks reference](../reference/notebooks.md).
-The worked example is the public Runbook [compare-models-kidney](../runbooks/compare-models-kidney/index.html).
+The examples on this page are from the public Runbook [compare-models-kidney](../runbooks/compare-models-kidney/index.html); it shows the layout, and its files and results are not copied into another Runbook.
 How to work with an agent on a Runbook is on its own page: [Working with an agent](working-with-an-agent.md).
 
 ## Finding your way: the front page
@@ -317,7 +317,9 @@ word:
 A notebook that was written and never run as a whole reads "never run". When any notebook of the Runbook does
 not hold the outputs of its run, its first line says why, and the last line gives the one command that puts it
 right, for example "Not ready to hand over: 2 notebooks do not hold the outputs of a run. Run: cartoagent notebook run
---out-of-date --all --runbook kidney-glomeruli". The reason is one of three:
+--out-of-date --all --runbook kidney-glomeruli". A notebook that was copied from another Runbook with its
+outputs is named in the same way ("this notebook was run in another Runbook (NAME), so its outputs were not
+made here"), and the same command runs it here. Otherwise the reason is one of three:
 
 - "this notebook was never run as a whole, so its file holds no outputs (9 code cells). Run: ..."
 - "cell 3 holds no stored output. This happens when cells were run one at a time, when a cell was added after the last run, when the notebook was run
@@ -470,8 +472,11 @@ What makes a Draft:
 - a number a claim quotes reads differently at the digits shown, or its row is gone;
 - a figure behind a claim was made again from different data (new colours or a new size alone do not count);
 - a saved file a claim rests on, such as a Names table, changed, or is older than what it was based on
-  (the second needs the Record of the command that made the file, for example `annotate apply --names-out`;
-  when a file has none, the export prints a warning and the page carries a note that says so);
+  (the second needs the Record of the command that made the file, for example `annotate apply --names-out`,
+  wherever in the Runbook that command put it; when a file has none, as a file written by hand, the export
+  prints a note and the page says so: "... have no Record of what they were made from (...). A change of such
+  a file itself is found and makes a Draft; a change of the evidence behind it is not found. Nothing has to be
+  run again for this, and a file written by hand has no Record.");
 - the status of a claim was changed;
 - a claim is new and has never been checked (so the first export of every Report is a Draft);
 - something is not in order: a notebook is out of date or fails, a display item is not verified, a result was

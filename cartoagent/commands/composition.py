@@ -136,6 +136,34 @@ def num(x, nd=6):
     return None if math.isnan(x) or math.isinf(x) else round(x, nd)
 
 
+def warn_stored_names(ds, layer_ids):
+    """One warning line when a table is written with the stored Catalog names although the Runbook has a Names
+    table with draft rows for one of its layers (no --draft-names, no --names for that layer): the figures drawn
+    with --draft-names then show other names than the table. Nothing written changes. Returns the message, or
+    None."""
+    from cartoagent import names as nmod   # lazy: data layer
+    if ds is None or getattr(ds, "draft_names", False):
+        return None
+    given = set(getattr(ds, "name_overrides", None) or {})
+    hit = []
+    for lid in layer_ids:
+        try:
+            if nmod._model_of(lid) in given:
+                continue
+            path = nmod.runbook_table(ds, lid)
+            if path is not None and len(nmod.applied_rows(path, draft=True)) > len(nmod.applied_rows(path)):
+                hit.append(str(lid))
+        except Exception:   # noqa: BLE001 - no readable Names table for this layer: nothing to warn about
+            continue
+    if not hit:
+        return None
+    msg = (f"the Runbook has draft names for {', '.join(hit)}, but this table is written with the names stored in "
+           "the Catalog, so it will not match figures drawn with draft names. Add --draft-names to this command to "
+           "write the draft names")
+    log.warning("%s", msg)
+    return msg
+
+
 def summarize(comp, top=3):
     """[{roi, layer, coverage, labeled_mass, total_count, top: [{K, name, fraction}]}] per (roi, layer)."""
     out = []
@@ -325,6 +353,7 @@ def run(args):
             comp = S.composition(ds, df, df.attrs["layers"], hard=args.hard)
     miss = missing_rois(inputs, comp["roi"].unique() if len(comp) else [])
     path = write_tsv(comp, f"{out}.composition.tsv")
+    names_warning = None if args.groups else warn_stored_names(ds, layer_ids)
     outputs = [path]
     seg, summ = None, None
     if args.seg_metrics:
@@ -361,7 +390,7 @@ def run(args):
     res = {"dataset": ds.name, "sample": ds.sample, "layers": layer_ids, "hard": args.hard,
            "groups": args.groups, "route": inputs["route"], "method": method["method"],
            "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
-           "empty_rois": miss, "summary": summary}
+           "empty_rois": miss, "summary": summary, "names_warning": names_warning}
     if summ is not None:
         res["top_factors"] = [{k: (num(v) if isinstance(v, float) else v) for k, v in r.items()}
                               for r in summ.to_dict("records")]

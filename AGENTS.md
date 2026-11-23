@@ -42,6 +42,9 @@ Workspace), write them with the checkout's path in front.
   only when the user says it is public. Commit a group Runbook (`runbook commit`, local) only when asked. In a
   Workspace never run `git clone`, `fetch`, `pull` or `push`: the user runs them; give the exact commands, with
   `https://github.com/...` URLs. Never commit or push the checkout unless asked.
+- **A public Runbook shows the layout only.** Never copy the files of a Runbook under `<checkout>/runbooks/`, and
+  never take its regions, gene sets, scripts, names, notebooks, claims or numbers: every result is made in your
+  Runbook from the Dataset. When a public Runbook already answers what the user asks, say so and ask how to go on.
 - **Public data only.** Remote Catalogs are read anonymously (CartoStore or another public bucket), never with AWS
   credentials (`docs/adr/0001-public-catalogs-only.md`). A local Run directory the user gives may also be read,
   with its FICTURE2 output (`docs/adr/0010-local-ficture2-route.md`).
@@ -62,8 +65,10 @@ Workspace), write them with the checkout's path in front.
 - **Exit code 3 means ask the user.** Show the `choices` from the JSON result, in plain words (with your tool's
   question form if it has one), and wait.
 - **Exit code 5 is a failed read or a failed tool.** Run the same command once more before changing anything.
-  When your commands cannot reach the network at all (your tool runs them in a sandbox), tell the user which
-  setting of the tool to change; do not work around it. Do not work around it either when no notebook session
+  When your commands cannot run cartoagent or reach the network at all (your tool runs them in a sandbox:
+  "operation not permitted", `NoNetwork`, or `cartoagent doctor` says "CartoStore: NOT reachable"), stop and tell
+  the user which setting of the tool to change; do not work around it, and never copy a cache or results from
+  another folder. Do not work around it either when no notebook session
   can start ("nothing was run: this shell may not open a local connection", `NoLocalConnection`; rare, since
   notebooks also run without a local connection): stop, and tell the user to allow local network access for
   commands in their tool or to run the command of the message themselves.
@@ -72,7 +77,8 @@ Workspace), write them with the checkout's path in front.
   folder you were started in; do not build file paths from variables or `$(...)`. Edit files with your
   file-editing tool or a saved Python script run with `<checkout>/.venv/bin/python`, not with `sed`, `awk` or
   `perl` scripts (read-only `sed -n 1,40p FILE` is fine). A notebook (`.ipynb`) is edited with your notebook
-  tool, or with a saved Python script that uses `nbformat` (installed in the checkout's `.venv`). If you start
+  tool, or with a saved Python script that uses `nbformat` (installed in the checkout's `.venv`). Such a script
+  is saved in the `cache/` of the common group it belongs to, not in a temporary folder outside the Workspace. If you start
   helper agents, give them these rules.
 - **Say who you are in what you record.** When you write names or verdicts, pass your own name
   (`--annotator "<tool> agent"`, `--author`, the `verifier` field), or have `CARTOAGENT_AGENT` set to it.
@@ -130,8 +136,8 @@ Workspace), write them with the checkout's path in front.
   reason in that note (there is no Decisions section), and the Transcript at the end of a session. A Runbook has
   no README: its pages are written by cartoagent from `runbook.yaml`, `prompts/` and `summary/claims.yaml`. In Claude
   Code: `cartoagent runbook transcript <name>`. In another coding agent: export the conversation to a local file
-  with the tool's own command and run `cartoagent runbook transcript <name> --session FILE`; when the tool has
-  no export, say so and skip it. Never use an export that uploads (a gist, a share link).
+  with the tool's own command and run `cartoagent runbook transcript <name> --session FILE` (a log with one
+  JSON object per line is read too); when the tool has no export, say so and skip it. Never use an export that uploads (a gist, a share link).
 
 ## Development
 

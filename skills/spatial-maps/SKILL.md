@@ -181,7 +181,8 @@ what its basemap is (DAPI, H&E, transcript density) and whether its names are dr
 - Frames align only within one Sample; draw each Sample with its own `-s`. Two Samples of one tissue (serial
   sections, two platforms) overlay only through a Rigid alignment: `align search`, checked with the user, then
   `draw <kind> --rigid` (reference: "Two sections of one block").
-- `--scalebar` only on standalone images; `plot panel` draws its own scale bar.
+- `--scalebar` only on standalone images; `plot panel` draws its own scale bar (and none on an image that
+  already carries one). A panel title that holds a comma: give `--titles` once per image.
 - `--rigid`: `--bbox` and `--roi` are in the FIXED Sample's µm. Draw the fixed Sample with the same box and scale
   and the two images overlay pixel for pixel (translation rounded to whole pixels; the rigid scale is never applied).
 - `plot panel --overview` needs the overview's sidecar: draw the overview with cartoagent, not from a local TIFF.

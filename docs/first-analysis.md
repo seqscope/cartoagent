@@ -180,7 +180,8 @@ must say so; it must not describe the map from the table.
 7. Part 2: `personal/kidney-first-look/summary/results/report.draft.html` and
    `personal/kidney-first-look/index.html` exist and open in your web browser.
 8. Part 2: `personal/kidney-first-look/prompts/` holds both prompts as you typed them. The Front page
-   (`index.html`) shows them in a few bullets under "What was asked", with a link to the full prompts.
+   (`index.html`) shows them in a few bullets under "What was asked", with a link to the full prompts and the
+   line "Dataset examined: ..." that gives the Dataset's address.
 9. Part 2: the Front page opens with the answer in two or three sentences, and lists the notebook with its
    result in one line (44.5% against 13.0%).
 10. Nothing was written outside the Workspace, nothing was uploaded, and no git command was run.
@@ -484,7 +485,7 @@ To start over, delete the folder `personal/kidney-first-look`.
 | What you see | Likely cause | What to do |
 |---|---|---|
 | the agent lists no cartoagent skills, or does not know the commands | it was not started in the Workspace, or its skills folder is not read | start it in the Workspace; `cartoagent agents check` there shows what each tool finds; when the links are not followed, `cartoagent workspace init --copy-skills`, then start a new session ([Using your coding agent](coding-agents.md)) |
-| the first command that reads data fails with a network error; `doctor` says CartoStore is not reachable | the agent runs commands in a sandbox without network (Codex and Antigravity do by default) | allow network for commands in the agent's settings ([Using your coding agent](coding-agents.md)); the agent should tell you, not work around it |
+| the first command that reads data stops with `NoNetwork` (exit code 5, "no command can read the data from here"); `doctor` says "CartoStore: NOT reachable"; or the shell says "operation not permitted" when the agent starts cartoagent | the agent runs commands in a sandbox without network (Codex and Antigravity do by default), or one that may not run a program outside the Workspace (Antigravity) | allow network, or the cartoagent command, in the agent's settings ([Using your coding agent](coding-agents.md)); the agent should stop and tell you, not work around it, and never copy a cache from another folder |
 | a command fails once with exit code 5 ("could not be read after 3 attempts ... retry later") | a read from the public bucket failed; seen once in our own runs | run the same command again; nothing in the analysis needs changing |
 | `report export` exits with code 4 and says a figure "is not there" | the notebook run before it failed (often the line above) | run the notebook again, then `report export` |
 | `doctor` says `notebooks can run here: no`, or `notebook run` or `report export` stops with "nothing was run: this shell may not open a local connection" | the agent's sandbox refuses local connections and the notebook could not be run without one either | allow local network access for commands in the agent's settings, or type the command the message gives in your terminal and tell the agent to go on ([Using your coding agent](coding-agents.md#can-notebooks-run-under-your-agent)). The agent should stop and tell you; it must not write the Report another way |

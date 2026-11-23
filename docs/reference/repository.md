@@ -63,7 +63,7 @@ cartoagent/                       Python package
   tsv.py                          TSV helpers (read by header name)
   runbook.py                      Runbook create, check, promote
   pages/                          the pages of a Runbook for a web browser: front_page.py (index.html), prompt_page.py (prompt.html), report_cell.py (the first cell of the Report notebook), context.py (the notebooks, prompt and claims of one Runbook, read once), write.py (writes them and removes the files of earlier versions)
-  transcript.py                   a Runbook's Transcript: a Claude Code session (JSONL) -> Markdown; another agent's export is kept as it is
+  transcript.py                   a Runbook's Transcript: a Claude Code session or another agent's JSON-lines log -> Markdown; any other export is kept as it is
   lambda_handler.py               AWS Lambda entry point (one command per invocation)
   report/                         `cartoagent report` library. The page: spec.py (the report.yaml spec and the checks both routes share), render.py, history.py (round snapshots), sankey.py, assets/. The Report of a Runbook with notebooks: shapes.py (the files and their shapes), claims.py (claims.yaml and the record of re-checks, claims.checked.json), collect.py (from what the Report notebook's cells found to a page), changes.py (what changed since each claim was last checked), export.py (`report export`: the Report or a Draft report), convert.py (`report convert`, from report.yaml)
   annotate/                       factor annotation: scheme.py (cartloader's joint.v2 and candidates.v1 scheme, verbatim),

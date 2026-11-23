@@ -118,8 +118,9 @@ slow to correct once the Report is written.
 Open the Runbook folder and double-click `index.html`. Read in this order.
 
 1. **The answer**, in the first paragraph of the front page.
-2. **What was asked.** The prompt in a few lines, with a link to the full prompt. In your own Runbook, check
-   that nothing you asked is missing.
+2. **What was asked.** The prompt in a few lines, with a link to the full prompt, and the Dataset that was
+   examined with its full address ("Dataset examined: **kidney-sc**, read from `s3://.../catalog.yaml`"). In
+   your own Runbook, check that nothing you asked is missing and that the address is the Dataset you meant.
 3. **The findings.** There should be one for each question of the prompt, and each verdict should have a number
    beside it. "Supported" above a finding means the agent checked it against a figure and a number from a table.
 4. **The Report**, linked from the front page: every figure, with the evidence for each finding. Under each

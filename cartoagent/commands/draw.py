@@ -1715,6 +1715,8 @@ def _run(args, what, draw_one):
                                   "moving_sample": ds.sample, **{k: info["rigid"][k] for k in
                                                                  ("rigid", "draw_args", "residual_px")}}
             extra.update(info.pop("sidecar", None) or {})
+            if info.get("scalebar"):   # the image carries its own bar: `plot panel` then adds none on it
+                extra["scalebar"] = info["scalebar"]
             if expansion != 1:
                 # um_per_px in the sidecar stays in Catalog units (what orient reads); readers that draw a tissue-µm
                 # scale bar (plot panel) divide by `expansion` or use tissue_um_per_px.

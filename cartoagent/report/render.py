@@ -598,6 +598,8 @@ def render(spec, numbers, ctx_info):
         f'<div class="stat"><div class="n">{counts[s]}</div><div class="l"><span class="pill st-{s}">'
         f'{STATUS_LABEL[s]}</span></div></div>' for s in STATUSES)
     ctx_rows = "".join(f"<tr><th>{esc(str(k))}</th><td>{inline(v, ctx)}</td></tr>" for k, v in spec.context.items())
+    if rep is not None:     # where the data came from, said by runbook.yaml and not by the words of claims.yaml
+        ctx_rows = _dataset_rows(spec) + ctx_rows
     warn_html = ""
     if ctx_info.get("check_warnings") and rep is not None:
         warn_html = _warnings(ctx_info["check_warnings"])
@@ -1186,6 +1188,35 @@ def _auto_title(rep, file, info=None):
     heading = re.sub(r"[`*]", "", str((info or {}).get("heading") or "")).strip()
     # the heading names the step, and one step may write several tables: the name of the file tells them apart
     return f"{heading}: {Path(file).name}" if heading else Path(file).name
+
+
+def _dataset_rows(spec):
+    """The rows of the context block that say where the data came from: one per Alias of runbook.yaml
+    `datasets:`, with the full address of its Catalog (s3:// or https://) and the Samples runbook.yaml names
+    for it (`pages.context.datasets_of`). An Alias given by an id is shown with the id and the words that no
+    address is given; nothing is looked up. An Alias whose address the context of claims.yaml already holds
+    gets no row. The rows are made when the page is written and are part of no spec, no round and no hash, so
+    a Report written before they existed is not out of date for them. '' when nothing can be read."""
+    try:
+        from cartoagent.pages import context
+        found = context.datasets_of(context._meta(Path(spec.base)))
+    except Exception:                                   # noqa: BLE001  (the block then holds the words only)
+        return ""
+    said = " ".join(str(v) for v in spec.context.values())
+    rows = []
+    for d in found:
+        if d["address"]:
+            if d["address"] in said:
+                continue
+            where = f'<code style="overflow-wrap:anywhere">{esc(d["address"])}</code>'
+        elif d["id"]:
+            where = f"CartoStore id <code>{esc(d['id'])}</code> ({esc(context.NO_ADDRESS)})"
+        else:
+            where = esc(context.LOCAL_DATASET)
+        n = len(d["samples"])
+        samples = f"; Sample{'' if n == 1 else 's'}: {esc(', '.join(d['samples']))}" if n else ""
+        rows.append(f"<tr><th>Dataset {esc(d['alias'])}</th><td>{where}{samples}</td></tr>")
+    return "".join(rows)
 
 
 def _names_tables(spec):

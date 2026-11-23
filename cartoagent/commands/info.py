@@ -26,7 +26,7 @@ def register(subparsers):
                         "genes) for LAYER (default: the model; e.g. xeniumranger-cell). Sources: override (--names), "
                         "runbook (Names table), catalog_alias, alias_ai (AI-generated, DRAFT), K")
     p.add_argument("--top", type=int, default=8, help="top genes per factor in --factors (default 8)")
-    p.add_argument("--genes", "-g", help="comma list of genes: whether each is on the panel (in_panel), its "
+    p.add_argument("--genes", "-g", help="comma list of genes, e.g. --genes NPHS1,PODXL: whether each is on the panel (in_panel), its "
                                          "genes_bin<N>.pmtiles and count; genes not on the panel are listed "
                                          "with suggestions (exit 0)")
     p.add_argument("--full", action="store_true",

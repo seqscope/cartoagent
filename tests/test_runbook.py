@@ -1,6 +1,7 @@
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import json
 import pytest
@@ -679,6 +680,9 @@ def _toy(base, name="toy"):
     """The small notebook Runbook of tests/helpers/notebooks.py under `base`, with a prompt, so that it passes."""
     fx = NB.fixture_runbook(base, made=True, name=name)
     _add_prompt(fx.root)
+    # a Transcript, so that `runbook check` has no note about a missing one
+    (fx.root / "transcripts").mkdir(exist_ok=True)
+    (fx.root / "transcripts" / "2026-11-21_abcdef12.prompts.md").write_text("# Session\n")
     return fx
 
 
@@ -739,7 +743,8 @@ def test_never_tracked_folders_at_any_depth(workspace):
                 "common/01-tiles/notebooks/.ipynb_checkpoints/01-tiles-checkpoint.ipynb", "results/old.tsv"):
         _sized(fx.root / rel, 101 * 1024 ** 2)                     # over the hard limit, were it tracked
     rep = runbook.check(fx.root)
-    assert not rep.issues, [str(i) for i in rep.issues]
+    # no size finding; the folder JupyterLab left is named, to be deleted
+    assert [(i.level, i.path) for i in rep.issues] == [("warning", "common/01-tiles/notebooks/.ipynb_checkpoints/")]
     tracked = {rel.as_posix() for _, rel in runbook._tracked_files(fx.root)}
     assert not [t for t in tracked if "cache" in t or "backups" in t or "checkpoint" in t or t.startswith("results")]
 
@@ -846,6 +851,8 @@ def test_untracked_key_is_honoured_by_check_and_promote(checkout, workspace, run
     assert "items/01-panel/notebooks/01-panel.ipynb" in tracked and "summary/results/kept.tsv" in tracked
     assert not [t for t in tracked if t.startswith("items/01-panel/results/") or t.endswith(".html")]
 
+    for p in runbook.transcript_files(fx.root):          # --remove-private refuses to lose a Transcript
+        p.unlink()
     code, payload = run_json("runbook", "promote", "toy", "--no-transcripts", "--remove-private")
     assert code == 0, payload
     dest = checkout / "runbooks" / "toy"
@@ -1558,11 +1565,11 @@ def test_transcript_keeps_the_export_of_another_agent_unchanged(checkout, run_js
 def test_transcript_refuses_a_file_it_cannot_read(checkout, run_json, tmp_path):
     import json
     run_json("runbook", "new", "talk")
-    foreign = tmp_path / "rollout-2026-11-21.jsonl"            # another agent's session file: not parsed
-    foreign.write_text(json.dumps({"timestamp": "2026-11-21T10:00:00Z", "type": "response_item",
-                                   "payload": {"role": "user", "content": [{"text": "hi"}]}}) + "\n")
+    foreign = tmp_path / "events.jsonl"                        # JSON lines that say nothing a person said
+    foreign.write_text(json.dumps({"timestamp": "2026-11-21T10:00:00Z", "type": "tool_result", "output": "hi"})
+                       + "\nnot json\n" + json.dumps(["a", "list"]) + "\n")
     code, payload = run_json("runbook", "transcript", "talk", "--session", str(foreign))
-    assert code == 4 and "not a Claude Code session" in payload["message"]
+    assert code == 4 and "neither a Claude Code session nor a log" in payload["message"]
     assert "your agent's own command" in payload["message"]
     other = tmp_path / "chat.pdf"
     other.write_bytes(b"%PDF")
@@ -1737,3 +1744,240 @@ def test_a_runbook_that_breaks_the_structure_is_not_promoted(workspace, checkout
     private = runbook.check(root)
     assert not private.errors and len([i for i in private.warnings if i.path in ("runbook.yaml",
                                                                                  "summary/claims.yaml")]) >= 4
+
+
+# ================================================================ the conversation log of another coding agent
+
+def _antigravity_log(path):
+    """Lines shaped like Antigravity's transcript_full.jsonl: who spoke is in `type` and `source`."""
+    lines = [
+        {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE",
+         "created_at": "2026-11-23T02:58:53Z",
+         "content": "<USER_REQUEST>\nCompare the three models\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>"},
+        {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "created_at": "2026-11-23T02:58:55Z",
+         "model": "m", "input_tokens": 3, "thinking": "secret thoughts", "tool_calls": [{"name": "read_file"}]},
+        {"step_index": 2, "source": "MODEL", "type": "GENERIC", "created_at": "2026-11-23T02:59:00Z",
+         "content": "tool output that is not a reply", "media": [{"mime_type": "image/jpeg"}]},
+        {"step_index": 3, "source": "MODEL", "type": "PLANNER_RESPONSE", "created_at": "2026-11-23T03:01:00Z",
+         "content": "The table is written.", "a_new_field": {"nested": [1, 2]}},
+        {"step_index": 4, "source": "SYSTEM", "type": "CHECKPOINT", "content": "# Resuming from a compaction"},
+        {"step_index": 5, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "2026-11-23T03:05:00Z",
+         "content": "Now the infiltrate"},
+    ]
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\nnot json at all\n42\n")
+    return path
+
+
+def test_transcript_reads_the_conversation_log_of_another_agent(checkout, run_json, tmp_path):
+    from cartoagent import transcript
+    run_json("runbook", "new", "talk")
+    log = _antigravity_log(tmp_path / "transcript_full.jsonl")
+    assert transcript.kind_of(log) == "log"
+    code, payload = run_json("runbook", "transcript", "talk", "--session", str(log))
+    assert code == 0, payload
+    res = payload["result"]
+    assert res["kind"] == "log" and res["entries"] == 2 and res["first_prompt"] == "Compare the three models"
+    assert res["span"] == "2026-11-23 02:58:53 to 2026-11-23 03:05:00"
+    out = Path(res["out"])
+    assert re.fullmatch(r"2026-11-23_transcript_full-[0-9a-f]{8}\.prompts\.md", out.name)
+    text = out.read_text()
+    assert "## User · 2026-11-23 02:58:53" in text and "Compare the three models" in text and "Now the infiltrate" in text
+    # only what the user typed: no wrapper, no reply, no tool output, no thinking
+    for gone in ("USER_REQUEST", "ADDITIONAL_METADATA", "The table is written", "tool output", "secret", "Resuming"):
+        assert gone not in text
+    # with --replies the agent's replies too, and still neither tool output nor thinking
+    code, payload = run_json("runbook", "transcript", "talk", "--session", str(log), "--replies")
+    assert code == 0 and payload["result"]["entries"] == 3
+    text = Path(payload["result"]["out"]).read_text()
+    assert "## Agent · 2026-11-23 03:01:00" in text and "The table is written." in text
+    assert "tool output" not in text and "secret" not in text
+    # another conversation in a file of the same name gets a name of its own
+    other = tmp_path / "b"
+    other.mkdir()
+    (other / "transcript_full.jsonl").write_text(json.dumps({"role": "user", "content": "Another question"}) + "\n")
+    code, payload = run_json("runbook", "transcript", "talk", "--session", str(other / "transcript_full.jsonl"),
+                             "--date", "2026-11-23")
+    assert code == 0 and Path(payload["result"]["out"]).name != out.name
+    assert len(runbook.transcript_files(checkout.parent / "ws" / "personal" / "talk")) == 3
+
+
+def test_log_entries_takes_role_and_text_wherever_a_tool_puts_them(tmp_path):
+    from cartoagent import transcript
+    log = tmp_path / "rollout.jsonl"
+    lines = [
+        {"role": "system", "content": "You are an agent"},
+        {"role": "user", "content": "plain text"},
+        {"role": "assistant", "content": [{"type": "output_text", "text": "a reply"}, {"type": "tool_use"}]},
+        {"timestamp": 1795000000, "type": "response_item",
+         "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "one level down"}]}},
+        {"role": "tool", "content": "tool output"},
+        {"sender": "human", "text": "by sender"},
+        {"role": "user", "content": None},
+        {"role": 7, "content": {"unknown": True}},
+    ]
+    log.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    rows = list(transcript.log_entries(log, replies=True))
+    assert [(who, text) for _, who, text in rows] == [("User", "plain text"), ("Agent", "a reply"),
+                                                      ("User", "one level down"), ("User", "by sender")]
+    assert rows[2][0].startswith("20") and [r[2] for r in transcript.log_entries(log)] == [
+        "plain text", "one level down", "by sender"]
+    # a Claude Code session is still read as one
+    assert transcript.kind_of(_claude_session(tmp_path / "abcdef1234.jsonl")) == "claude-code"
+
+
+# ================================================================ a Runbook that was copied from another one
+
+def _name_the_run(notebook, name):
+    """Write into the run file of `notebook` that its last run of the whole notebook was made in `name`."""
+    rf = NB.read_runfile(notebook)
+    rf["clean"]["runbook"] = name
+    path = Path(notebook).with_name(Path(notebook).stem + ".run.json")
+    path.write_text(json.dumps(rf, indent=1) + "\n")
+
+
+def test_a_notebook_run_in_another_runbook_is_an_error(workspace):
+    from cartoagent.notebook import runfile
+    fx = _toy(workspace / "personal")
+    # run files written before the name was kept say nothing: no finding
+    assert runfile.made_in(NB.read_runfile(fx.tiles_nb)) is None
+    assert runbook.run_elsewhere(fx.root) == [] and not runbook.check(fx.root).issues
+    # made here: no finding
+    _name_the_run(fx.tiles_nb, "toy")
+    assert runbook.run_elsewhere(fx.root) == [] and not runbook.check(fx.root).issues
+    # the record names another Runbook: the notebook was copied here with its outputs
+    _name_the_run(fx.tiles_nb, "compare-models-kidney")
+    tiles = "common/01-tiles/notebooks/01-tiles.ipynb"
+    assert runbook.run_elsewhere(fx.root) == [(tiles, "compare-models-kidney")]
+    rep = runbook.check(fx.root)
+    assert [(i.level, i.path, i.message) for i in rep.issues] == [(
+        "error", tiles, "this notebook was run in another Runbook (compare-models-kidney), so its outputs were not "
+                        "made here. Run: cartoagent notebook run --out-of-date --all --runbook toy")]
+    # the name is the `name:` of runbook.yaml, also in a folder that was renamed (a second copy on the disk)
+    assert runfile.runbook_name(fx.root) == "toy"
+    moved = fx.root.with_name("toy 2")
+    fx.root.rename(moved)
+    assert runfile.runbook_name(moved) == "toy"
+    (moved / "runbook.yaml").write_text("not: [yaml")
+    assert runfile.runbook_name(moved) == "toy 2"
+
+
+def test_claims_checked_in_another_runbook_are_an_error(workspace):
+    fx = _toy(workspace / "personal")
+    checked = fx.root / "summary" / "claims.checked.json"
+    checked.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(*runbooks):
+        entries = [dict({"date": "2026-11-21", "by": "agent", "note": "read"}, **({"runbook": r} if r else {}))
+                   for r in runbooks]
+        checked.write_text(json.dumps({"format": "cartoagent claim checks", "format_version": 1, "removed": [],
+                                       "claims": {"c_one": {"checks": entries}, "c_old": {"checks": entries[:1]}}}))
+
+    write(None, "toy")                           # an entry without the name, then one made here
+    assert runbook.claims_checked_elsewhere(fx.root) == {}
+    write("reference", "toy")                    # copied, and c_one read again here; c_old was not
+    assert runbook.claims_checked_elsewhere(fx.root) == {"reference": ["c_old"]}
+    write(None, "reference")
+    assert runbook.claims_checked_elsewhere(fx.root) == {"reference": ["c_one"]}
+    found = []
+    runbook._check_claims_checked(fx.root, found.append)
+    assert [(i.level, i.path, i.message) for i in found] == [(
+        "error", "summary/claims.checked.json",
+        "the claims were checked in another Runbook (reference), so nobody has read them against the results of "
+        "this one: c_one. Delete summary/claims.checked.json, then run: cartoagent report export --runbook toy (it "
+        "writes a Draft that lists every claim to read again here)")]
+    checked.write_text("not json")               # a file that cannot be read is another check's finding
+    assert runbook.claims_checked_elsewhere(fx.root) == {}
+
+
+def test_recheck_entry_may_name_its_runbook():
+    from cartoagent.report import shapes
+    entry = {"date": "2026-11-21T10:00:00", "by": "agent", "note": "read again", "status": "open",
+             "wording_sha256": "0" * 64, "numbers": {}, "figures": {}, "judgements": [], "cleared": [],
+             "pending_key": "k", "tool": "cartoagent 0"}
+    obj = {"format": shapes.CHECKED_FORMAT, "format_version": shapes.CHECKED_VERSION, "removed": [],
+           "claims": {"c_one": {"checks": [entry]}}}
+    base = shapes.checked_problems(obj)
+    obj["claims"]["c_one"]["checks"] = [dict(entry, runbook="toy")]
+    assert shapes.checked_problems(obj) == base
+    obj["claims"]["c_one"]["checks"] = [dict(entry, runbook=3)]
+    assert [p for p in shapes.checked_problems(obj) if p not in base] == ["claims.c_one.checks[0]: 'runbook' must be text"]
+
+
+# ================================================================ what a hand-over tends to leave behind
+
+def test_check_warns_on_checkpoint_folders_and_notes_a_missing_transcript(workspace):
+    fx = _toy(workspace / "personal")
+    for rel in ("common/01-tiles/notebooks/.ipynb_checkpoints", "summary/.ipynb_checkpoints",
+                "common/01-tiles/cache/.ipynb_checkpoints"):
+        (fx.root / rel).mkdir(parents=True)
+        (fx.root / rel / "x-checkpoint.ipynb").write_text("{}")
+    rep = runbook.check(fx.root)
+    assert [(i.level, i.path, i.message) for i in rep.issues] == [
+        ("warning", rel + "/", "left by JupyterLab; delete the folder (it holds old copies of notebooks that "
+                               "nothing reads)")
+        for rel in ("common/01-tiles/notebooks/.ipynb_checkpoints", "summary/.ipynb_checkpoints")]
+    # no Transcript: a note with the command, which fails no check
+    for p in (fx.root / "transcripts").iterdir():
+        p.unlink()
+    rep = runbook.check(fx.root)
+    notes = [i for i in rep.issues if i.level == "note"]
+    assert not rep.errors and len(rep.warnings) == 2 and [str(i) for i in notes] == [
+        "no Transcript was saved; to keep the record of this session, in Claude Code run: cartoagent runbook "
+        "transcript toy  In another coding agent, export the conversation to a local file with that agent's own "
+        "command, then run: cartoagent runbook transcript toy --session FILE"]
+    # a public Runbook may have left its Transcripts out on purpose
+    assert not [i for i in runbook.check(fx.root, public=True).issues if "Transcript" in i.message]
+
+
+def test_check_warns_on_the_starter_note_of_notebook_new(workspace):
+    from cartoagent.commands._notebook import new
+    assert runbook.STARTER_SENTENCE in new.NOTE          # the one text, in the two places
+    fx = _toy(workspace / "personal")
+    nb = json.loads(fx.tiles_nb.read_text())
+    first = next(i for i, c in enumerate(nb["cells"]) if c["cell_type"] == "markdown")
+    nb["cells"][first]["source"] = new.NOTE.format(title="Tiles").splitlines(keepends=True)
+    fx.tiles_nb.write_text(json.dumps(nb, indent=1) + "\n")
+    said = [i.message for i in runbook.check(fx.root).issues if "notebook new" in i.message]
+    assert said == [f"cell {first}: the note still holds the text that `cartoagent notebook new` puts there "
+                    "(\"Say here what this notebook is for. ...\"). Replace it with one or two sentences that say "
+                    "what this notebook does"]
+
+
+def test_report_ids_built_by_code_are_taken_from_what_the_notebook_wrote_down(tmp_path):
+    from cartoagent.notebook import hashing
+    root = tmp_path / "rb"
+    path = root / runbook.REPORT_NOTEBOOK
+    path.parent.mkdir(parents=True)
+    NB.write_nb(path, ["# Report", 'for i in range(1, 3):\n    nb.number(f"n_glom_{i}", "t.tsv")\n',
+                       'nb.number("n_all", "t.tsv")\nnb.claim("c_one")\n'])
+    assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})      # the pattern alone misses the loop
+    collected = root / "summary" / "cache" / "summary.collected.json"
+    collected.parent.mkdir()
+
+    def write(code):
+        collected.write_text(json.dumps({"code_sha256": code, "numbers": {"n_glom_1": {}, "n_glom_2": {}},
+                                         "figures": [{"id": "fig_a"}, "odd"], "claims": ["c_one", "c_two"]}))
+
+    write(hashing.code_sha256(path))
+    assert runbook._report_cells(root) == ({"c_one", "c_two"}, {"n_all", "n_glom_1", "n_glom_2", "fig_a"})
+    write("0" * 64)                                # written by a run of other code: not current, not used
+    assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})
+    collected.write_text("not json")
+    assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})
+
+
+def test_record_with_a_machine_path_gets_advice_that_can_be_followed(tmp_path):
+    def advice(argv):
+        p = tmp_path / "x.provenance.json"
+        p.write_text(json.dumps({"argv": argv, "cwd": "/Users/someone/ws"}))
+        assert runbook._record_machine_path(p) == "/Users/someone"
+        return runbook._record_path_advice(p)
+
+    for words, argv in (("annotate apply", ["cartoagent", "annotate", "apply", "a.json", "--names-out", "n.tsv"]),
+                        ("annotate verify", ["cartoagent", "--threads", "4", "annotate", "verify", "--merge", "r"])):
+        said = advice(argv)
+        assert said.startswith(f"This one was written by `cartoagent {words}`, a command that is typed in a")
+        assert "typed in a terminal and not run by a notebook" in said and "Workspace folder" in said
+        assert "running its notebook" not in said
+    assert advice(["cartoagent", "plot", "dotplot"]).startswith("Make the file again by running its notebook")
+    assert advice(["python", "scripts/x.py"]).startswith("Make the file again by running its notebook")

@@ -15,6 +15,8 @@ gone disappear; `set_failure` keeps the old run file and notes what failed.
     put_steps(obj, cell_sha256, entries) replaces every entry of that cell
     finish_clean(notebook, clean)        the partial file becomes the run file, with its clean block
     set_failure(notebook, failure)       keeps the old steps, sets last_failure
+    runbook_name(root)                   the name of the Runbook, as a clean run writes it into its clean block
+    made_in(obj)                         the Runbook a run file says its last clean run was made in, or None
 """
 
 import hashlib
@@ -109,6 +111,28 @@ def dataset_entry(root, alias):
                 out["catalog_sha256"] = tools.sha256_file(c)
                 break
     return out
+
+
+def runbook_name(root):
+    """The name of the Runbook at `root`: the `name:` of its runbook.yaml, else the name of its folder. A clean
+    run writes it into the clean block of the run file (`clean.runbook`), so that a run file copied into
+    another Runbook with its notebook and results can be told from one made there."""
+    import yaml
+    root = Path(root)
+    try:
+        meta = yaml.safe_load((root / "runbook.yaml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        meta = None
+    name = meta.get("name") if isinstance(meta, dict) else None
+    return str(name) if name not in (None, "") else root.resolve().name
+
+
+def made_in(obj):
+    """The name of the Runbook a run file (a dict, or None) says its last clean run was made in, or None: no
+    clean run on record, or a run file written before the name was kept (nothing can be said about it)."""
+    clean = obj.get("clean") if isinstance(obj, dict) else None
+    name = clean.get("runbook") if isinstance(clean, dict) else None
+    return name if isinstance(name, str) and name else None
 
 
 def put_steps(obj, cell_sha256, entries):

@@ -227,6 +227,8 @@ CLEARED_KEYS = ("kind", "what", "was", "now")
 
 BY = ("agent", "user")
 CLEARS_DRAFT = ("agent",)                     # whose re-check takes the Draft mark off a claim
+# `runbook`: the name of the Runbook the re-check was recorded in (entries written before it was kept have none)
+CHECK_OPTIONAL_KEYS = ("runbook",)
 CHECK_KEYS = ("date", "by", "note", "status", "wording_sha256", "numbers", "figures", "judgements", "cleared",
               "pending_key", "tool")
 STATE_KEYS = ("status", "wording_sha256", "numbers", "figures", "judgements")
@@ -742,12 +744,12 @@ def checked_problems(obj):
                 out.append(f"{where}: must be a mapping")
                 continue
             out += [f"{where}: no '{k}'" for k in CHECK_KEYS if k not in e]
-            out += [f"{where}: unknown key '{k}'" for k in e if k not in CHECK_KEYS]
+            out += [f"{where}: unknown key '{k}'" for k in e if k not in CHECK_KEYS + CHECK_OPTIONAL_KEYS]
             out += _who_problems(where, e)
             out += state_problems(e, where)
             if "cleared" in e:
                 out += _finding_list(e["cleared"], f"{where}.cleared", CLEARED_KEYS)
-            for k in ("pending_key", "tool"):
+            for k in ("pending_key", "tool") + CHECK_OPTIONAL_KEYS:
                 if k in e and not _is_text(e[k]):
                     out.append(f"{where}: '{k}' must be text")
     removed = obj.get("removed", [])

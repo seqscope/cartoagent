@@ -58,7 +58,7 @@ Group and public repositories track the same parts of a Runbook:
 | `index.html`, `prompt.html` | yes | the Front page and the Prompt page, written by cartoagent; the docs site shows them |
 | `runbook.yaml` | yes | name, title, summary (the answer in brief), the prompt in brief, status, Datasets by Alias, skills used |
 | `prompts/`, `names/`, `params/` | yes | the prompts verbatim, Names tables, Parameter files |
-| `transcripts/` | yes (public only with your consent) | exported sessions: a Claude Code session filtered by cartoagent, or the conversation another agent exported, kept as it is |
+| `transcripts/` | yes (public only with your consent) | exported sessions: a Claude Code session filtered by cartoagent, a log of another agent with one JSON object per line written the same way, or the conversation another agent exported, kept as it is |
 | `common/<group>/` | yes: `notebooks/` (with the run files), `scripts/` and `results/` | the notebooks that are the analysis and what they make for others. When a group's `results/` holds a file over 10 MB or more than 50 MB in total, that folder is left out, and each command says so in one line |
 | `figures.yaml`, `items/` | yes | the figures manifest with its list of display items, and one folder per item: its notebook, the kept image in `results/`, `item.json` and `rebuild.sh` ([Reproducible display items](../guides/reproducible-display-items.md)) |
 | `summary/` | yes | the Report (`results/report.html`), its notebook, its words (`claims.yaml`), the record of re-checks (`claims.checked.json`). In a Runbook that still has a `report.yaml`: that file and `report.html` |

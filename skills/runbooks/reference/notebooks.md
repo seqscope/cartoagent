@@ -75,7 +75,12 @@ Rules for writing cells:
    is decided by a person or by the agent, not computed. It is a saved file (`names/`, review sheets beside the
    results they refer to); a notebook reads and shows it, and re-running never makes it again. To change one, the
    user asks the agent, which runs the command that writes the file (`annotate apply`, `names approve` on the
-   user's word, `roi review merge`).
+   user's word, `roi review merge`). **`annotate apply --names-out` and `annotate verify --merge` are typed in
+   the shell, in the Workspace folder, never in a cell** (`--runbook <name>` on `annotate apply` when the files
+   are not inside the Runbook): the Record then stores paths relative to the Runbook. When `runbook check` says
+   such a Record "holds a path of this machine", type the same command again; no notebook has to be run again.
+   **Every notebook that passes `draft_names=True` lists the Names table in `needs`**
+   (`../../names/<alias>.<model>.tsv`), so that a changed name makes it out of date.
 5. **No secrets, no machine paths.** A notebook stores no absolute path, no time and no machine name, so a run
    on another machine gives the same file.
 6. **Keep a name where it is used.** A name set inside a loop, or the value a helper call returns
@@ -103,7 +108,7 @@ entry.
 | Call | What it does |
 |---|---|
 | `nb.step("<command>", ..., out="...")` | one cartoagent command. `key=value` becomes `--key value` (`_` becomes `-`, a one-letter key becomes `-k value`, `True` gives the flag alone, a list repeats the option); `out=` is `--out`. `text=True` also shows what a command printed when it made no file (`info`) |
-| `nb.script("scripts/<file>.py", ..., out="...")` | one saved script of the unit |
+| `nb.script("scripts/<file>.py", ..., out="...")` | one saved script of the unit. A notebook runs only the scripts of its own folder: for a script of another unit, copy it into this unit's `scripts/`, or run the step in a notebook of the unit that owns it |
 | `nb.run_args([...], reads=[...])` | one ready argument list, everything after `cartoagent`. This is how a command found in a Record is copied into a notebook |
 | `nb.draw(description, out="...")` | every draw command of a view description (the map, section 6) |
 | `nb.show("results/<image>.png")` | shows an image by link, with its caption when there is one; the notebook stores the link, not the image |
@@ -162,8 +167,18 @@ cartoagent notebook run --all --runbook <name>                    # redoes the w
   `notebook status --strict`, `runbook check` and `report export` refuse any notebook of the Runbook that was
   never run as a whole, that has cells with no stored output (run one at a time, or cleared in an editor), or
   whose last run did not store its outputs (`--no-save`). `notebook run --out-of-date --all` runs every such
-  notebook; with `--out-of-date` alone the list marks it "does not hold the outputs of a run". A notebook that holds
-  its outputs and was edited afterwards is out of date, which is another thing.
+  notebook; with `--out-of-date` alone the list marks it "does not hold the outputs of a run made in this
+  Runbook". A notebook that holds its outputs and was edited afterwards is out of date, which is another thing.
+- **A notebook run in another Runbook is not handed over.** A run of the whole notebook writes the Runbook's
+  name into the run file. When the name is another Runbook's (the folder was copied), `notebook status` and
+  `runbook check` say "this notebook was run in another Runbook (NAME), so its outputs were not made here. Run:
+  cartoagent notebook run --out-of-date --all --runbook <name>", and `--strict` exits 4. Run that command; never
+  edit the run file. `runbook check` says the same of claims ("the claims were checked in another Runbook
+  (NAME), so nobody has read them against the results of this one"): delete `summary/claims.checked.json`, run
+  `cartoagent report export`, and read each claim again here.
+- **A file that is gone and that nothing needs any more** (only an old run record names it) does not stop a
+  run. When a run is refused with "nothing was run: FILE (missing: it is not there, made by no notebook)", the
+  message gives the two ways out: put the file back, or take it off the needs list of the notebook it names.
 - **When no session can start** (exit 5, `"error": "NoLocalConnection"`, "nothing was run: this shell may not
   open a local connection"): stop and tell the user to allow local network access for commands in their tool,
   or to run the command of the message in their own terminal. Never write the Report or the notebooks another
@@ -210,7 +225,8 @@ match those sentences: decide from `cartoagent --json notebook status`, whose ke
 `--strict` exits 4 when a required notebook is out of date, fails or is undeclared, or when any notebook
 (required or not) does not hold the outputs of its run: it must pass before you hand over, and before a
 commit, a Promotion or a Summary round. Under `--json`, `hand_over` holds `ready`, the notebooks without
-outputs (`no_outputs`), those of them never run (`never_run`), a sentence for each (`why`) and the `command`
+outputs (`no_outputs`), those of them never run (`never_run`), those run in another Runbook (`run_elsewhere`:
+notebook to that Runbook's name), a sentence for each (`why`) and the `command`
 to run, always `cartoagent notebook run --out-of-date --all --runbook <name>`. `notebook graph` prints the order of a run and which notebook reads what;
 `--format mermaid -o <file>` writes it as a diagram. A note under the status names each Judgement file that is
 older than what it was based on: tell the user; nothing is re-made.

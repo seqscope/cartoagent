@@ -11,7 +11,23 @@ What scripts, agents and the Lambda handler can rely on for every `cartoagent` c
 | 2 | usage error (bad options, a command group without a subcommand) | fix the call |
 | 3 | **ambiguous: ask the user** (several Samples, which model, whether transcripts go public, …) | show `choices` to the user and wait |
 | 4 | user-fixable (missing file, unknown Dataset, a Bookmark link given as a Dataset, failed check, incomplete genes_all or lost decode labels) | read the message; fix or ask |
-| 5 | an external tool failed (punkst, spatula, pmpoint, pmtiles), or no notebook session could start (`NoLocalConnection`: the shell may not open a local connection) | read the message (last lines of the tool's stderr); for `NoLocalConnection`, the user changes a setting of their tool or runs the command themselves |
+| 5 | an external tool failed (punkst, spatula, pmpoint, pmtiles), the public data could not be reached at all (`NoNetwork`), or no notebook session could start (`NoLocalConnection`: the shell may not open a local connection) | read the message (last lines of the tool's stderr); for `NoNetwork` and `NoLocalConnection`, stop: the user changes a setting of their tool or runs the command themselves |
+
+`NoNetwork` is raised when a remote Catalog or the CartoStore index gets no answer and no cached copy exists:
+"cannot read s3://.../catalog.yaml: the connection was refused or blocked ([Errno 61] Connection refused). No
+command can read the data from here. Stop and tell the user to allow network access for commands in their coding
+tool; do not copy a cache from another folder." The middle part names the cause (the name of the server could not
+be looked up; the connection was refused or blocked; the server did not answer in time; the server could not be
+reached). `cartoagent doctor` prints the same advice under "CartoStore: NOT reachable (...)" and gives it as
+`network.advice` in its JSON result. An answer of the server with an error (HTTP 403, 404) stays exit 4. With a
+cached copy the command goes on and warns "cannot read <ref>: <cause>; using the cached copy (N h old)".
+
+An option given without its value (exit 2) is followed by one line that says what the option takes:
+"--genes/-g needs a value after it. It takes: comma list of genes, e.g. --genes NPHS1,PODXL: ...".
+
+At start-up cartoagent sets `MPLCONFIGDIR` and `IPYTHONDIR` to `<cache>/config/matplotlib` and
+`<cache>/config/ipython` when the variable is not set and the usual folder under the home folder cannot be
+written (a sandbox); otherwise it leaves both alone.
 
 ## `--json`
 
@@ -92,10 +108,13 @@ holds no machine path. The helper tells the command about the step through envir
 passed through) or when `--out-of-date` is given alone; 4 when a notebook failed in its own code, something must
 be run first, or a layout rule is broken; 5 when a tool of a step failed or no notebook session could start.
 `--out-of-date --all` runs every out-of-date required notebook and every notebook, required or not, whose file
-does not hold the outputs of a run; the result of an `--out-of-date` run lists under `no_outputs` what still
-holds none. `cartoagent notebook status --strict` exits 4 when a required notebook is not in order, or when any
-notebook does not hold the outputs of a run (`hand_over` in its result: `ready`, `no_outputs`, `never_run`,
-`why`, `command`). `cartoagent runbook check` gives an error for the same notebooks. `cartoagent figures verify` exits 4 for an item of the
+does not hold the outputs of a run made in this Runbook; the result of an `--out-of-date` run lists under
+`no_outputs` what still holds none. A run of the whole notebook writes the Runbook's name into the run file
+(`clean.runbook`). `cartoagent notebook status --strict` exits 4 when a required notebook is not in order, or
+when any notebook does not hold the outputs of a run or was run in another Runbook (`hand_over` in its result:
+`ready`, `no_outputs`, `never_run`, `run_elsewhere`, `why`, `command`). `cartoagent runbook check` gives an error
+for the same notebooks, and for claims whose newest entry in `summary/claims.checked.json` names another Runbook
+(`report recheck` writes `runbook` into each entry). `cartoagent figures verify` exits 4 for an item of the
 notebook layout that is not verified, and 3 when a step needs a decision.
 
 `cartoagent report export` exits 0 for the Report and for a Draft report alike; `--strict` exits 4 for a Draft,

@@ -142,6 +142,14 @@ cartoagent annotate apply <out>.annotations.json --names-out <names>     # batch
   `.validation.tsv` and a local report `.annotations.html`.
 - `--names-out` merges the new names into the Names table as **draft** rows (approved and rejected rows are never
   overwritten; a differing proposal goes into their note) and records the pass in the Labels store beside it.
+  It also writes the table's Record beside it (`names/<alias>.<model>.provenance.json`).
+- **Type this command in the shell, in the Workspace folder, never in a notebook cell.** Inside a Runbook its
+  Records store paths relative to the Runbook; `--runbook <name>` names the Runbook when the files lie outside it.
+- **Genes the Dataset does not measure** (profiles made from other data, an `external` model): `annotate
+  evidence` warns "N of the M genes in the profiles of LAYER are not measured in this Dataset (not on its gene
+  panel)", lists them in the prompt under NOT MEASURED HERE and in the column `not_measured` of
+  `<out>.evidence.tsv`. Read them as a hint only: never put one in a label or an alias, and never cite it as
+  seen in these data. `apply` warns for each label that names one ("take it out of the label and the alias").
 
 The adversarial check is worth running for an LDA model with `--vet` evidence, and whenever the names feed figures:
 

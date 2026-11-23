@@ -108,6 +108,35 @@ def layer_family(ds, ly):
         return model_family(ly.model or ly.id)
 
 
+def not_measured(ds, family, bundle):
+    """Marker genes of an external model that the Dataset does not measure, or {}.
+
+    The profiles of an external model (single-cell clusters, another dataset's profiles projected onto these
+    data) can hold genes that are not on this Dataset's gene panel: the gene describes the data the profiles
+    came from, not this tissue. Returns {"n_model_genes", "n_not_measured", "factors": {factor: [genes]}} with
+    the marker genes (marker_genes and markers_by_sample) of each label that are not in the Dataset's gene list
+    (`Dataset.genes()`, the Catalog's gene counts). {} for the other families, whose profiles are made from this
+    Dataset's own molecules, when the Dataset gives no gene list, and when every gene is measured."""
+    if family != "external":
+        return {}
+    try:
+        measured = {str(g) for g in ds.genes()["gene"]}
+    except Exception as e:   # noqa: BLE001  no gene list at hand: nothing is marked
+        log.debug("genes of the Dataset: %s", e)
+        return {}
+    absent = {str(g) for g in bundle.genes} - measured
+    if not measured or not absent:
+        return {}
+    factors = {}
+    for p in bundle.profiles:
+        shown = list(p["marker_genes"]) + [g for gs in (p.get("evidence") or {}).get("markers_by_sample", {}).values()
+                                           for g in gs]
+        miss = [g for g in dict.fromkeys(map(str, shown)) if g in absent]
+        if miss:
+            factors[str(p["factor"])] = miss
+    return {"n_model_genes": len(bundle.genes), "n_not_measured": len(absent), "factors": factors}
+
+
 def default_mode(family):
     """Annotation mode by family (dataset.MODEL_FAMILIES): cell and square clusters -> cell_type; t{w}-f{n} and
     external models -> either."""
@@ -570,12 +599,20 @@ def build_evidence(ds, layer, out, organism=None, tissue=None, sample_tissue=Non
                    "multi_sample": bool(samples), "sample_source": sample_source if samples else None,
                    "sample_kind": kind if samples else None},
         "panel_genes": sorted(map(str, bundle.genes)),
+        "not_measured": not_measured(ds, family, bundle) if extensions else {},
         "profiles": bundle.profiles,
         "usable": [p["factor"] for p in usable],
         "ext": {},
         "colors": _colors(ds, ly),
         "prompt_source": S.prompt_source(),
     }
+    if evi["not_measured"]:
+        nm = evi["not_measured"]
+        log.warning("%d of the %d genes in the profiles of %s are not measured in this Dataset (not on its gene "
+                    "panel): the profiles come from other data. %d label(s) have such genes among their marker "
+                    "genes; they are listed in the prompt and in the column not_measured of %s.evidence.tsv. Do "
+                    "not use them in a name", nm["n_not_measured"], nm["n_model_genes"], ly.id,
+                    len(nm["factors"]), out)
     # ---- cartoagent's additions (agent mode)
     add = {"factors": {f: {} for f in factors}, "notes": [], "keys": []}
     if extensions:
@@ -654,6 +691,14 @@ def ext_notes(evi, add):
                      f"any evidence): {', '.join(genes)}")
     else:
         lines.append(f"- gene panel: {len(genes)} genes (whole transcriptome or a large panel; not listed).")
+    nm = evi.get("not_measured") or {}
+    if nm.get("factors"):
+        lines.append(f"- NOT MEASURED HERE: {nm['n_not_measured']} of the {nm['n_model_genes']} genes in these "
+                     "profiles are not measured in this Dataset (not on its gene panel). They describe the data "
+                     "the profiles were made from, not this tissue. The marker genes concerned, per factor, are "
+                     "listed below: you may read them as a hint to the identity, but never put one in a label or "
+                     "an alias, and do not cite it as seen in these data. "
+                     + "; ".join(f"{f}: {', '.join(g)}" for f, g in nm["factors"].items()))
     if add["notes"]:
         lines.append(f"- cartoagent: a trailing \"{S.EXT_KEY}\" key on a factor line holds evidence computed by "
                      "cartoagent:")
@@ -728,6 +773,9 @@ def evidence_table(evi):
              "found_in": ",".join(ev.get("found_in_samples", [])), "marker_genes": ",".join(p["marker_genes"]),
              "specificity": ",".join(f"{g}:{c}" for g, c in ev.get("marker_specificity", {}).items()),
              "markers_by_sample": "; ".join(f"{s}: {','.join(g)}" for s, g in ev.get("markers_by_sample", {}).items())}
+        miss = ((evi.get("not_measured") or {}).get("factors") or {}).get(str(f))
+        if miss:
+            r["not_measured"] = ",".join(miss)
         for key, v in (evi.get("ext") or {}).get(f, {}).items():
             if isinstance(v, dict):
                 for sub, x in v.items():

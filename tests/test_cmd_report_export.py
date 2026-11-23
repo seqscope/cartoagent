@@ -318,6 +318,8 @@ def test_export_draft_recheck_export_then_a_status_changed_by_hand(fx, run, sess
         ("c_size", "agent", NOTE, "supported")]
     assert r["checked"][0]["cleared"] == [{"kind": "never-checked", "what": "c_size", "was": None, "now": None}]
     assert "c_size  re-checked by the agent: never-checked  c_size" in lines_of(err)
+    # the entry names the Runbook it was recorded in, so that a copy of the file elsewhere can be told
+    assert json.loads(f["checked"].read_text())["claims"]["c_size"]["checks"][-1]["runbook"] == "toy"
     notes = fx.root / "notes.yaml"
     notes.write_text(yaml.safe_dump({"c_names": "Names table read again; still open."}))
     code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_red", "--note", "Shares read again.",

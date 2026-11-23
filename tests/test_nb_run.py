@@ -505,9 +505,10 @@ def test_real_run_file_equals_write_runfile(fx):
     for path, step in plan:
         got = real[path]
         clean = got["clean"]
-        assert set(clean) == {"ok", "date", "code_sha256", "seconds", "cartoagent"}
+        assert set(clean) == {"ok", "date", "code_sha256", "seconds", "cartoagent", "runbook"}
+        assert clean["runbook"] == "toy"                    # the `name:` of runbook.yaml: where the run was made
         made = NB.write_runfile(path, [step], clean={"date": clean["date"], "seconds": clean["seconds"],
-                                                     "cartoagent": clean["cartoagent"]})
+                                                     "cartoagent": clean["cartoagent"], "runbook": "toy"})
         assert got == made
         assert NBK.runfile_problems(got) == []
         assert set(clean["cartoagent"]) == {"version", "commit"}

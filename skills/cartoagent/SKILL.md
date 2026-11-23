@@ -104,7 +104,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 |---|---|---|
 | dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `compare-annotations` |
 | top marker genes of one layer, picked by rank (dot plot or heatmap); to choose the genes yourself or to show several models, use the row above | `markers`, then `plot markers` | `characterize-programs` |
-| crosstab: a table of how the labels of two layers overlap | `crosstab` | `compare-annotations` |
+| crosstab: a table of how the labels of two layers overlap, per region or for several regions together, with two agreement numbers (NMI, ARI) | `crosstab` | `compare-annotations` |
 | crosstab figure: heatmap, or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
 | flows between the labels of two or three layers (Sankey): one figure per region, or one for several regions together | `sankey` | `compare-annotations` |
 | composition: the share of each label in a region, with the coverage | `composition` | `compare-annotations` |
@@ -145,6 +145,10 @@ scientific decision.
 cartoagent doctor            # checkout, Workspace (personal/, group repositories), cache, tools, CartoStore
 cartoagent runbook list      # existing Runbooks: tier and folder
 ```
+
+- **A public Runbook in that list shows the layout only.** Never copy its files or take its regions, gene sets,
+  scripts, names, notebooks, claims or numbers. When it already answers what the user asks, say so and ask how
+  to go on (skill `runbooks`).
 
 - **`doctor` prints `notebooks can run here:`.** `yes`: go on (it may add that this shell may not open local
   connections and that notebooks run without one; the results are the same). `no`: no notebook can run in this
@@ -246,7 +250,7 @@ Multi-sample dataset.
   | 2 | usage error | fix the call |
   | 3 | ambiguous | ask the user, showing `choices` |
   | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles or decode labels lost on export: on a `local-run` or `local-fic` Dataset rerun with `--source fic` (the FICTURE2 output has neither problem); otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads them anyway, only if the user accepts partial counts or labels, and the report must say so. Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
-  | 5 | a tool failed | read the tool's stderr tail in the message. When it is a failed read of a public bucket, run the command once more before changing anything. When your commands cannot reach the network at all (your tool runs them in a sandbox), tell the user which setting of the tool allows it; do not work around it. `NoLocalConnection` ("nothing was run: this shell may not open a local connection"): no notebook session can start in this shell. Stop. Tell the user to allow local network access for commands in their tool, or to run the command the message gives in their own terminal. Never write the Report or the notebooks another way |
+  | 5 | a tool failed | read the tool's stderr tail in the message. When it is a failed read of a public bucket, run the command once more before changing anything. `NoNetwork` ("no command can read the data from here"), `doctor` saying "CartoStore: NOT reachable", or "operation not permitted" when you start cartoagent: your tool runs commands in a sandbox. Stop and tell the user which setting of the tool allows it; do not work around it, and never copy a cache or results from another folder. `NoLocalConnection` ("nothing was run: this shell may not open a local connection"): no notebook session can start in this shell. Stop. Tell the user to allow local network access for commands in their tool, or to run the command the message gives in their own terminal. Never write the Report or the notebooks another way |
 
 - `--dry-run` prints the tool commands without running them, which is useful to show the user a plan.
 - Outputs go under the Runbook (next section). Every output gets a `.provenance.json`, its Record.

@@ -618,6 +618,7 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
         got = spread_positions(want, line_h, lo=line_h / 2 - 1.0, hi=height - line_h / 2 + 0.6)
         left = ci == 0 and nc > 1
         xt = xs[ci] - label_gap if left else xs[ci] + node_w + label_gap
+        inner = not (left or ci == nc - 1)   # a middle column: its labels lie over the bands leaving it
         for (yc, txt), yl in zip(labs, got):
             if abs(yl - yc) > 0.3:
                 xa = xs[ci] if left else xs[ci] + node_w
@@ -625,7 +626,10 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
                 ax.plot([xa, xm], [yc, yl], color=MUTED, lw=0.3, zorder=4)
             texts.setdefault(ci, []).append(
                 ax.text(xt, yl, txt, ha="right" if left else "left", va="center", fontsize=fs, color=INK,
-                        fontweight=label_weight, zorder=5, path_effects=None if (left or ci == nc - 1) else halo))
+                        fontweight=label_weight, zorder=5, path_effects=halo if inner else None,
+                        # a pale backing, so the text reads on a dark or busy band (the band still shows through)
+                        bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.5} if inner
+                        else None))
     if brackets:
         _alluvial_brackets(fig, ax, brackets, texts, nodes, xs, node_w, label_gap, fs)
     tfs = title_fontsize or plt.rcParams["axes.titlesize"]

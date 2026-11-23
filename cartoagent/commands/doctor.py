@@ -4,7 +4,10 @@ whether the opt-in CartoScope bookmark read is configured; that check makes no n
 One line says whether notebooks can run in this shell ("notebooks can run here: yes" or "no", `notebooks` in the
 JSON result; `cartoagent.notebook.runner.can_run_here`). A coding agent that runs its commands in a sandbox may
 not open a local connection; notebooks then run without one, and the line says so. When they cannot run at all
-the line says what to tell the user."""
+the line says what to tell the user.
+
+When CartoStore gives no answer at all (the shell has no network), the line after "CartoStore: NOT reachable"
+says what to do: stop and tell the user (`network.advice` in the JSON result)."""
 
 import os
 import platform
@@ -124,6 +127,11 @@ def cmd_doctor(args):
     if rep["network"] is not None:
         cli.echo(f"CartoStore: {'reachable' if rep['network']['cartostore'] else 'NOT reachable'} "
                  f"({rep['network']['detail']})")
+        if not rep["network"]["cartostore"] and not rep["network"]["detail"].startswith("HTTP "):
+            # no answer at all (no name lookup, no connection): the shell has no network, so say what to do
+            from cartoagent.dataset import NO_NETWORK_ADVICE
+            rep["network"]["advice"] = NO_NETWORK_ADVICE
+            cli.echo("  " + NO_NETWORK_ADVICE)
     cmd = rep["command"] = command_on_path()
     if not paths.in_lambda():
         if cmd["first"] and not cmd["is_ours"]:

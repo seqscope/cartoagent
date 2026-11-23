@@ -639,8 +639,10 @@ def run_recheck(args):
     date = R.now_iso()
     who = "the agent" if args.by == "agent" else "the user"
     checked, removed = [], []
+    from cartoagent.notebook import runfile
+    here = runfile.runbook_name(root)       # kept in each entry: a file copied to another Runbook still names this one
     for cid, note, found, key, state in plan:
-        entry = C.record_check(root, cid, note, args.by, date, state, found, key)
+        entry = C.record_check(root, cid, note, args.by, date, state, found, key, runbook=here)
         cleared = [E.finding_line(cid, x).split("  ", 1)[1] for x in found] if args.by in shapes.CLEARS_DRAFT else []
         cli.echo(f"{cid}  re-checked by {who}" + (": " + "; ".join(cleared) if cleared else ""))
         checked.append({"claim": cid, "date": entry["date"], "by": entry["by"], "note": entry["note"],

@@ -416,7 +416,8 @@ _Avoid_: publish, export, release
 
 **Transcript**:
 The exported record of the sessions behind a Runbook: the user's prompts and the Agent's replies. cartoagent
-reads and filters a Claude Code session itself; the conversation another Agent exported is kept as exported.
+reads and filters a Claude Code session itself, and a log of another Agent that holds one JSON object per line;
+any other file an Agent exported is kept as exported.
 _Avoid_: log, chat history
 
 **Summary**:
@@ -508,7 +509,8 @@ _Avoid_: summary notebook, summary (alone)
 A notebook that must pass a Clean run for the Runbook to be clean: every Item notebook, the Report notebook, and
 a notebook in a Common group when it makes something another notebook reads. The other notebooks of a Common
 group are exploration: they are shown and may stay Out of date without making the Runbook not clean. They are
-still never handed over unrun: one whose file does not hold the outputs of a run is run by `notebook run
+still never handed over unrun: one whose file does not hold the outputs of a run made in this Runbook (never
+run, or run in another Runbook and copied here) is run by `notebook run
 --out-of-date --all`, and until then `notebook status --strict`, `runbook check` and `report export` refuse.
 _Avoid_: notebook that counts, must-pass notebook, official notebook
 

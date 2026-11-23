@@ -133,30 +133,44 @@ else, and only a Workspace can hold copies (`--copy-skills`) for a tool that doe
 
     A folder that is not under version control (a new Workspace is not) may start read-only until you trust it;
     cartoagent has to write into the Workspace (`personal/`, `groups/`, `cache/`).
+
+    Until the network is allowed, a command that reads data stops with `NoNetwork` (exit code 5) and
+    `cartoagent doctor` prints "CartoStore: NOT reachable"; both say "Stop and tell the user to allow network
+    access for commands in their coding tool". The agent should then stop and tell you; it must not copy a cache
+    or results from another folder. The sandbox also refuses writes to your home folder, so cartoagent keeps the
+    settings folders of matplotlib and IPython under the Workspace `cache/config/`.
 - **Setting: notebooks.** None is needed to run them. Codex's default sandbox (`workspace-write` with
   `network_access = false`) refuses local connections as well as the network, and a notebook session normally
   uses one (127.0.0.1). cartoagent then runs the notebook without a connection and says so in one line; the
   notebooks and the results are the same. Whether `network_access = true` also allows local connections we
   have not tested. `cartoagent doctor` says which case you are in:
   [Can notebooks run under your agent?](#can-notebooks-run-under-your-agent)
-- **Conversation:** an export command is not documented. To keep a Transcript, save the conversation's text
-  to a local file yourself and give it: `cartoagent runbook transcript <name> --session FILE`.
+- **Conversation:** an export command is not documented. To keep a Transcript, give a local file of the
+  conversation: `cartoagent runbook transcript <name> --session FILE`. A log with one JSON object per line that
+  says who spoke and what (Codex's session file is one) is read as it is.
 
 ### Antigravity
 
 - **Start:** open the Workspace folder in the Antigravity app, or `cd ~/carto-work && agy`.
 - **Instructions:** `AGENTS.md`.
 - **Skills:** `.agents/skills/`. `/<name>` asks for one; `/skills reload` in the command-line tool reads the
-  folder again. Whether Antigravity follows links is not documented: if it lists no skills, use
-  `--copy-skills` (above).
+  folder again. In our runs it read the linked skills; if it lists no skills, use `--copy-skills` (above).
 - **Setting: network.** With the default permissions Antigravity runs commands in a sandbox and asks when one
   needs the network. Approve it, or add an allow rule for the command to your own settings
   (`~/.gemini/antigravity-cli/settings.json`); the rule has the form `command(cartoagent)`.
+  In our runs the sandbox refused to start cartoagent at all, because the checkout is outside the Workspace:
+  the command ends with exit code 127 and "operation not permitted: .../cartoagent". Allow the command (the rule
+  above, or approve it to run outside the sandbox) before the analysis starts; the agent should tell you when
+  it sees this message, not run each command outside the sandbox by itself. It opened the PNG images that
+  commands wrote.
 - **Setting: notebooks.** As for Codex: where the sandbox refuses local connections, cartoagent runs the
   notebooks without one. If `cartoagent doctor` still says no, approve the command outside the sandbox, or
   run that one command in your own terminal
   ([Can notebooks run under your agent?](#can-notebooks-run-under-your-agent)).
-- **Conversation:** an export command is not documented. Save the text to a local file yourself, as for Codex.
+- **Conversation:** an export command is not documented. The command-line tool keeps a log with one JSON object
+  per line (`transcript_full.jsonl`, under `~/.gemini/antigravity-cli/brain/<session>/`);
+  `cartoagent runbook transcript <name> --session FILE` reads it and keeps the prompts (with `--replies` the
+  replies too), without tool output.
 
 ### Copilot in VS Code
 
@@ -237,8 +251,8 @@ puts it right once notebooks can run: `cartoagent notebook run --out-of-date --a
 | | Instructions | Skills folder | Shell and network | Views an image it made | Conversation to a file |
 |---|---|---|---|---|---|
 | Claude Code | `CLAUDE.md`, which brings in `AGENTS.md` | `.claude/skills` | asks per command | yes (run by us) | `cartoagent runbook transcript` |
-| Codex | `AGENTS.md` | `.agents/skills` | sandbox; network off until allowed | not documented | not documented |
-| Antigravity | `AGENTS.md` | `.agents/skills` | sandbox; asks for the network | not documented | not documented |
+| Codex | `AGENTS.md` | `.agents/skills` | sandbox; network off until allowed | not documented | a session file that `runbook transcript --session` reads |
+| Antigravity | `AGENTS.md` | `.agents/skills` | sandbox; asks for the network, and for cartoagent itself | yes (in our runs) | a log file that `runbook transcript --session` reads |
 | Copilot in VS Code | `AGENTS.md` | `.github/skills` | asks per command | not documented | *Chat: Export Chat...*, *Copy All* |
 | Copilot CLI | `AGENTS.md` (and `CLAUDE.md`) | `.github/skills`, `.claude/skills`, `.agents/skills` | asks per command | not documented | `/share file PATH` |
 | Cursor | `AGENTS.md` | `.agents/skills` (also `.claude/skills`) | run modes | screenshots of its browser are documented | not documented |
@@ -283,8 +297,11 @@ and asks for the file (`--session FILE`) instead of looking for one. (The name f
 `Claude Code agent`; `Claude` and `Claude agent` are read as the same.) A command you type yourself is recorded
 as `agent` too, unless you say who wrote the names (`--annotator`, `--author`).
 
-A conversation file from another tool is kept as it was exported, in the Runbook's `transcripts/`; cartoagent
-does not filter it. Read it before you share the Runbook or make it public. A second export with the same file
+A conversation file from another tool is kept in the Runbook's `transcripts/`. A log with one JSON object per
+line that says who spoke and what is written as Markdown (`<date>_<name>-<8 characters>.prompts.md`), without
+tool output; any other file is kept as it was exported, and cartoagent does not filter it. A file that is
+neither is refused: "FILE cannot be read as a conversation: it is neither a Claude Code session nor a log with
+one JSON object per line that says who spoke (role, type or source) and what (content or text). ...". Read it before you share the Runbook or make it public. A second export with the same file
 name and date does not replace the first: it is kept beside it with a number in its name.
 
 ## CartoScope in a browser
@@ -304,7 +321,7 @@ Most analyses need no browser. For the few that do (see
 
 These can only be settled by running each tool; the [first analysis](first-analysis.md) is the test.
 
-- Whether Antigravity, Copilot, Cursor and Gemini CLI follow the links in the skills folders (the fallback
+- Whether Copilot, Cursor and Gemini CLI follow the links in the skills folders (the fallback
   is `--copy-skills`, in a Workspace).
 - Whether every tool shows every skill description in full. Codex limits the list of skills it shows the
   model (to 2% of the model's context window, or 8,000 characters when it does not know the window). The
@@ -315,6 +332,6 @@ These can only be settled by running each tool; the [first analysis](first-analy
   it on macOS in a sandbox that denies all network, not under those tools themselves. Also whether Codex's
   `network_access = true` allows local connections.
 - Whether a tool that reads two skills folders lists each skill twice.
-- Whether Codex, Antigravity and Copilot can open a PNG that a command wrote.
-- What a command blocked by a sandbox prints, and so how clearly the agent can tell you which setting to
-  change.
+- Whether Codex and Copilot can open a PNG that a command wrote.
+- What a command blocked by a sandbox prints under Copilot, Cursor and Gemini CLI, and so how clearly the
+  agent can tell you which setting to change.

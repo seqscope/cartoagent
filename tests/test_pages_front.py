@@ -1394,3 +1394,68 @@ def test_a_prompt_file_that_cannot_be_read_is_said_by_the_command_that_writes_th
     assert "copy the prompt" not in html
     # the Front page still has its bullets, and every part
     assert "<li>One kidney section.</li>" in section((rb / "index.html").read_text(encoding="utf-8"), "asked")
+
+
+# ------------------------------------------------------------------------------------------------ where the data came from
+
+ADDRESS = "s3://bucket/data/batch=2026_05/collection/xenium-human-kidney-20260615/catalog.yaml"
+
+
+def _with_datasets(root, block):
+    """The fixture Runbook with another `datasets:` block; organism and tissue go, since they name the Alias."""
+    path = root / "runbook.yaml"
+    meta = path.read_text()
+    start, end = meta.index("datasets:"), meta.index("names:")
+    path.write_text(meta[:start] + block + meta[end:])
+
+
+def test_what_was_asked_gives_the_full_address_of_each_dataset(rb):
+    # an Alias given by an id: the id, said to be one, and no address made up from it
+    _with_datasets(rb, "datasets:\n  kidney-sc: DATASET\n")
+    part = section(front(rb), "asked")
+    assert ('<p class="small" id="datasets">Dataset examined: <b>kidney-sc</b>, CartoStore id <code>DATASET</code> '
+            "(runbook.yaml gives this id and no address)</p>") in part
+    assert "s3://" not in part and "https://" not in part
+    # an Alias given by the address of its Catalog: the address in full, above the line about the prompt
+    _with_datasets(rb, f"datasets:\n  kidney-sc: {ADDRESS}\n")
+    part = section(front(rb), "asked")
+    line = f'<p class="small" id="datasets">Dataset examined: <b>kidney-sc</b>, read from <code>{ADDRESS}</code></p>'
+    assert line in part and part.index(line) < part.index("To ask the same of your own data")
+    # several, with the Samples runbook.yaml names; a local folder is said without its path
+    _with_datasets(rb, "datasets:\n"
+                       f"  kidney-sc:\n    ref: {ADDRESS}\n"
+                       "    samples:\n      s1: {region: cortex, basis: user}\n      s2: {region: medulla, basis: user}\n"
+                       "  brain: https://example.org/brain/catalog.yaml\n"
+                       "  mine:\n    local: ../../data/secret-run\n"
+                       "  both:\n    local: ../../data/other-run\n    public: public-copy-20260101\n")
+    part = section(front(rb), "asked")
+    assert '<p class="small" id="datasets">Datasets examined:</p><ul class="small">' in part
+    assert f"<li><b>kidney-sc</b>, read from <code>{ADDRESS}</code>; Samples: s1, s2</li>" in part
+    assert "<li><b>brain</b>, read from <code>https://example.org/brain/catalog.yaml</code></li>" in part
+    assert ("<li><b>mine</b>, a folder on the computer where the analysis was run (runbook.yaml names no public "
+            "copy)</li>") in part
+    assert "<li><b>both</b>, CartoStore id <code>public-copy-20260101</code>" in part
+    assert "secret-run" not in part and "other-run" not in part
+    # no Dataset in runbook.yaml: nothing is said
+    _with_datasets(rb, "")
+    assert 'id="datasets"' not in front(rb)
+
+
+def test_the_address_is_shown_when_no_prompt_is_saved(rb):
+    meta = (rb / "runbook.yaml").read_text()
+    start, end = meta.index("prompt:"), meta.index("datasets:")
+    (rb / "runbook.yaml").write_text(meta[:start] + meta[end:])
+    for p in (rb / "prompts").glob("*.md"):
+        p.unlink()
+    _with_datasets(rb, f"datasets:\n  kidney-sc: {ADDRESS}\n")
+    part = section(front(rb), "asked")
+    assert "No prompt is saved with this Runbook yet." in part and f"<code>{ADDRESS}</code>" in part
+
+
+def test_the_front_page_does_not_speak_of_a_transcript(rb):
+    """The page names no Transcript, so it never suggests one where transcripts/ is empty or missing."""
+    assert [p.name for p in (rb / "transcripts").iterdir()] == [".gitkeep"]         # no Transcript was saved
+    assert "transcript" not in front(rb).lower()
+    (rb / "transcripts" / ".gitkeep").unlink()
+    (rb / "transcripts").rmdir()
+    assert "transcript" not in front(rb).lower()

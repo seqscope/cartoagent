@@ -477,3 +477,44 @@ def test_the_fixture_notebooks_are_where_this_file_says(tmp_path):
     for nb in (TILES_NB, FLOW_NB, PANEL_NB):
         assert nb in rels
     assert (fx.root / NB.TILE_TABLE).is_file()
+
+
+def test_the_context_block_gives_the_full_address_of_each_dataset(tmp_path):
+    """The rows come from runbook.yaml when the page is written: they are in no spec and no round, so a Report
+    written before is not out of date for them."""
+    from types import SimpleNamespace
+    render = RD
+    address = "s3://bucket/data/batch=2026_05/collection/xenium-human-kidney-20260615/catalog.yaml"
+    (tmp_path / "runbook.yaml").write_text(
+        "name: toy\ndatasets:\n"
+        f"  kidney:\n    ref: {address}\n    samples:\n      s1: {{region: cortex, basis: user}}\n"
+        "  brain: some-dataset-id-20260101\n  mine:\n    local: ../../data/secret-run\n")
+    spec = SimpleNamespace(base=tmp_path, context={"Models": "two"})
+    rows = render._dataset_rows(spec)
+    assert (f'<tr><th>Dataset kidney</th><td><code style="overflow-wrap:anywhere">{address}</code>; Sample: s1'
+            "</td></tr>") in rows
+    assert ("<tr><th>Dataset brain</th><td>CartoStore id <code>some-dataset-id-20260101</code> (runbook.yaml gives "
+            "this id and no address)</td></tr>") in rows
+    assert ("<tr><th>Dataset mine</th><td>a folder on the computer where the analysis was run (runbook.yaml names "
+            "no public copy)</td></tr>") in rows and "secret-run" not in rows
+    # an address the words of claims.yaml already give is not said twice
+    spec.context = {"Dataset": f"kidney, `{address}`"}
+    assert "Dataset kidney" not in render._dataset_rows(spec) and "Dataset brain" in render._dataset_rows(spec)
+    # no runbook.yaml, or no Dataset in it: no row
+    assert render._dataset_rows(SimpleNamespace(base=tmp_path / "none", context={})) == ""
+
+
+def test_the_report_page_shows_the_address_and_the_spec_does_not_hold_it(tmp_path):
+    fx = S.fixture_spec(tmp_path)
+    address = "https://example.org/data/toy/catalog.yaml"
+    meta = fx.root / "runbook.yaml"
+    text = meta.read_text()
+    assert "datasets: {}\n" in text
+    meta.write_text(text.replace("datasets: {}\n", f"datasets:\n  toy: {address}\n"))
+    row = f'<tr><th>Dataset toy</th><td><code style="overflow-wrap:anywhere">{address}</code></td></tr>'
+    # the page of the Report route has the row, first in the block under the Summary
+    assert f'<table class="ctx">{row}' in page_of(fx, {})
+    # the page `report build` has always written does not change
+    assert "Dataset toy" not in page_of(fx)
+    # and the spec the round is stored from does not hold the address
+    assert address not in str(load_spec(fx.spec, problems=Problems()).context)

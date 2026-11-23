@@ -484,3 +484,58 @@ def test_report_finds_the_model_of_evidence_written_in_a_notebook_step(toy, monk
     assert R.source_refs(step, res)["model"] == src["model"]            # stays masked in the report
     # a published Catalog table: the masked path is found too (no re-fetch needed)
     assert R.report_matrix(dict(evi, sources=dict(evi["sources"], **src)), res).equals(want)
+
+
+# ---------------------------------------------------------------- Records inside a Runbook; genes not measured
+
+def test_records_in_a_runbook_hold_no_path_of_this_machine(toy, run_json):
+    """Typed in the shell with the files in a Runbook: both Records (beside the annotations, beside the Names
+    table) store paths relative to the Runbook, and the Names table's Record is found from the table."""
+    from cartoagent.notebook import status as ST
+    from cartoagent.report import claims, convert
+    env, folder, out, evi = toy
+    (env / "runbook.yaml").write_text("name: toyrb\n")
+    ann = _toy_answer(out, evi)
+    table = env / "names" / "toy.t12-f6.tsv"
+    code, js = run_json("annotate", "apply", str(ann), "--names-out", str(table), "--runbook", str(env))
+    assert code == 0, js
+    rec_path, names_rec = Path(f"{out}.annotations.provenance.json"), env / "names" / "toy.t12-f6.provenance.json"
+    assert js["result"]["names_out"]["record"] == str(names_rec)
+    for p in (rec_path, names_rec):
+        text = p.read_text()
+        assert str(env) not in text and str(env.resolve()) not in text, p
+    rec, nrec = json.loads(rec_path.read_text()), json.loads(names_rec.read_text())
+    assert rec["inputs"]["evidence"] == "res/f6.evidence.json" and rec["inputs"]["annotations"] == [
+        "res/f6.annotations.json"]
+    assert "names/toy.t12-f6.tsv" in rec["outputs"] and rec["params"]["names_out"] == "names/toy.t12-f6.tsv"
+    assert nrec["outputs"] == ["names/toy.t12-f6.tsv", "names/toy.t12-f6.labels.json"]
+    assert nrec["inputs"]["evidence_sha256"] == rec["inputs"]["evidence_sha256"]
+    # the Report finds the Names table's Record in its own folder, with the files the names were made from
+    root = env.resolve()
+    found = convert._record_of(root, root / "names" / "toy.t12-f6.tsv", saved=True)
+    assert found is not None and found.name == "toy.t12-f6.provenance.json"
+    assert sorted(b["path"] for b in claims.judgement_basis(root, "names/toy.t12-f6.provenance.json")) == [
+        "res/f6.annotations.json", "res/f6.evidence.json"]
+    assert ST.judgements_older(root) == []
+    # without --runbook the Runbook is the one the output lies in
+    code, js = run_json("annotate", "apply", str(ann))
+    assert code == 0, js
+    assert str(env) not in rec_path.read_text()
+
+
+def test_names_with_a_gene_the_dataset_does_not_measure(tmp_path):
+    """A label that names a marker gene the Dataset does not measure gets a warning; a key gene a flag."""
+    evi = _evi(tmp_path)
+    f = evi["usable"][0]
+    genes = next(p["marker_genes"] for p in evi["profiles"] if p["factor"] == f)
+    evi["not_measured"] = {"n_model_genes": 63, "n_not_measured": 2, "factors": {f: [genes[0], genes[1]]}}
+    data = {"dataset_summary": "s", "annotations": [
+        _ann(evi, x, f"Podocyte ({genes[0]}+)" if x == f else None) for x in evi["usable"]]}
+    _, issues = V.validate(data, evi)
+    mine = [(s, m) for x, s, m in issues if x == f]
+    assert ("warning", f"the label names {genes[0]}, which this Dataset does not measure (not on its gene panel; "
+                       "the gene comes from the data the profiles were made from): take it out of the label and "
+                       "the alias") in mine
+    assert ("flag", f"key gene(s) {genes[1]} not measured in this Dataset (not on its gene panel)") in mine
+    del evi["not_measured"]
+    assert not [m for x, s, m in V.validate(data, evi)[1] if "measure" in m]

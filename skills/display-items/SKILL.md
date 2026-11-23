@@ -65,7 +65,8 @@ the Report then says: section 10, step i).
   layers (`colors match`, then a hand TSV with a reason per row; skill `spatial-maps`). One colour table per item,
   passed to every `draw` and `plot` as `--colors LAYER:TSV`.
 - **Frames:** the same ROI file, `--pad` and `--scale` for every map of a region, and the same `--orient`. Let
-  `plot panel` draw the scale bar (no `--scalebar` on images that go into a panel).
+  `plot panel` draw the scale bar (no `--scalebar` on images that go into a panel; on an image that already
+  carries one, `plot panel` draws no second bar and says so in its log).
 - **Legends from the data:** list every label with a visible share, so nothing drawn is unnamed. Get the lists
   from the composition tables, not by hand:
   `<checkout>/.venv/bin/python <checkout>/skills/display-items/scripts/k_lists.py <out>.composition.tsv --min 0.01 -o <out>.klists.tsv`

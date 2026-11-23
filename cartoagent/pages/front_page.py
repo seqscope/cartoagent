@@ -13,7 +13,13 @@ What the page shows, top to bottom, and where each part comes from:
                                                  were never run and the command that runs them
     2. What was asked                            runbook.yaml `prompt:`: the summary bullets (without them, the
                                                  prompt itself, or its first paragraph when it is long), the
-                                                 label, the agent and the date, and a link to the Prompt page
+                                                 label, the agent and the date, and a link to the Prompt page.
+                                                 Then each Dataset that was examined, from runbook.yaml
+                                                 `datasets:` (`context.datasets_of`): its Alias, the full
+                                                 address of its Catalog (s3:// or https://) and the Samples
+                                                 runbook.yaml names for it. An Alias given by an id is shown
+                                                 with the id and the words that no address is given; nothing
+                                                 is looked up
     3. Findings                                  the claims and the sections of the Report as it was last
                                                  exported (`context.report_round`), with its numbers; a figure
                                                  is named by its short name (`figures: ID: short:`) or its
@@ -65,7 +71,7 @@ import re
 
 from cartoagent.pages import DRAFT_PAGE, FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE, STATUS_LABEL
 from cartoagent.pages import style
-from cartoagent.pages.context import _text, draft_names, replace_refs
+from cartoagent.pages.context import LOCAL_DATASET, NO_ADDRESS, _text, datasets_of, draft_names, replace_refs
 from cartoagent.pages.links import rel_href
 from cartoagent.pages.markdown import Html, escape, inline, to_html
 
@@ -350,6 +356,27 @@ class _Front:
         return (f'<div class="asked-prompt">{to_html(quoted, href=prompt_page.no_links)}</div>'
                 + (f'<p class="muted small">{escape(" ".join(said))}</p>' if said else ""))
 
+    def datasets(self):
+        """Where the data came from: each Alias of runbook.yaml `datasets:` with the full address of its
+        Catalog, and its Samples when runbook.yaml names them. '' when runbook.yaml names no Dataset."""
+        rows = []
+        for d in datasets_of(self.meta):
+            if d["address"]:
+                where = f"read from <code>{escape(d['address'])}</code>"
+            elif d["id"]:
+                where = f"CartoStore id <code>{escape(d['id'])}</code> ({escape(NO_ADDRESS)})"
+            else:
+                where = escape(LOCAL_DATASET)
+            n = len(d["samples"])
+            samples = f"; Sample{'' if n == 1 else 's'}: {escape(', '.join(d['samples']))}" if n else ""
+            rows.append(f"<b>{escape(d['alias'])}</b>, {where}{samples}")
+        if not rows:
+            return ""
+        if len(rows) == 1:
+            return f'<p class="small" id="datasets">Dataset examined: {rows[0]}</p>'
+        return ('<p class="small" id="datasets">Datasets examined:</p><ul class="small">'
+                + "".join(f"<li>{r}</li>" for r in rows) + "</ul>")
+
     def asked(self):
         p = self.ctx.prompt
         label = f' <span class="label">({escape(p["label"])})</span>' if p["label"] else ""
@@ -357,7 +384,7 @@ class _Front:
         if not p["files"]:
             out.append("<p>No prompt is saved with this Runbook yet. Save it as a Markdown file in "
                        "<code>prompts/</code> and name it under <code>prompt:</code> in "
-                       "<code>runbook.yaml</code>.</p></section>")
+                       "<code>runbook.yaml</code>.</p>" + self.datasets() + "</section>")
             return "\n".join(out)
         if p["summary"]:
             out.append("<ul>" + "".join(f"<li>{inline(b)}</li>" for b in p["summary"]) + "</ul>")
@@ -370,6 +397,7 @@ class _Front:
             said.append(("on " if said else "Prompt written on ") + escape(plain_date(p["date"])))
         if said:
             out.append(f'<p class="muted small">{" ".join(said)}.</p>')
+        out.append(self.datasets())
         out.append(f'<p>To ask the same of your own data, copy <a href="{escape(rel_href(PAGE, PROMPT_PAGE))}">'
                    "the full prompt</a> and change the dataset and the names in it.</p>")
         out.append("</section>")

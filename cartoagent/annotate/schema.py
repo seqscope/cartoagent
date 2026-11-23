@@ -79,6 +79,8 @@ EVIDENCE_COLUMNS = [
     ("marker_genes", "cartloader's marker genes: top genes by the primary and secondary ranking of the DE table"),
     ("specificity", "per marker gene: exclusive (>= 50% of its frequency is in this label), highest, top3 or shared"),
     ("markers_by_sample", "Multi-sample dataset: top marker genes of the label within each Sample that holds it"),
+    ("not_measured", "external models: the label's marker genes that this Dataset does not measure (not on its gene "
+                     "panel; they come from the data the profiles were made from). Never put one in a name"),
 ]
 
 SAMPLES_KEY = "samples"

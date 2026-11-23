@@ -163,15 +163,18 @@ For each line the export prints (claim, kind, what, was -> now):
    cartoagent report recheck --runbook <name> --claim <id> --note "<what changed, and why the claim still stands or how it was changed>"
    cartoagent report export --runbook <name>
    ```
-   Several `--claim`/`--note` pairs may follow one another; `--notes <file>.yaml` takes a mapping of id to
-   note; `--removed <id> --note "..."` is for a claim taken out on purpose. `--all` only when every listed
-   claim really was read again.
+   Record one claim at a time, each after you looked at its numbers and figures as they are now.
+   `--removed <id> --note "..."` is for a claim taken out on purpose. Several `--claim`/`--note` pairs,
+   `--notes <file>.yaml` (id to note) and `--all` exist for claims that really were read again one by one.
 
 Rules for the re-check:
 
 - **The note is shown in the Report** beside the claim, with the date and "by the agent". Write one or two
   plain sentences a reader can check: what changed (old and new value), and why the status holds or changed.
-- **You may record a re-check on your own during a round, and you say so in your reply,** claim by claim.
+- **The first export of a session stays a Draft** unless the user asks for the Report. Hand over the Draft and
+  say that no claim was checked yet; do not turn it into the Report by yourself in the same turn.
+- **A re-check by the agent that wrote the claim, in the same turn, is not an independent check.** When the
+  user asked for the Report and you record such re-checks, say so to the user in those words, claim by claim.
   Never record one for a claim you did not read again.
 - **A re-check clears only what the last export listed.** When anything changed since (the words, a number, a
   notebook), the command stores nothing and exits 4: export again, read the lines, then record.
@@ -244,6 +247,10 @@ layout: `bash run.sh`). `--keep-going` only for a preview (say so); `--no-histor
   item was verified and is verified again), so the Report notebook stays up to date. When the check says
   something new (another result, or another version of the tools) it writes `item.json`, the Report notebook
   is then out of date, and one more export brings it up to date; that export needs no new re-check.
+- The export's note "N saved file(s) ... have no Record of what they were made from" asks for nothing to be
+  run: a file written by hand has no Record, and a Names table or a verdicts table gets its Record from the
+  command that writes it, typed in a terminal (`annotate apply --names-out`, `annotate verify --merge`), never
+  from a notebook cell. Do not re-run notebooks to make the note go away.
 - A saved file a claim rests on (a Names table, a table of verdicts) is compared with what it was made from
   only when the command that made it wrote its Record (`cartoagent annotate apply --names-out`, `annotate
   verify`, `roi review merge`). Without that Record `judgement-older` cannot be found for the file: the export

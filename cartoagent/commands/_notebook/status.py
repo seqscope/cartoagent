@@ -18,9 +18,15 @@ out of date; it is not said to hold no outputs. The JSON result carries the same
     "hand_over": {"ready": false, "no_outputs": ["common/01-x/notebooks/01-x.ipynb"],
                   "never_run": ["common/01-x/notebooks/01-x.ipynb"],
                   "why": {"common/01-x/notebooks/01-x.ipynb": "this notebook was never run as a whole, ..."},
+                  "run_elsewhere": {},
                   "command": "cartoagent notebook run --out-of-date --all --runbook NAME"}
 
-`command` is always that one command: it runs every notebook of `no_outputs`.
+`command` is always that one command: it runs every notebook of `no_outputs` and of `run_elsewhere`.
+
+`run_elsewhere` names each notebook whose run record says that its last run of the whole notebook was made in
+another Runbook, with the name of that Runbook (`cartoagent.runbook.run_elsewhere`): the notebook was copied
+here with its outputs and results, so nothing shows that they were made here. Such a Runbook is not ready to
+hand over. A run record written before the name of the Runbook was kept is never listed.
 
 Plain status exits 0 whatever it finds; --strict exits 4 when the Runbook is not clean or not ready to hand over.
 """
@@ -39,15 +45,16 @@ def register(sub):
         description="The state of every notebook of a Runbook, judged from the files on disk: the notebooks, "
                     "their run files and the content of every file a run file names. Nothing is run. The last "
                     "line says when the Runbook is not ready to hand over: a notebook whose file does not hold "
-                    "the outputs of its run. Exit 0; with --strict exit 4 when a required notebook is not "
-                    "clean or any notebook holds no outputs.")
+                    "the outputs of its run, or one that was run in another Runbook and copied here. Exit "
+                    "0; with --strict exit 4 when a required notebook is not clean, any notebook holds no "
+                    "outputs, or any notebook was run in another Runbook.")
     p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK",
                    help="only these notebooks (default: all). " + C.NOTEBOOK_HELP)
     C.add_runbook_arg(p)
     p.add_argument("--strict", action="store_true",
                    help="exit 4 when a required notebook is out of date, fails to run, reads or writes "
                         "something it does not declare, or when any notebook does not hold the outputs "
-                        "of its run")
+                        "of its run or was run in another Runbook")
     p.add_argument("--files", action="store_true",
                    help="also print one line for each result file, and each reason and note in full")
     p.set_defaults(func=run)
@@ -289,6 +296,7 @@ def lines(state, files=False, root=None):
     hand = state.get("hand_over") or {}
     no_outputs = set(hand.get("no_outputs") or [])
     never_run = set(hand.get("never_run") or [])
+    elsewhere = dict(hand.get("run_elsewhere") or {})
     for r in state["notebooks"]:
         marks = []
         if r["out_of_date"]:
@@ -297,6 +305,8 @@ def lines(state, files=False, root=None):
             marks.append("exploration: nothing reads it")
         if r.get("check_state"):
             marks.append(r["check_state"])
+        if r["notebook"] in elsewhere:
+            marks.append("run in another Runbook")
         line = f"  {r['notebook']}: {state_text(r, r['notebook'] in never_run)}"
         if marks:
             line += " [" + "; ".join(marks) + "]"
@@ -307,6 +317,8 @@ def lines(state, files=False, root=None):
         if r["notebook"] in no_outputs:         # the file does not show what a run gave: said first
             said = hand["why"][r["notebook"]]
             whys = [said] + [w for w in whys if not w.startswith(NOT_RUN_YET)]
+        elif r["notebook"] in elsewhere:        # copied here with its outputs: said first too
+            whys = [hand["why"][r["notebook"]]] + whys
         out += [f"      {line}" for line in whys]
     for rule in state["rules"]:
         out.append(f"  layout rule broken: {rule['rule']}: {rule['notebook']}"
@@ -329,7 +341,7 @@ def lines(state, files=False, root=None):
     if state["out_of_date"]:
         out.append("out of date, in the order of a run: " + ", ".join(state["out_of_date"]))
         out.append(f"to run them: cartoagent notebook run --out-of-date --all{option}")
-    elif state["clean"] and not no_outputs:
+    elif state["clean"] and not no_outputs and not elsewhere:
         behind = [r for r in state["notebooks"] if not _current(r)]
         if not behind:
             out.append("Nothing to run: every notebook is up to date.")
@@ -343,7 +355,17 @@ def lines(state, files=False, root=None):
         n = len(no_outputs)
         out.append(f"{NOT_READY}{n} notebook{' does' if n == 1 else 's do'} not hold the outputs of a run. "
                    f"Run: {hand['command']}")
+    if elsewhere:
+        out.append(NOT_READY + elsewhere_text(elsewhere) + f" Run: {hand['command']}")
     return out
+
+
+def elsewhere_text(elsewhere):
+    """`2 notebooks were run in another Runbook (NAME), so their outputs were not made here.`"""
+    n = len(elsewhere)
+    names = ", ".join(dict.fromkeys(elsewhere.values()))
+    return (f"{n} notebook{' was' if n == 1 else 's were'} run in another Runbook ({names}), so "
+            f"{'its' if n == 1 else 'their'} outputs were not made here.")
 
 
 def hand_over(root, rows):
@@ -352,19 +374,27 @@ def hand_over(root, rows):
     rows of the whole Runbook (`status.judge`). The list is `cartoagent.runbook.without_outputs`, the one rule:
     a notebook, required or not, whose file does not hold the outputs of a run of the whole notebook (never
     run, run one cell at a time, run with --no-save, or its outputs were cleared). A notebook that holds them
-    and was edited since is out of date and is not listed. `command` is the one command that runs them all
-    (None when the list is empty)."""
+    and was edited since is out of date and is not listed. `run_elsewhere`: {notebook: the other Runbook}
+    for each notebook whose run record names another Runbook (`cartoagent.runbook.run_elsewhere`: it was copied
+    here with its outputs); its sentence is in `why` too, unless the notebook is in `no_outputs`. `command` is
+    the one command that runs them all (None when both are empty)."""
     from cartoagent import runbook as rbmod
     from cartoagent.notebook import layout, stored
     try:
         found = rbmod.without_outputs(root, rows)
     except Exception:   # noqa: BLE001 - a notebook that cannot be read is said by its own status line
         found = []
+    try:
+        elsewhere = dict(rbmod.run_elsewhere(root, rows))
+    except Exception:   # noqa: BLE001 - the same: a file that cannot be read is said elsewhere
+        elsewhere = {}
     name = rbmod.reach(root)
-    why = {rel: stored.sentence(st, layout.short_name(root, rel), name) for rel, st in found}
-    return {"ready": not found, "no_outputs": [rel for rel, _ in found],
+    why = {rel: rbmod.run_elsewhere_sentence(root, other) for rel, other in elsewhere.items()}
+    why.update({rel: stored.sentence(st, layout.short_name(root, rel), name) for rel, st in found})
+    return {"ready": not found and not elsewhere, "no_outputs": [rel for rel, _ in found],
             "never_run": [rel for rel, st in found if st["never_run"]], "why": why,
-            "command": rbmod.run_without_outputs(root) if found else None}
+            "run_elsewhere": elsewhere,
+            "command": rbmod.run_without_outputs(root) if found or elsewhere else None}
 
 
 QUIET_NOTES = ("declared_not_read", "tool_changed")
@@ -414,9 +444,14 @@ def run(args):
         raise err
     if args.strict and not hand["ready"]:
         n = len(hand["no_outputs"])
+        parts = []
+        if n:
+            parts.append(f"{n} notebook{' does' if n == 1 else 's do'} not hold the outputs of a run "
+                         f"({', '.join(hand['no_outputs'])}).")
+        if hand["run_elsewhere"]:
+            parts.append(elsewhere_text(hand["run_elsewhere"])[:-1] + f" ({', '.join(hand['run_elsewhere'])}).")
         err = UserFixableError(
-            f"the Runbook {state['runbook']} is not ready to hand over: {n} notebook"
-            f"{' does' if n == 1 else 's do'} not hold the outputs of a run ({', '.join(hand['no_outputs'])}). "
+            f"the Runbook {state['runbook']} is not ready to hand over: {' '.join(parts)} "
             f"Run: {hand['command']}")
         err.result = state
         raise err

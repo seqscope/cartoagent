@@ -13,6 +13,9 @@ Outputs (prefix -o, default <out>):
   <out>.annotations.html the local report (self-contained)
   <out>.annotations.provenance.json  with the sha256 of the evidence and of every annotations file (file and
                                      content hashes)
+  <alias>.<model>.provenance.json    with --names-out, beside the Names table: the same inputs and hashes, and the
+                                     table and its labels store as outputs
+When the files lie in a Runbook (or --runbook names one) both Records store their paths relative to it.
 
 Errors (exit 4 unless --allow-errors): a schema violation; a factor missing, duplicated, unknown or answered in
 several files; a gene not on the panel (invented); a key gene the prompt did not show for that factor; evidence
@@ -30,7 +33,7 @@ import time
 from pathlib import Path
 
 from cartoagent import agents, labels as L, names as N, tools
-from cartoagent.annotate import evidence as E, report as R, review as V, scheme as S
+from cartoagent.annotate import evidence as E, records as AR, report as R, review as V, scheme as S
 from cartoagent.cli import echo, stripped
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.tsv import write_tsv
@@ -73,7 +76,12 @@ def register(sub):
                         "<alias>.<model>.tsv (created when missing; the 5-column layout without evidence_source is "
                         "kept as it is). Approved and rejected rows are never overwritten: a differing proposal is "
                         "added to their note. Also writes a pass into the labels store beside it "
-                        "(<alias>.<model>.labels.json; its build is checked against the Catalog)")
+                        "(<alias>.<model>.labels.json; its build is checked against the Catalog), and a Record "
+                        "of what the names were made from beside the table (<alias>.<model>.provenance.json)")
+    p.add_argument("--runbook", type=stripped, default=None,
+                   help="the Runbook these files belong to, by name or folder: the Records store their paths "
+                        "relative to it, so they hold no folder of this machine [the Runbook the output files "
+                        "lie in]")
     p.set_defaults(func=run)
 
 
@@ -256,6 +264,9 @@ def run(args):
     stem = _check_stems(files)
     evi_path = Path(args.evidence or f"{stem}.evidence.json")
     out = tools.ensure_parent(args.out or stem)
+    # The Records hold paths relative to the Runbook the files lie in (annotate.records), not this machine's.
+    # Found before anything is written: an unknown --runbook stops here.
+    root = AR.runbook_folder(out, runbook=getattr(args, "runbook", None))
     evi = _load_evidence(evi_path)
     evi_sha = L.file_sha(evi_path)
     evi_csha = evidence_content_sha(evi)
@@ -319,19 +330,36 @@ def run(args):
     nxt = (f"show the user {html} (and {out}.diff.tsv); names stay DRAFT until the user approves them: "
            + (f"`cartoagent names approve {names_res['table']} --k ... --by WHO` only on the user's word"
               if names_res else "re-run with --names-out names/<alias>.<model>.tsv to record them as DRAFT rows"))
-    prov = tools.write_provenance(
-        out, kind="annotations",
-        inputs={"annotations": [str(f) for f in files], "annotations_sha256": {f.name: shas[str(f)] for f in files},
-                "annotations_content_sha256": {f.name: cshas[str(f)] for f in files},
-                "evidence": str(evi_path), "evidence_sha256": evi_sha, "evidence_content_sha256": evi_csha,
-                "names": str(names_path),
-                "dataset": evi.get("dataset"), "catalog": evi.get("catalog"), "sample": evi.get("sample"),
-                "layer": evi["layer"]},
-        outputs=outputs,
-        params={"allow_errors": args.allow_errors, "annotator": args.annotator, "names_out": args.names_out,
-                "elapsed_s": round(time.time() - t0, 2)},
-        notes={"status": status, "differ_from_current": changed, "issues": cnt, "dataset_summaries": summaries,
-               "names": names_res, "next": nxt})
+    inputs = {"annotations": [AR.full(root, f) for f in files],
+              "annotations_sha256": {f.name: shas[str(f)] for f in files},
+              "annotations_content_sha256": {f.name: cshas[str(f)] for f in files},
+              "evidence": AR.full(root, evi_path), "evidence_sha256": evi_sha, "evidence_content_sha256": evi_csha,
+              "names": AR.full(root, names_path),
+              "dataset": evi.get("dataset"), "catalog": evi.get("catalog"), "sample": evi.get("sample"),
+              "layer": evi["layer"]}
+    params = {"allow_errors": args.allow_errors, "annotator": args.annotator,
+              "names_out": AR.full(root, args.names_out), "elapsed_s": round(time.time() - t0, 2)}
+    rec_names = None if names_res is None else {**names_res, "table": AR.full(root, names_res["table"]),
+                                                "store": AR.full(root, names_res["store"])}
+    prov = AR.write(out, root, kind="annotations", inputs=inputs, outputs=outputs, params=params,
+                    notes={"status": status, "differ_from_current": changed, "issues": cnt,
+                           "dataset_summaries": summaries, "names": rec_names, "next": nxt})
+    names_prov = None
+    if names_res is not None:
+        # A Record beside the Names table itself: the Report and `runbook check` look for the Record of a saved
+        # file in its own folder, and the Record above lies beside the annotations.
+        names_table = Path(names_res["table"])
+        troot = AR.runbook_folder(names_table) or root
+        names_prov = AR.write(
+            str(names_table.with_suffix("")), troot, inputs=inputs,
+            outputs=[names_res["table"], names_res["store"]], params=params,
+            notes={"names": None if rec_names is None else {**rec_names, "table": AR.full(troot, names_table),
+                                                            "store": AR.full(troot, names_res["store"])},
+                   "made_by": "annotate apply --names-out; the Record of the whole run is "
+                              + Path(f"{out}.annotations.provenance.json").name + " beside the annotations",
+                   "next": nxt})
+        if names_prov:
+            names_res["record"] = str(names_prov)
     echo(f"{evi['dataset']} {evi['layer']}: {len(table)} labels ({', '.join(f'{v} {k}' for k, v in status.items())}); "
          f"{changed} differ from the current name; {cnt['error']} error(s), {cnt['warning']} warning(s), "
          f"{cnt['flag']} flag(s)")
@@ -341,7 +369,7 @@ def run(args):
              f"{N._ranges(names_res['kept']) or '-'}; labels store {names_res['store']} pass {names_res['pass']}")
         if not names_res["wired"]:
             echo("  the table is not wired in runbook.yaml names: yet, so no command uses it")
-    for o in outputs + ([str(prov)] if prov else []):
+    for o in outputs + [str(r) for r in (prov, names_prov) if r]:
         echo(f"  {o}")
     echo(f"next: {nxt}")
     return {"dataset": evi["dataset"], "sample": evi.get("sample"), "layer": evi["layer"],

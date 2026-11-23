@@ -71,6 +71,45 @@ def agent():
     return agents.agent_name()
 
 
+def annotator_of(out):
+    """(name, where it is recorded) of who wrote the annotations of OUT: the annotator `annotate apply` recorded
+    in OUT.annotations.provenance.json, else the model `annotate call` recorded in OUT.call.provenance.json, else
+    the name `annotate apply` would record in this shell (`agent()`), with the source 'not recorded'."""
+    for suffix, key, field, source in ((".annotations.provenance.json", "params", "annotator", "annotate apply"),
+                                       (".call.provenance.json", "notes", "annotator", "annotate call")):
+        try:
+            rec = json.loads(Path(f"{out}{suffix}").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        name = ((rec.get(key) or {}) if isinstance(rec, dict) else {}).get(field)
+        if isinstance(name, str) and name.strip():
+            return name.strip(), source
+    return agent(), "not recorded"
+
+
+def same_writer(a, b):
+    """Whether two recorded names are the same writer: equal when letter case, hyphens and spacing are ignored."""
+    def norm(x):
+        return " ".join(str(x or "").lower().replace("-", " ").replace("_", " ").split())
+    return bool(norm(a)) and norm(a) == norm(b)
+
+
+def self_check_message(who, out):
+    """The warning of a merge whose reviews were written by the annotator (who: apply_verification()["who"])."""
+    n, part = len(who["batches"]), who["self_check_batches"]
+    where = "" if len(part) == n else f" in {', '.join(part)}"
+    again = f"`cartoagent annotate verify {out} --merge` again"
+    field = f"the \"verifier\" field of each review file ({out}.batchNN.review.json)"
+    if set(part) <= set(who["unnamed_batches"]):
+        return (f"the review files{where} do not say who wrote them, so they count as written by the agent of this "
+                f"shell ({who['annotator']}), which also wrote the names; this is not an independent check. If "
+                f"another agent or a person wrote the reviews, put their name in {field} and run {again}; if not, "
+                "have one answer the verify prompts first")
+    return (f"these names were checked by the agent that wrote them ({who['annotator']}){where}; this is not an "
+            "independent check. To make it one, have another agent or a person answer the verify prompts and put "
+            f"their own name in {field}, then run {again}")
+
+
 VERIFIED = "verified"
 INHERITED, AUDIT_AGREE, AUDIT_DISAGREE = "inherited", "inherited+audit-agree", "inherited+audit-disagree"
 INHERITED_CONFIDENCE = "inherited"
@@ -79,7 +118,7 @@ INHERITED_CONFIDENCE = "inherited"
 COLUMNS = ["K", "verdict", "label", "alias", "second_best", "confidence", "upheld", "class_disagreement", "issue",
            "evidence", "current_name", "provenance"]
 EXTRA_COLUMNS = ["unit", "annotator_class", "verifier_class", "proposed_label", "proposed_alias", "verifier", "batch",
-                 "inherited_verdict"]
+                 "inherited_verdict", "annotator", "self_check"]
 AGREEMENT_COLUMNS = ["K", "prior", "ported", "agree", "alias"]
 PROPOSED = ["label", "alias", "kind", "compartment", "confidence", "key_genes", "second_best", "alternatives",
             "rationale"]
@@ -104,6 +143,8 @@ COLUMN_DOC = {
     "specificity": ("per marker gene: exclusive (at least half of its expression is in this factor), highest, top3 or "
                     "shared (other factors express it more)"),
     "markers_by_sample": "Multi-sample dataset: the factor's top genes recomputed within each Sample that holds it",
+    "not_measured": ("marker genes of the factor that this Dataset does not measure (not on its gene panel; they "
+                     "come from the data the profiles were made from): a name that cites one is not supported here"),
     "proposed_label": "the annotator's label (the claim under review)",
     "proposed_alias": "the annotator's UpperCamelCase alias",
     "proposed_kind": "the annotator's kind: cell_type, program or unresolved",
@@ -431,7 +472,11 @@ def verify_prompt(evi, bundle, out, name, ids, n_batches, mode="agent", anchor_t
         anchor = (f"Then the anchor map, when it exists: {paths(out)['anchor']} (written by the anchor prompt "
                   f"{paths(out)['anchor_prompt']}; it orients, it does not decide)")
         output = (f"Write STRICT JSON (no markdown fences, no commentary) to {bp['review']} with exactly this shape:\n"
-                  f"{REVIEW_SHAPE}\nOne review per factor of this batch, factor ids as strings. When every batch has "
+                  f"{REVIEW_SHAPE}\nBeside \"reviews\" and \"summary\" add one more top-level field, \"verifier\": "
+                  "your own name (for example \"Codex helper agent\"). The merge records it; a review written by the "
+                  "agent that wrote the names is marked as not independent, and one filled in by a script without "
+                  "reading the evidence is not a review.\n"
+                  "One review per factor of this batch, factor ids as strings. When every batch has "
                   f"its file, run:\n    cartoagent annotate verify {out} --merge\nYour final message: a 3-line "
                   "summary (n upheld / n corrected, class disagreements).")
     else:
@@ -783,7 +828,12 @@ def apply_verification(out, inherited=None, write=True):
     missing manifest, a bundle that changed since the prompts were written, a missing batch answer, a factor set
     that differs from the manifest, and any record problem (all listed at once). inherited: a verdicts table whose
     verdict per factor is recorded as inherited_verdict, with OUT.agreement.tsv (K prior ported agree alias).
-    Returns {verdicts, rows (DataFrame), counts, n_corrected, n_disagree, agreement, outputs}."""
+    Each row also says who wrote the names (annotator, from annotator_of) and whether its review was written by
+    that same writer (self_check 1: not an independent check). A review of API mode is a request of its own that
+    sees only the evidence, so it is never a self check.
+    Returns {verdicts, rows (DataFrame), counts, n_corrected, n_disagree, agreement, outputs, who}; who =
+    {annotator, annotator_source, verifiers, batches, self_check, self_check_batches, unnamed_batches (the
+    review files without a "verifier" field: taken as written by the agent of this shell)}."""
     out = str(out)
     p = paths(out)
     man = read_manifest(out)
@@ -802,7 +852,7 @@ def apply_verification(out, inherited=None, write=True):
             f"{now[:12]} vs manifest {man['bundle_sha256'][:12]}): these answers verify a bundle that no longer "
             f"exists. Run `cartoagent annotate verify {out}` again and redo the batches")
     expected = {name: [str(i) for i in ids] for name, ids in man["batches"].items()}
-    reviews, where, probs, verifiers = {}, {}, [], {}
+    reviews, where, probs, verifiers, unnamed = {}, {}, [], {}, []
     for name in sorted(expected):
         rp = Path(batch_paths(out, name)["review"])
         if not rp.is_file():
@@ -817,6 +867,8 @@ def apply_verification(out, inherited=None, write=True):
                 continue
             reviews[f], where[f] = r, rp.name
         verifiers[name] = str(data.get("verifier") or agent()) if isinstance(data, dict) else agent()
+        if not (isinstance(data, dict) and str(data.get("verifier") or "").strip()):
+            unnamed.append(name)
     want = {f for ids in expected.values() for f in ids}
     if set(raw) != want:
         probs.append(f"the annotated factors {sorted(set(raw) ^ want, key=S.factor_sort_key)} differ from the "
@@ -842,6 +894,9 @@ def apply_verification(out, inherited=None, write=True):
         e.result = {"problems": probs}
         raise e
     current = _current_names(out)
+    annotator, annotator_source = annotator_of(out)
+    own = {name: man.get("mode") != "api" and same_writer(verifiers.get(name) or agent(), annotator)
+           for name in expected}
     rows = []
     for f, rec in finals.items():
         a, v = raw[f], reviews[f]
@@ -857,12 +912,16 @@ def apply_verification(out, inherited=None, write=True):
             "annotator_class": rec["annotator_class"], "verifier_class": rec["verifier_class"],
             "proposed_label": a.get("label", ""), "proposed_alias": a.get("alias", ""),
             "verifier": verifiers.get(batch_of[f]) or agent(), "batch": batch_of[f],
-            "inherited_verdict": inh.get(f, "")})
+            "inherited_verdict": inh.get(f, ""), "annotator": annotator, "self_check": int(own[batch_of[f]])})
     df = pd.DataFrame(rows, columns=COLUMNS + EXTRA_COLUMNS)
     counts = {k: int((df["verdict"] == k).sum()) for k in VERDICTS}
     res = {"verdicts": p["verdicts"], "rows": df, "counts": counts, "n_factors": len(df),
            "n_corrected": int((df["upheld"] == 0).sum()), "n_disagree": int(df["class_disagreement"].sum()),
-           "units": {u: int((df["unit"] == u).sum()) for u in UNITS}, "agreement": None, "outputs": []}
+           "units": {u: int((df["unit"] == u).sum()) for u in UNITS}, "agreement": None, "outputs": [],
+           "who": {"annotator": annotator, "annotator_source": annotator_source,
+                   "verifiers": sorted({verifiers.get(n) or agent() for n in expected}), "batches": sorted(expected),
+                   "self_check": any(own.values()), "self_check_batches": sorted(n for n, v in own.items() if v),
+                   "unnamed_batches": sorted(unnamed)}}
     if inh:
         both = df[df["inherited_verdict"] != ""]
         ag = pd.DataFrame({"K": both["K"], "prior": both["inherited_verdict"], "ported": both["verdict"],

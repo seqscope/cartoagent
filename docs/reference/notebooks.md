@@ -100,7 +100,7 @@ Layout rules, reported by `notebook graph` and `runbook check`:
 | Call | What it does |
 |---|---|
 | `nb.step(command, *args, out=None, text=False, **options)` | runs one cartoagent command. `key=value` becomes `--key value`; `_` becomes `-`; a one-letter key becomes `-k value`; `True` gives the flag alone; `False` and `None` are left out; a list repeats the option; `lambda_=` gives `--lambda`. `out=` is written last as `--out`. `text=True` also shows what the command printed when it made no file |
-| `nb.script(script, *args, out=None, **options)` | runs one saved script under the unit's `scripts/`. The script must end with `cartoagent.record.write(...)` |
+| `nb.script(script, *args, out=None, **options)` | runs one saved script under the unit's `scripts/`. The script must end with `cartoagent.record.write(...)`. A script of another folder is refused: "nb.script: ../01-tiles/scripts/tiles.py is not a saved script in common/02-loose/scripts/ (a notebook runs only the scripts of its own folder: copy the script into common/02-loose/scripts/, or run the step in a notebook of the folder that owns the script)" |
 | `nb.run_args(argv, reads=())` | runs one ready argument list: everything after `cartoagent` |
 | `nb.draw(description, out)` | runs every draw command of a view description ([The interactive map](../guides/interactive-map.md)) |
 | `nb.show(*images, caption=True, width=None)` | shows images by link, each with the text of its `.caption.md` when there is one |
@@ -162,6 +162,7 @@ run. It is tracked. Do not edit it.
     }
   ],
   "clean": {"ok": true, "date": "2026-11-15T22:49:32", "code_sha256": "4194c323...", "seconds": 8,
+            "runbook": "kidney-glomeruli",
             "cartoagent": {"version": "0.1.0", "commit": "9f6ffc0a..."}},
   "last_failure": null
 }
@@ -169,6 +170,7 @@ run. It is tracked. Do not edit it.
 
 | Field | Meaning |
 |---|---|
+| `clean.runbook` | the name of the Runbook the last run of the whole notebook was made in (`name:` of `runbook.yaml`, else the folder name). A run of chosen cells (`--cells`) does not change it. When it names another Runbook, the notebook was copied here with its outputs: `notebook status` and `runbook check` say so, and `notebook run --out-of-date --all` runs it. A record written before this field existed raises nothing. Promotion and `runbook share` keep the name |
 | `steps[].key` | the first 12 characters of the cell's hash, a colon, and the number of the helper call inside the cell |
 | `cell_sha256` | the hash of the step's own cell |
 | `context_sha256` | the hash of what the cell may depend on above it: the first code cell, the value cells and the cells with code of your own, and the lines of earlier step cells that set a name |
@@ -258,15 +260,24 @@ A notebook can be in several states; the first one in the order above is said fi
 
     and the last line reads `Not ready to hand over: N notebooks do not hold the outputs of a run. Run: cartoagent notebook run
     --out-of-date --all --runbook NAME`. That one command always clears the list.
+- **Run in another Runbook**: a notebook whose run file names another Runbook (`clean.runbook`, above) is not
+  ready to hand over either. Its line reads "this notebook was run in another Runbook (OTHER), so its outputs
+  were not made here. Run: cartoagent notebook run --out-of-date --all --runbook NAME", and the last line "Not
+  ready to hand over: 2 notebooks were run in another Runbook (OTHER), so their outputs were not made here.
+  Run: cartoagent notebook run --out-of-date --all --runbook NAME". `runbook check` gives the same sentence as
+  an error for each such notebook.
 - **The last line when nothing is on the list**: "Nothing to run: every notebook is up to date.", or, when
   only exploration notebooks are out of date, "Nothing has to be run: every notebook that another notebook
   or the Report reads is up to date. (A notebook marked "exploration: nothing reads it" may stay out of date:
   its file still holds the outputs of its last run.)"
 - `--strict`: exit code 4 when a required notebook is out of date, fails or is `undeclared`, or when any
-  notebook, required or not, does not hold the outputs of its run.
+  notebook, required or not, does not hold the outputs of its run or was run in another Runbook ("the Runbook X
+  is not ready to hand over: 2 notebooks were run in another Runbook (OTHER), so their outputs were not made
+  here (nb1, nb2). Run: ...").
 
 Under `--json` the result holds `runbook`, `clean`, `hand_over` (`ready`, `no_outputs`: the notebook paths,
-`never_run`: those of them that were never run, `why`: a sentence for each, `command`), `notebooks` (each with `notebook`, `unit`, `kind`,
+`never_run`: those of them that were never run, `run_elsewhere`: each notebook run in another Runbook with that
+Runbook's name, `why`: a sentence for each, `command`), `notebooks` (each with `notebook`, `unit`, `kind`,
 `required`, `exploration`, `primary`, `categories`, `out_of_date`, `run_clean`, `why`, `needs`, `makes`,
 `needed_by`, `free_cells`, `last_clean`, `seconds`, `tool_changed`), `results` (each with `path`, `made_by`,
 `category`), `rules`, `run_order`, `out_of_date` and `notes`.
@@ -278,14 +289,19 @@ Under `--json` the result holds `runbook`, `clean`, `hand_over` (`ready`, `no_ou
 | Form | What runs |
 |---|---|
 | `notebook run NOTEBOOK ...` | the named notebooks, each in a fresh session from top to bottom; makers before readers |
-| `notebook run --out-of-date` | nothing: lists the notebooks that are out of date or do not hold the outputs of a run, and exits 3 ("2 notebook(s) are out of date or do not hold the outputs of a run, in the order of a run: 01-regions (about 2 s, does not hold the outputs of a run); ...") |
-| `notebook run --out-of-date --all` | every out-of-date required notebook, and every notebook, required or not, whose file does not hold the outputs of a run; in the order of a run |
-| `notebook run --out-of-date NOTEBOOK ...` | those of the named ones that are out of date or do not hold the outputs of a run |
+| `notebook run --out-of-date` | nothing: lists the notebooks that are out of date or do not hold the outputs of a run made in this Runbook, and exits 3 ("2 notebook(s) are out of date or do not hold the outputs of a run made in this Runbook, in the order of a run: 01-regions (about 2 s, does not hold the outputs of a run made in this Runbook); ...") |
+| `notebook run --out-of-date --all` | every out-of-date required notebook, and every notebook, required or not, whose file does not hold the outputs of a run or whose run file names another Runbook; in the order of a run |
+| `notebook run --out-of-date NOTEBOOK ...` | those of the named ones that are out of date or do not hold the outputs of a run made in this Runbook |
 | `notebook run --all` | every required notebook (not the exploration ones, so `--out-of-date --all` may still be needed after it); the `cache/` of each unit is emptied just before its first notebook runs (an item's `cache/rebuilt/` is kept) |
 | `notebook run NOTEBOOK --cells I,J` | in a fresh session: the first code cell, the cells above that set values, and the chosen cells. Not a run of the whole notebook |
 
 - Before anything runs, the files the chosen notebooks need are checked. When one must be made again first by a
   notebook that was not chosen, nothing runs (exit 4) and the message names the notebooks and the command.
+  A file that is not there, that no notebook makes and that no needs list names any more (only an old run file
+  does) does not stop the run. A missing file that is still on a needs list does: "nothing was run:
+  gene_sets.tsv (missing: it is not there, made by no notebook). A file that is not there and that no notebook
+  makes: put it back, or, when it is no longer used, take it off the needs list in the first code cell of
+  01-panel and run again."
 - When a run goes through, the notebook file gets its outputs and the run file is written. When it fails, both
   stay as they were and the run file notes the failure.
 - **The notebook file must hold the outputs of its run.** `runbook check` gives an error (and `runbook
@@ -373,6 +389,7 @@ sentences) and from `summary/claims.yaml`.
 | `prompt.label` | a few words printed in parentheses after the heading, for a prompt that is not verbatim: `not a verbatim prompt; reconstructed post-hoc` | no label |
 | `prompt.agent`, `prompt.date` | the agent the prompt was given to, and when | not shown |
 | `prompt.summary` | 4-6 bullets that say what the prompt asks (the Front page, "What was asked") | no bullets |
+| `datasets` | each Alias with its address. The Front page prints them in "What was asked" ("Dataset examined: **alias**, read from `s3://.../catalog.yaml`", with "; Sample: s1" when `samples:` names one), and the Report prints one row per Alias, `Dataset <alias>`, at the top of the block under the Summary, unless the `context:` of `claims.yaml` already holds the address. A bare id reads "CartoStore id `ID` (runbook.yaml gives this id and no address)"; a Dataset with only `local:` reads "a folder on the computer where the analysis was run (runbook.yaml names no public copy)", and its path is never printed. The rows are made when the page is written: a Report gains them at its next `report export`, and a Front page is behind until `cartoagent runbook index` | nothing is printed |
 | `asks` | 4-6 sentences for "Things to ask the agent", each written without "In the Runbook NAME,": the Front page prints those words once | sentences made from the Runbook's own names |
 
 `cartoagent runbook new NAME --prompt-file FILE` saves the prompt when the Runbook is created. It copies FILE
@@ -413,6 +430,22 @@ between two marker comments; cartoagent rewrites only that cell and leaves the r
 
 Each row is a warning in a private Runbook. It is an error under `runbook check --public`, in a Public Runbook
 and at Promotion, which applies the same rules. The rows about `claims.yaml` apply once that file is there.
+
+`runbook check` also reads what a hand-over tends to leave behind:
+
+| Finding | Kind | Message, and what to do |
+|---|---|---|
+| a notebook run in another Runbook | error | "this notebook was run in another Runbook (OTHER), so its outputs were not made here. Run: cartoagent notebook run --out-of-date --all --runbook NAME" |
+| claims checked in another Runbook | error | "the claims were checked in another Runbook (OTHER), so nobody has read them against the results of this one: c1, c2. Delete summary/claims.checked.json, then run: cartoagent report export --runbook NAME (it writes a Draft that lists every claim to read again here)". `report recheck` writes the Runbook's name into each entry of `claims.checked.json` (`runbook`); an entry without it raises nothing |
+| a `.ipynb_checkpoints` folder | warning | "left by JupyterLab; delete the folder (it holds old copies of notebooks that nothing reads)" |
+| the starter note of `notebook new` left in a notebook | warning | 'cell 0: the note still holds the text that `cartoagent notebook new` puts there ("Say here what this notebook is for. ..."). Replace it with one or two sentences that say what this notebook does' |
+| `transcripts/` is empty | note (fails nothing; not for a Public Runbook) | "no Transcript was saved; to keep the record of this session, in Claude Code run: cartoagent runbook transcript NAME  In another coding agent, export the conversation to a local file with that agent's own command, then run: cartoagent runbook transcript NAME --session FILE" |
+| a Record that holds a path of this machine, written by a Judgement command (`annotate ...`, `names ...`, `roi review`) | warning | "... This one was written by `cartoagent annotate apply`, a command that is typed in a terminal and not run by a notebook. Type the same command again in the Workspace folder (the folder that holds personal/ and groups/); it then stores paths relative to the Runbook. No notebook has to be run again for this" |
+| any other Record that holds a path of this machine | warning | "... Make the file again by running its notebook (cartoagent notebook run), with the Dataset given by its Alias" |
+
+The warning "the Report has no number with this id" also counts the ids that the Report notebook builds in code
+(`nb.number(f"n_{i}")`): they are read from `summary/cache/summary.collected.json` when that file was made
+from the Report notebook's code as it is now.
 
 Two more rules are warnings everywhere. Once `prompt.file` is set, a Markdown file in `prompts/` that it does
 not list is named, because the Prompt page does not show it. And a number written in digits in `summary:` of

@@ -55,7 +55,7 @@ title: "<runbook>: <one line>"       # also: subtitle, round, date
 round: 2                             # raise each round; the Report shows what changed since the previous one
 lead: |                              # a little markdown: **bold**, *italic*, `code`, [a](url), - lists
   What was asked, what was done this round, the headline with {{num:frac_a}}.
-context: {Dataset: "<alias>, Sample <sample>", Layers: "<model>, <cell layer>"}
+context: {Layers: "<model>, <cell layer>"}   # the Dataset rows (Alias, address, Sample) are added from runbook.yaml
 claims:
   - id: c1
     title: "<a question of the prompt answered, in the user's words>"   # nothing the prompt did not ask

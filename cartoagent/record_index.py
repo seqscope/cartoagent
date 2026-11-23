@@ -46,6 +46,15 @@ def _is_url(t):
     return "://" in str(t)
 
 
+def _is_file(p, exists=False):
+    """Whether `p` is a file (exists=True: is there at all). A text that cannot be a file name (a long --genes
+    list: the file system answers "File name too long") is none."""
+    try:
+        return Path(p).exists() if exists else Path(p).is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def _cmd_key(argv):
     """('draw', 'factors') for a cartoagent command, ('script',) for a custom script, ('other',) otherwise."""
     if not argv:
@@ -175,7 +184,7 @@ def file_refs(step, split_equals=True):
         if not tok or _is_url(tok) or tok.startswith("#"):
             return True
         p = _abs(tok, step.cwd)
-        if p.is_file():
+        if _is_file(p):
             if str(p) not in outs:
                 refs.append(str(p))
             return True
@@ -191,7 +200,7 @@ def file_refs(step, split_equals=True):
             return
         if not tok or _is_url(tok):
             return
-        parts = tok.split(",") if "," in tok and not _abs(tok, step.cwd).is_file() else [tok]
+        parts = tok.split(",") if "," in tok and not _is_file(_abs(tok, step.cwd)) else [tok]
         for part in parts:
             if not one(part) and "=" in part and not part.startswith("-"):
                 one(part.split("=", 1)[1])
@@ -208,7 +217,7 @@ def file_refs(step, split_equals=True):
         val = t.split("=", 1)[1] if t.startswith("-") else t
         if t.startswith(tuple(o + "=" for o in _DATASET_OPTS + _OUT_OPTS + ("--runbook",))):
             continue
-        if ":" in val and not _is_url(val) and not Path(val).exists():
+        if ":" in val and not _is_url(val) and not _is_file(val, exists=True):
             for part in val.split(":"):
                 consider(part)
         else:

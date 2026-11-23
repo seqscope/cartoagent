@@ -76,6 +76,8 @@ DOT_VLIM = 4.0                       # log2oe colour clipped at +-4
 DOT_SIZE_REF = (1, 5, 20, 50)        # size legend, % of the row label
 OTHER_K = -2                         # the lumped 'All other <layer> labels' row / column (--others)
 DOT_PSEUDO = 0.5                     # log2oe pseudocount of lumped cells (as summaries.PSEUDO)
+COL_WRAP_MM = 32.0                   # crosstab: column names longer than this are wrapped (layout only)
+ROW_WRAP_MM = 60.0                   # crosstab: row names longer than this are wrapped (layout only)
 
 
 # ---------------------------------------------------------------- argument plumbing
@@ -215,7 +217,14 @@ def register(subparsers):
                                               "fractions: 1)")
     p.add_argument("--annot", choices=("auto", "yes", "no"), default="auto",
                    help="print values in cells (auto: up to 200 cells)")
-    p.add_argument("--cell-mm", type=float, default=3.2, help="heatmap cell / dot grid size in mm (default 3.2)")
+    p.add_argument("--cell-mm", type=float, default=3.2,
+                   help="heatmap cell / dot grid size in mm (default 3.2). Long row and column names are wrapped "
+                        "onto several lines, and the rows or columns are then spaced further apart to hold them")
+    p.add_argument("--titles", metavar="A,B",
+                   help="plain names of the two layers, rows then columns, e.g. 'Pixel programs,Cells' (as "
+                        "`cartoagent sankey --titles`): used as the axis names, in 'All other ... labels' and in the "
+                        "default title 'ROI: A x B', which ends with '(draft names)' when draft names are shown "
+                        "(default: the layer ids, and the ROI name as the title)")
     g = p.add_argument_group("dot style (--style dot)")
     g.add_argument("--size", choices=("frac_of_a", "frac_of_b"), default="frac_of_a",
                    help="dot size value: frac_of_a = share of the row label's mass in the column label (default), "
@@ -335,18 +344,24 @@ def register(subparsers):
     p = sub.add_parser("panel", help="compose PNG images into a labeled multi-panel figure",
                        description="Place PNG images (maps, DAPI crops) side by side at one common µm scale "
                                    "(read from each image's sidecar or provenance JSON, or --um-per-px), with "
-                                   "titles, one scale bar, optional ROI outlines and colour legends. The PDF "
+                                   "titles, one scale bar, optional ROI outlines and colour legends. An image "
+                                   "that already carries a scale bar (drawn with `cartoagent draw --scalebar`, "
+                                   "which notes it in the image's sidecar JSON) gets no second bar here. The PDF "
                                    "keeps every image pixel; the PNG preview is at --dpi.",
                        **FC.help_example("plot panel"))
     p.add_argument("images", nargs="+", metavar="PNG", help="images, in panel order")
     _common(p, "panel", inputs=False, out_help="output prefix (local); writes <out>.panel.pdf/.png (default: "
                                                "the first image path without its last suffix part)")
-    p.add_argument("--titles", help="comma list of panel titles (default: from file names)")
+    p.add_argument("--titles", action="append", default=None, metavar="TITLES",
+                   help="comma list of panel titles (default: from file names). For titles that hold a comma, "
+                        "repeat the option, once per image: --titles 'A, first' --titles 'B, second'")
     p.add_argument("--ncol", type=int, help="panels per row (default: all in one row)")
     p.add_argument("--panel-mm", type=float, default=40.0, help="width in mm of the widest panel (default 40)")
     p.add_argument("--um-per-px", help="micrometres per pixel: one value, or a comma list per image "
                                        "(default: read from sidecar/provenance JSON next to each image)")
-    p.add_argument("--scale-bar", type=float, help="scale bar length in µm (default: auto); 0 = none")
+    p.add_argument("--scale-bar", type=float,
+                   help="scale bar length in µm (default: auto); 0 = none. Never drawn on an image that already "
+                        "carries one from `cartoagent draw --scalebar` (said in the log)")
     p.add_argument("--scale-bar-color", default="white", help="scale bar colour (default white)")
     p.add_argument("--legend", action="append", default=[], metavar="LAYER[:TSV[:K,K..]]",
                    help="add a legend for a layer's colour table (TSV, or from -d); optional K list. Repeatable")
@@ -922,8 +937,10 @@ def run_composition(args):
                     ha="right", va="bottom", fontweight="bold")
     title = args.title or (groups[0] if len(groups) == 1 else
                            " / ".join({tick(b) for b in bars}) if not multi else None)
-    if title:
+    if title:   # wrapped to the bars' width: a long title would run over the 'coverage' heading at the right
+        title = wrap_mm(title, plot_w, P.plt.rcParams["axes.titlesize"], P.plt.rcParams["axes.titleweight"])
         ax.set_title(title, loc="left", pad=6 if multi else 3)
+    title_extra = title.count("\n") * _line_mm(P.plt.rcParams["axes.titlesize"]) if title else 0.0
 
     specs = []
     for lay in layers:
@@ -934,7 +951,7 @@ def run_composition(args):
             extra.append(("missing", P.MISSING_COLOR))
         entries = _entries(args, tables[lay], kept[lay], members.get(lay)) + extra
         specs.append({"title": lay, "entries": entries})
-    P.place_legends(fig, specs, 26 + plot_w + 14, 8 + plot_h + (3 if title else 0))
+    P.place_legends(fig, specs, 26 + plot_w + 14, 8 + plot_h + (3 if title else 0) + title_extra)
     prefix = _out_prefix(args, "composition", args.inputs[0])
     _finish(fig, prefix, args, {"tables": args.inputs},
             {"rois": rois, "layers": layers, "top": args.top, "min_fraction": args.min_fraction,
@@ -1047,14 +1064,17 @@ def matrix_order(val, joint, how):
     return [val.index[i] for i in r], [val.columns[i] for i in c]
 
 
-def _matrix_axes(fig_w_extra, n_rows, n_cols, cell, row_labels, col_labels, title=None, side_w=26.0):
+def _matrix_axes(fig_w_extra, n_rows, n_cols, cell, row_labels, col_labels, title=None, side_w=26.0, col_w=None,
+                 row_h=None):
     """Figure with heatmap axes, a row strip (left) and a column strip (top), sized in mm.
-    Returns fig, ax, row_strip_ax, col_strip_ax, (x_side, y_top) mm of the side area."""
+    Returns fig, ax, row_strip_ax, col_strip_ax, (x_side, y_top) mm of the side area. col_w / row_h: column
+    width and row height in mm when they differ from `cell` (labels wrapped onto several lines)."""
     char = 0.5 * P.plt.rcParams["ytick.labelsize"] * 0.3528 * 1.05
-    lab_w = max([len(s) for s in row_labels] + [4]) * char + 2
-    lab_h = max([len(s) for s in col_labels] + [4]) * char + 2
+    longest = lambda labels: max([len(ln) for s in labels for ln in str(s).split("\n")] + [4])   # noqa: E731
+    lab_w = longest(row_labels) * char + 2
+    lab_h = longest(col_labels) * char + 2
     strip = 1.6
-    mw, mh = n_cols * cell, n_rows * cell
+    mw, mh = n_cols * (col_w or cell), n_rows * (row_h or cell)
     W = lab_w + strip + 0.6 + mw + 4 + side_w + fig_w_extra
     H = 3 + mh + 0.6 + strip + lab_h + (6 if title else 2)
     fig = P.figure(W, max(H, 32))
@@ -1073,6 +1093,8 @@ def _label_axes(ax, rs, cs, row_labels, col_labels, row_hex, col_hex):
     cs.set_xticks(np.arange(len(col_labels)) + 0.5, col_labels, rotation=90)
     cs.xaxis.tick_top()
     cs.tick_params(axis="x", length=0, pad=1.5)
+    for t in cs.get_xticklabels():      # wrapped names: every line starts at the strip
+        t.set_multialignment("left")
     ax.set_xticks([])
     ax.set_yticks([])
     for s in ax.spines.values():
@@ -1108,6 +1130,7 @@ def run_crosstab(args):
     if df.empty:
         raise UserFixableError("no crosstab rows match --roi/--layer-a/--layer-b")
     combos = list(dict.fromkeys(zip(df.roi, df.layer_a, df.layer_b)))
+    args._pair_titles = pair_titles(args, df)
     base = _out_prefix(args, "crosstab", args.inputs[0])
     pal, outputs, blocks = Palette(args), [], []
     _warn_grouped_names(pal, grouped)
@@ -1153,8 +1176,14 @@ def run_crosstab(args):
             tot = float(d["joint"].sum()) or 1.0
             rsum = d.groupby("K_a")["joint"].sum()
             rl = [f"{t} ({100 * rsum.get(k, 0.0) / tot:.0f}%)" for t, k in zip(rl, ro)]
-        title = args.title or roi
-        fig, ax, rs, cs, (xs, yt) = _matrix_axes(0, len(ro), len(co), args.cell_mm, rl, cl, title)
+        ta_name, tb_name = args._pair_titles or (la, lb)
+        title = args.title or (_pair_title(args, roi, ta_name, tb_name) if args._pair_titles else roi)
+        fs = plt_small()
+        rl = [wrap_mm(t, ROW_WRAP_MM, fs) for t in rl]
+        cl = [wrap_mm(t, COL_WRAP_MM, fs) for t in cl]
+        fig, ax, rs, cs, (xs, yt) = _matrix_axes(0, len(ro), len(co), args.cell_mm, rl, cl, title,
+                                                 col_w=_pitch(cl, args.cell_mm, fs),
+                                                 row_h=_pitch(rl, args.cell_mm, fs))
         m = val.to_numpy(dtype=float)
         if args.value == "log2oe":
             vmax = args.vmax or max(1.0, float(np.nanpercentile(np.abs(m), 98)) if np.isfinite(m).any() else 1.0)
@@ -1192,8 +1221,8 @@ def run_crosstab(args):
                     ax.text(j + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=plt_small() - 1,
                             color="white" if dark else P.INK)
         _label_axes(ax, rs, cs, rl, cl, P.colors_for(ta, ro), P.colors_for(tb, co))
-        rs.set_ylabel(la, labelpad=2)
-        ax.set_xlabel(lb, labelpad=3)
+        rs.set_ylabel(ta_name, labelpad=2)
+        ax.set_xlabel(tb_name, labelpad=3)
         cb = _colorbar(fig, im, xs, yt - 2, label, h=min(16.0, max(8.0, len(ro) * args.cell_mm * 0.6)))
         if args.value != "log2oe":
             cb.set_ticks([0, 50, 100] if vmax == 100 else cb.get_ticks())
@@ -1203,7 +1232,8 @@ def run_crosstab(args):
         notes = {"dropped": dropped, "color_sources": dict(pal.sources),
                  "masked_cells": int((~np.isfinite(m)).sum()) if args.value == "log2oe" else 0}
         outputs += _finish(fig, prefix, args, {"tables": args.inputs},
-                           {"roi": roi, "layer_a": la, "layer_b": lb, "value": args.value, "order": args.order,
+                           {"roi": roi, "layer_a": la, "layer_b": lb, "titles": args._pair_titles,
+                            "value": args.value, "order": args.order,
                             "min_share": args.min_share, "min_cell": args.min_cell, "vmax": vmax,
                             "rows": [int(k) for k in ro], "cols": [int(k) for k in co],
                             "groups": getattr(args, "groups", None), "grouped": grouped}, notes)
@@ -1261,9 +1291,10 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
     rmass = d.groupby("K_a")["joint"].sum()           # a row label's whole mass (all columns), not just the shown
     if lumped:
         rmass.loc[OTHER_K] = lumped["row_mass"]
-    rl = [(other_name(la) if k == OTHER_K else _lab(args, k, na.get(k), mem_a.get(la, {}).get(k)))
+    ta_name, tb_name = getattr(args, "_pair_titles", None) or (la, lb)
+    rl = [(other_name(ta_name) if k == OTHER_K else _lab(args, k, na.get(k), mem_a.get(la, {}).get(k)))
           + f" ({100 * rmass.get(k, 0.0) / total:.1f}%)" for k in ro]
-    cl = [other_name(lb) if k == OTHER_K else _lab(args, k, nb.get(k), mem_b.get(lb, {}).get(k)) for k in co]
+    cl = [other_name(tb_name) if k == OTHER_K else _lab(args, k, nb.get(k), mem_b.get(lb, {}).get(k)) for k in co]
     rh = [P.OTHER_COLOR if k == OTHER_K else ca.get(k, P.colmod.MISSING_HEX) for k in ro]
     ch = [P.OTHER_COLOR if k == OTHER_K else cb.get(k, P.colmod.MISSING_HEX) for k in co]
     coverage = None
@@ -1274,9 +1305,11 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
         else:
             log.warning("%s %s x %s: --coverage needs the table's both_coverage column (`cartoagent crosstab` "
                         "writes it); not printed", roi, la, lb)
-    title = args.title or roi
-    fig, info = crosstab_dot_figure(blk, ro, co, rl, cl, rh, ch, la, lb, args, title=title, coverage=coverage)
-    params = {"roi": roi, "layer_a": la, "layer_b": lb, "style": "dot", "size": args.size, "color": args.color,
+    title = args.title or (_pair_title(args, roi, ta_name, tb_name) if getattr(args, "_pair_titles", None) else roi)
+    fig, info = crosstab_dot_figure(blk, ro, co, rl, cl, rh, ch, ta_name, tb_name, args, title=title,
+                                    coverage=coverage)
+    params = {"roi": roi, "layer_a": la, "layer_b": lb, "titles": getattr(args, "_pair_titles", None),
+              "style": "dot", "size": args.size, "color": args.color,
               "vlim": info["vlim"], "size_ref": info["size_ref"], "bars": info["bars"], "others": args.others,
               "order": args.order or "partner", "min_share": args.min_share,
               "rows": [int(k) for k in ro], "cols": [int(k) for k in co], "groups": getattr(args, "groups", None),
@@ -1394,8 +1427,58 @@ def parse_bars(spec):
     return parts - {"none"}
 
 
-def _text_mm(labels, size):
-    return max([_text_width_pt(s, size) for s in labels] + [0.0]) * 25.4 / 72
+def _text_mm(labels, size, weight="normal"):
+    """Width in mm of the widest line of `labels` (a label may hold several lines)."""
+    return max([_text_width_pt(ln, size, weight) for s in labels for ln in str(s).split("\n")] + [0.0]) * 25.4 / 72
+
+
+def wrap_mm(text, width_mm, size, weight="normal"):
+    """`text` broken at spaces into lines no wider than width_mm at `size` pt (a single word longer than that
+    stays whole). Used for long label names and titles, so that they do not set the size of a figure."""
+    lines, cur = [], ""
+    for word in str(text).split():
+        trial = f"{cur} {word}" if cur else word
+        if cur and _text_width_pt(trial, size, weight) * 25.4 / 72 > width_mm:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = trial
+    return "\n".join(lines + ([cur] if cur else [])) or str(text)
+
+
+def _line_mm(size):
+    """Height in mm of one line of text at `size` pt."""
+    return size * 25.4 / 72 * 1.2
+
+
+def _pitch(labels, cell, size):
+    """Cell size in mm along an axis whose labels may hold several lines: `cell`, or wider so that the lines of
+    the longest label fit beside each other."""
+    n = max([str(s).count("\n") + 1 for s in labels] + [1])
+    return cell if n == 1 else max(cell, n * _line_mm(size) + 0.6)
+
+
+def _pair_title(args, roi, a, b):
+    """Default title of a crosstab drawn with --titles: 'ROI: A x B', plus '(draft names)' when draft names of a
+    Names table are on the figure."""
+    return f"{roi}: {a} x {b}" + (" (draft names)" if _names_note(args) else "")
+
+
+def pair_titles(args, df):
+    """(title of layer A, title of layer B) from `plot crosstab --titles A,B`, or None. The table must hold one
+    pair of layers (after --layer-a / --layer-b)."""
+    if not getattr(args, "titles", None):
+        return None
+    t = _csv(args.titles)
+    if len(t) != 2:
+        raise UserFixableError(f"--titles takes two names, one for each layer, separated by a comma (e.g. "
+                               f"--titles 'Pixel programs,Cells'); got {len(t)}: {args.titles!r}")
+    pairs = list(dict.fromkeys(zip(df.layer_a, df.layer_b)))
+    if len(pairs) > 1:
+        raise UserFixableError(f"--titles names one pair of layers, but the table holds {len(pairs)} pairs ("
+                               + ", ".join(f"{a} x {b}" for a, b in pairs)
+                               + "). Pick one pair with --layer-a and --layer-b")
+    return t[0], t[1]
 
 
 def _chips(ax, hexes, orientation, frac):
@@ -1424,7 +1507,9 @@ def _chips(ax, hexes, orientation, frac):
 def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_hex, la, lb, args, title=None,
                         coverage=None):
     """Draw the dot-style crosstab of one block (rows / cols: K in display order, OTHER_K allowed). Returns
-    (fig, info). Dot area = args.size (share in [0, 1]), colour = args.color (log2oe clipped at +-args.vlim)."""
+    (fig, info). Dot area = args.size (share in [0, 1]), colour = args.color (log2oe clipped at +-args.vlim).
+    la / lb: the axis names (the layer ids, or `--titles`). Row and column names longer than ROW_WRAP_MM /
+    COL_WRAP_MM are wrapped; the rows (columns) are then spaced to hold the lines, the dots keep their size."""
     import matplotlib as mpl
     bars = parse_bars(args.bars)
     refs = _csv(args.size_ref, float)
@@ -1441,6 +1526,9 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
     fb = piv("frac_of_b").reindex(index=rows, columns=cols).fillna(0.0)
     sw = min(2.0, 0.65 * cell)
     chip_gap = 0.6
+    row_labels = [wrap_mm(t, ROW_WRAP_MM, fs) for t in row_labels]
+    col_labels = [wrap_mm(t, COL_WRAP_MM, fs) for t in col_labels]
+    cell_w, cell_h = _pitch(col_labels, cell, fs), _pitch(row_labels, cell, fs)
     row_w = _text_mm(row_labels, fs)
     col_h = _text_mm(col_labels, fs)
     top_txt = "% of column\nlabel by\nrow label"
@@ -1449,7 +1537,7 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
     left = 2.0 + lab_line + 1.0 + row_w + 1.5 + sw + chip_gap
     if "top" in bars:
         left = max(left, _text_mm(top_txt.split("\n"), fs) + 4.0)
-    dots_w, dots_h = nc * cell, nr * cell
+    dots_w, dots_h = nc * cell_w, nr * cell_h
     top_h, top_gap = (9.0, 1.2) if "top" in bars else (0.0, 0.0)
     right_w, right_gap = (18.0, 1.5) if "right" in bars else (0.0, 0.0)
     bottom = 2.0 + lab_line + 1.0 + col_h + 1.5 + sw + chip_gap
@@ -1478,14 +1566,16 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
         s.set_linewidth(0.4)
         s.set_color("#888888")
     rs = P.add_axes_mm(fig, left - chip_gap - sw, y0, sw, dots_h)
-    _chips(rs, row_hex, "vertical", sw / cell)
+    _chips(rs, row_hex, "vertical", sw / cell_h)
     rs.set_yticks(np.arange(nr) + 0.5, row_labels)
     rs.tick_params(axis="y", length=0, pad=1.5)
     rs.set_ylabel(la, labelpad=2)
     cs_ = P.add_axes_mm(fig, left, y0 - chip_gap - sw, dots_w, sw)
-    _chips(cs_, col_hex, "horizontal", sw / cell)
+    _chips(cs_, col_hex, "horizontal", sw / cell_w)
     cs_.set_xticks(np.arange(nc) + 0.5, col_labels, rotation=90)
     cs_.tick_params(axis="x", length=0, pad=1.5)
+    for t in cs_.get_xticklabels():     # wrapped names: every line ends at the colour chip
+        t.set_multialignment("right")
     cs_.set_xlabel(lb, labelpad=3)
     axes = [ax, rs, cs_]
     rhex = dict(zip(rows, row_hex))
@@ -2329,6 +2419,22 @@ def _scan(obj, name):
     return max(hits, key=lambda h: (h[0], h[1]))[2] if hits else None
 
 
+def _recorded_scale_bar(png):
+    """The scale bar `cartoagent draw --scalebar` drew into an image, from the draw Record next to it (notes.images
+    [{path, scalebar}]), for images whose sidecar does not note it (drawn by an earlier version); else None."""
+    png = Path(png)
+    for s in sorted(png.parent.glob("*.provenance.json"))[:200]:
+        try:
+            images = (json.loads(s.read_text()).get("notes") or {}).get("images") or []
+        except (ValueError, AttributeError):
+            continue
+        for im in images if isinstance(images, list) else []:
+            if isinstance(im, dict) and Path(str(im.get("path", ""))).name == png.name \
+                    and isinstance(im.get("scalebar"), dict):
+                return im["scalebar"]
+    return None
+
+
 def image_scale(png):
     """{um_per_px, bounds} for an image from a sidecar JSON (<png>.json, <stem>.json) or any
     *.provenance.json next to it that mentions the image with um_per_px/scale; else None."""
@@ -2345,6 +2451,8 @@ def image_scale(png):
                     ori = d.get("orient")
                     exp = d.get("expansion")   # draw: Expansion factor; um_per_px and bounds stay Catalog units
                     return {"um_per_px": float(d[k]), "bounds": _bounds_of(d), "source": str(s),
+                            "scalebar": d.get("scalebar") if isinstance(d.get("scalebar"), dict)
+                            else _recorded_scale_bar(png),
                             "orient": ori if isinstance(ori, dict) else None,
                             "expansion": float(exp) if isinstance(exp, (int, float)) and exp > 0 else 1.0}
     provs = sorted(png.parent.glob("*.provenance.json"), key=lambda p: (not png.name.startswith(
@@ -2492,9 +2600,14 @@ def _run_panel(args):
             absent.add(i)
     if len(absent) == len(imgs):
         raise UserFixableError("every image is missing: nothing to place")
-    titles = _csv(args.titles) if args.titles else _titles_from(imgs)
+    given = [args.titles] if isinstance(args.titles, str) else list(args.titles or [])
+    if len(given) > 1:               # --titles repeated: one title each, commas kept
+        titles = [t.strip() for t in given]
+    else:
+        titles = _csv(given[0]) if given else _titles_from(imgs)
     if len(titles) != len(imgs):
-        raise UserFixableError(f"--titles has {len(titles)} entries for {len(imgs)} images")
+        raise UserFixableError(f"--titles has {len(titles)} entries for {len(imgs)} images. A comma separates two "
+                               "titles; when a title holds a comma, give --titles once per image instead")
     upp = _csv(args.um_per_px, float)
     if len(upp) not in (0, 1, len(imgs)):
         raise UserFixableError("--um-per-px needs one value or one per image")
@@ -2523,6 +2636,8 @@ def _run_panel(args):
                         orient=found.get("orient"), expansion=found.get("expansion", 1.0))
         else:
             meta["expansion"] = 1.0
+        if found and found.get("scalebar"):   # drawn into the image by `cartoagent draw --scalebar`
+            meta["own_scale_bar"] = found["scalebar"]
         arr = np.asarray(im.convert("RGBA"))
         if panel_orient is not None and not panel_orient.identity:
             arr = _orient_in_panel(meta, arr, panel_orient)
@@ -2619,11 +2734,21 @@ def _run_panel(args):
     for r in args.roi:
         from cartoagent.roi import load_rois
         rois += load_rois(r)
-    if getattr(args, "same_scale", False) and args.scale_bar != 0:   # one bar per row: on its last scaled panel
-        bars = {max(ri * ncol + ci for ci, m in enumerate(row) if "extent_um" in m)
-                for ri, row in enumerate(rows) if any("extent_um" in m for m in row)}
+    # the panel's own bar goes on the last image that has a scale and no bar of its own (`cartoagent draw
+    # --scalebar` notes its bar in the sidecar); a second bar over the first would be unreadable
+    own = [m["path"] for m in metas if m.get("own_scale_bar")]
+    free = lambda m: "extent_um" in m and not m.get("own_scale_bar")   # noqa: E731
+    if args.scale_bar == 0:
+        bars = set()
+    elif getattr(args, "same_scale", False):                       # one bar per row
+        bars = {max(ri * ncol + ci for ci, m in enumerate(row) if free(m))
+                for ri, row in enumerate(rows) if any(free(m) for m in row)}
     else:
-        bars = {max(i for i, m in enumerate(metas) if "extent_um" in m)} if known and args.scale_bar != 0 else set()
+        bars = {max(i for i, m in enumerate(metas) if free(m))} if any(free(m) for m in metas) else set()
+    if own and args.scale_bar != 0:
+        log.info("%d image(s) already carry a scale bar drawn by `cartoagent draw --scalebar` (%s): no second bar "
+                 "is drawn on them%s", len(own), ", ".join(Path(q).name for q in own),
+                 "" if bars else "; the figure gets no other scale bar")
     sb_len, y_top = None, H
     if ov:
         oax = P.add_axes_mm(fig, 0.0, H_fig - ov["mm"][1], ov["mm"][0], ov["mm"][1])
@@ -2730,6 +2855,7 @@ def _run_panel(args):
     _finish(fig, prefix, args, {"images": [str(p) for p in imgs], "rois": args.roi,
                                 "overview": args.overview if ov else None},
             {"titles": titles, "ncol": ncol, "panel_mm": pw, "scale_bar_um": sb_len, "mm_per_um": mm_per_um,
+             "images_with_own_scale_bar": own,
              "same_scale": bool(getattr(args, "same_scale", False)),
              "scale_units": "tissue µm (Catalog units / Expansion factor)" if any(e != 1 for e in exps) else "µm",
              "legends": args.legend, "pdf_images": "native resolution (overview: at most 600 dpi of its width)",
@@ -2738,6 +2864,7 @@ def _run_panel(args):
             {"images": metas, "color_sources": pal.sources, "overview": ov_out, "panels": placed},
             native_pdf_images=True, saver=saver)   # maps keep every pixel in the PDF; only the PNG preview is at --dpi
     return _result(args, "panel", titles=titles, ncol=ncol, scale_bar_um=sb_len, mm_per_um=mm_per_um,
+                   images_with_own_scale_bar=own,
                    same_scale=bool(getattr(args, "same_scale", False)), overview=ov_out,
                    print_width_mm=printing, size_mm=size.get("size_mm"), text_pt=pt, font=font,
                    letters=[{"letter": q["letter"], "image": q["image"]} for q in placed] if letters else None,

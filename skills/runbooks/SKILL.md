@@ -25,8 +25,8 @@ gets similar results. The prompt is the most important thing it keeps. A reader 
 browser, in three pages that cartoagent writes, and works on it in JupyterLab, in its notebooks. There is no
 `README.md`.
 Layout and tracking rules: `docs/concepts/private-public.md`; each part in detail:
-`docs/guides/writing-runbooks.md`. The example to follow is the public Runbook `runbooks/compare-models-kidney`:
-read its `runbook.yaml`, `prompts/` and `summary/claims.yaml` before you write your own.
+`docs/guides/writing-runbooks.md`. **A public Runbook (`<checkout>/runbooks/`) shows the layout only.** Never copy its files, and never take its regions, gene sets, scripts, names, notebooks, claims or numbers: every result is made in this Runbook from the Dataset.
+When a public Runbook already answers what the user asks, say so and ask how to go on.
 
 ```text
 runbook.yaml                        title, answer in brief (summary:), Datasets, the prompt in brief (prompt:)
@@ -168,7 +168,7 @@ it works from any folder.
   <notebook> --cells <numbers>` runs the changed cells for a quick look; `cartoagent notebook run --out-of-date
   --all` then re-runs, in a fresh session, only the notebooks that are out of date, makers before readers. Ask
   before `notebook run --all` (it redoes everything) when the Runbook takes long. The exception: a notebook
-  whose file does not hold the outputs of a run (never run, outputs cleared, run with `--no-save`) is always
+  whose file does not hold the outputs of a run made in this Runbook (never run, outputs cleared, `--no-save`, or run in another Runbook and copied here) is always
   run, without asking: `notebook run --out-of-date --all` runs it, also when nothing reads what it makes.
 - **A note above each step** says what the step does. When an option of the step is a short code (parts joined
   by `:`, `,`, `;` or `=`, as in `plot dotplot`, `sankey` and `plot panel`), read one of them out in that note,
@@ -394,14 +394,14 @@ added to `prompt: file:`, and `steps:` and `summary:` say what the results now a
 
 **The Transcript, by agent.** Without `--session`, `runbook transcript` finds the session file of Claude Code
 only; read the session file, time span and first prompt it prints, so that a wrong session is seen. Any other
-agent: export the conversation to a local file with your tool's own command (a Markdown, text, HTML or JSON
-file) and pass it with `--session <file>`; it is kept as exported, not filtered, so tell the user to review it
-before Promotion. When your tool has no export, say so and skip the Transcript; the prompts in `prompts/` are
+agent: export the conversation to a local file with your tool's own command and pass it with `--session <file>`. A log with one JSON object per line (who spoke, and what) is written as Markdown without tool output;
+a Markdown, text, HTML or JSON file is kept as exported, not filtered, so tell the user to review it
+before Promotion. When your tool has no export, say so and skip the Transcript (`runbook check` then notes "no Transcript was saved"); the prompts in `prompts/` are
 still the record. Never use an export that uploads the conversation (a share link, a gist).
 
 **`runbook check` fails** (so does a commit or a Promotion) on any notebook, also one that nothing reads, whose
 file does not hold the outputs of its run: never run as a whole, cells that hold no stored output (run one at
-a time, or cleared in an editor), or a last run that did not store them (`--no-save`). The message gives the
+a time, or cleared in an editor), a last run that did not store them (`--no-save`), or "this notebook was run in another Runbook (NAME)" (also "the claims were checked in another Runbook"). The message gives the
 command; run it. It also fails when `summary/results/report.html` was not written by `cartoagent report export`.
 
 **It warns** about a notebook that ran and was edited since, each display item that is not verified (`items/:
