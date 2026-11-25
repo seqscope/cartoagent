@@ -62,12 +62,17 @@ Calls (`make_calls`; rules of the earlier analysis)
   estimate only  a row exists but it is not testable;
   not estimated  no row, or the partner is below `min_share` of the region;
   replicated     clear in the same direction in >= ceil(`share` x T) of T >= `min_testable` testable regions, and
-                 clear in the opposite direction in none (share 2/3, T >= 3);
+                 clear in the opposite direction in none (share 2/3, T >= 3). `needed` counts with the exact
+                 fraction (`as_share`): 2/3 x 6 = 4, 2/3 x 9 = 6. The calls table stores the share as text that
+                 reads back exactly ('2/3'); a decimal of three or more digits that is the rounding of a simple
+                 fraction (0.667, 0.666667, as earlier tables stored 2/3) is read as that fraction;
   ring call      among the testable regions, the ring's interval excludes x1 (replication: the same count rule).
 """
 
 import logging
 import math
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -95,7 +100,9 @@ BOOT_CHUNK = 4000              # pairs bootstrapped at a time (memory)
 CALL_MIN_WINDOWS = 8
 CALL_MIN_LOG2 = 0.5
 CALL_MIN_SHARE = 0.002
-CALL_SHARE = 2.0 / 3.0
+CALL_SHARE = Fraction(2, 3)
+SHARE_MAX_DENOMINATOR = 12     # a decimal close to p/q with q up to this is read as p/q ...
+SHARE_MIN_DIGITS = 3           # ... when it has at least this many digits after the point (0.55 stays 55%)
 CALL_MIN_TESTABLE = 3
 STATUS = ("clear", "testable", "estimate only", "not estimated")
 
@@ -654,9 +661,59 @@ def count_text(up, dn, T):
     return f"0/{T}"
 
 
+def as_share(value):
+    """A replication share as an exact Fraction. Takes a fraction ('2/3', also '4/6'), a decimal ('0.75') or a
+    number. A decimal with at least SHARE_MIN_DIGITS digits after the point that is the rounding of a simple
+    fraction p/q (q up to SHARE_MAX_DENOMINATOR) to the digits it has is read as p/q: '0.667' and '0.666667' (as
+    calls tables of the earlier version stored 2/3) are 2/3. Anything else is kept as typed: '0.666666' is not the
+    rounding of 2/3, '0.3' is 3/10, and a two-digit share is a percentage ('0.55' is 55%, not 6/11; '0.67' is 67%).
+    Raises CoexpInputError."""
+    if isinstance(value, Fraction):
+        return value
+    text = str(value).strip() if value is not None and not isinstance(value, bool) else ""
+    if isinstance(value, float):
+        text = repr(float(value))       # the shortest text that gives this number: 0.666667, 0.6666666666666666
+    try:
+        if "/" in text:
+            num, _, den = text.partition("/")
+            return Fraction(Fraction(num.strip()), Fraction(den.strip()))
+        dec = Decimal(text)
+        exact = Fraction(dec)
+    except (ValueError, ZeroDivisionError, InvalidOperation, TypeError, OverflowError):
+        raise CoexpInputError(f"'{value}' is not a share: give a fraction (2/3) or a number (0.75)") from None
+    if not dec.is_finite():
+        raise CoexpInputError(f"'{value}' is not a share: give a fraction (2/3) or a number (0.75)")
+    if exact.denominator <= SHARE_MAX_DENOMINATOR or -dec.as_tuple().exponent < SHARE_MIN_DIGITS:
+        return exact
+    # half of the last digit given (at least 1e-12, for a number such as 2 / 3 computed in floating point)
+    half_unit = max(Fraction(1, 2) * Fraction(10) ** dec.as_tuple().exponent, Fraction(1, 10 ** 12))
+    for q in range(2, SHARE_MAX_DENOMINATOR + 1):
+        near = Fraction(round(exact * q), q)
+        if abs(near - exact) <= half_unit:
+            return near
+    return exact
+
+
+def share_text(share):
+    """The text a calls table and a Record store for a share, read back exactly by as_share: '2/3', '0.75', '1'
+    (a decimal when the fraction has one, else p/q)."""
+    f = as_share(share)
+    d = f.denominator
+    while d % 2 == 0:
+        d //= 2
+    while d % 5 == 0:
+        d //= 5
+    if d != 1:
+        return f"{f.numerator}/{f.denominator}"
+    text = format(Decimal(f.numerator) / Decimal(f.denominator), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def needed(T, share=CALL_SHARE):
-    """Regions that must agree among T testable ones: ceil(share x T) (a tiny tolerance keeps 2/3 x 9 at 6)."""
-    return int(math.ceil(share * T - 1e-9)) if T else 0
+    """Regions that must agree among T testable ones: ceil(share x T), with the share as an exact fraction
+    (as_share), so 2/3 x 6 is 4 and 2/3 x 9 is 6 whether the share was given as 2/3, 0.667 or 0.666667. The one
+    rule `coexp calls` and `plot coexp` both count with."""
+    return int(math.ceil(as_share(share) * T)) if T else 0
 
 
 def is_replicated(up, dn, T, share=CALL_SHARE, min_testable=CALL_MIN_TESTABLE):
@@ -700,7 +757,7 @@ def make_calls(soft, hard, focus, radius, ring=None, min_windows=CALL_MIN_WINDOW
             r = get(S, roi, radius, p)
             rec = dict.fromkeys(CALL_COLS)
             rec.update(focus=focus, partner=p, roi=roi, radius=radius, ring=ring, min_testable=int(min_testable),
-                       replication_share=float(share), testable=False, clear=False, ring_call="")
+                       replication_share=share_text(share), testable=False, clear=False, ring_call="")
             if r is None or pd.isna(r["fold"]):
                 rec.update(status="not estimated", call="absent", reason="no_row")
                 rows.append(rec)
@@ -753,12 +810,19 @@ def make_calls(soft, hard, focus, radius, ring=None, min_windows=CALL_MIN_WINDOW
     return calls, replication(calls, share=share, min_testable=min_testable)
 
 
+def table_share(calls):
+    """The replication share a calls table carries (exact: '2/3', or 0.666667 as earlier tables stored it), or the
+    default 2/3."""
+    if "replication_share" in calls.columns and calls["replication_share"].notna().any():
+        return as_share(calls["replication_share"].dropna().iloc[0])
+    return CALL_SHARE
+
+
 def replication(calls, share=None, min_testable=None, rois=None):
     """Replication over regions of a calls table (one row per focus and partner). share / min_testable default to
     the values the calls table carries. rois: count only these regions."""
     if share is None:
-        share = float(calls["replication_share"].dropna().iloc[0]) if "replication_share" in calls.columns and \
-            calls["replication_share"].notna().any() else CALL_SHARE
+        share = table_share(calls)
     if min_testable is None:
         min_testable = int(calls["min_testable"].dropna().iloc[0]) if "min_testable" in calls.columns and \
             calls["min_testable"].notna().any() else CALL_MIN_TESTABLE

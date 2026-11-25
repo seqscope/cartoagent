@@ -201,6 +201,11 @@ The first code cell says what the notebook **needs** (Datasets by their Alias, f
 the option (`layer=["a", "b"]` gives `--layer a --layer b`); a tuple gives one option with several values
 (`nb.step("roi make", rect=(0, 0, 200, 200), ...)` gives `--rect 0 0 200 200`; a list of tuples gives one `--rect` for each).
 
+In the notebook of a display item (`items/<name>/`) a step told to write `results/x` writes `cache/rebuilt/x`, so
+the kept files change only through `figures accept`. Cells still name `results/`: `nb.show("results/x.png")` and
+`nb.table("results/x.tsv")` show the new file that waits in `cache/rebuilt/`. While the notebook is open, a new
+file that differs from the kept one is marked "new (not accepted)"; that mark is never stored in the notebook.
+
 `kidney-sc` is the Alias that this Runbook's `runbook.yaml` gives to the Dataset at
 `s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml`.
 

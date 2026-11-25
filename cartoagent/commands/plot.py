@@ -73,6 +73,10 @@ COLUMNS = {
     "de": ["contrast", "K", "name", "gene", "beta", "log10p", "fdr", "direction"],
 }
 SIMILARITY_COLUMNS = ["K_a", "name_a", "K_b", "name_b", "similarity"]
+K_LIST_FILE_HELP = ("@FILE reads the list from a file (tab-separated): one K per line; @FILE:COLUMN, a column of a "
+                    "table with a header, one K per row (without :COLUMN its K column); @FILE:NAME, the list on the "
+                    "line 'NAME<TAB>K,K,K' of a table of named lists. The file (with its checksum) is kept in the "
+                    "Record, e.g. --rows @results/lists.tsv:chosen")
 
 # crosstab --style dot: the manuscript dot-plot convention (display only: colour limit and size-legend steps)
 DOT_VLIM = 4.0                       # log2oe colour clipped at +-4
@@ -206,10 +210,12 @@ def register(subparsers):
                         "row partner, by its share there)")
     p.add_argument("--min-share", type=float, default=0.005,
                    help="drop rows/columns with less than this share of the joint mass (default 0.005)")
-    p.add_argument("--rows", help="comma list of row labels (K_a) to show, in this order (replaces "
-                                  "--min-share/--top-rows for rows; absent labels are skipped)")
-    p.add_argument("--cols", help="comma list of column labels (K_b) to show, in this order (same for columns), "
-                                  "e.g. one fixed list for every crosstab of a figure")
+    p.add_argument("--rows", metavar="K,K|@FILE[:NAME]",
+                   help="comma list of row labels (K_a) to show, in this order (replaces --min-share/--top-rows "
+                        "for rows; absent labels are skipped). " + K_LIST_FILE_HELP)
+    p.add_argument("--cols", metavar="K,K|@FILE[:NAME]",
+                   help="comma list of column labels (K_b) to show, in this order (same for columns), e.g. one "
+                        "fixed list for every crosstab of a figure; @FILE as for --rows")
     p.add_argument("--row-share", action="store_true",
                    help="append each row label's share of the ROI's joint mass, e.g. 'POD (33%%)'")
     p.add_argument("--top-rows", type=int, help="keep only the N heaviest rows")
@@ -220,9 +226,16 @@ def register(subparsers):
                                               "fractions: 1)")
     p.add_argument("--annot", choices=("auto", "yes", "no"), default="auto",
                    help="print values in cells (auto: up to 200 cells)")
-    p.add_argument("--cell-mm", type=float, default=3.2,
+    p.add_argument("--cell-mm", type=float, default=None,
                    help="heatmap cell / dot grid size in mm (default 3.2). Long row and column names are wrapped "
-                        "onto several lines, and the rows or columns are then spaced further apart to hold them")
+                        "onto several lines, and the rows or columns are then spaced further apart to hold them. "
+                        "Not with --print-width-mm, which sets the column width itself (exit 4 with both)")
+    p.add_argument("--print-width-mm", type=float, metavar="MM",
+                   help="make the whole saved figure exactly MM wide (PDF and PNG), e.g. 89 for one column or 120: "
+                        "the column width (the cell) is found so that names, cells, bars and legends fill MM, and "
+                        "the result gives it as cell_mm. Rows are as tall as a column is wide, unless --row-mm "
+                        "gives their height (dot style); --dot-max-mm still sets the largest dot. Text stays at "
+                        "--font-size; exit 4 when the names and legends alone are wider than MM")
     p.add_argument("--titles", metavar="A,B",
                    help="plain names of the two layers, rows then columns, e.g. 'Pixel programs,Cells' (as "
                         "`cartoagent sankey --titles`): used as the axis names, in 'All other ... labels' and in the "
@@ -395,9 +408,13 @@ def register(subparsers):
                                                "the first image path without its last suffix part)")
     p.add_argument("--titles", action="append", default=None, metavar="TITLES",
                    help="comma list of panel titles (default: from file names). For titles that hold a comma, "
-                        "repeat the option, once per image: --titles 'A, first' --titles 'B, second'")
+                        "repeat the option, once per image: --titles 'A, first' --titles 'B, second'. With "
+                        "--one-letter: the titles of the tiles, in a line under the strip")
     p.add_argument("--ncol", type=int, help="panels per row (default: all in one row)")
-    p.add_argument("--panel-mm", type=float, default=40.0, help="width in mm of the widest panel (default 40)")
+    p.add_argument("--panel-mm", type=float, default=40.0,
+                   help="width in mm of the widest image (default 40); every image is drawn at that image's mm "
+                        "per µm, so a row of several images is about their number x MM wide, plus 2 mm between "
+                        "two images. To set the width of the whole row instead, give --print-width-mm")
     p.add_argument("--um-per-px", help="micrometres per pixel: one value, or a comma list per image "
                                        "(default: read from sidecar/provenance JSON next to each image)")
     p.add_argument("--scale-bar", type=float,
@@ -451,7 +468,8 @@ def register(subparsers):
     p.add_argument("--first-letter", "--letter", metavar="L",
                    help="first panel letter, e.g. P to continue a figure from another page; its case sets the case "
                         "(default a with --letters left, A with --letters top). With --strip-mm: the letter of "
-                        "the image (--letter E), and of the following images when there are several")
+                        "the image (--letter E), and of the following images when there are several (with "
+                        "--one-letter: the one letter of the whole row)")
     p.add_argument("--background", default="black",
                    help="colour behind transparent image pixels (default black, as in punkst draw images)")
     p.add_argument("--orient", default=None, metavar="SPEC",
@@ -484,6 +502,14 @@ def register(subparsers):
                         "or --titles for several images; type \\n for a line break) is bold, its bottom just "
                         "above the image, starting 1.2 mm right of the letter. 7.53 holds a 14 pt letter and two "
                         "7 pt title lines. Text sizes then default to label 7, letter 14, scalebar 7, legend 7 pt")
+    g.add_argument("--one-letter", action="store_true",
+                   help="with --strip-mm and several images in one row: the row is ONE panel. The strip, still "
+                        "exactly --strip-mm high and as wide as the row, gets one letter (--letter C) and one "
+                        "panel title (--title); --titles become the titles of the tiles, 7 pt (--text-pt tile=PT), "
+                        "in a line of their own under the strip, each above its tile (the item is then that "
+                        "line higher: 'tile_titles' in the result gives its height). Scale bars, --legend-inside "
+                        "and outlines still go on single tiles. E.g. --strip-mm 7.53 --letter C --title 'Panel "
+                        "title' --titles 'i,ii,iii,iv' --one-letter")
     g = p.add_argument_group("overview row (a whole-section locator above the panels)")
     g.add_argument("--overview", metavar="OVERVIEW.png",
                    help="put this image in a row above the panels, with a white box around the panels' field and "
@@ -516,8 +542,8 @@ def register(subparsers):
     g.add_argument("--text-pt", metavar="KEY=PT,..",
                    help="text sizes in points at print, e.g. label=7,letter=13. Keys: label (panel titles), letter "
                         "(panel letters), legend, scalebar, note (--absent-note and expansion notes), inside "
-                        "(--legend-inside, default 5). Defaults with "
-                        "--print-width-mm: label 7, letter 13, legend 6, scalebar 6, note 6; without it the figure "
+                        "(--legend-inside, default 5), tile (the tile titles of --one-letter, default 7). "
+                        "Defaults with --print-width-mm: label 7, letter 13, legend 6, scalebar 6, note 6; without it the figure "
                         "style (--font-size)")
     g.add_argument("--absent-note", metavar="TEXT",
                    help="an image path that does not exist (or '-') becomes a grey cell with this note, as large as "
@@ -528,7 +554,7 @@ def register(subparsers):
     for a in p._actions:           # --title is the one image's title here, not a figure title
         if a.dest == "title":
             a.help = ("title of the image when there is one image (commas kept; with --strip-mm type \\n for a "
-                      "line break). For several images use --titles")
+                      "line break). For several images use --titles; with --one-letter, the title of the whole row")
     p.set_defaults(func=run_panel)
 
     register_subcommands(sub, "cartoagent.commands._plot")   # dotplot, marker-shares, ceiling, da, profile, ...
@@ -1205,8 +1231,203 @@ def _colorbar(fig, im, x, y_top, label, h=16.0):
     return cb
 
 
+CROSSTAB_CELL_MM = 3.2               # plot crosstab --cell-mm default
+PRINT_PAD_MM = 0.02 * 25.4           # the margin a saved figure keeps around its content (as save_figure)
+PRINT_BIG_DOT_MM = 5.0               # --print-width-mm, dot style: warn when the largest dot comes out wider
+PRINT_MIN_CELL_MM = 0.8              # the narrowest column --print-width-mm may derive
+
+
+def _print_params(printing, cell):
+    """Record params of --print-width-mm: the width and the column width it gave (nothing without it)."""
+    return {"print_width_mm": printing, "cell_mm": round(cell, 3)} if printing else {}
+
+
+def _figure_width_mm(fig):
+    """Width in mm of what the figure draws (its tight box), as save_figure would keep it without the margin."""
+    fig.canvas.draw()
+    return fig.get_tightbbox(fig.canvas.get_renderer()).width * 25.4
+
+
+def fit_print_width(make, width_mm, n_cols, what=""):
+    """(fig, info, cell) for `--print-width-mm`: make(cell) -> (fig, info) draws the figure with columns `cell`
+    mm wide; the cell is searched (secant steps, then halving) until the drawn content, with its margin, is
+    width_mm wide (within 0.02 mm, never wider). Exit 4 when even PRINT_MIN_CELL_MM columns are too wide."""
+    import matplotlib.pyplot as plt
+    target = width_mm - 2 * PRINT_PAD_MM
+    tried = {}
+
+    def width(c):
+        fig, info = make(c)
+        w = _figure_width_mm(fig)
+        tried[c] = w
+        plt.close(fig)
+        return w
+    lo, w_lo = PRINT_MIN_CELL_MM, width(PRINT_MIN_CELL_MM)
+    if w_lo > target + 0.02:
+        raise UserFixableError(
+            f"--print-width-mm {width_mm:g}{' (' + what + ')' if what else ''}: the names, bars and legends alone "
+            f"take {w_lo + 2 * PRINT_PAD_MM:.0f} mm with {lo:g} mm columns; make the figure wider, show fewer "
+            "columns (--cols, --top-cols) or use a smaller --font-size")
+    # the content grows by about n_cols mm per mm of column width: step up until it is too wide
+    hi = lo + max(target - w_lo, 0.0) / max(n_cols, 1) + 0.05
+    for _ in range(20):
+        w_hi = width(hi)
+        if w_hi >= target:
+            break
+        lo, w_lo, hi = hi, w_hi, hi + (target - w_hi) / max(n_cols, 1) + 0.05
+    # then secant steps inside [lo, hi], halving when a step lands near an end
+    for _ in range(30):
+        if w_lo >= target - 0.02:
+            break
+        c = lo + (target - w_lo) * (hi - lo) / (w_hi - w_lo) if w_hi > w_lo else (lo + hi) / 2
+        if not lo + 0.05 * (hi - lo) < c < hi - 0.05 * (hi - lo):
+            c = (lo + hi) / 2
+        w = width(c)
+        if w <= target + 0.02:
+            lo, w_lo = c, w
+        else:
+            hi, w_hi = c, w
+        if hi - lo < 1e-4:
+            break
+    c = max(k for k, v in tried.items() if v <= target + 0.02)   # the widest columns that keep inside the page
+    fig, info = make(c)
+    return fig, info, c
+
+
+def _print_saver(args, width_mm):
+    """Saver for _finish: the figure's content with a 0.02 in margin, in a box exactly width_mm wide (the
+    content starts at the left margin; what fit_print_width leaves over is white at the right)."""
+    from matplotlib.transforms import Bbox
+    from cartoagent import figures as F
+
+    def save(fig, prefix):
+        fig.canvas.draw()
+        tb = fig.get_tightbbox(fig.canvas.get_renderer())
+        pad = PRINT_PAD_MM / 25.4
+        over = tb.width * 25.4 + 2 * PRINT_PAD_MM - width_mm
+        if over > 0.05:
+            log.warning("the figure is %.1f mm wider than --print-width-mm %g and is cut at the right", over,
+                        width_mm)
+        box = Bbox([[tb.x0 - pad, tb.y0 - pad], [tb.x0 - pad + width_mm / 25.4, tb.y1 + pad]])
+        return F.save_exact(fig, prefix, dpi=args.dpi, formats=("pdf", "png"), bbox_inches=box)
+    return save
+
+
+def k_list(spec, option):
+    """--rows / --cols of a plot: a comma list of label numbers (K), or '@FILE[:COLUMN_OR_KEY]' to read them
+    from a file. Returns ([K] in order, duplicates dropped; {file, key, option} for the Record or None).
+
+    The file forms (tab-separated; blank lines and lines starting with # are skipped):
+    - a list, one K per line (a first line that is not a number is a header);
+    - a table with a header: the K of the column named COLUMN, one per row (a cell may hold a comma list);
+      without COLUMN, its `K` column;
+    - a table of named lists, 'NAME<TAB>K,K,K' per line: the list on the line whose first cell is KEY.
+    A missing file, column or key, or a value that is not a whole number, is an error (exit 4) that says so."""
+    if spec is None or not str(spec).strip():
+        return [], None
+    spec = str(spec).strip()
+    if not spec.startswith("@"):
+        return _k_values(_csv(spec), f"{option} '{spec}'"), None
+    path, key = spec[1:], None
+    if not Path(path).is_file() and ":" in path:
+        path, key = path.rsplit(":", 1)
+        key = key.strip() or None
+    if not Path(path).is_file():
+        raise UserFixableError(f"{option} {spec}: no such file: {path}")
+    lines = [ln.rstrip("\r\n").split("\t") for ln in Path(path).read_text(encoding="utf-8-sig").splitlines()]
+    lines = [[c.strip() for c in ln] for ln in lines if ln and "".join(ln).strip() and not ln[0].startswith("#")]
+    if not lines:
+        raise UserFixableError(f"{option} {spec}: {path} is empty")
+    # the first line is a header unless it already holds data: a K list, or a name followed by K lists
+    first = lines[0]
+    head = first if not all(_is_k_list(c) for c in (first if len(first) == 1 else first[1:])) else []
+    if key is None:
+        if all(len(ln) == 1 for ln in lines):            # a list, one K per line, maybe under a header
+            cells, where = [ln[0] for ln in lines[1 if head else 0:]], path
+        elif "K" in head:
+            i = head.index("K")
+            cells, where = _k_column(lines, i, path, spec, option), f"{path}, column K"
+        else:
+            name = head[0] if head else first[0]
+            raise UserFixableError(f"{option} {spec}: {path} has several columns and none is named K: name one "
+                                   f"or the list to read, as {option} @{path}:{name}")
+    elif key in head:                                     # a column of the table
+        i = head.index(key)
+        cells, where = _k_column(lines, i, path, spec, option), f"{path}, column {key}"
+    else:                                                 # a named list: 'NAME<TAB>K,K,K'
+        body = lines[1 if head else 0:]
+        hits = [ln for ln in body if ln[0] == key]
+        if not hits:
+            keys = list(dict.fromkeys(ln[0] for ln in body if len(ln) > 1))
+            found = ([f"columns: {', '.join(head)}"] if head else []) + \
+                ([f"lists: {', '.join(keys[:12])}" + (" ..." if len(keys) > 12 else "")] if keys else [])
+            raise UserFixableError(f"{option} {spec}: {path} has no column and no list named '{key}'"
+                                   + (f" ({'; '.join(found)})" if found else ""))
+        if len(hits) > 1:
+            raise UserFixableError(f"{option} {spec}: {path} has {len(hits)} lines named '{key}'; keep one")
+        if len(hits[0]) < 2 or not hits[0][1]:
+            raise UserFixableError(f"{option} {spec}: the line '{key}' of {path} holds no list after its name")
+        cells, where = [hits[0][1]], f"{path}, list {key}"
+    ks = _k_values([t for c in cells for t in _csv(c)], f"{option} {spec} ({where})")
+    if not ks:
+        raise UserFixableError(f"{option} {spec}: no label numbers in {where}")
+    return ks, {"file": path, "key": key, "option": option}
+
+
+def _k_column(lines, i, path, spec, option):
+    """The cells of column i of a table with a header. A column whose rows each hold a comma list is a table of
+    several named lists (one per line): reading them all as one list is refused, the message names the lists."""
+    cells = [ln[i] for ln in lines[1:] if len(ln) > i]
+    if i and sum("," in c for c in cells) > 1:
+        names = [ln[0] for ln in lines[1:]]
+        raise UserFixableError(f"{option} {spec}: {path} holds several lists ({', '.join(names[:12])}"
+                               f"{' ...' if len(names) > 12 else ''}): name one, as {option} "
+                               f"@{path}:{names[0]}")
+    return cells
+
+
+def _is_k(tok):
+    try:
+        v = float(tok)
+    except ValueError:
+        return False
+    return bool(np.isfinite(v)) and v == int(v)
+
+
+def _is_k_list(cell):
+    """True for a cell that holds label numbers only ('3', '3,7, 12'); False for a name or an empty cell."""
+    toks = _csv(cell)
+    return bool(toks) and all(_is_k(t) for t in toks)
+
+
+def _k_values(tokens, where):
+    """Whole numbers from text tokens, in order, duplicates dropped; a token that is not one is an error."""
+    out = []
+    for t in tokens:
+        if not _is_k(t):
+            raise UserFixableError(f"{where}: '{t}' is not a label number (K)")
+        k = int(float(t))
+        if k not in out:
+            out.append(k)
+    return out
+
+
 def run_crosstab(args):
     _start(args)
+    printing = getattr(args, "print_width_mm", None)
+    if printing is not None:
+        if printing <= 0:
+            raise UserFixableError("--print-width-mm must be above 0")
+        if args.cell_mm is not None:
+            raise UserFixableError("--cell-mm and --print-width-mm both set the width of a column: give one of them. "
+                                   "With --print-width-mm the column width follows from the page width (--row-mm "
+                                   "still sets the row height of the dot style)")
+    elif args.cell_mm is None:
+        args.cell_mm = CROSSTAB_CELL_MM
+    rows_k, rows_src = k_list(args.rows, "--rows")
+    cols_k, cols_src = k_list(args.cols, "--cols")
+    rows_k, cols_k = rows_k or None, cols_k or None
+    args._list_inputs = {k: v for k, v in (("rows_file", rows_src), ("cols_file", cols_src)) if v}
     df = _read(args.inputs, "crosstab")
     df, grouped = _apply_groups(df, args, "crosstab")
     explicit_order = args.order
@@ -1229,7 +1450,6 @@ def run_crosstab(args):
     base = _out_prefix(args, "crosstab", args.inputs[0])
     pal, outputs, blocks = Palette(args), [], []
     _warn_grouped_names(pal, grouped)
-    rows_k, cols_k = _csv(args.rows, int) or None, _csv(args.cols, int) or None
     hexes = crosstab_hexes(df)
     mem_a = table_members(df, "layer_a", "K_a", "members_a", "background_a") if grouped else {}
     mem_b = table_members(df, "layer_b", "K_b", "members_b", "background_b") if grouped else {}
@@ -1284,66 +1504,78 @@ def run_crosstab(args):
         fs = plt_small()
         rl = [wrap_mm(t, ROW_WRAP_MM, fs) for t in rl]
         cl = [wrap_mm(t, COL_WRAP_MM, fs) for t in cl]
-        fig, ax, rs, cs, (xs, yt) = _matrix_axes(0, len(ro), len(co), args.cell_mm, rl, cl, title,
-                                                 col_w=_pitch(cl, args.cell_mm, fs),
-                                                 row_h=_pitch(rl, args.cell_mm, fs))
-        m = val.to_numpy(dtype=float)
-        if args.value == "log2oe":
-            vmax = args.vmax or max(1.0, float(np.nanpercentile(np.abs(m), 98)) if np.isfinite(m).any() else 1.0)
-            cmap, vmin, label = P.cmap(P.DIV_CMAP), -vmax, "log2(obs/exp)"
+
+        def draw(cell, ro=ro, co=co, rl=rl, cl=cl, val=val, ta=ta, tb=tb, title=title, ta_name=ta_name,
+                 tb_name=tb_name, fs=fs):
+            fig, ax, rs, cs, (xs, yt) = _matrix_axes(0, len(ro), len(co), cell, rl, cl, title,
+                                                     col_w=_pitch(cl, cell, fs),
+                                                     row_h=_pitch(rl, cell, fs))
+            m = val.to_numpy(dtype=float)
+            if args.value == "log2oe":
+                vmax = args.vmax or max(1.0, float(np.nanpercentile(np.abs(m), 98)) if np.isfinite(m).any() else 1.0)
+                cmap, vmin, label = P.cmap(P.DIV_CMAP), -vmax, "log2(obs/exp)"
+            else:
+                m = 100 * m
+                vmax = 100 * args.vmax if args.vmax else 100.0
+                cmap, vmin = P.cmap(P.SEQ_CMAP), 0.0
+                label = "% of row\nlabel mass" if args.value == "frac_of_a" else "% of column\nlabel mass"
+            im = ax.imshow(np.ma.masked_invalid(m), cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto",
+                           extent=(0, len(co), len(ro), 0), interpolation="none")
+            for i in range(len(ro) + 1):
+                ax.axhline(i, color="white", lw=0.3)
+            for j in range(len(co) + 1):
+                ax.axvline(j, color="white", lw=0.3)
+            annot = args.annot == "yes" or (args.annot == "auto" and m.size <= 200 and
+                                             (args.value != "log2oe" or cell >= 5))
+            if annot:
+                norm = im.norm
+                for i in range(len(ro)):
+                    for j in range(len(co)):
+                        v = m[i, j]
+                        if not np.isfinite(v):
+                            continue
+                        if args.value == "log2oe":
+                            if abs(v) < 0.5:
+                                continue
+                            txt = f"{v:.1f}"
+                        else:
+                            if v < 1:
+                                continue
+                            txt = f"{v:.0f}"
+                        rgba = cmap(norm(v))
+                        dark = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2] < 0.5
+                        ax.text(j + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=plt_small() - 1,
+                                color="white" if dark else P.INK)
+            _label_axes(ax, rs, cs, rl, cl, P.colors_for(ta, ro), P.colors_for(tb, co))
+            rs.set_ylabel(ta_name, labelpad=2)
+            ax.set_xlabel(tb_name, labelpad=3)
+            cb = _colorbar(fig, im, xs, yt - 2, label, h=min(16.0, max(8.0, len(ro) * cell * 0.6)))
+            if args.value != "log2oe":
+                cb.set_ticks([0, 50, 100] if vmax == 100 else cb.get_ticks())
+            if title:
+                P.fig_title(fig, title, [ax, rs, cs])
+            return fig, (m, vmax)
+        cell = args.cell_mm
+        if printing:             # the column width at which the saved figure is --print-width-mm wide
+            fig, (m, vmax), cell = fit_print_width(draw, printing, len(co), f"{roi} {la} x {lb}")
         else:
-            m = 100 * m
-            vmax = 100 * args.vmax if args.vmax else 100.0
-            cmap, vmin = P.cmap(P.SEQ_CMAP), 0.0
-            label = "% of row\nlabel mass" if args.value == "frac_of_a" else "% of column\nlabel mass"
-        im = ax.imshow(np.ma.masked_invalid(m), cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto",
-                       extent=(0, len(co), len(ro), 0), interpolation="none")
-        for i in range(len(ro) + 1):
-            ax.axhline(i, color="white", lw=0.3)
-        for j in range(len(co) + 1):
-            ax.axvline(j, color="white", lw=0.3)
-        annot = args.annot == "yes" or (args.annot == "auto" and m.size <= 200 and
-                                         (args.value != "log2oe" or args.cell_mm >= 5))
-        if annot:
-            norm = im.norm
-            for i in range(len(ro)):
-                for j in range(len(co)):
-                    v = m[i, j]
-                    if not np.isfinite(v):
-                        continue
-                    if args.value == "log2oe":
-                        if abs(v) < 0.5:
-                            continue
-                        txt = f"{v:.1f}"
-                    else:
-                        if v < 1:
-                            continue
-                        txt = f"{v:.0f}"
-                    rgba = cmap(norm(v))
-                    dark = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2] < 0.5
-                    ax.text(j + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=plt_small() - 1,
-                            color="white" if dark else P.INK)
-        _label_axes(ax, rs, cs, rl, cl, P.colors_for(ta, ro), P.colors_for(tb, co))
-        rs.set_ylabel(ta_name, labelpad=2)
-        ax.set_xlabel(tb_name, labelpad=3)
-        cb = _colorbar(fig, im, xs, yt - 2, label, h=min(16.0, max(8.0, len(ro) * args.cell_mm * 0.6)))
-        if args.value != "log2oe":
-            cb.set_ticks([0, 50, 100] if vmax == 100 else cb.get_ticks())
-        if title:
-            P.fig_title(fig, title, [ax, rs, cs])
+            fig, (m, vmax) = draw(cell)
         prefix = base if len(combos) == 1 else f"{base}.{_safe(roi)}.{_safe(la)}-x-{_safe(lb)}"
         notes = {"dropped": dropped, "color_sources": dict(pal.sources),
                  "masked_cells": int((~np.isfinite(m)).sum()) if args.value == "log2oe" else 0}
-        outputs += _finish(fig, prefix, args, {"tables": args.inputs},
+        outputs += _finish(fig, prefix, args, {"tables": args.inputs, **args._list_inputs},
                            {"roi": roi, "layer_a": la, "layer_b": lb, "titles": args._pair_titles,
                             "value": args.value, "order": args.order,
                             "min_share": args.min_share, "min_cell": args.min_cell, "vmax": vmax,
                             "rows": [int(k) for k in ro], "cols": [int(k) for k in co],
-                            "groups": getattr(args, "groups", None), "grouped": grouped}, notes)
+                            "groups": getattr(args, "groups", None), "grouped": grouped,
+                            **_print_params(printing, cell)}, notes,
+                           saver=_print_saver(args, printing) if printing else None)
         blocks.append({"roi": roi, "layer_a": la, "layer_b": lb, "prefix": prefix,
                        "rows": [int(k) for k in ro], "cols": [int(k) for k in co],
                        "dropped_row_mass_share": round(dropped["row_mass_share"], 4),
-                       "dropped_col_mass_share": round(dropped["col_mass_share"], 4)})
+                       "dropped_col_mass_share": round(dropped["col_mass_share"], 4),
+                       **({"cell_mm": round(cell, 3)} if printing else {})})
     if not blocks:
         raise UserFixableError("nothing left to plot in any crosstab block (lower --min-share or check "
                                "--rows/--cols)")
@@ -1419,8 +1651,21 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
     elif getattr(args, "composition", None):
         log.warning("--composition gives the shares printed by --bar-labels top:share; without that option it "
                     "is not used")
-    fig, info = crosstab_dot_figure(blk, ro, co, rl, cl, rh, ch, ta_name, tb_name, args, title=title,
-                                    coverage=coverage, col_share=col_share)
+    printing = getattr(args, "print_width_mm", None)
+
+    def draw(cell):
+        return crosstab_dot_figure(blk, ro, co, rl, cl, rh, ch, ta_name, tb_name, args, title=title,
+                                   coverage=coverage, col_share=col_share, cell_mm=cell)
+    if printing:                 # the column width at which the saved figure is --print-width-mm wide
+        fig, info, cell = fit_print_width(draw, printing, len(co), f"{roi} {la} x {lb}")
+        dot = 0.95 * min(cell, float(args.row_mm or cell))
+        if not getattr(args, "dot_max_mm", None) and dot > PRINT_BIG_DOT_MM:
+            log.warning("%s %s x %s: at --print-width-mm %g the columns are %.1f mm wide and the largest dot %.1f mm "
+                        "across, so the dots of the size legend may overlap: give --dot-max-mm (e.g. 3), or show "
+                        "more columns", roi, la, lb, printing, cell, dot)
+    else:
+        cell = args.cell_mm
+        fig, info = draw(cell)
     params = {"roi": roi, "layer_a": la, "layer_b": lb, "titles": getattr(args, "_pair_titles", None),
               "style": "dot", "size": args.size, "color": args.color,
               "vlim": info["vlim"], "size_ref": info["size_ref"], "bars": info["bars"], "others": args.others,
@@ -1429,8 +1674,9 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
               "grouped": grouped, "label_mode": args.label_mode, "name_genes": getattr(args, "name_genes", None),
               "max_members": getattr(args, "max_members", None)}
     params.update(info["layout"])          # the print options given (none: the provenance is as before)
+    params.update(_print_params(printing, cell))
     notes = {"dropped": dropped, "color_sources": dict(pal.sources), "lumped": lumped, "coverage": coverage,
-             "dot_area": f"proportional to {args.size} (a dot of 1 fills a {args.cell_mm:g} mm cell)",
+             "dot_area": f"proportional to {args.size} (a dot of 1 fills a {round(cell, 3):g} mm cell)",
              "lumped_cells": "joint summed; expected, log2oe (pseudocount 0.5) and shares re-derived; log10p NA"
              if lumped else None}
     if info["dot_max_mm"] is not None:
@@ -1438,11 +1684,14 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
     if col_share is not None:
         notes["top_bar_labels"] = {"source": share_source, "share": {int(k): (None if v is None else round(v, 6))
                                                                      for k, v in col_share.items()}}
-    _finish(fig, prefix, args, {"tables": args.inputs}, params, notes)
+    _finish(fig, prefix, args, {"tables": args.inputs, **getattr(args, "_list_inputs", {})}, params, notes,
+            saver=_print_saver(args, printing) if printing else None)
     out = {"roi": roi, "layer_a": la, "layer_b": lb, "prefix": prefix, "rows": [int(k) for k in ro],
            "cols": [int(k) for k in co], "dropped_row_mass_share": round(dropped["row_mass_share"], 4),
            "dropped_col_mass_share": round(dropped["col_mass_share"], 4), "coverage": coverage,
            "row_share": {int(k): round(float(rmass.get(k, 0.0) / total), 6) for k in ro}}
+    if printing:
+        out["cell_mm"] = round(cell, 3)
     if lumped:
         out["others"] = {"rows": [int(k) for k in lumped["rows"]], "cols": [int(k) for k in lumped["cols"]],
                          "row_mass": round(lumped["row_mass"], 6), "col_mass": round(lumped["col_mass"], 6)}
@@ -1765,14 +2014,15 @@ def _rotated_extent(labels, size, angle):
 
 
 def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_hex, la, lb, args, title=None,
-                        coverage=None, col_share=None):
+                        coverage=None, col_share=None, cell_mm=None):
     """Draw the dot-style crosstab of one block (rows / cols: K in display order, OTHER_K allowed). Returns
     (fig, info). Dot area = args.size (share in [0, 1]), colour = args.color (log2oe clipped at +-args.vlim).
     la / lb: the axis names (the layer ids, or `--titles`; blank = no axis name). Row and column names longer than
     ROW_WRAP_MM / COL_WRAP_MM are wrapped; the rows (columns) are then spaced to hold the lines, the dots keep their
     size. Print options (`_dot_print_options`): column-name angle, row height apart from the column width, the
     largest dot's diameter, the wording of the bar and legend titles, legends under the right bars, grid lines,
-    the right bars' width, and col_share {K_b: share} printed above the top bars (--bar-labels top:share)."""
+    the right bars' width, and col_share {K_b: share} printed above the top bars (--bar-labels top:share).
+    cell_mm: the column width in mm (default args.cell_mm; `--print-width-mm` passes the one it derived)."""
     import matplotlib as mpl
     bars = parse_bars(args.bars)
     refs = _csv(args.size_ref, float)
@@ -1780,7 +2030,7 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
         raise UserFixableError(f"--size-ref takes percentages in (0, 100], got {args.size_ref!r}")
     opt = _dot_print_options(args, bars)
     nr, nc = len(rows), len(cols)
-    cell = float(args.cell_mm)
+    cell = float(args.cell_mm if cell_mm is None else cell_mm)
     row_cell = float(opt["row_mm"]) if opt["row_mm"] else cell
     fs = plt_small()
     piv = lambda v: blk.pivot_table(index="K_a", columns="K_b", values=v, aggfunc="sum")  # noqa: E731
@@ -2167,9 +2417,11 @@ def add_similarity_args(p):
                    help="cell value (default similarity; spatial_* need `compare-models --spatial`)")
     p.add_argument("--order", choices=("matched", "K"), default="matched",
                    help="matched (default): Hungarian matches on the diagonal; K: factor ids")
-    p.add_argument("--rows", help="comma list of model-A factors to show (default: all)")
-    p.add_argument("--cols", help="comma list of model-B factors to show (default: all; with --rows only "
-                                  "columns reaching --min-col-value in a shown row, or a row's best)")
+    p.add_argument("--rows", metavar="K,K|@FILE[:NAME]",
+                   help="comma list of model-A factors to show (default: all). " + K_LIST_FILE_HELP)
+    p.add_argument("--cols", metavar="K,K|@FILE[:NAME]",
+                   help="comma list of model-B factors to show (default: all; with --rows only columns reaching "
+                        "--min-col-value in a shown row, or a row's best); @FILE as for --rows")
     p.add_argument("--min-col-value", type=float, default=0.1,
                    help="with --rows and no --cols: drop columns below this in every shown row (default 0.1)")
     p.add_argument("--vmin", type=float, help="color scale minimum (default 0, or symmetric when negative)")
@@ -2220,7 +2472,9 @@ def similarity_figure(df, prefix, args, inputs):
     """Draw the compare-models heatmap (shared by `cartoagent plot similarity` and `cartoagent compare-models`)."""
     from cartoagent import compare as CM
     P.style(args.font_size)
-    rows_k, cols_k = _csv(args.rows, int), _csv(args.cols, int)
+    rows_k, rows_src = k_list(getattr(args, "rows", None), "--rows")
+    cols_k, cols_src = k_list(getattr(args, "cols", None), "--cols")
+    inputs = dict(inputs, **{k: v for k, v in (("rows_file", rows_src), ("cols_file", cols_src)) if v})
     m, na, nb, ca, cb, (la, lb) = similarity_matrix(df, args.value, rows_k, cols_k)
     dropped_cols = []
     if rows_k and not cols_k:     # a row subset: keep only the columns that relate to those rows
@@ -2881,6 +3135,8 @@ def _panel_text_pt(args):
     if getattr(args, "strip_mm", None):
         base.update(PP.STRIP_PT)
     base["inside"] = PP.INSIDE_PT              # --legend-inside
+    if getattr(args, "one_letter", False):     # tile titles under the strip; only then in the Record
+        base["tile"] = PP.TILE_PT
     from cartoagent import figures as F
     pt = F.parse_text_pt(getattr(args, "text_pt", None), base)
     if not getattr(args, "legend_inside", None):      # recorded only when used: the Record of other calls is as before
@@ -2928,6 +3184,16 @@ def _run_panel(args):
         raise UserFixableError("--strip-mm must be above 0")
     given = [args.titles] if isinstance(args.titles, str) else list(args.titles or [])
     one = getattr(args, "title", None)
+    one_letter = bool(getattr(args, "one_letter", False))
+    row_title = None                 # --one-letter: the title of the whole row, in the strip
+    if one_letter:
+        if not strip:
+            raise UserFixableError("--one-letter puts one letter and one title in the strip above a row of tiles: "
+                                   "give --strip-mm too (e.g. --strip-mm 7.53)")
+        if args.ncol and args.ncol < len(imgs):
+            raise UserFixableError("--one-letter is for one row of tiles: leave out --ncol (or give one item per "
+                                   "row)")
+        row_title, one = (PP.strip_title(one) if one is not None else ""), None
     if one is not None and (given or len(imgs) != 1):
         log.warning("--title is the title of a single image and is not used here: give --titles")
         one = None
@@ -3030,7 +3296,9 @@ def _run_panel(args):
     letters = None
     if strip:                    # the strip holds the letter: --letter L (or --letters) asks for one
         if getattr(args, "first_letter", None) or args.letters:
-            letters = F.letters_from(getattr(args, "first_letter", None) or "A", n)
+            letters = F.letters_from(getattr(args, "first_letter", None) or "A", 1 if one_letter else n)
+            if one_letter:       # one panel: every tile carries the row's letter
+                letters = letters * n
     elif args.letters:
         first = getattr(args, "first_letter", None) or ("A" if args.letters == "top" else "a")
         letters = F.letters_from(first, n)
@@ -3048,7 +3316,7 @@ def _run_panel(args):
         locator = overview_box(args.overview_box, metas)
     print_bar = any(getattr(args, a, None) is not None for a in ("scale_bar_where", "scale_bar_pt",
                                                                  "scale_bar_label"))
-    extras = {"strips": [], "legend_inside": [], "scale_bars": [], "inset": None, "locators": []}
+    extras = {"strips": [], "legend_inside": [], "scale_bars": [], "inset": None, "locators": [], "tile_titles": []}
     pal = Palette(args)
     gap = 2.0
     gut = 0.0                    # print layout, letters left: a gutter as wide as the widest letter before each panel
@@ -3065,8 +3333,9 @@ def _run_panel(args):
         mm_per_um = mm_per_um * f if mm_per_um else None
         pw = pw * f
     cap = lambda size: size * 0.716 * 25.4 / 72            # noqa: E731 - cap height of a sans-serif face, mm
+    band = PP.tile_band_mm(titles, pt["tile"]) if one_letter else 0.0   # the line of tile titles under the strip
     if strip:
-        tgap = float(strip)
+        tgap = float(strip) + band
     elif args.letters == "top":
         tgap = max(cap(pt["letter"]), cap(pt["label"])) + LETTER_PAD_MM + 1.5
     else:
@@ -3124,7 +3393,16 @@ def _run_panel(args):
             ax.set_yticks([])
             for sp in ax.spines.values():
                 sp.set_visible(False)
-            if strip:                             # letter at the strip's top left, title bottom-aligned
+            if strip and one_letter:              # one strip over the whole row, the tile titles under it
+                if i == 0:
+                    extras["strips"].append(dict(PP.draw_strip(fig, x, y_top + band, W - x, strip,
+                                                               letters[0] if letters else None, row_title, pt,
+                                                               W_fig, H_fig, family),
+                                                 images=[q["path"] for q in metas]))
+                if band:
+                    extras["tile_titles"].append(dict(PP.draw_tile_title(fig, x, y_top, w, titles[i], pt["tile"],
+                                                                         W_fig, H_fig, family), image=m["path"]))
+            elif strip:                           # letter at the strip's top left, title bottom-aligned
                 extras["strips"].append(dict(PP.draw_strip(fig, x, y_top, w, strip, letters[i] if letters else None,
                                                            titles[i], pt, W_fig, H_fig, family), image=m["path"]))
             elif args.letters == "top":           # letter above the panel, title beside it, on one baseline
@@ -3243,6 +3521,10 @@ def _run_panel(args):
     extras = {k: v for k, v in extras.items() if v}
     if strip:
         extras["strip_mm"] = float(strip)
+    if one_letter:               # recorded only when used: the Record of other calls is as before
+        extras["one_letter"] = True
+        if "tile_titles" in extras:
+            extras["tile_titles"] = {"band_mm": band, "pt": pt["tile"], "tiles": extras["tile_titles"]}
     if getattr(args, "roi_style", "dashed") != "dashed":
         extras["roi_style"] = args.roi_style
     _finish(fig, prefix, args, {"images": [str(p) for p in imgs], "rois": args.roi,

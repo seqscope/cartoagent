@@ -776,9 +776,9 @@ BASELINE_OPTIONS = {
         '--annot --bar-labels --bar-titles --bars --cell-mm --col-rotation --color --color-title --colors --cols '
         '--composition --coverage --dataset --dot-max-mm --dpi --draft-names --font-size --grid --groups '
         '--label-mode --layer-a --layer-b --legend-below --max-members --min-cell --min-share '
-        '--name-genes --names --order --others --out --right-bar-mm --roi --row-mm --row-share --rows --runbook '
-        '--sample --size --size-ref --size-scale --size-title --style --title --titles --top-cols --top-rows '
-        '--value --vlim --vmax --width'
+        '--name-genes --names --order --others --out --print-width-mm --right-bar-mm --roi --row-mm --row-share '
+        '--rows --runbook --sample --size --size-ref --size-scale --size-title --style --title --titles '
+        '--top-cols --top-rows --value --vlim --vmax --width'
     ),
     'plot da': (
         '--colors --contrast --dataset --dpi --draft-names --factors --font-size --label-mode --log-y '
@@ -792,7 +792,7 @@ BASELINE_OPTIONS = {
     'plot dotplot': (
         '--block --block-title-align --cell-mm --colors --dataset --dpi --draft-names --font-size --genes '
         '--genes-tsv --groups --label-mode --max-members --name-genes --names --others-name --out --rows '
-        '--runbook --sample --size-ref --size-scale --tidy --title --vlim'
+        '--runbook --sample --size-ref --size-scale --theme-headings --tidy --title --vlim'
     ),
     'plot marker-shares': (
         '--colors --dataset --dots --dpi --draft-names --font-size --groups --highlight '
@@ -810,7 +810,7 @@ BASELINE_OPTIONS = {
         '--absent-note --background --colors --connectors --dataset --dpi --draft-names --first-letter '
         '--font-size --groups --inset --inset-frac --inset-pos --inset-scale-bar --label-mode --legend '
         '--legend-inside --legend-merge --legend-ncol --legend-shares --legend-title --letter --letters '
-        '--max-members --name-genes --names --ncol --orient --out --overview --overview-box '
+        '--max-members --name-genes --names --ncol --one-letter --orient --out --overview --overview-box '
         '--overview-connectors --overview-mm --overview-scale-bar --panel-mm --print-width-mm --roi '
         '--roi-style --rotate-deg --runbook --same-scale --sample --scale-bar --scale-bar-color '
         '--scale-bar-label --scale-bar-pt --scale-bar-where --strip-mm --svg --text-pt --title --titles '

@@ -55,6 +55,16 @@ def _is_file(p, exists=False):
         return False
 
 
+def record_inputs(rec):
+    """The `inputs` of a Record as a dict. Every command writes a dict (its input files under `files`); an earlier
+    `coexp calls` and `figures compose` wrote a list of {file} instead, which is read as {"files": that list}.
+    Any other value names no input: {}."""
+    ins = rec.get("inputs") if isinstance(rec, dict) else None
+    if isinstance(ins, list):
+        return {"files": ins}
+    return ins if isinstance(ins, dict) else {}
+
+
 def _cmd_key(argv):
     """('draw', 'factors') for a cartoagent command, ('script',) for a custom script, ('other',) otherwise."""
     if not argv:
@@ -125,6 +135,8 @@ class Records:
 class Step:
     def __init__(self, record_path, rec):
         self.record = Path(record_path)
+        if not isinstance(rec.get("inputs"), (dict, type(None))):    # an earlier Record's list: read as files
+            rec = dict(rec, inputs=record_inputs(rec))
         self.rec = rec
         self.argv = [str(a) for a in rec.get("argv") or []]
         cwd = rec.get("cwd")
@@ -164,7 +176,8 @@ def _out_value(argv):
 def file_refs(step, split_equals=True):
     """(existing files, missing path-like tokens) that a step names as inputs: argv values (also inside
     'A:path:B' tokens), inputs.*.file, inputs.images, Names tables, the script. Files in the cartoagent cache are
-    left out.
+    left out. `inputs` is a dict in every Record (input files under inputs.files); a list, as an earlier `coexp
+    calls` and `figures compose` wrote it, is read as that list of files.
 
     With `split_equals` a value written as `name=path` (for example `-r glom=rois/glom.geojson`) also gives its
     path; without it only the whole value is tried, as cartoagent.items always did.
@@ -222,7 +235,7 @@ def file_refs(step, split_equals=True):
                 consider(part)
         else:
             consider(val)
-    ins = step.rec.get("inputs") or {}
+    ins = record_inputs(step.rec)
 
     def walk(o):
         if isinstance(o, dict):

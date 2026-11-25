@@ -292,12 +292,36 @@ def in_notebook_step():
     return bool(os.environ.get("CARTOAGENT_RECORD_ROOT"))
 
 
-def mask_machine_paths(obj, folder=None, internal=True):
+def _local_dataset_folders():
+    """{folder: '<dataset:NAME>'} of the local Datasets this command opened: the Run directory, or the folder of
+    the Catalog, as it is on this machine (also behind a link, as the tools are given it). NAME is the Alias,
+    else the Dataset id."""
+    dsmod = sys.modules.get("cartoagent.dataset")
+    out = {}
+    for ds in (getattr(dsmod, "_SESSION", None) or {}).get("opened") or []:
+        try:
+            if getattr(ds, "remote", True):
+                continue
+            mark = f"<dataset:{ds.alias or ds.id}>"
+            root = Path(getattr(ds, "run_root", None) or Path(ds.catalog_url).parent)
+            out.setdefault(str(root), mark)
+            sample = Path(ds.sample_catalog_url()).parent       # a Sample kept outside that folder
+            if root.resolve() != sample.resolve() and root.resolve() not in sample.resolve().parents:
+                out.setdefault(str(sample), mark)
+        except Exception:   # noqa: BLE001 - a Dataset that cannot say where it is: its paths stay as they are
+            continue
+    return out
+
+
+def mask_machine_paths(obj, folder=None, internal=True, datasets=False):
     """`obj` (a string, or lists/dicts of them) without the absolute paths of this machine, for a file a notebook
     step writes into a tracked folder. A path inside `folder` (the Runbook) becomes relative to it; the path of
     an external tool or of this Python becomes the program's name (`pmtiles`, `python`); the cache folder
     becomes `<cache>`. With `internal` also: the temporary folders become `<tmp>`, the rest of the checkout
-    `<checkout>` and of the user's home folder `<user-home>`. A path is replaced only where it starts a word."""
+    `<checkout>` and of the user's home folder `<user-home>`. With `datasets` also: the folder of a local Dataset
+    this command opened becomes `<dataset:NAME>` (the Alias, else the id), for the commands the tools were run
+    with; the Record's `inputs.dataset` says which folder that is. A path is replaced only where it starts a
+    word."""
     import re
     import tempfile
     if folder is not None:
@@ -314,6 +338,9 @@ def mask_machine_paths(obj, folder=None, internal=True):
         add(find_binary(tool), tool, True)
     add(sys.executable, "python", True)
     add(paths.cache_dir(), CACHE_MARK)
+    if datasets:
+        for f, mark in _local_dataset_folders().items():
+            add(f, mark)
     if internal:
         for t in (tempfile.gettempdir(), "/tmp", "/var/tmp"):
             add(t, TMP_MARK)
@@ -418,7 +445,9 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     `name=path` value, an argument without a slash, and a relative `file` under inputs. To know which files a
     step read and wrote, read the notebook's run file (cartoagent.notebook.runfile), not the Record. Such a
     Record holds no path of the checkout's cache, temporary folders or programs (mask_machine_paths): programs
-    by name, the cache as `<cache>/...`, temporary folders as `<tmp>/...`. It is not free of every absolute
+    by name, the cache as `<cache>/...`, temporary folders as `<tmp>/...`; in `external_commands` a file of a
+    local Dataset is `<dataset:NAME>/...` (the folder an Alias `local:` leads to may be on another disk, which
+    the tools are given by its real path). It is not free of every absolute
     path: a file outside the Runbook that the user typed or the command read (argv, inputs) keeps its path,
     unless it is in the cache, and a path glued to other text (`-I/dir`, `file:///dir`) is not recognised. When
     such a path stays, the command warns (the warning shows in the cell), naming the keys, not the paths."""
@@ -473,7 +502,8 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
                        for a in rec["argv"]]
         rec = relativize(json.loads(json.dumps(rec, default=str)), relative_to)
         if in_notebook_step():      # the Record sits beside tracked results: no path of this machine in it
-            rec = {k: mask_machine_paths(v, internal=k not in _TYPED_KEYS) for k, v in rec.items()}
+            rec = {k: mask_machine_paths(v, internal=k not in _TYPED_KEYS, datasets=k == "external_commands")
+                   for k, v in rec.items()}
             left = {k: machine_paths_left(v) for k, v in rec.items()}
             left = {k: v for k, v in left.items() if v}
             if left:

@@ -205,7 +205,8 @@ def run(args):
     if enlarged:
         log.warning("%d image(s) have fewer pixels than this page needs at %d dpi and are enlarged: %s. Draw them "
                     "larger or finer, or lower --dpi", len(enlarged), args.dpi, "; ".join(enlarged))
-    prov = tools.write_provenance(args.out, kind=KIND, inputs=[{"file": f} for f in files], outputs=written,
+    # the images read, as every command names its input files (inputs.files: each one hashed in the Record)
+    prov = tools.write_provenance(args.out, kind=KIND, inputs={"files": [{"file": f} for f in files]}, outputs=written,
                                   params={"rows": rows, "width_mm": result["width_mm"],
                                           "height_mm": result["height_mm"], "gap_mm": args.gap_mm, "dpi": args.dpi,
                                           "letters": args.letters, "letter_pt": args.letter_pt,

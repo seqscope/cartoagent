@@ -65,7 +65,11 @@ each other. Two checks answer this, and both belong in every claim:
 
 - `OUT.replication.tsv`: per partner, regions with a clear call / testable regions. **Replicated** = clear in the
   same direction in at least two thirds of at least three testable regions, and clear in the opposite direction in
-  none. The ring is counted the same way; a ring call means its interval excludes ×1.
+  none. The ring is counted the same way; a ring call means its interval excludes ×1. The count is exact: two
+  thirds of 6 testable regions is 4, of 9 is 6 (column `needed`). `--replication-share` takes a fraction (`2/3`)
+  or a number; write the fraction (`0.667` is read as 2/3, but `0.67` is 67 %, which asks for 5 of 6). The calls
+  table stores the share as `2/3`, so
+  `plot coexp` counts with the same rule and agrees with `OUT.replication.tsv`.
 - The numbers are options with these defaults (`--min-windows`, `--min-log2-fold`, `--min-share`,
   `--replication-share`, `--min-testable`); the Record keeps the ones used. `reason` in `OUT.calls.tsv` says why a
   row is not clear.
@@ -87,6 +91,11 @@ The regions decide the answer, so choose them by a rule that does not use the pa
 - Black frame: clear. Dot on grey: estimate only. White: not estimated.
 - Right: "clear / testable" for the disk and for the ring, with ↑ or ↓; black = replicated, grey = not.
 - `OUT.coexp.tsv` holds every cell and count that was drawn; `OUT.coexp.caption.md` is a caption to start from.
+  It says "draft names" only when the figure shows a draft name: a draft row applied with `--draft-names`, or
+  names that a `coexp` run with `--draft-names` wrote into the tables (unless `--names` renames every row shown).
+- Row labels read `<K>:<name>` by default (`--label-mode K:name`); `--label-mode members:name` gives
+  `<K> <name>`, the
+  form `plot dotplot` uses, to match the other figures of a page.
 
 ## Limits
 

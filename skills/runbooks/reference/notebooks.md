@@ -140,7 +140,10 @@ What a cell shows, and stores in the notebook:
   export`; the link itself stays right.
 
 In an item notebook a step told to write to `results/` writes to `cache/rebuilt/` instead: the kept files change
-only through `figures accept`.
+only through `figures accept`. The cell still names `results/`: `nb.show("results/x.png")` shows the kept image
+and the new one beside it, and `nb.table("results/x.tsv")` shows the new table that waits in `cache/rebuilt/`, or
+the kept one when there is no newer one. A new image or table that differs from the kept one is marked "new (not
+accepted)" while the notebook is open; the mark is never stored in the notebook file.
 
 The Report notebook has more calls, which run inside the notebook session and define what the Report shows:
 `nb.number`, `nb.figure`, `nb.sankey`, `nb.data_table`, `nb.judgement`, `nb.claim` and `nb.lead`. Each is a

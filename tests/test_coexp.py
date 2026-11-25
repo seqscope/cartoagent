@@ -844,7 +844,7 @@ def test_cli_radii_as_separate_numbers_and_a_fraction_for_the_share(run_json, fa
     args = ["coexp", "calls", str(out / "comma.soft.pairs.tsv"), str(out / "comma.hard.pairs.tsv"), "--focus", "0",
             "--radius", "15", "-o", str(out / "c")]
     code, p = run_json(*args, "--replication-share", "2/3")
-    assert code == 0 and p["result"]["rules"]["replication_share"] == pytest.approx(2 / 3)
+    assert code == 0 and p["result"]["rules"]["replication_share"] == "2/3"          # stored exactly
     code, p = run_json(*args, "--replication-share", "1.5")
     assert code == 4 and "--replication-share" in p["message"]
 

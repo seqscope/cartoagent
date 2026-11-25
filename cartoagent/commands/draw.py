@@ -132,6 +132,7 @@ class Frame:
         self.xmax = self.xmin + self.width * self.scale
         self.ymax = self.ymin + self.height * self.scale
         self.whole = whole
+        self.given = None       # the box as given (--bbox + --pad) when snapping to the grid changed it
 
     def __repr__(self):
         return f"Frame({self.bounds}, scale={self.scale:g}, size={self.size})"
@@ -160,7 +161,11 @@ class Frame:
         return M.Region("all") if self.whole else M.regions(bbox=self.bounds)[0]
 
     def describe(self):
-        return {"bounds": [round(v, 4) for v in self.bounds], "scale": self.scale, "size": list(self.size)}
+        d = {"bounds": [round(v, 4) for v in self.bounds], "scale": self.scale, "size": list(self.size)}
+        if self.given is not None:
+            d["bbox_given"] = [round(v, 4) for v in self.given]
+            d["bbox_snapped"] = True
+        return d
 
 
 def density_scale(ds, min_per_px=None):
@@ -208,6 +213,22 @@ def make_frame(bounds, scale=None, pad=0.0, whole=False, max_pixels=MAX_PIXELS, 
     return Frame(x0, y0, x1, y1, s, whole=whole)
 
 
+def box_frame(bbox, scale=None, pad=0.0, base=DEFAULT_SCALE):
+    """make_frame for a box the user gave (--bbox, or the box of --mask-roi). When the box's edges are not on the
+    --scale grid the frame is widened outward to it, so that maps of other boxes at the same scale share one
+    pixel grid; the log then says so with the frame actually drawn, and the frame keeps the box as given (its
+    describe() adds bbox_given, which goes into the sidecar and the Record)."""
+    fr = make_frame(bbox, scale, pad, base=base)
+    given = tuple(float(v) + d for v, d in zip(bbox, (-pad, -pad, pad, pad)))
+    if any(abs(a - b) > 1e-6 for a, b in zip(given, fr.bounds)):
+        fr.given = given
+        log.info("the box %s was widened to the --scale %g grid (the frame of every map at this scale starts on "
+                 "a multiple of %g um): the image covers x %g..%g, y %g..%g, %d x %d px. A box whose edges are "
+                 "multiples of %g is drawn exactly", " ".join(f"{v:g}" for v in given), fr.scale, fr.scale,
+                 fr.xmin, fr.xmax, fr.ymin, fr.ymax, fr.width, fr.height, fr.scale)
+    return fr
+
+
 def frames_for(ds, rois=None, bbox=None, pad=0.0, scale=None, base=None):
     """[(tag, Frame, [Roi])]: one frame for --bbox (all ROIs outlined), else one per ROI (bounds+pad), else the
     whole Sample. tag is None when there is a single frame. scale None = auto (density_scale of the Dataset, or
@@ -222,7 +243,7 @@ def frames_for(ds, rois=None, bbox=None, pad=0.0, scale=None, base=None):
                      base, dens, MIN_MOL_PER_PX)
     base = DEFAULT_SCALE if base is None else base
     if bbox is not None:
-        return [(None, make_frame(bbox, scale, pad, base=base), rs)]
+        return [(None, box_frame(bbox, scale, pad, base=base), rs)]
     if rs:
         out = [(M.safe_name(r.name), make_frame(roimod.bounds(r), scale, pad, base=base), [r]) for r in rs]
         return [(None if len(out) == 1 else t, f, r) for t, f, r in out]
@@ -1265,7 +1286,7 @@ def rigid_frames(ds, rigid, rois=None, bbox=None, pad=0.0, scale=None, base=None
     base = DEFAULT_SCALE if base is None else base
     whole = False
     if bbox is not None:
-        targets = [(None, make_frame(bbox, scale, pad, base=base), rs)]
+        targets = [(None, box_frame(bbox, scale, pad, base=base), rs)]
     elif rs:
         targets = [(M.safe_name(x.name), make_frame(roimod.bounds(x), scale, pad, base=base), [x]) for x in rs]
         targets = [(None if len(targets) == 1 else t, f, x) for t, f, x in targets]
@@ -1633,7 +1654,9 @@ def _common(p, model=True):
     g.add_argument("--bbox", nargs="+", metavar="V",
                    help="XMIN YMIN XMAX YMAX in um (or 'xmin,ymin,xmax,ymax'), in the Catalog's coordinates (as "
                         "CartoScope shows them): one frame; any --roi is only outlined. Without --bbox, one frame "
-                        "per --roi (its bounding box + --pad), else the whole Sample")
+                        "per --roi (its bounding box + --pad), else the whole Sample. A box whose edges are not "
+                        "multiples of --scale is widened outward to them (the log gives the frame drawn), so "
+                        "that every map at one scale shares one pixel grid")
     g.add_argument("--pad", type=float, default=0.0, metavar="UM", help="padding (um) around the ROI box / --bbox")
     g.add_argument("--scale", type=float, default=None, metavar="UM_PER_PX",
                    help=f"um per pixel (default: auto from the Sample's molecule density, >= {DEFAULT_SCALE} "
@@ -2065,6 +2088,8 @@ def _run(args, what, draw_one):
             infos.append(info)
             outputs.append(png)
             extra = {"kind": info.get("kind"), "layer": info.get("layer")}
+            if frame.given is not None:      # the box as given; `bounds` is the frame drawn (snapped to the grid)
+                extra["bbox_given"] = info["frame"]["bbox_given"]
             if info.get("fill"):
                 extra["fill"] = {k: info["fill"][k] for k in ("radius_px", "dim")}
             if rigid:

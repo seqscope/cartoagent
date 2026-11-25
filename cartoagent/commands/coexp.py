@@ -64,13 +64,61 @@ CALLS_DESCRIPTION = (
 
 
 def _share(text):
-    """A share given as a number (0.667) or a fraction (2/3)."""
+    """A share given as a fraction (2/3) or a number (0.75), read exactly (cartoagent.coexp.as_share)."""
     import argparse
     try:
-        num, _, den = str(text).partition("/")
-        return float(num) / float(den) if den else float(num)
-    except (ValueError, ZeroDivisionError):
-        raise argparse.ArgumentTypeError(f"'{text}' is not a share: give a number (0.667) or a fraction (2/3)") from None
+        return CX.as_share(text)
+    except CX.CoexpInputError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def _record_files(record, rec):
+    """The input files a Record names (inputs.files), as paths that exist where possible. A notebook step's Record
+    keeps them as typed, relative to its cwd, which is relative to the Runbook."""
+    from pathlib import Path
+    from cartoagent import record_index
+    cwd = str(rec.get("cwd") or "")
+    bases = [Path(cwd)] if Path(cwd).is_absolute() else [d / cwd for d in record.parents]
+    bases.append(record.parent)
+    out = []
+    for f in record_index.record_inputs(rec).get("files") or []:
+        f = f.get("file") if isinstance(f, dict) else f
+        if not isinstance(f, str):
+            continue
+        cands = [Path(f)] if Path(f).is_absolute() else [b / f for b in bases]
+        out.append(next((c for c in cands if c.is_file()), cands[0]))
+    return out
+
+
+def source_names_note(tables, follow=1):
+    """'draft names' when the Record of one of these tables (OUT.pairs.tsv of `cartoagent coexp`, OUT.calls.tsv of
+    `coexp calls`) says draft names were used, else None. The Record is OUT.coexp.provenance.json or
+    OUT.coexp-calls.provenance.json beside the table, or another Record in its folder that lists it as an output.
+    follow: also look at the Records of the files those Records read, this many steps back (a calls table written
+    before calls Records carried the note: the pairs tables it read)."""
+    import json
+    from pathlib import Path
+    from cartoagent.report.spec import _used_draft_names
+    read = []
+    for t in tables:
+        t = Path(t)
+        own = [t.with_name(t.name[:-len(suf)] + f".{kind}.provenance.json")
+               for suf, kind in ((".pairs.tsv", KIND), (".calls.tsv", "coexp-calls")) if t.name.endswith(suf)]
+        others = sorted(t.parent.glob("*.provenance.json")) if t.parent.is_dir() else []
+        for c in dict.fromkeys(own + others):
+            try:
+                rec = json.loads(c.read_text())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(rec, dict):
+                continue
+            if c not in own and not any(Path(str(o)).name == t.name for o in rec.get("outputs") or []):
+                continue
+            if _used_draft_names(rec):
+                return "draft names"
+            read += _record_files(c, rec)
+            break
+    return source_names_note(read, follow - 1) if follow > 0 and read else None
 
 
 def register(subparsers):
@@ -152,8 +200,10 @@ def register(subparsers):
     c.add_argument("--min-share", type=float, default=CX.CALL_MIN_SHARE,
                    help="smallest share of the region (soft mass) of both labels [0.002]")
     c.add_argument("--replication-share", type=_share, default=CX.CALL_SHARE, metavar="SHARE",
-                   help="share of the testable regions that must be clear in one direction, a number or a fraction "
-                        "[2/3]")
+                   help="share of the testable regions that must be clear in one direction, a fraction (2/3) or a "
+                        "number; counted exactly (2/3 of 6 regions is 4, of 9 is 6). A decimal of three or more "
+                        "digits that is a rounded simple fraction is read as that fraction (0.667 as 2/3); 0.67 is "
+                        "67%% [2/3]")
     c.add_argument("--min-testable", type=int, default=CX.CALL_MIN_TESTABLE,
                    help="testable regions needed before a pair can be called replicated [3]")
     c.add_argument("--out", "-o", required=True, help="output prefix: OUT.calls.tsv, OUT.replication.tsv")
@@ -340,12 +390,16 @@ def run_calls(args):
     out = tools.ensure_parent(args.out)
     outputs = [write_tsv(calls, f"{out}.calls.tsv"), write_tsv(rep, f"{out}.replication.tsv")]
     rules = {"min_windows": args.min_windows, "min_log2_fold": args.min_log2_fold, "min_share": args.min_share,
-             "replication_share": args.replication_share, "min_testable": args.min_testable}
-    prov = tools.write_provenance(
-        out, kind="coexp-calls",
-        inputs=[{"file": f} for f in str(args.soft).split(",") + (str(args.hard).split(",") if args.hard else [])],
-        outputs=outputs, params={"focus": str(args.focus), "radius": radius, "ring": ring, "rules": rules},
-        notes={"rules": CALLS_DESCRIPTION})
+             "replication_share": CX.share_text(args.replication_share), "min_testable": args.min_testable}
+    tables = str(args.soft).split(",") + (str(args.hard).split(",") if args.hard else [])
+    # names written by a run of `coexp` with --draft-names stay draft here: say so, for `plot coexp` and the Report
+    names_note = source_names_note(tables)
+    params = {"focus": str(args.focus), "radius": radius, "ring": ring, "rules": rules}
+    if names_note:
+        params["names_note"] = names_note
+    # the pairs tables read, as every command names its input files (inputs.files: each one hashed in the Record)
+    prov = tools.write_provenance(out, kind="coexp-calls", inputs={"files": [{"file": f} for f in tables]},
+                                  outputs=outputs, params=params, notes={"rules": CALLS_DESCRIPTION})
     n_rep = int(rep["replicated"].sum())
     echo(f"focus {args.focus}, {radius} um disk" + (f", {ring[5:]} um ring" if ring else "") + f": {len(rep)} "
          f"partners in {calls['roi'].nunique()} regions; replicated: {n_rep}")
@@ -357,4 +411,5 @@ def run_calls(args):
     return {"focus": str(args.focus), "radius": radius, "ring": ring, "rules": rules, "partners": int(len(rep)),
             "regions": int(calls["roi"].nunique()), "replicated": [str(p) for p in rep[rep["replicated"]]["partner"]],
             "status_counts": {k: int(v) for k, v in calls["status"].value_counts().items()},
-            "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None}
+            "names_note": names_note, "outputs": [str(o) for o in outputs],
+            "provenance": str(prov) if prov else None}

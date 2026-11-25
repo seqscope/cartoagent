@@ -181,6 +181,136 @@ def test_dotplot_command_takes_block_title_align(tmp_path, run_json):
     assert "Neonatal /" in svg and "embryonic" in svg and "−3" in svg
 
 
+
+# ---------------------------------------------------------------- --theme-headings level
+
+def _genes(n, p):
+    return [f"{p}{i}" for i in range(n)]
+
+
+LEVEL_THEMES = [("Fast fibre", _genes(4, "F")), ("Myofiber", _genes(3, "M")),
+                ("Neonatal / embryonic", _genes(4, "N")), ("Maturing", _genes(3, "T")),
+                ("Satellite cells and their niche", _genes(4, "S"))]
+
+
+def _header_boxes(fig):
+    r = P.renderer(fig)
+    return [(t, t.get_window_extent(r)) for t in fig.axes[0].texts if t.get_text()]
+
+
+def _no_two_overlap(boxes):
+    for i, (a, A) in enumerate(boxes):
+        for b, B in boxes[i + 1:]:
+            assert not (A.x0 < B.x1 and B.x0 < A.x1 and A.y0 < B.y1 and B.y0 < A.y1), \
+                (a.get_text(), b.get_text())
+
+
+def test_dotplot_theme_headings_level_keeps_every_heading_on_the_base_line():
+    # as before (raise): a wrapped heading next to narrow ones moves something up, with a leader line
+    fig, _ = D.plot_dotplot(tidy(LEVEL_THEMES))
+    assert [ln for ln in fig.axes[0].lines if ln.get_linewidth() == pytest.approx(0.3)]
+    assert len({round(t.get_fontsize(), 2) for t, _ in _header_boxes(fig)}) > 1      # and some were shrunk
+    P.plt.close(fig)
+    fig, info = D.plot_dotplot(tidy(LEVEL_THEMES), theme_headings="level")
+    boxes = _header_boxes(fig)
+    texts = {t.get_text(): t for t, _ in boxes}
+    assert len(boxes) == len(LEVEL_THEMES)
+    assert all(t.get_position()[1] == pytest.approx(-0.45) for t in texts.values())    # one base line
+    assert len({round(B.y0, 1) for _, B in boxes}) == 1                                 # the same bottom
+    assert {t.get_fontsize() for t in texts.values()} == {6.0}                         # never shrunk
+    assert not [ln for ln in fig.axes[0].lines if ln.get_linewidth() == pytest.approx(0.3)]   # no leader
+    assert texts["Neonatal /\nembryonic"] and texts["Myofiber"] and texts["Maturing"]      # wrapped after '/'
+    long = texts["Satellite\ncells and\ntheir niche"]                                   # three lines, upward
+    assert long.get_window_extent(P.renderer(fig)).height > 2.5 * texts["Myofiber"].get_window_extent(
+        P.renderer(fig)).height
+    _no_two_overlap(boxes)
+    top = fig.get_size_inches()[1] * fig.dpi
+    assert all(B.y1 <= top for _, B in boxes)                                           # the margin grew
+    P.plt.close(fig)
+
+
+def test_dotplot_theme_headings_level_names_a_heading_that_cannot_fit(caplog):
+    themes = [("Fast fibre", _genes(4, "F")), ("Myofibroblast", ["M0"]), ("Neonatal / embryonic", _genes(4, "N"))]
+    with caplog.at_level("WARNING", logger="cartoagent"):
+        fig, _ = D.plot_dotplot(tidy(themes), theme_headings="level")
+    said = [r.getMessage() for r in caplog.records if "theme heading" in r.getMessage()]
+    assert len(said) == 1 and "'Myofibroblast'" in said[0] and "never made smaller" in said[0]
+    boxes = _header_boxes(fig)
+    assert {t.get_fontsize() for t, _ in boxes} == {6.0}
+    _no_two_overlap(boxes)
+    P.plt.close(fig)
+    with pytest.raises(UserFixableError, match="raise or level"):
+        D.plot_dotplot(tidy(themes), theme_headings="stack")
+
+
+def test_dotplot_theme_headings_level_narrow_one_gene_themes_beside_a_long_heading(caplog):
+    # the published look: one-gene themes whose one word is wider than their column ("Myofiber", "Maturing") on
+    # both sides of a long heading. They reach over the long heading's columns, which wraps to leave them room:
+    # nothing is raised, nothing is made smaller, nothing overlaps, and nothing is warned about
+    themes = [("Myofiber", ["M0"]), ("Neonatal / embryonic", _genes(6, "N")), ("Maturing", ["T0"])]
+    themes5 = [("Myofiber", ["M0"]), ("Neonatal / embryonic", _genes(5, "N")), ("Maturing", ["T0"])]
+    fig, _ = D.plot_dotplot(tidy(themes5))                              # raise: narrow ones go up, with leaders
+    assert [ln for ln in fig.axes[0].lines if ln.get_linewidth() == pytest.approx(0.3)]
+    P.plt.close(fig)
+    with caplog.at_level("WARNING", logger="cartoagent"):
+        fig, _ = D.plot_dotplot(tidy(themes), theme_headings="level")
+    assert not [r for r in caplog.records if "theme heading" in r.getMessage()]
+    boxes = _header_boxes(fig)
+    assert [t.get_text() for t, _ in boxes] == ["Myofiber", "Neonatal /\nembryonic", "Maturing"]
+    assert all(t.get_position()[1] == pytest.approx(-0.45) and t.get_fontsize() == 6.0 for t, _ in boxes)
+    assert not [ln for ln in fig.axes[0].lines if ln.get_linewidth() == pytest.approx(0.3)]
+    _no_two_overlap(boxes)
+    r = P.renderer(fig)                                                 # nor the bold block titles
+    _no_two_overlap(boxes[:1] + [(t, t.get_window_extent(r)) for t in fig.texts if t.get_text()][:1])
+    P.plt.close(fig)
+    # a wide neighbour of several words wraps narrower than its own columns to leave the one-word heading room
+    m = D._Measure()
+    heads, _ = D.theme_headers([("Fast fibre", _genes(4, "F")), ("Myofiber", ["M0"]), ("Slow", _genes(4, "S"))],
+                               D.CELL_MM, 6.0, m, mode="level")
+    assert [h["label"] for h in heads] == ["Fast\nfibre", "Myofiber", "Slow"]
+    assert not any(h["raise_mm"] for h in heads)
+    assert all(b["left_mm"] >= a["right_mm"] + D.HDR_LEVEL_GAP_MM - 1e-6 for a, b in zip(heads, heads[1:]))
+    m.close()
+
+
+def test_dotplot_theme_headings_level_no_overlap_when_some_cannot_fit(caplog):
+    # headings that no wrapping can fit are raised (and named); those left on the base line are then checked
+    # against each other too (two that were not neighbours before), and raised ones never sit on another text
+    crowded = [
+        [("Myofiber", ["M0"]), ("Neonatal /\nembryonic", _genes(2, "N")), ("Maturing", ["T0"]), ("NMJ", ["J0"]),
+         ("Extracellular matrix", _genes(2, "E"))],
+        [("Myofiber", ["M0"]), ("Maturing", ["T0"]), ("Regeneration", ["R0"]), ("Type IIb", ["B0"]),
+         ("A/B/C-D", ["C0"]), ("", _genes(2, "Z")), ("Long heading words here", _genes(2, "L"))],
+        [("Glycolytic/oxidative/mixed", _genes(2, "F")), ("Slow", _genes(3, "M"))],
+    ]
+    for themes in crowded:
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="cartoagent"):
+            fig, _ = D.plot_dotplot(tidy(themes), theme_headings="level")
+        said = [r.getMessage() for r in caplog.records if "theme heading" in r.getMessage()]
+        boxes = _header_boxes(fig)
+        raised = [t for t, _ in boxes if t.get_position()[1] != pytest.approx(-0.45)]
+        assert said and len(said) == len(raised)                         # each raised heading is named, once
+        assert {t.get_fontsize() for t, _ in boxes} == {6.0}
+        _no_two_overlap(boxes)
+        top = fig.get_size_inches()[1] * fig.dpi
+        assert all(B.y1 <= top for _, B in boxes)
+        P.plt.close(fig)
+    assert "'Glycolytic/oxidative/mixed'" in said[0] and "'Slow'" in said[0]     # the names as they were given
+
+
+def test_dotplot_command_takes_theme_headings(tmp_path, run_json):
+    t = tmp_path / "t.dotplot.tsv"
+    D.breaks_as_text(tidy(LEVEL_THEMES)).to_csv(t, sep="\t", index=False)
+    code, res = run_json("plot", "dotplot", "--tidy", str(t), "--theme-headings", "level", "-o",
+                         str(tmp_path / "lv"))
+    assert code == 0, res
+    assert not [w for w in res.get("warnings") or [] if "theme heading" in w]
+    prov = json.loads((tmp_path / "lv.dotplot.plot.provenance.json").read_text())
+    assert prov["params"]["theme_headings"] == "level"
+    assert Image.open(tmp_path / "lv.dotplot.png").size[0] > 100
+
+
 # ================================================================ sankey
 
 COLS = [[(0, "Myofibre", "#1f77b4", 70), (1, "Fibroblast", "#ff7f0e", 30)],

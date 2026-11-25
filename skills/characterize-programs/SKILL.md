@@ -130,7 +130,8 @@ cartoagent plot coexp <out>.calls.tsv -d <ds> [--groups 'replicated:K,K;not repl
 - Calls: clear, testable, estimate only, not estimated; replicated = clear in at least two thirds of at least
   three testable regions, none opposite. Rules, columns and how to read the figure:
   [reference/neighbours.md](reference/neighbours.md). Look at the figure before you report it, and show a map of
-  the two labels in one region next to it (`draw factors`).
+  the two labels in one region next to it (`draw factors`). For rows that read `<K> <name>`, as in `plot dotplot`,
+  give `plot coexp --label-mode members:name` (the default reads `<K>:<name>`).
 
 ## 2b. Is it a stable, real program? (`annotate evidence --vet`, one row)
 

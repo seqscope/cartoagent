@@ -6,7 +6,9 @@
 - inset: a second, closer draw over a corner of the map, with its box marked on the map;
 - frame_box / side_connectors: a box on a whole-section map and dashed lines from it to the image's left and
   right edges (they meet the neighbouring panels on the page);
-- draw_strip: the letter-and-title strip of fixed height above a panel.
+- draw_strip: the letter-and-title strip of fixed height above a panel;
+- tile_band_mm / draw_tile_title: the line of tile titles under the strip of a row of tiles that is one panel
+  (`plot panel --one-letter`).
 
 Everything is placed in millimetres from the top left corner of a panel (Canvas). The legend and scale-bar placement
 is ported from miniagent use-cases/ficture2/fig3-pup-muscle/cloud/script/items/maps.py (FreeSpace, place_labels,
@@ -39,6 +41,8 @@ TITLE_AFTER_LETTER_MM = 1.2
 TITLE_LEFT_MM = 0.3                   # title start when the strip has no letter
 TITLE_BOTTOM_MM = 0.5                 # title bottom above the map
 LETTER_TOP_MM = 0.1                   # letter top below the strip's top
+TILE_PT = 7.0                         # tile titles under the strip (--one-letter; --text-pt tile=PT)
+TILE_TOP_MM = 0.4                     # tile titles' top below the strip's bottom
 CAP = 0.716                           # cap height of Arial / Liberation Sans, in font sizes
 CORNERS = ("lower-left", "lower-right", "upper-left", "upper-right")
 BAR_PLACES = ("black-space", "lower-left", "lower-right")
@@ -470,3 +474,28 @@ def draw_strip(fig, x_mm, bottom_mm, w_mm, strip_mm, letter, title, pt, W, H, fa
                  fontsize=pt["label"], linespacing=1.05)
         rec["title_x_mm"] = round(tx - x_mm, 3)
     return rec
+
+
+# ---------------------------------------------------------------- tile titles (a row of tiles that is one panel)
+
+def tile_band_mm(titles, size_pt):
+    """Height in mm of the line of tile titles under the strip (`plot panel --one-letter`): the tallest title,
+    0.5 mm clear of the tile below and TILE_TOP_MM clear of the strip above; 0 when no tile has a title."""
+    lines = max([len(t.split("\n")) for t in titles if t] + [0])
+    if not lines:
+        return 0.0
+    return round(TILE_TOP_MM + lines * 1.05 * size_pt * PT + TITLE_BOTTOM_MM, 3)
+
+
+def draw_tile_title(fig, x_mm, bottom_mm, w_mm, title, size_pt, W, H, family=None):
+    """A tile title (not bold) with its bottom 0.5 mm above the tile whose top left corner is (x_mm, bottom_mm)
+    in mm from the figure's lower left corner, starting 0.3 mm from the tile's left edge. Returns the record."""
+    from cartoagent import figures as F
+    widest = max(F.text_mm(s, size_pt, family=family) for s in title.split("\n") if s) if title.strip() else 0.0
+    if TITLE_LEFT_MM + widest > w_mm + 0.05:
+        log.warning("the tile title '%s' is %.1f mm wide, its tile %.1f mm: break it with \\n or shorten it",
+                    title.replace("\n", " / "), TITLE_LEFT_MM + widest, w_mm)
+    if title:
+        fig.text((x_mm + TITLE_LEFT_MM) / W, (bottom_mm + TITLE_BOTTOM_MM) / H, title, ha="left", va="bottom",
+                 fontsize=size_pt, linespacing=1.05)
+    return {"title": title, "x_mm": round(x_mm + TITLE_LEFT_MM, 3)}

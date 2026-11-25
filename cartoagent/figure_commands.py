@@ -307,7 +307,9 @@ EXAMPLES = {
                   "cartoagent plot crosstab OUT.crosstab.tsv -d DS --style dot --bars top --coverage "
                   "--titles 'NAME_A,NAME_B' -o OUT.dot"],
         "note": "The second line draws the heatmap, the third the dot plot with share bars on top. --titles "
-                "gives the two layers plain names for the axes and the title, in place of their ids."},
+                "gives the two layers plain names for the axes and the title, in place of their ids. For a "
+                "figure of a set printed width: --print-width-mm 89 (the cell width follows). A list chosen by "
+                "an earlier step can be read from its file: --cols @LISTS.tsv:NAME."},
     "plot markers": {
         "lines": ["cartoagent markers -d DS -l LAYER -r ROI.geojson -o OUT",
                   "cartoagent plot markers OUT.markers.tsv --pseudobulk OUT.pseudobulk.tsv -d DS --top 5 -o OUT"],
@@ -333,7 +335,9 @@ EXAMPLES = {
                 "here. For a title that holds a comma, give --titles once per image. For a map at its printed "
                 "size, made as an item of its own: --panel-mm 35.8 --strip-mm 7.53 --letter A --title 'One\\ntwo' "
                 "--legend-inside LAYER:K,K --legend-shares COMPOSITION.tsv:ROI --scale-bar 200 --scale-bar-where "
-                "black-space (also --inset IMAGE.png, --roi-style solid, --overview-connectors sides)."},
+                "black-space (also --inset IMAGE.png, --roi-style solid, --overview-connectors sides). A row of "
+                "tiles that is one panel: W1.png W2.png W3.png --strip-mm 7.53 --letter C --title 'Panel title' "
+                "--titles 'i,ii,iii' --one-letter."},
     "plot dotplot": {"lines": DOTPLOT_LINES, "note": DOTPLOT_NOTE,
                      "title": "example (two layers in one region; run the first two lines once per layer; the "
                               "last line draws the figure again with wider cells):"},

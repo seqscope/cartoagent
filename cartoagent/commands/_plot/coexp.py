@@ -57,6 +57,10 @@ def register(sub):
     PL._common(p, KIND, in_help="OUT.calls.tsv from `cartoagent coexp calls`",
                out_help="output prefix; writes <out>.coexp.pdf/.png/.tsv/.caption.md and "
                         "<out>.coexp.plot.provenance.json (default: the input without .calls.tsv)")
+    for a in p._actions:                       # say which label mode gives the 'K name' of the other print figures
+        if a.dest == "label_mode":
+            a.help = ("how row labels are shown: K:name (default, '31:Smooth muscle'), members:name gives 'K "
+                      "name' ('31 Smooth muscle', the default of `plot dotplot`), name, or K")
     p.add_argument("--focus", metavar="K", help="the focus label, when the table holds several")
     p.add_argument("--rows", metavar="K,K", help="partners to show, in this order (default: all, by id)")
     p.add_argument("--cols", metavar="ROI,ROI", help="regions to show, in this order (default: all, as in the "
@@ -121,7 +125,7 @@ def _labels(args, cells, focus):
         names = dict(zip(cells["partner"].astype(str), cells["partner_name"].astype(str)))
     fname = str(cells["focus_name"].iloc[0]) if "focus_name" in cells.columns else focus
     names[focus] = fname
-    colors = {}
+    colors, renamed = {}, set()
     ids = [k for k in names if k.isdigit()]
     has_colors = bool(getattr(args, "dataset", None) or args.colors)
     if layer and ids and (has_colors or getattr(args, "names", None)):
@@ -132,10 +136,12 @@ def _labels(args, cells, focus):
                 if str(int(k)) in names:
                     names[str(int(k))] = str(n)
                     colors[str(int(k))] = h
-        else:
-            for k, n in pal.name_override(layer).items():
+        overrides = pal.name_override(layer)      # the Names-table rows applied (recorded once by the Palette)
+        if not has_colors:
+            for k, n in overrides.items():
                 if str(int(k)) in names:
                     names[str(int(k))] = str(n)
+        renamed = {str(int(k)) for k in overrides}
     elif has_colors and not layer:
         log.warning("the calls table names no layer, so -d / --colors cannot give names or colour chips")
 
@@ -146,7 +152,7 @@ def _labels(args, cells, focus):
         return P.label_text(int(k), None if n == k else n, mode=args.label_mode if n != k else "K",
                             name_genes=args.name_genes)
 
-    return {k: lab(k) for k in names}, colors, lab(focus)
+    return {k: lab(k) for k in names}, colors, lab(focus), renamed
 
 
 def key_bar(fs):
@@ -317,10 +323,24 @@ def _saver(args, size):
     return save
 
 
-def _caption(cells, summ, info, focus_text, cols):
+def names_note(args, cells, renamed, calls_paths):
+    """'draft names' when the figure shows a draft name, else None. As in the other plot commands: a draft row
+    of a Names table applied with --draft-names (plot.Palette). Besides: names that a run with --draft-names wrote
+    into the calls table (its Record or that of its pairs tables says so), unless every label shown was renamed
+    from a Names table here."""
+    note = PL._names_note(args)
+    if note:
+        return note
+    shown = {str(v) for v in pd.concat([cells["partner"], cells["focus"]]).astype(str) if str(v).isdigit()}
+    if shown and shown <= renamed:
+        return None
+    from cartoagent.commands import coexp as CC
+    return CC.source_names_note(calls_paths)
+
+
+def _caption(cells, summ, info, focus_text, cols, note=None):
     first = cells.iloc[0]
-    share = first.get("replication_share")
-    share = CX.CALL_SHARE if share is None or pd.isna(share) else float(share)
+    share = CX.table_share(cells)
     mt = first.get("min_testable")
     mt = CX.CALL_MIN_TESTABLE if mt is None or pd.isna(mt) else int(mt)
     n_rep = int(summ["replicated"].astype(bool).sum())
@@ -334,10 +354,12 @@ def _caption(cells, summ, info, focus_text, cols):
         "only (too few windows, no hard-label row, the row is not supported, or the focus label is rare in the "
         "region). White: not estimated (no row, or the partner is rare in the region). Right: regions with a clear "
         f"call / testable regions in the {_band_text(info['radius'])}{ring} (for the ring a call means its 95% "
-        f"interval excludes ×1); black = replicated: a call in the same direction in at least {share:.2f} of at "
+        f"interval excludes ×1); black = replicated: a call in the same direction in at least "
+        f"{CX.share_text(share)} of at "
         f"least {mt} testable regions, and none in the opposite direction. {n_rep} of {len(summ)} partners are "
         "replicated in the disk. The thresholds are in the Record of `cartoagent coexp calls`. Windows are "
-        "neighbouring tiles, so the intervals are approximate. Label names are drafts until the user approves them.")
+        "neighbouring tiles, so the intervals are approximate."
+        + (" Label names are draft names, not yet approved by the user." if note else ""))
 
 
 def run(args):
@@ -355,14 +377,15 @@ def run(args):
     for c in ("ring", "ring_call"):
         if c not in calls.columns:
             calls[c] = None
-    calls["ring_call"] = calls["ring_call"].fillna("")
+    calls["ring_call"] = calls["ring_call"].astype(object).fillna("")
     try:
         groups = CX.parse_groups(args.groups) if args.groups else None
         cells, summ, row_groups, cols, focus = CX.grid_table(calls, focus=args.focus, rows=_split(args.rows),
                                                              cols=_split(args.cols), groups=groups)
     except CX.CoexpInputError as e:
         raise UserFixableError(str(e)) from e
-    labels, colors, focus_text = _labels(args, cells, focus)
+    labels, colors, focus_text, renamed = _labels(args, cells, focus)
+    note = names_note(args, cells, renamed, args.inputs)
     fig, W, H, info = draw(cells, summ, row_groups, cols, labels, colors, focus_text, args)
     prefix = PL._out_prefix(args, KIND, str(args.inputs[0]).replace(".calls.tsv", ".tsv"))
     size = {"size_mm": [round(W, 2), round(H, 2)]}
@@ -371,6 +394,8 @@ def run(args):
               "font_size": args.font_size, **info, **size}
     if not tools.is_dry_run():               # the Record names the two text files written next to the figure
         params["also_written"] = [f"{prefix}.tsv", f"{prefix}.caption.md"]
+    if note:                                 # also for names the calls table brought (the Report checks this)
+        params["names_note"] = note
     paths = PL._finish(fig, prefix, args, {"table": str(args.inputs[0])}, params,
                        {"reading": "black frame = clear; dot on grey = estimate only; white = not estimated"},
                        saver=_saver(args, size))
@@ -383,7 +408,7 @@ def run(args):
         table = table[front + [c for c in table.columns if c not in front]]
         extra.append(str(write_tsv(table, f"{prefix}.tsv")))
         cap = Path(f"{prefix}.caption.md")
-        cap.write_text(_caption(cells, summ, info, focus_text, cols) + "\n", encoding="utf-8")
+        cap.write_text(_caption(cells, summ, info, focus_text, cols, note) + "\n", encoding="utf-8")
         extra.append(str(cap))
         for e in extra:
             PL.echo(e)
@@ -391,4 +416,4 @@ def run(args):
     return PL._result(args, KIND, focus=focus, rows=params["rows"], cols=cols, size_mm=size["size_mm"],
                       status_counts=status, table=extra[0] if extra else None, captions=extra[1:],
                       replicated=[str(p) for p in summ[summ["replicated"].astype(bool)]["partner"]],
-                      dry_run=tools.is_dry_run())
+                      names_note=note, dry_run=tools.is_dry_run())

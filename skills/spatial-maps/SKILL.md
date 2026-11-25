@@ -22,7 +22,10 @@ map", "pan and zoom".
 
 Every `draw` image of one frame (same `-r`/`--bbox`, `--pad`, `--scale`) has the same size and bounds, so maps of
 different layers and tools overlay pixel for pixel. Each writes `<out>[.<roi>].<what>.png`, a `<png>.json`
-sidecar (µm → pixel), `<out>.<what>.legend.tsv` and provenance. Colours, orientation, rasters and panels in
+sidecar (µm → pixel), `<out>.<what>.legend.tsv` and provenance. A `--bbox` whose edges are not multiples of
+`--scale` is widened outward to them, so that maps of other boxes share one pixel grid: the log then gives the
+frame drawn, and the sidecar keeps the box as given (`bbox_given`). A box with edges on multiples of `--scale` is
+drawn exactly. Colours, orientation, rasters and panels in
 detail: [reference/maps.md](reference/maps.md).
 
 ## What to draw
@@ -72,6 +75,8 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 - **Cost.** A per-pixel map of a whole Sample streams every molecule once (tens of seconds to minutes from a
   remote Catalog; cached afterwards, and shared with every later command on the same frame). For whole sections
   prefer `draw hex` or `draw raster`, which read pre-built tiles; draw fields per pixel. `--refresh` re-extracts.
+  A model raster (`draw raster --raster <model>`) is a finished picture in the Catalog's own colours: it takes
+  seconds, but it has no `--colors`, so a whole-Sample map in a figure's colour table is still `draw factors`.
 - Maps are drawn y down (row 0 = ymin); CartoScope shows y up. Use `--orient yup` to match CartoScope, the same
   `--orient` for every image of a figure, and ask the user which view their figure uses.
 - **Expansion assays** (`info` shows `expansion Ex`): `--bbox`, `--pad`, `--scale` and ROIs stay in Catalog

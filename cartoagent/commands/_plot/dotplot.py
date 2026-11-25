@@ -104,6 +104,15 @@ def register(sub):
     look.add_argument("--block-title-align", choices=D.TITLE_ALIGNS, default="left",
                       help="where the bold block titles sit: left (default) = from the figure's left edge; right = "
                            "ending at the right edge of the row names, in line with them")
+    look.add_argument("--theme-headings", choices=D.HEADING_MODES, default="raise",
+                      help="the theme headings above the plot: raise (default) = a heading that runs into its "
+                           "neighbour is first wrapped once and made smaller, then moved up above the others "
+                           "with a thin line down to its bracket; level = every heading stays on one base line "
+                           "in the same font size, and a heading wider than its columns wraps onto more lines "
+                           "(at spaces or after '/'), growing upward; a one-word heading wider than its columns "
+                           "reaches over its neighbours' columns, and they wrap to leave it room. With level, a "
+                           "heading for which no wrapping makes room is named in a warning (only that one is then "
+                           "moved up, never made smaller)")
     look.add_argument("--title", help="small italic title at the top left (default: none)")
     look.add_argument("--font-size", type=float, default=6.5, help="base font size in pt (default 6.5)")
     look.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
@@ -379,13 +388,13 @@ def run(args):
         tab, info, pal = build_table(args, gene_blocks)
     fig, finfo = D.plot_dotplot(tab, title=args.title or "", vlim=args.vlim, cell_mm=args.cell_mm,
                                 size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size,
-                                block_title_align=args.block_title_align)
+                                block_title_align=args.block_title_align, theme_headings=args.theme_headings)
     prefix = _prefix(args)
     params = {"blocks": [{k: b[k] for k in ("title", "layer", "pseudobulk", "markers", "rows")} for b in info],
               "tidy": args.tidy, "genes": finfo["genes"], "themes": finfo["themes"], "vlim": args.vlim,
               "cell_mm": args.cell_mm, "size_scale": args.size_scale, "size_ref": share_ref,
               "label_mode": args.label_mode, "groups": args.groups, "pseudocount": D.PSEUDO,
-              "block_title_align": args.block_title_align,
+              "block_title_align": args.block_title_align, "theme_headings": args.theme_headings,
               "size": "share_within_method = c_gk / c_g over all labels of the method",
               "colour": "log2 punkst de-chisq fold change where reported, else the pseudobulk rate ratio"}
     notes = {"enrichment_cells": {b["title"]: {"punkst": b["punkst_cells"], "ratio": b["ratio_cells"]}

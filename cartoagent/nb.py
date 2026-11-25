@@ -589,6 +589,22 @@ class Notebook:
                 return None
         return q
 
+    def _read_path(self, path):
+        """The file a cell means when the helper reads `path` (nb.table, the reads of run_args): the same rule
+        as _out_path. In a notebook of an Item folder the steps write `results/x` as `cache/rebuilt/x`, so a
+        path under results/ is read from cache/rebuilt/ when that file is there and is not older than the kept
+        one in results/ (a file that plain cell code wrote into results/ just now is newer, and is read).
+        Anywhere else, and for any other path, the path itself."""
+        p = self._abs(path)
+        rel = self._unit_path(p)
+        new = str(self._out_path(rel))
+        if new == rel:
+            return p
+        q = self._abs(new)
+        if q.is_file() and (not p.is_file() or q.stat().st_mtime_ns >= p.stat().st_mtime_ns):
+            return q
+        return p
+
     def _abs(self, path):
         p = Path(os.path.expanduser(str(path)))
         return p if p.is_absolute() else self.unit / p
@@ -842,7 +858,7 @@ class Notebook:
         log_rel = self._unit_path(log_path)
         step_log = logs / (hashing.log_name(key) + ".records")
         step_log.unlink(missing_ok=True)
-        extra = [self._abs(r) for r in reads]
+        extra = [self._read_path(r) for r in reads]
         step = {"notebook": self.rel, "key": key, "cell_sha256": run["cell_sha256"],
                 "reads": [runfile.rel_path(p, self.root) for p in extra]}
         if row is None:
@@ -1049,12 +1065,19 @@ class Notebook:
 
     def table(self, path, rows=20, columns=None):
         """Show the first `rows` rows of a table (.tsv, or .csv with commas) as text. columns: the columns to
-        show, by their header names."""
-        p = self._abs(path)
+        show, by their header names. In a notebook of an Item folder `results/x.tsv` is read where the steps of
+        the notebook wrote it (cache/rebuilt/x.tsv, see _read_path). When that table is not the kept one, a line
+        under it says "new (not accepted)" and names the file; like the new image of nb.show, that line is
+        shown only while the notebook is open and is never stored (it stops being true at `figures accept`)."""
+        kept = self._abs(path)
+        p = self._read_path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"{self._unit_path(path)}: this table is not there yet")
+        new = p != kept and not (kept.is_file() and tools.sha256_file(kept) == tools.sha256_file(p))
         with open(p, newline="", encoding="utf-8") as fh:
             data = list(csv.reader(fh, delimiter="," if p.suffix.lower() == ".csv" else "\t"))
         if not data:
-            _display({"text/plain": f"{self._unit_path(p)}: the table is empty"})
+            _display({"text/plain": f"{self._unit_path(path)}: the table is empty"})
             return
         header, body = data[0], data[1:]
         if columns:
@@ -1073,6 +1096,9 @@ class Notebook:
         if len(body) > len(shown) - 1:
             lines.append(f"({len(shown) - 1} of {len(body)} rows)")
         _display({"text/plain": "\n".join(lines)})
+        if new:
+            text = f"{NEW_NOT_ACCEPTED}: this table was read from {self._unit_path(p)}"
+            _display({"text/plain": text}, metadata=dict(TRANSIENT))
 
 
     # ------------------------------------------------------------ the cell forms of the Report notebook

@@ -72,6 +72,9 @@ the Report then says: section 10, step i).
   `<checkout>/.venv/bin/python <checkout>/skills/display-items/scripts/k_lists.py <out>.composition.tsv --min 0.01 -o <out>.klists.tsv`
   prints `LAYER<TAB>K,K` per layer (the union over ROIs, by largest share; `--per-roi`, `--always LAYER:K,K`).
   Use the same list for `plot panel --legend LAYER:TSV:K,K`, `-k LAYER:K,K` and crosstab `--rows/--cols`.
+  `plot crosstab` and `plot similarity` read it from the file itself, `--cols @<out>.klists.tsv:<layer>` (also
+  `@FILE` with one K per line, or `@FILE:COLUMN` of a table), and keep the file in the Record, so a notebook
+  never retypes a list that a step chose.
 - **Every magnified view gets a locator:** the whole Sample at one coarse scale with a white box on the field
   (`plot panel <zooms> --overview <whole>.png`, skill `spatial-maps`). Colour only the labels the view shows;
   every other label is one muted dark colour (`draw factors --channels K,K --others <muted hex>`), clearly
@@ -95,7 +98,9 @@ never draw one with your own plotting code:
   (`--cell-mm`, the order of the genes), so that the numbers do not move.
 - `plot crosstab --style dot`: label A x label B in the same encoding (size = share of the row label, colour =
   log₂ observed/expected), with `--bars`, `--others` and `--coverage` when the comparison needs them. For a
-  print figure: `--cell-mm` (column width) with `--row-mm` and `--dot-max-mm`, `--col-rotation 45`,
+  print figure: `--print-width-mm MM` (the saved figure exactly MM wide; the column width follows, so give no
+  `--cell-mm`; with few columns in a wide figure also give `--dot-max-mm`) or `--cell-mm` (column
+  width), with `--row-mm` and `--dot-max-mm`, `--col-rotation 45`,
   `--bar-labels top:share` (each column label's share of the region above its bar; `--composition` for the
   composition table's shares), the wording (`--bar-titles 'TOP;RIGHT'`, `--size-title`, `--color-title
   'log₂FC'`, blank `--titles ' , '`), `--legend-below`, `--grid`, `--right-bar-mm`.
@@ -203,6 +208,13 @@ cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --wid
   its strip with it. The letter (`--letter`) is 14 pt bold at the top left;
   the title (`--title`; type `\n` for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
   the letter. 7.53 mm holds the letter and two title lines.
+- A row of tiles that is one panel (several windows, one letter): give the tiles as the images with `--letter C
+  --title "<panel title>" --titles 'i,ii,iii,iv' --one-letter`. The strip (still exactly `--strip-mm` high) spans
+  the row with one letter and one title; the tile titles (7 pt) sit in a line of their own under it, each above
+  its tile, so the item is that line taller (`tile_titles.band_mm` in the result). `--panel-mm` is one tile's
+  width (the row is about n tiles plus 2 mm between two); `--print-width-mm` sets the row's width instead. Scale
+  bars and `--legend-inside` still go on single tiles. Beside a single-map item in one `figures compose` row, the
+  two strips line up when both items have the same height: draw the single map that line (`band_mm`) taller.
 - `--legend-inside LAYER:[COLORS.tsv:]K,K` draws the legend inside the map, one line per label (a 1.6 mm square
   and "K name" in 5 pt bold), at the top-most place where under 0.3 % of its box is drawn; when there is none,
   under 3 %, then 5 % (the result says which). `--legend-shares COMPOSITION.tsv[:ROI]` adds each

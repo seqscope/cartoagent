@@ -370,9 +370,97 @@ class _Measure:
 
 HDR_MIN_FS = 4.6     # smallest theme header font (pt)
 HDR_GAP_MM = 0.6     # least free space between neighbouring theme headers
+HEADING_MODES = ("raise", "level")   # --theme-headings: raise a header that runs into another / keep all level
+HDR_LEVEL_GAP_MM = 0.3   # least free space between level headers (about half a space at 6 pt)
 
 
-def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
+def _wrap_pieces(text):
+    """A theme name cut where a line may break: at a space (the space is dropped) or after '/' (the '/' stays at
+    the end of its line). [(piece, joiner to the next piece)]. A '/' standing alone ('A / B') stays with the word
+    before it."""
+    pieces = []
+    for word in text.split():
+        parts = [p for p in re.split(r"(?<=/)", word) if p]
+        if word == "/" and pieces:
+            prev, _ = pieces[-1]
+            pieces[-1] = (prev + " /", " ")
+            continue
+        for i, part in enumerate(parts):
+            pieces.append((part, "" if i < len(parts) - 1 else " "))
+    return pieces
+
+
+def wrap_heading(text, width_mm, fs, text_mm):
+    """The lines of a theme heading that fill at most `width_mm` each (greedy; never shrunk). A piece that is
+    wider than `width_mm` by itself gets a line of its own and stays wider."""
+    lines, cur = [], ""
+    for piece, joiner in _wrap_pieces(text):
+        trial = cur + piece
+        if cur and text_mm(trial.rstrip(), fs) > width_mm:
+            lines.append(cur.rstrip())
+            trial = piece
+        cur = trial + joiner
+    if cur.strip():
+        lines.append(cur.rstrip())
+    return lines or [text]
+
+
+def _level_headers(out, gene_blocks, cell, fs, text_mm, hdr_pad):
+    """--theme-headings level: every header on the base line, in the font size given (never shrunk), centred over
+    its columns. A header with its own line breaks keeps them. Any other header wider than its columns wraps (at
+    spaces or after '/') onto as many lines as it needs, growing upward. A header that cannot be made as narrow as
+    its columns (one long word over one or two columns) reaches over its neighbours' columns, and those
+    neighbours wrap narrower to leave it room. Fills `out` and returns [(header, the neighbour it ran into)] of
+    the headers for which no wrapping made room: they are to be raised, and the others are laid out without them."""
+    gap = HDR_LEVEL_GAP_MM + hdr_pad                # least free space between two neighbours
+    xs, heads = 0, []
+    for th, gs in gene_blocks:
+        x0, x1 = xs + 0.1, xs + len(gs) - 0.1
+        xs += len(gs)
+        if not th:
+            continue
+        given = "\n" in th
+        # the narrowest the header can be: its widest given line, or its widest piece between two break points
+        need = max(text_mm(t, fs) for t in (th.split("\n") if given else [q for q, _ in _wrap_pieces(th)] or [th]))
+        heads.append({"x0": x0, "x1": x1, "cx": ((x0 + x1) / 2 + 0.1) * cell, "text": th, "given": given,
+                      "own": len(gs) * cell - gap,      # headers that keep to this width never meet
+                      "need": need})
+
+    def lay(h, width):
+        h["lines"] = h["text"].split("\n") if h["given"] else wrap_heading(h["text"], width, fs, text_mm)
+        h["w"] = max(text_mm(t, fs) for t in h["lines"])
+
+    up = []
+    while True:
+        low = [h for h in heads if all(h is not u for u, _ in up)]
+        for h in low:
+            lay(h, max(h["own"], h["need"]))
+        for i, h in enumerate(low):   # a neighbour reaches over this header's columns: wrap narrower for it
+            if h["given"] or h["w"] > h["own"]:
+                continue                            # its lines are fixed, or it is already as narrow as it can be
+            room = min(2 * (abs(h["cx"] - o["cx"]) - gap) - o["w"] for o in low[max(i - 1, 0):i + 2] if o is not h) \
+                if len(low) > 1 else h["w"]
+            if room < h["w"]:
+                lay(h, max(room, h["need"]))
+        hit = next(((x, y) for x, y in zip(low, low[1:])
+                    if y["cx"] - y["w"] / 2 < x["cx"] + x["w"] / 2 + gap - 1e-6), None)
+        if hit is None:
+            break
+        x, y = hit                                  # the one that reaches furthest past its own columns gives way
+        up.append((x, y) if x["w"] - x["own"] > max(y["w"] - y["own"], 0.0) else (y, x))
+    for h, _ in up:
+        lay(h, max(h["own"], h["need"]))
+    made = {}
+    for h in heads:
+        made[id(h)] = {"x0": h["x0"], "x1": h["x1"], "label": "\n".join(h["lines"]), "fs": fs,
+                       "left_mm": h["cx"] - h["w"] / 2, "right_mm": h["cx"] + h["w"] / 2,
+                       "height_mm": len(h["lines"]) * fs * 25.4 / 72 * 1.05, "raise_mm": 0.0,
+                       "given_lines": h["given"], "name": " ".join(h["text"].split())}
+        out.append(made[id(h)])
+    return [(made[id(h)], made[id(o)]) for h, o in up]
+
+
+def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0, mode="raise"):
     """Theme header layout: [{x0, x1 (bracket ends, data units), label, fs, left_mm, right_mm (from the plot's left
     edge), height_mm, raise_mm}] for the
     themes with a name, and the extra top margin (mm) the raised headers need.
@@ -385,26 +473,45 @@ def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
     A header whose name holds a line break of its own ('Neonatal /\\nembryonic') keeps exactly those lines (it is
     never wrapped again, only shrunk) and stays level, without a leader: when it runs into a neighbour, the
     neighbour is raised instead. Only when two such headers side by side run into each other is the second one
-    raised, since headers never overlap. Raised headers that would run into each other are stacked."""
-    out, xs = [], 0
-    for th, gs in gene_blocks:
-        x0, x1 = xs + 0.1, xs + len(gs) - 0.1
-        xs += len(gs)
-        if not th:
-            continue
-        avail = (x1 - x0) * cell + 0.6
-        given = "\n" in th                          # the lines were chosen in the theme name
-        label = th if given or text_mm(th, fs) <= avail - hdr_pad else \
-            th.replace(" / ", "/\n", 1) if " / " in th else th.replace(" ", "\n", 1)
-        lines = label.split("\n")
-        widest = max(text_mm(line, fs) for line in lines)
-        hfs = fs if widest <= avail else max(HDR_MIN_FS, fs * avail / widest)
-        w = max(text_mm(line, hfs) for line in lines)
-        cx = ((x0 + x1) / 2 + 0.1) * cell          # mm from the plot's left edge (xlim starts at -0.1)
-        out.append({"x0": x0, "x1": x1, "label": label, "fs": hfs, "left_mm": cx - w / 2, "right_mm": cx + w / 2,
-                    "height_mm": len(lines) * hfs * 25.4 / 72 * 1.05, "raise_mm": 0.0, "given_lines": given})
-    up = []
-    for i, h in enumerate(out):   # against every earlier header still at the base line (mostly the one before)
+    raised, since headers never overlap. Raised headers that would run into each other are stacked.
+
+    mode 'level' (--theme-headings level): every header stays on the base line in the font size given; a header
+    wider than its columns (less HDR_LEVEL_GAP_MM and hdr_pad) wraps at spaces or after '/' onto as many lines as it
+    needs, growing upward, and the top margin grows with the tallest one. It is never shrunk. A header of one long
+    word over one or two columns reaches over its neighbours' columns, and they wrap narrower to leave it room
+    (_level_headers). Only when no wrapping makes room for two neighbours is one of them raised, with its leader,
+    and a warning names it."""
+    if mode not in HEADING_MODES:
+        raise UserFixableError(f"theme headings are {' or '.join(HEADING_MODES)}, not '{mode}'")
+    out = []
+    if mode == "level":
+        up = []
+        for h, other in _level_headers(out, gene_blocks, cell, fs, text_mm, hdr_pad):
+            up.append(h)
+            log.warning("--theme-headings level: the theme heading '%s' does not fit over its %d column(s) even "
+                        "on several lines and would run into '%s', so it was raised above the others (it is "
+                        "never made smaller). Give the theme a shorter name, or more columns, or a larger "
+                        "--cell-mm", h["name"], round(h["x1"] - h["x0"] + 0.2), other["name"])
+    else:
+        up, xs = [], 0
+        for th, gs in gene_blocks:
+            x0, x1 = xs + 0.1, xs + len(gs) - 0.1
+            xs += len(gs)
+            if not th:
+                continue
+            avail = (x1 - x0) * cell + 0.6
+            given = "\n" in th                          # the lines were chosen in the theme name
+            label = th if given or text_mm(th, fs) <= avail - hdr_pad else \
+                th.replace(" / ", "/\n", 1) if " / " in th else th.replace(" ", "\n", 1)
+            lines = label.split("\n")
+            widest = max(text_mm(line, fs) for line in lines)
+            hfs = fs if widest <= avail else max(HDR_MIN_FS, fs * avail / widest)
+            w = max(text_mm(line, hfs) for line in lines)
+            cx = ((x0 + x1) / 2 + 0.1) * cell          # mm from the plot's left edge (xlim starts at -0.1)
+            out.append({"x0": x0, "x1": x1, "label": label, "fs": hfs, "left_mm": cx - w / 2,
+                        "right_mm": cx + w / 2, "height_mm": len(lines) * hfs * 25.4 / 72 * 1.05, "raise_mm": 0.0,
+                        "given_lines": given})
+    for i, h in enumerate(out if mode == "raise" else []):   # against every earlier header still at the base line
         hit = [o for o in out[:i] if o not in up and h["left_mm"] < o["right_mm"] + HDR_GAP_MM]
         if not hit:
             continue
@@ -419,7 +526,7 @@ def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
         h["raise_mm"] = max(near + [0.0]) + 0.3
     done = []
     for h in sorted(up, key=lambda o: o["left_mm"]):   # a raised header that runs into another raised one goes above it
-        for o in done:
+        for o in done * (len(done) if mode == "level" else 1):   # (level: until it is clear of every one)
             if (o["left_mm"] < h["right_mm"] + HDR_GAP_MM and o["right_mm"] > h["left_mm"] - HDR_GAP_MM
                     and h["raise_mm"] < o["raise_mm"] + o["height_mm"] + 0.3
                     and o["raise_mm"] < h["raise_mm"] + h["height_mm"] + 0.3):
@@ -427,6 +534,8 @@ def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
         done.append(h)
     base = max((h["height_mm"] for h in out if not h["raise_mm"]), default=0.0)
     extra = max([h["raise_mm"] + h["height_mm"] - base for h in out if h["raise_mm"]] + [0.0])
+    if mode == "level":   # the top margin holds two lines of headers; level headers of more lines need more
+        extra += max(0.0, base - 2 * fs * 25.4 / 72 * 1.05)
     return out, extra
 
 
@@ -437,7 +546,8 @@ def _cbar_labels(vlim):
 
 
 def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", share_ref=SHARE_REF,
-                 font_size=6.5, hdr_pad=0.0, size_title=SIZE_TITLE, cbar_title=CBAR_TITLE, block_title_align="left"):
+                 font_size=6.5, hdr_pad=0.0, size_title=SIZE_TITLE, cbar_title=CBAR_TITLE, block_title_align="left",
+                 theme_headings="raise"):
     """Draw the manuscript dot plot from a tidy table (TIDY_COLS; order of first appearance = order of blocks,
     rows within a block, genes and themes). Returns (fig, info) with info {width_mm, height_mm, genes, themes,
     blocks: [(title, [labels])], side_legend}.
@@ -448,10 +558,14 @@ def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", s
     required around each header) and light separators between themes; italic gene names rotated under the last
     block; the size legend and the colour bar at the right (side by side when the plot is short).
     block_title_align 'right': each block title ends where the row names end (right-aligned with them) instead of
-    starting at the figure's left edge; the left margin grows when a title is wider than the row names."""
+    starting at the figure's left edge; the left margin grows when a title is wider than the row names.
+    theme_headings 'level': every theme header on one base line, long ones wrapped onto more lines, never shrunk
+    (theme_headers)."""
     import matplotlib as mpl
     import matplotlib.pyplot as plt
 
+    if theme_headings not in HEADING_MODES:
+        raise UserFixableError(f"theme headings are {' or '.join(HEADING_MODES)}, not '{theme_headings}'")
     if block_title_align not in TITLE_ALIGNS:
         raise UserFixableError(f"block titles are aligned {' or '.join(TITLE_ALIGNS)}, not '{block_title_align}'")
     check_tidy(tab)
@@ -486,7 +600,7 @@ def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", s
     plot_w = n_g * cell
     names_all = [lab for _, labs, _, _ in blocks for lab in labs]
     lab_w = max(text_mm(n, fs) for n in names_all) + 9 / 72 * 25.4 + 1.0
-    hdrs, raise_mm = theme_headers(gene_blocks, cell, small, text_mm, hdr_pad)
+    hdrs, raise_mm = theme_headers(gene_blocks, cell, small, text_mm, hdr_pad, mode=theme_headings)
     top += raise_mm
     # the bold block title may reach 0.3 x plot width into the area above the plot, but must end before the first
     # theme header and before the first bracket line (0.2 cell in, ~0.7 mm above the plot, level with the title)

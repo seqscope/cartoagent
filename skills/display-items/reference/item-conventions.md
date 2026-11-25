@@ -49,6 +49,7 @@ larger base size, or the Unicode subscripts (₂, ₁₀), which are set at the 
 | `--svg` | also an SVG with editable text |
 | `--overview WHOLE.png` | the locator row above the panels (skill `spatial-maps`) |
 | `--strip-mm 7.53 --letter A --title "One\ntwo"` | a strip of fixed height above the image (14 pt bold letter top left, 7 pt bold title bottom-aligned); the figure has exactly its laid-out size, so items made one by one line up in `figures compose` |
+| `--strip-mm 7.53 --letter C --title T --titles 'i,ii,iii' --one-letter` | several images that are ONE panel: one strip as wide as the row (one letter, one title, still exactly 7.53 mm high), the tile titles (7 pt, `--text-pt tile=PT`) in a line of their own under it; `--panel-mm` is the width of one tile, `--print-width-mm` the width of the row |
 | `--legend-inside LAYER:[COLORS.tsv:]K,K` | a one-column legend in the map's empty space (5 pt bold; `--text-pt inside=PT`) |
 | `--legend-shares COMPOSITION.tsv[:ROI]` | adds "77.7%" to each line of `--legend-inside` (100 x `fraction`, one decimal) |
 | `--scale-bar UM --scale-bar-where black-space\|lower-left\|lower-right` | a bar 0.5 mm thick, label beside it in readable units; `--scale-bar-pt PT`, `--scale-bar-label TEXT` |
@@ -76,7 +77,12 @@ the Record that names the gene counts and markers tables).
 For print: the colour bar reads "log₂ enrichment" with true minus signs; `--block-title-align right` sets each bold
 block title to end where the row names end; a theme name with its own line break (`--genes 'First line
 /\nsecond line:GENE1'`) is set on exactly those lines and stays level with the other theme headings, without the
-thin line of a raised heading (a neighbour it would run into is raised instead).
+thin line of a raised heading (a neighbour it would run into is raised instead). `--theme-headings level` keeps
+every theme heading on one base line in one font size: a heading wider than its columns wraps onto more lines (at
+spaces or after "/"), growing upward, and no heading is made smaller. A one-word heading wider than its columns
+(a theme of one gene) reaches over its neighbours' columns, and they wrap to leave it room; only when no wrapping
+makes room is a heading raised, and a warning names it (then give more columns or a larger `--cell-mm`). The default,
+`raise`, wraps a long heading once, makes it smaller, and raises a heading that would run into its neighbour.
 
 ## Sankeys for print
 

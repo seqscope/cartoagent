@@ -830,8 +830,8 @@ class _ImageTrace:
                 self.problems.append(f"{rel}: the script {self.rel(st.script)} changed after it ran; run it again "
                                      "so that its Record fits")
                 return
-        alias = ((rec.get("inputs") or {}).get("dataset") or {}).get("alias") \
-            if isinstance((rec.get("inputs") or {}).get("dataset"), dict) else None
+        ds_rec = self.record_index.record_inputs(rec).get("dataset")
+        alias = ds_rec.get("alias") if isinstance(ds_rec, dict) else None
         known = self.state.meta.get("datasets") if isinstance(self.state.meta.get("datasets"), dict) else {}
         for a in [alias] + _option_values(st.words, self.record_index._DATASET_OPTS):
             if isinstance(a, str) and a in known and a not in self.datasets:

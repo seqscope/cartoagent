@@ -96,7 +96,9 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
 - `log2oe` = enrichment over independence; a big `frac_of_a` with `log2oe` ≈ 0 is just an abundant label.
   `log10p` is punkst prob-dot, two-sided; lead with effect sizes. Only molecules labelled in both count
   (`both_coverage`).
-- `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns.
+- `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns. A list that a
+  step wrote is read from its file: `--cols @<lists>.tsv:<name>` (a line `<name><TAB>K,K`), `@FILE:COLUMN` (a
+  column of a table) or `@FILE` (one K per line); the Record keeps the file.
 - `plot crosstab --style dot` is the manuscript crosstab style: dot area = share of the row label (radius ~
   sqrt), colour = log2oe clipped at ±4, rows by mass with their share, columns beside their best row partner;
   `--bars top[,right]` adds stacked share bars, `--others` lumps the labels not shown into 'All other <layer>
@@ -104,7 +106,8 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
   genes.
 - Print options of the dot style (the defaults draw the figure above):
   - sizes: `--cell-mm` is the column width, `--row-mm` the row height, `--dot-max-mm` the diameter of a 100% dot,
-    `--right-bar-mm` the width of the right bars;
+    `--right-bar-mm` the width of the right bars; `--print-width-mm MM` makes the whole figure MM wide and finds
+    the column width itself (not with `--cell-mm`);
   - `--col-rotation 45` slants the column names; `--grid both|rows|columns|none` sets the grid lines through the
     dots;
   - `--bar-labels top:share` (with `--bars top`) prints each column label's share of the region above its bar,
@@ -245,7 +248,7 @@ cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members
   `--group-headers` adds a bracket with the group name beside each group's nodes.
 - **For print** (the look only): `--total-width-mm` (the whole figure with its labels), `--align top`,
   `--node-gap-mm`, `--label-collide down`, `--no-label-box`, `--band-alpha`, `--node-outline-color`; `plot
-  dotplot --block-title-align right`. Skill `display-items`, reference `item-conventions.md`, says what each does.
+  dotplot --block-title-align right`, `--theme-headings level`. Skill `display-items`, reference `item-conventions.md`, says what each does.
 - **Label modes with member ids** (`--label-mode` of `sankey`, `plot crosstab`, `plot composition`, `plot
   marker-shares`, `plot ceiling`, `plot dotplot`): `K`, `name`, `K:name`, and for label groups `members:name`
   ('10, 37 Macrophage', the K each group holds first) or `name (members)` ('Macrophage (10, 37)'). Background
