@@ -52,6 +52,7 @@ class Orient:
             self.quarter, self.deg = 0, total
         self.flip = bool(flip)
         self.spec = spec
+        self.smooth = 1        # --rotate-smooth N: N x N samples per output pixel under a free rotation
 
     # ------------------------------------------------------------ parsing
 
@@ -93,14 +94,22 @@ class Orient:
 
     @classmethod
     def from_args(cls, args):
-        return cls.parse(getattr(args, "orient", None) or "raw", getattr(args, "rotate_deg", None))
+        o = cls.parse(getattr(args, "orient", None) or "raw", getattr(args, "rotate_deg", None))
+        n = getattr(args, "rotate_smooth", None)
+        if n is not None:
+            if int(n) != n or not 1 <= n <= 8:
+                raise UserFixableError(f"--rotate-smooth must be a whole number from 1 to 8, got {n!r}")
+            o.smooth = int(n)
+        return o
 
     @classmethod
     def from_meta(cls, meta):
         """Orient from a `Placement.describe()` dict (provenance / sidecar)."""
         if not meta:
             return cls()
-        return cls(meta.get("flip_y", False), 0, meta.get("rotate_cw_deg", 0.0), spec=meta.get("spec"))
+        o = cls(meta.get("flip_y", False), 0, meta.get("rotate_cw_deg", 0.0), spec=meta.get("spec"))
+        o.smooth = int(meta.get("rotate_smooth") or 1)
+        return o
 
     # ------------------------------------------------------------ properties
 
@@ -171,7 +180,39 @@ class Orient:
         if self.exact:
             out = arr[::-1] if self.flip else arr
             return np.ascontiguousarray(np.rot90(out, k=-self.quarter, axes=(0, 1)))
+        if self.smooth > 1 and arr.dtype == np.uint8 and arr.ndim == 3:
+            return self.resample_smooth(arr, self.smooth, fill)
         return self.resample(arr, fill)
+
+    def resample_smooth(self, arr, n, fill=None, rows=512):
+        """Like `resample`, with n x n samples spread over each output pixel and averaged, so that the edge
+        between two colours under a free rotation is a blend, not a staircase. For 8-bit colour images; done
+        `rows` output rows at a time to keep the memory small."""
+        arr = np.asarray(arr)
+        H, W = arr.shape[:2]
+        W2, H2 = self.out_size(W, H)
+        inv = np.linalg.inv(self.px_matrix(W, H))
+        if fill is None:
+            fill = (0, 0, 0, 255) if arr.shape[2] == 4 else 0
+        fill = np.broadcast_to(np.asarray(fill, dtype=np.float32), (arr.shape[2],))
+        out = np.empty((H2, W2, arr.shape[2]), dtype=np.uint8)
+        offs = (np.arange(n) + 0.5) / n
+        for r0 in range(0, H2, rows):
+            r1 = min(H2, r0 + rows)
+            acc = np.zeros((r1 - r0, W2, arr.shape[2]), dtype=np.float32)
+            for dy in offs:
+                for dx in offs:
+                    jj, ii = np.meshgrid(np.arange(r0, r1) + dy, np.arange(W2) + dx, indexing="ij")
+                    u = inv[0, 0] * ii + inv[0, 1] * jj + inv[0, 2]
+                    v = inv[1, 0] * ii + inv[1, 1] * jj + inv[1, 2]
+                    c, r = np.floor(u + 1e-9).astype(int), np.floor(v + 1e-9).astype(int)
+                    ok = (c >= 0) & (c < W) & (r >= 0) & (r < H)
+                    part = np.empty(acc.shape, dtype=np.float32)
+                    part[...] = fill
+                    part[ok] = arr[r[ok], c[ok]]
+                    acc += part
+            out[r0:r1] = np.clip(np.rint(acc / (n * n)), 0, 255).astype(np.uint8)
+        return out
 
     def resample(self, arr, fill=None):
         """Nearest-neighbour resampling of `arr` through px_matrix (any angle; exact for 90s too)."""
@@ -313,6 +354,7 @@ class Placement:
         r = lambda m: [[round(float(v), 9) for v in row] for row in m]   # noqa: E731
         return {"spec": self.orient.spec or self.orient.name, "name": self.orient.name,
                 "flip_y": self.orient.flip, "rotate_cw_deg": self.orient.angle, "exact": self.orient.exact,
+                "rotate_smooth": self.orient.smooth,
                 "bounds": [self.xmin, self.ymin, self.xmin + W * self.scale, self.ymin + H * self.scale],
                 "um_per_px": self.scale, "raw_size": [W, H], "size": list(self.size),
                 "axes": self.axes(), "um_to_px": r(self.um_to_px), "px_to_um": r(self.px_to_um),
@@ -325,6 +367,11 @@ def add_args(p):
     p.add_argument("--rotate-deg", type=float, metavar="A",
                    help="extra clockwise rotation in degrees after --orient (multiples of 90 exact; other angles: "
                         "nearest neighbour, frame expanded to the rotated bounding box, corners black)")
+    p.add_argument("--rotate-smooth", type=int, default=None, metavar="N",
+                   help="with an angle that is not a multiple of 90: average N x N samples per pixel, so that the "
+                        "edges between colours are blended and not stair-stepped (2 or 3 for a figure in print; "
+                        "default 1 = nearest neighbour, every pixel keeps one label's exact colour). Not applied "
+                        "to sparse molecule maps drawn with --fill-empty")
     return p
 
 

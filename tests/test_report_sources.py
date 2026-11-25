@@ -121,7 +121,9 @@ def test_the_file_changes_nothing_in_the_status_or_the_runbook_check(fx):
     # figure the file lists, one line per script; every other line of the check is as it was
     from cartoagent.report import export as E
     said = [str(i) for i in runbook.check(fx.root).issues]
-    hints = [f"warning: {figure}: {E.script_figure_text(script)}"
+    OWN = (" If no command draws it, give the reason once in runbook.yaml (own_scripts: {<script path>: <reason>}) "
+           "and this warning becomes a note.")
+    hints = [f"warning: {figure}: {E.script_figure_text(script)}{OWN}"
              for figure, script in ((NB.TILE_A, "common/01-tiles/scripts/tiles.py"), (S.FLOW_JSON, S.FLOW_SCRIPT))]
     assert [line for line in said if line not in hints] == issues
     assert sorted(line for line in said if line in hints) == sorted(hints) and len(said) == len(issues) + 2

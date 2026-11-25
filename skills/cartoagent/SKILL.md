@@ -122,6 +122,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | map of single molecules as points | `draw molecules` | `spatial-maps` |
 | hexagon map of a whole Sample, or one factor as a heat map | `draw hex` | `spatial-maps` |
 | several images side by side at one scale, with titles, a scale bar and legends | `plot panel` | `display-items` |
+| one page from finished panels: rows, stacked panels, letters, a height limit, PNG / TIFF / PDF | `figures compose` | `display-items` |
 | review map of regions (ROIs) on the tissue | `roi show` | `define-regions` |
 
 A figure or table on this list is made with its command. A saved script is only for work that no command does. The `--help` of each command ends with an example; put your own names in place of DS and OUT. `cartoagent agents figures` prints this list with one example for each row.

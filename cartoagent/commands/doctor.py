@@ -65,6 +65,39 @@ def _shadow_advice(cmd):
             "`hash -r` or open a new terminal")
 
 
+def _can_write(folder):
+    """(True, None) when a file can be made in `folder` (or, when it does not exist yet, in the nearest folder
+    above it that does), else (False, the system's words)."""
+    import tempfile
+    folder = Path(folder)
+    while not folder.is_dir() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".cartoagent-write-test-"):
+            pass
+    except OSError as e:
+        return False, e.strerror or type(e).__name__
+    return True, None
+
+
+def _interpreter():
+    """{executable, real, home, note}: where this Python really lives. `note` is a sentence when the Python of
+    the checkout's .venv is reached through the user's home folder (uv keeps the Pythons it downloads under
+    ~/.local/share/uv): a sandbox that hides the home folder then breaks every command with "bad interpreter",
+    before cartoagent can say anything."""
+    exe, real = Path(sys.executable), Path(os.path.realpath(sys.executable))
+    out = {"executable": str(exe), "real": str(real), "home": str(Path.home()), "note": None}
+    home = os.path.realpath(Path.home())
+    root = paths.home()
+    inside_checkout = root is not None and str(real).startswith(os.path.realpath(root) + os.sep)
+    if exe != real and str(real).startswith(home + os.sep) and not inside_checkout:
+        out["note"] = (f"this Python is a link to {real}, inside your home folder. Where commands run in a "
+                       "sandbox that hides the home folder (a coding agent on a cluster), every command then fails "
+                       "with \"bad interpreter\". To avoid it, make the environment again with the Python kept "
+                       "in the checkout: CARTOAGENT_PYTHON_IN_CHECKOUT=1 scripts/setup.sh (after removing .venv)")
+    return out
+
+
 def cmd_doctor(args):
     rep = {"cartoagent": __version__, "python": sys.version.split()[0],
            "platform": f"{platform.system()} {platform.machine()}", "lambda": paths.in_lambda(),
@@ -106,6 +139,20 @@ def cmd_doctor(args):
         cli.echo(f"note: {legacy} holds Runbooks of an earlier version; cartoagent no longer looks there. Move them "
                  "into a Workspace's personal/ or a group repository's runbooks/")
     cli.echo(f"cache:    {rep['cache']}")
+    rep["writable"] = {}
+    for what, folder in (("Workspace", paths.workspace_dir()), ("cache", paths.cache_dir())):
+        if folder is None:
+            continue
+        ok, why = _can_write(folder)
+        rep["writable"][what] = {"path": str(folder), "ok": ok, "detail": why}
+        if not ok:
+            cli.echo(f"WARNING: the {what} folder cannot be written from this shell ({why}): {folder}\n"
+                     "  No command can save results there. If your coding tool runs commands in a sandbox, allow it "
+                     "to write that folder; if the folder has another path that can be written, "
+                     + ("set CARTOAGENT_WORKSPACE to it." if what == "Workspace" else "set CARTOAGENT_CACHE to it."))
+    rep["interpreter"] = _interpreter()
+    if rep["interpreter"]["note"]:
+        cli.echo("note: " + rep["interpreter"]["note"])
     for t, v in rep["tools"].items():
         cli.echo(f"{t:<8} {v['path'] or 'MISSING: ' + tools.INSTALL_HINT[t]}"
                  + (f"  [{v['version']}]" if v.get("version") else ""))

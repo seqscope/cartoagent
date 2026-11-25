@@ -114,6 +114,41 @@ else, and only a Workspace can hold copies (`--copy-skills`) for a tool that doe
   answer for the folder.
 - **Conversation:** `cartoagent runbook transcript <name>` finds the session by itself and writes it into the
   Runbook's `transcripts/`.
+- **With Claude Code's sandbox turned on** (often the rule on a shared cluster), commands see only what the
+  sandbox settings allow. cartoagent needs three things, set in `settings.json` (`.claude/settings.json` of the
+  Workspace, or your user settings); the keys are those of Claude Code's sandboxing documentation:
+
+    ```json
+    {
+      "sandbox": {
+        "enabled": true,
+        "network": {"allowedDomains": ["cartostore.s3.amazonaws.com"]},
+        "filesystem": {
+          "allowRead": ["/path/to/cartoagent"],
+          "allowWrite": ["/path/to/carto-work"]
+        }
+      }
+    }
+    ```
+
+    - **Network:** `sandbox.network.allowedDomains` must hold `cartostore.s3.amazonaws.com` (and the host of any
+      other public bucket you read). No AWS command-line tool and no credentials are needed: the data is public
+      and read without signing in.
+    - **Reading:** where your site hides folders from sandboxed commands, the checkout must be readable
+      (`sandbox.filesystem.allowRead`). Adding a folder with `/add-dir` or `additionalDirectories` gives write
+      access to it; it does not make a hidden folder readable.
+    - **Writing:** the Workspace and the cache must be writable (`sandbox.filesystem.allowWrite`, or start
+      Claude Code in the Workspace). `cartoagent doctor` says which of the two cannot be written. On a cluster
+      the same storage is often mounted read-only under one path and writable under another: use the writable
+      path in `CARTOAGENT_WORKSPACE`.
+    - **The Python of the checkout:** `scripts/setup.sh` makes `.venv` with uv, which keeps the Python it
+      downloads under your home folder. When the sandbox hides the home folder, every command fails with "bad
+      interpreter" before cartoagent can say anything. Make the environment with the Python inside the checkout
+      instead: remove `.venv`, then run `CARTOAGENT_PYTHON_IN_CHECKOUT=1 scripts/setup.sh`. `cartoagent doctor`
+      prints a note when the Python is reached through the home folder.
+    - **Commands without a variable in front:** a command such as `CARTOAGENT_PAGES=off cartoagent ...` asks for
+      approval every time, because the rule that allows `cartoagent` does not look past a variable. Use the
+      option instead (`cartoagent --no-pages ...`).
 
 ### Codex
 

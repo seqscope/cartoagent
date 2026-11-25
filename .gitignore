@@ -245,6 +245,7 @@ cache/
 extern/pmtiles/bin/
 # uv installed by scripts/setup.sh when the machine has none
 extern/.uv/
+extern/.python/
 # Written by `make docker` from `git submodule status` (tool versions inside the image)
 docker/tool-versions.txt
 # OS / editor

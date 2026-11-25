@@ -68,7 +68,8 @@ def register(sub):
                           "--groups, a group name (one row summing that group's labels). Default: every label")
     gx = src.add_mutually_exclusive_group()
     gx.add_argument("--genes", metavar="'THEME:G1,G2;THEME2:G3'",
-                    help="genes in display order, grouped into themes ('THEME:' optional: no bracket)")
+                    help="genes in display order, grouped into themes ('THEME:' optional: no bracket). Write \\n "
+                         "inside a theme name for a line break in its heading ('Proximal\\ntubule:LRP2,CUBN')")
     gx.add_argument("--genes-tsv", metavar="GENES.tsv",
                     help="a TSV with a `gene` column and an optional `theme` column, in display order")
     src.add_argument("--groups", metavar="GROUPS.tsv",
@@ -346,7 +347,7 @@ def run(args):
     if args.tidy:
         if not Path(args.tidy).exists():
             raise UserFixableError(f"--tidy table not found: {args.tidy}")
-        tab = D.check_tidy(read_tsv(args.tidy, dtype={"label": str}), args.tidy)
+        tab = D.check_tidy(D.text_as_breaks(read_tsv(args.tidy, dtype={"label": str})), args.tidy)
         ignored = ignored_with_tidy(args)
         if ignored:
             log.warning("--tidy redraws the table as it is, so %s %s not used: the rows, their names and their "
@@ -397,7 +398,7 @@ def run(args):
         written = P.save_figure(fig, prefix, dpi=args.dpi, formats=("pdf", "png", "svg"))
         if not args.tidy:
             table_path = f"{prefix}.tsv"
-            write_tsv(tab, table_path)
+            write_tsv(D.breaks_as_text(tab), table_path)
         params, notes = PL._names_provenance(args, params, notes)
         prov = tools.write_provenance(prefix, kind="plot", inputs=inputs,
                                       outputs=written + ([table_path] if table_path else []),

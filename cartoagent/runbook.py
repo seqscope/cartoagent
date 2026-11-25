@@ -1526,16 +1526,42 @@ def script_figure_lines(found):
     return out
 
 
-def _check_script_figures(folder, add):
+def own_scripts(meta):
+    """{script path: reason} from `own_scripts:` of runbook.yaml: the scripts of the Runbook that draw a figure
+    no cartoagent command draws (a page layout, a test punkst lacks), each with the reason in the user's or the
+    agent's words. A script named there is a note in `runbook check`, not a warning on every check."""
+    raw = (meta or {}).get("own_scripts") or {}
+    if isinstance(raw, list):       # [{script: PATH, why: TEXT}] is read too
+        raw = {str(e.get("script")): e.get("why") for e in raw if isinstance(e, dict) and e.get("script")}
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k).strip().lstrip("./"): str(v).strip() for k, v in raw.items() if v and str(v).strip()}
+
+
+def _check_script_figures(folder, add, meta=None):
     """One warning for each script of the Runbook that drew figures the Report shows (their Records name the
-    script), not a cartoagent command. Nothing is said about a figure whose Record cannot be found."""
+    script), not a cartoagent command; a note when runbook.yaml gives the reason under `own_scripts:`. Nothing
+    is said about a figure whose Record cannot be found."""
     from cartoagent.report import export as E
     try:
-        found = script_figure_lines(E.script_figures(folder))
+        pairs = E.script_figures(folder)
     except Exception:   # noqa: BLE001 - a hint never fails a check
         return
-    for where, text in found:
-        add(Issue("warning", where, text))
+    known = own_scripts(meta)
+    explained = {}
+    for file, script in pairs:
+        s = str(script).replace("\\", "/")
+        key = next((k for k in known if s == k or s.endswith("/" + k)), None)
+        if key is not None:
+            explained.setdefault(key, []).append(file)
+    rest = [(f, s) for f, s in pairs if not any(f in fs for fs in explained.values())]
+    for key, figs in explained.items():
+        add(Issue("note", key, f"draws {len(figs)} figure{'' if len(figs) == 1 else 's'} of the Report by its own "
+                               f"code; the reason given in runbook.yaml (own_scripts): {known[key]}"))
+    for where, text in script_figure_lines(rest):
+        add(Issue("warning", where, text + " If no command draws it, give the reason once in runbook.yaml "
+                                           "(own_scripts: {<script path>: <reason>}) and this warning becomes a "
+                                           "note."))
 
 
 def check(folder, public=None, include_transcripts=True):
@@ -1587,7 +1613,7 @@ def check(folder, public=None, include_transcripts=True):
     if new_layout:
         _check_notebooks(folder, public, rules, add)
         _check_notebook_state(folder, add, rules)
-        _check_script_figures(folder, add)
+        _check_script_figures(folder, add, meta)
         _check_claims_checked(folder, add)
         _check_left_behind(folder, meta, public, add)
     _check_pages(folder, rules, add)

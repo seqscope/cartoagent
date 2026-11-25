@@ -1136,6 +1136,17 @@ def build_commands(part):
     return out
 
 
+def _own_interpreter(argv):
+    """`python`, `python3` and `cartoagent` at the start of a build command mean those of this installation: the
+    first `python` on PATH can be another program's (a module system, another environment), without cartoagent."""
+    import sys
+    if argv and argv[0] in ("python", "python3"):
+        return [sys.executable, *argv[1:]]
+    if argv and argv[0] == "cartoagent":
+        return [sys.executable, "-m", "cartoagent", *argv[1:]]
+    return argv
+
+
 def build(man, ids=None, stale_only=False, force=False):
     """Run the build commands of the built parts (of `ids`, or the stale ones) from the manifest's folder and record
     them. A figure on hold is skipped unless force. Returns [{figure, part, commands, status}]."""
@@ -1160,7 +1171,7 @@ def build(man, ids=None, stale_only=False, force=False):
             cmds = build_commands(p)
             for argv in cmds:
                 log.info("[%s] $ %s", f["id"], shlex.join(argv))
-                tools.run(argv, cwd=str(man["_root"]))
+                tools.run(_own_interpreter(argv), cwd=str(man["_root"]))
             if not tools.is_dry_run():
                 if not _rel(man, p["file"]).exists():
                     raise UserFixableError(f"{f['id']}: the build ran but {p['file']} is missing")

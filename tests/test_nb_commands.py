@@ -444,7 +444,7 @@ def test_the_result_lines_come_last_after_an_empty_line(fx, run_json, capsys):
     # --json: the result is as it was, and the full form goes to stderr
     code, res = run_json("notebook", "run", "01-tiles", "--runbook", str(fx.root))
     assert code == 0 and res["result"]["ran"][0]["notebook"] == TILES
-    assert set(res["result"]) == {"ran", "failed", "skipped", "warnings", "out_of_date"}
+    assert set(res["result"]) == {"ran", "failed", "skipped", "warnings", "out_of_date", "image_differs"}
 
 
 def test_run_out_of_date_alone_asks(fx, run_json):

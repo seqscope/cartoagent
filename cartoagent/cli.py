@@ -165,9 +165,37 @@ def build_parser():
                         help="print external tool commands instead of running them")
     parser.add_argument("--threads", "-t", type=int, default=None,
                         help="threads for external tools (default: CARTOAGENT_THREADS or 8)")
+    parser.add_argument("--no-pages", action="store_true",
+                        help="do not bring the Runbook's pages (index.html, prompt.html) up to date when this "
+                             "command ends; write them later with `cartoagent runbook index`. The same as "
+                             "CARTOAGENT_PAGES=off in the environment")
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
     _discover(subparsers)
     return parser
+
+
+def _cannot_write(e):
+    """The plain sentence for an OSError that says a folder or file may not be written (a read-only file system,
+    no permission); None for any other OSError. A coding agent that runs commands in a sandbox, or a folder
+    mounted read-only on a cluster, gives this: it is the user's setting to change, not a fault of cartoagent."""
+    import errno
+    if e.errno not in (errno.EROFS, errno.EACCES, errno.EPERM) or not e.filename:
+        return None
+    from cartoagent import paths
+    target = str(e.filename)
+    why = "the file system is read-only" if e.errno == errno.EROFS else "permission was refused"
+    said = f"cannot write {target}: {why}. Nothing is wrong with the command"
+    ws = paths.workspace_dir()
+    if ws is not None and target.startswith(str(ws)):
+        said += (f"; the Workspace ({ws}) cannot be written from this shell. If your coding tool runs commands in "
+                 "a sandbox, allow it to write that folder; if the folder has another path that can be written "
+                 "(on a cluster, the same storage is often mounted read-only under one path and writable under "
+                 "another), set CARTOAGENT_WORKSPACE to that path. `cartoagent doctor` shows which folders can "
+                 "be written")
+    else:
+        said += ("; if your coding tool runs commands in a sandbox, allow it to write that folder. `cartoagent "
+                 "doctor` shows which folders can be written")
+    return said
 
 
 def _command_name(args):
@@ -361,6 +389,9 @@ def _invoke(argv=None):
         return code, {"ok": code == 0, "command": None, "exit_code": code,
                       "error": None if code == 0 else "UsageError", "message": None if code == 0 else "usage error"}
     _OUT["json"] = bool(args.json)
+    pages_before = os.environ.get("CARTOAGENT_PAGES")
+    if getattr(args, "no_pages", False):
+        os.environ["CARTOAGENT_PAGES"] = "off"      # read by pages.write.pages_wanted, also in a notebook session
     if _DEPTH["n"] <= 1:
         rbmod = sys.modules.get("cartoagent.runbook")
         if rbmod is not None:
@@ -404,6 +435,18 @@ def _invoke(argv=None):
                 payload["result"] = e.result
             _add_genes_all_kept(payload)   # an exit 4 over an incomplete genes_all carries the measured fractions
             return e.exit_code, payload
+        except OSError as e:
+            said = _cannot_write(e)
+            if said is None:
+                log.error("internal error: %s: %s (a cartoagent bug or an unexpected input; -vv for the traceback)",
+                          type(e).__name__, e)
+                log.debug("traceback", exc_info=True)
+                return 1, {"ok": False, "command": command, "exit_code": 1, "error": type(e).__name__,
+                           "message": str(e), "warnings": collector.messages}
+            log.error("%s", said)
+            log.debug("traceback", exc_info=True)
+            return 4, {"ok": False, "command": command, "exit_code": 4, "error": "CannotWrite", "message": said,
+                       "warnings": collector.messages}
         except Exception as e:   # noqa: BLE001 - an internal error still yields one JSON object (exit 1)
             log.error("internal error: %s: %s (a cartoagent bug or an unexpected input; -vv for the traceback)",
                       type(e).__name__, e)
@@ -428,6 +471,11 @@ def _invoke(argv=None):
         log.removeHandler(collector)
         tools.set_invoked_argv(host_argv)
         tools.configure()   # a --dry-run must not leak into later in-process calls (tests, a warm Lambda)
+        if getattr(args, "no_pages", False):        # nor a --no-pages
+            if pages_before is None:
+                os.environ.pop("CARTOAGENT_PAGES", None)
+            else:
+                os.environ["CARTOAGENT_PAGES"] = pages_before
 
 
 def _add_genes_all_kept(payload):
