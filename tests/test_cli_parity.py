@@ -651,6 +651,7 @@ BASELINE_OPTIONS = {
     'figures build': '--force --manifest --runbook --stale',
     'figures check': '--manifest --runbook --use',
     'figures collect': '--flat --manifest --out --runbook',
+    'figures compose': '--background --dpi --format --gap-mm --letter-pt --letters --max-height-mm --out --row --width-mm',
     'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
     'figures legends': '--manifest --out --runbook',

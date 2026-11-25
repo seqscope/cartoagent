@@ -1234,7 +1234,8 @@ def test_a_figure_of_the_report_drawn_by_a_script_gets_a_warning(workspace):
     assert said == [("warning", NB.TILE_A,
                      "was drawn by the script common/01-tiles/scripts/tiles.py, not by a cartoagent command. If it "
                      "is a dot plot, crosstab, Sankey, composition bar chart or map, draw it with the command "
-                     "instead: cartoagent agents figures lists them.")]
+                     "instead: cartoagent agents figures lists them. If no command draws it, give the reason once in "
+                     "runbook.yaml (own_scripts: {<script path>: <reason>}) and this warning becomes a note.")]
     assert not rep.errors
     # several figures of one script: one line for the script, which names them
     (fx.root / "summary" / "sources.json").write_text(json.dumps({"version": 1, "entries": [
@@ -1245,7 +1246,8 @@ def test_a_figure_of_the_report_drawn_by_a_script_gets_a_warning(workspace):
                      "2 figures were drawn by the script common/01-tiles/scripts/tiles.py, not by a cartoagent "
                      "command: tiles.a.png, tiles.b.png. If one of them is a dot plot, crosstab, Sankey, "
                      "composition bar chart or map, draw it with the command instead: cartoagent agents figures "
-                     "lists them.")]
+                     "lists them. If no command draws it, give the reason once in runbook.yaml (own_scripts: "
+                     "{<script path>: <reason>}) and this warning becomes a note.")]
 
 
 def test_a_report_page_that_report_export_did_not_write_is_an_error(checkout, run_json):

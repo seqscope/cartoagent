@@ -72,7 +72,7 @@ So the rule for a folder that was handed to you is short: open a terminal inside
 its Front page as they are printed.
 
 `runbook index` only reads files: it changes no result, no notebook and no record of a run. It also works on a
-Runbook made before notebooks, which gets shorter pages. Setting `CARTOAGENT_PAGES=off` in the environment stops
+Runbook made before notebooks, which gets shorter pages. The option `--no-pages` before the command name (`cartoagent --no-pages notebook run ...`; or `CARTOAGENT_PAGES=off` in the environment) stops
 the commands from writing the pages by themselves (useful in a long loop of commands); `runbook index` then
 brings everything up to date in one go.
 

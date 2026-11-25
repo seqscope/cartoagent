@@ -74,7 +74,9 @@ Workspace), write them with the checkout's path in front.
   commands in their tool or to run the command of the message themselves.
 - **Shell commands must be checkable before they run:** the user must be able to read a command and know what it
   touches before approving it. Never start a command with `cd`; use absolute paths, or paths relative to the
-  folder you were started in; do not build file paths from variables or `$(...)`. Edit files with your
+  folder you were started in; do not build file paths from variables or `$(...)`,
+  do not put a variable in front of a command (`VAR=x cartoagent ...`: use the option, such as `--no-pages`), and
+  do not wait in a shell loop. Edit files with your
   file-editing tool or a saved Python script run with `<checkout>/.venv/bin/python`, not with `sed`, `awk` or
   `perl` scripts (read-only `sed -n 1,40p FILE` is fine). A notebook (`.ipynb`) is edited with your notebook
   tool, or with a saved Python script that uses `nbformat` (installed in the checkout's `.venv`). Such a script

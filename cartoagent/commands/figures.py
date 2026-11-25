@@ -134,7 +134,7 @@ def register(subparsers):
     p.add_argument("panel", nargs="?", default="", metavar="PANEL", help="panel letter(s), e.g. B")
     p.set_defaults(func=run_label)
 
-    register_subcommands(sub, "cartoagent.commands._figures")      # accept, collect
+    register_subcommands(sub, "cartoagent.commands._figures")      # accept, collect, compose
 
 
 def _load(args):

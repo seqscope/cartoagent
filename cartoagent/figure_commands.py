@@ -135,6 +135,11 @@ ROWS = [
      "steps": ["plot panel"],
      "skill": "display-items",
      "example": "cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' -o OUT"},
+    {"id": "page",
+     "ask": "one page from finished panels: rows, stacked panels, letters, a height limit, PNG / TIFF / PDF",
+     "steps": ["figures compose"],
+     "skill": "display-items",
+     "example": "cartoagent figures compose --row A.png,B.png --row C.png --letters --width-mm 180 -o OUT"},
     {"id": "roi-review",
      "ask": "review map of regions (ROIs) on the tissue",
      "steps": ["roi show"],
@@ -276,6 +281,11 @@ EXAMPLES = {
         "lines": ["cartoagent compare-models -d DS --models MODEL_A,MODEL_B -o OUT",
                   "cartoagent plot similarity OUT.compare-models.tsv -o OUT"],
         "note": None},
+    "figures compose": {
+        "lines": ["cartoagent figures compose --row A.png,B.png+C.png --row D.png --letters --width-mm 180 "
+                  "--max-height-mm 240 --dpi 600 --format png,tiff -o OUT"],
+        "note": "Each --row is a row of the page; B.png+C.png is one cell with B above C. The images are "
+                "finished panels of other commands: they are resized only, never redrawn."},
     "plot panel": {
         "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
         "note": "The images come from `cartoagent draw`, whose files beside each image give its scale. An "

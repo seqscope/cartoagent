@@ -136,6 +136,27 @@ def read_markers(path, layer=None):
     return out
 
 
+TEXT_COLS = ("block", "label", "theme")      # columns whose text may hold a line break
+
+
+def breaks_as_text(tab):
+    """A copy of the table with every line break in a name written as the two characters \\n, so that each row
+    of the saved table is one line (a line break inside a quoted field breaks simple readers)."""
+    tab = tab.copy()
+    for c in TEXT_COLS:
+        if c in tab.columns:
+            tab[c] = tab[c].map(lambda v: v.replace("\n", "\\n") if isinstance(v, str) else v)
+    return tab
+
+
+def text_as_breaks(tab):
+    """The reverse of `breaks_as_text`, for a table read back with --tidy."""
+    for c in TEXT_COLS:
+        if c in tab.columns:
+            tab[c] = tab[c].map(lambda v: v.replace("\\n", "\n") if isinstance(v, str) else v)
+    return tab
+
+
 def parse_genes(spec):
     """'THEME:G1,G2;THEME2:G3' -> [(theme, [genes])]. A part without 'THEME:' has the theme '' (no bracket)."""
     out = []
@@ -147,7 +168,7 @@ def parse_genes(spec):
         gs = [g.strip() for g in genes.split(",") if g.strip()]
         if not gs:
             raise UserFixableError(f"--genes: theme '{theme}' lists no genes ('{part}')")
-        out.append((theme.strip(), gs))
+        out.append((theme.strip().replace("\\n", "\n"), gs))
     return _check_themes(out, "--genes")
 
 
@@ -161,7 +182,7 @@ def read_genes_tsv(path):
         raise UserFixableError(f"{path}: needs a `gene` column (and optionally `theme`)")
     themes = t["theme"].fillna("").astype(str) if "theme" in t.columns else pd.Series("", index=t.index)
     out = {}
-    for g, th in zip(t["gene"].astype(str).str.strip(), themes.str.strip()):
+    for g, th in zip(t["gene"].astype(str).str.strip(), themes.str.strip().str.replace("\\n", "\n", regex=False)):
         if g:
             out.setdefault(th, []).append(g)
     return _check_themes(list(out.items()), path)

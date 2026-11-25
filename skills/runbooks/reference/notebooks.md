@@ -375,7 +375,7 @@ warns about a local link, on a page, in a stored output or in a note, whose file
 `cartoagent runbook index <name>` clears the first and removes old notebook pages; running the notebook that
 makes the file, or correcting the note, clears the last.
 
-`CARTOAGENT_PAGES=off` in the environment stops the commands from writing the pages by themselves (for a long
+The option `--no-pages` before the command name (`cartoagent --no-pages notebook run ...`; or `CARTOAGENT_PAGES=off` in the environment) stops the commands from writing the pages by themselves (for a long
 loop of commands, and for tests); `runbook index` then brings everything up to date. Pages are written only at
 the outermost command, never from a command a notebook step runs, and never under `--dry-run`.
 

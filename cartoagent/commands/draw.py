@@ -1408,6 +1408,9 @@ def _fill_args(p):
                    help="fill every empty (black) pixel within R pixels of a drawn pixel with the nearest drawn "
                         "pixel's colour times --fill-dim (drawn pixels keep full brightness; farther pixels stay "
                         "black). Applied before --orient/--outline/--scalebar. Default off; 2-3 at 0.5 um/px")
+    g.add_argument("--fill-empty-um", type=float, default=None, metavar="UM",
+                   help="the same with the radius in tissue µm, so that the fill stays the same in the tissue when "
+                        "--scale changes (1 µm = 2 pixels at 0.5 µm/px, 5 at 0.2). Not with --fill-empty")
     g.add_argument("--fill-dim", type=float, default=0.5, metavar="F",
                    help="brightness factor in [0, 1] of filled pixels (default 0.5)")
 
@@ -1447,7 +1450,10 @@ def register(subparsers):
     q.add_argument("--layers", "-l", help="comma list of layers (default: --model; required when the Dataset has "
                                           "several models), e.g. t12-f48,xeniumranger,xeniumranger-cell "
                                           "(see `cartoagent info`)")
-    q.add_argument("--top-only", action="store_true", help="colour by the top label only (default: P-weighted blend)")
+    q.add_argument("--top-only", action="store_true",
+                   help="each pixel takes the colour of its single most probable label (the majority label of the "
+                        "pixel; hard labels). Default: a pixel takes the blend of the colours of its top labels, "
+                        "weighted by their probability, so a pixel between two programs shows a mixed colour")
     q.add_argument("--channels", help="comma list of K to show (others black, or --others COLOR), e.g. 25,27")
     q.add_argument("--colors", action="append", default=[], metavar="HEX,HEX|LAYER:TSV",
                    help="comma list of hex colours for --channels (default: the layer's colours), and/or "
@@ -1660,13 +1666,21 @@ def _run(args, what, draw_one):
                                                          base=base)]
     orient = orientmod.Orient.from_args(args)
     if not orient.identity:
-        log.info("orientation %s (%s)", orient.name, "exact" if orient.exact else "nearest-neighbour resampling")
+        log.info("orientation %s (%s)", orient.name, "exact" if orient.exact else
+                 f"{orient.smooth} x {orient.smooth} samples per pixel, averaged" if orient.smooth > 1 else
+                 "nearest-neighbour resampling; --rotate-smooth 2 blends the stair-stepped edges for print")
     items = what(ds)
     expansion = ds.expansion   # Catalog units per tissue µm (Seq-Scope-X: 3); 1 for every other Dataset
     infos, outputs = [], []
     for tag, frame, mframe, rois in frames:
         log.info("frame%s: %s%s", f" {tag}" if tag else "", frame,
                  f" (drawn in the moving Sample as {mframe})" if rigid else "")
+        if getattr(args, "fill_empty_um", None) is not None:      # the radius in tissue µm -> pixels of this frame
+            if getattr(args, "_fill_px_given", None) is None:
+                args._fill_px_given = getattr(args, "fill_empty", None) is not None
+            if args._fill_px_given:
+                raise UserFixableError("give --fill-empty (pixels) or --fill-empty-um (tissue µm), not both")
+            args.fill_empty = float(args.fill_empty_um) * float(expansion or 1.0) / frame.scale
         for item, suffix in items:
             png = f"{out}.{tag}.{suffix}.png" if tag else f"{out}.{suffix}.png"
             info = draw_one(ds, item, mframe, png)
@@ -1961,7 +1975,7 @@ def run_molecules(args):
     if pu is not None:
         if pu <= 0:
             raise UserFixableError(f"--point-um must be > 0 um, got {pu:g}")
-        if args.density or args.alpha_by_density or args.fill_empty:
+        if args.density or args.alpha_by_density or args.fill_empty or getattr(args, 'fill_empty_um', None):
             raise UserFixableError("--point-um draws each point as its own disc: drop --density / --alpha-by-density "
                                    "/ --fill-empty (they work per pixel)")
         if args.point_edge is not None:

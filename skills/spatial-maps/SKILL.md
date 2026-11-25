@@ -57,6 +57,15 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 - `--scale` µm/px: leave it out for factor and cell maps (auto from molecule density, logged; 1 for Xenium).
   Genes ~2× coarser, DAPI finer (0.25; native zoom is listed by `raster show`), mm-scale regions 2–5. A whole
   Sample at 1 µm/px is unreadable: use `roi show` or `--scale 4`, crop with `--bbox` for detail.
+- **For print, choose the scale from the size on the page.** A map shown W mm wide at D dpi has W / 25.4 x D
+  pixels across; with a field F µm wide it needs F / (W / 25.4 x D) µm/px or finer (a 2 mm field at 85 mm and
+  600 dpi: about 1 µm/px; a 500 µm field: 0.25 µm/px). A coarser map is enlarged on the page and shows its pixels.
+- **Turning by an odd angle** (`--rotate-deg` that is not a multiple of 90) gives stair-stepped edges between
+  colours; add `--rotate-smooth 2` (or 3) for a figure. Each pixel then blends its neighbours, so do not read
+  labels from such an image.
+- **Crop in µm, not in pixels:** draw the window with `--bbox X0 Y0 X1 Y1` (or an ROI) rather than cutting a
+  drawn image by pixel positions, which move when `--scale` changes. For the same reason give the fill radius
+  of a sparse map in tissue µm (`--fill-empty-um`), not in pixels (`--fill-empty`).
 - **Cost.** A per-pixel map of a whole Sample streams every molecule once (tens of seconds to minutes from a
   remote Catalog; cached afterwards, and shared with every later command on the same frame). For whole sections
   prefer `draw hex` or `draw raster`, which read pre-built tiles; draw fields per pixel. `--refresh` re-extracts.

@@ -153,6 +153,35 @@ reference) and drive them with `cartoagent figures ... --runbook <name>`:
 
 `figures build --stale` reruns only the figures whose inputs changed since they were built.
 
+**A page that combines finished panels** (maps beside plots, in rows, with letters) is made with `cartoagent
+figures compose`, never with a layout script of your own:
+
+```bash
+cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
+    --letters --width-mm 180 --max-height-mm 240 --dpi 600 --format png,tiff -o <out>
+```
+
+- Each `--row` is one row, left to right; `<b>.png+<c>.png` is one cell with b above c. The cells of a row get
+  one height and fill the page width. Images are resized only: nothing is cropped, stretched or redrawn.
+- `--letters` puts A, B, C ... above the top left corner of each image, row by row (`--letters D` starts at D).
+  A panel that already carries its letter needs none here: do not letter twice.
+- `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the
+  pixels per inch at which it is shown, and warns when an image is enlarged: then draw that panel larger or
+  finer, do not lower the page's quality silently.
+- Where it lives: a step of the Report notebook (`summary/notebooks/summary.ipynb`,
+  `nb.step("figures compose", row=[...], out="results/<name>")`). An item may read common groups but never
+  another item, and the Report notebook is the one place that may read every item. It is rebuilt by running
+  the Report notebook after the items it places.
+- A script of your own that draws something no command draws is named once in `runbook.yaml` with its reason
+  (`own_scripts: {<script path>: "<why no command does this>"}`), so that `runbook check` notes it instead of
+  warning on every check.
+
+**Reproducing a published figure.** Before you compare your numbers with a published panel, find the script and
+the tables that made the published number, and say which they are. A draft panel and the final analysis of one
+paper can differ in more than one way (where the regions end, whether values are averaged over sites); name
+every difference you find, and say so when the script could not be found, rather than explaining the gap by the
+one difference you know.
+
 ## 10. Display items: rebuildable without an agent
 
 A display item is an image the user designates (a figure, or a panel of one) that someone in the group, with

@@ -438,9 +438,20 @@ def run(args):
             _say(res)
     if whole:
         result["emptied"] = [u + "/cache/" for u in emptied]
-    result["out_of_date"] = S.judge(root)["out_of_date"]
-    if result["out_of_date"]:
-        echo("still out of date: " + ", ".join(result["out_of_date"])
+    after = S.judge(root)
+    result["out_of_date"] = after["out_of_date"]
+    # an item that ran and drew other pixels than its kept image stays out of date until someone looks: running
+    # it again changes nothing, so it is said apart, with what to do
+    differs = [r["notebook"] for r in after["notebooks"] if r["notebook"] in result["out_of_date"]
+               and r.get("why") and all(y.get("detail") == S.REBUILT_DIFFERS for y in r["why"])]
+    result["image_differs"] = differs
+    again = [n for n in result["out_of_date"] if n not in differs]
+    if differs:
+        echo("the new image differs from the kept one: " + ", ".join(differs) + ". Running it again changes "
+             f"nothing. Look at the difference (cartoagent figures verify{_option(root)}), then change the "
+             "notebook, or keep the new image on the user's word (cartoagent figures accept)")
+    if again:
+        echo("still out of date: " + ", ".join(again)
              + ("" if result["failed"] else
                 f". To run them: cartoagent notebook run --out-of-date --all{_option(root)}"))
     if args.out_of_date:

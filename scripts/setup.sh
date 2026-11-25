@@ -59,6 +59,15 @@ if [[ -d .venv ]] && ! py_ok .venv/bin/python; then
   say "  Remove it (rm -rf $ROOT/.venv) and run scripts/setup.sh again."
   exit 1
 fi
+# uv keeps the Pythons it downloads under the home folder (~/.local/share/uv) and .venv/bin/python is a link to
+# one of them. Where commands run in a sandbox that hides the home folder (a coding agent on a cluster), that link
+# cannot be followed and every command fails with "bad interpreter". CARTOAGENT_PYTHON_IN_CHECKOUT=1 keeps the
+# Python in extern/.python, inside the checkout, instead (a UV_PYTHON_INSTALL_DIR of your own is respected).
+if [[ "${CARTOAGENT_PYTHON_IN_CHECKOUT:-0}" == 1 && -z "${UV_PYTHON_INSTALL_DIR:-}" ]]; then
+  export UV_PYTHON_INSTALL_DIR="$ROOT/extern/.python"
+  export UV_PYTHON_PREFERENCE=only-managed
+  say "Python is kept inside the checkout: $UV_PYTHON_INSTALL_DIR"
+fi
 if [[ -n "$UV" ]]; then
   [[ -d .venv ]] || "$UV" venv --python 3.12 .venv
   "$UV" pip install --python .venv/bin/python -e '.[dev,docs,notebook,lab]'
