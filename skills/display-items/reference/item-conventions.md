@@ -48,6 +48,13 @@ larger base size, or the Unicode subscripts (₂, ₁₀), which are set at the 
 | `--absent-note TEXT` | an image path that does not exist (or `-`) becomes a grey cell with TEXT |
 | `--svg` | also an SVG with editable text |
 | `--overview WHOLE.png` | the locator row above the panels (skill `spatial-maps`) |
+| `--strip-mm 7.53 --letter A --title "One\ntwo"` | a strip of fixed height above the image (14 pt bold letter top left, 7 pt bold title bottom-aligned); the figure has exactly its laid-out size, so items made one by one line up in `figures compose` |
+| `--legend-inside LAYER:[COLORS.tsv:]K,K` | a one-column legend in the map's empty space (5 pt bold; `--text-pt inside=PT`) |
+| `--legend-shares COMPOSITION.tsv[:ROI]` | adds "77.7%" to each line of `--legend-inside` (100 x `fraction`, one decimal) |
+| `--scale-bar UM --scale-bar-where black-space\|lower-left\|lower-right` | a bar 0.5 mm thick, label beside it in readable units; `--scale-bar-pt PT`, `--scale-bar-label TEXT` |
+| `--inset IMAGE.png --inset-pos CORNER --inset-frac F` | a closer draw over a corner (white 0.8 pt border) and its box on the map (solid white 0.6 pt); `--inset-scale-bar UM` |
+| `--roi-style solid` | `--roi` outlines as solid lines (default dashed) |
+| `--connectors sides` (also `--overview-connectors sides`) | dashed lines from the box to the image's left and right edges; with `--overview-box` and no `--overview` the image itself is the locator |
 
 The output bytes repeat from run to run (no creation date in the PDF or SVG, SVG ids from content), so a changed
 file means changed content. The result lists each panel's letter and image, the size in mm and each image's dpi at
@@ -65,6 +72,24 @@ print; images under 300 dpi are warned about.
 Never scale across methods. `plot dotplot` writes the tidy table beside the figure; keep it, and redraw from it with
 `--tidy` when only the look changes, to another prefix than the first run (at the same prefix the redraw replaces
 the Record that names the gene counts and markers tables).
+
+For print: the colour bar reads "log₂ enrichment" with true minus signs; `--block-title-align right` sets each bold
+block title to end where the row names end; a theme name with its own line break (`--genes 'First line
+/\nsecond line:GENE1'`) is set on exactly those lines and stays level with the other theme headings, without the
+thin line of a raised heading (a neighbour it would run into is raised instead).
+
+## Sankeys for print
+
+`sankey` options that change the look only (the masses and tables stay the same): `--total-width-mm MM` (the
+whole figure, node labels included, is MM wide, and the PDF and PNG are saved at exactly that size; when MM is
+too narrow for the labels the command exits 4 and names the least width that fits; `--width` is
+the diagram without its labels), `--align top`
+(columns start at the top; centred by default), `--node-gap-mm MM[,SMALL]` (space between nodes, 1.6 mm, and
+next to a node too small to be labelled, 0.56 mm by default), `--label-collide down` (labels that would overlap
+move down, with no leader lines; the figure grows at the bottom when labels end below the diagram),
+`--no-label-box` (no pale box behind middle-column labels; the white outline
+stays), `--band-alpha A` (band opacity, 0.45 by default), `--node-outline-color COLOR` (with `--node-outline PT`
+for its width).
 
 ## The figures manifest
 

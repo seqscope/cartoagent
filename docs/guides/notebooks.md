@@ -197,7 +197,9 @@ nb.step("roi detect", dataset=D, m="t12-f48", target="genes", g=GLOM_GENES, shap
 
 The first code cell says what the notebook **needs** (Datasets by their Alias, files of other units) and what it
 **makes** (files in its `results/`). Paths are relative to the unit's folder. `nb.step("roi detect", ...)` runs
-`cartoagent roi detect ...` exactly as the command line would; each `key=value` is one option.
+`cartoagent roi detect ...` exactly as the command line would; each `key=value` is one option. A list repeats
+the option (`layer=["a", "b"]` gives `--layer a --layer b`); a tuple gives one option with several values
+(`nb.step("roi make", rect=(0, 0, 200, 200), ...)` gives `--rect 0 0 200 200`; a list of tuples gives one `--rect` for each).
 
 `kidney-sc` is the Alias that this Runbook's `runbook.yaml` gives to the Dataset at
 `s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml`.
@@ -286,6 +288,10 @@ runs nothing and lists what would run. `notebook run --all` without `--out-of-da
 except the notebooks that nothing reads.
 It also empties the `cache/` folder of each unit it runs, so first move anything you want to keep from there
 into a step of a notebook. `--out-of-date --all` and a run of one notebook by name empty nothing.
+
+Each step runs as a process of its own. To set how many threads the tools of every step use, give
+`--threads N` (`cartoagent notebook run --out-of-date --all --threads 2 --runbook kidney-glomeruli`); the global
+`cartoagent -t N notebook run ...` does the same. Without it the steps use `CARTOAGENT_THREADS`, else 8.
 
 For a display item the kept image is never overwritten by a run. The new image is written beside it, and you
 decide:

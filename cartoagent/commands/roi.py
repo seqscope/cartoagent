@@ -32,7 +32,10 @@ the reported min_distance is measured on the written file, which rounding and th
 ~0.3 µm closer than GAP.
 
 detect --shape window: the best --top non-overlapping --size W,H µm fields (rect ROIs) where target factors (hexagon
-posteriors) or target genes (co-enrichment) are strongest; WINDOW_STEPS below.
+posteriors) or target genes (co-enrichment) are strongest; WINDOW_STEPS below. With --roi the windows are searched
+inside each region (shrunk by --erode, at least --min-inside of the window inside); --score molecules scores the soft
+mass of the -k factors among the window's molecules (every molecule of the box a window can reach, on either Route)
+on a --grid µm grid slid by --step-um (_window_search; ported from the miniagent zoom-window pick).
 
 show --highlight: the named ROIs in distinct colours (red first), every other ROI pale.
 
@@ -52,6 +55,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from cartoagent import colors as colmod, layers as laymod, molecules as M, orient as orientmod, params, roi as roimod
 from cartoagent import tools
@@ -65,6 +69,7 @@ from cartoagent.roi import SHAPE_DEFAULTS, detect, parse_bbox
 from cartoagent.tsv import read_header, write_tsv
 
 SHAPES = tuple(SHAPE_DEFAULTS) + ("window",)
+WINDOW_SCORES = ("hexagons", "molecules")
 RING_COLOR = "#B0B0B0"
 HIGHLIGHT_COLORS = ("#d62728", "#1f77b4", "#2ca02c", "#9467bd", "#8c564b", "#e377c2")   # red first
 PALE = "#d9d9d9"
@@ -115,6 +120,25 @@ WINDOW_STEPS = """\
     W x H rectangle centred on its window, with score, section_mean (factors: the Sample's mean summed posterior;
     genes: the mean score of the windows that pass the tissue gate) and kept_share (share of the window's
     hexagons that --within-factors kept; 1 without it).
+ Inside a region (--roi ROI.geojson; ported from the miniagent zoom-window pick):
+ 5. the region is shrunk by --erode µm; the grid origin is a multiple of --step-um, so the windows of every
+    region lie on one lattice. A window is eligible only when at least --min-inside (default 0.99) of its grid
+    cells have their centre inside the shrunk region. The tissue gate (--min-tissue, default 0 with --roi) is
+    measured against the fullest eligible window. --top windows are picked per ROI (columns region, inside).
+ 6. --score molecules (-k factors only): the molecules of the box a window can reach (the region's box, widened
+    by the part of a window that --min-inside lets lie outside; read on either Route, like the molecules of
+    composition and crosstab) are counted on a --grid µm grid (default 4; --size must be a whole number of grid
+    cells) and the window slides by --step-um (default 2 grid cells). Every molecule of a window counts, also
+    the few outside the region. score = soft mass of the -k factors (count x P over the top-3
+    labels) / molecules in the window; columns molecules and share_<K> (each -k factor, and --report-factors,
+    which are reported but not scored); section_mean = the factors' share among all the region's molecules. The
+    window is chosen by the -k factors alone, so a partner label shown with --report-factors cannot make the
+    choice circular.
+"""
+
+DETECT_EXAMPLE = """\
+example (the best 200 x 200 µm window of factor 12 inside a region shrunk by 25 µm, scored on molecules):
+  cartoagent roi detect -d DS -k 12 --shape window --size 200,200 --roi REGION.geojson --erode 25 --score molecules --grid 4 --step-um 8 --top 5 -o OUT
 """
 
 
@@ -186,7 +210,7 @@ def register(subparsers):
             "look: the whole Sample streams every molecule once (cached afterwards). Defaults depend on --shape: "
             + "; ".join(f"{k}: " + ", ".join(f"{a}={b}" for a, b in v.items()) for k, v in SHAPE_DEFAULTS.items())
             + ". Every step is a parameter, recorded in provenance:", 110) + "\n\n" + DETECT_STEPS + "\n"
-        + WINDOW_STEPS,
+        + WINDOW_STEPS, epilog=DETECT_EXAMPLE,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     add_dataset_args(d, roi=False)
     for a in d._actions:   # --sample all: only window fields, one run per Sample
@@ -210,7 +234,9 @@ def register(subparsers):
                    help="circle: compact structures (e.g. glomeruli); blob: irregular ones (e.g. infiltrates); "
                         "window: the best --top fields of --size W,H µm (see the window steps below)")
     d.add_argument("--grid", type=float, default=None,
-                   help="circle/blob: raster grid in µm (default 4; windows use --step-um)")
+                   help="circle/blob: raster grid in µm (default 4). --shape window --score molecules: the grid "
+                        "the molecules are counted on (default 4 µm; or roi.window_grid_um in --params); other "
+                        "windows use --step-um as their grid")
     d.add_argument("--sigma", type=float, help="gaussian smoothing sd in µm (default: by --shape)")
     d.add_argument("--min-frac", type=float, help="min smoothed target-factor fraction (default: by --shape)")
     d.add_argument("--min-density", type=float, default=None,
@@ -242,11 +268,32 @@ def register(subparsers):
                         "in --params)")
     w.add_argument("--min-tissue", type=float, default=None,
                    help="skip windows whose tissue is below this share of the fullest window's (default 0.8, the "
-                        "carto-ops ms_hex_pick / field_pick default; or roi.window_min_tissue in --params)")
+                        "carto-ops ms_hex_pick / field_pick default; 0 with --roi, where the region keeps the "
+                        "windows on tissue; or roi.window_min_tissue in --params)")
     w.add_argument("--step-um", type=float, default=None,
                    help="window grid step in µm (default 12; or roi.window_step_um in --params). Factor "
                         "scoring: the carto-ops ms_hex_pick step. Gene scoring: the same step by convention "
-                        "(carto-ops field_pick scored genes on 50 µm bins; pass --step-um 50 to match it)")
+                        "(carto-ops field_pick scored genes on 50 µm bins; pass --step-um 50 to match it). "
+                        "--score molecules: how far the window slides, a whole multiple of --grid (default two "
+                        "grid cells, 8 µm on the 4 µm grid)")
+    w.add_argument("--score", choices=WINDOW_SCORES, default=None,
+                   help="what a factor window is scored on: hexagons (default: the mean summed posterior of the "
+                        "target factors over the window's hexagons) or molecules (the soft mass of the -k factors "
+                        "among the window's molecules / its molecules, counted on a --grid µm grid of the "
+                        "molecule table of the --layer)")
+    w.add_argument("--roi", "-r", action="append", default=None, metavar="ROI.geojson",
+                   help="search for windows inside this region only (repeatable; a file holding several ROIs "
+                        "searches each one, --top windows per ROI). A window counts only when --min-inside of it "
+                        "lies inside the region (after --erode)")
+    w.add_argument("--min-inside", type=float, default=None, metavar="SHARE",
+                   help="with --roi: the share of a window's grid cells whose centre must lie inside the region "
+                        "(default 0.99, almost entirely inside; or roi.window_min_inside in --params)")
+    w.add_argument("--erode", type=float, default=None, metavar="UM",
+                   help="with --roi: shrink the region by UM µm before searching, e.g. to keep windows off a "
+                        "border drawn generously (default 0)")
+    w.add_argument("--report-factors", metavar="K,K",
+                   help="with --score molecules: also write the share of these labels per window (share_<K> "
+                        "columns); they are reported only, never used to choose the window")
     w.add_argument("--max-ratio", type=float, default=None,
                    help="gene scoring: cap of each gene's observed / expected ratio (default 8, as in carto-ops "
                         "field_pick, so one dense gene cannot carry a window; or roi.window_max_ratio in --params)")
@@ -869,7 +916,8 @@ def target_factors(ds, ly, args, out, outputs, notes):
     return factors
 
 
-WINDOW_ONLY = ("size", "top", "within_factors", "min_host", "min_tissue", "step_um", "max_ratio", "gene_weights")
+WINDOW_ONLY = ("size", "top", "within_factors", "min_host", "min_tissue", "step_um", "max_ratio", "gene_weights",
+               "score", "roi", "min_inside", "erode", "report_factors")
 NOT_WINDOW = ("grid", "min_density", "sigma", "min_frac", "min_mass", "min_radius", "max_radius", "pad")
 DETECT_GRID, DETECT_MIN_DENSITY, PICK_MIN_SHARE = 4.0, 0.05, 0.1   # --grid, --min-density, --pick-min-share
 
@@ -1011,16 +1059,37 @@ def window_gates(args):
     if top < 1:
         raise UserFixableError(f"--top must be >= 1, got {top}")
     P = params.from_args(args)
-    g = {"size": size, "top": top,
-         "min_tissue": float(P.get("roi", "window_min_tissue", flag="--min-tissue", default=0.8,
-                                   provenance="INHERITED: carto-ops ms_hex_pick / field_pick default; keeps a field "
-                                              "off section edges, tears and empty lumen")),
-         "step": float(P.get("roi", "window_step_um", flag="--step-um", default=12.0,
-                             provenance=("CONVENTION: the factor-window step (carto-ops ms_hex_pick); carto-ops "
-                                         "field_pick scored genes on 50 µm bins" if args.target == "genes" else
-                                         "INHERITED: carto-ops ms_hex_pick window grid step")))}
+    mol, region = args.score == "molecules", bool(args.roi)
+    g = {"size": size, "top": top}
+    if mol:
+        g["grid"] = float(P.get("roi", "window_grid_um", flag="--grid", default=DETECT_GRID,
+                                provenance="CONVENTION: the 4 µm grid of roi detect circle/blob, also the grid of "
+                                           "the miniagent zoom-window pick"))
+        if not g["grid"] > 0:
+            raise UserFixableError(f"--grid must be > 0 µm, got {g['grid']:g}")
+    g["min_tissue"] = float(P.get("roi", "window_min_tissue", flag="--min-tissue", default=0.0 if region else 0.8,
+                                  provenance=("CONVENTION: no tissue gate inside a region (--roi and --min-inside "
+                                              "keep the windows on tissue; the miniagent zoom-window pick had none)"
+                                              if region else
+                                              "INHERITED: carto-ops ms_hex_pick / field_pick default; keeps a field "
+                                              "off section edges, tears and empty lumen")))
+    g["step"] = float(P.get("roi", "window_step_um", flag="--step-um", default=2 * g["grid"] if mol else 12.0,
+                            provenance=("CONVENTION: two grid cells (the miniagent zoom-window pick slid its "
+                                        "window by 8 µm on a 4 µm grid)" if mol else
+                                        "CONVENTION: the factor-window step (carto-ops ms_hex_pick); carto-ops "
+                                        "field_pick scored genes on 50 µm bins" if args.target == "genes" else
+                                        "INHERITED: carto-ops ms_hex_pick window grid step")))
     if not 0 <= g["min_tissue"] <= 1:
         raise UserFixableError(f"--min-tissue must be in [0, 1], got {g['min_tissue']}")
+    if region:
+        g["min_inside"] = float(P.get("roi", "window_min_inside", flag="--min-inside", default=0.99,
+                                      provenance="CONVENTION: almost entirely inside the region (the miniagent "
+                                                 "zoom-window pick)"))
+        if not 0 < g["min_inside"] <= 1:
+            raise UserFixableError(f"--min-inside must be in (0, 1], got {g['min_inside']:g}")
+        g["erode"] = float(args.erode or 0.0)
+        if g["erode"] < 0:
+            raise UserFixableError(f"--erode shrinks the region: give a distance >= 0 µm, got {g['erode']:g}")
     if args.target == "genes":
         g["max_ratio"] = float(P.get("roi", "window_max_ratio", flag="--max-ratio", default=roimod.GENE_LOG_CAP,
                                      provenance="INHERITED: carto-ops field_pick caps each gene's log ratio at "
@@ -1034,10 +1103,25 @@ def window_gates(args):
 
 def run_window(args):
     """roi detect --shape window: the best --top non-overlapping --size fields per Sample (WINDOW_STEPS)."""
-    used = [_flag(k) for k in NOT_WINDOW if getattr(args, k, None) is not None]
+    mol = args.score == "molecules"
+    used = [_flag(k) for k in NOT_WINDOW if getattr(args, k, None) is not None and not (k == "grid" and mol)]
     if used:
-        raise UserFixableError(f"{', '.join(used)} do not apply to --shape window")
+        raise UserFixableError(f"{', '.join(used)} do not apply to --shape window"
+                               + (" (--grid needs --score molecules)" if "--grid" in used else ""))
     _check_pick_min_share(args)
+    if mol and args.target == "genes":
+        raise UserFixableError("--score molecules scores the -k factors; --target genes already scores molecules "
+                               "(drop one)")
+    if mol and (args.within_factors or args.min_host is not None):
+        raise UserFixableError("--within-factors and --min-host apply to hexagon scoring, not --score molecules")
+    if args.report_factors and not mol:
+        raise UserFixableError("--report-factors needs --score molecules")
+    if not args.roi and (args.min_inside is not None or args.erode is not None):
+        raise UserFixableError("--min-inside and --erode need --roi ROI.geojson (the region to search in)")
+    if args.roi and args.bbox:
+        raise UserFixableError("give --roi or --bbox, not both: the region already bounds the search")
+    if args.roi and (args.sample or "").lower() == "all":
+        raise UserFixableError("--roi belongs to one Sample: pass that Sample with -s, not --sample all")
     if args.target == "genes":
         if not args.marker_genes or args.factors:
             raise UserFixableError("--target genes needs --marker-genes and no --factors")
@@ -1060,6 +1144,8 @@ def run_window(args):
 
 
 def _window_sample(args, sample, out_prefix, gates, P, multi):
+    if args.roi or args.score == "molecules":
+        return _window_search(args, sample, out_prefix, gates, P, multi)
     t0 = time.time()
     ds = open_from_args(args, sample=sample)
     out = tools.ensure_parent(out_prefix)
@@ -1145,6 +1231,167 @@ def _window_sample(args, sample, out_prefix, gates, P, multi):
             "provenance": str(prov) if prov else None}
 
 
+def _window_regions(args, gates):
+    """[(Roi, search area)] of --roi: every ROI of every file, shrunk by --erode; [(None, None)] without --roi."""
+    if not args.roi:
+        return [(None, None)]
+    rois = [r for p in args.roi for r in roimod.load_rois(p)]
+    names = [r.name for r in rois]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise UserFixableError(f"--roi: several ROIs are named {', '.join(dup)}; rename them (each region gets its "
+                               "own windows)")
+    out = []
+    for r in rois:
+        area = r.geom
+        if gates.get("erode"):
+            try:
+                area = roimod.buffer(r, -gates["erode"]).geom
+            except UserFixableError:
+                raise UserFixableError(f"ROI {r.name}: nothing is left after --erode {gates['erode']:g} µm; give a "
+                                       "smaller distance") from None
+        out.append((r, area))
+    return out
+
+
+def _window_search(args, sample, out_prefix, gates, P, multi):
+    """--shape window with --roi and/or --score molecules: the best --top windows inside each region, scored on
+    hexagons, on genes or on the soft mass of the -k factors among the molecules (WINDOW_STEPS 5-6)."""
+    t0 = time.time()
+    ds = open_from_args(args, sample=sample)
+    out = tools.ensure_parent(out_prefix)
+    outputs, notes = [], {}
+    bbox = parse_bbox(args.bbox)
+    mol = args.score == "molecules"
+    regions = _window_regions(args, gates)
+    genes0, weights0, factors, within, report, ly = None, None, None, None, [], None
+    if args.target == "genes":
+        genes0 = list(dict.fromkeys(_list(args.marker_genes)))
+        weights0 = [float(w) for w in _list(args.gene_weights)] if args.gene_weights else None
+        if weights0 is not None and len(weights0) != len(genes0):
+            raise UserFixableError(f"--gene-weights needs one weight per -g gene ({len(genes0)}), got {len(weights0)}")
+        mroute = M.choose_source(ds, [], args.source)
+    else:
+        ly = decode_layer(ds, args.layer)
+        factors = target_factors(ds, ly, args, out, outputs, notes)
+        within = parse_factors(args.within_factors, ly.n_labels) or None
+        report = [k for k in parse_factors(args.report_factors, ly.n_labels) if k not in factors]
+        mroute = M.choose_source(ds, [ly], args.source) if mol else None
+    source = "molecules" if (mol or genes0) else "hexagons"
+    tables, wins, infos, searched, n_in, missing_all = [], [], {}, [], 0, []
+    genes = genes0
+    base = _window_prefix(args, ds, multi)
+    for roi, area in regions:
+        name = roi.name if roi is not None else None
+        if roi is not None:
+            bounds, kw = tuple(float(v) for v in area.bounds), {"rois": [roi]}
+            if mol:   # every molecule of a window counts, also the few a window may hold outside the region
+                box = roimod.window_reach(bounds, gates["size"], gates["min_inside"], gates["grid"])
+                kw = {"bbox": _search_bounds(ds, box) or box}
+        else:
+            bounds = _search_bounds(ds, bbox)
+            kw = {"bbox": bounds if bbox else None}
+        if genes0 is not None:
+            data = M.load_molecules(ds, layers=[], source=mroute, **kw)
+        elif mol:
+            data = M.load_decode(ds, ly, source=mroute, **kw)
+            mroute = data.attrs.get("route") or mroute
+        else:
+            data = M.load_hexes(ds, model=ly.model, source=args.source, **kw)
+            mroute = data.attrs.get("route") or "pmtiles"
+        if tools.is_dry_run():
+            return {"dry_run": True, "sample": ds.sample, "factors": factors, "genes": genes0,
+                    "regions": [r.name for r, _ in regions if r is not None], "commands": tools.commands_run()}
+        what_in = f"ROI {name}" if name else "the searched area"
+        if not len(data):
+            raise UserFixableError(f"{where(ds)}: no {source} in {what_in}"
+                                   + ("" if source == "molecules" else f" (model {ly.model})"))
+        if bounds is None:
+            bounds = (float(data["x"].min()), float(data["y"].min()), float(data["x"].max()),
+                      float(data["y"].max()))
+        weights = weights0
+        if genes0 is not None:
+            seen = set(data["gene"].astype(str).unique())
+            missing = [g for g in genes0 if g not in seen]
+            if missing:
+                log.warning("no molecules of these genes in %s %s (not in the panel?), ignored: %s", where(ds),
+                            what_in, ", ".join(missing))
+                missing_all += [g for g in missing if g not in missing_all]
+            keep = [i for i, g in enumerate(genes0) if g in seen]
+            genes = [genes0[i] for i in keep]
+            weights = [weights0[i] for i in keep] if weights0 else None
+            if not genes:
+                raise UserFixableError(f"none of --marker-genes has molecules in {where(ds)} {what_in} (check the "
+                                       "gene names: `cartoagent info -g`)")
+        prefix = f"{M.safe_name(name)}_{base}" if len(regions) > 1 else base
+        table, rois, info = roimod.detect_windows(
+            gates["size"], gates["top"], gates["min_tissue"], gates["step"], bounds, prefix=prefix,
+            hexes=None if source == "molecules" else data, molecules=data if source == "molecules" else None,
+            factors=factors, within=within, min_host=gates.get("min_host"), genes=genes, weights=weights,
+            cap=gates.get("max_ratio", roimod.GENE_LOG_CAP), layer=ly.id if mol else None, cell=gates.get("grid"),
+            area=area, min_inside=gates.get("min_inside"), region=name, report=report)
+        tables.append(table)
+        wins += rois
+        infos[name or "all"] = dict(info, n_inputs=len(data), bounds=list(bounds),
+                                    **({"molecules_read_in": list(kw["bbox"])} if mol and roi is not None else {}))
+        searched.append((name, area, bounds))
+        n_in += len(data)
+    if genes0 is not None:
+        notes["missing_genes"] = missing_all
+    if ly is None:
+        ly = _overview_layer(ds, args.layer)
+    table = pd.concat(tables, ignore_index=True) if len(tables) > 1 else tables[0]
+    cat_id = args.catalog_id if args.catalog_id is not None else roimod.catalog_id(ds)
+    outputs += write_window_outputs(out, table, wins, args.color, cat_id, ds)
+    all_bounds = roimod.bounds([roimod.rect(*b) for _, _, b in searched])
+    route = None
+    if not args.no_overview and ly is not None:
+        pad = 0.05 * max(all_bounds[2] - all_bounds[0], all_bounds[3] - all_bounds[1])
+        view = _search_bounds(ds, (all_bounds[0] - pad, all_bounds[1] - pad, all_bounds[2] + pad,
+                                   all_bounds[3] + pad)) or all_bounds
+        scale = args.scale or auto_scale(view)
+        img, route = background(ds, ly, view, scale, None, source="auto", export_bbox=view,
+                                mol_route=M.choose_source(ds, [ly], args.source))
+        shown = list(wins) + [roimod.Roi(n, a, {"color": RING_COLOR}) for n, a, _ in searched if a is not None]
+        what = (f"genes {','.join(genes0)}" if genes0 else f"factors {','.join(map(str, factors))}"
+                + (f" within {','.join(map(str, within))}" if within else "")
+                + (" on molecules" if mol else ""))
+        title = (f"{where(ds)}: {len(wins)} window(s) of {gates['size'][0]:g} x {gates['size'][1]:g} µm, {what}"
+                 + (f", inside {', '.join(n for n, _, _ in searched)}" if args.roi else ""))
+        outputs.append(str(render_overview(img, view, scale, shown, f"{out}.overview.png", title)))
+    shares = [c for c in table.columns if c.startswith("share_")]
+    for r in table.to_dict("records"):
+        echo(f"{r['roi_id']}  c=({r['cx']:.1f}, {r['cy']:.1f}) {r['width']:g} x {r['height']:g} µm  score "
+             f"{r['score']:.4f}  section mean {r['section_mean']:.4f}"
+             + (f"  inside {r['inside']:.3f}" if "inside" in r else "")
+             + (f"  molecules {r['molecules']:,}  " + " ".join(f"{c[6:]}:{r[c]:.3f}" for c in shares) if mol else
+                f"  kept {r['kept_share']:.2f}  tissue {r['tissue']:.2f}"
+                + (f"  {r['counts']}" if genes0 else f"  field {r['field_top']}")))
+    echo(f"{len(table)} window(s) on {where(ds)}"
+         + (f" inside {', '.join(n for n, _, _ in searched)}" if args.roi else "")
+         + (f" from genes {','.join(genes0)}" if genes0 else f" {ly.id}, factors {','.join(map(str, factors))}"
+            + (" scored on molecules" if mol else "")))
+    info = next(iter(infos.values())) if len(infos) == 1 else {"per_region": infos}
+    info["elapsed_s"] = round(time.time() - t0, 2)
+    inputs = {"dataset": ds.provenance_record(route=mroute), "layer": ly.id if ly else None,
+              "bbox": list(all_bounds), "n_inputs": n_in, "source": source,
+              "marker_genes": _list(args.marker_genes), "map": route,
+              "rois": [str(p) for p in args.roi or []], "regions": [n for n, _, _ in searched if n]}
+    par = dict(info, size=list(gates["size"]), top=gates["top"], score="molecules" if mol else
+               ("genes" if genes0 else "hexagons"), erode=gates.get("erode"), min_inside=gates.get("min_inside"),
+               grid=gates.get("grid", gates["step"]), step=gates["step"], report_factors=report,
+               rule=f"the window is chosen by {'the -g genes' if genes0 else 'the -k factors'} alone"
+                    + (", inside the region (--roi, --erode, --min-inside)" if args.roi else ""))
+    gates_rep = P.report()
+    prov = tools.write_provenance(out, kind="rois", inputs=inputs, outputs=outputs, params=par,
+                                  notes=dict(notes, gates=gates_rep))
+    _echo_outputs(outputs, prov)
+    return {"dataset": ds.name, "sample": ds.sample, "layer": ly.id if ly else None, "factors": factors,
+            "genes": genes0, "within_factors": within, "regions": inputs["regions"], "bounds": list(all_bounds),
+            "rois": table.to_dict("records"), "params": par, "gates": gates_rep,
+            "marker_pick": notes.get("marker_pick"), "outputs": outputs, "provenance": str(prov) if prov else None}
+
+
 def _search_bounds(ds, bbox):
     """--bbox clipped to the Sample, the Sample bbox without one, or None when the Catalog states no Sample bbox
     (the loaded data's extent is used then)."""
@@ -1175,6 +1422,7 @@ def write_window_outputs(out, table, rois, color, cat_id, ds):
         target = ({"genes": rec["genes"], "target": "genes"} if rec["genes"] else {"factors": rec["factors"]})
         if rec["within_factors"]:
             target["within_factors"] = rec["within_factors"]
+        target.update({k: rec[k] for k in ("region", "inside", "molecules") if k in rec})   # --roi, --score molecules
         outs.append(roimod.write_roi(f"{out}.{r.name}.geojson", r.geom, r.name, color, catalog_id=cat_id,
                                      dataset=ds, kind="window", score=rec["score"],
                                      section_mean=rec["section_mean"], kept_share=rec["kept_share"], **target))

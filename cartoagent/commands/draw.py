@@ -55,6 +55,18 @@ Expansion assays (Dataset.expansion E != 1, e.g. Seq-Scope-X: Catalog coordinate
 labelled 'expansion-corrected (Ex)', and E is recorded in the result and the provenance.
 --fill-empty R [--fill-dim F] (factors, genes, molecules): display fill of the raw image; every pure-black pixel
 within R px of a drawn pixel takes the nearest drawn pixel's colour times F.
+--mask-roi ROI.geojson (any draw): pixels whose centre lies outside the polygon take the background colour
+(raster.polygon_mask on the image as displayed, so the polygon stays in Catalog µm under --orient / --rotate-deg /
+--rigid; with --fill-empty also once before the fill). Without --bbox / --roi the frame is the polygon's box.
+Recorded in the Record (inputs.mask_roi, notes.images[].mask_roi) and in <png>.json (mask_roi).
+factors --pixel-mode: blend | top (punkst: each molecule coloured, the colours of a pixel AVERAGED; --top-only is
+not a per-pixel majority, see extern/punkst/script/draw_pixel_factors.cpp) | majority (raster.MajorityRaster, in
+chunks: most frequent top label per pixel, ties to the higher summed P1, then the smaller K; request to punkst:
+docs/upstream/punkst-pixel-majority.md). --island-smooth N is punkst's own exact count + smoothing.
+--channels alone: the other labels are dropped before the count; with --others COLOR / --others-as-background
+(modes majority and island-smooth) every label competes for the pixel first.
+--scalebar-pt PT --print-width-mm MM: the scale-bar label is PT points on a page where the image is MM wide
+(default: shorter side / 22 pixels).
 --rigid RIGID.json (any draw; `cartoagent align search`): the moving Sample in the fixed Sample's frame. The fixed
 frame (--bbox / --roi in fixed µm, else the moving Sample's extent mapped by the rigid) is covered by a moving
 frame (align.moving_bounds) that the tools draw; the raw image is oriented with align.rigid_to_orient (mirror ->
@@ -250,6 +262,47 @@ def add_outline(png, rois, frame, color="#ffffff", width=2):
     im.save(png)
 
 
+MASK_RULE = ("a pixel is kept when its centre lies inside the polygon (inside any polygon of the file); every other "
+             "pixel takes the background colour")
+
+
+def load_mask(path):
+    """`--mask-roi FILE`: {'file', 'rois', 'geom' (the union of the file's polygons, Catalog µm), 'names',
+    'hashes'}."""
+    rois = roimod.load_rois(path)
+    geom = rois[0].geom if len(rois) == 1 else roimod.union(rois).geom
+    return {"file": str(path), "rois": rois, "geom": geom, "names": [r.name for r in rois],
+            "hashes": [roimod.roi_hash(r) for r in rois]}
+
+
+def apply_mask(png, geom, grid, background=(0, 0, 0)):
+    """Set every pixel of a PNG whose centre lies outside the polygon `geom` (µm) to `background` (RGB), in
+    place. grid: anything with to_px(x, y) -> pixel coordinates of this image: a Frame (raw image) or an
+    orient.Placement (the image as displayed), so the polygon stays in tissue coordinates whatever the
+    orientation. Returns counts for the Record."""
+    im = Image.open(png)
+    alpha = "A" in im.mode or "transparency" in im.info
+    a = np.asarray(im.convert("RGBA" if alpha else "RGB")).copy()
+    inside = rastmod.polygon_mask(geom, grid.to_px, a.shape[1], a.shape[0])
+    bg = np.array(background, dtype=np.uint8)[:3]
+    out = ~inside
+    cleared = int((a[..., :3][out] != bg).any(axis=1).sum())
+    a[..., :3][out] = bg
+    if alpha:
+        a[..., 3][out] = 255
+    Image.fromarray(a, "RGBA" if alpha else "RGB").save(png, compress_level=rastmod.PNG_COMPRESS)
+    return {"n_pixels_inside": int(inside.sum()), "n_pixels_outside": int(out.sum()), "n_pixels_cleared": cleared,
+            "background": colmod.rgb_to_hex(*(int(v) for v in bg))}
+
+
+def _background_rgb(info):
+    """Background colour of a drawn image (black unless the draw says otherwise: raster --background, discs)."""
+    bg = (info.get("disc") or {}).get("background") or info.get("background")
+    if not bg:
+        return (0, 0, 0)
+    return tuple(colmod.hex_to_rgb(bg)) if isinstance(bg, str) else tuple(int(v) for v in bg)[:3]
+
+
 def fill_empty(png, radius, dim=0.5, inside=None, applied="before orientation, outlines and scale bar"):
     """Display fill: every empty (pure black) pixel within `radius` pixels (Euclidean) of a drawn (non-black)
     pixel takes the colour of the nearest drawn pixel times `dim`, so a sparse molecule map reads as tissue
@@ -288,8 +341,13 @@ def _font(px):
     """(font, has_micro): DejaVu Sans from matplotlib when available (has 'µ'), else PIL's default."""
     try:
         from matplotlib import font_manager
-        return ImageFont.truetype(font_manager.findfont("DejaVu Sans"), px), True
+        path = font_manager.findfont("DejaVu Sans")
+        try:
+            return ImageFont.truetype(path, px), True
+        except TypeError:     # a Pillow that takes whole pixel sizes only
+            return ImageFont.truetype(path, int(round(px))), True
     except Exception:     # noqa: BLE001 - any font problem: fall back to the bitmap font
+        px = int(round(px))
         try:
             return ImageFont.load_default(size=px), False
         except TypeError:     # Pillow < 10.1
@@ -313,9 +371,36 @@ def tissue_um_per_px(frame, expansion=1.0):
     return frame.scale / float(expansion or 1.0)
 
 
-def add_scalebar(png, frame, um, color="#ffffff", label=True, expansion=1.0):
+PT_MM = 25.4 / 72           # one typographic point in mm
+SCALEBAR_LABEL_DIV = 22     # default label height: the shorter image side / 22 pixels (at least 10)
+
+
+def scalebar_label_px(size, label_pt=None, print_width_mm=None):
+    """Font size in pixels of the scale-bar label of an image of `size` (W, H) pixels. Default (no label_pt):
+    max(10, shorter side / 22), a size relative to the image, so its size in print depends on how wide the image
+    is printed. With label_pt and print_width_mm (the width the image has on the page): label_pt points in
+    print, i.e. label_pt x (25.4 / 72) mm x (W / print_width_mm) pixels per mm (a fraction of a pixel is kept:
+    the font is scaled to it)."""
+    W, H = int(size[0]), int(size[1])
+    if label_pt is None and print_width_mm is None:
+        return max(10, round(min(W, H) / SCALEBAR_LABEL_DIV))
+    if label_pt is None or print_width_mm is None:
+        raise UserFixableError("the scale-bar label size in print needs both --scalebar-pt (points) and "
+                               "--print-width-mm (the width at which the image is printed)")
+    if not (label_pt > 0 and print_width_mm > 0):
+        raise UserFixableError("--scalebar-pt and --print-width-mm must be > 0")
+    return max(1.0, round(float(label_pt) * PT_MM * W / float(print_width_mm), 2))
+
+
+def scalebar_label_pt(label_px, width_px, print_width_mm):
+    """Points in print of a label of `label_px` pixels on an image `width_px` wide printed `print_width_mm` wide."""
+    return float(label_px) * float(print_width_mm) / float(width_px) / PT_MM
+
+
+def add_scalebar(png, frame, um, color="#ffffff", label=True, expansion=1.0, label_px=None):
     """Scale bar of `um` tissue µm at the bottom right of the image as displayed (after any --orient). With an
     Expansion factor E the bar spans um x E Catalog units and its label adds 'expansion-corrected (Ex)'.
+    label_px: font size of the label in pixels (default: scalebar_label_px of the image, shorter side / 22).
     Returns the bar length in pixels."""
     im = Image.open(png).convert("RGB")
     d = ImageDraw.Draw(im)
@@ -330,17 +415,18 @@ def add_scalebar(png, frame, um, color="#ffffff", label=True, expansion=1.0):
     # pixels x1 - L .. x1 - 1: exactly L pixels wide (PIL rectangles include both corners)
     d.rectangle([x1 - L, y1 - t, x1 - 1, y1], fill=_rgb(color))
     if label:
-        f, micro = _font(max(10, round(side / 22)))
+        f, micro = _font(label_px if label_px else scalebar_label_px((W, H)))
         lines = [f"{um:g} {'µ' if micro else 'u'}m"]
         if expansion_note(expansion):
             lines.insert(0, expansion_note(expansion))
-        y = y1 - t - 3
+        gap = 3 if not label_px else max(3, round(label_px * 0.25))
+        y = y1 - t - gap
         for text in reversed(lines):   # bottom line (the length) just above the bar, the note above it
             bb = d.textbbox((0, 0), text, font=f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             tx = min(x1 - L / 2 - tw / 2, W - 2 - tw)   # centred over the bar, kept inside the image
             d.text((max(2, tx) - bb[0], y - th - bb[1]), text, fill=_rgb(color), font=f)
-            y -= th + 3
+            y -= th + gap
     im.save(png)
     return L
 
@@ -457,14 +543,19 @@ def _saved_factor_route(saved, lay):
     return "table", M.SAVED_ROUTE
 
 
+def _layer_table(ds, lay, frame, refresh=False, route="auto", saved=None):
+    """The molecule table of the frame with the layer's <id>_K1/_P1.. columns: read on `route`, or the saved
+    table `saved` as saved."""
+    if saved is not None:
+        return M.read_saved(saved, layers=[lay])
+    return M.load_molecules(ds, bbox=None if frame.whole else frame.bounds, layers=[lay], refresh=refresh,
+                            source=route)
+
+
 def _write_kp_table(ds, lay, frame, path, refresh=False, route="auto", saved=None):
     """'#x y K1 P1 [.. K3 P3]' TSV of the layer's labelled molecules in the frame (table input, on `route`, or
     from the saved table `saved`, as saved)."""
-    if saved is not None:
-        df = M.read_saved(saved, layers=[lay])
-    else:
-        df = M.load_molecules(ds, bbox=None if frame.whole else frame.bounds, layers=[lay], refresh=refresh,
-                              source=route)
+    df = _layer_table(ds, lay, frame, refresh=refresh, route=route, saved=saved)
     if tools.is_dry_run():
         return 0
     keep = df[f"{lay.id}_K1"].to_numpy() >= 0
@@ -479,17 +570,182 @@ def _write_kp_table(ds, lay, frame, path, refresh=False, route="auto", saved=Non
     return int(keep.sum())
 
 
+PIXEL_MODES = ("blend", "top", "majority")
+PIXEL_RULES = {
+    "blend": "punkst draw-pixel-factors: each molecule gets the blend of its top labels' colours, weighted by "
+             "their probability; a pixel shows the average colour of its molecules",
+    "top": "punkst draw-pixel-factors --top-only: each molecule gets the colour of its own most probable label; a "
+           "pixel shows the average colour of its molecules (a pixel with molecules of two labels is a blend, not "
+           "the majority label)",
+    "island-smooth": "punkst draw-pixel-factors --top-only --island-smooth: each pixel takes the most frequent top "
+                     "label of its molecules (ties: the label read first), then isolated pixels are relabelled "
+                     "from their neighbours; the pixel is exactly its label's colour",
+    "majority": "cartoagent (numpy, in chunks): each pixel takes the most frequent top label of its molecules "
+                "(each table row counts once); ties go to the label with the higher summed top-label probability "
+                "(each probability rounded to 6 decimals, so the order of the molecules never matters), then to "
+                "the smaller label; the pixel is exactly that label's colour",
+}
+
+
+def pixel_mode_for(pixel_mode=None, top_only=False, island_smooth=0, others_as_background=False):
+    """The rule that turns the molecules of a pixel into its colour: 'blend' | 'top' | 'island-smooth' (punkst)
+    or 'majority' (cartoagent). pixel_mode None: 'top' with --top-only, else 'blend'; --island-smooth N is
+    punkst's own exact count plus smoothing; --others-as-background needs one owner per pixel, so without
+    --island-smooth it means 'majority'. Contradictions exit 4."""
+    if pixel_mode is not None and pixel_mode not in PIXEL_MODES:
+        raise UserFixableError(f"unknown --pixel-mode '{pixel_mode}' ({', '.join(PIXEL_MODES)})")
+    if island_smooth:
+        if pixel_mode == "majority":
+            raise UserFixableError("--pixel-mode majority and --island-smooth are two different rules: "
+                                   "--island-smooth N also counts the most frequent label of each pixel, then "
+                                   "relabels isolated pixels from their neighbours. Give one of them")
+        if pixel_mode == "blend":
+            raise UserFixableError("--island-smooth works on one label per pixel: not with --pixel-mode blend")
+        return "island-smooth"
+    if pixel_mode == "blend" and top_only:
+        raise UserFixableError("--top-only and --pixel-mode blend contradict each other: give one of them")
+    if others_as_background:
+        if pixel_mode in ("blend", "top"):
+            raise UserFixableError("--others-as-background needs one owner per pixel: use it with --pixel-mode "
+                                   "majority (the default with this option) or with --island-smooth N, not with "
+                                   f"--pixel-mode {pixel_mode}")
+        return "majority"
+    return pixel_mode or ("top" if top_only else "blend")
+
+
+def _highlight(lay, ctab, out_png, channels=None, colors=None, others=None, others_as_background=False):
+    """The highlight of a factor map: (ks, hexes, others hex or None, legend rows). ks None = every label in its
+    own colour. With --channels the legend lists the highlighted labels only. Wrong combinations exit 4."""
+    if others and others_as_background:
+        raise UserFixableError("--others COLOR and --others-as-background both say how the other labels are drawn: "
+                               "give one of them")
+    if not channels:
+        if colors:
+            raise UserFixableError("--colors HEX,.. needs --channels (recolour a layer with LAYER:TSV)")
+        if others:
+            raise UserFixableError("--others needs --channels")
+        if others_as_background:
+            raise UserFixableError("--others-as-background needs --channels")
+        return None, None, None, _legend(out_png, lay.id, ctab["K"].tolist(), ctab["name"].tolist(),
+                                         ctab["hex"].tolist())
+    ks = [int(k) for k in channels]
+    by_k = dict(zip(ctab["K"], ctab["hex"]))
+    hexes = _color_list(colors, len(ks), [by_k.get(k, colmod.MISSING_HEX) for k in ks])
+    oth = colmod.rgb_to_hex(*colmod.hex_to_rgb(others)) if others else None
+    return ks, hexes, oth, _legend(out_png, lay.id, ks, [lay.names.get(k, str(k)) for k in ks], hexes)
+
+
+def _export_chunks(tsv, decode_id, chunk=None):
+    """(x, y, K1, P1) arrays of a punkst export TSV, `chunk` rows at a time (never the whole file in memory)."""
+    hdr = [M.RENAME.get(h.lstrip("#"), h.lstrip("#")) for h in read_header(tsv)]
+    want = ["x", "y", f"{decode_id}_K1", f"{decode_id}_P1"]
+    missing = [c for c in want if c not in hdr]
+    if missing:
+        raise UserFixableError(f"{tsv}: no column(s) {missing} (has {hdr})")
+    pos = [hdr.index(c) for c in want]
+    for part in pd.read_csv(tsv, sep="\t", header=None, skiprows=1, usecols=pos, dtype="float64",
+                            chunksize=chunk or rastmod.MAJORITY_CHUNK):
+        yield tuple(part[i].to_numpy() for i in pos)
+
+
+def _table_chunks(df, lay, chunk=None):
+    """(x, y, K1, P1) arrays of a molecule table, `chunk` rows at a time. Hard labels (a cell cluster) carry no
+    probability: each counts 1, as in the punkst input of the same table."""
+    chunk = chunk or rastmod.MAJORITY_CHUNK
+    for i in range(0, len(df), chunk):
+        part = df.iloc[i:i + chunk]
+        p = part[f"{lay.id}_P1"].to_numpy(dtype=float)
+        yield (part["x"].to_numpy(dtype=float), part["y"].to_numpy(dtype=float), part[f"{lay.id}_K1"].to_numpy(),
+               np.where(p > 0, p, 1.0) if lay.hard else p)
+
+
+def _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, channels=None, colors=None,
+                           others=None, others_as_background=False, refresh=False, saved=None, min_prob=None):
+    """`draw factors --pixel-mode majority`: the per-pixel majority label (raster.MajorityRaster) of one layer,
+    written as PNG. Inputs: the punkst export of the frame read in chunks (pmtiles Route, or a saved export with
+    the layer's decode columns), or the molecule table (any other layer, --source table, and the fic Route, whose
+    decode .bin is read through the molecule table). With --channels alone only the highlighted labels compete
+    for a pixel (as punkst --channel-list, which drops the others first); with --others COLOR or
+    --others-as-background every label competes and the pixels won by another label take COLOR / stay
+    background."""
+    t0 = time.time()
+    ks, hexes, oth, info["legend"] = _highlight(lay, ctab, out_png, channels, colors, others, others_as_background)
+    if min_prob is not None:
+        log.info("--min-prob is not used with --pixel-mode majority (every labelled molecule counts once)")
+    if route == "fic":
+        log.info("%s: --pixel-mode majority reads the molecule table on the fic Route (not the decode .bin)", lay.id)
+        route = "table"
+    info.update(route=route, pixel_mode="majority", pixel_rule=PIXEL_RULES["majority"])
+    if route in ("saved-export", "pmtiles"):
+        if route == "saved-export":
+            tsv = str(M.saved_files(saved)[0])
+        else:
+            pre = _genes_export(ds, frame, refresh=refresh, decode_ids=[lay.decode_id])
+            if pre is None:
+                return None
+            tsv = f"{pre}.tsv"
+        info["input"] = tsv
+        chunks = None if tools.is_dry_run() else _export_chunks(tsv, lay.decode_id)
+    else:
+        df = _layer_table(ds, lay, frame, refresh=refresh, route=mroute, saved=saved)
+        info["input"] = str(M.saved_files(saved)[0]) if saved is not None else f"molecule table ({mroute} Route)"
+        chunks = None if tools.is_dry_run() else _table_chunks(df, lay)
+    if tools.is_dry_run():
+        return info
+    compete_all = ks is None or bool(oth) or others_as_background
+    mr = rastmod.MajorityRaster(frame.xmin, frame.ymin, frame.scale, frame.width, frame.height)
+    for x, y, k, p in chunks:
+        if not compete_all:                   # --channels alone: the other labels are dropped before the count
+            k = np.where(np.isin(k, ks), k, -1)
+        mr.add(x, y, k, p)
+    lab, stats = mr.labels()
+    on = lab >= 0
+    kmax = max([int(lab.max()) if on.any() else 0, 0] + [int(k) for k in ctab["K"]] + list(ks or []))
+    lut = _lut(ctab, kmax)
+    if ks is not None:
+        lut[:] = colmod.hex_to_rgb(oth) if oth else (0, 0, 0)
+        for k, h in zip(ks, hexes):
+            lut[k] = colmod.hex_to_rgb(h)
+        won = on & np.isin(lab, ks)
+        info.update(n_pixels_highlighted=int(won.sum()), n_pixels_others=int((on & ~won).sum()),
+                    competition="every label competes for a pixel; pixels won by a label outside --channels are "
+                                + (f"drawn in {oth}" if oth else "background (black)") if compete_all else
+                                "only the --channels labels compete for a pixel (the other labels are dropped "
+                                "first)")
+        if oth:
+            info["others"] = oth
+        if others_as_background:
+            info["others_as_background"] = True
+    img = np.zeros((frame.height, frame.width, 3), dtype=np.uint8)
+    img[on] = lut[lab[on]]
+    Image.fromarray(img, "RGB").save(out_png, compress_level=rastmod.PNG_COMPRESS)
+    info.update(stats, n_molecules_read=int(mr.n_seen), n_labeled=int(mr.n_counted), tool_size=list(frame.size),
+                raster_s=round(time.time() - t0, 2))
+    info["sidecar"] = {"pixel_mode": "majority", **({"others_as_background": True} if others_as_background else {}),
+                       **({"others": oth} if oth else {})}
+    log.info("%s: per-pixel majority of %d labelled molecules in the frame (%d read): %d pixels, %d with more than "
+             "one label, %d ties in the count (%.1f s)", lay.id, mr.n_counted, mr.n_seen, stats["n_pixels_labeled"],
+             stats["n_pixels_mixed"], stats["n_pixels_tied"], info["raster_s"])
+    return info
+
+
 def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, colors=None,
                  island_smooth=0, fill_empty_islands=False, min_prob=None, source="auto", refresh=False,
-                 color_table=None, others=None, saved=None):
-    """punkst draw-pixel-factors for one layer over the frame. channels: list of K to show (others black) with
+                 color_table=None, others=None, saved=None, pixel_mode=None, others_as_background=False):
+    """One layer's factor map over the frame: punkst draw-pixel-factors, or (pixel mode 'majority') the per-pixel
+    majority label counted here. channels: list of K to show (others black) with
     `colors` (default: the layer's colours). others: with channels, draw every other label in this colour
     instead of black, so unlabelled (missing) pixels stay distinguishable (black). color_table: a K/hex table
     that recolours the layer (labels it lacks keep their colour). Returns an info dict (+ 'legend' rows), or
     None in dry-run when the input is not cached. saved: a saved molecule table (--molecules): a punkst export
     with the layer's decode columns and an index is read by punkst as on the pmtiles Route (same pixels); any
-    other saved table goes through the molecule-table input."""
+    other saved table goes through the molecule-table input.
+    pixel_mode / top_only / island_smooth / others_as_background: see pixel_mode_for and PIXEL_RULES. In the
+    punkst modes --channels alone drops the other labels before anything is drawn, and --others COLOR gives them
+    a colour that is AVERAGED with the highlighted colours in a mixed pixel; one owner per pixel exists only in
+    the modes 'majority' and 'island-smooth'."""
     lay = layer if isinstance(layer, laymod.Layer) else laymod.resolve(ds, layer)
+    mode = pixel_mode_for(pixel_mode, top_only, island_smooth, others_as_background)
     if saved is not None:
         route, mroute = _saved_factor_route(saved, lay)
     else:
@@ -497,7 +753,18 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
     ctab = _apply_override(lay.colors, color_table, lay.id)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    info = {"path": str(out_png), "kind": "factors", "layer": lay.id, "route": route, "molecule_route": mroute}
+    info = {"path": str(out_png), "kind": "factors", "layer": lay.id, "route": route, "molecule_route": mroute,
+            "pixel_mode": mode, "pixel_rule": PIXEL_RULES[mode]}
+    if mode == "majority":
+        return _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, channels=channels,
+                                      colors=colors, others=others, others_as_background=others_as_background,
+                                      refresh=refresh, saved=saved, min_prob=min_prob)
+    ks, hexes, oth, legend = _highlight(lay, ctab, out_png, channels, colors, others, others_as_background)
+    info["sidecar"] = {"pixel_mode": mode}
+    if others_as_background:        # island-smooth: every label competes in punkst, the others are painted black
+        oth = "#000000"
+        info["others_as_background"] = True
+        info["sidecar"]["others_as_background"] = True
     with tempfile.TemporaryDirectory(prefix="cartoagent-draw-") as td:
         cmd = ["punkst", "draw-pixel-factors"]
         if route == "saved-export":
@@ -526,34 +793,24 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
             info["n_labeled"] = _write_kp_table(ds, lay, frame, tsv, refresh, route=mroute, saved=saved)
             cmd += ["--in-data", tsv, "--suppress-kp-warnings"]
             info["input"] = str(M.saved_files(saved)[0]) if saved is not None else f"molecule table ({mroute} Route)"
-        if channels:
-            ks = [int(k) for k in channels]
-            by_k = dict(zip(ctab["K"], ctab["hex"]))
-            hexes = _color_list(colors, len(ks), [by_k.get(k, colmod.MISSING_HEX) for k in ks])
-            if others:
+        info["legend"] = legend
+        if ks is not None:
+            if oth:
                 # full colour table: the channels in their colours, every other label in `others`
-                oth = colmod.rgb_to_hex(*colmod.hex_to_rgb(others))
                 sel = dict(zip(ks, hexes))
                 full = colmod.make_table(ctab["K"].astype(int).tolist(),
                                          [sel.get(int(k), oth) for k in ctab["K"]], ctab["name"].tolist())
                 cmd += ["--in-color", colmod.write_punkst_color_table(full, Path(td) / "colors.tsv")]
-                info["others"] = oth
+                if not others_as_background:
+                    info["others"] = oth
             else:
                 cmd += ["--channel-list"] + ks + ["--color-list"] + [h.lstrip("#") for h in hexes]
-            names = [lay.names.get(k, str(k)) for k in ks]
-            info["legend"] = _legend(out_png, lay.id, ks, names, hexes)
         else:
-            if colors:
-                raise UserFixableError("--colors HEX,.. needs --channels (recolour a layer with LAYER:TSV)")
-            if others:
-                raise UserFixableError("--others needs --channels")
             cpath = colmod.write_punkst_color_table(ctab, Path(td) / "colors.tsv")
             cmd += ["--in-color", cpath]
-            info["legend"] = _legend(out_png, lay.id, ctab["K"].tolist(), ctab["name"].tolist(), ctab["hex"].tolist())
         if island_smooth and not top_only:
             log.info("--island-smooth implies --top-only")
-            top_only = True
-        if top_only:
+        if mode in ("top", "island-smooth"):
             cmd.append("--top-only")
         if island_smooth:
             cmd += ["--island-smooth", int(island_smooth)] + (["--fill-empty-islands"] if fill_empty_islands else [])
@@ -1390,6 +1647,24 @@ def _common(p, model=True):
                         "assay (Expansion factor E, e.g. Seq-Scope-X 3) the bar spans UM x E Catalog units and is "
                         "labelled 'expansion-corrected (Ex)'")
     g.add_argument("--no-scalebar-label", action="store_true", help="scale bar without the 'N um' text")
+    g.add_argument("--scalebar-pt", "--scale-bar-pt", dest="scalebar_pt", type=float, metavar="PT",
+                   help="size of the scale-bar label in points as printed; needs --print-width-mm. Size rule: "
+                        "without this option the label font is (shorter image side / 22) pixels (at least 10), "
+                        "so its printed size follows the printed size of the image (about 4.6 pt on a square map "
+                        "printed 35 mm wide, 2.5 pt on a 20 mm inset); with it the label is PT x 0.3528 mm x "
+                        "(image width in pixels / --print-width-mm) pixels, i.e. PT points on the page")
+    g.add_argument("--print-width-mm", type=float, metavar="MM",
+                   help="the width at which this image is printed, in mm (the image as displayed, after --orient). "
+                        "Used with --scalebar-pt; it does not change the pixels of the map")
+    g.add_argument("--mask-roi", metavar="ROI.geojson",
+                   help="draw only what lies inside this polygon; everything outside is background (black; for "
+                        "`draw raster` its --background, for `draw molecules --point-um` its --background-color). "
+                        "A pixel is kept when its centre is inside the polygon (several polygons in the file: "
+                        "inside any of them). The polygon is in the Catalog's um (with --rigid: the fixed "
+                        "Sample's um), so it works with --orient / --rotate-deg, and with --bbox: panels drawn with one --bbox and different masks share "
+                        "one frame. Without --bbox and --roi the frame is the polygon's bounding box + --pad. "
+                        "Applied to the finished map (after --fill-empty), under --outline and --scalebar; "
+                        "--outline without --roi outlines the mask. No `extract -r ROI` is needed first")
     g.add_argument("--refresh", action="store_true", help="re-extract cached inputs (molecules, cells, hexagons)")
     orientmod.add_args(g)
     g.add_argument("--rigid", metavar="RIGID.json",
@@ -1400,6 +1675,15 @@ def _common(p, model=True):
                         "--scale. --bbox and --roi are then in the FIXED Sample's um; without them the whole moving "
                         "Sample is drawn. --orient/--rotate-deg apply to the result, as for a fixed-Sample map. "
                         "The rigid's translation is rounded to whole pixels; a scale other than 1 is not applied")
+
+
+def _frame_bbox(args, mask=None):
+    """--bbox, else (with --mask-roi and no --roi) the bounding box of the mask, so that a masked draw never
+    falls back to the whole Sample."""
+    bbox = _bbox_arg(args.bbox)
+    if bbox is None and getattr(args, "mask_roi", None) and not args.roi:
+        bbox = list(roimod.bounds((mask or load_mask(args.mask_roi))["rois"]))
+    return bbox
 
 
 def _fill_args(p):
@@ -1442,7 +1726,8 @@ def register(subparsers):
                        help="per-pixel factor / cluster map of one or more layers (punkst "
                                        "draw-pixel-factors)",
                        description="Per-pixel factor map: each pixel is coloured by the labels of the molecules in "
-                                   "it (P-weighted blend of the top labels, or --top-only). Decode layers (a "
+                                   "it (the average of their colours by default; one label per pixel with "
+                                   "--pixel-mode majority). Decode layers (a "
                                    "model id) come from the genes PMTiles, or from the decode's .bin in a local Run "
                                    "directory (fic Route); '<cell>-cell' layers (each molecule's cell cluster) from "
                                    "the molecule table. Black = no molecule or no label.")
@@ -1451,10 +1736,30 @@ def register(subparsers):
                                           "several models), e.g. t12-f48,xeniumranger,xeniumranger-cell "
                                           "(see `cartoagent info`)")
     q.add_argument("--top-only", action="store_true",
-                   help="each pixel takes the colour of its single most probable label (the majority label of the "
-                        "pixel; hard labels). Default: a pixel takes the blend of the colours of its top labels, "
-                        "weighted by their probability, so a pixel between two programs shows a mixed colour")
-    q.add_argument("--channels", help="comma list of K to show (others black, or --others COLOR), e.g. 25,27")
+                   help="each MOLECULE takes the colour of its own most probable label, and a pixel shows the "
+                        "average colour of its molecules. This is not the majority label of the pixel: a pixel "
+                        "with molecules of two labels gets a blend of their two colours (punkst "
+                        "draw-pixel-factors --top-only). For one label per pixel use --pixel-mode majority, or "
+                        "--island-smooth N, which also removes isolated pixels. Default (without --top-only): "
+                        "each molecule takes the blend of its top labels' colours, weighted by their "
+                        "probability, and the pixel again shows the average")
+    q.add_argument("--pixel-mode", choices=PIXEL_MODES, default=None,
+                   help="how the molecules of a pixel give its colour. blend (default): the average of the "
+                        "molecules' probability-weighted colours. top: the same as --top-only. majority: each "
+                        "pixel takes the most frequent top label among its molecules (ties: the label with the "
+                        "higher summed probability, then the smaller label) and is exactly that label's colour, "
+                        "with no smoothing. majority is computed by cartoagent, not punkst (which has no such mode "
+                        "without smoothing), in chunks of 4 million molecules. Supported inputs: every layer "
+                        "and every --source. A decode layer on the Catalog (pmtiles) Route and a saved punkst "
+                        "export (--molecules) are read from disk chunk by chunk, so a whole Sample works "
+                        "(memory grows with the number of pixels that hold molecules, a few GB at 16 Mpx); "
+                        "'<cell>-cell' layers, --source table, other --molecules tables and the fic Route go "
+                        "through the molecule table, which is held in memory whole (give a --bbox or "
+                        "--mask-roi for those). Not with --island-smooth; --min-prob is not used")
+    q.add_argument("--channels", help="comma list of K to show (others black, or --others COLOR), e.g. 25,27. "
+                                      "Without --others the other labels are dropped first, so a highlighted "
+                                      "label is drawn wherever it has a molecule, even in a pixel another label "
+                                      "would win")
     q.add_argument("--colors", action="append", default=[], metavar="HEX,HEX|LAYER:TSV",
                    help="comma list of hex colours for --channels (default: the layer's colours), and/or "
                         "LAYER:TSV (repeatable; a repeated LAYER merges in order): recolour that layer from a K/hex "
@@ -1462,9 +1767,19 @@ def register(subparsers):
                         "it keep their colour")
     q.add_argument("--others", metavar="COLOR",
                    help="with --channels: draw every other label in COLOR (e.g. '#404040') instead of black, "
-                        "so black means unlabelled/missing only")
+                        "so black means unlabelled/missing only. With --pixel-mode majority or --island-smooth "
+                        "every label first competes for the pixel and the winner's colour is drawn; in the "
+                        "blend and top modes COLOR is averaged with the highlighted colours in a mixed pixel")
+    q.add_argument("--others-as-background", action="store_true",
+                   help="with --channels: every label competes for each pixel, and a pixel won by a label that "
+                        "is not in --channels stays background (black), even when a highlighted label has "
+                        "molecules there. A highlight panel then shows exactly the pixels the label owns in "
+                        "the full map drawn with the same pixel rule. Uses --pixel-mode majority (or "
+                        "--island-smooth N when that is given). Not with --others")
     q.add_argument("--island-smooth", type=int, default=0, metavar="N",
-                   help="remove isolated pixels, N iterations (implies --top-only)")
+                   help="each pixel takes its most frequent top label (ties: the label read first), then "
+                        "isolated pixels are relabelled from their neighbours, N rounds (punkst; implies "
+                        "--top-only). Not with --pixel-mode majority")
     q.add_argument("--fill-empty-islands", action="store_true", help="with --island-smooth: fill enclosed empty pixels")
     q.add_argument("--min-prob", type=float, help="punkst --min-prob: ignore labels below this probability "
                                                   "(punkst default 1e-3)")
@@ -1658,12 +1973,19 @@ def _run(args, what, draw_one):
     out = tools.ensure_parent(args.out)
     rigid = getattr(args, "rigid", None)
     base = getattr(args, "_base_scale", None)
+    mask = load_mask(args.mask_roi) if getattr(args, "mask_roi", None) else None
+    bar_pt, print_mm = getattr(args, "scalebar_pt", None), getattr(args, "print_width_mm", None)
+    if bar_pt is not None or print_mm is not None:
+        if not args.scalebar or args.no_scalebar_label:
+            raise UserFixableError("--scalebar-pt and --print-width-mm size the label of --scalebar UM: give "
+                                   "--scalebar UM too" + (", without --no-scalebar-label" if args.scalebar else ""))
+        scalebar_label_px((100, 100), bar_pt, print_mm)      # both given and > 0, or exit 4 before anything is drawn
+    bbox = _frame_bbox(args, mask)
     if rigid:
         # (tag, fixed frame = the image drawn, moving frame = where the tools draw, ROIs in fixed µm)
-        frames = rigid_frames(ds, rigid, args.roi, _bbox_arg(args.bbox), args.pad, args.scale, base=base)
+        frames = rigid_frames(ds, rigid, args.roi, bbox, args.pad, args.scale, base=base)
     else:
-        frames = [(t, f, f, r) for t, f, r in frames_for(ds, args.roi, _bbox_arg(args.bbox), args.pad, args.scale,
-                                                         base=base)]
+        frames = [(t, f, f, r) for t, f, r in frames_for(ds, args.roi, bbox, args.pad, args.scale, base=base)]
     orient = orientmod.Orient.from_args(args)
     if not orient.identity:
         log.info("orientation %s (%s)", orient.name, "exact" if orient.exact else
@@ -1694,6 +2016,10 @@ def _run(args, what, draw_one):
                 info["rigid"]["file"] = str(rigid)
             place = orient.place(frame.xmin, frame.ymin, frame.scale, frame.width, frame.height)
             oriented = False
+            if mask is not None and getattr(args, "fill_empty", None) and not rigid:
+                # before the display fill, so that no colour from outside the polygon is spread into it; the mask
+                # is applied again below, on the finished image, which removes what the fill spread outwards
+                apply_mask(png, mask["geom"], frame, _background_rgb(info))
             if getattr(args, "fill_empty", None) and not rigid:
                 if not place.identity and not orient.exact:
                     # free rotation: move the drawn pixels onto the rotated grid (no resampling), then fill there,
@@ -1707,11 +2033,28 @@ def _run(args, what, draw_one):
                     info["fill"] = fill_empty(png, args.fill_empty, args.fill_dim)
             if not place.identity and not oriented:
                 place.apply_png(png)
-            if args.outline and rois:
-                add_outline(png, rois, place, args.outline, args.outline_width)
+            if mask is not None:
+                # on the image as displayed: the polygon (Catalog µm; fixed-Sample µm with --rigid) is mapped
+                # through the same µm -> pixel map as the image, so any --orient / --rotate-deg is honoured
+                info["mask_roi"] = dict(apply_mask(png, mask["geom"], place, _background_rgb(info)),
+                                        file=mask["file"], names=mask["names"], hashes=mask["hashes"],
+                                        rule=MASK_RULE)
+                if not info["mask_roi"]["n_pixels_inside"]:
+                    info["mask_roi"]["warning"] = (
+                        f"--mask-roi {' + '.join(mask['names'])} does not overlap this frame ({frame}): the image "
+                        "is all background. Check --bbox / --roi against the polygon (both in the Catalog's um)")
+                    log.warning("%s", info["mask_roi"]["warning"])
+            if args.outline and (rois or mask is not None):
+                add_outline(png, rois or mask["rois"], place, args.outline, args.outline_width)
             if args.scalebar:
-                add_scalebar(png, frame, args.scalebar, label=not args.no_scalebar_label, expansion=expansion)
+                lpx = scalebar_label_px(place.size, bar_pt, print_mm) if bar_pt is not None else None
+                add_scalebar(png, frame, args.scalebar, label=not args.no_scalebar_label, expansion=expansion,
+                             label_px=lpx)
                 info["scalebar"] = {"tissue_um": args.scalebar, "units": scalebar_units(args.scalebar, expansion)}
+                if lpx is not None:
+                    info["scalebar"].update(
+                        label_px=lpx, label_pt=round(scalebar_label_pt(lpx, place.size[0], print_mm), 3),
+                        label_pt_requested=bar_pt, print_width_mm=print_mm)
             info.update(frame=dict(frame.describe(), orient=place.describe()),
                         roi=tag or (rois[0].name if len(rois) == 1 else None))
             if rigid:
@@ -1729,6 +2072,8 @@ def _run(args, what, draw_one):
                                   "moving_sample": ds.sample, **{k: info["rigid"][k] for k in
                                                                  ("rigid", "draw_args", "residual_px")}}
             extra.update(info.pop("sidecar", None) or {})
+            if info.get("mask_roi"):
+                extra["mask_roi"] = info["mask_roi"]
             if info.get("scalebar"):   # the image carries its own bar: `plot panel` then adds none on it
                 extra["scalebar"] = info["scalebar"]
             if expansion != 1:
@@ -1758,6 +2103,9 @@ def _run(args, what, draw_one):
         inputs["rigid"] = str(rigid)
     if getattr(args, "molecules", None):
         inputs["molecules"] = {"file": str(M.saved_files(args.molecules)[0])}
+    if mask is not None:
+        inputs["mask_roi"] = {"file": mask["file"], "rule": MASK_RULE,
+                              "rois": [{"name": n, "hash": h} for n, h in zip(mask["names"], mask["hashes"])]}
     params = {k: v for k, v in vars(args).items() if k not in ("func",) and not k.startswith("_")}
     params["elapsed_s"] = round(time.time() - t0, 2)
     infos = _jsonable(infos)
@@ -1771,7 +2119,14 @@ def _run(args, what, draw_one):
                    f"({i['frame']['scale']:g} Catalog units/px)")
         else:
             res = f"{i['frame']['scale']:g} um/px"
-        lines.append(f"{i['path']}  {w}x{h} px at {res}  ({i.get('layer') or i.get('kind')}; {i.get('route')})")
+        how = str(i.get("route"))
+        if i.get("pixel_mode") == "majority":
+            how += "; the majority label of each pixel"
+        if i.get("mask_roi"):
+            how += f"; only inside {' + '.join(i['mask_roi']['names'])}"
+        lines.append(f"{i['path']}  {w}x{h} px at {res}  ({i.get('layer') or i.get('kind')}; {how})")
+        if (i.get("mask_roi") or {}).get("warning"):
+            lines.append(f"  WARNING: {i['mask_roi']['warning']}")
     if legend_path:
         lines.append(f"legend      {legend_path}")
     if prov:
@@ -1789,7 +2144,7 @@ def run_factors(args):
     ch = _int_list(args.channels)
     groups = None
     if getattr(args, "groups", None):
-        if ch or hexes or tables or args.others:
+        if ch or hexes or tables or args.others or args.others_as_background:
             raise UserFixableError("--groups colours every label by its group: drop --channels/--colors/--others")
         groups = grpmod.load_groups(args.groups)
 
@@ -1804,7 +2159,8 @@ def run_factors(args):
         info = draw_factors(ds, ly, fr, png, top_only=args.top_only, channels=ch, colors=hexes,
                             island_smooth=args.island_smooth, fill_empty_islands=args.fill_empty_islands,
                             min_prob=args.min_prob, source=args.source, refresh=args.refresh,
-                            color_table=ctab, others=args.others, saved=args.molecules)
+                            color_table=ctab, others=args.others, saved=args.molecules,
+                            pixel_mode=args.pixel_mode, others_as_background=args.others_as_background)
         if info is not None and legend is not None:
             info["legend"] = group_legend_extra(
                 groups, ly, [{"image": Path(png).name, "layer": ly.id, "K": k, "name": g, "color": h}
@@ -1876,7 +2232,7 @@ def run_hex_heat(args):
     fixed_vmax = _vmax_arg(args.vmax)
     multi = (args.sample or "").lower() == "all"
     samples = _all_samples(args)
-    bbox = _bbox_arg(args.bbox)
+    bbox = _frame_bbox(args)
 
     def drawn_frames(ds, scale):
         """The frames the hexagons are read in (the moving Sample's frames with --rigid)."""

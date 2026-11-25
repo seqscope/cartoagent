@@ -1053,6 +1053,42 @@ def gene_window_scores(df, genes, grid, wb, hb, weights=None, cap=GENE_LOG_CAP):
     return {"score": score, "tissue": T, "valid": T > 0, "counts": counts}
 
 
+def molecule_window_scores(df, layer, factors, grid, wb, hb, report=()):
+    """Soft-mass share of `factors` per window, on molecules (ported from the miniagent zoom-window pick):
+    score = sum over the window's molecules of count x P of the factors (top-3 slots of `layer`) / sum of count.
+    `report`: further labels whose share is computed too, not scored. Returns dict(score, tissue (molecules per
+    window), valid, shares {K: share per window}, cells_total, cells_target (per grid cell))."""
+    x, y = df["x"].to_numpy(), df["y"].to_numpy()
+    w = df["count"].to_numpy(dtype=float) if "count" in df.columns else np.ones(len(df))
+    tot_cells = grid.accumulate(x, y, w)
+    T = box_sum(tot_cells, wb, hb)
+    labels = list(dict.fromkeys([int(k) for k in factors] + [int(k) for k in report or ()]))
+    cells = {k: grid.accumulate(x, y, w * target_mass(df, layer, [k])) for k in labels}
+    tgt_cells = sum((cells[int(k)] for k in factors), np.zeros(grid.shape))
+    valid = T > 0.5                                   # molecule counts are whole numbers
+    den = np.where(valid, T, 1.0)
+    shares = {k: np.where(valid, box_sum(cells[k], wb, hb) / den, 0.0) for k in labels}
+    score = np.where(valid, box_sum(tgt_cells, wb, hb) / den, 0.0)
+    return {"score": score, "tissue": T, "valid": valid, "shares": shares, "cells_total": tot_cells,
+            "cells_target": tgt_cells}
+
+
+def inside_cells(grid, geom):
+    """1.0 for the grid cells whose centre lies inside `geom` (on its edge counts as inside), else 0.0."""
+    xs = grid.x0 + (np.arange(grid.nx) + 0.5) * grid.step
+    ys = grid.y0 + (np.arange(grid.ny) + 0.5) * grid.step
+    X, Y = np.meshgrid(xs, ys)
+    return contains_xy(geom, X.ravel(), Y.ravel()).reshape(grid.shape).astype(float)
+
+
+def window_reach(bounds, size, min_inside, cell):
+    """The box that holds every window with at least `min_inside` of its cells inside a region whose box is
+    `bounds`: a window sticks out by at most the share of it allowed outside, plus a grid cell (never by more
+    than its own size)."""
+    px, py = (min(float(s), (1.0 - float(min_inside)) * float(s) + 2.0 * float(cell)) for s in size)
+    return (bounds[0] - px, bounds[1] - py, bounds[2] + px, bounds[3] + py)
+
+
 def pick_windows(score, tissue, valid, wb, hb, top, min_tissue, tiebreak=None):
     """Greedy non-overlapping picks: the best window whose tissue is >= min_tissue x the fullest window's, then
     the best one not overlapping any pick, and so on, up to `top`. Equal scores go to the window with the larger
@@ -1084,22 +1120,93 @@ def window_rect(grid, j, i, wb, hb, size):
 WINDOW_COLS = ["roi_id", "kind", "cx", "cy", "width", "height", "score", "section_mean", "kept_share",
                "section_kept_share", "tissue", "factors", "within_factors", "genes", "counts", "field_top",
                "min_host_used"]
+WINDOW_REGION_COLS = ["region", "inside"]     # added after WINDOW_COLS when windows are searched inside an ROI
+WINDOW_MOLECULE_COLS = ["molecules"]          # added with molecule scoring, then share_<K> per -k / report label
+
+
+def window_columns(region=False, molecules=False, labels=()):
+    """The columns of a window table: WINDOW_COLS, then the region and molecule columns when they apply."""
+    return (WINDOW_COLS + (WINDOW_REGION_COLS if region else [])
+            + (WINDOW_MOLECULE_COLS + [f"share_{k}" for k in labels] if molecules else []))
+
+
+def _window_grid(bounds, step, cell):
+    """(Grid, stride) for windows on a `cell` µm grid slid by `step` µm: the origin is snapped down to a multiple of
+    `step`, so windows of every region lie on one lattice; `step` must be a whole number of cells."""
+    stride = int(round(step / cell))
+    if stride < 1 or abs(stride * cell - step) > 1e-6 * step:
+        raise UserFixableError(f"--step-um ({step:g}) must be a whole multiple of --grid ({cell:g})")
+    b = (math.floor(bounds[0] / step) * step, math.floor(bounds[1] / step) * step, bounds[2], bounds[3])
+    return Grid(b, cell), stride
 
 
 def detect_windows(size, top, min_tissue, step, bounds, prefix="win", hexes=None, factors=None, within=None,
-                   min_host=None, molecules=None, genes=None, weights=None, cap=GENE_LOG_CAP):
-    """Best `top` non-overlapping W x H windows (rect ROIs) over `bounds`, scored on hexagons (factors) or
-    molecules (genes). Returns (table, [Roi], info). See factor_window_scores / gene_window_scores; windows below
-    min_tissue are skipped; with `within`, min_host is halved (down to 0.02) until some window passes, and the
+                   min_host=None, molecules=None, genes=None, weights=None, cap=GENE_LOG_CAP, layer=None,
+                   cell=None, area=None, min_inside=None, region=None, report=None):
+    """Best `top` non-overlapping W x H windows (rect ROIs) over `bounds`, scored on hexagons (factors), on
+    molecules (genes), or, with `layer`, on the soft mass of `factors` among the molecules of that decode layer
+    (molecule_window_scores). Returns (table, [Roi], info). See factor_window_scores / gene_window_scores; windows
+    below min_tissue are skipped; with `within`, min_host is halved (down to 0.02) until some window passes, and the
     value used is recorded. Ported from carto-ops-custom ms_hex_pick.py and field_pick.py (screenshot constants
-    and the 16 px centre offset dropped)."""
-    grid = Grid(bounds, step)
-    wb, hb = window_bins(size, step)
+    and the 16 px centre offset dropped).
+
+    Inside a region (miniagent zoom-window pick): `area` is the search polygon (already eroded); a window is
+    eligible only when at least `min_inside` of its grid cells have their centre inside it. `cell`: the grid in
+    µm (default `step`); windows slide by `step` (a whole number of cells). With `area` or `layer` the grid origin
+    is snapped to a multiple of `step` and the tissue gate is measured against the fullest eligible window.
+    `region`: the region's name for the table; `report`: labels whose share is written but not scored."""
+    new = area is not None or layer is not None
+    if area is not None:   # a window may reach out of the region's box by up to 1 - min_inside of it
+        bounds = (bounds[0] - size[0], bounds[1] - size[1], bounds[2] + size[0], bounds[3] + size[1])
+    if new:
+        grid, stride = _window_grid(bounds, float(step), float(step if cell is None else cell))
+    else:
+        grid, stride = Grid(bounds, step), 1
+    wb, hb = window_bins(size, grid.step)
+    if layer is not None and max(abs(wb * grid.step - size[0]), abs(hb * grid.step - size[1])) > 1e-6 * grid.step:
+        raise UserFixableError(f"--size {size[0]:g},{size[1]:g} must be a whole number of --grid cells "
+                               f"({grid.step:g} µm) with --score molecules, so that the molecules counted are "
+                               "exactly those of the window written")
     _check_window(grid, wb, hb)
-    info = {"grid": float(step), "window_bins": [wb, hb], "min_tissue": min_tissue}
-    if genes:
+    info = {"grid": float(grid.step), "window_bins": [wb, hb], "min_tissue": min_tissue}
+    gate, ins = None, None
+    if new:
+        gate = np.ones((grid.ny - hb + 1, grid.nx - wb + 1), dtype=bool)
+        if stride > 1:
+            J, I = np.indices(gate.shape)
+            gate &= (J % stride == 0) & (I % stride == 0)
+        info.update(step=float(step), stride_cells=stride, grid_origin=[grid.x0, grid.y0])
+        if area is not None:
+            ins = box_sum(inside_cells(grid, area), wb, hb) / float(wb * hb)
+            gate &= ins >= float(min_inside) - 1e-9
+            info.update(region=region, min_inside=float(min_inside), n_windows_inside=int(gate.sum()))
+
+    def gated(sc):
+        """(valid, tissue) for pick_windows: the region and step gates applied, the tissue measured against
+        the fullest eligible window."""
+        if gate is None:
+            return sc["valid"], sc["tissue"]
+        valid = sc["valid"] & gate
+        return valid, np.where(valid, sc["tissue"], 0.0)
+
+    if layer is not None:
+        sc = molecule_window_scores(molecules, layer, factors, grid, wb, hb, report)
+        valid, tis = gated(sc)
+        picks, ok = pick_windows(sc["score"], tis, valid, wb, hb, top, min_tissue)
+        inner = inside_cells(grid, area) if area is not None else np.ones(grid.shape)
+        n_all = float((sc["cells_total"] * inner).sum())
+        section_mean = float((sc["cells_target"] * inner).sum() / n_all) if n_all else float("nan")
+        section_kept, mh = 1.0, None
+        info.update(target="factors", score="molecules", layer=layer, factors=sorted(factors),
+                    report_factors=[int(k) for k in (report or []) if int(k) not in factors],
+                    section_mean_is=("share of the factors' soft mass among the molecules of the " +
+                                     ("region (grid cells inside it)" if area is not None else "searched area")),
+                    score_is="soft mass of the factors (count x P over the top-3 labels) / molecules in the window",
+                    n_molecules=int(round(n_all)))
+    elif genes:
         sc = gene_window_scores(molecules, genes, grid, wb, hb, weights, cap)
-        picks, ok = pick_windows(sc["score"], sc["tissue"], sc["valid"], wb, hb, top, min_tissue)
+        valid, tis = gated(sc)
+        picks, ok = pick_windows(sc["score"], tis, valid, wb, hb, top, min_tissue)
         section_mean = float(sc["score"][ok].mean()) if ok.any() else float("nan")
         section_kept, mh = 1.0, None
         info.update(target="genes", genes=list(genes), section_mean_is="mean score of the windows that pass the "
@@ -1110,8 +1217,8 @@ def detect_windows(size, top, min_tissue, step, bounds, prefix="win", hexes=None
         mh = min_host if within else None
         while True:   # sparse hosts: relax the host share, and say so
             sc = factor_window_scores(hexes, factors, grid, wb, hb, within, mh)
-            picks, ok = pick_windows(sc["score"], sc["tissue"], sc["valid"], wb, hb, top, min_tissue,
-                                     tiebreak=sc["kept"])
+            valid, tis = gated(sc)
+            picks, ok = pick_windows(sc["score"], tis, valid, wb, hb, top, min_tissue, tiebreak=sc["kept"])
             if picks or not within or mh < 0.02:
                 break
             mh /= 2
@@ -1125,8 +1232,11 @@ def detect_windows(size, top, min_tissue, step, bounds, prefix="win", hexes=None
                     "over every hexagon", n_hexes=int(len(sc["v"])))
     info.update(section_mean=section_mean, section_kept_share=section_kept, n_windows_ok=int(ok.sum()))
     if not picks:
-        log.warning("no window passes the tissue gate (min_tissue %.2f)", min_tissue)
-    tmax = float(sc["tissue"].max()) if sc["tissue"].size else 0.0
+        log.warning("no window passes the tissue gate (min_tissue %.2f)%s", min_tissue,
+                    f" inside {region or 'the region'} (min_inside {min_inside:g})" if area is not None else "")
+    tsrc = tis if gate is not None else sc["tissue"]
+    tmax = float(tsrc.max()) if tsrc.size else 0.0
+    labels = ([int(k) for k in sorted(factors)] + info["report_factors"]) if layer is not None else []
     width = max(2, len(str(len(picks))))
     rows, rois = [], []
     for n, (j, i, s) in enumerate(picks, 1):
@@ -1139,7 +1249,12 @@ def detect_windows(size, top, min_tissue, step, bounds, prefix="win", hexes=None
                "factors": ",".join(map(str, sorted(factors or []))), "within_factors":
                ",".join(map(str, sorted(within or []))), "genes": ",".join(genes or []), "counts": "",
                "field_top": "", "min_host_used": mh}
-        if genes:
+        if area is not None:
+            rec.update(region=region or "", inside=round(float(ins[j, i]), 4))
+        if layer is not None:
+            rec["molecules"] = int(round(float(sc["tissue"][j, i])))
+            rec.update({f"share_{k}": round(float(sc["shares"][k][j, i]), 4) for k in labels})
+        elif genes:
             rec["counts"] = ",".join(f"{g}:{int(round(sc['counts'][g][j, i]))}" for g in genes)
         else:
             t = sc["tissue"][j, i]
@@ -1155,4 +1270,5 @@ def detect_windows(size, top, min_tissue, step, bounds, prefix="win", hexes=None
         rows.append(rec)
         rois.append(Roi(rid, geom, {"kind": "window", "score": rec["score"], "section_mean": rec["section_mean"],
                                     "kept_share": rec["kept_share"]}))
-    return pd.DataFrame(rows, columns=WINDOW_COLS), rois, info
+    cols = window_columns(area is not None, layer is not None, labels) if new else WINDOW_COLS
+    return pd.DataFrame(rows, columns=cols), rois, info

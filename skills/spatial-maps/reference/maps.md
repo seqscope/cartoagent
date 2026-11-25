@@ -37,6 +37,48 @@ cartoagent draw factors ... -l <model>,<cm>-cell --colors <cm>-cell:.../colors/<
 methods with different label sets share one legend; background groups are `#5a5a5a` (`--group-background`),
 missing stays black. Not combinable with `--channels/--colors`. Flows between groups: `cartoagent sankey`.
 
+## Pixel rule, highlight panels and masks (`draw factors`)
+
+| Option | What a pixel shows |
+|---|---|
+| (default, `--pixel-mode blend`) | the average of its molecules' colours, each molecule a probability-weighted blend of its top labels |
+| `--top-only` (`--pixel-mode top`) | the average of its molecules' colours, each molecule in its own top label's colour: a mixed pixel is a blend, not the majority label |
+| `--pixel-mode majority` | exactly the colour of its most frequent top label; ties go to the higher summed probability, then the smaller label; no smoothing |
+| `--island-smooth N` | its most frequent top label (ties: the label read first), then isolated pixels relabelled from their neighbours |
+
+- `--pixel-mode majority` is counted by cartoagent, not punkst, in chunks; every layer and `--source` works. A
+  decode layer from the Catalog and a saved punkst export (`--molecules`) are read chunk by chunk (a whole Sample
+  works, with a few GB of memory at 16 Mpx); `<cell>-cell` layers, `--source table`, other `--molecules` tables and
+  a Run directory's own output are held in memory whole, so give those a `--bbox` or `--mask-roi`. Not with
+  `--island-smooth`.
+- **Highlight panels.** `--channels K,K` alone drops the other labels before anything is counted. `--others COLOR`
+  in the blend and top modes averages COLOR with the highlighted colours. With `--pixel-mode majority` (or
+  `--island-smooth N`) every label competes first: `--others COLOR` paints the pixels another label won in COLOR,
+  `--others-as-background` leaves them black, so the panel has exactly the pixels the label owns in the full map
+  drawn with the same rule. The image record gives `n_pixels_highlighted` and `n_pixels_others`.
+  `draw molecules --channels` always lets every label compete (majority per pixel).
+- **`--mask-roi <roi>.geojson`** (every `draw` kind): a pixel is kept when its centre is inside the polygon (any
+  polygon of the file); the rest takes the background colour (black; `draw raster --background`; `draw molecules
+  --background-color`). The polygon is in the Catalog's µm, whatever the `--orient` / `--rotate-deg`. With `--bbox`
+  several masked panels share one frame; without `--bbox` and `-r` the frame is the polygon's box + `--pad`.
+  `--outline` without `-r` outlines the mask. The mask is applied to the finished map (after `--fill-empty`) and is
+  recorded in the `<png>.json` sidecar (`mask_roi`) and the provenance.
+
+```bash
+cartoagent draw factors -d <ds> -s <sample> -l <model> --bbox <X0 Y0 X1 Y1> --mask-roi <roi>.geojson \
+    --pixel-mode majority -o <out>.full
+cartoagent draw factors -d <ds> -s <sample> -l <model> --bbox <X0 Y0 X1 Y1> --mask-roi <roi>.geojson \
+    --channels <K> --colors "#ffd000" --others-as-background -o <out>.K
+```
+
+## Scale-bar label in print units
+
+`--scalebar UM` draws the bar at the bottom right. Its label font is (shorter image side / 22) pixels unless
+`--scalebar-pt PT --print-width-mm MM` are given: then it is PT points on a page where the image (as displayed,
+after `--orient`) is MM wide, i.e. PT × 0.3528 mm × (image width in pixels / MM) pixels. The sidecar records
+`scalebar.label_px` and `scalebar.label_pt`. `plot panel` adds no bar of its own on an image that already carries
+one.
+
 ## Orientation
 
 - `--orient SPEC` on every `draw` subcommand, `roi show` and `plot panel`: `raw` (default, y down), `yup`
@@ -67,7 +109,7 @@ missing stays black. Not combinable with `--channels/--colors`. Flows between gr
   caption), `draw factors --scale 2`, or `draw cells --cell-model <square id>` (`--unlabeled none` hides
   off-tissue squares).
 - `--fill-empty 2 --fill-dim 0.5` dims-fills empty pixels near drawn ones on sparse maps (display only; say so).
-- `--island-smooth N` removes speckle (implies `--top-only`).
+- `--island-smooth N` removes speckle (one label per pixel, then isolated pixels take their neighbours' label).
 
 ## Panels
 

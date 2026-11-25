@@ -58,7 +58,11 @@ CHIP_EDGE = "#333333"                        # colour chip outline
 SEP = "#c8c8c8"                              # theme separators
 BRACKET = "#333333"                          # theme brackets
 SIZE_TITLE = "Share of gene's\nmolecules\n(within method)"
-CBAR_TITLE = "log2 enrichment\nvs other labels\n(within method)"
+# the colour-bar title: "log" with a subscript 2 (mathtext, set in the text font by \mathregular)
+CBAR_TITLE = "log$_\\mathregular{2}$ enrichment\nvs other labels\n(within method)"
+MINUS = "−"                             # a true minus sign in the colour-bar tick labels
+ROW_PAD_MM = 9 / 72 * 25.4                   # row names end this far left of the plot (their tick pad, 9 pt)
+TITLE_ALIGNS = ("left", "right")             # block titles: from the figure's left edge, or ending at the row names
 SRC_PUNKST = "punkst_fold_change"
 SRC_RATIO = "pseudobulk_rate_ratio"
 
@@ -376,7 +380,12 @@ def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
     As the source: a header wider than its bracket (+0.6 mm; minus hdr_pad) wraps once (at ' / ', else at the first
     space), then shrinks down to HDR_MIN_FS. Added here: a header that still runs into the previous one (narrow
     themes of one or two genes) is raised above its neighbours, with a thin leader down to its bracket, so
-    neighbouring headers never overlap."""
+    neighbouring headers never overlap.
+
+    A header whose name holds a line break of its own ('Neonatal /\\nembryonic') keeps exactly those lines (it is
+    never wrapped again, only shrunk) and stays level, without a leader: when it runs into a neighbour, the
+    neighbour is raised instead. Only when two such headers side by side run into each other is the second one
+    raised, since headers never overlap. Raised headers that would run into each other are stacked."""
     out, xs = [], 0
     for th, gs in gene_blocks:
         x0, x1 = xs + 0.1, xs + len(gs) - 0.1
@@ -384,7 +393,8 @@ def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
         if not th:
             continue
         avail = (x1 - x0) * cell + 0.6
-        label = th if text_mm(th, fs) <= avail - hdr_pad else \
+        given = "\n" in th                          # the lines were chosen in the theme name
+        label = th if given or text_mm(th, fs) <= avail - hdr_pad else \
             th.replace(" / ", "/\n", 1) if " / " in th else th.replace(" ", "\n", 1)
         lines = label.split("\n")
         widest = max(text_mm(line, fs) for line in lines)
@@ -392,29 +402,42 @@ def theme_headers(gene_blocks, cell, fs, text_mm, hdr_pad=0.0):
         w = max(text_mm(line, hfs) for line in lines)
         cx = ((x0 + x1) / 2 + 0.1) * cell          # mm from the plot's left edge (xlim starts at -0.1)
         out.append({"x0": x0, "x1": x1, "label": label, "fs": hfs, "left_mm": cx - w / 2, "right_mm": cx + w / 2,
-                    "height_mm": len(lines) * hfs * 25.4 / 72 * 1.05, "raise_mm": 0.0})
-    up, prev = [], None
-    for h in out:
-        if prev is not None and prev not in up and h["left_mm"] < prev["right_mm"] + HDR_GAP_MM:
-            up.append(h)
-        prev = h
+                    "height_mm": len(lines) * hfs * 25.4 / 72 * 1.05, "raise_mm": 0.0, "given_lines": given})
+    up = []
+    for i, h in enumerate(out):   # against every earlier header still at the base line (mostly the one before)
+        hit = [o for o in out[:i] if o not in up and h["left_mm"] < o["right_mm"] + HDR_GAP_MM]
+        if not hit:
+            continue
+        if not h["given_lines"] or any(o["given_lines"] for o in hit):
+            up.append(h)                            # two headers with their own lines: the second gives way
+        else:                                       # a header with its own lines stays low: raise the others
+            up += hit
     low = [h for h in out if h not in up]
     for h in up:   # just above the tallest low header it would run into (left or right neighbour)
         near = [o["height_mm"] for o in low if o["left_mm"] < h["right_mm"] + HDR_GAP_MM
                 and o["right_mm"] > h["left_mm"] - HDR_GAP_MM]
         h["raise_mm"] = max(near + [0.0]) + 0.3
+    done = []
+    for h in sorted(up, key=lambda o: o["left_mm"]):   # a raised header that runs into another raised one goes above it
+        for o in done:
+            if (o["left_mm"] < h["right_mm"] + HDR_GAP_MM and o["right_mm"] > h["left_mm"] - HDR_GAP_MM
+                    and h["raise_mm"] < o["raise_mm"] + o["height_mm"] + 0.3
+                    and o["raise_mm"] < h["raise_mm"] + h["height_mm"] + 0.3):
+                h["raise_mm"] = o["raise_mm"] + o["height_mm"] + 0.3
+        done.append(h)
     base = max((h["height_mm"] for h in out if not h["raise_mm"]), default=0.0)
     extra = max([h["raise_mm"] + h["height_mm"] - base for h in out if h["raise_mm"]] + [0.0])
     return out, extra
 
 
 def _cbar_labels(vlim):
+    """Tick labels of the colour bar, with true minus signs (U+2212), not hyphens."""
     v = float(vlim)
-    return [f"<-{v:g}", f"{-v / 2:g}", "0", f"{v / 2:g}", f">{v:g}"]
+    return [f"<{MINUS}{v:g}", f"{MINUS}{v / 2:g}", "0", f"{v / 2:g}", f">{v:g}"]
 
 
 def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", share_ref=SHARE_REF,
-                 font_size=6.5, hdr_pad=0.0, size_title=SIZE_TITLE, cbar_title=CBAR_TITLE):
+                 font_size=6.5, hdr_pad=0.0, size_title=SIZE_TITLE, cbar_title=CBAR_TITLE, block_title_align="left"):
     """Draw the manuscript dot plot from a tidy table (TIDY_COLS; order of first appearance = order of blocks,
     rows within a block, genes and themes). Returns (fig, info) with info {width_mm, height_mm, genes, themes,
     blocks: [(title, [labels])], side_legend}.
@@ -423,10 +446,14 @@ def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", s
     above each block at the left edge; row labels with a colour chip beside them; theme brackets and headers above
     the first block (a header that does not fit wraps once, then shrinks to >= 4.6 pt; hdr_pad = mm of free space
     required around each header) and light separators between themes; italic gene names rotated under the last
-    block; the size legend and the colour bar at the right (side by side when the plot is short)."""
+    block; the size legend and the colour bar at the right (side by side when the plot is short).
+    block_title_align 'right': each block title ends where the row names end (right-aligned with them) instead of
+    starting at the figure's left edge; the left margin grows when a title is wider than the row names."""
     import matplotlib as mpl
     import matplotlib.pyplot as plt
 
+    if block_title_align not in TITLE_ALIGNS:
+        raise UserFixableError(f"block titles are aligned {' or '.join(TITLE_ALIGNS)}, not '{block_title_align}'")
     check_tidy(tab)
     fs = float(font_size)
     small = fs - 0.5
@@ -468,7 +495,10 @@ def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", s
     hdr_x0 = h0["left_mm"] if h0 else plot_w
     # (the source clipped hdr_x0 - 1 at 0; a header wider than its bracket can start left of the plot, so here the
     # title then moves left of it instead of running into it)
-    left = 1.0 + max(lab_w, title_w - min(plot_w * 0.3, hdr_x0 - 1.0, 0.2 * cell - 0.6))
+    if block_title_align == "right":   # the title ends at the row names' right edge: it needs its whole width there
+        left = 1.0 + max(lab_w, title_w + ROW_PAD_MM)
+    else:
+        left = 1.0 + max(lab_w, title_w - min(plot_w * 0.3, hdr_x0 - 1.0, 0.2 * cell - 0.6))
     height = top + bottom + n_rows * cell + gap * (len(blocks) - 1)
     # the stacked legends need ~ 53 mm; a short plot gets the colour bar beside the size legend instead
     side = height < 55.0
@@ -528,8 +558,9 @@ def plot_dotplot(tab, title="", vlim=VLIM, cell_mm=CELL_MM, size_scale="sqrt", s
         else:
             ax.set_xticklabels([])
             ax.tick_params(axis="x", length=0)
-        fig.text(1.0 / width, (y_cursor + gap + h + 0.35) / height, b, ha="left", va="bottom", fontsize=fs,
-                 fontweight="bold")
+        right = block_title_align == "right"
+        fig.text((left - ROW_PAD_MM if right else 1.0) / width, (y_cursor + gap + h + 0.35) / height, b,
+                 ha="right" if right else "left", va="bottom", fontsize=fs, fontweight="bold")
     ax0 = axes[0]
     for h_ in hdrs:
         ax0.annotate("", xy=(h_["x0"], -0.25), xytext=(h_["x1"], -0.25), xycoords="data", annotation_clip=False,

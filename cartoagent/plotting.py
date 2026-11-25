@@ -516,14 +516,15 @@ def _band(x0, x1, y0t, y0b, y1t, y1b, curvature=0.5):
     return MPath(verts, codes)
 
 
-def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None):
+def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None, align="center"):
     """Node and band geometry (mm, y down) for `alluvial`.
 
     columns: [{'nodes': [{'key', 'mass', ...}] in top-to-bottom order}]; flows: [(col, key_from,
     key_to, mass)] between column col and col+1. Node heights are proportional to mass on one
     scale for all columns (the tallest column fills `height` minus its gaps; `small(col, node)` True
     -> a narrower `small_gap` after that node, so tiny nodes do not spread a column). Bands leave a node in
-    the order of their targets and enter in the order of their sources. Returns (nodes
+    the order of their targets and enter in the order of their sources. align: 'center' (a shorter column sits
+    in the middle of `height`) or 'top' (every column starts at the top). Returns (nodes
     {(col, key): (y0, y1)}, bands [(col, key_from, key_to, mass, y0t, y0b, y1t, y1b)])."""
     small_gap = gap if small_gap is None else small_gap
 
@@ -537,7 +538,7 @@ def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None):
     nodes, order = {}, {}
     for ci, c in enumerate(columns):
         used = tot[ci] * scale + sum(gp[ci])
-        y = (height - used) / 2
+        y = 0.0 if align == "top" else (height - used) / 2
         for i, n in enumerate(c["nodes"]):
             h = n["mass"] * scale
             nodes[(ci, n["key"])] = (y, y + h)
@@ -565,11 +566,18 @@ def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None):
 def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band_alpha=0.45,
              band_color="source", min_label=0.01, label_fontsize=None, title_fontsize=None,
              footers=None, label_gap=1.0, node_edge=None, footer_fontsize=None, label_weight="normal",
-             brackets=None):
+             brackets=None, align="center", small_gap=None, label_collide="spread", label_box=True):
     """node_edge: (colour, width in pt) outline of every node (default: a thin grey edge on near-white nodes only).
     brackets: per column a list of {'first', 'last' (node keys), 'label', 'color'}: a bracket beyond the node
     labels spanning the nodes first..last, with its label outside it (label groups, `sankey --group-headers`);
     drawn on the first and last columns only (inner columns would cross the bands).
+    align: 'center' (default) or 'top' columns (alluvial_layout). gap: mm between nodes; small_gap: mm next to a
+    node below min_label (default 0.35 x gap). label_collide: 'spread' (default: labels that would overlap move
+    apart both ways, a leader line joins a moved label to its node) or 'down' (each label that would overlap the
+    one above moves down only, no leader lines; labels may then end below the diagram: the footers move below
+    the lowest label, and the geometry's 'label_bottom' says how far down, in mm, the labels reach, so the caller
+    can leave that room under the axes). label_box False: middle-column labels keep their white halo
+    but lose the pale box behind them.
     Draw an alluvial (Sankey) diagram into a new axes at (x, y) mm of size width x height mm.
 
     columns: [{'title': str, 'nodes': [{'key', 'label', 'color', 'mass', 'pct'}]}] (nodes in
@@ -590,7 +598,7 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
     xs = [0.0] if nc == 1 else [i * (width - node_w) / (nc - 1) for i in range(nc)]
     nodes, bands = alluvial_layout(columns, flows, height, gap,
                                    small=lambda ci, n: n.get("pct") is None or n["pct"] < min_label,
-                                   small_gap=0.35 * gap)
+                                   small_gap=0.35 * gap if small_gap is None else small_gap, align=align)
     colors = {(ci, n["key"]): n["color"] for ci, c in enumerate(columns) for n in c["nodes"]}
     for ci, a, b, m, y0t, y0b, y1t, y1b in bands:
         c = colors[(ci, a)] if band_color == "source" else colors[(ci + 1, b)] if band_color == "target" \
@@ -601,6 +609,7 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
     halo = [patheffects.withStroke(linewidth=1.6, foreground="white")]
     line_h = fs * PT_TO_MM * 1.15
     texts = {}
+    label_bottom = height   # the lowest label edge (mm, y down); below `height` only with label_collide 'down'
     for ci, c in enumerate(columns):
         labs = []
         for n in c["nodes"]:
@@ -615,12 +624,18 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
         if not labs:
             continue
         want = [yc for yc, _ in labs]
-        got = spread_positions(want, line_h, lo=line_h / 2 - 1.0, hi=height - line_h / 2 + 0.6)
+        if label_collide == "down":   # each label at its node, or just below the one above it
+            got = []
+            for yc in want:
+                got.append(yc if not got else max(yc, got[-1] + line_h))
+            label_bottom = max(label_bottom, got[-1] + line_h / 2)
+        else:
+            got = spread_positions(want, line_h, lo=line_h / 2 - 1.0, hi=height - line_h / 2 + 0.6)
         left = ci == 0 and nc > 1
         xt = xs[ci] - label_gap if left else xs[ci] + node_w + label_gap
         inner = not (left or ci == nc - 1)   # a middle column: its labels lie over the bands leaving it
         for (yc, txt), yl in zip(labs, got):
-            if abs(yl - yc) > 0.3:
+            if abs(yl - yc) > 0.3 and label_collide != "down":
                 xa = xs[ci] if left else xs[ci] + node_w
                 xm = xt + (0.6 if left else -0.6) * label_gap
                 ax.plot([xa, xm], [yc, yl], color=MUTED, lw=0.3, zorder=4)
@@ -628,8 +643,8 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
                 ax.text(xt, yl, txt, ha="right" if left else "left", va="center", fontsize=fs, color=INK,
                         fontweight=label_weight, zorder=5, path_effects=halo if inner else None,
                         # a pale backing, so the text reads on a dark or busy band (the band still shows through)
-                        bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.5} if inner
-                        else None))
+                        bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.5}
+                        if inner and label_box else None))
     if brackets:
         _alluvial_brackets(fig, ax, brackets, texts, nodes, xs, node_w, label_gap, fs)
     tfs = title_fontsize or plt.rcParams["axes.titlesize"]
@@ -638,10 +653,11 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
         if c.get("title"):
             ax.text(xa, -2.0, c["title"], ha="center", va="bottom", fontsize=tfs, fontweight="bold", clip_on=False)
         if footers and footers[ci]:
-            ax.text(xa, height + 2.2, footers[ci], ha="center", va="top",
+            ax.text(xa, label_bottom + 2.2, footers[ci], ha="center", va="top",
                     fontsize=footer_fontsize if footer_fontsize else fs - 0.5, color=MUTED,
                     clip_on=False)
-    return ax, {"nodes": geom, "x": xs, "node_w": node_w, "width": width, "height": height}
+    return ax, {"nodes": geom, "x": xs, "node_w": node_w, "width": width, "height": height,
+                "label_bottom": label_bottom}
 
 
 BRACKET_TICK = 0.8   # mm: the bracket's end ticks, pointing back at the nodes

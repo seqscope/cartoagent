@@ -42,6 +42,10 @@ not and also when it is otherwise up to date, because no notebook of a Runbook m
 names another Runbook (`cartoagent.runbook.run_elsewhere`): it was copied here with its outputs and results,
 and running it here is what makes them this Runbook's own.
 
+--threads N (or the global `cartoagent -t N notebook run`) sets CARTOAGENT_THREADS=N for the session and so for
+every step, each of which is a process of its own; without it the steps read CARTOAGENT_THREADS as it is, else 8.
+The thread count is not part of a step's hash.
+
 --cells runs, in a fresh session, the needs / makes cell, the cells above the last chosen cell that set values,
 and the chosen cells. Their entries in the run file are marked as not from a clean run, so for what they wrote
 `notebook status` says that its results come from cells run one at a time until the whole notebook is run clean.
@@ -56,12 +60,15 @@ come out the same (`cartoagent.notebook.runner`, "The session"). When that way c
 run: exit code 5 with the `error` key `NoLocalConnection`, and a message that says what to tell the user.
 """
 
+import contextlib
+import os
 import re
 import shutil
 import sys
 
 from cartoagent import cli, errors, item_notebook, tools
 from cartoagent.cli import echo
+from cartoagent.figure_commands import ExampleHelp
 from cartoagent.notebook import runner, status as S
 
 from . import _common as C
@@ -75,7 +82,13 @@ def register(sub):
         description="Run notebooks of a Runbook in a fresh session: by name, the out-of-date ones "
                     "(--out-of-date with --all or names; alone it only lists them and exits 3), or all of them "
                     "(--all). Makers run before their readers. --cells runs chosen cells of one notebook, which "
-                    "is not a clean run. Needs the extra: pip install 'cartoagent[notebook]'.")
+                    "is not a clean run. Needs the extra: pip install 'cartoagent[notebook]'.",
+        epilog="example:\n"
+               "  cartoagent notebook run 01-regions --runbook NAME\n"
+               "  cartoagent notebook run --out-of-date --all --threads 2 --runbook NAME\n\n"
+               "The first line runs one notebook by its name. The second runs every notebook that is out of date, "
+               "and the tools of every step use 2 threads.",
+        formatter_class=ExampleHelp)
     p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK", help=C.NOTEBOOK_HELP)
     C.add_runbook_arg(p)
     p.add_argument("--out-of-date", action="store_true",
@@ -94,6 +107,10 @@ def register(sub):
                    help="longest time for one cell (default: no limit)")
     p.add_argument("--keep-going", action="store_true",
                    help="after a failure go on with the notebooks that do not need the one that failed")
+    p.add_argument("--threads", dest="step_threads", type=int, default=None, metavar="N",
+                   help="threads for the tools of every step (sets CARTOAGENT_THREADS for the steps; each step is "
+                        "a process of its own). The same as `cartoagent -t N notebook run`. Default: "
+                        "CARTOAGENT_THREADS, else 8. The count is not part of a step's hash")
     p.add_argument("--no-save", action="store_true",
                    help="do not write the outputs back into the notebook file. The run file is still written and "
                         "says that the outputs were not stored, so the notebook is not ready to hand over until "
@@ -348,7 +365,41 @@ def _say(res):
              + f": {res.get('message')}")
 
 
+def step_threads(args):
+    """The thread count the steps get: `notebook run --threads N`, else the global `cartoagent -t N`; None when
+    neither was given (the steps then read CARTOAGENT_THREADS as it is, else 8)."""
+    n = getattr(args, "step_threads", None)
+    if n is None:
+        n = getattr(args, "threads", None)
+    if n is not None and n < 1:
+        raise errors.UsageError(f"--threads takes a number of threads of 1 or more, got {n}")
+    return n
+
+
+@contextlib.contextmanager
+def threads_for_steps(n):
+    """CARTOAGENT_THREADS=n in this process's environment while the notebooks run: the session and every step
+    process start from it (cartoagent.notebook.runner and cartoagent.nb copy os.environ). Put back afterwards."""
+    if n is None:
+        yield
+        return
+    old = os.environ.get("CARTOAGENT_THREADS")
+    os.environ["CARTOAGENT_THREADS"] = str(int(n))
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop("CARTOAGENT_THREADS", None)
+        else:
+            os.environ["CARTOAGENT_THREADS"] = old
+
+
 def run(args):
+    with threads_for_steps(step_threads(args)):
+        return _run(args)
+
+
+def _run(args):
     root = C.need_layout(C.runbook_root(args, near=args.notebooks))
     if args.cells and (args.all or args.out_of_date or len(args.notebooks) != 1):
         raise errors.UsageError("--cells takes exactly one NOTEBOOK and neither --all nor --out-of-date")

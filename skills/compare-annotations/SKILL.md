@@ -102,6 +102,22 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
   `--bars top[,right]` adds stacked share bars, `--others` lumps the labels not shown into 'All other <layer>
   labels' (summed mass), `--coverage` prints 'Labelled in both'. `--name-genes 2` cuts gene lists in names to two
   genes.
+- Print options of the dot style (the defaults draw the figure above):
+  - sizes: `--cell-mm` is the column width, `--row-mm` the row height, `--dot-max-mm` the diameter of a 100% dot,
+    `--right-bar-mm` the width of the right bars;
+  - `--col-rotation 45` slants the column names; `--grid both|rows|columns|none` sets the grid lines through the
+    dots;
+  - `--bar-labels top:share` (with `--bars top`) prints each column label's share of the region above its bar,
+    '23' from 10% and '4.5' below; the share is the crosstab's column mass, or the `fraction` of a
+    `--composition <out>.composition.tsv` table;
+  - wording: `--bar-titles "TOP;RIGHT"` (`\n` breaks a line), `--size-title`, `--color-title "log₂FC"` (subscripts
+    drawn in the figure's font, true minus signs on the ticks), and `--titles ' ,Cells'` leaves an axis without a
+    name;
+  - `--legend-below` puts the legends under the right bars.
+
+```
+cartoagent plot crosstab <out>.xt.crosstab.tsv --style dot --bars top,right --bar-labels top:share --cell-mm 5.1 --row-mm 2.9 --col-rotation 45 --color-title "log₂FC" --legend-below -o <out>.xt.dot
+```
 - Marker genes by label, for one or several layers: `plot dotplot`, section 1c.
 - **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> -a
   <joint model> -b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
@@ -227,6 +243,9 @@ cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members
 - `--group-mode color` keeps one node per label, coloured by its group and ordered by group then mass; its flows
   summed by group equal the merged Sankey (the run checks this: `group_flow_check` in the provenance).
   `--group-headers` adds a bracket with the group name beside each group's nodes.
+- **For print** (the look only): `--total-width-mm` (the whole figure with its labels), `--align top`,
+  `--node-gap-mm`, `--label-collide down`, `--no-label-box`, `--band-alpha`, `--node-outline-color`; `plot
+  dotplot --block-title-align right`. Skill `display-items`, reference `item-conventions.md`, says what each does.
 - **Label modes with member ids** (`--label-mode` of `sankey`, `plot crosstab`, `plot composition`, `plot
   marker-shares`, `plot ceiling`, `plot dotplot`): `K`, `name`, `K:name`, and for label groups `members:name`
   ('10, 37 Macrophage', the K each group holds first) or `name (members)` ('Macrophage (10, 37)'). Background

@@ -80,6 +80,18 @@ ROWS = [
      "steps": ["marker-ceiling", "plot ceiling"],
      "skill": "compare-annotations",
      "example": "cartoagent plot ceiling OUT.ceiling.tsv -o OUT"},
+    {"id": "neighbours-table",
+     "ask": "do two labels sit next to each other (co-localize, neighbourhood): a table of label pairs within a "
+            "radius, per region, against a spatial null",
+     "steps": ["coexp"],
+     "skill": "characterize-programs",
+     "example": "cartoagent coexp -d DS -m MODEL -r ROIS.geojson -k all --soft --radii 7,15,30 -o OUT.soft"},
+    {"id": "neighbours-figure",
+     "ask": "which labels sit next to one label, region by region: a grid of partners by regions with the calls "
+            "and how many regions repeat them",
+     "steps": ["coexp --soft", "coexp --hard", "coexp calls", "plot coexp"],
+     "skill": "characterize-programs",
+     "example": "cartoagent plot coexp OUT.calls.tsv -d DS -o OUT"},
     {"id": "similarity",
      "ask": "similarity heatmap between the factors of two models",
      "steps": ["compare-models", "plot similarity"],
@@ -214,6 +226,30 @@ EXAMPLES = {
                   "cartoagent plot similarity OUT.compare-models.tsv -o OUT"],
         "note": "The first line writes OUT.compare-models.tsv and a first heatmap; the second redraws the "
                 "heatmap with other options."},
+    "coexp": {
+        "lines": ["cartoagent coexp -d DS -m MODEL -r ROIS.geojson -k all --soft --radii 7,15,30 --window-um 250 "
+                  "--windows-table --report-min-share 0.001 -o OUT.soft",
+                  "cartoagent coexp -d DS -m MODEL -r ROIS.geojson -k all --hard --radii 7,15,30 --window-um 250 "
+                  "--report-min-share 0.001 -o OUT.hard"],
+        "note": "Each line writes one result block per ROI of ROIS.geojson to its OUT.*.pairs.tsv: fold = "
+                "observed / expected for every pair of labels within 7, 15 and 30 um and in the rings between "
+                "them. Keep -k all: the expected counts are fitted over the full table of labels, so a shorter "
+                "list changes them. The second line repeats the run with one label per pixel; `cartoagent coexp "
+                "calls` needs both. " + DS_NOTE},
+    "coexp calls": {
+        "lines": ["cartoagent coexp calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
+                  "--ring 15-30 -o OUT",
+                  "cartoagent plot coexp OUT.calls.tsv -d DS -o OUT"],
+        "note": "12 is the id of the focus label. Writes OUT.calls.tsv (focus x partner x region) and "
+                "OUT.replication.tsv (focus x partner: regions with a clear call / testable regions)."},
+    "plot coexp": {
+        "lines": ["cartoagent coexp calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
+                  "--ring 15-30 -o OUT",
+                  "cartoagent plot coexp OUT.calls.tsv -d DS --groups 'replicated:31,5;not replicated:27,8' "
+                  "--cols roi_a,roi_b,roi_c --print-width-mm 120 -o OUT"],
+        "note": "Rows are the partners of the focus label, columns the regions. --groups sets the rows and their "
+                "headers (or --rows 31,5,27 for the order alone); leave both out to show every partner. -d gives "
+                "the label names and the colour chips. Also writes OUT.coexp.tsv, the cells it drew."},
     "de region": {
         "lines": ["cartoagent de region -d DS -r A.geojson -r B.geojson -o OUT",
                   "cartoagent plot de OUT.A_vs_B.tidy.tsv -d DS --style both -o OUT"],
@@ -231,8 +267,12 @@ EXAMPLES = {
                   "cartoagent plot profile OUT.profile.tsv -d DS --smooth 3 -o OUT"],
         "note": DS_NOTE},
     "draw factors": {
-        "lines": ["cartoagent draw factors -d DS -r ROI.geojson --pad 40 --outline -l LAYER_A,LAYER_B -o OUT"],
-        "note": "One map per layer, each with its legend. " + DS_NOTE},
+        "lines": ["cartoagent draw factors -d DS -r ROI.geojson --pad 40 --outline -l LAYER_A,LAYER_B -o OUT",
+                  "cartoagent draw factors -d DS -l LAYER --bbox X0 Y0 X1 Y1 --mask-roi ROI.geojson "
+                  "--pixel-mode majority -o OUT"],
+        "note": "One map per layer, each with its legend. The second line draws only what lies inside the "
+                "polygon, in the frame X0 Y0 X1 Y1, each pixel in the colour of its most frequent label. "
+                + DS_NOTE},
     "draw genes": {
         "lines": ["cartoagent draw genes -d DS -r ROI.geojson --pad 40 -g GENE1,GENE2 --density-background -o OUT"],
         "note": DS_NOTE},
@@ -290,7 +330,10 @@ EXAMPLES = {
         "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
         "note": "The images come from `cartoagent draw`, whose files beside each image give its scale. An "
                 "image drawn with `cartoagent draw --scalebar` keeps its own scale bar and gets no second one "
-                "here. For a title that holds a comma, give --titles once per image."},
+                "here. For a title that holds a comma, give --titles once per image. For a map at its printed "
+                "size, made as an item of its own: --panel-mm 35.8 --strip-mm 7.53 --letter A --title 'One\\ntwo' "
+                "--legend-inside LAYER:K,K --legend-shares COMPOSITION.tsv:ROI --scale-bar 200 --scale-bar-where "
+                "black-space (also --inset IMAGE.png, --roi-style solid, --overview-connectors sides)."},
     "plot dotplot": {"lines": DOTPLOT_LINES, "note": DOTPLOT_NOTE,
                      "title": "example (two layers in one region; run the first two lines once per layer; the "
                               "last line draws the figure again with wider cells):"},

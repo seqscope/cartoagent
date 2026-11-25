@@ -17,6 +17,7 @@ use_directory_urls: false     # site/ also browsable from file:// (search needs 
 exclude_docs: |
   hooks/
   adr/
+  upstream/
 
 hooks:
   - docs/hooks/generated_pages.py

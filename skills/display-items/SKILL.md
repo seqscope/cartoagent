@@ -80,7 +80,8 @@ the Report then says: section 10, step i).
 - **Composition and crosstabs:** `plot composition -k LAYER:K,K --missing` (coverage shown), one fixed `--cols`
   list for every crosstab of a region, `--segment-labels none` when K ids repeat across methods.
 - **Focus variants:** a panel with only the labels the claim is about (`--channels K,K --others "#404040"
-  --top-only`) sits next to the full-label panel.
+  --pixel-mode majority`, or `--others-as-background`) sits next to the full-label panel drawn with
+  `--pixel-mode majority`, so both give a pixel to the same label (`--top-only` averages colours instead).
 
 ## 4. The dot-plot standard
 
@@ -93,7 +94,11 @@ never draw one with your own plotting code:
   methods. For a kept figure, keep its table `<out>.dotplot.tsv` and change only the look with `--tidy`
   (`--cell-mm`, the order of the genes), so that the numbers do not move.
 - `plot crosstab --style dot`: label A x label B in the same encoding (size = share of the row label, colour =
-  log₂ observed/expected), with `--bars`, `--others` and `--coverage` when the comparison needs them.
+  log₂ observed/expected), with `--bars`, `--others` and `--coverage` when the comparison needs them. For a
+  print figure: `--cell-mm` (column width) with `--row-mm` and `--dot-max-mm`, `--col-rotation 45`,
+  `--bar-labels top:share` (each column label's share of the region above its bar; `--composition` for the
+  composition table's shares), the wording (`--bar-titles 'TOP;RIGHT'`, `--size-title`, `--color-title
+  'log₂FC'`, blank `--titles ' , '`), `--legend-below`, `--grid`, `--right-bar-mm`.
 - `plot marker-shares`: the share of each marker set's molecules in its matching labels per layer, from
   `composition --gene-sets`.
 
@@ -175,6 +180,45 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
 - A script of your own that draws something no command draws is named once in `runbook.yaml` with its reason
   (`own_scripts: {<script path>: "<why no command does this>"}`), so that `runbook check` notes it instead of
   warning on every check.
+
+**A print row of maps** (each map an item of its own, then one `figures compose` row). `plot panel` adds what a
+map needs at its printed size, so no layout script is needed:
+
+```bash
+cartoagent plot panel <map>.png --panel-mm <width mm> --strip-mm 7.53 --letter A \
+    --title "First line\nsecond line" \
+    --legend-inside <layer>:<draw legend>.tsv:<K,K,K> --legend-shares <out>.composition.tsv:<roi> \
+    --scale-bar 200 --scale-bar-pt 7 --scale-bar-where black-space \
+    --inset <closer draw>.png --inset-pos lower-left --inset-frac 0.56 --inset-scale-bar 50 \
+    -r <region>.geojson --roi-style solid -o <out>
+cartoagent plot panel <whole section>.png --panel-mm <width mm> --strip-mm 7.53 --letter E \
+    --overview-box <xmin,ymin,xmax,ymax | region.geojson> --overview-connectors sides --scale-bar 0 -o <out>
+cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --width-mm 183 --gap-mm 1 -o <page>
+```
+
+- `--strip-mm MM` keeps a strip exactly MM high above the image, with or without a title, and writes the figure
+  at exactly its size (no margin): give every item of the row the same `--strip-mm` and `--panel-mm` and they
+  line up in `figures compose` (use no `--letters` there). `figures compose` gives the cells of a row one height,
+  so draw every map of the row over a box of one shape (the whole-section image too), or an item is resized and
+  its strip with it. The letter (`--letter`) is 14 pt bold at the top left;
+  the title (`--title`; type `\n` for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
+  the letter. 7.53 mm holds the letter and two title lines.
+- `--legend-inside LAYER:[COLORS.tsv:]K,K` draws the legend inside the map, one line per label (a 1.6 mm square
+  and "K name" in 5 pt bold), at the top-most place where under 0.3 % of its box is drawn; when there is none,
+  under 3 %, then 5 % (the result says which). `--legend-shares COMPOSITION.tsv[:ROI]` adds each
+  label's share ("K name 77.7%", from the `fraction` column of `cartoagent composition`): say in the caption
+  what the shares are shares of.
+- `--scale-bar UM` with `--scale-bar-where black-space|lower-left|lower-right` draws a bar 0.5 mm thick with its
+  label beside it ("200 µm", "2 mm"), at `--scale-bar-pt` points; `--scale-bar-label` replaces the text. One
+  bar for a row of maps at one scale is enough: give the other items `--scale-bar 0`.
+- `--inset IMAGE.png` puts a closer `cartoagent draw` of a small box over a corner (`--inset-pos`, width
+  `--inset-frac` of the panel, white border) and marks that box on the map with a solid white line, placed from
+  the two images' sidecars; `--inset-scale-bar UM` gives the inset its own bar.
+- `--overview-box` with `--overview-connectors sides` on a whole-section image (and no `--overview`) draws the
+  box and dashed lines from it to the image's left and right edges, top and bottom, so that on the page they
+  meet the panels placed left and right of it.
+- Open each PNG: check that the legend covers nothing that matters, and that every text is at least 5 pt
+  (`cartoagent figures check`).
 
 **Reproducing a published figure.** Before you compare your numbers with a published panel, find the script and
 the tables that made the published number, and say which they are. A draft panel and the final analysis of one

@@ -12,7 +12,10 @@ Record is the same as from the command line.
     nb.step("draw factors", dataset="kidney-sc", top_only=True, pad=25, out="cache/maps/glom")
                                    one cartoagent command. key=value becomes --key value ('_' becomes '-', a
                                    one-letter key becomes -k value, True gives the flag alone, False and None
-                                   are left out, a list repeats the option, lambda_= gives --lambda);
+                                   are left out, a list repeats the option (layer=["a", "b"] gives
+                                   --layer a --layer b), a tuple gives one option with several values
+                                   (rect=(0, 0, 10, 10) gives --rect 0 0 10 10; a list of tuples repeats it),
+                                   lambda_= gives --lambda);
                                    out= is written last as --out. text=True (not passed to the command) also
                                    shows what the command printed when it made no file (`info` and the like)
     nb.script("scripts/tiles.py", seed=1, out="results/tiles")
@@ -456,9 +459,11 @@ def _option_args(options):
             continue
         if value is True:
             out.append(flag)
-        elif isinstance(value, (list, tuple)):
+        elif isinstance(value, tuple):        # one option with several values: rect=(0, 0, 10, 10)
+            out += [flag, *(str(v) for v in value)]
+        elif isinstance(value, list):         # the option repeated, once for each value (a tuple: several values)
             for v in value:
-                out += [flag, str(v)]
+                out += [flag, *(str(x) for x in v)] if isinstance(v, tuple) else [flag, str(v)]
         else:
             out += [flag, str(value)]
     return out

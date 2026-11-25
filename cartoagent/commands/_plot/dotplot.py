@@ -69,7 +69,8 @@ def register(sub):
     gx = src.add_mutually_exclusive_group()
     gx.add_argument("--genes", metavar="'THEME:G1,G2;THEME2:G3'",
                     help="genes in display order, grouped into themes ('THEME:' optional: no bracket). Write \\n "
-                         "inside a theme name for a line break in its heading ('Proximal\\ntubule:LRP2,CUBN')")
+                         "inside a theme name for a line break in its heading ('Proximal\\ntubule:LRP2,CUBN'); "
+                         "a heading with its own line break keeps those lines and stays level with the others")
     gx.add_argument("--genes-tsv", metavar="GENES.tsv",
                     help="a TSV with a `gene` column and an optional `theme` column, in display order")
     src.add_argument("--groups", metavar="GROUPS.tsv",
@@ -100,6 +101,9 @@ def register(sub):
     look.add_argument("--colors", action="append", default=[], metavar="LAYER:TSV",
                       help="colour table for a layer (K and hex columns, a cartloader -rgb.tsv or an `R G B "
                            "Color_hex Name` cmap). Repeatable. Default: the -d Dataset's colours, else generated")
+    look.add_argument("--block-title-align", choices=D.TITLE_ALIGNS, default="left",
+                      help="where the bold block titles sit: left (default) = from the figure's left edge; right = "
+                           "ending at the right edge of the row names, in line with them")
     look.add_argument("--title", help="small italic title at the top left (default: none)")
     look.add_argument("--font-size", type=float, default=6.5, help="base font size in pt (default 6.5)")
     look.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
@@ -374,12 +378,14 @@ def run(args):
         gene_blocks = D.parse_genes(args.genes) if args.genes else D.read_genes_tsv(args.genes_tsv)
         tab, info, pal = build_table(args, gene_blocks)
     fig, finfo = D.plot_dotplot(tab, title=args.title or "", vlim=args.vlim, cell_mm=args.cell_mm,
-                                size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size)
+                                size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size,
+                                block_title_align=args.block_title_align)
     prefix = _prefix(args)
     params = {"blocks": [{k: b[k] for k in ("title", "layer", "pseudobulk", "markers", "rows")} for b in info],
               "tidy": args.tidy, "genes": finfo["genes"], "themes": finfo["themes"], "vlim": args.vlim,
               "cell_mm": args.cell_mm, "size_scale": args.size_scale, "size_ref": share_ref,
               "label_mode": args.label_mode, "groups": args.groups, "pseudocount": D.PSEUDO,
+              "block_title_align": args.block_title_align,
               "size": "share_within_method = c_gk / c_g over all labels of the method",
               "colour": "log2 punkst de-chisq fold change where reported, else the pseudobulk rate ratio"}
     notes = {"enrichment_cells": {b["title"]: {"punkst": b["punkst_cells"], "ratio": b["ratio_cells"]}

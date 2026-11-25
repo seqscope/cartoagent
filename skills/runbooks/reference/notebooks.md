@@ -107,7 +107,7 @@ entry.
 
 | Call | What it does |
 |---|---|
-| `nb.step("<command>", ..., out="...")` | one cartoagent command. `key=value` becomes `--key value` (`_` becomes `-`, a one-letter key becomes `-k value`, `True` gives the flag alone, a list repeats the option); `out=` is `--out`. `text=True` also shows what a command printed when it made no file (`info`) |
+| `nb.step("<command>", ..., out="...")` | one cartoagent command. `key=value` becomes `--key value` (`_` becomes `-`, a one-letter key becomes `-k value`, `True` gives the flag alone, a list repeats the option: `layer=["a", "b"]` gives `--layer a --layer b`; a tuple gives one option with several values: `rect=(0, 0, 10, 10)` gives `--rect 0 0 10 10`, and a list of tuples repeats it); `out=` is `--out`. `text=True` also shows what a command printed when it made no file (`info`) |
 | `nb.script("scripts/<file>.py", ..., out="...")` | one saved script of the unit. A notebook runs only the scripts of its own folder: for a script of another unit, copy it into this unit's `scripts/`, or run the step in a notebook of the unit that owns it |
 | `nb.run_args([...], reads=[...])` | one ready argument list, everything after `cartoagent`. This is how a command found in a Record is copied into a notebook |
 | `nb.draw(description, out="...")` | every draw command of a view description (the map, section 6) |
@@ -155,7 +155,12 @@ cartoagent notebook run <notebook> --cells 3,5 --runbook <name>   # only these c
 cartoagent notebook run --out-of-date --runbook <name>            # runs nothing: lists what is out of date (exit 3)
 cartoagent notebook run --out-of-date --all --runbook <name>      # runs those, and every notebook without the outputs of a run
 cartoagent notebook run --all --runbook <name>                    # redoes the whole Runbook
+cartoagent notebook run <notebook> --threads 2 --runbook <name>   # every step's tools use 2 threads
 ```
+
+- **Threads.** Each step is a process of its own. `notebook run --threads N` (or `cartoagent -t N notebook run`)
+  sets `CARTOAGENT_THREADS=N` for every step of the run; without it the steps use `CARTOAGENT_THREADS`, else 8.
+  The thread count is not part of a step's hash or its cell, so the notebook text stays the same.
 
 - **A clean run** is the one that counts: another notebook or a display item trusts a result only when the step
   that wrote it last ran inside a clean run, with the code and inputs that are there now.

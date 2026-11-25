@@ -60,6 +60,9 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 - **For print, choose the scale from the size on the page.** A map shown W mm wide at D dpi has W / 25.4 x D
   pixels across; with a field F µm wide it needs F / (W / 25.4 x D) µm/px or finer (a 2 mm field at 85 mm and
   600 dpi: about 1 µm/px; a 500 µm field: 0.25 µm/px). A coarser map is enlarged on the page and shows its pixels.
+- **Scale-bar label in print:** `--scalebar UM` alone sizes its label from the image (shorter side / 22 pixels),
+  which is under 5 pt on a map printed 35 mm wide. For a figure give the size on the page:
+  `--scalebar UM --scalebar-pt 7 --print-width-mm <width of this image on the page>`.
 - **Turning by an odd angle** (`--rotate-deg` that is not a multiple of 90) gives stair-stepped edges between
   colours; add `--rotate-smooth 2` (or 3) for a figure. Each pixel then blends its neighbours, so do not read
   labels from such an image.
@@ -79,8 +82,20 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 
 ## Highlight and colour (decisions to agree with the user)
 
-- **A few labels:** `--channels K,K --colors "#hex,#hex" --others "#404040"` (black then means no label only);
-  add `--top-only` for hard labels, else say "posterior-blended" in the caption.
+- **How a pixel gets its colour** (`draw factors --pixel-mode`): by default, and also with `--top-only`, each
+  molecule is coloured and the colours of a pixel are averaged, so a pixel with molecules of two labels shows a
+  blend that belongs to neither (`--top-only` is not the majority label of the pixel). `--pixel-mode majority`
+  gives every pixel its most frequent top label (ties: the higher summed probability) in exactly that label's
+  colour; `--island-smooth N` does the same count and then removes isolated pixels. Say which rule a map uses in
+  the caption ("posterior-blended", "top label, averaged", "majority label per pixel").
+- **A few labels:** `--channels K,K --colors "#hex,#hex" --others "#404040"` (black then means no label only).
+  With `--channels` alone the other labels are dropped first, so a highlighted label is drawn wherever it has a
+  molecule. For a panel that shows only the pixels the label owns in the full map, add `--others-as-background`
+  (every label competes, the losers stay black) or `--pixel-mode majority --others "#404040"` (the losers muted),
+  and draw the full map with `--pixel-mode majority` too.
+- **Only one region** (`--mask-roi <roi>.geojson`, any `draw` kind): everything outside the polygon is
+  background; no `extract -r` first. Give several masked panels the same `--bbox` and they share one frame; the
+  mask follows `--orient` / `--rotate-deg`. Without `--bbox` and `-r` the frame is the polygon's box + `--pad`.
 - **Same biology, same colour across layers:** whole-Sample `crosstab --a <model> --b <cm>-cell --no-pvalue`,
   then `colors match <ct>.crosstab.tsv -d <ds> -s <sample> -o <colors/x>`, then
   `draw factors ... --colors <cm>-cell:<colors/x>.colors.tsv`. Check the `how` column (matched / shade / new):

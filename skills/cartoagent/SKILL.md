@@ -111,6 +111,8 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | stacked bars of composition, per region and layer | `composition`, then `plot composition` | `compare-annotations` |
 | marker shares: which labels receive the molecules of known marker genes | `composition --gene-sets`, then `plot marker-shares` | `compare-annotations` |
 | marker ceiling: the largest marker share any labelling could reach | `marker-ceiling`, then `plot ceiling` | `compare-annotations` |
+| do two labels sit next to each other (co-localize, neighbourhood): a table of label pairs within a radius, per region, against a spatial null | `coexp` | `characterize-programs` |
+| which labels sit next to one label, region by region: a grid of partners by regions with the calls and how many regions repeat them | `coexp --soft`, then `coexp --hard`, then `coexp calls`, then `plot coexp` | `characterize-programs` |
 | similarity heatmap between the factors of two models | `compare-models`, then `plot similarity` | `compare-models` |
 | differential expression between two regions or two Samples: volcano or dot plot | `de region` or `de samples`, then `plot de` | `compare-conditions` |
 | abundance of each factor across Samples: test and strip plot | `da samples`, then `plot da` | `compare-conditions` |
@@ -316,6 +318,7 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | what differs within each Factor between two ROIs or Samples? which genes differ between two regions, without labels? | `de region`, `de samples` (`--method pois\|nb`: whole Samples on hexagon units with the model's mixture); `de genes` (label-free, two regions of one Sample) |
 | which genes differ within one cell type between two groups of Samples (segmented cells)? | `sc mex`, then `de cells` |
 | does a Factor's share differ between groups of Samples? does it follow the donor? | `da samples` (Sample sheet groups), `plot da`; `samples profile` for evidence about each Sample |
+| do two labels sit next to each other (co-localize)? what is in the neighbourhood of a label, region by region? | `coexp` (run it `--soft` and `--hard`, keep `-k all`), `coexp calls`, `plot coexp` (`characterize-programs` skill, section 2a) |
 | which Factors carry a Factor's signal or a gene? how localized is a gene? surrogate markers for an off-panel gene? | `hosts`, `genes count / score / enrich`; `genesets ora` for gene sets in a ranked table (`genesets fetch msigdb` downloads MSigDB collections) |
 | how do labels and genes change along a line through the tissue? with the distance to a structure? across a curved band? | `profile axis`, `plot profile`; `profile axis-options` / `axis-pick` to choose the line; `profile distance` (then `profile meta` across donors); `profile band` (`gradient-profiles` skill) |
 | tissue domains from a model's hexagons (no new fit) | `domains partition`, then `domains subfloor`, `domains tree`, `domains compose` (`tissue-domains` skill) |

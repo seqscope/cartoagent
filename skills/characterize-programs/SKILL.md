@@ -4,7 +4,7 @@ description: >
   Work out what one or a few labels of a layer are (a factor, a cell cluster, an external label), or which label
   carries a named biology, with cartoagent: marker genes, size and location, which cells carry it, and a DRAFT
   name. Use for "what is factor K", "what is cluster X", "is this name right", "which factor is the immune / X
-  program", "where is factor K", "top genes of K". A whole layer: annotate-factors.
+  program", "where is factor K", "top genes of K", "is A next to B". A whole layer: annotate-factors.
 ---
 
 # Characterize programs
@@ -12,7 +12,8 @@ description: >
 **Scope in full.** Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation
 cell cluster, an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`,
 `plot markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,
-`roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which cell clusters carry it
+`roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which labels sit next to it (`coexp`,
+`plot coexp`: "do A and B sit next to each other / co-localize / neighbourhood"), which cell clusters carry it
 (`crosstab`), its vetting row (`annotate evidence --vet`), a reference cell type (`annotate reference`), how
 another Model splits it, and a DRAFT name chosen by the shared-core test (cell type vs program). Whole-layer naming
 is annotate-factors. Use for "what is factor K", "what is cluster X", "is this name right", "which factor is the
@@ -98,6 +99,38 @@ cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_b -o <out
   own hexagon frequency. A hotspot shows a Factor's peak; hosts show where most of it is. `--genes G,..` (with
   `-s all`) shows which Factors carry a gene in each Sample: a shared program can be carried by a different Factor
   in each Sample. Hexagons hold neighbouring cells: say co-location, never "the same cells".
+
+## 2a. Does it sit next to another label? (`coexp`, `coexp calls`, `plot coexp`)
+
+For "do A and B sit next to each other", "do they co-localize", "what is in the neighbourhood of K". `hosts` works
+on hexagons and has no null; `crosstab` is about the same molecule. `coexp` counts pairs of labels in different
+2 µm pixels within a radius, region by region, against a spatial null.
+
+```bash
+cartoagent coexp -d <ds> [-s <sample>] -m <model> -r <rois>.geojson -k all --soft --radii 7,15,30 --report-min-share 0.001 -o <out>.soft
+cartoagent coexp -d <ds> [-s <sample>] -m <model> -r <rois>.geojson -k all --hard --radii 7,15,30 --report-min-share 0.001 -o <out>.hard
+cartoagent coexp calls <out>.soft.pairs.tsv <out>.hard.pairs.tsv --focus <K> --radius 15 --ring 15-30 -o <out>
+cartoagent plot coexp <out>.calls.tsv -d <ds> [--groups 'replicated:K,K;not replicated:K,K'] [--cols ROI,ROI] -o <out>
+```
+
+- One result block per ROI of the file (`OUT.pairs.tsv`: fold = observed / expected, 95% interval, windows,
+  shares). Radii are disks; the rings between them (`ring:15-30`) are added.
+- **The null.** Expected counts are fitted inside 250 µm windows over the full table of labels: each label keeps
+  its own number of neighbours, and its own clumping is left out. **Keep `-k all`**: a shorter list merges the
+  other labels into one `other` label, which is another null and changes the expected counts.
+- **Soft labels share probability between labels**, so part of a disk signal can be the decoder mixing two
+  labels, not two programs side by side. The ring (no pixel pair in common with the disk) and the hard-label run
+  answer that: quote both with every claim, and do not call a pair the hard run contradicts.
+- **Choose the regions by a rule that does not use partner B**: by the focus label alone, by anatomy or by a
+  third label. Regions picked where A and B are both present make the result true by construction. Write the
+  rule in the Runbook note.
+- A window counts when at least 10% of it lies inside the region polygon. A region too small for 8 windows gives
+  estimates only: say how many regions were testable.
+- A fold is relative to the label's other neighbours: below ×1 means "less than its share", not repulsion.
+- Calls: clear, testable, estimate only, not estimated; replicated = clear in at least two thirds of at least
+  three testable regions, none opposite. Rules, columns and how to read the figure:
+  [reference/neighbours.md](reference/neighbours.md). Look at the figure before you report it, and show a map of
+  the two labels in one region next to it (`draw factors`).
 
 ## 2b. Is it a stable, real program? (`annotate evidence --vet`, one row)
 
