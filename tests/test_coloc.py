@@ -1,4 +1,4 @@
-"""`cartoagent coexp`, `coexp calls` and `plot coexp` (cartoagent/coexp.py, commands/coexp.py, commands/_plot/coexp.py).
+"""`cartoagent coloc`, `coloc calls` and `plot coloc` (cartoagent/coloc.py, commands/coloc.py, commands/_plot/coloc.py).
 
 Offline, on synthetic molecule tables made here. The statistics are checked three ways: known answers (shared
 clusters, independent placement, separated labels), an independent brute-force count and null fit that share no
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cartoagent import coexp as CX, layers as laymod, molecules as M, tools
+from cartoagent import coloc as CX, layers as laymod, molecules as M, tools
 from test_dataset import _tsv, env, store  # noqa: F401  (fixtures)
 
 needs_punkst = pytest.mark.skipif(not tools.find_binary("punkst"), reason="punkst not built")
@@ -155,10 +155,10 @@ def test_tokens_soft_mass_hard_top_label_and_other():
     short, labs2, _ = CX.tokens_from_molecules(df, "L", [0], soft=True)
     s = short.set_index(["ix", "iy", "token"])["mass"]
     assert labs2 == ["0", "other"] and s[(0, 0, "other")] == pytest.approx(1.8) and s[(5, 0, "other")] == 2.0
-    with pytest.raises(CX.CoexpInputError, match="no label columns"):
+    with pytest.raises(CX.ColocInputError, match="no label columns"):
         CX.tokens_from_molecules(df, "missing", None)
     assert CX.parse_labels("all") is None and CX.parse_labels("3, 1,3") == [3, 1]
-    with pytest.raises(CX.CoexpInputError):
+    with pytest.raises(CX.ColocInputError):
         CX.parse_labels("3,x")
 
 
@@ -169,7 +169,7 @@ def test_bands_and_options():
     CX.validate_options([7, 15, 30])
     for kw in ({"radii": []}, {"radii": [1.5]}, {"radii": [200], "window_um": 250}, {"min_window_tokens": 1},
                {"min_window_area": 2}, {"n_boot": -1}, {"expect": "nbr", "soft": True}, {"expect": "x"}):
-        with pytest.raises(CX.CoexpInputError):
+        with pytest.raises(CX.ColocInputError):
             CX.validate_options(**{"radii": [7, 15, 30], **kw})
 
 
@@ -256,7 +256,7 @@ def test_all_labels_and_a_short_list_give_different_expected_counts():
     assert len(kept) == 3 and "4" in kept and len(cut) == 3 * 5
     assert row(cut, kept[0], kept[1], "15")["exp"] == pytest.approx(row(full, kept[0], kept[1], "15")["exp"])
     # three labels or fewer: the null reproduces every count, so the command refuses instead of printing x1
-    with pytest.raises(CX.CoexpInputError, match="at least four labels"):
+    with pytest.raises(CX.ColocInputError, match="at least four labels"):
         pairs_of(df, labels=[0, 1])
     assert pairs_of(df, labels=[0, 1], soft=False, expect="nbr")[2]["windows_used"] == 12
 
@@ -300,7 +300,7 @@ def test_window_gate_uses_the_region_polygon():
     assert row(p_poly, 0, 1, "15")["windows_used"] == 2 and row(p_poly, 0, 1, "15")["ci_reliable"] == 0
     # no polygon (the whole Sample): every window with enough tokens counts
     assert CX.run_region(tok, labs)[2]["windows_used"] == 8
-    with pytest.raises(CX.CoexpInputError, match="no window"):
+    with pytest.raises(CX.ColocInputError, match="no window"):
         CX.window_stats(tok, labs, [7, 15, 30], area_fn=lambda *b: 0.0)
 
 
@@ -568,7 +568,7 @@ def test_calls_rules_on_hand_made_tables():
     assert set(alone["status"]) == {"estimate only", "not estimated"} and rep0["ring_text"].isna().all()
     assert not rep0["replicated"].any() and (alone["ring_call"] == "").all()
     for kw, msg in (({"focus": "99"}, "in no row"), ({"radius": "30"}, "--radius 30"), ({"ring": "30-60"}, "--ring")):
-        with pytest.raises(CX.CoexpInputError, match=msg):
+        with pytest.raises(CX.ColocInputError, match=msg):
             CX.make_calls(soft, hard, **{"focus": "7", "radius": "15", "ring": None, **kw})
 
 
@@ -615,7 +615,7 @@ def test_calls_edge_cases():
     # as in the earlier analysis, a hard row that exists counts as a hard row: testable, and its sign never agrees
     assert c.loc[("24", "A"), ["status", "testable", "reason"]].tolist() == ["testable", True, "hard_sign_differs"]
     assert c.loc[("25", "A"), ["status", "reason"]].tolist() == ["testable", "hard_sign_differs"]
-    # the same counts over a subset of regions (what `plot coexp --cols` shows)
+    # the same counts over a subset of regions (what `plot coloc --cols` shows)
     sub = CX.replication(calls, rois=["A", "B", "C", "D"]).set_index("partner")
     assert sub.loc["23", ["n_testable", "n_clear_up", "n_clear_down", "replicated"]].tolist() == [4, 4, 0, True]
 
@@ -645,9 +645,9 @@ def test_grid_table_rows_columns_and_groups():
     assert CX.grid_table(calls, rows=["13", "10"])[1]["partner"].tolist() == ["13", "10"]
     for kw in ({"rows": ["99"]}, {"cols": ["Z"]}, {"focus": "8"}, {"rows": ["10"], "groups": [("g", ["11"])]},
                {"rows": ["10", "10"]}):
-        with pytest.raises(CX.CoexpInputError):
+        with pytest.raises(CX.ColocInputError):
             CX.grid_table(calls, **kw)
-    with pytest.raises(CX.CoexpInputError):
+    with pytest.raises(CX.ColocInputError):
         CX.parse_groups("no header")
 
 
@@ -705,7 +705,7 @@ def _read(path):
 def test_cli_run_calls_and_plot(run_json, fake):
     out = fake["out"]
     roi = fake["rois"]("r1", "r2", "r3")
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "-k", "all", "--soft", "--radii",
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "-k", "all", "--soft", "--radii",
                        "7,15,30", "--window-um", "250", "--windows-table", "--report-min-share", "0.001",
                        "-o", str(out / "x.soft"))
     assert code == 0, p
@@ -723,21 +723,21 @@ def test_cli_run_calls_and_plot(run_json, fake):
     assert len(r01) == 3 and (r01["fold"] > 1.5).all() and (r01["ci_lo"] > 1).all()
     wt = _read(out / "x.soft.windows.tsv")
     assert set(wt["roi"]) == {"r1", "r2", "r3"} and wt.groupby("roi")["window"].nunique().tolist() == [8, 8, 8]
-    rec = json.loads((out / "x.soft.coexp.provenance.json").read_text())
+    rec = json.loads((out / "x.soft.coloc.provenance.json").read_text())
     assert rec["params"]["labels"] == "all" and rec["params"]["gates"]["min_window_tokens"] == 20
     assert rec["params"]["bands"] == ["7", "15", "30", "ring:7-15", "ring:15-30"]
     assert [r["roi"] for r in rec["notes"]["regions"]] == ["r1", "r2", "r3"]
     assert len(rec["notes"]["regions"][0]["window_ids"]) == 8
     assert sorted(Path(o).name for o in rec["outputs"]) == ["x.soft.pairs.tsv", "x.soft.windows.tsv"]
 
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "--hard", "--engine", "grid",
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "--hard", "--engine", "grid",
                        "-o", str(out / "x.hard"))
     assert code == 0, p
     ph = _read(out / "x.hard.pairs.tsv")
     assert set(ph["mode"]) == {"hard"} and not (out / "x.hard.windows.tsv").exists()
     assert (ph[(ph.a == "0") & (ph.b == "1") & (ph.radius == "15")]["fold"] > 1.5).all()
 
-    code, p = run_json("coexp", "calls", str(out / "x.soft.pairs.tsv"), str(out / "x.hard.pairs.tsv"), "--focus",
+    code, p = run_json("coloc", "calls", str(out / "x.soft.pairs.tsv"), str(out / "x.hard.pairs.tsv"), "--focus",
                        "0", "--radius", "15", "--ring", "15-30", "-o", str(out / "x"))
     assert code == 0, p
     assert "1" in p["result"]["replicated"] and p["result"]["ring"] == "ring:15-30"
@@ -751,19 +751,19 @@ def test_cli_run_calls_and_plot(run_json, fake):
     rep = _read(out / "x.replication.tsv").set_index("partner")
     assert rep.at["1", "disk_text"] == "3/3 ↑" and bool(rep.at["1", "replicated"]) and rep.at["4", "disk_text"] == "0/3"
     assert not bool(rep.at["4", "replicated"]) and rep.at["1", "ring"] == "ring:15-30"
-    assert json.loads((out / "x.coexp-calls.provenance.json").read_text())["params"]["rules"]["min_windows"] == 8
+    assert json.loads((out / "x.coloc-calls.provenance.json").read_text())["params"]["rules"]["min_windows"] == 8
     # the default radius needs saying when the table has several; the default ring starts at the radius
-    code, p = run_json("coexp", "calls", str(out / "x.soft.pairs.tsv"), str(out / "x.hard.pairs.tsv"), "--focus",
+    code, p = run_json("coloc", "calls", str(out / "x.soft.pairs.tsv"), str(out / "x.hard.pairs.tsv"), "--focus",
                        "0", "-o", str(out / "y"))
     assert code == 4 and "--radius" in p["message"]
-    code, p = run_json("coexp", "calls", str(out / "x.soft.pairs.tsv"), str(out / "x.hard.pairs.tsv"), "--focus",
+    code, p = run_json("coloc", "calls", str(out / "x.soft.pairs.tsv"), str(out / "x.hard.pairs.tsv"), "--focus",
                        "0", "--radius", "7", "-o", str(out / "y"))
     assert code == 0 and p["result"]["ring"] == "ring:7-15"
-    code, p = run_json("coexp", "calls", str(out / "x.hard.pairs.tsv"), "--focus", "0", "--radius", "15", "-o",
+    code, p = run_json("coloc", "calls", str(out / "x.hard.pairs.tsv"), "--focus", "0", "--radius", "15", "-o",
                        str(out / "y"))
     assert code == 4 and "--soft" in p["message"]
 
-    code, p = run_json("plot", "coexp", str(out / "x.calls.tsv"), "-d", "toy-single", "--groups", "up:1;other:4,2",
+    code, p = run_json("plot", "coloc", str(out / "x.calls.tsv"), "-d", "toy-single", "--groups", "up:1;other:4,2",
                        "--cols", "r3,r1,r2", "--print-width-mm", "89", "--title", "Neighbours of label 0", "-o",
                        str(out / "fig"))
     assert code == 0, p
@@ -772,58 +772,58 @@ def test_cli_run_calls_and_plot(run_json, fake):
     assert sum(res["status_counts"].values()) == 9 and res["status_counts"]["clear"] >= 3
     assert res["size_mm"][0] == pytest.approx(89.0) and res["replicated"][0] == "1" and "4" not in res["replicated"]
     for suf in ("pdf", "png", "tsv", "caption.md", "plot.provenance.json"):
-        assert (out / f"fig.coexp.{suf}").stat().st_size > 0, suf
+        assert (out / f"fig.coloc.{suf}").stat().st_size > 0, suf
     from PIL import Image
-    with Image.open(out / "fig.coexp.png") as im:
+    with Image.open(out / "fig.coloc.png") as im:
         assert im.size[0] == pytest.approx(89 / 25.4 * 300, abs=2)        # the print width, at 300 dpi
-    drawn = pd.read_csv(out / "fig.coexp.tsv", sep="\t", dtype={"partner": str})
+    drawn = pd.read_csv(out / "fig.coloc.tsv", sep="\t", dtype={"partner": str})
     assert drawn["part"].value_counts().to_dict() == {"cell": 9, "counts": 3}
     assert drawn[drawn.part == "cell"]["roi"].tolist() == ["r3", "r1", "r2"] * 3
     assert drawn[drawn.part == "counts"]["disk_text"].tolist()[:2] == ["3/3 ↑", "0/3"]
     assert drawn[drawn.part == "cell"]["group"].tolist() == ["up"] * 3 + ["other"] * 6
     shown = drawn[drawn.part == "counts"]["label"].tolist()
     assert shown[0] == "1:Beta" and shown[2] == "2:Gamma" and shown[1].startswith("4")        # names from -d
-    assert "Black frame: clear call" in (out / "fig.coexp.caption.md").read_text()
+    assert "Black frame: clear call" in (out / "fig.coloc.caption.md").read_text()
     # default output prefix and rows; a table that is not a calls table
-    code, p = run_json("plot", "coexp", str(out / "x.calls.tsv"))
-    assert code == 0 and (out / "x.coexp.png").exists() and p["result"]["rows"] == ["1", "2", "3", "4"]
-    code, p = run_json("plot", "coexp", str(out / "x.soft.pairs.tsv"), "-o", str(out / "bad"))
-    assert code == 4 and "coexp calls" in p["message"]
-    code, p = run_json("plot", "coexp", str(out / "x.calls.tsv"), "--rows", "9", "-o", str(out / "bad"))
+    code, p = run_json("plot", "coloc", str(out / "x.calls.tsv"))
+    assert code == 0 and (out / "x.coloc.png").exists() and p["result"]["rows"] == ["1", "2", "3", "4"]
+    code, p = run_json("plot", "coloc", str(out / "x.soft.pairs.tsv"), "-o", str(out / "bad"))
+    assert code == 4 and "coloc calls" in p["message"]
+    code, p = run_json("plot", "coloc", str(out / "x.calls.tsv"), "--rows", "9", "-o", str(out / "bad"))
     assert code == 4 and "no partner 9" in p["message"]
-    code, p = run_json("plot", "coexp", str(out / "x.calls.tsv"), "--print-width-mm", "20", "-o", str(out / "bad"))
+    code, p = run_json("plot", "coloc", str(out / "x.calls.tsv"), "--print-width-mm", "20", "-o", str(out / "bad"))
     assert code == 4 and "wider" in p["message"]
 
 
 def test_cli_short_list_changes_the_null_and_bad_options(run_json, fake):
     out = fake["out"]
     roi = fake["rois"]("r1")
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "-o", str(out / "all"))
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "-o", str(out / "all"))
     assert code == 0, p
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "-k", "0,1,2", "-o", str(out / "short"))
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "-k", "0,1,2", "-o", str(out / "short"))
     assert code == 0, p
     a, b = _read(out / "all.pairs.tsv"), _read(out / "short.pairs.tsv")
     assert set(b["a"]) | set(b["b"]) == {"0", "1", "2", "other"}
     ra, rb = row(a, 0, 1, "15"), row(b, 0, 1, "15")
     assert ra["obs"] == pytest.approx(rb["obs"]) and ra["name_a"] == "Alpha"
     assert abs(ra["exp"] - rb["exp"]) > 0.01 * ra["exp"]              # -k all and a short list: another null
-    assert json.loads((out / "short.coexp.provenance.json").read_text())["params"]["labels"] == [0, 1, 2]
+    assert json.loads((out / "short.coloc.provenance.json").read_text())["params"]["labels"] == [0, 1, 2]
     for extra, msg in ((["-k", "7"], "outside 0.."), (["-k", "0,1"], "at least four labels"), (["--radii", "1"], "larger than the pixel"),
                        (["--radii", "a"], "not a number"), (["--expect", "nbr"], "--hard"),
                        (["--report-min-share", "2"], "share"), (["-k", "x"], "not a label id")):
-        code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, *extra, "-o", str(out / "bad"))
+        code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, *extra, "-o", str(out / "bad"))
         assert code == 4 and msg in p["message"], (extra, p)
-    code, p = run_json("coexp", "-o", str(out / "bad"))
+    code, p = run_json("coloc", "-o", str(out / "bad"))
     assert code == 4 and "-d DATASET" in p["message"]
     # a region too small for any window: exit 4 alone, left out (and recorded) next to a usable one
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("thin"), "-o", str(out / "thin"))
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("thin"), "-o", str(out / "thin"))
     assert code == 4 and "no window" in p["message"]
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("r1", "thin"), "-o",
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("r1", "thin"), "-o",
                        str(out / "two"))
     assert code == 0 and list(p["result"]["regions_left_out"]) == ["thin"]
     assert set(_read(out / "two.pairs.tsv")["roi"]) == {"r1"}
     # the old null on hard labels
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "--hard", "--expect", "nbr", "-o",
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "--hard", "--expect", "nbr", "-o",
                        str(out / "nbr"))
     assert code == 0 and set(_read(out / "nbr.pairs.tsv")["expect"]) == {"nbr"}
 
@@ -833,15 +833,15 @@ def test_cli_radii_as_separate_numbers_and_a_fraction_for_the_share(run_json, fa
     out = fake["out"]
     roi = fake["rois"]("r1")
     for name, radii in (("comma", ["7,15,30"]), ("spaces", ["7", "15", "30"])):
-        code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "--boot", "50", "--radii", *radii,
+        code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "--boot", "50", "--radii", *radii,
                            "-o", str(out / f"{name}.soft"))
         assert code == 0 and p["result"]["radii"] == [7, 15, 30], p
     a, b = _read(out / "comma.soft.pairs.tsv"), _read(out / "spaces.soft.pairs.tsv")
     pd.testing.assert_frame_equal(a, b)
-    code, p = run_json("coexp", "-d", "toy-single", "-l", LAYER, "-r", roi, "--hard", "--boot", "50", "-o",
+    code, p = run_json("coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "--hard", "--boot", "50", "-o",
                        str(out / "comma.hard"))
     assert code == 0, p
-    args = ["coexp", "calls", str(out / "comma.soft.pairs.tsv"), str(out / "comma.hard.pairs.tsv"), "--focus", "0",
+    args = ["coloc", "calls", str(out / "comma.soft.pairs.tsv"), str(out / "comma.hard.pairs.tsv"), "--focus", "0",
             "--radius", "15", "-o", str(out / "c")]
     code, p = run_json(*args, "--replication-share", "2/3")
     assert code == 0 and p["result"]["rules"]["replication_share"] == "2/3"          # stored exactly
@@ -850,7 +850,7 @@ def test_cli_radii_as_separate_numbers_and_a_fraction_for_the_share(run_json, fa
 
 
 def test_plot_key_fits_at_any_font_size_and_the_record_names_every_file(run_json, tmp_path):
-    from cartoagent.commands._plot import coexp as PC
+    from cartoagent.commands._plot import coloc as PC
     for fs in (4.0, 6.0, 9.0, 12.0):
         x, w = PC.key_bar(fs)
         ticks = [PC.text_mm(t, fs) for t in PC.FOLD_LABELS]
@@ -860,10 +860,10 @@ def test_plot_key_fits_at_any_font_size_and_the_record_names_every_file(run_json
     soft, hard = hand_tables()
     calls, _ = CX.make_calls(soft, hard, "7", "15", "15-30")
     calls.to_csv(tmp_path / "h.calls.tsv", sep="\t", index=False)
-    code, p = run_json("plot", "coexp", str(tmp_path / "h.calls.tsv"), "--font-size", "10", "-o", str(tmp_path / "f"))
+    code, p = run_json("plot", "coloc", str(tmp_path / "h.calls.tsv"), "--font-size", "10", "-o", str(tmp_path / "f"))
     assert code == 0, p
-    rec = json.loads((tmp_path / "f.coexp.plot.provenance.json").read_text())
-    assert [Path(f).name for f in rec["params"]["also_written"]] == ["f.coexp.tsv", "f.coexp.caption.md"]
+    rec = json.loads((tmp_path / "f.coloc.plot.provenance.json").read_text())
+    assert [Path(f).name for f in rec["params"]["also_written"]] == ["f.coloc.tsv", "f.coloc.caption.md"]
     assert all(Path(f).exists() for f in rec["params"]["also_written"])
 
 
@@ -871,7 +871,7 @@ def test_cli_dry_run_writes_nothing(fake, capsys):
     from cartoagent import cli
     out = fake["out"]
     with pytest.raises(SystemExit) as e:
-        cli.main(["--dry-run", "--json", "coexp", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("r1"), "-o",
+        cli.main(["--dry-run", "--json", "coloc", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("r1"), "-o",
                   str(out / "dry")])
     assert e.value.code == 0 and json.loads(capsys.readouterr().out.strip().splitlines()[-1])["result"]["dry_run"]
     assert not list(out.glob("dry*")) if out.exists() else True
@@ -879,9 +879,9 @@ def test_cli_dry_run_writes_nothing(fake, capsys):
 
 def test_help_ends_with_an_example_and_names_the_null(capsys):
     from cartoagent import cli
-    for words, want in ((["coexp"], ["example:", "-k all", "different pixels", "region polygon", "calls"]),
-                        (["coexp", "calls"], ["example:", "--focus", "replicated", "estimate only"]),
-                        (["plot", "coexp"], ["example:", "Black frame", "--groups", "--print-width-mm"])):
+    for words, want in ((["coloc"], ["example:", "-k all", "different pixels", "region polygon", "calls"]),
+                        (["coloc", "calls"], ["example:", "--focus", "replicated", "estimate only"]),
+                        (["plot", "coloc"], ["example:", "Black frame", "--groups", "--print-width-mm"])):
         with pytest.raises(SystemExit) as e:
             cli.main([*words, "--help"])
         text = " ".join(capsys.readouterr().out.split())

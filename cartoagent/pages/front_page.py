@@ -45,8 +45,13 @@ What the page shows, top to bottom, and where each part comes from:
                                                  notebook first: its title, the `result` of `steps:`, and the
                                                  command that opens it in JupyterLab; "not run" beside a
                                                  notebook that was never run, "outputs missing" beside one
-                                                 with cells that hold no stored output
-    5. Run it again                              three commands
+                                                 with cells that hold no stored output. While a display
+                                                 item waits to be accepted (its item.json, a tracked file,
+                                                 says unchecked, differs or kept-changed): a note that names
+                                                 the items, links the review page cache/review/index.html and
+                                                 gives the line that writes it (`item_review.front_note`);
+                                                 never in a promoted or public Runbook
+    5. Run it again                             three commands
     6. Things to ask the agent                   runbook.yaml `asks:`, else sentences made from this Runbook's
                                                  own names. Every sentence starts with "In the Runbook NAME,";
                                                  the page says these words once, lists the sentences without
@@ -519,6 +524,13 @@ class _Front:
             return "\n".join(out)
         out.append("<p>Each step is a notebook. To open one in JupyterLab, type the line under it in a terminal, "
                    f"in the folder that holds this page (<code>{escape(self.name)}</code>).</p>")
+        try:                    # while a display item waits to be accepted: where its image is (the review page)
+            from cartoagent import item_review
+            waiting = item_review.front_note(self.root, self.meta)
+        except Exception:                               # noqa: BLE001  (the note never costs the part)
+            waiting = ""
+        if waiting:
+            out.append(waiting)
         report = self.ctx.report_notebook
         lis = []
         if report:

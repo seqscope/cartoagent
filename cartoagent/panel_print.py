@@ -8,7 +8,8 @@
   right edges (they meet the neighbouring panels on the page);
 - draw_strip: the letter-and-title strip of fixed height above a panel;
 - tile_band_mm / draw_tile_title: the line of tile titles under the strip of a row of tiles that is one panel
-  (`plot panel --one-letter`).
+  (`plot panel --one-letter`);
+- roi_label_places / draw_roi_labels: the name of each ROI beside its outline (`plot panel --roi-labels`).
 
 Everything is placed in millimetres from the top left corner of a panel (Canvas). The legend and scale-bar placement
 is ported from miniagent use-cases/ficture2/fig3-pup-muscle/cloud/script/items/maps.py (FreeSpace, place_labels,
@@ -499,3 +500,226 @@ def draw_tile_title(fig, x_mm, bottom_mm, w_mm, title, size_pt, W, H, family=Non
         fig.text((x_mm + TITLE_LEFT_MM) / W, (bottom_mm + TITLE_BOTTOM_MM) / H, title, ha="left", va="bottom",
                  fontsize=size_pt, linespacing=1.05)
     return {"title": title, "x_mm": round(x_mm + TITLE_LEFT_MM, 3)}
+
+
+# ---------------------------------------------------------------- names beside the ROI outlines (--roi-labels)
+
+ROI_LABEL_PT = 6.0                    # --roi-label-pt default
+ROI_HIGHLIGHT_HEX = "#ffd92f"         # --roi-highlight NAME without a colour
+LABEL_CELL_MM = 0.1                   # grid on which a place is looked for
+LABEL_PAD_MM = 0.25                   # the halo: a label's box is its text plus this on every side
+LABEL_CLEAR_MM = 0.35                 # a label's box to any outline, other label, legend, scale bar or inset
+LABEL_TOUCH_MM = 0.9                  # a label this near to its own outline needs no leader
+LEADER_MAX_MM = 6.0                   # the longest leader line
+LEADER_CLEAR_MM = 0.15                # a leader line to another region's outline (it never runs along one)
+LABEL_HALO_PT = 1.2                   # stroke of the halo behind the text (0.6 pt on each side)
+DESCENDERS = set("gjpqy,;()[]{}_|Q")
+
+
+def roi_label_size(cv, name, size_pt):
+    """(w, h) mm of the box of a bold name at `size_pt`: its ink plus the halo on every side. The height is the
+    cap height, plus the descender when the name has one."""
+    h = CAP * size_pt * PT + (0.21 * size_pt * PT if DESCENDERS & set(name) else 0.0)
+    return cv.text_mm(name, size_pt, weight="bold") + 2 * LABEL_PAD_MM, h + 2 * LABEL_PAD_MM
+
+
+def roi_label_places(names, geoms, sizes, w_mm, h_mm, fs=None, lines=()):
+    """Where the name of each ROI goes on a map `w_mm` x `h_mm`. geoms: the ROIs as shapely polygons in mm from
+    the map's top left corner; sizes: (w, h) mm of each name's box; fs: the map's FreeSpace (drawn pixels, and
+    the cells the inset, the legend inside the map and the scale bar have taken); lines: other lines drawn on
+    the map, each a list of (x, y) mm (the box that marks the inset's field, a locator box and its connectors).
+
+    A box never lies on another name, on a taken cell, on one of `lines` or within 0.3 mm of the map's edge.
+    Rule, per ROI:
+    1. 'beside': a box outside every region and off every outline (a region that holds this one is only an
+       outline), within LABEL_TOUCH_MM of its own outline; among those, the one with the fewest drawn pixels
+       under and around it (the side with the most empty space);
+    2. 'leader': else the nearest such box within LEADER_MAX_MM whose leader line crosses no other region, name,
+       leader or taken cell;
+    3. 'inside': else a box inside its own region, off every outline and outside the regions it holds (a region
+       that fills the map, or with no room around it); the emptiest place, then the nearest to its outline;
+    4. 'forced': else the box near the outline that covers the least of the outlines; its leader, when it has
+       one, is not checked (the caller warns);
+    5. 'left out': no such box; 'outside': the ROI does not lie on this map.
+    The ROIs with the fewest places are placed first. Returns one record per ROI, in input order: {name, status,
+    x_mm, y_mm, w_mm, h_mm, gap_mm, leader_mm [[x, y] at the box, [x, y] on the outline] or None,
+    drawn_fraction_under}."""
+    from PIL import Image, ImageDraw
+    from scipy import ndimage
+    from shapely.geometry import Polygon, box as sbox
+    from shapely.ops import nearest_points, unary_union
+    cell = max(LABEL_CELL_MM, max(w_mm, h_mm) / 2500.0)
+    nx, ny = max(1, int(w_mm / cell + 1e-9)), max(1, int(h_mm / cell + 1e-9))
+    drawn, hard = np.zeros((ny, nx)), np.zeros((ny, nx), bool)
+    if fs is not None:
+        ri = np.minimum(((np.arange(ny) + 0.5) * cell / fs.cell).astype(int), fs.grid.shape[0] - 1)
+        ci = np.minimum(((np.arange(nx) + 0.5) * cell / fs.cell).astype(int), fs.grid.shape[1] - 1)
+        drawn, hard = fs.grid[np.ix_(ri, ci)], fs.taken[np.ix_(ri, ci)].copy()
+    e = max(1, int(np.ceil(MARGIN_MM / cell - 1e-9)))
+    hard[:e], hard[-e:], hard[:, :e], hard[:, -e:] = True, True, True, True
+
+    def take_line(pts):                   # a drawn line and LABEL_CLEAR_MM on both of its sides
+        im = Image.new("L", (nx, ny), 0)
+        ImageDraw.Draw(im).line([(x / cell, y / cell) for x, y in pts], fill=1,
+                                width=2 * int(np.ceil(LABEL_CLEAR_MM / cell)) + 1)
+        np.logical_or(hard, np.asarray(im, bool), out=hard)
+    for pts in lines:
+        take_line(pts)
+    panel = sbox(0.0, 0.0, w_mm, h_mm)
+    outer = []
+    for g in geoms:
+        u = unary_union([Polygon(p.exterior) for p in getattr(g, "geoms", [g]) if not p.is_empty])
+        outer.append(u if u.is_valid else u.buffer(0))
+    sums = FreeSpace._sums
+
+    def prep(i):
+        g, (bw, bh) = outer[i], sizes[i]
+        if g.is_empty or not g.intersects(panel):
+            return "outside"
+        cw, ch = int(np.ceil(bw / cell - 1e-9)), int(np.ceil(bh / cell - 1e-9))
+        reach = LEADER_MAX_MM + max(bw, bh) + 2 * LABEL_CLEAR_MM
+        x0, y0, x1, y1 = g.bounds
+        c0, c1 = max(0, int((x0 - reach) / cell)), min(nx, int(np.ceil((x1 + reach) / cell)))
+        r0, r1 = max(0, int((y0 - reach) / cell)), min(ny, int(np.ceil((y1 + reach) / cell)))
+        if c1 - c0 < cw or r1 - r0 < ch:
+            return "left out"
+        own_im, oth_im = Image.new("L", (c1 - c0, r1 - r0), 0), Image.new("L", (c1 - c0, r1 - r0), 0)
+
+        def paint(im, geom, fill):
+            d = ImageDraw.Draw(im)
+            for p in getattr(geom, "geoms", [geom]):
+                pts = [(x / cell - c0, y / cell - r0) for x, y in p.exterior.coords]
+                if fill:
+                    d.polygon(pts, fill=1, outline=1)
+                else:
+                    d.line(pts, fill=1, width=1)
+        paint(own_im, g, True)
+        win = (c0 * cell, r0 * cell, c1 * cell, r1 * cell)
+        for j, o in enumerate(outer):
+            if j == i or o.is_empty:
+                continue
+            b = o.bounds
+            if b[2] < win[0] or b[0] > win[2] or b[3] < win[1] or b[1] > win[3]:
+                continue
+            paint(oth_im, o, not o.contains(g))
+        own, oth = np.asarray(own_im, bool), np.asarray(oth_im, bool)
+        if not own.any():
+            return "outside"
+        dist = ndimage.distance_transform_edt(~own) * cell
+        near = ndimage.distance_transform_edt(~(own | oth)) * cell <= LABEL_CLEAR_MM
+        H, W = (r1 - r0) - ch + 1, (c1 - c0) - cw + 1
+        gap = ndimage.minimum_filter(dist, size=(ch, cw), mode="nearest")[ch // 2:ch // 2 + H, cw // 2:cw // 2 + W]
+        d = drawn[r0:r1, c0:c1]
+        pad = max(1, int(round(1.5 / cell)))
+        around = sums(np.pad(d, pad, mode="edge"), ch + 2 * pad, cw + 2 * pad) / ((ch + 2 * pad) * (cw + 2 * pad))
+        cy = (r0 + np.arange(H) + ch / 2.0) * cell
+        # inside its own region: off its outline and off the regions it holds
+        edge_im = Image.new("L", (c1 - c0, r1 - r0), 0)
+        paint(edge_im, g, False)
+        edge = np.asarray(edge_im, bool)
+        to_edge = ndimage.distance_transform_edt(~edge) * cell if edge.any() else np.zeros(edge.shape)
+        off = (ndimage.distance_transform_edt(~(edge | oth)) * cell <= LABEL_CLEAR_MM) if (edge | oth).any() \
+            else np.zeros(edge.shape, bool)
+        depth = ndimage.minimum_filter(to_edge, size=(ch, cw), mode="nearest")[ch // 2:ch // 2 + H,
+                                                                                cw // 2:cw // 2 + W]
+        return {"g": g, "bw": bw, "bh": bh, "cw": cw, "ch": ch, "r0": r0, "r1": r1, "c0": c0, "c1": c1,
+                "not_inside": sums(off | ~own, ch, cw), "depth": depth,
+                "oth": (ndimage.distance_transform_edt(~oth) * cell <= LEADER_CLEAR_MM) if oth.any() else oth,
+                "blocked": sums(near, ch, cw), "gap": gap, "under": sums(d, ch, cw) / (ch * cw),
+                "around": around, "dy": np.abs(cy - g.centroid.y)[:, None] * np.ones((1, W))}
+
+    def free_of(p):
+        return sums(hard[p["r0"]:p["r1"], p["c0"]:p["c1"]], p["ch"], p["cw"]) == 0
+
+    def leader_of(p, r, c):
+        x, y = (p["c0"] + c) * cell, (p["r0"] + r) * cell
+        a, b = nearest_points(sbox(x + LABEL_PAD_MM, y + LABEL_PAD_MM, x + p["bw"] - LABEL_PAD_MM,
+                                   y + p["bh"] - LABEL_PAD_MM), p["g"].intersection(panel))
+        return [[a.x, a.y], [b.x, b.y]]
+
+    def leader_clear(p, line):
+        (ax_, ay), (bx, by) = line
+        n = max(2, int(np.hypot(bx - ax_, by - ay) / cell * 2))
+        for t in np.linspace(0.0, 1.0, n + 1)[1:-1]:
+            cc, rr = int((ax_ + t * (bx - ax_)) / cell), int((ay + t * (by - ay)) / cell)
+            if not (p["r0"] <= rr < p["r1"] and p["c0"] <= cc < p["c1"]) or hard[rr, cc] \
+                    or p["oth"][rr - p["r0"], cc - p["c0"]]:
+                return False
+        return True
+
+    def choose(p):
+        free = free_of(p)
+        ok = free & (p["blocked"] == 0)
+        touch = ok & (p["gap"] <= LABEL_TOUCH_MM)
+        if touch.any():
+            score = p["under"] + 0.5 * p["around"] + 0.02 * p["gap"] + 0.002 * p["dy"]
+            r, c = np.unravel_index(np.argmin(np.where(touch, score, np.inf)), touch.shape)
+            return "beside", int(r), int(c)
+        lead = ok & (p["gap"] <= LEADER_MAX_MM)
+        if lead.any():
+            # leaders are tried on every third cell (0.3 mm), nearest first: most are stopped by a region between
+            score = np.full(lead.shape, np.inf)
+            score[::3, ::3] = np.where(lead, p["gap"] + 3.0 * p["under"] + p["around"], np.inf)[::3, ::3]
+            for k in np.argsort(score, axis=None)[:4000]:
+                r, c = np.unravel_index(k, score.shape)
+                if not np.isfinite(score[r, c]):
+                    break
+                if leader_clear(p, leader_of(p, r, c)):
+                    return "leader", int(r), int(c)
+        inside = free & (p["not_inside"] == 0)
+        if inside.any():
+            score = p["under"] + 0.2 * p["depth"] + 0.002 * p["dy"]
+            r, c = np.unravel_index(np.argmin(np.where(inside, score, np.inf)), inside.shape)
+            return "inside", int(r), int(c)
+        forced = free & (p["gap"] <= LEADER_MAX_MM)
+        if forced.any():
+            score = 10.0 * p["blocked"] / (p["ch"] * p["cw"]) + 0.5 * p["gap"] + p["under"]
+            r, c = np.unravel_index(np.argmin(np.where(forced, score, np.inf)), forced.shape)
+            return "forced", int(r), int(c)
+        return "left out", None, None
+
+    preps = [prep(i) for i in range(len(outer))]
+    order = sorted((i for i, p in enumerate(preps) if isinstance(p, dict)), key=lambda i: (int(
+        (free_of(preps[i]) & (preps[i]["blocked"] == 0) & (preps[i]["gap"] <= LABEL_TOUCH_MM)).sum()), i))
+    out = [{"name": n, "status": p if isinstance(p, str) else None, "x_mm": None, "y_mm": None,
+            "w_mm": round(s[0], 3), "h_mm": round(s[1], 3), "gap_mm": None, "leader_mm": None,
+            "drawn_fraction_under": None} for n, p, s in zip(names, preps, sizes)]
+    for i in order:
+        p = preps[i]
+        status, r, c = choose(p)
+        out[i]["status"] = status
+        if r is None:
+            continue
+        x, y = (p["c0"] + c) * cell, (p["r0"] + r) * cell
+        gap = float(p["depth"][r, c] if status == "inside" else p["gap"][r, c])
+        line = leader_of(p, r, c) if (gap > LABEL_TOUCH_MM and status != "inside") else None
+        out[i].update(x_mm=round(x, 3), y_mm=round(y, 3), gap_mm=round(gap, 3),
+                      leader_mm=[[round(v, 3) for v in q] for q in line] if line else None,
+                      drawn_fraction_under=round(float(p["under"][r, c]), 5))
+        m = LABEL_CLEAR_MM
+        hard[max(0, int(np.floor((y - m) / cell))):int(np.ceil((y + p["bh"] + m) / cell)),
+             max(0, int(np.floor((x - m) / cell))):int(np.ceil((x + p["bw"] + m) / cell))] = True
+        if line:                          # a later name or leader keeps off this leader
+            take_line(line)
+    return out
+
+
+def draw_roi_labels(cv, places, size_pt, colors):
+    """The names at their places (roi_label_places) on canvas `cv`: bold, in each ROI's colour over a halo of the
+    opposite tone (black, or white behind a dark colour), and the leader lines. The name itself stays text in the
+    PDF and SVG; only its halo is an outline."""
+    from matplotlib import patheffects as pe
+    from matplotlib.colors import to_rgb
+    for p, col in zip(places, colors):
+        if p["x_mm"] is None:
+            continue
+        r, g, b = to_rgb(col)                     # a white halo only behind a really dark colour
+        halo = "white" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2 else "black"
+        if p["leader_mm"]:
+            a, b = p["leader_mm"]
+            cv.line(a, b, color=halo, lw=1.3, solid_capstyle="round", zorder=22)
+            cv.line(a, b, color=col, lw=0.5, solid_capstyle="round", zorder=22.5)
+        x, y = p["x_mm"] + LABEL_PAD_MM, p["y_mm"] + LABEL_PAD_MM + CAP * size_pt * PT
+        cv.text(x, y, p["name"], fontsize=size_pt, fontweight="bold", color=halo, ha="left", zorder=23,
+                path_effects=[pe.Stroke(linewidth=LABEL_HALO_PT, foreground=halo)])
+        cv.text(x, y, p["name"], fontsize=size_pt, fontweight="bold", color=col, ha="left", zorder=24)

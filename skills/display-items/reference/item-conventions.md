@@ -80,9 +80,13 @@ block title to end where the row names end; a theme name with its own line break
 thin line of a raised heading (a neighbour it would run into is raised instead). `--theme-headings level` keeps
 every theme heading on one base line in one font size: a heading wider than its columns wraps onto more lines (at
 spaces or after "/"), growing upward, and no heading is made smaller. A one-word heading wider than its columns
-(a theme of one gene) reaches over its neighbours' columns, and they wrap to leave it room; only when no wrapping
-makes room is a heading raised, and a warning names it (then give more columns or a larger `--cell-mm`). The default,
-`raise`, wraps a long heading once, makes it smaller, and raises a heading that would run into its neighbour.
+(a theme of one gene) reaches over its neighbours' columns, and they wrap to leave it room; when that is not
+enough, headings move a little sideways over a neighbour that has room on one side. Only when nothing makes room is
+a heading raised, and a warning names it. To keep it level then, give every theme heading a smaller font with
+`--theme-font-pt PT` (default 6 pt, half a point under `--font-size`; try 5 for one-word headings over three
+columns at `--cell-mm 2.7`), or more columns or a larger `--cell-mm`. `--theme-font-pt` changes the theme
+headings alone, never the gene names or row names; keep it at 5 pt or more for print. The default, `raise`, wraps
+a long heading once, makes it smaller, and raises a heading that would run into its neighbour.
 
 ## Sankeys for print
 

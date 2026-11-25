@@ -83,15 +83,22 @@ ROWS = [
     {"id": "neighbours-table",
      "ask": "do two labels sit next to each other (co-localize, neighbourhood): a table of label pairs within a "
             "radius, per region, against a spatial null",
-     "steps": ["coexp"],
+     "steps": ["coloc"],
      "skill": "characterize-programs",
-     "example": "cartoagent coexp -d DS -m MODEL -r ROIS.geojson -k all --soft --radii 7,15,30 -o OUT.soft"},
+     "example": "cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --soft --radii 7,15,30 -o OUT.soft"},
     {"id": "neighbours-figure",
      "ask": "which labels sit next to one label, region by region: a grid of partners by regions with the calls "
             "and how many regions repeat them",
-     "steps": ["coexp --soft", "coexp --hard", "coexp calls", "plot coexp"],
+     "steps": ["coloc --soft", "coloc --hard", "coloc calls", "plot coloc"],
      "skill": "characterize-programs",
-     "example": "cartoagent plot coexp OUT.calls.tsv -d DS -o OUT"},
+     "example": "cartoagent plot coloc OUT.calls.tsv -d DS -o OUT"},
+    {"id": "neighbours-crosstab",
+     "ask": "which labels sit next to which, all labels at once (the co-localization matrix): one plain label x "
+            "label dot plot for a disk (sphere) or a ring (shell), dot size = share of a label's neighbours, "
+            "colour = log2 fold over chance; or a heatmap of the fold alone (`--style heatmap`)",
+     "steps": ["coloc --contacts-table", "plot neighbours"],
+     "skill": "characterize-programs",
+     "example": "cartoagent plot neighbours OUT.contacts.tsv -d DS -o OUT"},
     {"id": "similarity",
      "ask": "similarity heatmap between the factors of two models",
      "steps": ["compare-models", "plot similarity"],
@@ -209,7 +216,8 @@ EXAMPLES = {
         "lines": ["cartoagent sankey -d DS -r ROI.geojson -l LAYER_A,LAYER_B --titles 'Cells,Pixel programs' -o OUT",
                   "cartoagent sankey -d DS -r ROIS.geojson -l LAYER_A,LAYER_B,LAYER_C --hard --pool NAME -o OUT"],
         "note": "The second line draws three layers as three columns, for all the ROIs together under the name "
-                "NAME. " + DS_NOTE},
+                "NAME. For a figure of a set width with no blank border: --total-width-mm 180 --trim. "
+                + DS_NOTE},
     "composition": {
         "lines": ["cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT",
                   "cartoagent plot composition OUT.composition.tsv -d DS --missing -o OUT",
@@ -226,30 +234,60 @@ EXAMPLES = {
                   "cartoagent plot similarity OUT.compare-models.tsv -o OUT"],
         "note": "The first line writes OUT.compare-models.tsv and a first heatmap; the second redraws the "
                 "heatmap with other options."},
-    "coexp": {
-        "lines": ["cartoagent coexp -d DS -m MODEL -r ROIS.geojson -k all --soft --radii 7,15,30 --window-um 250 "
+    "coloc": {
+        "lines": ["cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --soft --radii 7,15,30 --window-um 250 "
                   "--windows-table --report-min-share 0.001 -o OUT.soft",
-                  "cartoagent coexp -d DS -m MODEL -r ROIS.geojson -k all --hard --radii 7,15,30 --window-um 250 "
+                  "cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --hard --radii 7,15,30 --window-um 250 "
                   "--report-min-share 0.001 -o OUT.hard"],
         "note": "Each line writes one result block per ROI of ROIS.geojson to its OUT.*.pairs.tsv: fold = "
                 "observed / expected for every pair of labels within 7, 15 and 30 um and in the rings between "
                 "them. Keep -k all: the expected counts are fitted over the full table of labels, so a shorter "
-                "list changes them. The second line repeats the run with one label per pixel; `cartoagent coexp "
-                "calls` needs both. " + DS_NOTE},
-    "coexp calls": {
-        "lines": ["cartoagent coexp calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
+                "list changes them. The second line repeats the run with one label per pixel; `cartoagent coloc "
+                "calls` needs both. Add --self for one more row per label: how much it sits next to itself. "
+                + DS_NOTE},
+    "coloc calls": {
+        "lines": ["cartoagent coloc calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
                   "--ring 15-30 -o OUT",
-                  "cartoagent plot coexp OUT.calls.tsv -d DS -o OUT"],
+                  "cartoagent plot coloc OUT.calls.tsv -d DS -o OUT"],
         "note": "12 is the id of the focus label. Writes OUT.calls.tsv (focus x partner x region) and "
                 "OUT.replication.tsv (focus x partner: regions with a clear call / testable regions)."},
-    "plot coexp": {
-        "lines": ["cartoagent coexp calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
+    "plot coloc": {
+        "lines": ["cartoagent coloc calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
                   "--ring 15-30 -o OUT",
-                  "cartoagent plot coexp OUT.calls.tsv -d DS --groups 'replicated:31,5;not replicated:27,8' "
-                  "--cols roi_a,roi_b,roi_c --print-width-mm 120 -o OUT"],
+                  "cartoagent plot coloc OUT.calls.tsv -d DS --groups 'replicated:31,5;not replicated:27,8' "
+                  "--cols roi_a,roi_b,roi_c --print-width-mm 120 -o OUT",
+                  "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --col-labels 'roi_a=R1,roi_b=R2,roi_c=R3' "
+                  "--print-width-mm 90 -o OUT.fold",
+                  "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --transpose --col-rotation 45 "
+                  "--print-width-mm 90 --trim --title '' -o OUT.fold.byregion"],
         "note": "Rows are the partners of the focus label, columns the regions. --groups sets the rows and their "
                 "headers (or --rows 31,5,27 for the order alone); leave both out to show every partner. -d gives "
-                "the label names and the colour chips. Also writes OUT.coexp.tsv, the cells it drew."},
+                "the label names and the colour chips. Also writes OUT.coloc.tsv, the cells it drew. The last "
+                "line is the small figure: the fold alone as the cell fill, half a page wide, the regions "
+                "shown as R1 to R3; its colour carries no interval, and the calls stay in the tables and the "
+                "caption. The line after it turns that figure (--transpose: regions as rows, partners as "
+                "columns), without a title and cut to what is drawn (--trim), still exactly 90 mm wide."},
+    "plot neighbours": {
+        "lines": ["cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --radii 7,15,30 --contacts-table -o OUT",
+                  "cartoagent plot neighbours OUT.contacts.tsv -d DS -o OUT",
+                  "cartoagent plot neighbours OUT.contacts.tsv -d DS --band ring:15-30 -o OUT.shell",
+                  "cartoagent plot neighbours OUT.contacts.tsv -d DS --band 15,ring:15-30 --roi roi_a "
+                  "--mark unsupported -o OUT.roi_a",
+                  "cartoagent plot neighbours OUT.contacts.tsv -d DS --legend-pos lower-left --print-width-mm 110 "
+                  "--trim -o OUT.print"],
+        "note": "The first line writes OUT.contacts.tsv (--contacts-table), with the fold of each label next to "
+                "itself in it. The second is the plain figure: one panel, the 15 um disk (every neighbour within "
+                "15 um), every label of at least 1% of the regions, all regions together; dot size = share of "
+                "the row label's neighbours, colour = log2 fold over chance, the diagonal = the label itself. "
+                "The third draws the shell from 15 to 30 um instead. The fourth is one region with the disk "
+                "and the shell side by side, cells with too few pairs as empty rings with a slash. The fifth "
+                "is the plain figure for print: the two keys in the empty corner under the row names instead "
+                "of at the right (a warning says so when they do not fit there, and they stay at the right), "
+                "exactly 110 mm wide with no blank border. Further "
+                "options (--by-roi, --summary median, --mark ci, --style heatmap with --lower, --layout full) "
+                "are in the help above. For the hard-label figure run both lines with --hard; to give it the "
+                "order of the first, add --rows @OUT.neighbours.tsv:a (the table the first figure wrote). "
+                + DS_NOTE},
     "de region": {
         "lines": ["cartoagent de region -d DS -r A.geojson -r B.geojson -o OUT",
                   "cartoagent plot de OUT.A_vs_B.tidy.tsv -d DS --style both -o OUT"],
@@ -309,7 +347,12 @@ EXAMPLES = {
         "note": "The second line draws the heatmap, the third the dot plot with share bars on top. --titles "
                 "gives the two layers plain names for the axes and the title, in place of their ids. For a "
                 "figure of a set printed width: --print-width-mm 89 (the cell width follows). A list chosen by "
-                "an earlier step can be read from its file: --cols @LISTS.tsv:NAME."},
+                "an earlier step can be read from its file: --cols @LISTS.tsv:NAME. A layer against itself (a "
+                "square table): --same-order --order cluster --cluster-on log2oe; when a few shares dwarf the "
+                "rest: --size-scale log1p (say so in the caption). For a narrower dot plot, with the keys in the "
+                "empty corner under the row names: --legend-pos lower-left. For a figure with no blank border, to be "
+                "placed on a page by `cartoagent figures compose`: add --trim (with --print-width-mm 89 the "
+                "figure is still 89 mm wide), and --title '' for no title."},
     "plot markers": {
         "lines": ["cartoagent markers -d DS -l LAYER -r ROI.geojson -o OUT",
                   "cartoagent plot markers OUT.markers.tsv --pseudobulk OUT.pseudobulk.tsv -d DS --top 5 -o OUT"],
@@ -327,7 +370,10 @@ EXAMPLES = {
         "lines": ["cartoagent figures compose --row A.png,B.png+C.png --row D.png --letters --width-mm 180 "
                   "--max-height-mm 240 --dpi 600 --format png,tiff -o OUT"],
         "note": "Each --row is a row of the page; B.png+C.png is one cell with B above C. The images are "
-                "finished panels of other commands: they are resized only, never redrawn."},
+                "finished panels of other commands: they are resized only, never redrawn. So that --gap-mm "
+                "alone sets every gap, draw the panels with --trim (`cartoagent plot ... --trim`, `cartoagent "
+                "sankey --trim`); for images made elsewhere, add --trim here: each one is first cut to the "
+                "box of what it shows."},
     "plot panel": {
         "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
         "note": "The images come from `cartoagent draw`, whose files beside each image give its scale. An "
@@ -337,7 +383,9 @@ EXAMPLES = {
                 "--legend-inside LAYER:K,K --legend-shares COMPOSITION.tsv:ROI --scale-bar 200 --scale-bar-where "
                 "black-space (also --inset IMAGE.png, --roi-style solid, --overview-connectors sides). A row of "
                 "tiles that is one panel: W1.png W2.png W3.png --strip-mm 7.53 --letter C --title 'Panel title' "
-                "--titles 'i,ii,iii' --one-letter."},
+                "--titles 'i,ii,iii' --one-letter. A print overview that names the regions: WHOLE.png "
+                "--panel-mm 44 --strip-mm 7.53 -r ROIS.geojson --roi-style solid --roi-labels --roi-label-pt 6 "
+                "--roi-highlight NAME."},
     "plot dotplot": {"lines": DOTPLOT_LINES, "note": DOTPLOT_NOTE,
                      "title": "example (two layers in one region; run the first two lines once per layer; the "
                               "last line draws the figure again with wider cells):"},

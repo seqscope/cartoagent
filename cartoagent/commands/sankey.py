@@ -61,6 +61,7 @@ import pandas as pd
 from cartoagent import colors as colmod, groups as G, layers as laymod, molecules as M, plotting as P, \
     summaries as S, tools
 from cartoagent import figure_commands as FC
+from cartoagent import trim as T
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import write_tsv
@@ -116,7 +117,8 @@ def register(subparsers):
                                                   "several (overlapping or nested) ROIs is counted once")
     g = p.add_argument_group("figure")
     g.add_argument("--titles", help="comma list of column titles (default: layer ids)")
-    g.add_argument("--title", help="figure title (default: the ROI name)")
+    g.add_argument("--title", help="figure title (default: the ROI name). A blank title (--title '' or --title "
+                                   "' ') is --no-title: no title, no subtitle and no empty line for them")
     g.add_argument("--label-mode", choices=P.LABEL_MODES, default="name",
                    help="node labels: name (default), K, K:name, members:name ('10, 37 Macrophage') or 'name "
                         "(members)'. With --groups (merge) a node is a group: K and K:name show the group name, the "
@@ -179,6 +181,7 @@ def register(subparsers):
     g.add_argument("--footer-size", type=float, default=None, metavar="PT",
                    help="font size of the per-column coverage footers in pt (default: base font - 0.5)")
     g.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
+    T.add_options(g)
     g.add_argument("--no-html", action="store_true", help="skip the interactive HTML")
     p.set_defaults(func=run)
 
@@ -607,7 +610,7 @@ def figure(nodes, flows, titles, title, args, drop_unlabeled, all_cov, total, br
                              label_collide=getattr(args, "label_collide", "spread"),
                              label_box=not getattr(args, "no_label_box", False),
                              footer_fontsize=args.footer_size, label_weight=weight,
-                             # explicit sizes: P.figure() re-applies the default style, so --font-size is passed on
+                             # explicit sizes for the node labels and the title (the title has its own option)
                              label_fontsize=fs, title_fontsize=tfs, brackets=brackets)
         if not args.no_title:
             heads = [fig.text(2 / W, (H - 0.5) / H, title, ha="left", va="top", fontweight="bold",
@@ -832,6 +835,9 @@ def run(args):
     if titles and len(titles) != len(spec):
         raise UserFixableError(f"--titles has {len(titles)} items for {len(spec)} layers")
     check_look(args)
+    if isinstance(args.title, str) and not args.title.strip():   # a blank --title: no title, as --no-title
+        args.title, args.no_title = None, True
+    trims = {}                               # --trim: the size written, per ROI
     if args.order == "groups" and not args.groups:
         raise UserFixableError("--order groups needs --groups")
     if args.colors and args.groups:
@@ -900,14 +906,21 @@ def run(args):
                          lumped["members"].iloc[0])
         pre = f"{out}.sankey" if len(rois) == 1 else f"{out}.{M.safe_name(roi)}.sankey"
         title = args.title or str(roi)
-        fig, geom = figure(nodes, flows, titles, title, args, args.drop_unlabeled, res["all_coverage"], res["total"],
-                           brackets=group_brackets(nodes) if args.group_headers else None,
-                           draft_names=drafts and not grouped)
+        def build(a, nodes=nodes, flows=flows, title=title, res=res):
+            return figure(nodes, flows, titles, title, a, args.drop_unlabeled, res["all_coverage"], res["total"],
+                          brackets=group_brackets(nodes) if args.group_headers else None,
+                          draft_names=drafts and not grouped)
+        trim = T.from_args(args)             # --trim: no blank border (cartoagent.trim)
+        # with --trim and --total-width-mm: laid out again, wider, until what is drawn fills the page width
+        fig, geom = T.relayout(args, build, option="total_width_mm")
         if args.total_width_mm:   # the page width is the point: saved as it is, not cropped to its content
             from cartoagent import figures as F
-            paths = [str(p) for p in F.save_exact(fig, pre, dpi=args.dpi, formats=("pdf", "png"))]
+            paths = [str(p) for p in F.save_exact(fig, pre, dpi=args.dpi, formats=("pdf", "png"), trim=trim)]
         else:
-            paths = [str(p) for p in P.save_figure(fig, pre, dpi=args.dpi)]
+            paths = [str(p) for p in P.save_figure(fig, pre, dpi=args.dpi, trim=trim)]
+        if trim:
+            trims[str(roi)] = dict(trim.report)
+            log.info("%s: trimmed to %g x %g mm", Path(pre).name, *trim.report["size_mm"])
         outputs += paths
         sub = (f"{res['total']:,.0f} molecules; coverage {cov}; labeled in all layers "
                f"{100 * res['all_coverage']:.1f}%" + ("; unlabeled molecules dropped" if args.drop_unlabeled else "")
@@ -946,7 +959,8 @@ def run(args):
         summary.append({"roi": str(roi), "n_molecules": int(len(g)), "total": res["total"],
                         "coverage": js["coverage"], "all_layers_coverage": res["all_coverage"],
                         "column_total": res["column_total"], "layers": _layer_summary(lays, res, nodes),
-                        "files": dict(files, json=f"{pre}.json")})
+                        "files": dict(files, json=f"{pre}.json"),
+                        **({"trim": trims[str(roi)], "size_mm": trims[str(roi)]["size_mm"]} if trim else {})})
     ft = write_tsv(pd.concat(all_flows, ignore_index=True), f"{out}.sankey.tsv")
     nt = write_tsv(pd.concat(all_nodes, ignore_index=True), f"{out}.sankey.nodes.tsv")
     outputs = [str(ft), str(nt)] + outputs
@@ -963,6 +977,8 @@ def run(args):
                        "node_outline": args.node_outline, "node_outline_color": args.node_outline_color},
               "weights": "count" if args.hard else "count * P_from * P_to (P renormalised over top-k per molecule)",
               "elapsed_s": round(time.time() - t0, 2)}
+    if trims:                                # only with --trim: the Record of other calls is as before
+        params["trim"] = trims
     prov = tools.write_provenance(f"{out}.sankey", inputs=inputs, outputs=outputs, params=params,
                                   notes={"joins": df.attrs.get("joins"), "group_map": maps or color_groups,
                                          "group_flow_check": checks or None,

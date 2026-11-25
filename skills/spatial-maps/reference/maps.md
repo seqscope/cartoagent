@@ -63,6 +63,23 @@ missing stays black. Not combinable with `--channels/--colors`. Flows between gr
   several masked panels share one frame; without `--bbox` and `-r` the frame is the polygon's box + `--pad`.
   `--outline` without `-r` outlines the mask. The mask is applied to the finished map (after `--fill-empty`) and is
   recorded in the `<png>.json` sidecar (`mask_roi`) and the provenance.
+- **`--grow K,K:UM`** (`draw factors --pixel-mode majority`, display only): rare labels drawn as round dots, UM
+  tissue µm larger on every side, on top of the finished map (after `--fill-empty`, before `--orient`, outlines and
+  the scale bar). A pixel seeds a dot when it holds at least `--grow-min N` molecules of the label (default 1),
+  even where another label wins it; dots are painted from the most frequent label to the rarest (`--grow-order
+  K,K` to choose). With `--channels` the grown labels must be among them, in their `--channels` colours. With
+  `--mask-roi` only pixels inside the polygon seed a dot, and a dot is cut at the polygon, so nothing is drawn
+  outside it. Only molecules inside the frame are enlarged (a label just outside `--bbox` does not reach in), and
+  a warning names a `--grow` label that has no molecule in the frame. Not with `--rigid`, and
+  not in the blend, top or island-smooth modes, where punkst draws the map and cartoagent has no count of the
+  molecules (the command says so). Each image record keeps `grow` (labels, radius in pixels, seed pixels, pixels
+  painted, draw order, a `note`); the `<png>.json` sidecar keeps `grow.note` ("... enlarged by UM µm for
+  visibility: not to scale") for a figure legend, and `legend.tsv` gets a `note` column.
+
+```bash
+cartoagent draw factors -d <ds> -s <sample> -l <model> --scale 8 --pixel-mode majority \
+    --channels <K1,K2,K3> --others "#404040" --grow <K1,K2,K3>:24 -o <out>.overview
+```
 
 ```bash
 cartoagent draw factors -d <ds> -s <sample> -l <model> --bbox <X0 Y0 X1 Y1> --mask-roi <roi>.geojson \

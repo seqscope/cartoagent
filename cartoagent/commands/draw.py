@@ -65,6 +65,10 @@ chunks: most frequent top label per pixel, ties to the higher summed P1, then th
 docs/upstream/punkst-pixel-majority.md). --island-smooth N is punkst's own exact count + smoothing.
 --channels alone: the other labels are dropped before the count; with --others COLOR / --others-as-background
 (modes majority and island-smooth) every label competes for the pixel first.
+factors --grow K,K:UM (mode majority; display only): every pixel with >= --grow-min molecules of K (whoever wins
+it; MajorityRaster.counts) grows by UM tissue µm into a round disk (raster.grow_disks) painted over the map after
+the fill, rarest label last (--grow-order); the Record, <png>.json ('grow'), legend.tsv ('note') and the log
+say the labels are enlarged and not to scale.
 --scalebar-pt PT --print-width-mm MM: the scale-bar label is PT points on a page where the image is MM wide
 (default: shorter side / 22 pixels).
 --rigid RIGID.json (any draw; `cartoagent align search`): the moving Sample in the fixed Sample's frame. The fixed
@@ -356,6 +360,128 @@ def fill_empty(png, radius, dim=0.5, inside=None, applied="before orientation, o
     Image.fromarray(a, "RGBA" if alpha else "RGB").save(png)
     info["n_filled"] = int(fill.sum())
     return info
+
+
+def parse_grow(specs, order=None, grow_min=1):
+    """`--grow K,K:UM` (repeatable) -> {K: UM}; `--grow-order K,K` -> the order given (it must list every grown
+    label) or None; exit 4 on a malformed or contradictory spec."""
+    grow = {}
+    for spec in specs or []:
+        ks, sep, um = str(spec).rpartition(":")
+        try:
+            um = float(um)
+            labels = [int(k) for k in ks.split(",") if k.strip()]
+        except ValueError:
+            labels, um = [], None
+        if not sep or not labels or um is None or not math.isfinite(um) or um < 0:
+            raise UserFixableError(f"--grow takes K,K:UM (labels, then the radius in tissue µm, >= 0), e.g. "
+                                   f"66,93:24; got '{spec}'")
+        for k in labels:
+            if k in grow:
+                raise UserFixableError(f"--grow: label {k} is given twice")
+            grow[k] = um
+    if order is not None and not grow:
+        raise UserFixableError("--grow-order needs --grow")
+    if grow_min is not None and int(grow_min) < 1:
+        raise UserFixableError(f"--grow-min must be at least 1 molecule, got {grow_min}")
+    if order:
+        order = [int(k) for k in str(order).split(",") if k.strip()]
+        if sorted(order) != sorted(grow):
+            raise UserFixableError(f"--grow-order must list every --grow label once ({', '.join(map(str, grow))}), "
+                                   f"got {', '.join(map(str, order))}")
+    return grow, order or None
+
+
+def grow_note(rows, short=False, min_molecules=1):
+    """The plain sentence every output of `draw factors --grow` carries: which labels were enlarged, by how much
+    (short: without the how)."""
+    by_um = {}
+    for r in rows:
+        name = str(r.get("name") or r["K"])
+        by_um.setdefault(r["um"], []).append(str(r["K"]) if name == str(r["K"]) else f"{r['K']} ({name})")
+    parts = [f"{'label' if len(ks) == 1 else 'labels'} {', '.join(ks)} enlarged by {um:g} µm"
+             for um, ks in by_um.items()]
+    if short:
+        return "; ".join(parts) + " for visibility: not to scale"
+    least = "a molecule" if min_molecules == 1 else f"at least {min_molecules} molecules"
+    return "; ".join(parts) + f" for visibility (each pixel with {least} of the label grown into a disk of " \
+        "that radius and drawn on top): not to scale"
+
+
+def paint_grow(png, grow, radius_px, inside=None, place=None):
+    """`draw factors --grow`: grow the seed pixels of each label (grow['labels'][i]['seed'], a boolean array of
+    the raw frame) into disks of radius_px[K] pixels and paint them over the image in the label's colour, in
+    the order of grow['labels'] (the last on top). inside: optional boolean mask of the pixels that may seed (the
+    --mask-roi polygon). place: an orient.Placement when the PNG is already oriented (the disks are drawn in the
+    raw frame, then moved onto its grid, nearest neighbour). In place; returns per-label counts for the Record."""
+    im = Image.open(png)
+    alpha = "A" in im.mode or "transparency" in im.info
+    a = np.asarray(im.convert("RGBA" if alpha else "RGB")).copy()
+    rows, top = [], None
+    for i, row in enumerate(grow["labels"]):
+        seed = row.pop("seed")
+        if inside is not None:
+            seed = seed & inside
+        disk = rastmod.grow_disks(seed, radius_px[row["K"]])
+        if top is None:
+            top = np.zeros(disk.shape, dtype=np.int16)       # 0 = no disk, i + 1 = the i-th label (the last wins)
+        top[disk] = i + 1
+        rows.append(dict(row, radius_px=round(float(radius_px[row["K"]]), 4), n_seed_pixels=int(seed.sum())))
+    if top is not None and inside is not None:
+        top[~inside] = 0                                      # a disk ends at the polygon, as the map does
+    if top is not None and place is not None:
+        top = place.orient.resample(top, fill=0)
+    for i, row in enumerate(rows):
+        on = top == i + 1
+        a[..., :3][on] = colmod.hex_to_rgb(row["color"])
+        if alpha:
+            a[..., 3][on] = 255
+        row["n_pixels_painted"] = int(on.sum())               # on top in the end (a later label may cover some)
+    out = rows
+    Image.fromarray(a, "RGBA" if alpha else "RGB").save(png, compress_level=rastmod.PNG_COMPRESS)
+    return out
+
+
+def _apply_grow(png, info, grow, frame, mask=None, expansion=1.0, applied="after the display fill, before "
+                "orientation, outlines and scale bar", place=None):
+    """Paint the --grow disks on a raw map (frame grid) and say so everywhere: info['grow'] (the Record),
+    info['sidecar']['grow'] (<png>.json, for `plot panel`), a note on the legend rows and the log. The radius is
+    tissue µm (Catalog units / expansion); with --mask-roi only pixels whose centre is inside the polygon seed."""
+    px = {r["K"]: r["um"] * float(expansion or 1.0) / frame.scale for r in grow["labels"]}
+    inside = (rastmod.polygon_mask(mask["geom"], frame.to_px, frame.width, frame.height)
+              if mask is not None else None)
+    rows = paint_grow(png, grow, px, inside, place=place)
+    note = grow_note(rows, min_molecules=grow["min_molecules"])
+    info["grow"] = {"labels": rows, "min_molecules": grow["min_molecules"], "order": grow["order"],
+                    "draw_order": [r["K"] for r in rows], "applied": applied, "not_to_scale": True, "note": note,
+                    "frame": "only molecules inside the frame are enlarged: a label just outside it does not "
+                             "reach in",
+                    **({"seeds": "only pixels whose centre lies inside --mask-roi are enlarged, and a disk ends "
+                                 "at the polygon (nothing is drawn outside it)"} if inside is not None else {})}
+    absent = [str(r["K"]) for r in rows if not r["n_seed_pixels"]]
+    if absent:
+        info["grow"]["warning"] = (
+            f"--grow: {'label' if len(absent) == 1 else 'labels'} {', '.join(absent)} "
+            f"{'has' if len(absent) == 1 else 'have'} no pixel with "
+            + ("a molecule" if grow["min_molecules"] == 1 else f"at least {grow['min_molecules']} molecules")
+            + " in this frame" + (" inside --mask-roi" if inside is not None else "") + ", so nothing was enlarged")
+        log.warning("%s", info["grow"]["warning"])
+    info.setdefault("sidecar", {})["grow"] = {
+        "note": grow_note(rows, short=True), "not_to_scale": True, "min_molecules": grow["min_molecules"],
+        "labels": [{k: r[k] for k in ("K", "name", "color", "um")} for r in rows]}
+    um = {r["K"]: r["um"] for r in rows}
+    for row in info.get("legend") or []:
+        if row.get("layer") != info.get("layer"):
+            continue
+        if info.get("groups"):                     # a --groups legend lists groups: name the enlarged members
+            mine = [k for k in um if str(k) in str(row.get("members") or "").split(",")]
+            if mine:
+                row["note"] = "; ".join(f"label {k} enlarged by {um[k]:g} µm" for k in mine) \
+                    + " for visibility; not to scale"
+        elif row.get("K") in um:
+            row["note"] = f"enlarged by {um[row['K']]:g} µm for visibility; not to scale"
+    log.info("%s: %s", Path(png).name, note)
+    return info["grow"]
 
 
 def _font(px):
@@ -680,8 +806,44 @@ def _table_chunks(df, lay, chunk=None):
                np.where(p > 0, p, 1.0) if lay.hard else p)
 
 
+def _grow_colors(lay, ctab, ks, hexes, grow):
+    """{K: hex} of the --grow labels: their --channels colour, else the layer's (or --colors / --groups) colour.
+    Exit 4 for a label that is not drawn in a colour of its own."""
+    by_k = dict(zip(ks, hexes)) if ks is not None else {int(k): h for k, h in zip(ctab["K"], ctab["hex"])}
+    missing = [k for k in grow if k not in by_k]
+    if missing:
+        raise UserFixableError(
+            f"--grow {','.join(map(str, missing))}: " + (
+                "not in --channels; --grow enlarges labels that are drawn in their own colour, so list them in "
+                "--channels too" if ks is not None else f"no such label in layer {lay.id}"))
+    return {k: by_k[k] for k in grow}
+
+
+def _grow_seeds(lay, mr, ctab, ks, hexes, grow, grow_min=1, grow_order=None):
+    """The seeds of `draw factors --grow`, from the per-pixel counts of the majority raster: per label, the pixels
+    with at least grow_min of its molecules (counted whichever label wins the pixel), its colour, its molecules
+    in the frame and the draw order (grow_order, else the most frequent first and the rarest last, on top)."""
+    cols = _grow_colors(lay, ctab, ks, hexes, grow)
+    rows = []
+    for i, (k, um) in enumerate(grow.items()):
+        n = mr.counts(k)
+        rows.append({"K": int(k), "name": lay.names.get(k, str(k)), "color": cols[k], "um": float(um),
+                     "n_molecules": int(n.sum()), "seed": n >= int(grow_min), "_i": i})
+    if grow_order:
+        pos = {int(k): j for j, k in enumerate(grow_order)}
+        rows.sort(key=lambda r: pos[r["K"]])
+    else:
+        rows.sort(key=lambda r: (-r["n_molecules"], r["_i"]))
+    for r in rows:
+        r.pop("_i")
+    return {"labels": rows, "min_molecules": int(grow_min),
+            "order": "as --grow-order" if grow_order else "the label with the most molecules in the frame first, "
+                                                          "the rarest last (on top)"}
+
+
 def _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, channels=None, colors=None,
-                           others=None, others_as_background=False, refresh=False, saved=None, min_prob=None):
+                           others=None, others_as_background=False, refresh=False, saved=None, min_prob=None,
+                           grow=None, grow_min=1, grow_order=None):
     """`draw factors --pixel-mode majority`: the per-pixel majority label (raster.MajorityRaster) of one layer,
     written as PNG. Inputs: the punkst export of the frame read in chunks (pmtiles Route, or a saved export with
     the layer's decode columns), or the molecule table (any other layer, --source table, and the fic Route, whose
@@ -691,6 +853,8 @@ def _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, c
     background."""
     t0 = time.time()
     ks, hexes, oth, info["legend"] = _highlight(lay, ctab, out_png, channels, colors, others, others_as_background)
+    if grow:
+        _grow_colors(lay, ctab, ks, hexes, grow)          # a label without a colour of its own: exit 4 now
     if min_prob is not None:
         log.info("--min-prob is not used with --pixel-mode majority (every labelled molecule counts once)")
     if route == "fic":
@@ -744,6 +908,8 @@ def _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, c
                 raster_s=round(time.time() - t0, 2))
     info["sidecar"] = {"pixel_mode": "majority", **({"others_as_background": True} if others_as_background else {}),
                        **({"others": oth} if oth else {})}
+    if grow:
+        info["_grow"] = _grow_seeds(lay, mr, ctab, ks, hexes, grow, grow_min, grow_order)
     log.info("%s: per-pixel majority of %d labelled molecules in the frame (%d read): %d pixels, %d with more than "
              "one label, %d ties in the count (%.1f s)", lay.id, mr.n_counted, mr.n_seen, stats["n_pixels_labeled"],
              stats["n_pixels_mixed"], stats["n_pixels_tied"], info["raster_s"])
@@ -752,7 +918,8 @@ def _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, c
 
 def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, colors=None,
                  island_smooth=0, fill_empty_islands=False, min_prob=None, source="auto", refresh=False,
-                 color_table=None, others=None, saved=None, pixel_mode=None, others_as_background=False):
+                 color_table=None, others=None, saved=None, pixel_mode=None, others_as_background=False,
+                 grow=None, grow_min=1, grow_order=None):
     """One layer's factor map over the frame: punkst draw-pixel-factors, or (pixel mode 'majority') the per-pixel
     majority label counted here. channels: list of K to show (others black) with
     `colors` (default: the layer's colours). others: with channels, draw every other label in this colour
@@ -764,9 +931,15 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
     pixel_mode / top_only / island_smooth / others_as_background: see pixel_mode_for and PIXEL_RULES. In the
     punkst modes --channels alone drops the other labels before anything is drawn, and --others COLOR gives them
     a colour that is AVERAGED with the highlighted colours in a mixed pixel; one owner per pixel exists only in
-    the modes 'majority' and 'island-smooth'."""
+    the modes 'majority' and 'island-smooth'.
+    grow {K: UM} / grow_min / grow_order (--grow, mode 'majority' only): the seeds of the labels to enlarge,
+    returned under info['_grow'] for _run to paint (paint_grow)."""
     lay = layer if isinstance(layer, laymod.Layer) else laymod.resolve(ds, layer)
     mode = pixel_mode_for(pixel_mode, top_only, island_smooth, others_as_background)
+    if grow and mode != "majority":
+        raise UserFixableError(
+            f"--grow needs the molecules of each label per pixel, which cartoagent counts itself only with "
+            f"--pixel-mode majority (this map is drawn by punkst with the rule '{mode}'): add --pixel-mode majority")
     if saved is not None:
         route, mroute = _saved_factor_route(saved, lay)
     else:
@@ -779,7 +952,8 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
     if mode == "majority":
         return _draw_factors_majority(ds, lay, frame, out_png, route, mroute, ctab, info, channels=channels,
                                       colors=colors, others=others, others_as_background=others_as_background,
-                                      refresh=refresh, saved=saved, min_prob=min_prob)
+                                      refresh=refresh, saved=saved, min_prob=min_prob, grow=grow,
+                                      grow_min=grow_min, grow_order=grow_order)
     ks, hexes, oth, legend = _highlight(lay, ctab, out_png, channels, colors, others, others_as_background)
     info["sidecar"] = {"pixel_mode": mode}
     if others_as_background:        # island-smooth: every label competes in punkst, the others are painted black
@@ -1799,6 +1973,26 @@ def register(subparsers):
                         "molecules there. A highlight panel then shows exactly the pixels the label owns in "
                         "the full map drawn with the same pixel rule. Uses --pixel-mode majority (or "
                         "--island-smooth N when that is given). Not with --others")
+    g = q.add_argument_group("enlarge rare labels for visibility (display only)")
+    g.add_argument("--grow", action="append", default=[], metavar="K,K:UM",
+                   help="after the map is drawn, every pixel that holds at least --grow-min molecules of label K "
+                        "(counted even where another label wins the pixel) grows by UM tissue um on every side "
+                        "into a round dot, painted ON TOP of the map in K's colour, so that a rare label stays "
+                        "visible on a whole-section map, e.g. --grow 12,30:24 at --scale 8 (dots of 7 pixels). "
+                        "Repeatable for other radii. The labels are then NOT to scale: the Record, the "
+                        "<png>.json sidecar (key 'grow'), the legend.tsv ('note' column), the printed result "
+                        "and the log say so; say it in the figure legend too. Needs --pixel-mode majority. "
+                        "With --channels the labels must be among them. Works with --bbox, --roi, --orient, "
+                        "--fill-empty (the dots go on top of the fill) and --mask-roi (only molecules inside "
+                        "the polygon are enlarged, and a dot ends at the polygon). Only molecules inside the "
+                        "frame are enlarged. Not with --rigid")
+    g.add_argument("--grow-min", type=int, default=1, metavar="N",
+                   help="with --grow: a pixel seeds a disk when it holds at least N molecules of the label "
+                        "(default 1). A larger N keeps single stray molecules from growing")
+    g.add_argument("--grow-order", metavar="K,K",
+                   help="with --grow: the order in which the disks are painted, the last on top (list every "
+                        "--grow label). Default: the label with the most molecules in the frame first, the "
+                        "rarest last, so the rarest stays visible")
     q.add_argument("--island-smooth", type=int, default=0, metavar="N",
                    help="each pixel takes its most frequent top label (ties: the label read first), then "
                         "isolated pixels are relabelled from their neighbours, N rounds (punkst; implies "
@@ -2039,6 +2233,9 @@ def _run(args, what, draw_one):
                 info["rigid"]["file"] = str(rigid)
             place = orient.place(frame.xmin, frame.ymin, frame.scale, frame.width, frame.height)
             oriented = False
+            grow = info.pop("_grow", None)      # draw factors --grow: disks painted over the map (raw frame grid)
+            if grow is not None and rigid:
+                raise UserFixableError("--grow is not available with --rigid")
             if mask is not None and getattr(args, "fill_empty", None) and not rigid:
                 # before the display fill, so that no colour from outside the polygon is spread into it; the mask
                 # is applied again below, on the finished image, which removes what the fill spread outwards
@@ -2054,6 +2251,12 @@ def _run(args, what, draw_one):
                                                       "rotated grid (forward mapping, no resampling), then filled")
                 else:
                     info["fill"] = fill_empty(png, args.fill_empty, args.fill_dim)
+            if grow is not None:     # (a free rotation with a fill has oriented the map already: disks follow it)
+                _apply_grow(png, info, grow, frame, mask, expansion, place=place if oriented else None,
+                            applied=("after the display fill, " if info.get("fill") else "")
+                            + ("on the rotated map (the disks drawn in the frame, then rotated, nearest "
+                               "neighbour), before outlines and scale bar" if oriented else
+                               "before orientation, outlines and scale bar"))
             if not place.identity and not oriented:
                 place.apply_png(png)
             if mask is not None:
@@ -2149,9 +2352,13 @@ def _run(args, what, draw_one):
             how += "; the majority label of each pixel"
         if i.get("mask_roi"):
             how += f"; only inside {' + '.join(i['mask_roi']['names'])}"
+        if i.get("grow"):
+            how += f"; {grow_note(i['grow']['labels'], short=True)}"
         lines.append(f"{i['path']}  {w}x{h} px at {res}  ({i.get('layer') or i.get('kind')}; {how})")
         if (i.get("mask_roi") or {}).get("warning"):
             lines.append(f"  WARNING: {i['mask_roi']['warning']}")
+        if (i.get("grow") or {}).get("warning"):
+            lines.append(f"  WARNING: {i['grow']['warning']}")
     if legend_path:
         lines.append(f"legend      {legend_path}")
     if prov:
@@ -2167,6 +2374,11 @@ def _run(args, what, draw_one):
 def run_factors(args):
     hexes, tables = split_colors(args.colors)
     ch = _int_list(args.channels)
+    grow, grow_order = parse_grow(getattr(args, "grow", None), getattr(args, "grow_order", None),
+                                  getattr(args, "grow_min", 1))
+    if grow and getattr(args, "rigid", None):
+        raise UserFixableError("--grow is not available with --rigid: draw the moving Sample without --grow, or "
+                               "draw it in its own frame")
     groups = None
     if getattr(args, "groups", None):
         if ch or hexes or tables or args.others or args.others_as_background:
@@ -2185,7 +2397,8 @@ def run_factors(args):
                             island_smooth=args.island_smooth, fill_empty_islands=args.fill_empty_islands,
                             min_prob=args.min_prob, source=args.source, refresh=args.refresh,
                             color_table=ctab, others=args.others, saved=args.molecules,
-                            pixel_mode=args.pixel_mode, others_as_background=args.others_as_background)
+                            pixel_mode=args.pixel_mode, others_as_background=args.others_as_background,
+                            grow=grow, grow_min=getattr(args, "grow_min", None) or 1, grow_order=grow_order)
         if info is not None and legend is not None:
             info["legend"] = group_legend_extra(
                 groups, ly, [{"image": Path(png).name, "layer": ly.id, "K": k, "name": g, "color": h}

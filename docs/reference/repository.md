@@ -31,7 +31,8 @@ cartoagent/                       Python package
   markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share
   ceiling.py                      marker ceiling: per-unit majority oracle on cells or square bins vs a Layer's actual share
   hosts.py                        where a Factor's signal sits in one Layer: whole-signal hosts, compartment means, gene hosts
-  coexp.py                        labels next to each other: pixel tokens, pair counts within radii and rings, the quasi-independence null, windows and bootstrap, calls and replication
+  coloc.py                        co-localization, labels next to each other: pixel tokens, pair counts within radii and rings, the quasi-independence null, self pairs against random labelling, windows and bootstrap, the directed label x label table (contacts), calls and replication
+  coexp.py                        the earlier name of coloc.py: a re-export, so that a saved script that imports cartoagent.coexp still runs
   genestats.py                    gene statistics without labels: Catalog counts, localization, surrogate markers, ROI enrichment, gene-set ORA
   genesets_fetch.py               MSigDB gene-set downloads (`genesets fetch msigdb`): release and collection names, HTTPS download, sha256 manifest and cache, licence note
   singlecell.py                   cells as single-cell data: 10x MEX I/O, per-cell accumulation, DE sample groups
@@ -50,6 +51,8 @@ cartoagent/                       Python package
   colors.py                       colour tables per Layer: Catalog tables, palettes, punkst --in-color
   orient.py                       image orientation of maps (--orient, --rotate-deg)
   plotting.py                     matplotlib helpers: style, mm sizes, PDF+PNG save, scale bars, legends
+  trim.py                         --trim: a figure saved with no blank border (measuring, cutting, an exact width kept by laying out again)
+  legend_corner.py                the keys of a figure (dot sizes, colour bar, a note) in its empty lower-left corner, measured after drawing; --legend-pos and --legend-rotate
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
   dotplot.py                      chosen marker genes by label, for one or several layers (`plot dotplot`): share within method, punkst fold change else rate ratio
@@ -57,6 +60,7 @@ cartoagent/                       Python package
   images.py                       compact images for Summaries and reports (lossless WebP)
   items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
   item_notebook.py                display items of the notebook layout: an item made by its own notebook (item.json format 2), add --item, add IMAGE, verify by a clean run into cache/rebuilt/, accept, collect
+  item_review.py                  the review page of `figures review`: one local HTML page (cache/review/index.html) for the images of display items that wait to be accepted
   record.py                       records (.provenance.json) for custom scripts, so display items can trace through them
   record_index.py                 reading Records: find the Record that made a file, read one Record as a step, list the files a step read (used by display items and notebooks)
   nb.py                           the cell helper of a notebook: each call (a cartoagent command or a saved script) runs as one step in its own process and writes its Record; the cells of the Report notebook (number, figure, sankey, data_table, judgement, claim, lead)
@@ -153,12 +157,12 @@ cartoagent/                       Python package
     profile.py                    `profile axis` (label and gene profiles along an Axis, s x d bins, Zone ROIs), `profile distance` / `meta` (gene trends with the distance to a structure, across donors), `profile band` (depth and arc along a curved band), `profile axis-options` / `axis-pick` (choose an Axis through a factor mask)
     marker_ceiling.py             `marker-ceiling`: upper bound on marker molecules in the matching class, one label per cell or bin
     hosts.py                      `hosts`: Factors hosting a Factor's signal (hexagons) or a gene's counts (pseudobulk)
-    coexp.py                      `coexp`: label pairs within a radius per region against a spatial null; `coexp calls`: calls and replication for one focus label (`plot coexp` in _plot/coexp.py)
+    coloc.py                      `coloc` (formerly `coexp`, kept as an alias): label pairs within a radius per region against a spatial null, `--self` for a label's pairs with itself; `coloc calls`: calls and replication for one focus label (`plot coloc` in _plot/coloc.py, `plot neighbours` in _plot/neighbours.py)
     genes.py                      `genes count|score|enrich`: gene counts per Dataset, localization, surrogate markers, ROI enrichment
     genesets.py                   `genesets ora`: hypergeometric over-representation of a ranked gene table in local gene sets; `genesets fetch msigdb`: public MSigDB GMT downloads
     align.py                      `align search|apply`: rigid transform of a moving Sample onto a fixed one; move ROIs
     plot.py                       `plot composition|crosstab|markers|de|similarity|panel`: PDF + PNG figures
-                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coexp)
+                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours)
     report.py                     `report export|recheck|convert`: the Report of a Runbook with notebooks (or a Draft report), the record of re-checks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
     annotate.py                   `annotate <subcommand>`: name every Factor of a Layer jointly from its evidence

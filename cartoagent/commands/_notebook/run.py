@@ -500,7 +500,8 @@ def _run(args):
     if differs:
         echo("the new image differs from the kept one: " + ", ".join(differs) + ". Running it again changes "
              f"nothing. Look at the difference (cartoagent figures verify{_option(root)}), then change the "
-             "notebook, or keep the new image on the user's word (cartoagent figures accept)")
+             "notebook, or keep the new image on the user's word (cartoagent figures accept). The new and the kept "
+             f"image side by side on one local page: cartoagent figures review{_option(root)}")
     if again:
         echo("still out of date: " + ", ".join(again)
              + ("" if result["failed"] else

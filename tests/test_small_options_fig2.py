@@ -281,7 +281,8 @@ def test_dotplot_theme_headings_level_no_overlap_when_some_cannot_fit(caplog):
          ("Extracellular matrix", _genes(2, "E"))],
         [("Myofiber", ["M0"]), ("Maturing", ["T0"]), ("Regeneration", ["R0"]), ("Type IIb", ["B0"]),
          ("A/B/C-D", ["C0"]), ("", _genes(2, "Z")), ("Long heading words here", _genes(2, "L"))],
-        [("Glycolytic/oxidative/mixed", _genes(2, "F")), ("Slow", _genes(3, "M"))],
+        # (over 3 columns "Slow" leaves room, and the long heading leans over them: test_dotplot_theme_font.py)
+        [("Glycolytic/oxidative/mixed", _genes(2, "F")), ("Slow", _genes(1, "M"))],
     ]
     for themes in crowded:
         caplog.clear()

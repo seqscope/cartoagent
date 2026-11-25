@@ -1,14 +1,14 @@
-"""Follow-ups to `coexp calls` and `plot coexp` after their first use in a Runbook.
+"""Follow-ups to `coloc calls` and `plot coloc` after their first use in a Runbook.
 
-1. `coexp calls` (and `figures compose`) as a notebook step: their Records name their input files the way every
+1. `coloc calls` (and `figures compose`) as a notebook step: their Records name their input files the way every
    other command does (inputs.files), each file found and hashed, and reading a Record whose inputs are a list (as
    the earlier version wrote them) does not stop a notebook.
-2. One rule decides how many regions a replicated pair needs (exact for 2/3), and `plot coexp` (figure, drawn table,
-   caption) agrees with `coexp calls`, also on a calls table written with the share rounded to 0.666667.
-4. The caption of `plot coexp` says "draft names" only when draft names are shown.
-8. `plot coexp --label-mode`: the help says which mode gives 'K name'.
+2. One rule decides how many regions a replicated pair needs (exact for 2/3), and `plot coloc` (figure, drawn table,
+   caption) agrees with `coloc calls`, also on a calls table written with the share rounded to 0.666667.
+4. The caption of `plot coloc` says "draft names" only when draft names are shown.
+8. `plot coloc --label-mode`: the help says which mode gives 'K name'.
 
-Offline: hand-made pairs tables (as in test_coexp) and the small notebook Runbook of tests/helpers."""
+Offline: hand-made pairs tables (as in test_coloc) and the small notebook Runbook of tests/helpers."""
 
 import json
 from fractions import Fraction
@@ -17,9 +17,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cartoagent import coexp as CX, record_index as RI
+from cartoagent import coloc as CX, record_index as RI
 from helpers import notebooks as NB
-from test_coexp import pairs_row
+from test_coloc import pairs_row
 
 # ================================================================ synthetic tables
 
@@ -58,16 +58,16 @@ def _png(path, color, size=(40, 30)):
     return path
 
 
-# ================================================================ 1. Records of coexp calls and figures compose
+# ================================================================ 1. Records of coloc calls and figures compose
 
 def test_a_record_whose_inputs_are_a_list_is_read(tmp_path):
-    """A Record of the earlier `coexp calls` (inputs a list of {file}) gives its files and does not raise."""
+    """A Record of the earlier `coloc calls` (inputs a list of {file}) gives its files and does not raise."""
     a = tmp_path / "a.tsv"
     a.write_text("x\n1\n")
-    rec = {"argv": ["cartoagent", "coexp", "calls"], "cwd": str(tmp_path), "outputs": [],
+    rec = {"argv": ["cartoagent", "coloc", "calls"], "cwd": str(tmp_path), "outputs": [],
            "inputs": [{"file": "a.tsv", "sha256": "0"}, {"file": "gone/b.tsv"}]}
     (tmp_path / "gone").mkdir()
-    st = RI.Step(tmp_path / "x.coexp-calls.provenance.json", rec)
+    st = RI.Step(tmp_path / "x.coloc-calls.provenance.json", rec)
     refs, missing = RI.file_refs(st)
     assert refs == [str(a.resolve())] and missing == [str((tmp_path / "gone" / "b.tsv").resolve())]
     # any other shape of `inputs` is passed over
@@ -75,12 +75,12 @@ def test_a_record_whose_inputs_are_a_list_is_read(tmp_path):
         RI.file_refs(RI.Step(tmp_path / "y.provenance.json", dict(rec, inputs=odd)))
 
 
-def test_coexp_calls_and_compose_records_name_files_like_other_commands(tmp_path, run_json):
+def test_coloc_calls_and_compose_records_name_files_like_other_commands(tmp_path, run_json):
     soft, hard = write_pairs(tmp_path)
-    code, p = run_json("coexp", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
+    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
                        "-o", str(tmp_path / "x"))
     assert code == 0, p
-    rec = json.loads((tmp_path / "x.coexp-calls.provenance.json").read_text())
+    rec = json.loads((tmp_path / "x.coloc-calls.provenance.json").read_text())
     assert isinstance(rec["inputs"], dict)
     files = rec["inputs"]["files"]
     assert [f["file"] for f in files] == [str(soft), str(hard)]
@@ -95,7 +95,7 @@ def test_coexp_calls_and_compose_records_name_files_like_other_commands(tmp_path
     assert all(len(f["sha256"]) == 64 for f in rec["inputs"]["files"])
 
 
-def test_coexp_calls_and_compose_as_notebook_steps(checkout, workspace, monkeypatch, run_json):
+def test_coloc_calls_and_compose_as_notebook_steps(checkout, workspace, monkeypatch, run_json):
     pytest.importorskip("nbclient")
     pytest.importorskip("ipykernel")
     from cartoagent import notebook as NBK
@@ -103,18 +103,18 @@ def test_coexp_calls_and_compose_as_notebook_steps(checkout, workspace, monkeypa
     for name in (NBK.ENV_CLEAN_RUN, NBK.ENV_NOTEBOOK, "JPY_SESSION_NAME", "CARTOAGENT_RUNBOOK", "CARTOAGENT_THREADS"):
         monkeypatch.delenv(name, raising=False)
     fx = NB.fixture_runbook(workspace / "personal", made=False)
-    soft, hard = write_pairs(fx.loose / "results" / "coexp")
+    soft, hard = write_pairs(fx.loose / "results" / "coloc")
     a, b = _png(fx.loose / "results" / "a.png", "red"), _png(fx.loose / "results" / "b.png", "blue")
     NB.write_nb(fx.loose_nb, [
         "from cartoagent.nb import notebook\n\n"
-        'nb = notebook(needs=[], makes=["results/coexp/x7.calls.tsv", "results/coexp/x7.replication.tsv", '
+        'nb = notebook(needs=[], makes=["results/coloc/x7.calls.tsv", "results/coloc/x7.replication.tsv", '
         '"results/page.compose.png"])',
-        'nb.step("coexp calls", "results/coexp/x.soft.pairs.tsv", "results/coexp/x.hard.pairs.tsv", focus="7", '
-        'radius=15, out="results/coexp/x7")',
+        'nb.step("coloc calls", "results/coloc/x.soft.pairs.tsv", "results/coloc/x.hard.pairs.tsv", focus="7", '
+        'radius=15, out="results/coloc/x7")',
         'nb.step("figures compose", row="results/a.png,results/b.png", dpi=50, out="results/page")'])
     code, out = run_json("notebook", "run", "02-loose", "--runbook", str(fx.root))
     assert code == 0, out.get("message")
-    calls = fx.loose / "results" / "coexp" / "x7.calls.tsv"
+    calls = fx.loose / "results" / "coloc" / "x7.calls.tsv"
     page = fx.loose / "results" / "page.compose.png"
     assert calls.is_file() and page.is_file()
     # the run file lists what each step read
@@ -124,7 +124,7 @@ def test_coexp_calls_and_compose_as_notebook_steps(checkout, workspace, monkeypa
         assert fx.rel(f) in reads, (f, reads)
     # and the Records are indexed as the notebook reads them: input files typed relative to the unit folder, each
     # one found and hashed
-    for rp, want in ((calls.with_name("x7.coexp-calls.provenance.json"), [soft, hard]),
+    for rp, want in ((calls.with_name("x7.coloc-calls.provenance.json"), [soft, hard]),
                      (page.with_name("page.compose.provenance.json"), [a, b])):
         rec = json.loads(rp.read_text())
         st = RI.Step(rp, dict(rec, cwd=str(fx.loose)))
@@ -153,7 +153,7 @@ def test_the_share_is_read_exactly():
         assert CX.as_share(CX.share_text(CX.as_share(text))) == CX.as_share(text)   # written and read back
     assert CX.share_text(Fraction(2, 3)) == "2/3" and CX.share_text(Fraction(1, 2)) == "0.5"
     for bad in ("x", "1/0", "", None):
-        with pytest.raises(CX.CoexpInputError):
+        with pytest.raises(CX.ColocInputError):
             CX.as_share(bad)
     assert [CX.needed(t, share) for t in (6, 9, 3) for share in ("2/3", 0.666667)] == [4, 4, 6, 6, 2, 2]
     assert CX.is_replicated(4, 0, 6, 0.666667) and CX.is_replicated(6, 0, 9, "0.666667")
@@ -168,8 +168,8 @@ def _expected(rep):
 
 
 def _draw_and_capture(monkeypatch):
-    """Keep the text colours of the counts column that `plot coexp` draws."""
-    from cartoagent.commands._plot import coexp as PC
+    """Keep the text colours of the counts column that `plot coloc` draws."""
+    from cartoagent.commands._plot import coloc as PC
     seen = {}
     real = PC.draw
 
@@ -185,7 +185,7 @@ def _draw_and_capture(monkeypatch):
 @pytest.mark.parametrize("old", [False, True], ids=["as written now", "share rounded to 0.666667"])
 def test_table_figure_and_caption_agree_on_replicated(tmp_path, run_json, monkeypatch, old):
     soft, hard = write_pairs(tmp_path)
-    code, p = run_json("coexp", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
+    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
                        "-o", str(tmp_path / "x"))
     assert code == 0, p
     assert sorted(p["result"]["replicated"]) == ["31", "32"]
@@ -199,16 +199,16 @@ def test_table_figure_and_caption_agree_on_replicated(tmp_path, run_json, monkey
     rep = pd.read_csv(tmp_path / "x.replication.tsv", sep="\t", dtype={"partner": str})
     _expected(rep)
     seen = _draw_and_capture(monkeypatch)
-    code, p = run_json("plot", "coexp", str(calls_path), "-o", str(tmp_path / "fig"))
+    code, p = run_json("plot", "coloc", str(calls_path), "-o", str(tmp_path / "fig"))
     assert code == 0, p
     assert sorted(p["result"]["replicated"]) == ["31", "32"]
     assert seen["31"] == "black" and seen["32"] == "black" and seen["33"] != "black"   # text colour in the figure
-    drawn = pd.read_csv(tmp_path / "fig.coexp.tsv", sep="\t", dtype={"partner": str})
+    drawn = pd.read_csv(tmp_path / "fig.coloc.tsv", sep="\t", dtype={"partner": str})
     counts = drawn[drawn.part == "counts"].set_index("partner")
     assert counts["replicated"].astype(str).str.lower().map({"true": True, "false": False}).to_dict() == \
         rep.set_index("partner")["replicated"].to_dict()                # the drawn table = replication.tsv
     assert counts.loc[["31", "32", "33"], "needed"].tolist() == [4, 6, 4]
-    cap = (tmp_path / "fig.coexp.caption.md").read_text()
+    cap = (tmp_path / "fig.coloc.caption.md").read_text()
     assert "2 of 3 partners are replicated" in cap and "at least 2/3 of" in cap
 
 
@@ -222,7 +222,7 @@ def _names(path, rows):
 
 def test_caption_says_draft_names_only_when_they_are_shown(tmp_path, run_json):
     soft, hard = write_pairs(tmp_path)
-    code, p = run_json("coexp", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
+    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
                        "-o", str(tmp_path / "x"))
     assert code == 0, p
     calls = str(tmp_path / "x.calls.tsv")
@@ -231,10 +231,10 @@ def test_caption_says_draft_names_only_when_they_are_shown(tmp_path, run_json):
     drafts = _names(tmp_path / "drafts.tsv", [(31, "Alpha cells", "approved"), (32, "Beta cells", "draft")])
 
     def caption(*opts):
-        code, p = run_json("plot", "coexp", calls, *opts, "-o", str(tmp_path / "fig"))
+        code, p = run_json("plot", "coloc", calls, *opts, "-o", str(tmp_path / "fig"))
         assert code == 0, p
-        rec = json.loads((tmp_path / "fig.coexp.plot.provenance.json").read_text())
-        return (tmp_path / "fig.coexp.caption.md").read_text(), p["result"], rec
+        rec = json.loads((tmp_path / "fig.coloc.plot.provenance.json").read_text())
+        return (tmp_path / "fig.coloc.caption.md").read_text(), p["result"], rec
 
     for opts in ((), ("--names", f"L:{approved}"), ("--names", f"L:{drafts}")):   # draft rows not applied
         cap, res, rec = caption(*opts)
@@ -243,12 +243,12 @@ def test_caption_says_draft_names_only_when_they_are_shown(tmp_path, run_json):
     cap, res, rec = caption("--names", f"L:{drafts}", "--draft-names")
     assert "draft names" in cap and res["names_note"] == "draft names"
     assert rec["params"]["names_note"] == "draft names"
-    # names a draft-names run of `coexp` wrote into the pairs tables: the calls Record says so, and the figure too
+    # names a draft-names run of `coloc` wrote into the pairs tables: the calls Record says so, and the figure too
     for f in (soft, hard):
-        rec = {"argv": ["cartoagent", "coexp"], "outputs": [str(f)], "inputs": {}, "params": {},
+        rec = {"argv": ["cartoagent", "coloc"], "outputs": [str(f)], "inputs": {}, "params": {},
                "names": {"toy": {"L": {"draft_used": True}}}}
-        (tmp_path / f.name.replace(".pairs.tsv", ".coexp.provenance.json")).write_text(json.dumps(rec))
-    code, p = run_json("coexp", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
+        (tmp_path / f.name.replace(".pairs.tsv", ".coloc.provenance.json")).write_text(json.dumps(rec))
+    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
                        "-o", str(tmp_path / "x"))
     assert code == 0 and p["result"]["names_note"] == "draft names"
     cap, res, rec = caption()
@@ -265,18 +265,18 @@ def test_caption_says_draft_names_only_when_they_are_shown(tmp_path, run_json):
 def test_label_mode_help_says_which_mode_gives_k_name(capsys, tmp_path, run_json):
     from cartoagent import cli
     with pytest.raises(SystemExit):
-        cli.main(["plot", "coexp", "--help"])
+        cli.main(["plot", "coloc", "--help"])
     text = " ".join(capsys.readouterr().out.split())
     assert "members:name gives 'K name'" in text and "K:name (default" in text
     soft, hard = write_pairs(tmp_path)
-    code, p = run_json("coexp", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
+    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
                        "-o", str(tmp_path / "x"))
     assert code == 0, p
     for mode, want in (("K:name", "31:P31"), ("members:name", "31 P31")):
-        code, p = run_json("plot", "coexp", str(tmp_path / "x.calls.tsv"), "--label-mode", mode,
+        code, p = run_json("plot", "coloc", str(tmp_path / "x.calls.tsv"), "--label-mode", mode,
                            "-o", str(tmp_path / mode.replace(":", "_")))
         assert code == 0, p
-        drawn = pd.read_csv(tmp_path / f"{mode.replace(':', '_')}.coexp.tsv", sep="\t", dtype={"partner": str})
+        drawn = pd.read_csv(tmp_path / f"{mode.replace(':', '_')}.coloc.tsv", sep="\t", dtype={"partner": str})
         assert drawn[drawn.part == "counts"].set_index("partner").at["31", "label"] == want
 
 

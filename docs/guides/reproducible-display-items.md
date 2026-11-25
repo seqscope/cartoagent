@@ -34,6 +34,7 @@ example in an item folder, it may be left out):
 | `figures add IMAGE [--name NAME] [--figure ID]` | makes an image made while exploring a display item: traces it through the recorded steps, writes `items/<name>/` with its notebook, runs it and keeps the item when no pixel differs (earlier layout: fills `items/<name>/` and marks it *unchecked*) |
 | `figures verify [NAME ...] [--from-source]` | rebuilds each item and compares it with the kept image: *verified*, *differs* or *failed* |
 | `figures accept NAME` | takes the newest rebuilt image as the kept image, when you said it is the one you mean |
+| `figures review [--items NAME,...] [--reference IMG ...] [--open]` | writes one local page, `cache/review/index.html` in the Runbook folder, with every image that waits to be accepted: the new image, the kept image, the difference, the print size, the caption and the accept line |
 | `figures items` | one row per item: its figure number, its state, the date of the last check, and whether it is out of date |
 | `figures collect --out DIR` | copies the kept files of every notebook item into `DIR`, with a table of the items |
 | `figures refresh [NAME ...]` | writes `rebuild.sh` again (earlier layout: also the note, after you edited `item.json`) |
@@ -95,6 +96,15 @@ cartoagent figures add --item 01-glom-panel --runbook kidney-glomeruli
 pixel different, the item is kept and listed in `figures.yaml`. When there is no image in `results/` yet, the item
 is written as *unchecked* and the command exits with code 3: look at the new image in `cache/rebuilt/`, and when
 it is the one you mean, take it with `cartoagent figures accept 01-glom-panel`.
+
+Until you accept it, the item's `results/` folder is empty, so there is nothing to open there. To see every
+image that waits in one place, type `cartoagent figures review --runbook kidney-glomeruli` and open the page it
+prints, `cache/review/index.html` in the Runbook folder. For each item it shows the new image, the kept image
+and the difference image when the two differ, the print size in mm and dpi, the caption, whether the image is
+new, differs from the kept one or is the same, and the line that accepts it. `--reference published.png` puts
+an image to compare with at the top. The Front page links this page while an item waits. It is a working page
+of your computer: it shows the images as they were when it was written (run the command again after a notebook
+ran), it is never committed, promoted or uploaded, and it runs nothing and accepts nothing.
 
 `add` refuses (exit code 4) an item whose notebook reads the files of another item, or draws the image in code
 that is not a recorded step.

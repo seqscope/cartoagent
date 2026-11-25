@@ -103,7 +103,10 @@ never draw one with your own plotting code:
   width), with `--row-mm` and `--dot-max-mm`, `--col-rotation 45`,
   `--bar-labels top:share` (each column label's share of the region above its bar; `--composition` for the
   composition table's shares), the wording (`--bar-titles 'TOP;RIGHT'`, `--size-title`, `--color-title
-  'log₂FC'`, blank `--titles ' , '`), `--legend-below`, `--grid`, `--right-bar-mm`.
+  'log₂FC'`, blank `--titles ' , '`), `--legend-below`, `--legend-pos lower-left` (the legends in the empty
+  corner under the row names: a narrower figure), `--grid`, `--right-bar-mm`. Order and scale
+  (`--cluster-on log2oe`, `--same-order`, `--row-share`, `--size-scale log1p`): skill `compare-annotations`,
+  section 1; a log dot scale goes into the caption.
 - `plot marker-shares`: the share of each marker set's molecules in its matching labels per layer, from
   `composition --gene-sets`.
 
@@ -172,7 +175,13 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
 ```
 
 - Each `--row` is one row, left to right; `<b>.png+<c>.png` is one cell with b above c. The cells of a row get
-  one height and fill the page width. Images are resized only: nothing is cropped, stretched or redrawn.
+  one height and fill the page width. Images are resized only: nothing is stretched or redrawn.
+- Draw the panels with `--trim` (every `cartoagent plot ...` and `cartoagent sankey`; `--trim-margin-mm` keeps a
+  margin), so that no panel brings a blank border of its own and `--gap-mm` alone sets every gap. A set width
+  (`--print-width-mm`, `--total-width-mm`) is still met, text sizes stay as given, and a blank `--title ''` takes
+  no line. For images made elsewhere, `figures compose --trim` cuts every image of the page to what it shows
+  before the page is laid out: a map on a plain background is then cut to its tissue too, so leave it off for a
+  page with maps. `plot panel --strip-mm` items are already tight and keep their exact size.
 - `--letters` puts A, B, C ... above the top left corner of each image, row by row (`--letters D` starts at D).
   A panel that already carries its letter needs none here: do not letter twice.
 - `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the
@@ -229,6 +238,20 @@ cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --wid
 - `--overview-box` with `--overview-connectors sides` on a whole-section image (and no `--overview`) draws the
   box and dashed lines from it to the image's left and right edges, top and bottom, so that on the page they
   meet the panels placed left and right of it.
+- **A print overview that names the regions:** `cartoagent plot panel <whole section>.png --panel-mm <width mm>
+  --strip-mm 7.53 -r <regions>.geojson --roi-style solid --roi-labels --roi-label-pt 6 -o <out>` writes each
+  region's name (the name CartoScope shows) beside its outline, bold, white with a thin black halo, at that
+  point size in print. A name goes outside its outline, on the side with the most empty space; it gets a short
+  line to its outline only when no place beside the outline is free; it keeps off every outline and out of
+  every region, and never lies on another name, the legend inside the map, the scale bar or the inset. When a
+  name has no such place the log names it: it is then written inside its own region when it fits there (a
+  region that fills the map), else where it covers the least of the outlines, or left out when it would cover
+  another name. Then use a smaller `--roi-label-pt` (not under 5) or a wider `--panel-mm`. The legend inside
+  the map and the scale bar are placed first and do not avoid the outlines: look at the picture. To make
+  one region stand out: `--roi-highlight <name>` (yellow, or `<name>:<hex>`); one colour per region, in the
+  file's order: `--roi-colors <hex>,<hex>,..`; each name takes its outline's colour unless `--roi-label-color`
+  sets one. `roi show` is the review map (axes, legend); for print use this. The result lists where each name
+  went (`roi.labels`).
 - Open each PNG: check that the legend covers nothing that matters, and that every text is at least 5 pt
   (`cartoagent figures check`).
 
@@ -280,6 +303,18 @@ f. **Change an item by editing its notebook**, never `item.json`, `rebuild.sh` o
    changed cells (`cartoagent notebook run items/<item> --cells <numbers>`), then `figures verify`, show the
    user the kept image, the new one and the difference image, and take the new one only on their word:
    `cartoagent figures accept <item> --runbook <name>`. Never accept on your own judgement.
+   **Show the waiting images on one page.** Until an image is accepted, the item's `results/` does not hold it
+   (a new item's `results/` is empty) and the image is in `items/<item>/cache/rebuilt/`. `cartoagent figures
+   review --runbook <name>` (`--items <a>,<b>` for some; `--reference <image> ...` puts images to compare with,
+   such as a published figure, at the top; `--open` opens it) writes one local page,
+   `<runbook>/cache/review/index.html`, and prints its path: for each item the new image, the kept image and
+   the difference image when they differ, the print size in mm and dpi, the caption, the state in plain words
+   (new, never accepted / differs from the kept image / same as the kept image) and the exact `figures accept`
+   line. An item that makes more than one image has the others shown too when they are new or differ, since
+   accepting copies them all. Give the user that path whenever `figures add --item` or `figures verify` says an image waits, and
+   run it again after a notebook ran. It runs nothing and changes no kept image; the page links the images by
+   relative path, so it is read where it was written. It is a working page in `cache/`: not one of the
+   Runbook's pages, never committed, promoted or uploaded.
 g. **Keep track and hand over.** `figures items` lists each item with its state and whether it is out of date
    (an item can be verified and out of date at once: its notebook or an input changed after the last check).
    `figures collect --out <folder>` copies every item's kept files into one local folder with a table.

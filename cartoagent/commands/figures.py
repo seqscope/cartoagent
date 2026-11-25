@@ -412,11 +412,15 @@ def _add_notebook_item(args, manifest, root):
     for w in res["warnings"]:
         echo(f"  warning: {w}")
     if res.get("ask"):
+        from cartoagent import item_review, runbook as rbmod
+        shown, review = root / res["rebuilt"], f"cartoagent figures review{rbmod.option(root)}"
         echo(f"  state: unchecked; there is no kept image yet. The rebuilt image: {res['rebuilt']}")
         err = AmbiguousError(
             f"{res['name']} has no kept image yet: {res['image']} is not there, so there is nothing to compare "
-            f"the rebuilt image ({res['rebuilt']}) with. Show it to the user; when they say it is the image they "
-            f"mean, run the choice.", choices=res["choices"])
+            f"the rebuilt image ({res['rebuilt']}) with. Show it to the user: the image file is {shown}; `{review}` "
+            f"writes one local page ({item_review.REVIEW_PAGE} in the Runbook folder) with every image that "
+            f"waits. When they say it is the image they mean, run the choice.", choices=res["choices"])
+        res.update(image_to_show=str(shown), review=review)
         err.result = {k: v for k, v in res.items() if k != "ask"}
         raise err
     echo(f"  state: verified (0 of {res['pixels_total']} pixels differ from {res['image']})")
@@ -534,6 +538,15 @@ def _names(root, names):
     return names or [i["name"] for i in I.list_items(root)]
 
 
+def _review_hint(root, rows):
+    """For the message of `figures verify`: when a new image differs or was never accepted, where to see it."""
+    if not any(r.get("result") in ("differs", "unchecked") for r in rows):
+        return ""
+    from cartoagent import item_review, runbook as rbmod
+    return (f" To show the user the new image(s) beside the kept one(s) on one local page "
+            f"({item_review.REVIEW_PAGE} in the Runbook folder): cartoagent figures review{rbmod.option(root)}")
+
+
 def run_verify(args):
     manifest, root = _items_root(args)
     names = _names(root, args.names)
@@ -603,7 +616,8 @@ def run_verify(args):
     elif bad:
         err = UserFixableError(f"{len(bad)} display item(s) not verified: "
                                + "; ".join(f"{r['name']} ({r.get('result')})" for r in bad)
-                               + ". This command changed nothing in results/.")
+                               + ". This command changed nothing in results/."
+                               + _review_hint(root, bad))
     else:
         return result
     err.result = result

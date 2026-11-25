@@ -37,7 +37,8 @@ scale bar. Print size (ported from carto-ops-custom figure_composite.py): --prin
 exactly that width (one mm per µm kept, the widest row fills it), --text-pt sizes every text in points at that width,
 Print additions (cartoagent/panel_print.py): --strip-mm (a letter-and-title strip of fixed height, the figure at exactly
 its size), --legend-inside / --legend-shares (a legend in the map's empty space), --scale-bar-where (a 0.5 mm bar in
-print units), --inset (a closer draw over a corner and its box on the map), --roi-style, --connectors sides.
+print units), --inset (a closer draw over a corner and its box on the map), --roi-style, --connectors sides,
+--roi-labels (each ROI's name beside its outline, in free space; --roi-colors, --roi-highlight).
 --letters top puts A, B ... AA above the panels, --absent-note turns a missing image into a grey cell; the PDF keeps
 text editable (TrueType) and the bytes repeat run to run (cartoagent/figures.py); the font is recorded in provenance.
 
@@ -57,6 +58,8 @@ import pandas as pd
 
 from cartoagent import groups as G, panel_print as PP, plotting as P, tools
 from cartoagent import figure_commands as FC
+from cartoagent import legend_corner as LC
+from cartoagent import trim as T
 from cartoagent.cli import add_dataset_args, add_group, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.orient import Orient, Placement
@@ -138,12 +141,14 @@ def _common(p, kind, inputs=True, in_help=None, out_help=None):
                    help="shorten gene lists in parentheses of label names to their first N genes, with no "
                         "ellipsis ('Podocyte (NPHS1, NPHS2, PODXL)' -> 'Podocyte (NPHS1, NPHS2)' for N 2); lists "
                         "of non-gene words are kept (default: names as they are)")
-    p.add_argument("--title", help="figure title (default: from the table)")
+    p.add_argument("--title", help="figure title (default: from the table). A blank title (--title '' or "
+                                   "--title ' ') draws no title and keeps no empty line for it")
     p.add_argument("--width", type=float, help="width of the main plot area in mm (default: set per figure, e.g. 60 for "
                                                     "composition)")
     p.add_argument("--font-size", type=float, default=P.FONT_SIZE,
                    help=f"base font size in pt (default {P.FONT_SIZE})")
     p.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
+    T.add_options(p)
 
 
 def register(subparsers):
@@ -216,8 +221,28 @@ def register(subparsers):
     p.add_argument("--cols", metavar="K,K|@FILE[:NAME]",
                    help="comma list of column labels (K_b) to show, in this order (same for columns), e.g. one "
                         "fixed list for every crosstab of a figure; @FILE as for --rows")
-    p.add_argument("--row-share", action="store_true",
-                   help="append each row label's share of the ROI's joint mass, e.g. 'POD (33%%)'")
+    p.add_argument("--row-share", nargs="?", const="joint", type=row_share_spec, metavar="none|joint|composition:FILE",
+                   help="the share written after each row name, e.g. 'POD (33%%)': joint = the row label's share of "
+                        "the ROI's joint mass (what --row-share alone gives); composition:FILE = the row layer's "
+                        "fraction in that `cartoagent composition` table, same ROI (e.g. the label's share of all "
+                        "the region's molecules); none = no share. Default: none for the heatmap, joint for the "
+                        "dot style. Use none when the table is not an overlap of two labellings (e.g. a "
+                        "neighbour table reshaped as a crosstab), where the joint share means little")
+    p.add_argument("--no-row-share", dest="row_share", action="store_const", const="none",
+                   help="the same as --row-share none")
+    p.add_argument("--cluster-on", choices=P.CLUSTER_ON, default="share",
+                   help="what --order cluster (and the rows of --order diagonal) cluster on: share = each row's "
+                        "share of its mass in each column (default); log2oe = each row's log2(obs/exp), clipped "
+                        "at the colour limit (--vlim, or the heatmap's --vmax), so that labels with the same "
+                        "enrichments group together even when an abundant partner dominates their mass")
+    p.add_argument("--cluster-metric", choices=P.CLUSTER_METRICS, default="euclidean",
+                   help="distance between rows for clustering: euclidean (default) or correlation (rows with the "
+                        "same pattern group together whatever their level)")
+    p.add_argument("--same-order", action="store_true",
+                   help="one order for the rows and the columns, for a square table whose rows and columns are "
+                        "the same labels (e.g. a layer against itself): the rows' order (of --order, or of --rows "
+                        "/ --cols when one is given) is used for the columns too. Exit 4 when the rows and the "
+                        "columns shown are not the same labels")
     p.add_argument("--top-rows", type=int, help="keep only the N heaviest rows")
     p.add_argument("--top-cols", type=int, help="keep only the N heaviest columns")
     p.add_argument("--min-cell", type=float, default=5.0,
@@ -247,17 +272,25 @@ def register(subparsers):
     g.add_argument("--size", choices=("frac_of_a", "frac_of_b"), default="frac_of_a",
                    help="dot size value: frac_of_a = share of the row label's mass in the column label (default), "
                         "frac_of_b = share of the column label's mass (area scale: --size-scale)")
-    g.add_argument("--size-scale", choices=P.SIZE_SCALES, default="sqrt",
-                   help="dot area ~ sqrt(value) (default, the manuscript convention) or ~ value (linear)")
+    g.add_argument("--size-scale", choices=P.DOT_SIZE_SCALES, default="sqrt",
+                   help="dot area ~ sqrt(value) (default, the manuscript convention), ~ value (linear), or ~ "
+                        "log(1 + value / s0) (log1p, s0 = --size-s0): a log scale for tables where a few shares "
+                        "are far larger than the rest (e.g. a label next to itself), so the small ones stay "
+                        "readable. A log scale hides how much larger a big share is: the size legend is drawn in "
+                        "the same scale, its title says 'log scale', and the caption must say so")
+    g.add_argument("--size-s0", type=float, default=1.0, metavar="PCT",
+                   help="--size-scale log1p: the share, in %%, at which the log scale bends (default 1): shares "
+                        "well below it grow almost in proportion, shares well above it only with their log")
     g.add_argument("--color", choices=("log2oe", "frac_of_a", "frac_of_b"), default="log2oe",
                    help="dot colour: log2oe = log2(observed/expected), diverging RdBu_r clipped at --vlim "
                         "(default); frac_of_a / frac_of_b: sequential 0-100%%")
     g.add_argument("--vlim", type=float, default=DOT_VLIM,
                    help=f"log2oe colour limit: values beyond +-vlim get the end colours (default {DOT_VLIM:g}, the "
                         "manuscript dot-plot convention)")
-    g.add_argument("--size-ref", default=",".join(f"{v:g}" for v in DOT_SIZE_REF), metavar="P,P,..",
+    g.add_argument("--size-ref", default=None, metavar="P,P,..",
                    help="dot sizes shown in the size legend, in %% (default "
-                        + ",".join(f"{v:g}" for v in DOT_SIZE_REF) + ")")
+                        + ",".join(f"{v:g}" for v in DOT_SIZE_REF) + "; with --size-scale log1p: round values "
+                        "such as 1, 5, 20, 50 that span the shares drawn)")
     g.add_argument("--bars", default=None, metavar="top[,right]",
                    help="stacked share bars: top = each column label's mass by row label (frac_of_b, in row "
                         "colours), right = each row label's mass by column label (frac_of_a, in column colours); "
@@ -300,7 +333,9 @@ def register(subparsers):
                         "tick labels then use a true minus sign (−4)")
     g.add_argument("--legend-below", action="store_true",
                    help="put the size legend, the colour bar and 'Labelled in both' under the right share bars "
-                        "(beside the column names) instead of to the right of the figure")
+                        "(beside the column names) instead of to the right of the figure; the same as "
+                        "--legend-pos below")
+    LC.add_options(g)
     g.add_argument("--grid", choices=("both", "rows", "columns", "none"), default="both",
                    help="light grid lines through the dots: both (default: one line through each row and each "
                         "column), rows, columns or none")
@@ -461,6 +496,29 @@ def register(subparsers):
                                                                     "image bounds in µm). Repeatable")
     p.add_argument("--roi-style", choices=("dashed", "solid"), default="dashed",
                    help="line of the --roi outlines (default dashed)")
+    p.add_argument("--roi-labels", nargs="?", const="name", choices=("name", "none"), default=None,
+                   help="write each ROI's name (the name CartoScope shows) beside its outline, in bold with a "
+                        "thin halo, at --roi-label-pt at print: outside the outline, on the side with the most "
+                        "empty (background) space; with a short leader line when no place touches the outline; "
+                        "off every outline, outside every region, and never on another name, the legend inside "
+                        "the map, the scale bar, the inset or the box that marks the inset's field. A name with "
+                        "no such place is written inside its own region when it fits there (a region that fills "
+                        "the map or has no room around it), else where it covers the least of the outlines, or "
+                        "left out when even that would cover another name; the log names each such name. "
+                        "'none' (the default): no names. The result lists where each name went ('roi' -> "
+                        "'labels', status beside, leader, inside, forced, left out or outside = not on this "
+                        "image)")
+    p.add_argument("--roi-label-pt", type=float, metavar="PT",
+                   help="size of the ROI names in points at print (default 6)")
+    p.add_argument("--roi-label-color", metavar="HEX",
+                   help="colour of the ROI names (default: each name in the colour of its outline, which is "
+                        "white unless --roi-colors or --roi-highlight changes it); the halo is black, or white "
+                        "behind a dark colour")
+    p.add_argument("--roi-colors", metavar="HEX,HEX..",
+                   help="outline colours, one per ROI in the order of the -r files (default: all white)")
+    p.add_argument("--roi-highlight", action="append", default=[], metavar="NAME[:HEX]",
+                   help="draw the outline of this ROI in a second colour (default #ffd92f, yellow) so that it "
+                        "stands out, e.g. --roi-highlight R1 or --roi-highlight R1:#ff5050. Repeatable")
     p.add_argument("--letters", nargs="?", const="left", choices=("left", "top"), default=None,
                    help="add bold panel letters, continuing past z / Z (aa, ab ...): 'left' (the default when given "
                         "alone) puts a, b, c ... left of each title; 'top' puts A, B, C ... above each panel, left edge "
@@ -819,8 +877,15 @@ def _finish(fig, prefix, args, inputs, params, notes=None, native_pdf_images=Fal
         plt.close(fig)
         log.info("dry-run: would write %s.{pdf,png,plot.provenance.json}", prefix)
         return []
-    paths = saver(fig, prefix) if saver else P.save_figure(fig, prefix, dpi=args.dpi,
-                                                            native_pdf_images=native_pdf_images)
+    trim = T.from_args(args)             # --trim: also a saver's files are cut to what is drawn (cartoagent.trim)
+    with T.trimming(trim):
+        paths = saver(fig, prefix) if saver else P.save_figure(fig, prefix, dpi=args.dpi,
+                                                                native_pdf_images=native_pdf_images)
+    if trim:                             # recorded only with --trim: the Record of other calls is as before
+        params = dict(params or {}, trim=dict(trim.report))
+        if isinstance(params.get("size_mm"), list):      # a size the command recorded: the size written
+            params["size_mm"] = list(trim.report["size_mm"])
+        log.info("%s: trimmed to %g x %g mm", Path(str(prefix)).name, *trim.report["size_mm"])
     params, notes = _names_provenance(args, params, notes)
     # <prefix>.plot.provenance.json: `cartoagent markers -o X` then `cartoagent plot markers -o X` (or the
     # default -o, the input minus .tsv) share <X>.markers; a plain <prefix>.provenance.json would overwrite
@@ -833,6 +898,9 @@ def _finish(fig, prefix, args, inputs, params, notes=None, native_pdf_images=Fal
         entry = {"prefix": str(prefix), "pdf": paths[0], "png": paths[1], "provenance": str(prov) if prov else None}
         if len(paths) > 2:                     # e.g. the .svg of `plot panel --svg`
             entry["svg"] = paths[2]
+        if trim:
+            entry["trim"] = dict(trim.report)
+            entry["size_mm"] = trim.report["size_mm"]
         written.append(entry)
     return paths
 
@@ -863,6 +931,26 @@ def _start(args):
     """Begin a plot command: style, and an empty list of written figures (see _finish/_result)."""
     P.style(args.font_size)
     args._written = []
+    blank_title(args)
+
+
+def blank_title(args):
+    """True when --title was given blank ('' or spaces): the figure has no title and keeps no line for it.
+    args.title then becomes '' and args._no_title True, so `if args.title:` draws nothing; a command whose title
+    has a default takes it through title_of."""
+    t = getattr(args, "title", None)
+    blank = isinstance(t, str) and not t.strip()
+    if blank:
+        args.title = ""
+    args._no_title = blank
+    return blank
+
+
+def title_of(args, default):
+    """The figure title: --title, else `default`; '' when --title was given blank (no title, no empty line)."""
+    if getattr(args, "_no_title", False):
+        return ""
+    return getattr(args, "title", None) or default
 
 
 def _result(args, kind, **extra):
@@ -1056,8 +1144,8 @@ def run_composition(args):
             first = next(yy for b, yy in zip(bars, ys) if gkey(b) == g)
             ax.text(-0.02, (first - 0.5 * bar_h - 0.6) * yscale, g, transform=ax.get_yaxis_transform(),
                     ha="right", va="bottom", fontweight="bold")
-    title = args.title or (groups[0] if len(groups) == 1 else
-                           " / ".join({tick(b) for b in bars}) if not multi else None)
+    title = title_of(args, groups[0] if len(groups) == 1 else
+                     " / ".join({tick(b) for b in bars}) if not multi else None)
     if title:   # wrapped to the bars' width: a long title would run over the 'coverage' heading at the right
         title = wrap_mm(title, plot_w, P.plt.rcParams["axes.titlesize"], P.plt.rcParams["axes.titleweight"])
         ax.set_title(title, loc="left", pad=6 if multi else 3)
@@ -1166,23 +1254,10 @@ def crosstab_drop_messages(d, dropped, rows_k=None, cols_k=None, warn_share=0.05
     return out
 
 
-def matrix_order(val, joint, how):
-    """(row_index, col_index) orders for a heatmap."""
-    m = np.nan_to_num(val.to_numpy(dtype=float))
-    if how == "K":
-        return sorted(val.index), sorted(val.columns)
-    if how == "mass":
-        return list(joint.sum(axis=1).sort_values(ascending=False).index), \
-            list(joint.sum(axis=0).sort_values(ascending=False).index)
-    fa = joint.div(joint.sum(axis=1).replace(0, 1), axis=0).to_numpy()
-    r = P.cluster_order(fa)
-    if how == "cluster":
-        fb = joint.div(joint.sum(axis=0).replace(0, 1), axis=1).to_numpy()
-        c = P.cluster_order(fb.T)
-    else:
-        fb = joint.div(joint.sum(axis=0).replace(0, 1), axis=1).to_numpy()
-        _, c = P.diagonal_order(fb if m.size else m, r)
-    return [val.index[i] for i in r], [val.columns[i] for i in c]
+def matrix_order(val, joint, how, **kw):
+    """(row_index, col_index) orders for a heatmap: plotting.matrix_order on the joint mass of val's labels (kw:
+    log2oe, cluster_on, metric, same_order, vlim)."""
+    return P.matrix_order(joint.reindex(index=val.index, columns=val.columns).fillna(0.0), how, **kw)
 
 
 def _matrix_axes(fig_w_extra, n_rows, n_cols, cell, row_labels, col_labels, title=None, side_w=26.0, col_w=None,
@@ -1248,11 +1323,25 @@ def _figure_width_mm(fig):
     return fig.get_tightbbox(fig.canvas.get_renderer()).width * 25.4
 
 
-def fit_print_width(make, width_mm, n_cols, what=""):
+def fit_print_width(make, width_mm, n_cols, what="", trim=None, dpi=300):
     """(fig, info, cell) for `--print-width-mm`: make(cell) -> (fig, info) draws the figure with columns `cell`
     mm wide; the cell is searched (secant steps, then halving) until the drawn content, with its margin, is
-    width_mm wide (within 0.02 mm, never wider). Exit 4 when even PRINT_MIN_CELL_MM columns are too wide."""
+    width_mm wide (within 0.02 mm, never wider). Exit 4 when even PRINT_MIN_CELL_MM columns are too wide.
+    trim (--trim, a cartoagent.trim.Trim): the width measured is that of what is drawn, to the pixel at `dpi`,
+    and the margin is the trim margin; the columns are widened until the drawing fills the page (trim.fit_width)."""
     import matplotlib.pyplot as plt
+    if trim:
+        fig, _ = make(PRINT_MIN_CELL_MM)
+        w_min, target = T.ink_width_mm(fig, dpi), width_mm - 2 * trim.margin_mm
+        plt.close(fig)
+        if w_min > target + T.WIDTH_TOLERANCE_MM:
+            raise UserFixableError(
+                f"--print-width-mm {width_mm:g}{' (' + what + ')' if what else ''}: the names, bars and legends "
+                f"alone take {w_min + 2 * trim.margin_mm:.0f} mm with {PRINT_MIN_CELL_MM:g} mm columns; make the "
+                "figure wider, show fewer columns (--cols, --top-cols) or use a smaller --font-size")
+        (fig, info), c = T.fit_width(make, width_mm, trim, dpi=dpi, gain=max(n_cols, 1),
+                                     start=PRINT_MIN_CELL_MM + max(target - w_min, 0.0) / max(n_cols, 1))
+        return fig, info, c
     target = width_mm - 2 * PRINT_PAD_MM
     tried = {}
 
@@ -1305,7 +1394,7 @@ def _print_saver(args, width_mm):
         tb = fig.get_tightbbox(fig.canvas.get_renderer())
         pad = PRINT_PAD_MM / 25.4
         over = tb.width * 25.4 + 2 * PRINT_PAD_MM - width_mm
-        if over > 0.05:
+        if over > 0.05 and not T.active():      # --trim measures what is drawn itself (trim.box)
             log.warning("the figure is %.1f mm wider than --print-width-mm %g and is cut at the right", over,
                         width_mm)
         box = Bbox([[tb.x0 - pad, tb.y0 - pad], [tb.x0 - pad + width_mm / 25.4, tb.y1 + pad]])
@@ -1428,6 +1517,14 @@ def run_crosstab(args):
     cols_k, cols_src = k_list(args.cols, "--cols")
     rows_k, cols_k = rows_k or None, cols_k or None
     args._list_inputs = {k: v for k, v in (("rows_file", rows_src), ("cols_file", cols_src)) if v}
+    if str(args.row_share or "").startswith("composition:"):
+        args._list_inputs["row_share_file"] = {"file": args.row_share.split(":", 1)[1], "option": "--row-share"}
+    if args.same_order and args.order == "diagonal":
+        log.info("--same-order: --order diagonal gives the clustered order to rows and columns alike")
+    if (args.cluster_on != "share" or args.cluster_metric != "euclidean") and (
+            args.order in ("mass", "K") or (args.order is None and args.style == "dot")):
+        log.warning("--cluster-on / --cluster-metric are used by --order cluster or diagonal only; not with the "
+                    "order %s", args.order or "of the dot style (rows by mass, columns by partner)")
     df = _read(args.inputs, "crosstab")
     df, grouped = _apply_groups(df, args, "crosstab")
     explicit_order = args.order
@@ -1456,6 +1553,9 @@ def run_crosstab(args):
     if args.style == "dot":
         if explicit_order is None and not grouped:   # grouped tables keep the group order (K)
             args.order = None
+        if args.size_s0 != 1.0 and args.size_scale != "log1p":
+            log.warning("--size-s0 sets the bend of --size-scale log1p; not used with --size-scale %s", args.size_scale)
+        LC.position(args)        # checked (and its warning given) once, before any figure is drawn
         for roi, la, lb in combos:
             d = df[(df.roi == roi) & (df.layer_a == la) & (df.layer_b == lb)]
             blk = _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, cols_k, grouped,
@@ -1471,8 +1571,11 @@ def run_crosstab(args):
                                    ("--col-rotation", args.col_rotation != 90.0), ("--row-mm", args.row_mm),
                                    ("--dot-max-mm", args.dot_max_mm), ("--bar-titles", args.bar_titles),
                                    ("--size-title", args.size_title), ("--color-title", args.color_title),
-                                   ("--legend-below", args.legend_below), ("--grid", args.grid != "both"),
-                                   ("--right-bar-mm", args.right_bar_mm != 18.0)) if v]
+                                   ("--legend-below", args.legend_below), ("--legend-pos", args.legend_pos),
+                                   ("--legend-rotate", args.legend_rotate is not None), ("--grid", args.grid != "both"),
+                                   ("--right-bar-mm", args.right_bar_mm != 18.0),
+                                   ("--size-scale", args.size_scale != "sqrt"), ("--size-s0", args.size_s0 != 1.0),
+                                   ("--size-ref", args.size_ref is not None)) if v]
     if dot_only:
         log.warning("%s: options of the dot style, not used by the heatmap (add --style dot)", ", ".join(dot_only))
     for roi, la, lb in combos:
@@ -1484,23 +1587,34 @@ def run_crosstab(args):
         if val.empty:
             log.warning("%s %s x %s: nothing left to plot", roi, la, lb)
             continue
-        ro, co = matrix_order(val, joint, args.order)
+        where = f"{roi} {la} x {lb}"
+        if args.same_order:
+            check_same_labels(list(val.index), list(val.columns), where)
+        l2, clip = None, DOT_VLIM
+        if args.cluster_on == "log2oe":   # the log2oe rows as drawn (cells under --min-cell masked), clipped
+            l2 = val if args.value == "log2oe" else crosstab_matrix(d, "log2oe", args.min_share, args.top_rows,
+                                                                    args.top_cols, args.min_cell, rows_k, cols_k)[0]
+            if args.value == "log2oe":    # the heatmap's colour limit
+                lm = val.to_numpy(dtype=float)
+                clip = args.vmax or max(1.0, float(np.nanpercentile(np.abs(lm), 98)) if np.isfinite(lm).any() else 1.0)
+        ro, co = crosstab_order(args, joint, args.order, l2, clip)
         if rows_k:
             ro = list(val.index)
         if cols_k:
             co = list(val.columns)
+        if args.same_order:
+            ro, co = same_order_lists(ro, co, rows_k, cols_k, where)
         val = val.loc[ro, co]
         ta = pal.table(la, ro, names=_kv(dict(zip(d.K_a, d.name_a))), hexes=hexes.get(la), relabel=not grouped)
         tb = pal.table(lb, co, names=_kv(dict(zip(d.K_b, d.name_b))), hexes=hexes.get(lb), relabel=not grouped)
         na, nb = P.name_map(ta), P.name_map(tb)
         rl = [_lab(args, k, na.get(k), mem_a.get(la, {}).get(k)) for k in ro]
         cl = [_lab(args, k, nb.get(k), mem_b.get(lb, {}).get(k)) for k in co]
-        if args.row_share:
-            tot = float(d["joint"].sum()) or 1.0
-            rsum = d.groupby("K_a")["joint"].sum()
-            rl = [f"{t} ({100 * rsum.get(k, 0.0) / tot:.0f}%)" for t, k in zip(rl, ro)]
+        rsh, rsh_source = row_label_shares(args, d, ro, roi, la, default="none")
+        if rsh is not None:
+            rl = [t if rsh.get(k) is None else f"{t} ({rsh[k]:.0f}%)" for t, k in zip(rl, ro)]
         ta_name, tb_name = args._pair_titles or (la, lb)
-        title = args.title or (_pair_title(args, roi, ta_name or la, tb_name or lb) if args._pair_titles else roi)
+        title = title_of(args, _pair_title(args, roi, ta_name or la, tb_name or lb) if args._pair_titles else roi)
         fs = plt_small()
         rl = [wrap_mm(t, ROW_WRAP_MM, fs) for t in rl]
         cl = [wrap_mm(t, COL_WRAP_MM, fs) for t in cl]
@@ -1557,7 +1671,8 @@ def run_crosstab(args):
             return fig, (m, vmax)
         cell = args.cell_mm
         if printing:             # the column width at which the saved figure is --print-width-mm wide
-            fig, (m, vmax), cell = fit_print_width(draw, printing, len(co), f"{roi} {la} x {lb}")
+            fig, (m, vmax), cell = fit_print_width(draw, printing, len(co), f"{roi} {la} x {lb}",
+                                                   trim=T.from_args(args), dpi=args.dpi)
         else:
             fig, (m, vmax) = draw(cell)
         prefix = base if len(combos) == 1 else f"{base}.{_safe(roi)}.{_safe(la)}-x-{_safe(lb)}"
@@ -1569,7 +1684,8 @@ def run_crosstab(args):
                             "min_share": args.min_share, "min_cell": args.min_cell, "vmax": vmax,
                             "rows": [int(k) for k in ro], "cols": [int(k) for k in co],
                             "groups": getattr(args, "groups", None), "grouped": grouped,
-                            **_print_params(printing, cell)}, notes,
+                            **_print_params(printing, cell), **order_options(args),
+                            **({"row_share": args.row_share} if rsh_source != "none" else {})}, notes,
                            saver=_print_saver(args, printing) if printing else None)
         blocks.append({"roi": roi, "layer_a": la, "layer_b": lb, "prefix": prefix,
                        "rows": [int(k) for k in ro], "cols": [int(k) for k in co],
@@ -1609,15 +1725,24 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
                  100 * lumped["col_mass"] / total)
     else:
         blk = blk[blk.K_a.isin(ro) & blk.K_b.isin(co)]
+    where = f"{roi} {la} x {lb}"
+    same = bool(getattr(args, "same_order", False))
+    if same:
+        check_same_labels(ro, co, where)
     if args.order:       # an explicit --order (or the group order of grouped tables) on the shown labels
         body_r, body_c = [k for k in ro if k != OTHER_K], [k for k in co if k != OTHER_K]
         val = blk[blk.K_a.isin(body_r) & blk.K_b.isin(body_c)].pivot_table(
             index="K_a", columns="K_b", values="frac_of_a", aggfunc="sum").reindex(index=body_r, columns=body_c)
-        r2, c2 = matrix_order(val.fillna(0.0), joint.reindex(index=body_r, columns=body_c).fillna(0.0), args.order)
+        l2 = (blk.pivot_table(index="K_a", columns="K_b", values="log2oe", aggfunc="sum")
+              if getattr(args, "cluster_on", None) == "log2oe" else None)
+        r2, c2 = crosstab_order(args, joint.reindex(index=body_r, columns=body_c).fillna(0.0), args.order, l2,
+                                float(args.vlim))
         ro = (body_r if rows_k else [int(k) for k in r2]) + [k for k in ro if k == OTHER_K]
         co = (body_c if cols_k else [int(k) for k in c2]) + [k for k in co if k == OTHER_K]
     else:
         ro, co = dot_order(d, ro, co, rows_given=bool(rows_k), cols_given=bool(cols_k))
+    if same:
+        ro, co = same_order_lists(ro, co, rows_k, cols_k, where)
     body_r, body_c = [k for k in ro if k != OTHER_K], [k for k in co if k != OTHER_K]
     ta = pal.table(la, body_r, names=_kv(dict(zip(d.K_a, d.name_a))), hexes=hexes.get(la), relabel=not grouped)
     tb = pal.table(lb, body_c, names=_kv(dict(zip(d.K_b, d.name_b))), hexes=hexes.get(lb), relabel=not grouped)
@@ -1627,8 +1752,9 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
     if lumped:
         rmass.loc[OTHER_K] = lumped["row_mass"]
     ta_name, tb_name = getattr(args, "_pair_titles", None) or (la, lb)   # axis names; a --titles name may be blank
+    rsh, rsh_source = row_label_shares(args, d, ro, roi, la, lumped, default="joint")
     rl = [(other_name(ta_name or la) if k == OTHER_K else _lab(args, k, na.get(k), mem_a.get(la, {}).get(k)))
-          + f" ({100 * rmass.get(k, 0.0) / total:.1f}%)" for k in ro]
+          + ("" if rsh is None or rsh.get(k) is None else f" ({rsh[k]:.1f}%)") for k in ro]
     cl = [other_name(tb_name or lb) if k == OTHER_K else _lab(args, k, nb.get(k), mem_b.get(lb, {}).get(k))
           for k in co]
     rh = [P.OTHER_COLOR if k == OTHER_K else ca.get(k, P.colmod.MISSING_HEX) for k in ro]
@@ -1641,8 +1767,8 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
         else:
             log.warning("%s %s x %s: --coverage needs the table's both_coverage column (`cartoagent crosstab` "
                         "writes it); not printed", roi, la, lb)
-    title = args.title or (_pair_title(args, roi, ta_name or la, tb_name or lb)
-                           if getattr(args, "_pair_titles", None) else roi)
+    title = title_of(args, _pair_title(args, roi, ta_name or la, tb_name or lb)
+                     if getattr(args, "_pair_titles", None) else roi)
     col_share = None
     if getattr(args, "bar_labels", None):
         col_share, share_source = column_shares(d, co, lumped, roi, lb, getattr(args, "composition", None))
@@ -1653,11 +1779,30 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
                     "is not used")
     printing = getattr(args, "print_width_mm", None)
 
-    def draw(cell):
+    def draw(cell, pos=None, fallback=True):
         return crosstab_dot_figure(blk, ro, co, rl, cl, rh, ch, ta_name, tb_name, args, title=title,
-                                   coverage=coverage, col_share=col_share, cell_mm=cell)
+                                   coverage=coverage, col_share=col_share, cell_mm=cell, legend_pos=pos,
+                                   fallback=fallback)
     if printing:                 # the column width at which the saved figure is --print-width-mm wide
-        fig, info, cell = fit_print_width(draw, printing, len(co), f"{roi} {la} x {lb}")
+        fit = lambda make: fit_print_width(make, printing, len(co), f"{roi} {la} x {lb}",   # noqa: E731
+                                           trim=T.from_args(args), dpi=args.dpi)
+        if LC.position(args, warn=False) != "lower-left":
+            fig, info, cell = fit(draw)
+        else:
+            # keys in the corner: the width is searched without a key column at every width tried (a fall-back
+            # inside the search would switch layouts between two tries, and the width found would be wrong);
+            # when the keys do not fit the figure of that width, the search is run again with the keys at the right
+            rc_entry = P.plt.rcParams.copy()
+            fig, info, cell = fit(lambda c: draw(c, fallback=False))
+            if info.get("legend_unplaced"):
+                P.plt.close(fig)
+                P.plt.rcParams.update(rc_entry)
+                why = info["legend_unplaced"]
+                try:
+                    fig, info, cell = fit(lambda c: draw(c, pos="right"))
+                except UserFixableError as e:    # neither place for the keys gives a figure of this width
+                    raise UserFixableError(f"{why}. With the keys at the right the figure is too wide: {e}") from e
+                info["legend_fallback"] = why
         dot = 0.95 * min(cell, float(args.row_mm or cell))
         if not getattr(args, "dot_max_mm", None) and dot > PRINT_BIG_DOT_MM:
             log.warning("%s %s x %s: at --print-width-mm %g the columns are %.1f mm wide and the largest dot %.1f mm "
@@ -1666,6 +1811,8 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
     else:
         cell = args.cell_mm
         fig, info = draw(cell)
+    if info.get("legend_fallback"):          # said once, for the figure kept (not for each width tried)
+        log.warning("%s %s x %s: %s", roi, la, lb, info["legend_fallback"])
     params = {"roi": roi, "layer_a": la, "layer_b": lb, "titles": getattr(args, "_pair_titles", None),
               "style": "dot", "size": args.size, "color": args.color,
               "vlim": info["vlim"], "size_ref": info["size_ref"], "bars": info["bars"], "others": args.others,
@@ -1675,12 +1822,32 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
               "max_members": getattr(args, "max_members", None)}
     params.update(info["layout"])          # the print options given (none: the provenance is as before)
     params.update(_print_params(printing, cell))
+    params.update(order_options(args))     # --cluster-on, --cluster-metric, --same-order when given
+    if info["size_scale"] != "sqrt":
+        params["size_scale"] = info["size_scale"]
+    if info["size_s0"] is not None:
+        params["size_s0"] = info["size_s0"]
+    if rsh_source != "joint":
+        params["row_share"] = getattr(args, "row_share", None)
+    area = {"sqrt": f"proportional to the square root of {args.size}", "linear": f"proportional to {args.size}",
+            "log1p": f"proportional to log(1 + {args.size} / {info['size_s0']}%), scaled so that 100% is the "
+                     "largest dot"}[info["size_scale"]]
     notes = {"dropped": dropped, "color_sources": dict(pal.sources), "lumped": lumped, "coverage": coverage,
-             "dot_area": f"proportional to {args.size} (a dot of 1 fills a {round(cell, 3):g} mm cell)",
+             "dot_area": f"{area} (a dot of 1 fills a {round(cell, 3):g} mm cell)",
              "lumped_cells": "joint summed; expected, log2oe (pseudocount 0.5) and shares re-derived; log10p NA"
              if lumped else None}
     if info["dot_max_mm"] is not None:
-        notes["dot_area"] = f"proportional to {args.size} (a dot of 1 is {info['dot_max_mm']:g} mm across)"
+        notes["dot_area"] = f"{area} (a dot of 1 is {info['dot_max_mm']:g} mm across)"
+    if info.get("legend_corner"):
+        notes["legend_corner"] = info["legend_corner"]
+    if info.get("legend_fallback"):
+        notes["legend_fallback"] = info["legend_fallback"]
+    if info["size_scale"] == "log1p":
+        notes["size_scale"] = ("log scale (--size-scale log1p): a large share is drawn much less than proportionally "
+                               "larger than a small one; the caption must say that dot area is on a log scale")
+    if rsh_source not in ("joint", "none"):
+        notes["row_share"] = {"source": rsh_source,
+                              "pct": {int(k): (None if v is None else round(v, 4)) for k, v in rsh.items()}}
     if col_share is not None:
         notes["top_bar_labels"] = {"source": share_source, "share": {int(k): (None if v is None else round(v, 6))
                                                                      for k, v in col_share.items()}}
@@ -1690,8 +1857,16 @@ def _crosstab_dot_block(d, roi, la, lb, args, pal, hexes, mem_a, mem_b, rows_k, 
            "cols": [int(k) for k in co], "dropped_row_mass_share": round(dropped["row_mass_share"], 4),
            "dropped_col_mass_share": round(dropped["col_mass_share"], 4), "coverage": coverage,
            "row_share": {int(k): round(float(rmass.get(k, 0.0) / total), 6) for k in ro}}
+    if rsh_source != "joint":                 # what the row names show instead of the joint share
+        out["row_share_shown"] = (None if rsh is None else
+                                  {int(k): (None if v is None else round(v / 100, 6)) for k, v in rsh.items()})
+        out["row_share_source"] = rsh_source
     if printing:
         out["cell_mm"] = round(cell, 3)
+    if info.get("legend_corner") or info.get("legend_fallback"):
+        out["legend_pos"] = "lower-left" if info.get("legend_corner") else "right"
+        if info.get("legend_corner"):
+            out["legend_rotate"] = info["legend_corner"]["rotate"]
     if lumped:
         out["others"] = {"rows": [int(k) for k in lumped["rows"]], "cols": [int(k) for k in lumped["cols"]],
                          "row_mass": round(lumped["row_mass"], 6), "col_mass": round(lumped["col_mass"], 6)}
@@ -1714,24 +1889,7 @@ def column_shares(d, cols, lumped, roi, layer_b, composition=None):
         if OTHER_K in cols:
             out[OTHER_K] = float(lumped["col_mass"]) / total if lumped else 0.0
         return out, "the crosstab's column mass (share of the molecules labelled in both layers)"
-    c = _read([composition], "composition")
-    c["K"] = c["K"].astype(int)
-    unit_rois(c, ["roi", "layer", "K"])
-    c = c[c["layer"].astype(str) == str(layer_b)]
-    if c.empty:
-        raise UserFixableError(f"--composition {composition}: no rows of layer {layer_b}")
-    bare = str(d["roi_name"].iloc[0]) if "roi_name" in d.columns else str(roi)
-    hit = c[c["roi"] == str(roi)]
-    if hit.empty:
-        hit = c[c["roi_name"] == bare]
-    if hit.empty:
-        raise UserFixableError(f"--composition {composition}: no rows of ROI {roi} for layer {layer_b} (it has "
-                               + ", ".join(dict.fromkeys(c["roi"])) + ")")
-    if hit["roi"].nunique() > 1:
-        raise UserFixableError(f"--composition {composition}: ROI {bare} appears in several Samples ("
-                               + ", ".join(dict.fromkeys(hit["roi"])) + "); give a composition table of the "
-                               "crosstab's own Sample")
-    fr = hit.groupby("K")["fraction"].sum()
+    fr, source = composition_fractions(composition, d, roi, layer_b)
     out = {k: (float(fr[k]) if k in fr.index else None) for k in cols if k != OTHER_K}
     missing = [k for k, v in out.items() if v is None]
     if missing:
@@ -1740,7 +1898,114 @@ def column_shares(d, cols, lumped, roi, layer_b, composition=None):
     if OTHER_K in cols:
         held = set(int(k) for k in (lumped or {}).get("cols", []))
         out[OTHER_K] = float(fr[fr.index.isin(held)].sum())
-    return out, f"the fraction column of {composition} (ROI {hit['roi'].iloc[0]}, layer {layer_b})"
+    return out, source
+
+
+def composition_fractions(composition, d, roi, layer, option="--composition"):
+    """(Series K -> fraction, source text) of one layer in one ROI of a `cartoagent composition` table, for the
+    crosstab block `d` of ROI `roi` (full `sample/roi` label, or the bare ROI name). `option` names the option in
+    the messages (exit 4 when the table has no rows of that layer or ROI, or the ROI is in several Samples)."""
+    c = _read([composition], "composition")
+    c["K"] = c["K"].astype(int)
+    unit_rois(c, ["roi", "layer", "K"])
+    c = c[c["layer"].astype(str) == str(layer)]
+    if c.empty:
+        raise UserFixableError(f"{option} {composition}: no rows of layer {layer}")
+    bare = str(d["roi_name"].iloc[0]) if "roi_name" in d.columns else str(roi)
+    hit = c[c["roi"] == str(roi)]
+    if hit.empty:
+        hit = c[c["roi_name"] == bare]
+    if hit.empty:
+        raise UserFixableError(f"{option} {composition}: no rows of ROI {roi} for layer {layer} (it has "
+                               + ", ".join(dict.fromkeys(c["roi"])) + ")")
+    if hit["roi"].nunique() > 1:
+        raise UserFixableError(f"{option} {composition}: ROI {bare} appears in several Samples ("
+                               + ", ".join(dict.fromkeys(hit["roi"])) + "); give a composition table of the "
+                               "crosstab's own Sample")
+    return (hit.groupby("K")["fraction"].sum(),
+            f"the fraction column of {composition} (ROI {hit['roi'].iloc[0]}, layer {layer})")
+
+
+ROW_SHARE_HELP = ("none, joint or composition:FILE (a `cartoagent composition` table), e.g. --row-share "
+                  "composition:OUT.composition.tsv; --row-share alone means joint")
+
+
+def row_share_spec(text):
+    """argparse type of `plot crosstab --row-share`: none | joint | composition:FILE."""
+    import argparse
+    s = str(text).strip()
+    if s in ("none", "joint") or (s.startswith("composition:") and len(s) > len("composition:")):
+        return s
+    raise argparse.ArgumentTypeError(f"takes {ROW_SHARE_HELP}; got {text!r}")
+
+
+def row_label_shares(args, d, rows, roi, layer_a, lumped=None, default="none"):
+    """({K_a: percent or None}, source) appended to the row names of a crosstab, '(33%)' (`--row-share`, default
+    `default`: none for the heatmap, joint for the dot style), or (None, 'none'). joint: the row label's share of
+    the block's joint mass (the 'All other' row: the lumped rows' mass); composition:FILE: the row layer's
+    `fraction` in that `cartoagent composition` table, same ROI (the 'All other' row: the lumped labels' sum; a
+    label absent there gets no share, logged)."""
+    spec = getattr(args, "row_share", None) or default
+    if spec is True:                      # a bare namespace of the earlier flag
+        spec = "joint"
+    if spec == "none":
+        return None, "none"
+    if spec == "joint":
+        total = float(d["joint"].sum()) or 1.0
+        rmass = d.groupby("K_a")["joint"].sum()
+        if lumped:
+            rmass.loc[OTHER_K] = lumped["row_mass"]
+        return {k: 100 * rmass.get(k, 0.0) / total for k in rows}, "joint"
+    path = spec.split(":", 1)[1]
+    fr, source = composition_fractions(path, d, roi, layer_a, "--row-share composition:")
+    out = {k: (100 * float(fr[k]) if k in fr.index else None) for k in rows if k != OTHER_K}
+    missing = [k for k, v in out.items() if v is None]
+    if missing:
+        log.warning("--row-share %s: row label(s) %s not in ROI %s; no share printed after them", spec, missing, roi)
+    if OTHER_K in rows:
+        held = set(int(k) for k in (lumped or {}).get("rows", []))
+        out[OTHER_K] = 100 * float(fr[fr.index.isin(held)].sum())
+    return out, source
+
+
+def order_options(args):
+    """The ordering options of `plot crosstab` given apart from their defaults ({} when none: the order and the
+    provenance are as before): cluster_on, cluster_metric, same_order."""
+    o = {"cluster_on": getattr(args, "cluster_on", None) or "share",
+         "cluster_metric": getattr(args, "cluster_metric", None) or "euclidean",
+         "same_order": bool(getattr(args, "same_order", False))}
+    return {k: v for k, v in o.items() if v != {"cluster_on": "share", "cluster_metric": "euclidean",
+                                                 "same_order": False}[k]}
+
+
+def check_same_labels(rows, cols, where):
+    """Exit 4 unless the rows and columns hold the same labels (`--same-order`)."""
+    r, c = set(rows) - {OTHER_K}, set(cols) - {OTHER_K}
+    if r != c:
+        raise UserFixableError(
+            f"{where}: --same-order gives the rows and the columns one order, so both must show the same labels; "
+            f"only in the rows: {sorted(int(k) for k in r - c) or 'none'}, only in the columns: "
+            f"{sorted(int(k) for k in c - r) or 'none'}. Give the same list to --rows and --cols (or lower "
+            "--min-share), or leave out --same-order")
+
+
+def same_order_lists(ro, co, rows_k, cols_k, where):
+    """(rows, cols) with one order for both (`--same-order`): the order of an explicit --rows list, else of
+    --cols, else the rows' order; 'All other' (OTHER_K) stays last. Both lists given: kept as they are, logged."""
+    if rows_k and cols_k:
+        if [k for k in ro if k != OTHER_K] != [k for k in co if k != OTHER_K]:
+            log.warning("%s: --rows and --cols both give an order, so --same-order changes nothing", where)
+        return ro, co
+    lead = co if (cols_k and not rows_k) else ro
+    body = [k for k in lead if k != OTHER_K]
+    return (body + [k for k in ro if k == OTHER_K]), (body + [k for k in co if k == OTHER_K])
+
+
+def crosstab_order(args, joint, how, log2oe=None, vlim=DOT_VLIM):
+    """plotting.matrix_order with the `plot crosstab` options (--cluster-on, --cluster-metric, --same-order)."""
+    return P.matrix_order(joint, how, log2oe=log2oe, cluster_on=getattr(args, "cluster_on", None) or "share",
+                          metric=getattr(args, "cluster_metric", None) or "euclidean",
+                          same_order=bool(getattr(args, "same_order", False)), vlim=vlim)
 
 
 def share_text(share):
@@ -1976,9 +2241,10 @@ def _dot_print_options(args, bars):
     g = lambda name, default=None: getattr(args, name, default)   # noqa: E731  (tests pass a bare namespace)
     o = {"bar_labels": g("bar_labels"), "col_rotation": 90.0 if g("col_rotation") is None else float(g("col_rotation")),
          "row_mm": g("row_mm"), "dot_max_mm": g("dot_max_mm"), "bar_titles": g("bar_titles"),
-         "size_title": g("size_title"), "color_title": g("color_title"), "legend_below": bool(g("legend_below")),
-         "grid": g("grid") or "both",
+         "size_title": g("size_title"), "color_title": g("color_title"), "legend_pos": LC.position(args, warn=False),
+         "legend_rotate": g("legend_rotate"), "grid": g("grid") or "both",
          "right_bar_mm": 18.0 if g("right_bar_mm") is None else float(g("right_bar_mm"))}
+    o["legend_below"] = o["legend_pos"] == "below"     # --legend-below, or --legend-pos below
     if not 0.0 <= o["col_rotation"] <= 90.0:
         raise UserFixableError(f"--col-rotation takes an angle from 0 to 90 degrees, got {o['col_rotation']:g}")
     for opt, key in (("--row-mm", "row_mm"), ("--dot-max-mm", "dot_max_mm"), ("--right-bar-mm", "right_bar_mm")):
@@ -1995,6 +2261,8 @@ def _dot_print_options(args, bars):
              "col_rotation": o["col_rotation"] if o["col_rotation"] != 90.0 else None, "row_mm": o["row_mm"],
              "dot_max_mm": o["dot_max_mm"], "bar_titles": o["bar_titles"], "size_title": o["size_title"],
              "color_title": o["color_title"], "legend_below": o["legend_below"] or None,
+             "legend_pos": o["legend_pos"] if o["legend_pos"] == "lower-left" else None,
+             "legend_rotate": o["legend_rotate"] if o["legend_pos"] == "lower-left" else None,
              "grid": o["grid"] if o["grid"] != "both" else None,
              "right_bar_mm": o["right_bar_mm"] if o["right_bar_mm"] != 18.0 else None}
     o["layout"] = {k: v for k, v in given.items() if v is not None}
@@ -2014,7 +2282,7 @@ def _rotated_extent(labels, size, angle):
 
 
 def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_hex, la, lb, args, title=None,
-                        coverage=None, col_share=None, cell_mm=None):
+                        coverage=None, col_share=None, cell_mm=None, legend_pos=None, fallback=True):
     """Draw the dot-style crosstab of one block (rows / cols: K in display order, OTHER_K allowed). Returns
     (fig, info). Dot area = args.size (share in [0, 1]), colour = args.color (log2oe clipped at +-args.vlim).
     la / lb: the axis names (the layer ids, or `--titles`; blank = no axis name). Row and column names longer than
@@ -2022,13 +2290,25 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
     size. Print options (`_dot_print_options`): column-name angle, row height apart from the column width, the
     largest dot's diameter, the wording of the bar and legend titles, legends under the right bars, grid lines,
     the right bars' width, and col_share {K_b: share} printed above the top bars (--bar-labels top:share).
-    cell_mm: the column width in mm (default args.cell_mm; `--print-width-mm` passes the one it derived)."""
+    cell_mm: the column width in mm (default args.cell_mm; `--print-width-mm` passes the one it derived).
+    Keys (--legend-pos): right (default), below (under the right bars) or lower-left (in the empty corner under the
+    row names, legend_corner.place; when they do not fit there the figure is drawn again with the keys at the right
+    and info['legend_fallback'] says why). legend_pos: the position to use instead of the options'. fallback=False:
+    when the keys do not fit the corner the figure is returned without keys and info['legend_unplaced'] says why
+    (its width is that of the figure with the keys in the corner, so a search for a width sees one layout)."""
     import matplotlib as mpl
     bars = parse_bars(args.bars)
-    refs = _csv(args.size_ref, float)
-    if not refs or any(v <= 0 or v > 100 for v in refs):
+    scale = getattr(args, "size_scale", None) or "sqrt"
+    s0 = 1.0 if getattr(args, "size_s0", None) is None else float(args.size_s0)
+    if scale == "log1p" and not s0 > 0:
+        raise UserFixableError(f"--size-s0 takes a share in % above 0, got {s0:g}")
+    ref_spec = getattr(args, "size_ref", None)
+    refs = None if ref_spec is None else _csv(ref_spec, float)
+    if refs is not None and (not refs or any(v <= 0 or v > 100 for v in refs)):
         raise UserFixableError(f"--size-ref takes percentages in (0, 100], got {args.size_ref!r}")
     opt = _dot_print_options(args, bars)
+    pos = legend_pos or opt["legend_pos"]
+    rc_entry = P.plt.rcParams.copy() if pos == "lower-left" else None   # (P.figure restyles; a redraw starts here)
     nr, nc = len(rows), len(cols)
     cell = float(args.cell_mm if cell_mm is None else cell_mm)
     row_cell = float(opt["row_mm"]) if opt["row_mm"] else cell
@@ -2036,6 +2316,8 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
     piv = lambda v: blk.pivot_table(index="K_a", columns="K_b", values=v, aggfunc="sum")  # noqa: E731
     size = piv(args.size).reindex(index=rows, columns=cols).to_numpy(dtype=float)
     size = np.where(size > 0, size, np.nan)
+    if refs is None:         # the legend steps: the house steps, or round steps spanning the shares (log1p)
+        refs = (P.size_steps(100 * size) if scale == "log1p" else None) or [float(v) for v in DOT_SIZE_REF]
     colv = piv(args.color).reindex(index=rows, columns=cols).to_numpy(dtype=float)
     fa = piv("frac_of_a").reindex(index=rows, columns=cols).fillna(0.0)
     fb = piv("frac_of_b").reindex(index=rows, columns=cols).fillna(0.0)
@@ -2074,10 +2356,16 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
         share_w = _text_mm(share_txt, fs)
         share_upright = share_w > cell_w - 0.4            # wider than a column: upright, as the column names
         above += (share_w if share_upright else _line_mm(fs)) + 0.8
-    if opt["legend_below"]:  # legends under the right bars, beside the column names
+    if pos == "below":       # legends under the right bars, beside the column names
         y0 = max(bottom, leg_need + 2.0)
         leg_x, leg_y = left + dots_w + (right_gap if "right" in bars else 3.0), y0 - 1.5
         W = max(left + dots_w + right_gap + right_w + 2.0, leg_x + 40.0)
+    elif pos == "lower-left":    # no key column: the keys go into the corner under the row names, once drawn
+        y0 = bottom
+        leg_x = leg_y = None
+        W = left + dots_w + 3.0
+        if "right" in bars:      # the right bars and their title, which may reach beyond them
+            W += right_gap + max(right_w, _text_mm(right_txt.split("\n"), fs))
     else:
         y0 = max(bottom, leg_need - dots_h - top_gap - top_h)
         leg_x, leg_y = side_x, None
@@ -2099,7 +2387,7 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
     dot_cell = (float(opt["dot_max_mm"]) / 0.95 if opt["dot_max_mm"] else min(cell, row_cell))
     sc, to_s, _ = P.dot_matrix(ax, colv, size, vmax=vmax, vmin=vmin, smax=1.0, cell_mm=dot_cell,
                                cmap_name=cmap_name, edge="#555555", edge_lw=0.25,
-                               scale=getattr(args, "size_scale", "sqrt"), grid=opt["grid"] in ("both", "rows"))
+                               scale=scale, s0=s0 / 100.0, grid=opt["grid"] in ("both", "rows"))
     if opt["grid"] in ("both", "columns"):
         for j in range(nc):
             ax.axvline(j + 0.5, color="#eeeeee", lw=0.3, zorder=0)
@@ -2192,37 +2480,80 @@ def crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_he
     # legends at the right (or under the right bars): dot size, colour bar, coverage
     ytop = y0 + dots_h + top_gap + top_h if leg_y is None else leg_y
     stitle = "share of row label" if args.size == "frac_of_a" else "share of column label"
+    if scale == "log1p":     # a log scale hides how much larger a big share is: say so on the figure
+        stitle += " (log scale)"
     if opt["size_title"]:
         stitle = math_text(opt["size_title"])
     handles = P.size_handles([v / 100 for v in refs], to_s, fmt="{:.0%}", face="#9e9e9e", edge="#555555", lw=0.25)
     for h, v in zip(handles, refs):
         h.set_label(f"{v:g}%")
-    _, ybot, _ = P.place_legends(fig, [{"title": stitle, "handles": handles, "ncol": len(handles)}], leg_x, ytop)
-    cbar_y = ybot - 6.5 - 1.6          # below the size legend, room for the colour bar title
-    cax = P.add_axes_mm(fig, leg_x, cbar_y, 20.0, 1.6)
-    norm = mpl.colors.Normalize(vmin, vmax)
-    cb = fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=P.cmap(cmap_name)), cax=cax, orientation="horizontal")
-    if args.color == "log2oe":
-        cb.set_ticks([vmin, 0, vmax])
-        ticks = [f"≤{vmin:g}", "0", f"≥{vmax:g}"]
-        cb.set_ticklabels([true_minus(t) for t in ticks] if opt["color_title"] else ticks)
+    placed = unplaced = None
+    if pos == "lower-left":  # the same keys, in the corner under the row names (measured on the drawn figure)
+        if args.color == "log2oe":
+            cticks, ctl = [vmin, 0, vmax], [f"≤{vmin:g}", "0", f"≥{vmax:g}"]
+            ctl = [true_minus(t) for t in ctl] if opt["color_title"] else ctl
+        else:
+            cticks, ctl = [0, 0.5, 1], ["0", "50", "100"]
+        keys = [LC.SizeKey(stitle, [v / 100 for v in refs], [f"{v:g}%" for v in refs], to_s),
+                LC.ColorKey(clabel, P.cmap(cmap_name), vmin, vmax, cticks, ctl)]
+        if coverage is not None:
+            keys.append(LC.NoteKey(f"Labelled in both: {coverage:.1%}"))
+        why = []
+        placed = LC.place(fig, keys, corner_of=ax, rotate=opt["legend_rotate"], why=why)
+        if placed is None:   # no room: the reason for the warning, with what may make room in this figure
+            hints = ["shorter key titles (--size-title, --color-title)"]
+            if coverage is not None:
+                hints.append("no --coverage line")
+            if 0.95 * dot_cell > PRINT_BIG_DOT_MM and not opt["dot_max_mm"]:
+                hints.append("smaller dots (--dot-max-mm 3: the key dots are as large as the plot's)")
+            if rot != 90.0:  # a slanted name reaches under the row names; an upright one leaves the whole corner
+                hints.append("upright column names (--col-rotation 90)")
+            no_room = (LC.NO_ROOM % "; ".join(why) + ". What may make room: " + ", ".join(hints)
+                       + "; or put the keys under the right share bars (--legend-pos below)")
+            if not fallback:     # the caller decides (--print-width-mm: one layout for every width it tries)
+                unplaced = no_room
+            else:                # the figure as with --legend-pos right
+                P.plt.close(fig)
+                P.plt.rcParams.update(rc_entry)
+                fig, info = crosstab_dot_figure(blk, rows, cols, row_labels, col_labels, row_hex, col_hex, la, lb,
+                                                args, title=title, coverage=coverage, col_share=col_share,
+                                                cell_mm=cell_mm, legend_pos="right")
+                info["legend_fallback"] = no_room
+                return fig, info
     else:
-        cb.set_ticks([0, 0.5, 1])
-        cb.set_ticklabels(["0", "50", "100"])
-    cb.outline.set_linewidth(0.4)
-    cb.ax.tick_params(length=2, pad=1, width=0.4)
-    cax.set_title(clabel, loc="left", fontsize=fs, fontweight="normal", pad=2)
-    if coverage is not None:
-        W_, H_ = (v / P.MM for v in fig.get_size_inches())
-        fig.text(leg_x / W_, (cbar_y - 6.0) / H_, f"Labelled in both: {coverage:.1%}", ha="left",
-                 va="top", fontsize=fs)
+        _, ybot, _ = P.place_legends(fig, [{"title": stitle, "handles": handles, "ncol": len(handles)}], leg_x,
+                                     ytop)
+        cbar_y = ybot - 6.5 - 1.6          # below the size legend, room for the colour bar title
+        cax = P.add_axes_mm(fig, leg_x, cbar_y, 20.0, 1.6)
+        norm = mpl.colors.Normalize(vmin, vmax)
+        cb = fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=P.cmap(cmap_name)), cax=cax,
+                          orientation="horizontal")
+        if args.color == "log2oe":
+            cb.set_ticks([vmin, 0, vmax])
+            ticks = [f"≤{vmin:g}", "0", f"≥{vmax:g}"]
+            cb.set_ticklabels([true_minus(t) for t in ticks] if opt["color_title"] else ticks)
+        else:
+            cb.set_ticks([0, 0.5, 1])
+            cb.set_ticklabels(["0", "50", "100"])
+        cb.outline.set_linewidth(0.4)
+        cb.ax.tick_params(length=2, pad=1, width=0.4)
+        cax.set_title(clabel, loc="left", fontsize=fs, fontweight="normal", pad=2)
+        if coverage is not None:
+            W_, H_ = (v / P.MM for v in fig.get_size_inches())
+            fig.text(leg_x / W_, (cbar_y - 6.0) / H_, f"Labelled in both: {coverage:.1%}", ha="left",
+                     va="top", fontsize=fs)
     if title:
         P.fig_title(fig, title, axes)
     info = {"vlim": float(args.vlim) if args.color == "log2oe" else None, "size": args.size, "color": args.color,
-            "size_ref": refs, "bars": sorted(bars), "top_bar_shown_share": shown_top,
+            "size_ref": refs, "size_scale": scale, "size_s0": s0 if scale == "log1p" else None,
+            "bars": sorted(bars), "top_bar_shown_share": shown_top,
             "right_bar_shown_share": shown_right, "layout": opt["layout"],
             "dot_max_mm": round(0.95 * dot_cell, 4) if (opt["dot_max_mm"] or opt["row_mm"]) else None,
             "top_bar_labels": ({int(k): t for k, t in zip(cols, share_txt)} if share_txt is not None else None)}
+    if placed is not None:
+        info["legend_corner"] = LC.placed_info(placed)
+    if unplaced:
+        info["legend_unplaced"] = unplaced
     return fig, info
 
 
@@ -2352,7 +2683,7 @@ def run_markers(args):
         row_labels, col_labels, col_hex = genes, flab, fhex
         row_hex = [P.color_for(t, owner[g]) for g in genes]
     nr, nc = lfc.shape
-    title = args.title or layer
+    title = title_of(args, layer)
     fig, ax, rs, cs, (xs, yt) = _matrix_axes(0, nr, nc, args.cell_mm, row_labels, col_labels, title,
                                              side_w=38 if style == "dot" else 24)
     finite = lfc[np.isfinite(lfc)]
@@ -2857,9 +3188,10 @@ def _volcano(d, sig, factors, t, la, lb, force, args, prefix, params, notes):
                         annotation_clip=False, gid="de-count")
             dx += _text_width_pt(s, fs - 0.5) + VOLCANO_COUNT_GAP
     H = fig.get_size_inches()[1] / P.MM
-    title = args.title or str(params["contrast"])
-    fig.text(left / (fig.get_size_inches()[0] / P.MM), (H - 2.5) / H, title, ha="left", va="top",
-             fontweight="bold", fontsize=P.plt.rcParams["axes.titlesize"])
+    title = title_of(args, str(params["contrast"]))
+    if title:
+        fig.text(left / (fig.get_size_inches()[0] / P.MM), (H - 2.5) / H, title, ha="left", va="top",
+                 fontweight="bold", fontsize=P.plt.rcParams["axes.titlesize"])
     thr = f"fdr < {args.fdr:g}" + ("" if args.keep_low_n else ", not low_n")
     P.place_legends(fig, [{"title": None, "marker": "o", "ncol": 3, "entries": [
         (f"higher in {la} ({thr})", DE_SIDE_COLORS[0]), (f"higher in {lb}", DE_SIDE_COLORS[1]),
@@ -2893,7 +3225,7 @@ def _de_dot(d, sig, factors, t, la, lb, force, args, prefix, params, notes):
     flab = [_lab(args, k, names.get(k)) for k in factors]
     fhex = P.colors_for(t, factors)
     row_hex = [P.color_for(t, owner[g]) for g in genes]
-    title = args.title or str(params["contrast"])
+    title = title_of(args, str(params["contrast"]))
     nr, nc = len(genes), len(factors)
     fig, ax, rs, cs, (xs, yt) = _matrix_axes(0, nr, nc, args.cell_mm, genes, flab, title, side_w=40)
     b = beta.to_numpy(dtype=float)
@@ -3182,6 +3514,11 @@ def _run_panel(args):
     strip = getattr(args, "strip_mm", None)
     if strip is not None and strip <= 0:
         raise UserFixableError("--strip-mm must be above 0")
+    if strip and getattr(args, "trim", False):
+        # --strip-mm promises the laid-out size, so that items made one by one line up; it has no blank border
+        # at the left, right or bottom, and the strip above the image is part of the item
+        log.warning("--trim is not applied with --strip-mm: the figure keeps its exact laid-out size, strip included")
+        args.trim = False
     given = [args.titles] if isinstance(args.titles, str) else list(args.titles or [])
     one = getattr(args, "title", None)
     one_letter = bool(getattr(args, "one_letter", False))
@@ -3360,6 +3697,7 @@ def _run_panel(args):
     for r in args.roi:
         from cartoagent.roi import load_rois
         rois += load_rois(r)
+    roi_colors, roi_label_colors, roi_names, roi_rec = _roi_styles(args, rois)
     # the panel's own bar goes on the last image that has a scale and no bar of its own (`cartoagent draw
     # --scalebar` notes its bar in the sidecar); a second bar over the first would be unreadable
     own = [m["path"] for m in metas if m.get("own_scale_bar")]
@@ -3452,13 +3790,13 @@ def _run_panel(args):
                 log.warning("%s is %.0f dpi at %.1f mm wide (< %d): draw it at a finer --scale", m["path"],
                             m["print_dpi"], w, PRINT_MIN_DPI)
             if rois and b:
-                for roi in rois:
+                for roi, roi_color in zip(rois, roi_colors):
                     for poly in getattr(roi.geom, "geoms", [roi.geom]):
                         xy = poly.exterior.xy
                         if place is not None:
                             u, v = place.to_px(*xy)
                             xy = (u * place.scale, v * place.scale)
-                        ax.plot(*xy, color="white", lw=0.6,
+                        ax.plot(*xy, color=roi_color, lw=0.6,
                                 ls="-" if getattr(args, "roi_style", "dashed") == "solid" else (0, (3, 2)))
             elif rois:
                 log.warning("%s: ROI outline needs image bounds in um (sidecar/provenance); not drawn", imgs[i])
@@ -3485,7 +3823,7 @@ def _run_panel(args):
                 extras["scale_bars"].append(dict(PP.print_scale_bar(
                     cv, sb_len, m["extent_tissue_um"][0] / w, pt["scalebar"], where=where,
                     label=args.scale_bar_label, color=args.scale_bar_color, suffix=note or None,
-                    fs=empty() if (where == "black-space" or space) else None), image=m["path"]))
+                    fs=empty() if (where == "black-space" or space or roi_names) else None), image=m["path"]))
             elif i in bars:
                 from cartoagent.commands.draw import expansion_note
                 # the bar length fits the widest panel of the figure, or of its row with --same-scale (one bar per
@@ -3495,6 +3833,18 @@ def _run_panel(args):
                 note = expansion_note(m["expansion"]) or ("expansion-corrected" if any(e != 1 for e in exps) else "")
                 sb_len = P.scale_bar(ax, args.scale_bar or P.nice_length(ref * 0.25), units_per_um=m["expansion"],
                                      color=args.scale_bar_color, label_suffix=note or None, fontsize=pt["scalebar"])
+                if roi_names:                     # the names keep clear of this bar too
+                    empty().take(*_thin_bar_box(m, w, h, sb_len, pt["scalebar"], note or None))
+            if roi_names and rois and b:          # last: after the inset, the legend and the scale bar
+                drawn_lines = []                  # the inset's field box, a locator box and its connectors
+                if inset is not None and inset["panel"] == i and extras["inset"]:
+                    q = extras["inset"]["box_mm"]
+                    drawn_lines.append(q + q[:1])
+                for loc in extras["locators"]:
+                    if loc["image"] == m["path"]:
+                        drawn_lines += [loc["box_mm"] + loc["box_mm"][:1]] + loc["connectors_mm"]
+                roi_rec["labels"]["images"].append(_draw_roi_labels(
+                    cv, empty(), m, place, rois, roi_label_colors, roi_rec["labels"]["pt"], drawn_lines))
         y_top -= row_h[ri]
     if ov and sides:              # to the overview's own left and right edges
         ocv = PP.Canvas(oax, ov["mm"][0], ov["mm"][1], family)
@@ -3527,6 +3877,8 @@ def _run_panel(args):
             extras["tile_titles"] = {"band_mm": band, "pt": pt["tile"], "tiles": extras["tile_titles"]}
     if getattr(args, "roi_style", "dashed") != "dashed":
         extras["roi_style"] = args.roi_style
+    if roi_rec:                  # --roi-labels / --roi-colors / --roi-highlight: where each name went, the colours
+        extras["roi"] = roi_rec
     _finish(fig, prefix, args, {"images": [str(p) for p in imgs], "rois": args.roi,
                                 "overview": args.overview if ov else None,
                                 **({"inset": args.inset} if inset else {}),
@@ -3582,8 +3934,11 @@ def _panel_saver(args, W_mm, H_mm, size, below=False):
         else:
             box = tb.padded(0.02)
         size["size_mm"] = [round(box.width * 25.4, 2), round(box.height * 25.4, 2)]
-        return F.save_exact(fig, prefix, dpi=args.dpi, formats=formats, bbox_inches=box,
-                            native_pdf_images=True)
+        paths = F.save_exact(fig, prefix, dpi=args.dpi, formats=formats, bbox_inches=box,
+                             native_pdf_images=True)
+        if T.active():                       # --trim: the size written, not the laid-out box
+            size["size_mm"] = list(T.active().report["size_mm"])
+        return paths
     return save
 
 
@@ -3831,6 +4186,111 @@ def _draw_locator(cv, m, box, extras):
     extras["locators"].append({"image": m["path"], "box_um": [float(v) for v in box],
                                "box_mm": [[round(x, 3), round(y, 3)] for x, y in corners],
                                "connectors_mm": PP.side_connectors(cv, corners)})
+
+
+def _roi_styles(args, rois):
+    """(outline colour per ROI, label colour per ROI, names wanted?, record or None) from --roi-colors,
+    --roi-highlight, --roi-labels, --roi-label-pt and --roi-label-color. A name takes the colour of its outline
+    unless --roi-label-color gives one for all. Exit 4 for a colour count or a name that does not match."""
+    from matplotlib.colors import is_color_like, to_hex
+    names = [r.name for r in rois]
+    want = getattr(args, "roi_labels", None) == "name"
+    given = {o: getattr(args, a, None) for o, a in (("--roi-labels", "roi_labels"), ("--roi-colors", "roi_colors"),
+                                                    ("--roi-highlight", "roi_highlight"))}
+    used = [o for o, v in given.items() if v and v != "none"]
+    if used and not rois:
+        raise UserFixableError(f"{', '.join(used)}: no ROI to name or colour; give the regions with -r ROI.geojson")
+    for o, a in (("--roi-label-pt", "roi_label_pt"), ("--roi-label-color", "roi_label_color")):
+        if getattr(args, a, None) is not None and not want:
+            log.warning("%s is not used without --roi-labels", o)
+    colors = ["white"] * len(rois)
+
+    def colour(text, option):
+        if not is_color_like(text):
+            raise UserFixableError(f"{option}: '{text}' is not a colour; give a hex colour such as #ffd92f")
+        return to_hex(text)
+    if given["--roi-colors"]:
+        cols = [c.strip() for c in str(args.roi_colors).split(",") if c.strip()]
+        if len(cols) != len(rois):
+            raise UserFixableError(f"--roi-colors has {len(cols)} colours for {len(rois)} ROIs "
+                                   f"({', '.join(names)}): give one per ROI, in this order")
+        colors = [colour(c, "--roi-colors") for c in cols]
+    for spec in given["--roi-highlight"] or []:
+        name, hexcol = spec, PP.ROI_HIGHLIGHT_HEX
+        if name not in names and ":" in spec:
+            name, hexcol = spec.rsplit(":", 1)
+        if name not in names:
+            raise UserFixableError(f"--roi-highlight: no ROI named '{name}' (the ROIs are: {', '.join(names)})")
+        for k, n in enumerate(names):     # every ROI of that name (the same name in two -r files)
+            if n == name:
+                colors[k] = colour(hexcol, "--roi-highlight")
+    hexes = [to_hex(c) for c in colors]   # the Record and the names give every colour as hex
+    label_colors = list(hexes)
+    pt_size = getattr(args, "roi_label_pt", None)
+    if want:
+        if pt_size is not None and pt_size <= 0:
+            raise UserFixableError("--roi-label-pt must be above 0")
+        if getattr(args, "roi_label_color", None):
+            label_colors = [colour(args.roi_label_color, "--roi-label-color")] * len(rois)
+    rec = None
+    if used:
+        rec = {"colors": dict(zip(names, hexes))} if any(c != "white" for c in colors) else {}
+        if want:
+            rec["labels"] = {"by": "name", "pt": float(pt_size or PP.ROI_LABEL_PT), "images": []}
+    return colors, label_colors, want, rec
+
+
+def _roi_mm(roi, m, place, w, h):
+    """An ROI (µm) as a shapely geometry in mm from the top left corner of image `m` shown w x h mm: through the
+    image's recorded µm -> pixel map when it was drawn rotated or flipped, else from its µm bounds."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    b, parts = m["bounds"], []
+    for poly in getattr(roi.geom, "geoms", [roi.geom]):
+        x, y = (np.asarray(v, float) for v in poly.exterior.xy)
+        if place is not None:
+            u, v = place.to_px(x, y)
+            xm, ym = np.asarray(u) / m["size"][0] * w, np.asarray(v) / m["size"][1] * h
+        else:
+            xm, ym = (x - b[0]) / (b[2] - b[0]) * w, (y - b[1]) / (b[3] - b[1]) * h
+        parts.append(Polygon(np.column_stack([xm, ym])))
+    return unary_union([p if p.is_valid else p.buffer(0) for p in parts])
+
+
+def _thin_bar_box(m, w, h, um, size_pt, suffix=None):
+    """(x, y, w, h) mm of the thin scale bar of plotting.scale_bar (lower right, label above it) on an image
+    shown w x h mm, so that the ROI names keep clear of it."""
+    from cartoagent import figures as F
+    bar = um / m["extent_tissue_um"][0] * w
+    tw = F.text_mm(f"{um:g} µm" + (f", {suffix}" if suffix else ""), size_pt)
+    xc = 0.96 * w - bar / 2
+    top = 0.945 * h - PP.line_mm(size_pt)
+    return (xc - max(bar, tw) / 2, top, max(bar, tw), 0.96 * h + 0.3 - top)
+
+
+def _draw_roi_labels(cv, fs, m, place, rois, label_colors, pt_size, lines=()):
+    """--roi-labels on one image: every ROI's name beside its outline (panel_print.roi_label_places), with a
+    warning naming each one that had no clean place. lines: other lines drawn on the image, in mm (the box of
+    the inset's field, a locator box and its connectors), which the names keep off. Returns the image's record."""
+    geoms = [_roi_mm(r, m, place, cv.w, cv.h) for r in rois]
+    sizes = [PP.roi_label_size(cv, r.name, pt_size) for r in rois]
+    places = PP.roi_label_places([r.name for r in rois], geoms, sizes, cv.w, cv.h, fs, lines=lines)
+    for p, col in zip(places, label_colors):
+        p["color"] = col
+        if p["status"] == "inside":
+            log.warning("%s: the name '%s' is written inside its region: no free place beside its outline or at "
+                        "the end of a leader line", m["path"], p["name"])
+        elif p["status"] == "forced":
+            log.warning("%s: no free place for the name '%s' beside its outline, at the end of a leader line or "
+                        "inside its region: it is written at the least bad place, where it or its leader line "
+                        "may cross an outline or the legend (look at the picture). Use a smaller "
+                        "--roi-label-pt or a wider --panel-mm", m["path"], p["name"])
+        elif p["status"] == "left out":
+            log.warning("%s: the name '%s' is left out: no place within %g mm of its outline that is clear of the "
+                        "other names, the legend, the scale bar and the inset. Use a smaller --roi-label-pt or a "
+                        "wider --panel-mm", m["path"], p["name"], PP.LEADER_MAX_MM)
+    PP.draw_roi_labels(cv, places, pt_size, label_colors)
+    return {"image": m["path"], "labels": places}
 
 
 def _placement(meta):

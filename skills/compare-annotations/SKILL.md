@@ -116,7 +116,25 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
   - wording: `--bar-titles "TOP;RIGHT"` (`\n` breaks a line), `--size-title`, `--color-title "log₂FC"` (subscripts
     drawn in the figure's font, true minus signs on the ticks), and `--titles ' ,Cells'` leaves an axis without a
     name;
-  - `--legend-below` puts the legends under the right bars.
+  - `--legend-below` (or `--legend-pos below`) puts the legends under the right bars; `--legend-pos lower-left`
+    puts them in the empty corner under the row names, so that the figure has no legend column (long row names
+    and upright column names leave the most room, a slanted name takes part of the corner; `--legend-rotate 90`
+    turns the legends). When they do not fit, a warning says what may make room and they stay at the right.
+- Order, row shares and dot size (heatmap and dot style; the defaults draw the figures above):
+  - `--order cluster` groups rows (and columns) whose profiles look alike. `--cluster-on share` (default) compares
+    where each label's mass goes, which the abundant partners dominate; `--cluster-on log2oe` compares the
+    enrichments (log₂ obs/exp, clipped at the colour limit), so that a rare label sits beside the partner it is
+    enriched with. `--cluster-metric correlation` groups rows of the same pattern at any level.
+  - `--same-order`: one order for the rows and the columns, for a layer against itself (a square table); it
+    stops with a plain message when the rows and the columns shown are not the same labels.
+  - The share after each row name, 'POD (33%)' (on in the dot style, off in the heatmap): `--row-share joint`
+    (the label's share of the molecules labelled in both layers), `--row-share composition:<out>.composition.tsv`
+    (its fraction of the region in that table), `--no-row-share` (none). Leave it out when the table is not an
+    overlap of two labellings, e.g. neighbour counts laid out as a crosstab.
+  - `--size-scale log1p` (dot style): dot area grows with log(1 + share / `--size-s0`, default 1%), for tables
+    where a few shares are far larger than the rest (a label next to itself). The size legend is drawn in the
+    same scale and its title says 'log scale'; the caption must say so too, since a log scale hides how much
+    larger a big share is.
 
 ```
 cartoagent plot crosstab <out>.xt.crosstab.tsv --style dot --bars top,right --bar-labels top:share --cell-mm 5.1 --row-mm 2.9 --col-rotation 45 --color-title "log₂FC" --legend-below -o <out>.xt.dot

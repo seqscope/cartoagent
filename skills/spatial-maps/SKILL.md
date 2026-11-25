@@ -98,6 +98,14 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
   molecule. For a panel that shows only the pixels the label owns in the full map, add `--others-as-background`
   (every label competes, the losers stay black) or `--pixel-mode majority --others "#404040"` (the losers muted),
   and draw the full map with `--pixel-mode majority` too.
+- **Rare labels on a whole-section map** (`draw factors --pixel-mode majority --grow K,K:UM`): at a coarse scale a
+  rare label seldom wins a pixel, so it vanishes. `--grow` turns every pixel holding at least `--grow-min N`
+  (default 1) of its molecules, whoever wins the pixel, into a round dot UM tissue µm larger on every side, painted
+  on top in the label's colour, rarest last (`--grow-order K,K` to choose). The dots are NOT to scale: the Record,
+  the image's `.json` file, the legend table and the log say so, and the caption must say "enlarged by UM µm for
+  visibility". A dot is about 2 × UM across: for dots about 0.3 mm across on paper, UM ≈ 0.15 × (µm of tissue
+  per mm of the printed map); look at the map at its printed size before choosing. Use it for overviews only,
+  never for a figure that compares sizes or areas.
 - **Only one region** (`--mask-roi <roi>.geojson`, any `draw` kind): everything outside the polygon is
   background; no `extract -r` first. Give several masked panels the same `--bbox` and they share one frame; the
   mask follows `--orient` / `--rotate-deg`. Without `--bbox` and `-r` the frame is the polygon's box + `--pad`.

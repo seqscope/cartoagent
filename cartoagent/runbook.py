@@ -1791,6 +1791,9 @@ def _check_pages(folder, rules, add):
     draft = REPORT_PAGE.replace("report.html", "report.draft.html")
     # a status file of an earlier version is never tracked, so a clone or a promoted copy has none
     known = (REPORT_PAGE, draft) + tuple(x for x in [getattr(_pages, "STATUS_FILE", None)] if x)
+    # the review page of `figures review` is a working page in cache/: never tracked, written on demand; the
+    # Front page gives the line that writes it beside the link
+    known += ("cache/review/index.html",)
     for rel in dict.fromkeys([FRONT_PAGE, PROMPT_PAGE, *pages, REPORT_PAGE, draft]):
         path = folder / rel
         if not path.is_file() or path.stat().st_size > 50 * 1024 ** 2:

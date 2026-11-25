@@ -313,8 +313,9 @@ what it is") and wants that one thing changed, with the Report brought up to dat
    already said "and bring the Report up to date". Only the notebooks that are out of date run, makers before
    readers. Ask first when the list is long or slow, and always before `notebook run --all`.
 6. **Display items:** `cartoagent figures verify --runbook <name>`. A run never replaces a kept image. When
-   one differs, show the kept image, the new one and the difference image; `cartoagent figures accept <item>`
-   only on the user's word.
+   one differs, show the kept image, the new one and the difference image (`cartoagent figures review --runbook
+   <name>` writes one local page with all three for every item); `cartoagent figures accept <item>` only on the
+   user's word.
 7. **The Report:** `cartoagent report export --runbook <name>`. A figure or number behind a claim that was made
    again from different data gives a Draft report with that claim marked: this is intended.
 8. **On a Draft, read each marked claim again** against the new results (skill `session-report`, *A Draft
@@ -354,7 +355,11 @@ is no HTML page of a notebook and no `guide.html`. The pages are local files; ne
 - **Never read a page to decide anything, and never edit one.** For where things stand use `cartoagent --json
   notebook status --runbook <name>`; for what made a file, `notebook made-by`; otherwise the Records and the
   files themselves. The pages hold no status and no date other than the date of the prompt, by design: to
-  "what is out of date?" answer from `notebook status`.
+  "what is out of date?" answer from `notebook status`. One note is the exception: while a display item waits
+  to be accepted (a new image that was never accepted, or one that differs from the kept image), the Front
+  page says so under "How the analysis was done" and links the review page `cache/review/index.html`, which
+  `cartoagent figures review` writes (skill `display-items`). That page is a working page, not a fourth page of
+  the Runbook: it stays in `cache/`, and a promoted or public Runbook never shows the note.
 - **They are brought up to date by the commands** that change what they list (`notebook new | run`, `notebook
   backup --restore`, the `figures` commands, `report export | recheck | convert`, `annotate apply`, `names
   approve`, `roi review merge`, `runbook share | commit | promote`), once the Runbook has its Front page

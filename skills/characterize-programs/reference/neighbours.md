@@ -1,6 +1,18 @@
-# Do two labels sit next to each other? (`cartoagent coexp`): the details
+# Do two labels sit next to each other? (`cartoagent coloc`): the details
 
 The short recipe is in the skill (section 2a). This page says what the numbers mean and how to read them.
+
+## What co-localization means here
+
+Two labels co-localize when they sit in two **different** pixels within a distance of each other more often than
+a null expects. The same pixel is never counted. In microscopy the word often means two signals that overlap in
+one pixel; that is not what `coloc` measures. What two labels share inside one pixel is left out on purpose,
+because with soft labels it is mostly the decoder dividing one molecule's probability between two labels.
+
+The command was called `coexp` before. `cartoagent coexp`, `coexp calls` and `plot coexp` still work and write
+the files they always wrote (`OUT.coexp.provenance.json`, `OUT.coexp.png` ...), so a notebook written with the
+old names runs and stays up to date. Under the new names the files are `OUT.coloc.*`; the tables keep their
+names (`OUT.pairs.tsv`, `OUT.calls.tsv` ...). Use `coloc` in new steps.
 
 ## What is counted
 
@@ -39,8 +51,48 @@ The short recipe is in the skill (section 2a). This page says what the numbers m
   exp ≥ 10 and at least 3 such windows. Do not quote a fold from a row with `supported` 0. Two labels that never
   meet have obs near 0, so their row is not supported and the call is "estimate only", not a clear call below
   chance: say that the pair was not seen, with the expected count.
-- The Record (`OUT.coexp.provenance.json`) lists, per region, the windows used, how many lay mostly outside the
+- The Record (`OUT.coloc.provenance.json`) lists, per region, the windows used, how many lay mostly outside the
   region and how many held too few tokens.
+
+## A label next to itself (`--self`)
+
+`coloc --self` adds one row per label with `a` = `b` to `OUT.pairs.tsv`, after the rows of two labels, and a
+column `null` that names the null of every row (`qi` for the rows of two labels, which do not change).
+`--contacts-table` does the same for `OUT.contacts.tsv` without being asked: its `a` = `b` rows have `exp`,
+`fold` and the interval, and the table has the column `null` (`OUT.pairs.tsv` stays as it is unless `--self`
+is given; `--no-self` writes the contacts table without the self folds).
+
+- `obs` = pairs of different pixels within the disk or ring that both carry the label (for soft labels, the
+  product of the two masses). Each pair of pixels is counted in both orders, as in `OUT.contacts.tsv`.
+- `exp` comes from **random labelling** (`null` = `labelling`): where the tissue's pixels are is kept, and which
+  pixel carries which labels is shuffled among the pixels of the window that hold molecules. The expected count
+  is exact, not simulated: (pairs of occupied pixels within the band) × (n² − S) / (N (N − 1)), with N the
+  occupied pixels of the window, n the label's mass there and S the sum of its squared mass per pixel.
+- `fold`, `ci_lo`, `ci_hi`, `n_windows` and `supported` are made as for every other row: the same windows, the
+  same resampling of the windows, the same gates.
+- **Read it as a clumping index, on another scale than the folds of two labels.** It says whether the label's
+  molecules sit next to each other more than if labels were dealt at random over the tissue's pixels. A label
+  that fills cells or forms a structure is always above ×1, often far above. So compare labels with each
+  other (which label is the most clumped), and the disk with the ring (how far the clumps reach). Never compare
+  a self fold with the fold of two labels: the two come from different nulls.
+- **The fold has a ceiling of about 1 / the label's share.** Labels are shuffled over the occupied pixels of
+  each window, so a label that holds half of a window's pixels cannot be more than about twice as often next to
+  itself as chance, however compact it is. A dense aggregate that fills its windows therefore has a small self
+  fold (often ×2 to ×3), and a rare label carried by a few cells a very large one (×20 and more within a cell's
+  width). The same label has a larger self fold in a region where it is rarer. So the self fold does not rank
+  labels by how much of a structure they form: compare labels of alike share (`share_a` is in the row), and
+  never read "the aggregate is less clumped than the scattered cells" from it.
+- **Read the ring, not the smallest disk.** Within 7 or 15 µm nearly every label that fills cells is far above
+  ×1, because a cell is a clump: on the figure's colour scale (clipped at ×4) the whole diagonal of a disk panel
+  is one dark red. The ring beyond a cell's width tells labels apart: single scattered cells fall to about ×1
+  or below (no second cell of the kind nearby), while tubules, vessel walls and aggregates stay above ×1.
+- `--self-null csr` spreads the label evenly over the whole window instead, empty space included. Tissue never
+  fills a window (lumens, the region edge, gaps), so under that null every label looks clumped, more so where
+  the tissue is sparse. It is there only to compare with numbers made that way; quote `labelling`.
+- `coloc calls` leaves the self rows out. `plot neighbours` colours the dot on the diagonal by the self fold;
+  its caption names the other null (`--diagonal framed` puts the dot in a frame with a line in the key,
+  `--diagonal blank` draws a grey dot without a fold): see *The whole table at once*.
+- `--self` needs the default null (`--expect qi`).
 
 ## Soft labels share probability: the ring and the hard row
 
@@ -54,7 +106,7 @@ each other. Two checks answer this, and both belong in every claim:
 - **the hard row** (`--hard`): one label per pixel, so shared probability cannot make a pair. A soft result whose
   hard row has the other sign is not called.
 
-## Calls (`cartoagent coexp calls`)
+## Calls (`cartoagent coloc calls`)
 
 | status | means |
 |---|---|
@@ -69,7 +121,7 @@ each other. Two checks answer this, and both belong in every claim:
   thirds of 6 testable regions is 4, of 9 is 6 (column `needed`). `--replication-share` takes a fraction (`2/3`)
   or a number; write the fraction (`0.667` is read as 2/3, but `0.67` is 67 %, which asks for 5 of 6). The calls
   table stores the share as `2/3`, so
-  `plot coexp` counts with the same rule and agrees with `OUT.replication.tsv`.
+  `plot coloc` counts with the same rule and agrees with `OUT.replication.tsv`.
 - The numbers are options with these defaults (`--min-windows`, `--min-log2-fold`, `--min-share`,
   `--replication-share`, `--min-testable`); the Record keeps the ones used. `reason` in `OUT.calls.tsv` says why a
   row is not clear.
@@ -85,17 +137,153 @@ The regions decide the answer, so choose them by a rule that does not use the pa
   either makes the co-occurrence true by construction.
 - Write the rule down in the Runbook note, with the regions it rejected.
 
-## Reading the figure (`cartoagent plot coexp`)
+## Reading the figure (`cartoagent plot coloc`)
 
 - Rows: partners; columns: regions. Colour: fold on a log2 scale, clipped at ×0.25 and ×4.
 - Black frame: clear. Dot on grey: estimate only. White: not estimated.
 - Right: "clear / testable" for the disk and for the ring, with ↑ or ↓; black = replicated, grey = not.
-- `OUT.coexp.tsv` holds every cell and count that was drawn; `OUT.coexp.caption.md` is a caption to start from.
-  It says "draft names" only when the figure shows a draft name: a draft row applied with `--draft-names`, or
-  names that a `coexp` run with `--draft-names` wrote into the tables (unless `--names` renames every row shown).
+- `OUT.coloc.tsv` holds every cell and count that was drawn; `OUT.coloc.caption.md` is a caption to start from.
+  It says "draft names" only when the figure shows a draft name: a draft row applied with `--draft-names`,
+  names that a `coloc` run with `--draft-names` wrote into the tables, or the Catalog's AI-generated names, which
+  nobody approved (unless `--names` renames every row shown). How the AI-generated names are recognised: with
+  `-d`, label by label; without it, from the Record of the `coloc` run, which says that such names were read
+  but not for which labels, so the caption then says "draft names" when any were.
+- `--min-estimated N` shows only the partners with a fold (clear, testable or an estimate only) in at least N
+  of the regions shown; `--min-estimated 1` drops the rows that are not estimated anywhere, which a model with
+  many labels has plenty of. The caption says how many partners were left out.
+- `--col-labels 'ROI=TEXT,...'` shows a region column under another text. The regions keep their names in the
+  tables; the drawn table gets a column `col_label`.
 - Row labels read `<K>:<name>` by default (`--label-mode K:name`); `--label-mode members:name` gives
   `<K> <name>`, the
   form `plot dotplot` uses, to match the other figures of a page.
+
+### The fold alone (`--style fold`)
+
+For a small figure, about half a page wide (`--print-width-mm 90`), that shows only the fold:
+
+- The cell fill is the fold over chance. There are no black frames, no dots, no "clear / testable" columns and
+  no key of call types; the colour bar sits under the grid.
+- **Grey** (`--na-color HEX` sets it): not estimated.
+- **White stripes over the colour, in a thin grey outline**: an estimate only, that is a fold with too little support for a call (too
+  few windows or pairs, no hard-label row, or a rare focus label). This is the default because a fold without
+  support should not look as firm as the others. `--estimate-only grey` draws these cells grey, like the cells
+  that are not estimated; `--estimate-only fill` draws them like any other cell, and the figure then cannot tell
+  them apart (the caption says so). The key has one line for each kind that is on the figure.
+- Column names are upright when each fits its column, else turned; `--col-rotation 45` slants them.
+- **The colour alone carries no interval.** A strong colour is not a clear call. The calls stay in
+  `OUT.calls.tsv`, `OUT.replication.tsv` and the drawn table (`status`, `call`, and `drawn_as` for how each cell
+  was drawn), and the caption says where they are and how many partners are replicated. Quote them with the
+  figure.
+
+## The whole table at once (`cartoagent coloc --contacts-table`, `cartoagent plot neighbours`)
+
+`plot coloc` shows one focus label against its partners, region by region. `plot neighbours` draws the
+co-localization matrix: every label against every label, a first look at which labels sit together before you
+choose a focus. Two commands:
+
+```bash
+cartoagent coloc -d <ds> -m <model> -r <rois>.geojson -k all --radii 7,15,30 --contacts-table -o <out>
+cartoagent plot neighbours <out>.contacts.tsv -d <ds> -o <out>
+```
+
+### The plain figure
+
+One panel, the same labels in the same order on rows and columns, the size key and the colour bar at the right.
+
+- **A row** is the label whose neighbourhood is described; its name is followed by the label's share of the
+  region. **A column** is the neighbouring label.
+- **Dot size** = the share of the row label's neighbours that are the column label, the label itself included.
+  It is a share of the row, so it is not symmetric: when A is rare and B common, most neighbours of A can be B
+  while few neighbours of B are A.
+- **Dot colour** = log2 fold over chance of the pair (the null of `coloc`), blue below 0, red above, clipped at
+  ±2 (×0.25 and ×4; `--vlim`). It is the same in row A, column B and in row B, column A.
+- **The diagonal** is the label next to itself: usually the largest dot of its row. Its colour is the label's
+  own fold, measured against another null (*A label next to itself*): it says how much the label clumps, and is
+  not on the scale of the other dots. A table without that fold (an older one, or `coloc --no-self`) gives
+  light grey dots there.
+- **Sphere or shell.** The default band is a disk: every neighbour within 15 µm of the label (the table's
+  second-largest radius). `--band ring:15-30` draws the shell from 15 to 30 µm instead, which shares no pixel
+  pair with the disk. A red dot in the disk that is pale in the shell is contact or decoder mixing; one that
+  stays red is a neighbourhood. To compare the two row by row, give the second figure the order of the first:
+  `--rows @<out>.neighbours.tsv:a`.
+- **A big pale dot** is a common neighbour that is there because it is common. **A small dark red dot** is a
+  rare neighbour that is there far more often than chance. Read size and colour together.
+- **Nothing else is on the picture. Read `<out>.neighbours.caption.md` with it**: the band, soft or hard
+  labels, both nulls, how many labels are below `--min-share` and not shown, how many cells have too few pairs
+  for a reliable fold, the regions and windows, and "draft names" when the names are drafts.
+- **A cell with too few pairs** (fewer than 20 seen, 10 expected or 3 windows) is drawn like any other dot,
+  with the fold it has (light grey when it has none). The caption counts these cells and
+  `<out>.neighbours.tsv` names them (`kind` unsupported): check there before you quote a dot, or draw them as
+  empty rings with `--mark unsupported`. Two labels that are hardly ever next to each other are such cells or
+  empty cells, not always dark blue dots.
+- **The colour has no interval.** A claim about a pair goes through `coloc calls`, with the hard-label run
+  (`coloc --hard --contacts-table`, drawn the same way).
+- A fold below ×1 is "less than its share of this label's neighbourhood", not repulsion (see *The null*).
+
+### The table (`OUT.contacts.tsv`)
+
+- One row per region, disk or ring, and **ordered** pair of labels `a`, `b`. A label with itself (`a` = `b`)
+  and, after a short `-k` list, the label `other` are rows too.
+- `obs` = pairs counted from `a` to `b`, summed over the windows. `row_total` = `obs` summed over every label
+  `b`, the label itself and the labels left out by `--report-min-share` included. `row_share` = `obs` /
+  `row_total`. With no label left out, the shares of one label `a` sum to 1.
+- `fold`, `log2fold`, `ci_lo`, `ci_hi`, `n_windows`, `supported` are those of the pair in `OUT.pairs.tsv`, the
+  same for (`a`, `b`) and (`b`, `a`): the `obs` of the pairs table = (`obs` of `a`,`b` + `obs` of `b`,`a`) / 2,
+  its `exp` likewise, its `fold` = the sum of the two `obs` / the sum of the two `exp`.
+- The `a` = `b` rows have the fold of the label with itself, and `null` says which null each row has.
+
+### Options
+
+Each adds to the plain figure; none is needed for a first look.
+
+| option | what it does |
+|---|---|
+| `--band 15,ring:15-30` | two panels side by side, the disk and its shell (column names are then upright) |
+| `--roi NAME` / `--by-roi` | one region / one panel per region, each title with the number of windows of its null (`--panel-cols N` sets the panels per row) |
+| `--rows`, `--cols` | label numbers or `@FILE`, in that order; `--cols all` shows a few row labels against all of them |
+| `--min-share 0.01` | labels below this share of the region are not shown (they stay in the shares and the null) |
+| `--order cluster\|share\|given` | cluster (default): labels with alike folds side by side; `--cluster-on share`, `--cluster-metric correlation` change what is clustered |
+| `--row-share none`, `--label-mode`, `--title ''` | row names without the share; `K:name` or `K` in place of `K name`; no title line |
+| `--vlim 1` | another colour limit, in log2 fold |
+| `--mark unsupported` | cells with too few pairs as empty rings with a slash: size only, never a fold |
+| `--mark ci` | a black corner on the cells whose 95% interval excludes ×1 (one region per panel) |
+| `--summary median` | several regions: the median of the regions' own folds, each region counting once; `--min-regions N` (default 2) leaves cells with a fold in fewer regions grey; `--mark agree` marks the cells where the regions agree |
+| `--diagonal framed\|blank` | the diagonal in a frame with a line in the key / without a fold |
+| `--share-of others` | the label itself left out of the share (its cell is shaded), for a label so clumped that its other dots are specks |
+| `--size-scale linear\|log1p`, `--size-max SHARE\|auto` | another size scale (default: area grows with the square root of the share and 100% fills a cell, as `plot crosstab --style dot`); `--size-s0` bends `log1p` |
+| `--print-width-mm 89` | the whole figure at that printed width |
+| `--style heatmap` | the fold alone as the cell fill; also from `OUT.pairs.tsv`; `--lower TABLE` puts a second table below the diagonal |
+| `--layout full` | the figure with everything written on it: key under the panels, slashed rings, framed diagonal, notes, long title |
+
+Notes on some of them:
+
+- **Regions together.** Without `--roi`, `obs` and `exp` are summed over the regions, so a large region
+  outweighs the small ones: the caption names the region that gives the most pairs, and the command warns when
+  that is more than half. Look at `--by-roi`, or use `--summary median`, before reading the figure as all
+  regions. A small region has few windows and so few reliable folds.
+- **Draw the regions with some tissue around the structure.** Inside a region that holds almost only two or
+  three labels, those labels are everyone's neighbours and the null already expects that: the figure is a few
+  big pale dots. With the surrounding tissue in the region (for example `roi detect --pad`), the labels of the
+  structure, of its edge and of the tissue around it separate into blocks.
+- **Two figures you compare need one order and one size scale.** The order differs between tables (give the
+  second `--rows @<out>.neighbours.tsv:a`); the default size scale is the same for every figure, and a
+  `--size-max` you give must be given to both.
+- **`--summary median`**: the drawn table has `n_supported` (how many regions gave a fold) and `n_agree`; the
+  dot size is the median of the regions' shares. A cell needs a fold in at least two regions, since one region
+  is not a median; many grey cells say that the pairs were measured in one region only. `--mark agree` needs at
+  least three regions on the median's side of ×1, and two thirds of those with a fold: the median is always on
+  the side of the majority, so two of three would say nothing. It is the side alone.
+- **A mark is not a call.** `--mark ci` and `--mark agree` lack the hard-label check and the size of the fold;
+  the call for a pair is made by `coloc calls`. In a heatmap the mark is a black dot in the middle of the cell.
+- **`--style heatmap`** hides how common each neighbour is: do not read a rare pair as a large neighbourhood.
+  Darker grey = a label with itself without a fold; light grey with a slash = too few pairs; light grey = no
+  pair counted; the diagonal with a self fold is framed. With `--lower <out>.hard.pairs.tsv` a pair that is red
+  above the diagonal and pale below is a soft-label result that the hard labels do not repeat (refused for
+  dots: a dot's size differs both ways, so half a matrix would hide half of the sizes).
+- **`--size-scale log1p`** draws dot area in proportion to log(1 + share / s0); with the default `--size-s0 1`
+  the dots come out nearly alike, `--size-s0 10` keeps more of the difference. Compare sizes with the key.
+- `OUT.neighbours.tsv` holds every cell that was drawn (`kind`: dot, self fold, self, unsupported, empty; in a
+  heatmap also fold and absent).
 
 ## Limits
 

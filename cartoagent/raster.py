@@ -632,6 +632,38 @@ def polygon_mask(geom, to_px, width, height):
     return (np.cumsum(toggles[:, :W], axis=1, dtype=np.uint8) & 1).astype(bool)
 
 
+GROW_BAND_PIXELS = 1 << 22      # pixels measured at a time by grow_disks (about 150 MB of working memory)
+
+
+def grow_disks(seed, radius_px):
+    """Boolean mask of the pixels whose centre lies within radius_px + 0.5 pixels (Euclidean, centre to centre) of
+    a True pixel of `seed` (`draw factors --grow`): every seed pixel, a square of one pixel, grows by radius_px
+    on every side into a round disk of diameter 2 radius_px + 1 pixels (the half pixel is the seed's own half
+    width; without it a whole-pixel radius leaves a one-pixel spike on each axis). radius 0 = the seed itself.
+    Exact (scipy's Euclidean distance transform), whatever the radius. The distances are measured in bands of
+    rows of about GROW_BAND_PIXELS pixels (each with the rows within reach above and below it), and only in the
+    columns within reach of a seed, so the memory stays small on a map of hundreds of megapixels."""
+    from scipy import ndimage
+    seed = np.asarray(seed, dtype=bool)
+    if not seed.any() or radius_px <= 0:
+        return seed.copy()
+    r = int(math.ceil(radius_px)) + 2                 # no seed further than this reaches a pixel
+    H, W = seed.shape
+    has = seed.any(axis=1)
+    cols = np.flatnonzero(seed.any(axis=0))
+    c0, c1 = max(cols[0] - r, 0), min(cols[-1] + r + 1, W)
+    out = np.zeros_like(seed)
+    step = max(GROW_BAND_PIXELS // max(c1 - c0, 1), 2 * r, 1)
+    for a in range(0, H, step):
+        b = min(a + step, H)
+        lo, hi = max(a - r, 0), min(b + r, H)
+        if not has[lo:hi].any():
+            continue
+        near = ndimage.distance_transform_edt(~seed[lo:hi, c0:c1]) <= float(radius_px) + 0.5 + 1e-9
+        out[a:b, c0:c1] = near[a - lo:b - lo]
+    return out
+
+
 # ---------------------------------------------------------------- per-pixel majority label
 # (`draw factors --pixel-mode majority`). punkst draw-pixel-factors has no such mode without smoothing: with
 # --top-only it colours each molecule by its own top label and averages the colours of a pixel, and its exact
@@ -715,6 +747,14 @@ class MajorityRaster:
             self._new.append((key, n, pp))
         if sum(len(q[0]) for q in self._new) > max(len(self._key) // 4, MAJORITY_CHUNK):
             self._merge()
+
+    def counts(self, k):
+        """(height, width) int32: the molecules of label k in each pixel, whichever label wins the pixel."""
+        self._merge()
+        out = np.zeros(self.width * self.height, dtype=np.int32)
+        sel = (self._key % LABEL_SPAN) == int(k)
+        out[self._key[sel] // LABEL_SPAN] = self._n[sel]
+        return out.reshape(self.height, self.width)
 
     def labels(self):
         """(label, stats): label = (height, width) int32, -1 where no labelled molecule fell; stats = counts of

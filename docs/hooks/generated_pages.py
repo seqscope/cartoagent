@@ -257,7 +257,10 @@ def _cli_reference() -> str:
         for a in p._actions:
             if isinstance(a, argparse._SubParsersAction):
                 helps = {c.dest: c.help for c in a._choices_actions}
-                return [(n, sp, helps.get(n)) for n, sp in a.choices.items()]
+                first = {}                   # a subcommand with an alias is listed once, under its own name
+                for n, sp in a.choices.items():
+                    first.setdefault(id(sp), n)
+                return [(n, sp, helps.get(n)) for n, sp in a.choices.items() if first[id(sp)] == n]
         return []
 
     root = build_parser()

@@ -2,9 +2,19 @@
 
 Each --row is a comma list of cells, left to right; a cell is one image, or several joined with `+`, stacked top
 to bottom. The cells of a row get one height, chosen so that the row fills the page width; a stack's images share
-one width. Nothing is redrawn: every image is only resized (never cropped or stretched) and placed on the
-background, with an optional bold letter above its top left corner. Writes OUT.compose.png at --dpi (and .pdf /
-.tiff with --format) and OUT.compose.provenance.json, which lists the images and where each one lies.
+one width. Nothing is redrawn: every image is only resized (never stretched, and never cropped unless --trim is
+given) and placed on the background, with an optional bold letter above its top left corner. Writes
+OUT.compose.png at --dpi (and .pdf / .tiff with --format) and OUT.compose.provenance.json, which lists the images
+and where each one lies.
+
+--trim: each image is first cut to the box of what it shows, so that its own blank border adds nothing to the gaps
+and --gap-mm alone sets them. What an image shows is told from its own background: the pixels that are not
+transparent when it has transparent pixels, else the pixels that differ from the colour of its corners (the colour
+most corners have). A clean image is cut exactly, so the faint outer pixels of a letter are kept; a JPEG or a scan,
+whose background is noisy, is cut with a small tolerance. Every image of the page is cut, a map on a plain black
+or white background too (to its tissue, which changes the field it shows): leave --trim off for a page with such
+maps. The Record lists, per image, the box cut. Figures drawn with `--trim` (`cartoagent
+plot ... --trim`, `cartoagent sankey --trim`) have no border to cut; this option is for images made elsewhere.
 
 The page is --width-mm wide. With --max-height-mm, a page that would be taller is made narrower until it fits.
 Images are PNG, JPEG or TIFF. The result says at how many pixels per inch each image is shown, and warns when
@@ -31,7 +41,8 @@ def register(sub):
         description="Place finished images (panels made by other commands) on one page. Each --row lists its "
                     "cells left to right, separated by commas; a cell is one image, or several joined with + "
                     "and stacked top to bottom. The cells of a row share one height and fill the page width. "
-                    "Images are resized only, never cropped, stretched or redrawn. Writes OUT.compose.png "
+                    "Images are resized only, never stretched or redrawn, and cropped only with --trim (each "
+                    "image is then cut to the box of what it shows). Writes OUT.compose.png "
                     "(and .pdf / .tiff with --format) and a Record of what lies where.",
         **FC.help_example("figures compose"))
     p.add_argument("--row", action="append", default=[], metavar="CELL[,CELL...]", required=True,
@@ -51,6 +62,15 @@ def register(sub):
     p.add_argument("--format", default="png", metavar="FMT[,FMT]",
                    help=f"files to write besides the Record: a comma list of {', '.join(FORMATS)} (default png)")
     p.add_argument("--background", default="white", help="page colour (default white)")
+    p.add_argument("--trim", action="store_true",
+                   help="cut each image to the box of what it shows before the page is laid out, so that --gap-mm "
+                        "sets every gap: the pixels that are not transparent (an image with transparent pixels), "
+                        "else the pixels that differ from the colour of the image's corners. Every image is cut, "
+                        "a map on a plain background too (to its tissue). The Record lists the "
+                        "box cut from each image (default: images are placed whole)")
+    p.add_argument("--trim-margin-mm", type=float, default=0.0, metavar="MM",
+                   help="with --trim: keep up to MM mm of each image's own border around the box, in mm at the "
+                        "image's own resolution (the dpi it records, else 300) (default 0)")
     p.set_defaults(func=run)
 
 
@@ -122,6 +142,19 @@ def _font(px):
             return ImageFont.load_default()
 
 
+def _cut(im, margin_mm=0.0):
+    """--trim: what is kept of one image. {box_px: [left, top, right, bottom], cut_px: {left, top, right,
+    bottom}, background: 'transparent' or the corner colour, full_pixels: [w, h]}. margin_mm: up to that much of
+    the image's own border is kept around the box, at the image's own resolution (its dpi, else 300)."""
+    from cartoagent import trim as T
+    (x0, y0, x1, y1), how = T.image_box(im)
+    dpi = im.info.get("dpi", (300, 300))[0] or 300
+    m = int(round(margin_mm / MM * float(dpi)))
+    x0, y0, x1, y1 = max(0, x0 - m), max(0, y0 - m), min(im.width, x1 + m), min(im.height, y1 + m)
+    return {"box_px": [x0, y0, x1, y1], "background": how, "full_pixels": [im.width, im.height],
+            "cut_px": {"left": x0, "top": y0, "right": im.width - x1, "bottom": im.height - y1}}
+
+
 def run(args):
     from PIL import Image, ImageColor, ImageDraw
     Image.MAX_IMAGE_PIXELS = None
@@ -142,14 +175,22 @@ def run(args):
     except ValueError:
         raise UserFixableError(f"--background '{args.background}' is not a colour (white, black, #f0f0f0 ...)") \
             from None
-    sizes = []
+    trim, margin = bool(getattr(args, "trim", False)), getattr(args, "trim_margin_mm", 0.0) or 0.0
+    if margin < 0:
+        raise UserFixableError(f"--trim-margin-mm is a width in mm, 0 or more, got {margin:g}")
+    if margin and not trim:
+        log.warning("--trim-margin-mm is the margin of --trim; without --trim it is not used")
+    sizes, cuts = [], []                         # cuts: per image, the box kept (--trim) or None
     for f in files:
         try:
             with Image.open(f) as im:
-                sizes.append(im.size)
+                full = im.size
+                cuts.append(_cut(im, margin) if trim else None)
         except Exception:   # noqa: BLE001 - not an image PIL reads
             raise UserFixableError(f"{f} is not an image this command reads (PNG, JPEG or TIFF); a PDF panel has "
                                    "to be saved as PNG first") from None
+        b = cuts[-1]["box_px"] if trim else (0, 0) + full
+        sizes.append((b[2] - b[0], b[3] - b[1]))
     it = iter(sizes)
     aspects = [[[(lambda s: s[0] / s[1])(next(it)) for _ in c] for c in cells] for cells in rows]
     names = letters_from(args.letters, len(files)) if args.letters else [None] * len(files)
@@ -166,10 +207,12 @@ def run(args):
             boxes, height = layout(aspects, width, args.gap_mm, band)
     px = lambda mm: int(round(mm / MM * args.dpi))     # noqa: E731
     panels, enlarged = [], []
-    for f, (w0, h0), (x, y, w, h), letter in zip(files, sizes, boxes, names):
+    for f, (w0, h0), (x, y, w, h), letter, cut in zip(files, sizes, boxes, names, cuts):
         shown = w0 / (w / MM)
         panels.append({"file": f, "letter": letter, "x_mm": round(x, 3), "y_mm": round(y, 3), "width_mm": round(w, 3),
                        "height_mm": round(h, 3), "pixels": [w0, h0], "shown_dpi": round(shown)})
+        if cut:                                  # --trim: the box cut from the image (pixels of the file)
+            panels[-1]["trim"] = cut
         if shown < args.dpi * 0.98:
             enlarged.append(f"{f} ({shown:.0f} dpi at {w:.0f} mm wide)")
     result = {"width_mm": round(width, 3), "height_mm": round(height, 3), "dpi": args.dpi, "panels": panels,
@@ -184,6 +227,8 @@ def run(args):
     for p in panels:
         with Image.open(p["file"]) as im:
             im = im.convert("RGBA")
+            if p.get("trim"):
+                im = im.crop(tuple(p["trim"]["box_px"]))
             size = (max(1, px(p["width_mm"])), max(1, px(p["height_mm"])))
             im = im.resize(size, Image.LANCZOS)
             under = Image.new("RGBA", size, background + (255,))
@@ -211,8 +256,14 @@ def run(args):
                                           "height_mm": result["height_mm"], "gap_mm": args.gap_mm, "dpi": args.dpi,
                                           "letters": args.letters, "letter_pt": args.letter_pt,
                                           "max_height_mm": args.max_height_mm, "background": args.background,
-                                          "panels": panels},
-                                  notes=["finished images placed on one page: resized only, nothing redrawn"])
+                                          "panels": panels,
+                                          **({"trim": True, "trim_margin_mm": margin} if trim else {})},
+                                  notes=["finished images placed on one page: resized only, nothing redrawn"]
+                                  + (["--trim: each image was first cut to the box of what it shows (panels[].trim: "
+                                      "box_px = left, top, right, bottom in the file's pixels)"] if trim else []))
+    if trim:
+        n_cut = sum(1 for c in cuts if any(c["cut_px"].values()))
+        echo(f"trimmed: a blank border was cut from {n_cut} of {len(files)} image(s)")
     for path in written + ([str(prov)] if prov else []):
         echo(path)
     echo(f"page {result['width_mm']:.1f} x {result['height_mm']:.1f} mm at {args.dpi} dpi, {len(files)} image(s)")
