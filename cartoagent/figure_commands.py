@@ -261,7 +261,7 @@ EXAMPLES = {
                   "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --transpose --col-rotation 45 "
                   "--print-width-mm 90 --trim --title '' -o OUT.fold.byregion",
                   "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --estimate-only grey --color-ticks log2 "
-                  "--color-title 'log₂ fold' --print-width-mm 90 -o OUT.fold.log2"],
+                  "--color-title 'log₂ fold' --no-call grey --print-width-mm 90 -o OUT.fold.log2"],
         "note": "Rows are the partners of the focus label, columns the regions. --groups sets the rows and their "
                 "headers (or --rows 31,5,27 for the order alone); leave both out to show every partner. -d gives "
                 "the label names and the colour chips. Also writes OUT.coloc.tsv, the cells it drew. The third "
@@ -271,7 +271,10 @@ EXAMPLES = {
                 "columns), without a title and cut to what is drawn (--trim), still exactly 90 mm wide. The "
                 "last line labels the colour bar of the small figure in log2 (-2 to 2, titled 'log₂ fold'), as "
                 "`plot neighbours` does, and draws the cells without a call grey under one key entry; the "
-                "caption says how many of them have no estimate and how many have one with too little support."},
+                "caption says how many of them have no estimate and how many have one with too little support. "
+                "Its --no-call grey draws the testable cells without a clear call in a lighter grey, with a key "
+                "entry of their own ('no clear call'), so that only the clear calls are coloured; the caption "
+                "counts the cells of each group and gives the rule of a clear call."},
     "plot neighbours": {
         "lines": ["cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --radii 7,15,30 --contacts-table -o OUT",
                   "cartoagent plot neighbours OUT.contacts.tsv -d DS -o OUT",

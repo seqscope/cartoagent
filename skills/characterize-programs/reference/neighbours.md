@@ -174,6 +174,17 @@ For a small figure, about half a page wide (`--print-width-mm 90`), that shows o
   The key then has one entry that is true of both, "no call" (`--na-label TEXT` words it, in any mode), and the
   caption says how many grey cells are of each kind and names them (row × column as the figure shows them, with
   the reason, such as "only 6 windows"). The Record and the result carry the two counts (`grey_cells`).
+- **Testable cells without a clear call** are coloured by their fold like the clear calls (`--no-call fill`, the
+  default), so a pale blue cell whose interval includes ×1 can be read as a depletion. `--no-call grey` draws
+  them in a lighter grey than the cells without a call (`--no-call-color HEX`), `--no-call hatch` puts grey dots
+  over their colour (unlike the white stripes of an estimate only); either gives them a key entry of their own,
+  "no clear call" (`--no-call-label TEXT` words it). Do not word it "not significant" unless every such cell's
+  interval includes ×1: some have an interval that excludes ×1 but a fold below the threshold, or a hard-label
+  run of the other sign. Next to it, the grey entry of `--estimate-only grey` reads "not tested" instead of "no
+  call". With any `--no-call` the caption counts the cells of each group (clear calls; no clear call, split into
+  those whose interval includes ×1 and the others; not estimated; estimate only) and gives the rule of a clear
+  call; `drawn_as` in the drawn table says how each cell was drawn (`no-call`, `no-call-hatch`, `no-call-fill`),
+  and the Record and the result carry the counts (`cell_groups`).
 - The colour bar reads "fold over chance (obs/exp)" with the radius, and its ticks ×0.25 to ×4.
   `--color-ticks log2` labels the same places −2, −1, 0, 1, 2 (the log2 of the fold; the colours and the clip at
   ×0.25 and ×4 do not change), and the title then starts with "log₂", so that the title and the ticks agree with

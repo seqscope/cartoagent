@@ -62,8 +62,12 @@ def seen(monkeypatch):
                     cells[(part[1], part[2])] = (part[3], patch.get_facecolor())
                 elif part[0] == "key":
                     key[part[1]] = patch.get_facecolor()
+            renderer = fig.canvas.get_renderer()
             out.clear()
             out.update(cells=cells, key=key, info=info, size=(W, H), style=name,
+                       boxes=[(t.get_gid(), t.get_window_extent(renderer)) for t in ax.texts
+                              if (t.get_gid() or "").startswith(("key-text:", "bar-title:"))],
+                       dots=sum(1 for q in ax.lines if q.get_gid() == "no-call-dots"),
                        texts={t.get_text(): t.get_rotation() for a_ in fig.axes for t in a_.texts},
                        frames=sum(1 for q in ax.patches if isinstance(q, Rectangle) and not q.get_fill()
                                   and np.allclose(q.get_edgecolor()[:3], 0)),
@@ -243,6 +247,7 @@ def test_help_names_the_new_options(capsys):
     text = " ".join(capsys.readouterr().out.split())
     for want in ("--style {calls,fold}", "--na-color HEX", "--estimate-only {hatch,grey,fill}", "--col-rotation DEG",
                  "--na-label TEXT", "--color-title TEXT", "--color-ticks {fold,log2}",
+                 "--no-call {fill,grey,hatch}", "--no-call-color HEX", "--no-call-label TEXT",
                  "--col-labels", "carries no interval"):
         assert want in text, want
 
@@ -507,3 +512,205 @@ def test_color_title_and_color_ticks(run_json, calls3, tmp_path, seen):
     assert code == 0 and any("--color-title" in w and "--color-ticks" in w and "--na-label" in w
                              and "--style fold" in w for w in q["warnings"])
     assert (tmp_path / "k0.coloc.png").read_bytes() == (tmp_path / "k1.coloc.png").read_bytes()
+
+
+# ---------------------------------------------------------------- testable cells without a clear call (--no-call)
+
+S2D_ROWS = ["6", "4", "61", "0", "1", "21", "86", "2", "28", "23", "9", "16", "76", "93", "24"]
+S2D_COLS = [f"R{i}" for i in range(1, 9)]
+# 120 cells: 39 clear calls; 64 testable without a clear call (45 whose interval includes x1, 12 whose fold is
+# small and 7 whose hard-label run has the other sign); 14 not estimated (10 without a row, 4 with a rare partner);
+# 3 estimate only (too few windows)
+S2D_GROUPS = (["clear"] * 39 + ["ci"] * 45 + ["small"] * 12 + ["hard"] * 7 + ["absent"] * 10 + ["rare"] * 4
+              + ["few"] * 3)
+
+
+def s2d_pairs(folder):
+    """Write the soft and hard pairs tables of a figure like the one the request was about: 15 partners of focus
+    7 in 8 regions, the cells of each group spread over the grid. Returns {(partner, region): group}."""
+    order = np.random.default_rng(5).permutation(len(S2D_GROUPS))
+    group = {(p, roi): S2D_GROUPS[order[i * 8 + j]] for i, p in enumerate(S2D_ROWS)
+             for j, roi in enumerate(S2D_COLS)}
+    S, H = [], []
+    for n, ((p, roi), g) in enumerate(group.items()):
+        if g == "absent":
+            continue
+        up = n % 2 == 0
+        fold, lo, hi, hard = {
+            "clear": (2.2, 1.6, 3.0, 2.0) if up else (0.4, 0.3, 0.55, 0.5),
+            "ci": (0.72, 0.44, 1.27, 0.8) if up else (1.3, 0.9, 1.8, 1.2),
+            "small": (1.25, 1.1, 1.4, 1.2),
+            "hard": (1.8, 1.4, 2.3, 0.8),
+            "rare": (1.5, 1.1, 2.0, 1.4),
+            "few": (1.6, 1.1, 2.2, 1.5)}[g]
+        S.append(pairs_row(roi, p, fold, lo, hi, n_windows=4 if g == "few" else 12,
+                           share_b=0.001 if g == "rare" else 0.05))
+        H.append(pairs_row(roi, p, hard, hard * 0.8, hard * 1.2, mode="hard"))
+    pd.DataFrame(S).to_csv(folder / "nmj.soft.pairs.tsv", sep="\t", index=False)
+    pd.DataFrame(H).to_csv(folder / "nmj.hard.pairs.tsv", sep="\t", index=False)
+    return group
+
+
+@pytest.fixture
+def s2d(tmp_path, run_json):
+    """(path of the calls table, {(partner, region): group}) of the figure the request was about."""
+    group = s2d_pairs(tmp_path)
+    code, p = run_json("coloc", "calls", str(tmp_path / "nmj.soft.pairs.tsv"), str(tmp_path / "nmj.hard.pairs.tsv"),
+                       "--focus", "7", "--radius", "15", "-o", str(tmp_path / "nmj66"))
+    assert code == 0, p
+    assert p["result"]["status_counts"] == {"testable": 64, "clear": 39, "not estimated": 14, "estimate only": 3}
+    return str(tmp_path / "nmj66.calls.tsv"), group
+
+
+def s2d_command(calls):
+    return ("plot", "coloc", calls, "--style", "fold", "--estimate-only", "grey", "--na-label", "not estimated",
+            "--color-title", "log₂ fold", "--color-ticks", "log2", "--rows", ",".join(S2D_ROWS),
+            "--cols", ",".join(S2D_COLS), "--label-mode", "members:name", *PRINT)
+
+
+def no_overlap(boxes):
+    for i, (g1, b1) in enumerate(boxes):
+        for g2, b2 in boxes[i + 1:]:
+            assert not b1.overlaps(b2), (g1, g2)
+
+
+def test_no_call_grey_sets_apart_the_cells_without_a_clear_call(run_json, s2d, tmp_path, seen):
+    calls, group = s2d
+    base = s2d_command(calls)
+    code, p = run_json(*base, "--no-call", "grey", "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    assert p["result"]["size_mm"][0] == pytest.approx(89.0, abs=0.1)
+    # the cells drawn of each group: 39 coloured, 64 light grey, 17 grey (14 without an estimate, 3 estimate only)
+    kinds = [k for k, _ in seen["cells"].values()]
+    assert len(kinds) == 120
+    assert {k: kinds.count(k) for k in set(kinds)} == {"fold": 39, "no-call": 64, "na": 17}
+    for (partner, roi), (kind, color) in seen["cells"].items():
+        g = group[(partner, roi)]
+        want = {"clear": "fold", "ci": "no-call", "small": "no-call", "hard": "no-call"}.get(g, "na")
+        assert kind == want, (partner, roi, g)
+        if kind == "no-call":
+            assert same(color, to_rgb(PC.NO_CALL_COLOR))
+    # the light grey is lighter than the na grey and not the colour of x1
+    lum = lambda c: sum(to_rgb(c)) / 3                                          # noqa: E731
+    assert lum(PC.NA_COLOR) + 0.03 < lum(PC.NO_CALL_COLOR) < lum(PC.fold_color(0.0)) - 0.03
+    assert seen["info"]["cells"] == {"fold": 39, "hatch": 0, "na": 17, "no-call": 64}
+    # the key: an entry of its own, then the na entry as given; none overlaps another or the colour bar title
+    assert seen["info"]["key"] == ["no clear call", "not estimated"] and set(seen["key"]) == {"no-call", "na"}
+    assert same(seen["key"]["no-call"], to_rgb(PC.NO_CALL_COLOR)) and same(seen["key"]["na"], to_rgb(PC.NA_COLOR))
+    no_overlap(seen["boxes"])
+    groups = {"clear call": 39, "no clear call": 64, "no clear call, interval includes ×1": 45,
+              "no clear call, interval excludes ×1": 19, "estimate only": 3, "not estimated": 14}
+    assert p["result"]["cell_groups"] == groups and p["result"]["grey_cells"] == {"not estimated": 14,
+                                                                                  "estimate only": 3}
+    cap = (tmp_path / "a.coloc.caption.md").read_text()
+    for want in ("Cells by call (120 in all): 39 clear calls, coloured by their fold; 64 testable cells without a "
+                 'clear call, drawn in light grey ("no clear call" in the key): 45 whose 95% interval includes ×1 '
+                 "and 19 whose interval excludes ×1 but whose fold is small or whose hard-label run has the other "
+                 "sign; 14 not estimated; 3 estimate only.",
+                 "whose 95% window interval excludes ×1, whose fold is large enough (|log₂ fold| ≥ 0.5) and whose "
+                 "hard-label run has the same sign.",
+                 'Grey ("not estimated" in the key): 17 cells of two kinds'):
+        assert want in cap, want
+    assert "does not tell them apart" not in cap
+    t = table(tmp_path / "a")
+    cells = t[t["part"] == "cell"]
+    assert cells["drawn_as"].value_counts().to_dict() == {"no-call": 64, "fold": 39, "na": 14 + 3}
+    assert set(cells[cells["drawn_as"] == "no-call"]["status"]) == {"testable"}
+    rec = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["no_call"] == "grey" and rec["params"]["cell_groups"] == groups
+    assert "no_call_color" not in rec["params"] and "no_call_label" not in rec["params"]
+    assert "light grey) = testable without a clear call" in rec["notes"]["reading"]
+    # without --na-label the grey entry does not read "no call" next to "no clear call"
+    code, p = run_json(*[a for a in base if a not in ("--na-label", "not estimated")], "--no-call", "grey",
+                       "-o", str(tmp_path / "b"))
+    assert code == 0 and seen["info"]["key"] == ["no clear call", "not tested"]
+    no_overlap(seen["boxes"])
+    # the call without --no-call is as before: coloured by the fold, no entry, no count in the caption or Record
+    code, p = run_json(*base, "-o", str(tmp_path / "c"))
+    assert code == 0, p
+    kinds = [k for k, _ in seen["cells"].values()]
+    assert kinds.count("fold") == 39 + 64 and kinds.count("na") == 17
+    assert seen["info"]["cells"] == {"fold": 103, "hatch": 0, "na": 17} and seen["info"]["key"] == ["not estimated"]
+    assert "no_call" not in seen["info"] and "cell_groups" not in p["result"]
+    assert "Cells by call" not in (tmp_path / "c.coloc.caption.md").read_text()
+    t = table(tmp_path / "c")
+    assert set(t[t["part"] == "cell"]["drawn_as"]) == {"fold", "na"}
+    rec = json.loads((tmp_path / "c.coloc.plot.provenance.json").read_text())
+    assert not {"no_call", "cell_groups"} & set(rec["params"]) and "clear call" not in rec["notes"]["reading"]
+    # --no-call fill draws as before, and the caption counts the groups and says the figure does not tell them apart
+    code, p = run_json(*base, "--no-call", "fill", "-o", str(tmp_path / "f"))
+    assert code == 0 and seen["info"]["key"] == ["not estimated"]
+    assert [k for k, _ in seen["cells"].values()].count("no-call-fill") == 64
+    assert not any(same(c, to_rgb(PC.NO_CALL_COLOR)) for k, c in seen["cells"].values() if k == "no-call-fill")
+    cap = (tmp_path / "f.coloc.caption.md").read_text()
+    assert "64 testable cells without a clear call, coloured by their fold: 45 whose" in cap
+    assert ("The 64 testable cells without a clear call are coloured by their estimate like the clear calls: the "
+            "figure does not tell them apart.") in cap
+    t = table(tmp_path / "f")
+    assert (t["drawn_as"] == "no-call-fill").sum() == 64
+
+
+def test_no_call_hatch_puts_dots_unlike_the_stripes_of_an_estimate_only(run_json, s2d, tmp_path, seen):
+    calls, _ = s2d
+    base = [a for a in s2d_command(calls) if a not in ("--estimate-only", "grey")]      # estimate only: stripes
+    code, p = run_json(*base, "--no-call", "hatch", "-o", str(tmp_path / "h"))
+    assert code == 0, p
+    kinds = [k for k, _ in seen["cells"].values()]
+    assert kinds.count("no-call-hatch") == 64 and kinds.count("hatch") == 3 and kinds.count("fold") == 39
+    for kind, color in seen["cells"].values():
+        if kind == "no-call-hatch":                                             # the fold, under the dots
+            assert not same(color, to_rgb(PC.NO_CALL_COLOR))
+    assert seen["dots"] == 64 + 1                                              # the cells and the key
+    assert seen["outlines"] == 3 + 1                                           # only the striped cells and key
+    assert seen["info"]["key"] == ["no clear call", "estimate only: too little support for a call", "not estimated"]
+    no_overlap(seen["boxes"])
+    cap = (tmp_path / "h.coloc.caption.md").read_text()
+    assert ('64 testable cells without a clear call, coloured by their fold under grey dots ("no clear call" in '
+            "the key)") in cap and "White stripes over the colour" in cap
+    t = table(tmp_path / "h")
+    assert t[t["part"] == "cell"]["drawn_as"].value_counts().to_dict() == {
+        "no-call-hatch": 64, "fold": 39, "na": 14, "hatch": 3}
+
+
+def test_no_call_label_and_color_of_ones_own(run_json, s2d, tmp_path, seen):
+    calls, _ = s2d
+    base = s2d_command(calls)
+    code, p = run_json(*base, "--no-call", "grey", "--no-call-color", "#f2e6d9", "--no-call-label",
+                       "not significant", "-o", str(tmp_path / "u"))
+    assert code == 0, p
+    assert seen["info"]["key"] == ["not significant", "not estimated"]
+    assert same(seen["key"]["no-call"], to_rgb("#f2e6d9"))
+    assert all(same(c, to_rgb("#f2e6d9")) for k, c in seen["cells"].values() if k == "no-call")
+    assert 'drawn in the colour #f2e6d9 ("not significant" in the key)' in (tmp_path / "u.coloc.caption.md").read_text()
+    rec = json.loads((tmp_path / "u.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["no_call_color"] == "#f2e6d9" and rec["params"]["no_call_label"] == "not significant"
+    # the options where they are not used: a warning, and the figure as without them
+    code, p = run_json(*base, "--no-call", "hatch", "--no-call-color", "#f2e6d9", "-o", str(tmp_path / "w1"))
+    assert code == 0 and any("--no-call-color" in w and "--no-call grey" in w for w in p["warnings"])
+    code, p = run_json(*base, "--no-call-label", "x", "-o", str(tmp_path / "w2"))
+    assert code == 0 and any("--no-call-label" in w for w in p["warnings"]) and seen["info"]["key"] == [
+        "not estimated"]
+    code, p = run_json("plot", "coloc", calls, "--no-call", "grey", "--no-call-label", "x", "-o", str(tmp_path / "w3"))
+    assert code == 0 and any("--no-call," in w and "--no-call-label" in w and "--style fold" in w
+                             for w in p["warnings"])
+    # errors the user can fix
+    code, p = run_json(*base, "--no-call", "grey", "--no-call-color", "greyish", "-o", str(tmp_path / "e1"))
+    assert code == 4 and "--no-call-color" in p["message"]
+    code, p = run_json(*base, "--no-call", "grey", "--no-call-label", " ", "-o", str(tmp_path / "e2"))
+    assert code == 4 and "--no-call-label" in p["message"]
+    # a calls table without the column reason: the two kinds are told apart by the interval, as `coloc calls` does
+    old = pd.read_csv(calls, sep="\t", dtype=str).drop(columns=["reason"])
+    old.to_csv(tmp_path / "old.calls.tsv", sep="\t", index=False)
+    code, p = run_json(*s2d_command(str(tmp_path / "old.calls.tsv")), "--no-call", "grey", "-o", str(tmp_path / "o"))
+    assert code == 0, p
+    assert p["result"]["cell_groups"]["no clear call, interval includes ×1"] == 45
+    assert "whose fold is large enough and whose" in (tmp_path / "o.coloc.caption.md").read_text()   # no threshold
+    # ... and without an interval either: the caption says they are not told apart, and guesses nothing
+    old.loc[old["status"] == "testable", "ci_lo"] = ""
+    old.to_csv(tmp_path / "old2.calls.tsv", sep="\t", index=False)
+    code, p = run_json(*s2d_command(str(tmp_path / "old2.calls.tsv")), "--no-call", "grey", "-o",
+                       str(tmp_path / "o2"))
+    assert code == 0, p
+    assert p["result"]["cell_groups"]["no clear call"] == 64
+    assert p["result"]["cell_groups"]["no clear call, interval includes ×1"] is None
+    assert "is not told apart" in (tmp_path / "o2.coloc.caption.md").read_text()

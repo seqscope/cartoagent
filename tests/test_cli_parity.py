@@ -779,14 +779,14 @@ BASELINE_OPTIONS = {
         '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset --dpi '
         '--draft-names --estimate-only '
         '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --na-label --name-genes '
-        '--names --out '
+        '--names --no-call --no-call-color --no-call-label --out '
         '--print-width-mm --rows --runbook --sample --style --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot coloc': (
         '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset --dpi '
         '--draft-names --estimate-only '
         '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --na-label --name-genes '
-        '--names --out '
+        '--names --no-call --no-call-color --no-call-label --out '
         '--print-width-mm --rows --runbook --sample --style --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot composition': (
