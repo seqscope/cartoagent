@@ -25,7 +25,8 @@ one entry for both kinds, "no call" (--na-label words it), and the caption count
 `--color-title` words the colour bar and `--color-ticks log2` labels it -2 .. 2 instead of x0.25 .. x4 (the same
 colours; its title then says log2). `--no-call grey|hatch` sets apart the testable cells without a clear call
 (drawn grey, or their colour under grey dots, with a key entry of their own); the default, fill, colours them by
-their fold like the clear calls. The calls stay in the tables and the caption. `--transpose` turns that figure: regions as rows, partners as columns (their colour chips
+their fold like the clear calls. Kinds of cell drawn alike with the same key text share one key entry (the caption
+and the Record still count each kind). The calls stay in the tables and the caption. `--transpose` turns that figure: regions as rows, partners as columns (their colour chips
 above the columns); the cells are drawn the same way, and the table and the caption say which way it is drawn.
 `--trim` with `--print-width-mm` lays either style out again until what is drawn fills the width (cartoagent.trim).
 `--style fold` has no `--legend-pos`: its column names are above the grid and its colour bar already sits under the
@@ -149,7 +150,9 @@ def register(sub):
     p.add_argument("--no-call-label", default=None, metavar="TEXT",
                    help=f"--style fold with --no-call grey or hatch: the text of their key entry (default: "
                         f"'{NO_CALL_LABEL}', which is true of all of them; some have a 95%% interval that excludes ×1 "
-                        "but a small fold or hard labels that disagree)")
+                        "but a small fold or hard labels that disagree). Given the same text and colour as "
+                        "--na-label and --na-color, the key has one entry for both, and the caption still counts "
+                        "each kind of cell")
     p.add_argument("--color-title", metavar="TEXT",
                    help="--style fold: title of the colour bar, e.g. \"log₂ fold\" (default: 'fold over chance "
                         "(obs/exp)' and the radius, with 'log₂' in front when --color-ticks log2 is given). "
@@ -627,6 +630,43 @@ def _dots(ax, box, color=DOT_EC, step=DOT_MM):
     ln.set_clip_path(box)
 
 
+KEY_LOOK_TEXT = {"stripes": "the fold under white stripes", "dots": "the fold under grey dots"}
+KEY_OPTIONS = {"na": ("--na-label", "--na-color"), "no-call": ("--no-call-label", "--no-call-color"),
+               "no-call-hatch": ("--no-call-label", "--no-call"), "hatch": (None, "--estimate-only")}
+
+
+def merge_key(key, look):
+    """The key of `--style fold` with one line per distinct (fill colour, pattern, text), in the order of `key`:
+    key is [(kind, text)], look(kind) gives (fill colour, pattern or None). Returns [(kinds, text)]. Two lines that
+    look alike but read differently stay apart (a warning says so); one text on two looks is a UserFixableError."""
+    from matplotlib.colors import to_hex
+    norm = {k: (to_hex(look(k)[0]), look(k)[1]) for k, _ in key}
+    out, warned = [], False
+    for k, text in key:
+        same = next((i for i, (ks, t) in enumerate(out) if t == text and norm[ks[0]] == norm[k]), None)
+        if same is not None:
+            out[same] = (out[same][0] + (k,), text)
+            continue
+        for ks, t in out:
+            a, b = ks[0], k
+            if t == text:
+                labels = " and ".join(dict.fromkeys(o for o in (KEY_OPTIONS[a][0], KEY_OPTIONS[b][0]) if o))
+                looks = " or ".join(dict.fromkeys((KEY_OPTIONS[a][1], KEY_OPTIONS[b][1])))
+                desc = lambda k_: KEY_LOOK_TEXT.get(norm[k_][1]) or f"filled {norm[k_][0]}"   # noqa: E731
+                raise UserFixableError(
+                    f"two key entries read '{text}' but their cells are drawn differently ({desc(a)}, {desc(b)}): "
+                    + (f"give {labels} different texts, or " if labels else "")
+                    + f"draw them alike with {looks}")
+            if norm[ks[0]] == norm[k] and not warned:
+                warned = True
+                log.warning("two key entries look the same (%s) but read '%s' and '%s': a reader cannot tell "
+                            "those cells apart; give them one text to draw one entry, or change %s",
+                            KEY_LOOK_TEXT.get(norm[k][1]) or f"filled {norm[k][0]}", t, text,
+                            " or ".join(dict.fromkeys((KEY_OPTIONS[a][1], KEY_OPTIONS[b][1]))))
+        out.append(((k,), text))
+    return out
+
+
 def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     """`--style fold`: the fold over chance as the cell fill and nothing else; the colour bar and at most two key
     lines under the grid. Everything is placed in mm from the top-left corner. Returns (fig, W, H, info).
@@ -726,6 +766,11 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     if count["na"]:                                          # beside "no clear call", "no call" would read alike
         key.append(("na", str(na_label).strip() if na_label else (NOT_TESTED if nc_key else NO_CALL) if two_kinds
                     else "not estimated"))
+
+    def look(k):                    # (fill, pattern) of the key sample of a kind, as its cells are drawn
+        return (na if k == "na" else nc_color if k == "no-call" else fold_color(1.2),
+                {"hatch": "stripes", "no-call-hatch": "dots"}.get(k))
+    key = merge_key(key, look)      # one line per distinct (fill, pattern, text)
     ticks = getattr(args, "color_ticks", None) or COLOR_TICKS[0]
     tick_labels = LOG2_LABELS if ticks == "log2" else FOLD_LABELS
     color_title = getattr(args, "color_title", None)
@@ -815,20 +860,29 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     cb.ax.tick_params(length=1.2, width=0.4, pad=0.8)
     cb.outline.set_linewidth(0.4)
     kx, y1 = (MARGIN + left_w + 4.0, ky + dy * 0.5) if side else (MARGIN, ky + left_h + 0.8 + dy * 0.5)
-    for k, lines_ in key_lines:
-        box = Rectangle((kx, y1 - gh / 2), gw, gh, ec="none",
-                        fc=na if k == "na" else nc_color if k == "no-call" else fold_color(1.2), gid=f"key:{k}")
+    for ks, lines_ in key_lines:
+        k, gid = ks[0], "+".join(ks)                         # a merged line: its kinds look alike
+        box = Rectangle((kx, y1 - gh / 2), gw, gh, ec="none", fc=look(k)[0], gid=f"key:{gid}")
         ax.add_patch(box)
         if k == "hatch":
             _stripes(ax, box)
         elif k == "no-call-hatch":
             _dots(ax, box)
         for s_ in lines_:
-            ax.text(kx + gw + 0.8, y1, s_, fontsize=fss, va="center", gid=f"key-text:{k}")
+            ax.text(kx + gw + 0.8, y1, s_, fontsize=fss, va="center", gid=f"key-text:{gid}")
             y1 += dy
     info = {"cell_mm": [round(cw, 3), round(ch, 3)], "radius": radius, "ring": ring, "style": "fold",
             "col_rotation": rot, "na_color": na, "estimate_only": est, "cells": count,
             "key": [text for _, text in key]}
+    if any(len(ks) > 1 for ks, _ in key):    # merged lines: which kinds of cell each key line stands for
+
+        def kinds_of(k):
+            if k == "na":
+                return ({"not estimated": count["na"] - est_n, "estimate only": est_n} if two_kinds
+                        else {"not estimated": count["na"]})
+            return {"estimate only": count["hatch"]} if k == "hatch" else {"no clear call": count[k]}
+        info["key_lines"] = [{"text": text, "kinds": {n: c for k in ks for n, c in kinds_of(k).items() if c}}
+                             for ks, text in key]
     if two_kinds:                   # the grey cells of each kind: the figure draws them alike
         info["grey_cells"] = {"not estimated": count["na"] - est_n, "estimate only": est_n}
     if nc:                          # the cells of each group: the figure draws them in up to four ways
@@ -922,6 +976,24 @@ def _no_call_text(cells, info):
     return groups + " " + rule + fill
 
 
+KIND_TEXT = {"no clear call": "testable without a clear call", "not estimated": "not estimated",
+             "estimate only": "estimate only"}
+
+
+def _merged_key_text(info):
+    """The caption's sentence for each key line that stands for several kinds of cell drawn alike ('' when every
+    kind has a line of its own)."""
+    out = []
+    for e in info.get("key_lines") or []:
+        if len(e["kinds"]) < 2:
+            continue
+        parts = [f"{n} {KIND_TEXT.get(k, k)}" for k, n in e["kinds"].items()]
+        many = {2: "two", 3: "three"}.get(len(parts), str(len(parts)))
+        out.append(f"One key entry (\"{e['text']}\") stands for {sum(e['kinds'].values())} cells of {many} kinds, "
+                   f"which the figure draws alike: {', '.join(parts[:-1])} and {parts[-1]}.")
+    return " ".join(out)
+
+
 def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, ai=False, cell_name=None):
     """The caption of `--style fold`: what the colour is, that it carries no interval, and where the calls are.
     cell_name(partner, region) gives a cell's name as the figure shows it (row × column)."""
@@ -971,6 +1043,7 @@ def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, a
         _no_call_text(cells, info),
         not_est,
         est,
+        _merged_key_text(info),
         f"By those calls, {n_rep} of {len(summ)} partners are replicated in the {_band_text(info['radius'])}: a "
         f"clear call in the same direction in at least {CX.share_text(share)} of at least {mt} testable regions, "
         f"and none in the opposite direction. The thresholds are in the Record of `cartoagent {kind} calls`. "

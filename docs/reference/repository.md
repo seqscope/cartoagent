@@ -57,6 +57,7 @@ cartoagent/                       Python package
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
   dotplot.py                      chosen marker genes by label, for one or several layers (`plot dotplot`): share within method, punkst fold change else rate ratio
   figure_commands.py              which command makes which figure or table: the one list behind `agents figures`, the table in the core skill and the example at the end of each `--help`
+  figspec.py                      figure specs: `--spec`, `--set`, `--text`, `--dump-spec`, `--list-texts` on every figure command (option values typed by the option's own argparse action; drawn text reworded before each save), the Record's `params.spec` and `inputs.spec`
   images.py                       compact images for Summaries and reports (lossless WebP)
   items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
   item_notebook.py                display items of the notebook layout: an item made by its own notebook (item.json format 2), add --item, add IMAGE, verify by a clean run into cache/rebuilt/, accept, collect
@@ -140,6 +141,7 @@ cartoagent/                       Python package
     pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs
     sc.py                         `sc mex`: cells x genes counts (10x MEX) and a cells table per Sample, from the molecules
     sankey.py                     `sankey`: label flows across several Layers within ROIs
+    spec.py                       `spec check|keys`: check a figure spec; list the options of a figure command that a spec may set
     figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml;
                                   `figures add|remove|rename|verify|refresh|items`: display items
     groups.py                     `groups draft|show`: label groups across Layers

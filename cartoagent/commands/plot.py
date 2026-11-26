@@ -1323,6 +1323,8 @@ def _print_params(printing, cell):
 
 def _figure_width_mm(fig):
     """Width in mm of what the figure draws (its tight box), as save_figure would keep it without the margin."""
+    from cartoagent import figspec
+    figspec.apply(fig)          # a figure spec's rewordings: measured with the texts the figure is saved with
     fig.canvas.draw()
     return fig.get_tightbbox(fig.canvas.get_renderer()).width * 25.4
 

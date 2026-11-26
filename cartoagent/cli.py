@@ -25,7 +25,7 @@ import pkgutil
 import shlex
 import sys
 
-from cartoagent import __version__, tools
+from cartoagent import __version__, figspec, tools
 from cartoagent.errors import AmbiguousError, CartoagentError
 
 log = logging.getLogger("cartoagent")
@@ -171,6 +171,7 @@ def build_parser():
                              "CARTOAGENT_PAGES=off in the environment")
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
     _discover(subparsers)
+    figspec.add_options(parser)     # --spec, --set, --text, --dump-spec, --list-texts on every figure command
     return parser
 
 
@@ -421,7 +422,7 @@ def _invoke(argv=None):
             return 2, {"ok": False, "command": None, "exit_code": 2, "error": "UsageError",
                        "message": "no command given"}
         try:
-            result = args.func(args)
+            result = figspec.run(parser, args, argv)    # args.func(args), with the figure spec options if given
         except _UsageExit:
             return 2, {"ok": False, "command": command, "exit_code": 2, "error": "UsageError",
                        "message": f"'{command}' needs a subcommand"}

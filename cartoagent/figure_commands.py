@@ -416,6 +416,14 @@ EXAMPLES = {
         "lines": ["cartoagent profile axis -d DS --axis-file AXIS.geojson --band 150 -o OUT",
                   "cartoagent plot profile OUT.profile.tsv -d DS -k LAYER:12,31 --smooth 3 -o OUT"],
         "note": None},
+    "spec keys": {
+        "lines": ["cartoagent spec keys \"plot coloc\" --grep title",
+                  "cartoagent spec check SPEC.yaml --for \"plot coloc\"",
+                  "cartoagent plot coloc OUT.calls.tsv --spec SPEC.yaml --set font-size=7 "
+                  "--text 'OLD TEXT=NEW TEXT' -o OUT"],
+        "note": "The first line lists the options of `plot coloc` whose name or help holds 'title'; each name is "
+                "a key of a figure spec. The second checks a spec as that command would read it. The third draws "
+                "with the spec, sets one more option and rewords one text of the figure."},
 }
 
 GROUP_EPILOG = (

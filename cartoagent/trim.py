@@ -127,6 +127,8 @@ def ink_boxes_px(fig, dpi):
     import math
     import numpy as np
     from PIL import Image
+    from cartoagent import figspec
+    figspec.apply(fig)          # a figure spec's rewordings: the figure is measured with the texts it is saved with
     fig.canvas.draw()
     whole = _whole_boxes(fig, dpi)
     W, H = fig.get_size_inches()

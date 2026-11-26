@@ -453,6 +453,8 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     such a path stays, the command warns (the warning shows in the cell), naming the keys, not the paths."""
     if _STATE["dry_run"]:
         return None
+    from cartoagent import figspec
+    inputs, params = figspec.for_record(inputs, params)     # params.spec, inputs.spec: only with spec options
     path = Path(f"{out_prefix}{'.' + kind if kind else ''}.provenance.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     outputs = [str(o) for o in (outputs or [])]

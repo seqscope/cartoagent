@@ -52,7 +52,8 @@ region".
    command; a script of your own is only for work no command does. Before you write any plotting code, look at the
    table *Which command makes which figure or table* below (`cartoagent agents figures` prints it). Never
    draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code; when the command cannot do
-   what is asked, say so to the user.
+   what is asked, say so to the user. To change how a figure looks or reads, try a Figure spec (`--spec`, `--set`,
+   `--text`; `cartoagent spec keys "<command>"`, `--list-texts`) before asking for a new option (`display-items` skill).
    A step no command does is a saved script that calls `cartoagent.record.write`, never `python -c`: only a
    recorded step can stand behind a display item (`display-items` skill). Call a display item reproduced only
    after `figures verify` says verified.

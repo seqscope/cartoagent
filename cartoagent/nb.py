@@ -15,6 +15,10 @@ Record is the same as from the command line.
                                    are left out, a list repeats the option (layer=["a", "b"] gives
                                    --layer a --layer b), a tuple gives one option with several values
                                    (rect=(0, 0, 10, 10) gives --rect 0 0 10 10; a list of tuples repeats it),
+                                   a dict repeats the option as NAME=VALUE (the figure spec options:
+                                   spec="house.yaml", set={"font-size": 7, "trim": True} gives
+                                   --set font-size=7 --set trim=true, text={"old": "new"} gives
+                                   --text old=new),
                                    lambda_= gives --lambda);
                                    out= is written last as --out. text=True (not passed to the command) also
                                    shows what the command printed when it made no file (`info` and the like)
@@ -461,12 +465,26 @@ def _option_args(options):
             out.append(flag)
         elif isinstance(value, tuple):        # one option with several values: rect=(0, 0, 10, 10)
             out += [flag, *(str(v) for v in value)]
+        elif isinstance(value, dict):         # the option repeated as NAME=VALUE: set={"font-size": 7}
+            for k, v in value.items():
+                out += [flag, f"{k}={_pair_value(v)}"]
         elif isinstance(value, list):         # the option repeated, once for each value (a tuple: several values)
             for v in value:
                 out += [flag, *(str(x) for x in v)] if isinstance(v, tuple) else [flag, str(v)]
         else:
             out += [flag, str(value)]
     return out
+
+
+def _pair_value(v):
+    """A value of a dict option as the text after `NAME=`: true / false, null, a list or mapping as JSON."""
+    if v is True or v is False:
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    if isinstance(v, (list, tuple, dict)):
+        return json.dumps(v)
+    return str(v)
 
 
 def _is_file(path):

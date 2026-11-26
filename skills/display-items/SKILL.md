@@ -143,6 +143,33 @@ the text mentions is lumped into "other", the ROI outline and scale bar are righ
 field, and nothing overlaps. Show the user each path with one line on what it shows; ask about aesthetics rather
 than guessing.
 
+## Change how a figure looks (a Figure spec)
+
+To change a size, a colour title, a tick style or the wording of a label, do not redraw with your own code.
+
+1. `cartoagent spec keys "<command>" [--grep TEXT]` lists the options of that command that a spec may set. A key
+   is an option name without the dashes.
+2. For a wording, first look for an option that sets that text (a title, a colour-bar title, column labels): it
+   lays the figure out for the new text. Otherwise run the command with `--list-texts`: it draws the figure and
+   prints every text on it (id if any, text, size, whether it can be reworded). Then `--text 'OLD=NEW'` (`*`
+   matches any run of characters), or a `texts:` list in a spec for several, or for text that holds `=`. A
+   rewording must match something and cannot be empty. A tick label (a row name, an axis number) takes a new text
+   only, not a size or colour.
+3. For several changes: `--dump-spec FILE` writes the options in force (spec files, `--set`, command line) as a
+   spec file, each value with a comment on where it came from, and draws nothing. It keeps the look, not the
+   input tables, `--out` or other required options. Edit it, and draw with `--spec FILE`. `--set OPTION=VALUE`
+   changes one option without a file.
+4. One house spec for a Runbook (`all:` for font size, dpi, trim) is passed as the first `--spec`; a figure's own
+   spec comes after it and wins. An option typed on the command line wins over both.
+5. In a notebook: `nb.step(..., spec="f.yaml", set={"color-title": "x"}, text={"old": "new"})`.
+6. `cartoagent spec check FILE... [--for "<command>"]` validates a spec before it is used.
+
+Rewording changes drawn text only, and where the layout is worked out before drawing it is not made again (a
+warning says so), so look at the figure for overlap. A reworded text can drop a caveat the old one carried. Maps and
+page letters drawn pixel by pixel have no text to reword. Everything a spec changes is in the Record
+(`params.spec`, `inputs.spec`) and, for the commands that write a caption file (`plot coloc`, `plot neighbours`),
+in a paragraph at its end. Details: `reference/figure-spec.md`.
+
 ## 8. Numbers only from TSVs
 
 Every number in a message, caption or report is copied from a table a command wrote (composition, crosstab,

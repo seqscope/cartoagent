@@ -1,0 +1,1194 @@
+"""Figure spec: a YAML file of option values and text rewordings for the commands that make a figure.
+
+The keys of a spec are the commands' own option names, written without the dashes, so `--help` of a command is
+the key reference and every option, also one added later, can be set with no code of its own:
+
+    cartoagent-spec: 1
+    all:                      # every figure command that has the option (skipped where a command lacks it)
+      font-size: 7
+      dpi: 600
+      trim: true
+    plot coloc:               # the command as typed; a key it does not have is an error
+      color-title: "log₂ fold"
+      texts:                  # rewording of text drawn on the figure; here every entry must match
+        - {match: "R1", text: "R1 (masseter)"}
+
+The options, on every figure command (FIGURE_COMMANDS; added in one place, `add_options`, from cli.build_parser):
+`--spec FILE` (repeatable; later files win; in a file the command's section beats `all:`), `--set OPTION=VALUE`,
+`--text 'MATCH=NEW'`, `--dump-spec FILE|-` and `--list-texts`.
+
+Order, lowest to highest: the command's default < spec files in the order given < --set < an option given on
+the command line. A value is typed by the option's own argparse action (its type, choices, nargs), so there is
+no second list of options. `null` in a file means "not set here": the value of an earlier file is dropped.
+
+How it is wired, so that no command module is edited:
+- `cli._invoke` calls `run(parser, args, argv)` in place of `args.func(args)`. For a figure command given one of
+  the options it resolves the values, writes them into `args`, and keeps a State active while the command runs.
+- Which options were typed on the command line is found by a second parse of argv with every default
+  suppressed (`_given`); no default of any command changes.
+- Text rewording is applied to the matplotlib Text artists of a figure just before it is saved
+  (`plotting.save_figure`, `figures.save_exact`) and whenever a figure is measured (`trim.ink_boxes_px`,
+  plot's print-width search): `apply(fig)`. A figure drawn pixel by pixel (the maps of `cartoagent draw`, the
+  page and letters of `figures compose`) has no such text and is out of reach.
+- `tools.write_provenance` asks `for_record` and adds `params.spec` and `inputs.spec` to the Record.
+
+This module imports nothing heavy at import time (cli reads it while the parser is built).
+"""
+
+import argparse
+import difflib
+import logging
+import os
+import re
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from cartoagent.errors import UserFixableError
+
+log = logging.getLogger("cartoagent")
+
+SPEC_KEY = "cartoagent-spec"
+VERSION = 1
+FIGURE_COMMANDS = ("plot", "draw", "sankey", "figures compose")     # a group name stands for all its subcommands
+OPTION_DESTS = ("figspec", "figspec_set", "figspec_text", "dump_spec", "list_texts")
+# options a spec may not set: which data is read, where the result goes, and the spec options themselves
+# (also every option a command requires, `_settable`)
+DENIED_DESTS = frozenset({"out", "dataset", "dataset_pos", "sample", "runbook", "names", "draft_names", "params",
+                          "help", *OPTION_DESTS})
+TEXT_FIELDS = ("text", "pt", "color", "weight", "dx_mm", "dy_mm")
+WEIGHTS = ("normal", "bold", "light", "medium", "semibold", "heavy")
+PIXEL_NOTE = ("a figure drawn pixel by pixel (the maps of `cartoagent draw`, the page and letters of `figures "
+              "compose`) has no text that can be reworded")
+
+
+# ================================================================ the options
+
+def _subparsers(p):
+    for a in p._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            return a.choices
+    return None
+
+
+def leaves(parser, path=()):
+    """(command words, parser) of every command that has no subcommands."""
+    subs = _subparsers(parser)
+    if subs is None:
+        yield path, parser
+        return
+    for name, sub in subs.items():
+        yield from leaves(sub, path + (name,))
+
+
+def is_figure_command(words):
+    name = " ".join(words)
+    return any(name == c or name.startswith(c + " ") for c in FIGURE_COMMANDS)
+
+
+def figure_parsers(parser):
+    """{command: parser} of the commands that make a figure."""
+    return {" ".join(w): p for w, p in leaves(parser) if is_figure_command(w)}
+
+
+def add_options(parser):
+    """Add the spec options to every figure command of the built parser (called once, by cli.build_parser)."""
+    done = set()
+    for name, p in figure_parsers(parser).items():
+        if id(p) in done:               # a command with a second name (plot neighbors = plot neighbours)
+            continue
+        done.add(id(p))
+        g = p.add_argument_group(
+            "figure spec",
+            "Option values and rewordings of drawn text, from a file or from this command line. Order, lowest to "
+            "highest: the default < --spec files in the order given < --set < an option given on the command "
+            f"line. `cartoagent spec keys \"{name}\"` lists what a spec may set for this command. Rewording "
+            f"reaches the text of a plot; {PIXEL_NOTE}.")
+        g.add_argument("--spec", dest="figspec", action="append", default=[], metavar="FILE",
+                       help="a figure spec: a YAML file that starts with `cartoagent-spec: 1` and holds option "
+                            "values under `all:` (every figure command that has the option) and under the "
+                            f"command as typed (`{name}:`). A key is an option name without the dashes "
+                            "(font-size: 7, trim: true); `texts:` is a list of rewordings, each {match, text} "
+                            "(also pt, color, weight, dx_mm, dy_mm). Repeatable: a later file wins, and in one "
+                            "file the command's section wins over `all:`")
+        g.add_argument("--set", dest="figspec_set", action="append", default=[], metavar="OPTION=VALUE",
+                       help="set one option as a spec would, e.g. --set font-size=7 or --set trim=true. "
+                            "Repeatable. The same option given both here and as an option of its own with "
+                            "another value is an error")
+        g.add_argument("--text", dest="figspec_text", action="append", default=[], metavar="MATCH=NEW",
+                       help="reword text drawn on the figure, after it is drawn: MATCH is the text as drawn (or "
+                            "as typed in the option that set it), with * for any run of characters, or the id "
+                            "that --list-texts shows; NEW replaces it. It must match a text (exit 4 otherwise, "
+                            "with the list of texts), and NEW may not be empty. The layout is not made again for "
+                            "the new text: a warning says when it is wider. Repeatable. For a size, a colour or "
+                            "a MATCH that holds '=', write the entry under `texts:` in a spec")
+        g.add_argument("--dump-spec", dest="dump_spec", default=None, metavar="FILE",
+                       help="write the options given on this command line (its own options, --set, --spec "
+                            "files) as one spec file, each value with a comment saying where it came from, and "
+                            "stop without drawing. `-` prints it")
+        g.add_argument("--list-texts", dest="list_texts", action="store_true",
+                       help="draw as usual and also print every text on the figure (and return it as "
+                            "`figure_texts` with --json): its id when it has one, the text, its size in points "
+                            "and whether --text can reword it")
+
+
+def _chain(parser, args):
+    """([root parser, ..., the command's parser], command words) for a parsed namespace."""
+    out, words, p = [parser], [], parser
+    name = getattr(args, "command", None)
+    while name:
+        subs = _subparsers(p)
+        if not subs or name not in subs:
+            break
+        p = subs[name]
+        out.append(p)
+        words.append(name)
+        name = getattr(args, f"{name}_command", None)
+    return out, words
+
+
+def _key(name):
+    return str(name).strip().lstrip("-").replace("_", "-")
+
+
+def _options(leaf):
+    """{key: (action, option string)} of a command: every long option without its dashes, and each dest."""
+    table = {}
+    for a in leaf._actions:
+        for s in a.option_strings:
+            if s.startswith("--"):
+                table[_key(s)] = (a, s)
+    for a in leaf._actions:
+        if a.option_strings:
+            table.setdefault(_key(a.dest), (a, a.option_strings[-1]))
+    return table
+
+
+def _settable(action):
+    # an option the command cannot run without (sankey --layers, compose --row) says what is drawn, not how
+    return (action.dest not in DENIED_DESTS and not action.required
+            and not isinstance(action, (argparse._HelpAction, argparse._VersionAction)))
+
+
+def _name(action):
+    longs = [s for s in action.option_strings if s.startswith("--")]
+    return _key(longs[0] if longs else action.dest)
+
+
+def _lookup(parsers, command, key, where, lenient=False):
+    """(action, option string) of `key` for a command, None when `lenient` and the command lacks it."""
+    leaf = parsers[-1]
+    k = _key(key)
+    hit = _options(leaf).get(k)
+    if hit is not None:
+        if not _settable(hit[0]):
+            raise UserFixableError(
+                f"{where}: '{key}' cannot be set from a spec (it says which data is read or drawn, where the "
+                f"figure goes, or is a spec option itself); give {hit[1]} on the command line")
+        return hit
+    for a in leaf._actions:
+        if not a.option_strings and _key(a.dest) == k:
+            raise UserFixableError(f"{where}: '{key}' is an argument of `cartoagent {command}`, not an option: "
+                                   "it is given on the command line, not in a spec")
+    for p in parsers[:-1]:
+        if k in _options(p):
+            raise UserFixableError(f"{where}: '{key}' is an option of cartoagent itself (given before the command); "
+                                   "it cannot be set from a spec")
+    if lenient:
+        return None
+    names = sorted(n for n, (a, _) in _options(leaf).items() if _settable(a))
+    close = difflib.get_close_matches(k, names, n=4, cutoff=0.5)
+    raise UserFixableError(
+        f"{where}: '{key}' is not an option of `cartoagent {command}`"
+        + (f"; close: {', '.join(close)}" if close else "")
+        + f". `cartoagent spec keys \"{command}\"` lists the options a spec may set")
+
+
+# ================================================================ typing a value with the option's own action
+
+def _text_of(value, where):
+    if isinstance(value, bool):
+        raise UserFixableError(f"{where}: this option takes a value, not true or false (put the word in quotes "
+                               "when the text is meant)")
+    if isinstance(value, (dict, list, tuple)):
+        raise UserFixableError(f"{where}: this option takes one value, got a list or a mapping")
+    if isinstance(value, float):
+        return repr(int(value)) if value.is_integer() and abs(value) < 1e15 else repr(value)
+    return str(value)
+
+
+def typed(leaf, action, option, value, where):
+    """`value` (as YAML gave it) turned into what `action` would have stored for it on the command line."""
+    ns = argparse.Namespace()
+    try:
+        if action.nargs == 0:
+            if isinstance(action, argparse._CountAction):
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    raise UserFixableError(f"{where}: this option is counted: write a whole number, 0 or more")
+                return int(value)
+            if not isinstance(value, bool):
+                raise UserFixableError(f"{where}: this option is a switch: write true or false")
+            if isinstance(action, argparse.BooleanOptionalAction):
+                return value != option.startswith("--no-")
+            if value:
+                action(leaf, ns, [], option)
+                return getattr(ns, action.dest)
+            if isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
+                return not action.const
+            return action.default
+        many = isinstance(action, (argparse._AppendAction, getattr(argparse, "_ExtendAction", ())))
+        if many:
+            setattr(ns, action.dest, [])
+            if action.nargs is None or action.nargs == "?":
+                calls = [[v] for v in (value if isinstance(value, (list, tuple)) else [value])]
+            elif isinstance(value, (list, tuple)) and value and all(isinstance(v, (list, tuple)) for v in value):
+                calls = [list(v) for v in value]
+            else:
+                calls = [list(value) if isinstance(value, (list, tuple)) else [value]]
+        elif action.nargs is None or action.nargs == "?":
+            calls = [[value]]
+        else:
+            calls = [list(value) if isinstance(value, (list, tuple)) else [value]]
+        for one in calls:
+            strings = [_text_of(v, where) for v in one]
+            n = action.nargs
+            if isinstance(n, int) and len(strings) != n:
+                raise UserFixableError(f"{where}: this option takes {n} values, got {len(strings)}")
+            if n == "+" and not strings:
+                raise UserFixableError(f"{where}: this option takes at least one value")
+            action(leaf, ns, leaf._get_values(action, strings), option)
+        return getattr(ns, action.dest)
+    except argparse.ArgumentError as e:
+        raise UserFixableError(f"{where}: {e.message} (the option {option})") from None
+    except (TypeError, ValueError) as e:
+        raise UserFixableError(f"{where}: not a value {option} takes ({e})") from None
+
+
+# ================================================================ reading a spec file
+
+_LOADER = []
+
+
+def _loader():
+    """A YAML loader that refuses a duplicate key and reads only true/false as a switch (PyYAML alone would
+    turn on, off, yes and no into true and false, which are the words of several options)."""
+    if _LOADER:
+        return _LOADER[0]
+    import yaml
+
+    class Loader(yaml.SafeLoader):
+        pass
+
+    Loader.yaml_implicit_resolvers = {
+        ch: [(tag, rx) for tag, rx in pairs if tag != "tag:yaml.org,2002:bool"]
+        for ch, pairs in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+    Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
+                                 list("tTfF"))
+
+    def mapping(loader, node, deep=False):
+        loader.flatten_mapping(node)
+        out = {}
+        for knode, vnode in node.value:
+            key = loader.construct_object(knode, deep=deep)
+            if key in out:
+                raise UserFixableError(f"the key '{key}' is given twice (line {knode.start_mark.line + 1})")
+            out[key] = loader.construct_object(vnode, deep=deep)
+        return out
+
+    Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+    _LOADER.append(Loader)
+    return Loader
+
+
+def _yaml(text):
+    import yaml
+    return yaml.load(text, Loader=_loader())    # noqa: S506 - a SafeLoader subclass
+
+
+def read_file(path, commands=None):
+    """A spec file as {"all": {...}, "<command>": {...}}, its shape checked: the first key, the sections and
+    their `texts:`. commands: the names of the figure commands (a section of another name is an error). Option
+    keys and values are checked when they are resolved for a command (`resolve`, `check_file`)."""
+    import yaml
+    from cartoagent.params import _finite
+    p = Path(os.path.expanduser(str(path)))
+    try:
+        text = p.read_text()
+    except OSError as e:
+        raise UserFixableError(f"cannot read the figure spec {path}: {e.strerror or e}") from None
+    try:
+        data = _yaml(text)
+    except UserFixableError as e:
+        raise UserFixableError(f"{path}: {e}") from None
+    except yaml.YAMLError as e:
+        raise UserFixableError(f"{path}: not valid YAML ({str(e).splitlines()[0]})") from None
+    if not isinstance(data, dict) or data.get(SPEC_KEY) != VERSION:
+        raise UserFixableError(f"{path}: a figure spec starts with the line `{SPEC_KEY}: {VERSION}`"
+                               + (f" (got {SPEC_KEY}: {data[SPEC_KEY]!r})" if isinstance(data, dict)
+                                  and SPEC_KEY in data else ""))
+    if not _finite(data):
+        raise UserFixableError(f"{path}: a value is NaN or infinite; write a number")
+    out = {}
+    for name, section in data.items():
+        if name == SPEC_KEY:
+            continue
+        sec = " ".join(str(name).split())
+        if sec.startswith("cartoagent "):
+            sec = sec[len("cartoagent "):]
+        if sec != "all" and commands is not None and sec not in commands:
+            close = difflib.get_close_matches(sec, sorted(commands), n=3, cutoff=0.5)
+            hint = ("put `texts:` under `all:` or under a command" if sec == "texts" else
+                    "a section is `all` or a figure command as typed, e.g. `plot coloc`")
+            raise UserFixableError(f"{path}: '{name}' is not a figure command; {hint}"
+                                   + (f"; close: {', '.join(close)}" if close else ""))
+        if section is None:
+            section = {}
+        if not isinstance(section, dict):
+            raise UserFixableError(f"{path}: '{name}' holds option values, one `option: value` per line")
+        if sec in out:
+            raise UserFixableError(f"{path}: the section '{sec}' is given twice")
+        out[sec] = dict(section)
+        if "texts" in section:
+            out[sec]["texts"] = _text_entries(section["texts"], f"{path}: 'texts' under '{sec}'")
+    return out
+
+
+def _text_entries(raw, where):
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise UserFixableError(f"{where} is a list of rewordings, each `- {{match: \"old\", text: \"new\"}}`")
+    return [_text_entry(e, f"{where}, entry {i + 1}") for i, e in enumerate(raw)]
+
+
+def _text_entry(e, where):
+    if not isinstance(e, dict) or not isinstance(e.get("match"), str) or not e["match"]:
+        raise UserFixableError(f"{where}: a rewording is a mapping with `match:` (the text as drawn, or its id) and "
+                               f"at least one of {', '.join(TEXT_FIELDS)}")
+    unknown = sorted(set(map(str, e)) - {"match", *TEXT_FIELDS})
+    if unknown:
+        raise UserFixableError(f"{where}: unknown field {', '.join(unknown)} (fields: match, "
+                               f"{', '.join(TEXT_FIELDS)})")
+    out = {"match": e["match"]}
+    if "text" in e:
+        if not isinstance(e["text"], str) or not e["text"].strip():
+            raise UserFixableError(
+                f"{where}: the replacement of '{e['match']}' is empty; a text cannot be taken off the figure this "
+                "way (use the command's own option, e.g. --title ' ' for no title)")
+        out["text"] = e["text"]
+    for f in ("pt", "dx_mm", "dy_mm"):
+        if f in e:
+            v = e[f]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or (f == "pt" and v <= 0):
+                raise UserFixableError(f"{where}: '{f}' is a number" + (" above 0" if f == "pt" else " of mm"))
+            out[f] = float(v)
+    if "color" in e:
+        from matplotlib.colors import is_color_like
+        if not isinstance(e["color"], str) or not is_color_like(e["color"]):
+            raise UserFixableError(f"{where}: 'color' {e['color']!r} is not a colour (a name or #rrggbb)")
+        out["color"] = e["color"]
+    if "weight" in e:
+        w = e["weight"]
+        if not (w in WEIGHTS or (isinstance(w, int) and not isinstance(w, bool) and 0 < w <= 1000)):
+            raise UserFixableError(f"{where}: 'weight' is one of {', '.join(WEIGHTS)} or a number up to 1000")
+        out["weight"] = w
+    if len(out) == 1:
+        raise UserFixableError(f"{where}: the rewording of '{e['match']}' changes nothing; give `text:` or one of "
+                               f"{', '.join(TEXT_FIELDS[1:])}")
+    return out
+
+
+def _set_pair(item, option):
+    if "=" not in item or not item.split("=", 1)[0].strip():
+        raise UserFixableError(f"{option} {item!r}: write it as "
+                               + ("OPTION=VALUE, e.g. --set font-size=7" if option == "--set"
+                                  else "'MATCH=NEW', e.g. --text 'R1=R1 (masseter)'"))
+    k, v = item.split("=", 1)
+    return k, v
+
+
+def _set_value(raw):
+    """The VALUE of --set OPTION=VALUE, read as YAML. A number stays the text that was typed (the option's own
+    type reads it, so 007 stays 007 for an option that takes text); an empty VALUE is the empty text."""
+    import yaml
+    if raw == "":
+        return ""
+    try:
+        v = _yaml(raw)
+    except (yaml.YAMLError, UserFixableError):
+        return raw
+    if v is None and raw.strip() not in ("null", "Null", "NULL", "~"):
+        return raw                          # '#dddddd' (a YAML comment) is a colour here
+    if isinstance(v, dict):
+        return raw                          # 'Glomeruli: factors' is a text, not a mapping
+    if isinstance(v, (bool, list, str)) or v is None:
+        return v
+    return raw.strip()
+
+
+# ================================================================ resolving for one command
+
+class State:
+    """What the spec options of one command line came to. values: {dest: {key, value, raw, from, action}} in the
+    order they were set; texts: the rewordings, each with `must` (it has to match) and `source`."""
+
+    def __init__(self, command):
+        self.command = command
+        self.files = []
+        self.sets = []
+        self.values = {}
+        self.texts = []
+        self.list_texts = False
+        self.started = time.time()
+        self.saved = 0             # figures saved through matplotlib
+        self.total = []            # matches of each rewording over the whole command
+        self.batch = []            # per rewording, since the last Record: {"n": int, "old": [...], "new": [...]}
+        self.figures = []          # --list-texts: {"figure": prefix, "texts": [...]}
+        self.seen = []             # texts of the figures saved, for the error of a rewording that matched none
+        self.captions = {}         # prefix -> ["old -> new", ...]
+        self.warned = set()
+        self.tick_only = set()     # rewordings with a size, colour or shift that met a tick label (not applied)
+
+    @property
+    def recorded(self):
+        return bool(self.files or self.sets or self.texts)
+
+    def add_text(self, entry, must, source):
+        self.texts.append(dict(entry, must=must, source=source))
+        self.total.append(0)
+        self.batch.append({"n": 0, "old": [], "new": []})
+
+
+def _given(parsers, argv):
+    """{dest: the text typed} of the options given on the command line: argv parsed once more with every default
+    suppressed and no type applied. The parser is the one built for this call and is put back as it was."""
+    saved = []
+    for p in parsers:
+        saved.append((p, dict(p._defaults), [(a, a.default, a.type, a.choices) for a in p._actions]))
+        p._defaults.clear()
+        for a in p._actions:
+            a.default = argparse.SUPPRESS
+            if a.option_strings and not isinstance(a, argparse._SubParsersAction):
+                a.type, a.choices = None, None
+    try:
+        try:
+            ns = parsers[0].parse_args(list(argv))
+        except (SystemExit, Exception):      # noqa: BLE001 - an action that needs its type: parse as usual
+            for p, _, actions in saved:
+                for a, _, t, c in actions:
+                    a.type, a.choices = t, c
+            try:
+                ns = parsers[0].parse_args(list(argv))
+            except SystemExit:
+                return {}
+        return dict(vars(ns))
+    finally:
+        for p, defaults, actions in saved:
+            p._defaults.clear()
+            p._defaults.update(defaults)
+            for a, d, t, c in actions:
+                a.default, a.type, a.choices = d, t, c
+
+
+def _same(a, b):
+    try:
+        return bool(a == b)
+    except Exception:   # noqa: BLE001 - values that cannot be compared are not the same
+        return False
+
+
+def _set(state, dest, action, option, key, value, raw, origin):
+    state.values.pop(dest, None)
+    state.values[dest] = {"key": key, "value": value, "raw": raw, "from": origin, "action": action,
+                          "option": option}
+
+
+def resolve(parsers, command, args, argv):
+    """The State of a figure command line: the spec files, --set and --text read, typed and put in order, and
+    the values written into `args` (an option typed on the command line keeps its value)."""
+    leaf = parsers[-1]
+    commands = figure_parsers(parsers[0])
+    st = State(command)
+    st.list_texts = bool(getattr(args, "list_texts", False))
+    for f in getattr(args, "figspec", None) or []:
+        data = read_file(f, commands)
+        st.files.append(str(f))
+        # the command's section, under whichever of its names the file uses (plot neighbors = plot neighbours)
+        own = [sec for sec in data if sec != "all" and commands.get(sec) is leaf]
+        for sec, lenient in [("all", True)] + [(sec, False) for sec in own]:
+            section = data.get(sec) or {}
+            where = f"{f}: under '{sec}'"
+            for key, raw in section.items():
+                if key == "texts":
+                    for e in raw:
+                        st.add_text(e, must=not lenient, source=f"{f} ({sec})")
+                    continue
+                hit = _lookup(parsers, command, key, where, lenient=lenient)
+                if hit is None:
+                    if not any(_key(key) in _options(p) for p in commands.values()):
+                        names = sorted({n for p in commands.values() for n, (a, _) in _options(p).items()
+                                        if _settable(a)})
+                        close = difflib.get_close_matches(_key(key), names, n=4, cutoff=0.5)
+                        raise UserFixableError(f"{where}: '{key}' is not an option of any figure command"
+                                               + (f"; close: {', '.join(close)}" if close else ""))
+                    continue
+                action, option = hit
+                if raw is None:                       # null: not set here, an earlier value is dropped
+                    st.values.pop(action.dest, None)
+                    continue
+                value = typed(leaf, action, option, raw, f"{f}: '{key}' under '{sec}'")
+                _set(st, action.dest, action, option, _name(action), value, raw, f"{f} ({sec})")
+    grouped = {}
+    for item in getattr(args, "figspec_set", None) or []:
+        key, text = _set_pair(item, "--set")
+        st.sets.append(item)
+        action, option = _lookup(parsers, command, key, f"--set {item}")
+        value = _set_value(text)
+        if isinstance(value, list) and action.nargs in (None, "?") and not isinstance(
+                action, (argparse._AppendAction, getattr(argparse, "_ExtendAction", ()))):
+            value = text                    # '[draft] names' for an option of one value is a text
+        grouped.setdefault(action.dest, (action, option, key, []))[3].append(value)
+    for dest, (action, option, key, raws) in grouped.items():
+        many = isinstance(action, (argparse._AppendAction, getattr(argparse, "_ExtendAction", ())))
+        raw = raws[-1] if not many else (raws[0] if len(raws) == 1 else raws)
+        if raw is None:
+            st.values.pop(dest, None)
+            continue
+        value = typed(leaf, action, option, raw, f"--set {key}")
+        _set(st, dest, action, option, _name(action), value, raw, "--set")
+    for item in getattr(args, "figspec_text", None) or []:
+        match, new = _set_pair(item, "--text")
+        st.add_text(_text_entry({"match": match, "text": new}, f"--text {item!r}"), must=True, source="--text")
+    given = _given(parsers, argv)
+    by_dest = {}
+    for a in leaf._actions:
+        if a.option_strings and _settable(a):
+            by_dest.setdefault(a.dest, []).append(a)
+    for dest, typed_text in given.items():
+        if dest not in by_dest:
+            continue
+        value = getattr(args, dest, None)
+        action = by_dest[dest][0]
+        if len(by_dest[dest]) > 1:                    # --x / --no-x on one dest: the one that gives this value
+            action = next((a for a in by_dest[dest] if a.nargs == 0 and _same(a.const, value)), action)
+        option = next((s for s in action.option_strings if s.startswith("--")), action.option_strings[0])
+        before = st.values.get(dest)
+        if before is not None and not _same(before["value"], value):
+            if before["from"] == "--set":
+                raise UserFixableError(
+                    f"{option} is given twice with two values: {value!r} as an option of its own and "
+                    f"{before['value']!r} by --set {before['key']}; keep one of them")
+            log.info("%s on the command line is used (%r); %s gives %r", option, value, before["from"],
+                     before["value"])
+        raw = True if action.nargs == 0 and not isinstance(action, argparse._CountAction) else typed_text
+        if isinstance(action, argparse.BooleanOptionalAction):
+            raw = bool(value)
+        elif isinstance(action, argparse._CountAction):
+            raw = value
+        _set(st, dest, action, option, _name(action), value, raw, "command line")
+        st.values[dest]["over"] = before["from"] if before is not None else None
+    for dest, e in st.values.items():
+        if e["from"] != "command line":
+            setattr(args, dest, e["value"])
+    return st
+
+
+# ================================================================ the active spec of the running command
+
+_ACTIVE = [None]
+
+
+def active():
+    return _ACTIVE[-1]
+
+
+@contextmanager
+def _activated(state):
+    _ACTIVE.append(state)
+    try:
+        yield state
+    finally:
+        _ACTIVE.pop()
+
+
+def run(parser, args, argv):
+    """Run the parsed command (`args.func(args)`), with the spec options when it is a figure command that was
+    given one. Without them nothing differs from a plain call."""
+    parsers, words = _chain(parser, args)
+    used = is_figure_command(words) and any(getattr(args, d, None) for d in OPTION_DESTS)
+    if not used:
+        with _activated(None):       # a command run inside a figure command does not take over its spec
+            return args.func(args)
+    command = " ".join(words)
+    st = resolve(parsers, command, args, argv)
+    if getattr(args, "dump_spec", None):
+        return _dump(st, args.dump_spec)
+    with _activated(st):
+        result = args.func(args)
+    return _finish(st, result)
+
+
+def _finish(st, result):
+    from cartoagent import tools
+    from cartoagent.cli import echo
+    _caption_lines(st)
+    if st.list_texts:
+        for f in st.figures:
+            echo(f"texts of {f['figure']}:")
+            for t in f["texts"]:
+                echo("  " + _text_line(t))
+        if not st.figures and not tools.is_dry_run():
+            echo(f"no text to list: {PIXEL_NOTE}")
+        if isinstance(result, dict):
+            result["figure_texts"] = st.figures
+    if tools.is_dry_run():
+        return result
+    missed = [(i, e) for i, (e, n) in enumerate(zip(st.texts, st.total)) if e["must"] and n == 0]
+    if missed:
+        ticks = [e["match"] for i, e in missed if i in st.tick_only]
+        missed = [e for _, e in missed]
+        names = ", ".join(f"'{e['match']}' ({e['source']})" for e in missed)
+        if ticks:
+            raise UserFixableError(
+                f"the rewording of {names} matched only a tick label, which can be given a new text (text:) but "
+                "no size, colour or shift: those come from the command's own options. The figure was saved "
+                "without it")
+        if not st.saved:
+            raise UserFixableError(f"the rewording of {names} matched nothing: {PIXEL_NOTE}; `cartoagent "
+                                   f"{st.command}` saved no figure with such text")
+        shown = "; ".join(st.seen[:60]) + (f"; ... ({len(st.seen) - 60} more)" if len(st.seen) > 60 else "")
+        raise UserFixableError(
+            f"the rewording of {names} matched no text of the figure, which was saved without it. The texts "
+            f"drawn: {shown}. Give the text as drawn (with * for a part), or its id; --list-texts shows them")
+    return result
+
+
+def _text_line(t):
+    head = f"[{t['gid']}] " if t.get("gid") else ""
+    tail = "" if t["rewordable"] else "  (cannot be reworded)"
+    if t.get("kind") == "tick label":
+        tail = "  (tick label: the text can be reworded, not its size or colour)"
+    new = f"  -> {t['reworded_to']!r}" if t.get("reworded_to") else ""
+    return f"{head}{t['pt']:g} pt  {t['text']!r}{new}{tail}"
+
+
+def _caption_lines(st):
+    """One line at the end of each caption file the command wrote beside a figure whose text was reworded."""
+    for prefix, lines in st.captions.items():
+        if not lines:
+            continue
+        stem = str(prefix)
+        tries = [stem + ".caption.md"]
+        if "." in os.path.basename(stem):
+            tries.append(stem.rsplit(".", 1)[0] + ".caption.md")
+        for cand in tries:
+            try:
+                if os.path.isfile(cand) and os.path.getmtime(cand) >= st.started - 1:
+                    with open(cand) as fh:
+                        ends = fh.read().endswith("\n")
+                    with open(cand, "a") as fh:
+                        fh.write(("\n" if ends else "\n\n") + "Text reworded on the figure after it was drawn: "
+                                 + "; ".join(dict.fromkeys(lines)) + ".\n")
+                    break
+            except OSError as e:
+                log.warning("the caption %s does not list the rewordings: %s", cand, e)
+
+
+# ================================================================ rewording the text of a figure
+
+def _pattern(match):
+    return re.compile(".*".join(re.escape(part) for part in str(match).split("*")), re.S)
+
+
+def _math(text):
+    """The text as a plot draws it (log₂ as a subscript in the figure's own font, a literal \\n as a line break)."""
+    try:
+        from cartoagent.commands.plot import math_text
+        return math_text(text)
+    except Exception:   # noqa: BLE001 - the text as written
+        return str(text)
+
+
+_SMALL = dict(zip("₀₁₂₃₄₅₆₇₈₉₊₋⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+−0123456789+−"))
+
+
+def _bare(text):
+    """A text as it reads: a math part without its markup (log$_\\mathregular{2}$ and log₂ are both log2)."""
+    s = re.sub(r"\$([^$]*)\$", lambda m: re.sub(r"\\[A-Za-z]+|[{}_^]", "", m.group(1)), str(text))
+    return "".join(_SMALL.get(ch, ch) for ch in s)
+
+
+def _hits(entry, text, gid=None):
+    cache = entry.get("_rx")
+    if cache is None:
+        forms = dict.fromkeys([entry["match"], _math(entry["match"]), _bare(entry["match"])])
+        cache = entry["_rx"] = [_pattern(m) for m in forms]
+    bare = _bare(text) if isinstance(text, str) else None
+    return any(rx.fullmatch(c) for rx in cache for c in dict.fromkeys((gid, text, bare))
+               if isinstance(c, str) and c)
+
+
+def _figure_texts(fig):
+    """[(Text artist, kind, axis)] of the texts a figure draws: kind 'text', 'tick label' or 'axis offset'."""
+    import matplotlib.text as mtext
+    ticks, off, hidden = {}, set(), set()
+    for ax in fig.axes:
+        shown = ax.get_visible() and ax.axison
+        for axis in (getattr(ax, n) for n in ("xaxis", "yaxis", "zaxis") if hasattr(ax, n)):
+            on = shown and axis.get_visible()
+            try:
+                drawn = axis._update_ticks()
+            except Exception:   # noqa: BLE001 - an axis that cannot place its ticks draws none
+                drawn = []
+            for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+                for lab in (tick.label1, tick.label2):
+                    if on and tick in drawn and tick.get_visible():
+                        ticks[id(lab)] = axis
+                    else:
+                        hidden.add(id(lab))
+            if on:
+                off.add(id(axis.offsetText))
+            else:
+                hidden.update((id(axis.label), id(axis.offsetText)))
+    out = []
+    for t in fig.findobj(mtext.Text):
+        if id(t) in hidden and id(t) not in ticks:
+            continue
+        if not t.get_visible() or not str(t.get_text()).strip():
+            continue
+        ax = getattr(t, "axes", None)
+        if ax is not None and not ax.get_visible():
+            continue
+        kind = "tick label" if id(t) in ticks else "axis offset" if id(t) in off else "text"
+        out.append((t, kind, ticks.get(id(t))))
+    return out
+
+
+def _tick_formatter():
+    from matplotlib.ticker import Formatter
+
+    class Reworded(Formatter):
+        """A tick formatter that gives the labels of another one, some of them reworded."""
+
+        def __init__(self, inner):
+            self.inner = inner
+            self.table = {}          # old text -> (new text, index of the rewording)
+            self.last = []           # the labels the inner formatter gave last
+
+        def _new(self, s):
+            self.last.append(s)
+            return self.table[s][0] if s in self.table else s
+
+        def __call__(self, x, pos=None):
+            return self._new(self.inner(x, pos))
+
+        def format_ticks(self, values):
+            self.last = []
+            return [self._new(s) for s in self.inner.format_ticks(values)]
+
+        def set_axis(self, axis):
+            self.axis = axis
+            self.inner.set_axis(axis)
+
+        def set_locs(self, locs):
+            self.locs = locs
+            self.inner.set_locs(locs)
+
+        def get_offset(self):
+            return self.inner.get_offset()
+
+        def format_data(self, value):
+            return self.inner.format_data(value)
+
+        def format_data_short(self, value):
+            return self.inner.format_data_short(value)
+
+    return Reworded
+
+
+def _reword_ticks(st, axis):
+    """Reword the tick labels of one axis through its formatters. Returns [(old, new or None, entry index)] of
+    the labels it draws."""
+    out = []
+    Reworded = None
+    for which in (axis.major, axis.minor):
+        fmt = which.formatter
+        wrapped = type(fmt).__name__ == "Reworded" and hasattr(fmt, "table")
+        if wrapped:
+            olds = list(dict.fromkeys(fmt.last))
+        else:
+            ticks = axis.get_major_ticks() if which is axis.major else axis.get_minor_ticks()
+            olds = list(dict.fromkeys(str(t.label1.get_text()) or str(t.label2.get_text()) for t in ticks))
+        table = dict(fmt.table) if wrapped else {}
+        for old in olds:
+            if not old.strip() or old in table:
+                continue
+            for i, e in enumerate(st.texts):
+                if not _hits(e, old):
+                    continue
+                if set(e) & set(TEXT_FIELDS[1:]):     # a tick label takes a new text only: this entry passes it by
+                    st.tick_only.add(i)
+                    continue
+                table[old] = (_math(e["text"]), i)
+                break
+        if table and not wrapped:
+            Reworded = Reworded or _tick_formatter()
+            new = Reworded(fmt)
+            new.set_axis(axis)
+            which.formatter = new
+            fmt = new
+            wrapped = True
+        if wrapped:
+            fmt.table = table
+            axis.stale = True
+            try:
+                axis._update_ticks()
+            except Exception:   # noqa: BLE001
+                pass
+            out += [(old, *table.get(old, (None, None))) for old in dict.fromkeys(fmt.last or olds)]
+        else:
+            out += [(old, None, None) for old in olds if old.strip()]
+    return out
+
+
+def _width(t, fig):
+    try:
+        return float(t.get_window_extent(fig.canvas.get_renderer()).width)
+    except Exception:   # noqa: BLE001 - a text that cannot be measured is not warned about
+        return None
+
+
+def _reword(st, t, fig):
+    """Apply every matching rewording to one Text artist, once. Returns its mark ({old, entries, w0}) or None."""
+    mark = getattr(t, "_figspec", None)
+    if mark is not None:
+        return mark
+    old = str(t.get_text())
+    gid = t.get_gid()
+    idx = [i for i, e in enumerate(st.texts) if _hits(e, old, gid)]
+    if not idx:
+        return None
+    mark = {"old": old, "entries": idx, "w0": _width(t, fig), "counted": False}
+    dx = dy = 0.0
+    for i in idx:
+        e = st.texts[i]
+        if "text" in e:
+            t.set_text(_math(e["text"]))
+        if "pt" in e:
+            t.set_fontsize(e["pt"])
+        if "color" in e:
+            t.set_color(e["color"])
+        if "weight" in e:
+            t.set_fontweight(e["weight"])
+        dx, dy = dx + e.get("dx_mm", 0.0), dy + e.get("dy_mm", 0.0)
+    if dx or dy:
+        from matplotlib.transforms import ScaledTranslation
+        t.set_transform(t.get_transform() + ScaledTranslation(dx / 25.4, dy / 25.4, fig.dpi_scale_trans))
+    t._figspec = mark
+    return mark
+
+
+def apply(fig, final=False, prefix=None, clip=False):
+    """Reword the texts of a figure as the active spec says (nothing without one). Called before every save
+    (final=True, with the output prefix: the matches are then counted, listed for --list-texts and checked) and
+    before every measuring of a figure that is laid out again, so that the layout is measured with the texts it
+    will be saved with. A text is reworded once, however often this is called. clip: the figure is saved at its
+    own size, so a text that reaches beyond it is cut (warned about)."""
+    st = active()
+    if st is None or not (st.texts or st.list_texts):
+        return
+    found = _figure_texts(fig)
+    listed, lines = [], []
+    done = set()
+    for axis in dict.fromkeys(a for _, kind, a in found if kind == "tick label"):
+        rows = _reword_ticks(st, axis)
+        # the formatter also names the ticks beyond the ends of the axis, which are not drawn
+        shown = {str(t.get_text()) for t, kind, a in found if kind == "tick label" and a is axis}
+        for old, new, i in rows:
+            if (old if new is None else new) not in shown:
+                continue
+            if final:
+                listed.append({"gid": None, "text": old, "pt": None, "kind": "tick label", "rewordable": True,
+                               "axis": axis, **({"reworded_to": new} if new is not None else {})})
+                if i is not None:
+                    _count(st, i, old, new, lines)
+    marks = []
+    for t, kind, axis in found:
+        if kind == "tick label":
+            if final:
+                for row in listed:
+                    if row.get("axis") is axis and row["pt"] is None and str(t.get_text()) in (
+                            row["text"], row.get("reworded_to")):
+                        row["pt"] = round(float(t.get_fontsize()), 2)
+            continue
+        mark = _reword(st, t, fig) if kind == "text" and st.texts else None
+        if mark is not None:
+            marks.append((t, mark))
+        if final and id(t) not in done:
+            done.add(id(t))
+            row = {"gid": t.get_gid() or None, "text": mark["old"] if mark else str(t.get_text()),
+                   "pt": round(float(t.get_fontsize()), 2), "kind": kind, "rewordable": kind == "text"}
+            if mark is not None and str(t.get_text()) != mark["old"]:
+                row["reworded_to"] = str(t.get_text())
+            listed.append(row)
+    if not final:
+        return
+    st.saved += 1
+    for row in listed:
+        row.pop("axis", None)
+        if row["pt"] is None:
+            row["pt"] = 0.0
+        said = (f"[{row['gid']}] " if row["gid"] else "") + repr(row["text"])
+        if said not in st.seen:
+            st.seen.append(said)
+    if marks:
+        try:
+            fig.canvas.draw()
+        except Exception:   # noqa: BLE001 - the save draws it
+            pass
+    for t, mark in marks:
+        if not mark["counted"]:
+            mark["counted"] = True
+            for i in mark["entries"]:
+                _count(st, i, mark["old"], str(t.get_text()), lines)
+        _warn_size(st, t, mark, fig, clip)
+    if st.list_texts:
+        st.figures.append({"figure": str(prefix) if prefix is not None else None, "texts": listed})
+    if lines and prefix is not None:
+        st.captions.setdefault(str(prefix), []).extend(lines)
+
+
+def _count(st, i, old, new, lines):
+    st.total[i] += 1
+    b = st.batch[i]
+    b["n"] += 1
+    if old not in b["old"]:
+        b["old"].append(old)
+    if new not in b["new"]:
+        b["new"].append(new)
+    if old != new:
+        lines.append(f"\"{old}\" -> \"{new}\"")
+
+
+def _warn_size(st, t, mark, fig, clip):
+    w1 = _width(t, fig)
+    key = (mark["old"], tuple(mark["entries"]))
+    if w1 is None or key in st.warned:
+        return
+    mm = 25.4 / fig.dpi
+    if mark["w0"] is not None and w1 > mark["w0"] + 1.0:
+        st.warned.add(key)
+        log.warning("the text %r is %.1f mm wide where %r was %.1f mm: the figure was laid out for the old text; "
+                    "look at what is beside it", str(t.get_text()), w1 * mm, mark["old"], mark["w0"] * mm)
+    if clip:
+        try:
+            bb, page = t.get_window_extent(fig.canvas.get_renderer()), fig.bbox
+            if bb.x0 < page.x0 - 1 or bb.x1 > page.x1 + 1 or bb.y0 < page.y0 - 1 or bb.y1 > page.y1 + 1:
+                st.warned.add(key)
+                log.warning("the text %r reaches beyond the edge of the figure and is cut there; shorten it, or "
+                            "give the figure more room (a wider figure, --trim)", str(t.get_text()))
+        except Exception:   # noqa: BLE001
+            pass
+
+
+# ================================================================ the Record
+
+def _plain(v):
+    if isinstance(v, (str, int, float, bool)) or v is None:
+        return v
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    if isinstance(v, dict):
+        return {str(k): _plain(x) for k, x in v.items()}
+    return str(v)
+
+
+def for_record(inputs, params):
+    """(inputs, params) of a Record with what the active spec gave: `params.spec` = {files, set, values:
+    {option: {value, from}}, texts: [{match, old, new, n}]} and `inputs.spec` = [{file}] (the spec files, and
+    every file an option value from a spec or --set names, also as a part of `LAYER:file`; tools hashes them).
+    Unchanged without spec options."""
+    st = active()
+    if st is None or not st.recorded:
+        return inputs, params
+    texts = []
+    for e, b in zip(st.texts, st.batch):
+        row = {"match": e["match"], "old": b["old"][0] if len(b["old"]) == 1 else list(b["old"]),
+               "new": b["new"][0] if len(b["new"]) == 1 else list(b["new"]), "n": b["n"], "from": e["source"]}
+        row.update({f: e[f] for f in TEXT_FIELDS[1:] if f in e})
+        texts.append(row)
+        b.update(n=0, old=[], new=[])
+    spec = {"files": list(st.files), "set": list(st.sets),
+            # what a spec or --set gave, and an option of the command line where it won over one of them
+            "values": {e["key"]: {"value": _plain(e["value"]), "from": e["from"]} for e in st.values.values()
+                       if e["from"] != "command line" or e.get("over")},
+            "texts": texts}
+    files = [{"file": f} for f in st.files]
+    for e in st.values.values():
+        if e["from"] == "command line":
+            continue
+        for v in (e["value"] if isinstance(e["value"], (list, tuple)) else [e["value"]]):
+            if not isinstance(v, str) or not v or len(v) > 1024 or "\n" in v:
+                continue
+            # the value itself, or a part of `LAYER:file`, `name=file`, `a.tsv,b.tsv`
+            for part in dict.fromkeys([v] + re.split(r"[,:=]", v)):
+                if part and os.path.isfile(part) and {"file": part, "option": e["key"]} not in files:
+                    files.append({"file": part, "option": e["key"]})
+    params = dict(params or {}, spec=spec)
+    if inputs is None or isinstance(inputs, dict):
+        inputs = dict(inputs or {}, spec=files)
+    return inputs, params
+
+
+# ================================================================ --dump-spec
+
+def _scalar(v):
+    import json
+    import yaml
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{_scalar(k)}: {_scalar(x)}" for k, x in v.items()) + "}"
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(_scalar(x) for x in v) + "]"
+    if isinstance(v, str) and "\n" in v:      # a text of several lines stays on one line, in double quotes (\n)
+        return json.dumps(v, ensure_ascii=False)
+    return yaml.safe_dump(v, default_flow_style=True, width=10 ** 6, allow_unicode=True,
+                          sort_keys=False).replace("\n...", "").strip()
+
+
+def _number_or_text(s):
+    """A typed text as the value a spec holds: a number when it reads back as the same text, else the text."""
+    if not isinstance(s, str):
+        return _plain(s)
+    try:
+        v = _yaml(s)
+    except Exception:   # noqa: BLE001
+        return s
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and str(v) == s else s
+
+
+def spec_text(st):
+    """The spec file that gives `st` again: one command section, a comment per value saying where it came from."""
+    lines = [f"# figure spec of `cartoagent {st.command}`, written by --dump-spec: the options given on that",
+             "# command line. The arguments, --out and the options that say which data is read are not kept.",
+             f"{SPEC_KEY}: {VERSION}", f"{st.command}:" + ("" if st.values or st.texts else " {}")]
+    for e in st.values.values():
+        raw = e["raw"]
+        value = [_number_or_text(x) for x in raw] if isinstance(raw, (list, tuple)) else _number_or_text(raw)
+        lines.append(f"  {e['key']}: {_scalar(value)}  # {e['from']}")
+    if st.texts:
+        lines.append("  texts:")
+        for e in st.texts:
+            entry = {k: e[k] for k in ("match", *TEXT_FIELDS) if k in e}
+            lines.append(f"    - {_scalar(entry)}  # {e['source']}")
+    return "\n".join(lines) + "\n"
+
+
+def _dump(st, target):
+    from cartoagent.cli import echo
+    text = spec_text(st)
+    if target == "-":
+        echo(text.rstrip("\n"))
+        return {"spec": None, "spec_text": text, "command": st.command}
+    p = Path(os.path.expanduser(str(target)))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    echo(str(p))
+    return {"spec": str(p), "spec_text": text, "command": st.command}
+
+
+# ================================================================ `cartoagent spec check | keys`
+
+def keys_of(parser, command):
+    """The options of a figure command that a spec may set: [{name, type, default, choices, help}]."""
+    parsers = figure_parsers(parser)
+    command = " ".join(str(command).split())
+    if command.startswith("cartoagent "):
+        command = command[len("cartoagent "):]
+    if command not in parsers:
+        close = difflib.get_close_matches(command, sorted(parsers), n=4, cutoff=0.4)
+        raise UserFixableError(f"'{command}' is not a figure command"
+                               + (f"; close: {', '.join(close)}" if close else "")
+                               + f". The figure commands: {', '.join(sorted(parsers))}")
+    leaf = parsers[command]
+    rows = []
+    for a in leaf._actions:
+        if not a.option_strings or not _settable(a):
+            continue
+        if a.nargs == 0:
+            kind = "count" if isinstance(a, argparse._CountAction) else "switch (true / false)"
+        else:
+            kind = getattr(a.type, "__name__", None) or "text"
+            kind = {"float": "number", "int": "whole number", "stripped": "text"}.get(kind, kind)
+            if isinstance(a, argparse._AppendAction) or a.nargs not in (None, "?"):
+                kind = f"list of {kind}"
+        try:
+            text = " ".join(leaf._get_formatter()._expand_help(a).split()) if a.help else ""
+        except Exception:   # noqa: BLE001 - the help as written
+            text = " ".join(str(a.help or "").split())
+        rows.append({"name": _name(a), "type": kind, "default": _plain(a.default),
+                     "choices": [_plain(c) for c in a.choices] if a.choices else None, "help": text})
+    return command, rows
+
+
+def check_file(parser, path, command=None):
+    """Problems of one spec file, as a list of sentences (empty: none). Every section is checked against its
+    command; `all:` against `command` when given, else against every figure command that has the key (a key no
+    figure command has is a problem)."""
+    figs = figure_parsers(parser)
+    chains = {}
+    for words, leaf in leaves(parser):
+        if is_figure_command(words):
+            chain, p = [parser], parser
+            for w in words:
+                p = _subparsers(p)[w]
+                chain.append(p)
+            chains[" ".join(words)] = chain
+    try:
+        data = read_file(path, set(figs))
+    except UserFixableError as e:
+        return [str(e)], {}
+    problems, sections = [], {}
+
+    def one(cmd, key, raw, where, lenient):
+        try:
+            hit = _lookup(chains[cmd], cmd, key, where, lenient=lenient)
+            if hit is not None and raw is not None:
+                typed(chains[cmd][-1], hit[0], hit[1], raw, where.replace(": under", f": '{key}' under", 1))
+            return hit is not None
+        except UserFixableError as e:
+            problems.append(str(e))
+            return None
+
+    for sec, section in data.items():
+        keys = [k for k in section if k != "texts"]
+        sections[sec] = {"options": len(keys), "texts": len(section.get("texts") or [])}
+        where = f"{path}: under '{sec}'"
+        for key in keys:
+            raw = section[key]
+            if sec != "all":
+                one(sec, key, raw, where, False)
+                continue
+            n = len(problems)
+            has = [c for c in chains if _key(key) in _options(chains[c][-1])]
+            if has and command:
+                if one(command, key, raw, where, True) is False:
+                    sections[sec].setdefault("skipped", []).append(key)
+            else:
+                if not has:
+                    names = sorted({n_ for c in chains for n_, (a, _) in _options(chains[c][-1]).items()
+                                    if _settable(a)})
+                    close = difflib.get_close_matches(_key(key), names, n=4, cutoff=0.5)
+                    problems.append(f"{where}: '{key}' is not an option of any figure command"
+                                    + (f"; close: {', '.join(close)}" if close else ""))
+                    continue
+                ok = False
+                first = None
+                for c in has:
+                    before = len(problems)
+                    if one(c, key, raw, where, True):
+                        ok = True
+                    first = first or (problems[before] if len(problems) > before else None)
+                    del problems[before:]
+                if not ok and first:
+                    problems.insert(n, first)
+    return problems, sections

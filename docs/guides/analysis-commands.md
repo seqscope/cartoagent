@@ -94,6 +94,43 @@ The boxes, Factor ids and Layers above only show the shape of a chain. Read the 
 the user choose the Model, the Factors and the regions: those are scientific decisions. Complete chains, with
 the reasons for each choice and their Reports, are in the Public Runbooks (see *Runbooks* on this site).
 
+## Change how a figure looks
+
+Every command that draws a figure (`plot`, `sankey`, `draw`, `figures compose`) accepts a **figure spec**: a small
+YAML file of option values, and of new wording for text drawn on the figure. You never need a different command
+to change a size, a colour title or a label.
+
+```yaml
+cartoagent-spec: 1
+all:                    # every figure command that has the option
+  font-size: 7
+  dpi: 600
+plot coloc:             # one command, as you type it
+  color-title: "log2 fold"
+  texts:
+    - {match: "R1", text: "R1 (masseter)"}
+```
+
+```bash
+cartoagent spec keys "plot coloc" --grep title      # the options a spec may set for this command
+cartoagent plot coloc OUT.calls.tsv --spec look.yaml -o OUT
+cartoagent plot coloc OUT.calls.tsv --set font-size=7 --text 'R1=Region 1' -o OUT
+cartoagent plot coloc OUT.calls.tsv --list-texts -o OUT   # draws, and lists every text on the figure
+cartoagent plot coloc OUT.calls.tsv --spec look.yaml --dump-spec -   # shows the options, draws nothing
+cartoagent spec check look.yaml --for "plot coloc"
+```
+
+A key is the name of an option without the dashes, so `--help` of the command is the list of keys. If two
+sources give one option, the later wins in this order: the default, the spec files in the order given, `--set`, and
+an option typed on the command line. A spec cannot set the input files, `--out`, the Dataset or Sample, an option
+the command cannot run without, or the global options. Rewording changes drawn text only; it must match a text on
+the figure, cannot be empty, and where the layout is worked out before drawing it is not made again (a warning
+says so), so look at the figure afterwards. Where an option sets the text (`--title`, `--color-title`), use the
+option. A row or column name takes a new text only, not a size or colour. Maps and page letters drawn pixel by pixel
+have no text to reword. In a notebook step, give `spec="look.yaml"`, `set={"font-size": 7}` or
+`text={"R1": "Region 1"}`. What a spec changed is written into the figure's record (`params.spec`), and, for
+`plot coloc` and `plot neighbours`, into a paragraph at the end of the caption file.
+
 ## Habits that keep a chain cheap and honest
 
 - **Start small.** An ROI or `--bbox` reads only the tiles it needs. On a remote Catalog the whole Sample streams

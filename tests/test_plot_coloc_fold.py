@@ -714,3 +714,51 @@ def test_no_call_label_and_color_of_ones_own(run_json, s2d, tmp_path, seen):
     assert p["result"]["cell_groups"]["no clear call"] == 64
     assert p["result"]["cell_groups"]["no clear call, interval includes ×1"] is None
     assert "is not told apart" in (tmp_path / "o2.coloc.caption.md").read_text()
+
+
+# ---------------------------------------------------------------- one key line per distinct look and text
+
+def test_kinds_drawn_alike_with_one_text_share_one_key_line(run_json, s2d, tmp_path, seen):
+    """--no-call grey and the not-estimated cells in one colour with one text: one key line, not two that look
+    alike; the caption and the Record still count each kind."""
+    calls, _ = s2d
+    text = "not significant|testable"
+    base = ("plot", "coloc", calls, "--style", "fold", "--estimate-only", "grey", "--no-call", "grey",
+            "--no-call-color", "#dddddd", "--na-color", "#dddddd", "--na-label", text, "--no-call-label", text,
+            "--color-title", "log₂ fold", "--color-ticks", "log2", *PRINT)
+    code, p = run_json(*base, "-o", str(tmp_path / "m"))
+    assert code == 0, p
+    assert list(seen["key"]) == ["no-call+na"] and same(seen["key"]["no-call+na"], to_rgb("#dddddd"))
+    assert seen["info"]["key"] == [text] and text in seen["texts"]                # the | kept
+    assert [g for g, _ in seen["boxes"] if g.startswith("key-text:")] == ["key-text:no-call+na"]
+    grey = [k for k, c in seen["cells"].values() if same(c, to_rgb("#dddddd"))]
+    assert len(grey) == 81 and sorted(set(grey)) == ["na", "no-call"]
+    assert seen["info"]["key_lines"] == [{"text": text, "kinds": {"no clear call": 64, "not estimated": 14,
+                                                                  "estimate only": 3}}]
+    assert not p["warnings"]
+    cap = (tmp_path / "m.coloc.caption.md").read_text()
+    for want in ("64 testable cells without a clear call, drawn in the colour #dddddd", "45 whose 95% interval "
+                 "includes ×1 and 19 whose interval excludes ×1", f'Grey ("{text}" in the key): 17 cells of two kinds',
+                 f'One key entry ("{text}") stands for 81 cells of three kinds, which the figure draws alike: 64 '
+                 "testable without a clear call, 14 not estimated and 3 estimate only."):
+        assert want in cap, want
+    rec = json.loads((tmp_path / "m.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["key_lines"] == seen["info"]["key_lines"] and rec["params"]["key"] == [text]
+    assert rec["params"]["cells"] == {"fold": 39, "hatch": 0, "na": 17, "no-call": 64}
+    t = table(tmp_path / "m")
+    assert t[t["part"] == "cell"]["drawn_as"].value_counts().to_dict() == {"no-call": 64, "fold": 39, "na": 17}
+    # alike but worded apart: both lines stay, with one warning
+    code, p = run_json(*base[:-len(PRINT)], "--no-call-label", "other", "-o", str(tmp_path / "w"))
+    assert code == 0 and seen["info"]["key"] == ["other", text] and set(seen["key"]) == {"no-call", "na"}
+    assert "key_lines" not in seen["info"]
+    assert sum("two key entries look the same" in w for w in p["warnings"]) == 1
+    # one text on two looks: the user changes a label or a colour
+    code, p = run_json(*base, "--no-call-color", "#ebebeb", "-o", str(tmp_path / "e"))
+    assert code == 4 and "--no-call-label" in p["message"] and "--no-call-color" in p["message"], p
+    # key entries that differ today are drawn as before: one line each, no merge recorded, no warning
+    code, p = run_json(*s2d_command(calls), "--no-call", "grey", "-o", str(tmp_path / "d"))
+    assert code == 0 and seen["info"]["key"] == ["no clear call", "not estimated"]
+    assert set(seen["key"]) == {"no-call", "na"} and "key_lines" not in seen["info"] and not p["warnings"]
+    assert "One key entry" not in (tmp_path / "d.coloc.caption.md").read_text()
+    assert PC.merge_key([("hatch", "a"), ("na", "b")], lambda k: ("#dddddd", None if k == "na" else "stripes")) == [
+        (("hatch",), "a"), (("na",), "b")]

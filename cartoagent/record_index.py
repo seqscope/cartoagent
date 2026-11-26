@@ -22,6 +22,9 @@ CHOICE_COMMANDS = (("roi",), ("sections",), ("domains",), ("tissue-domains",), (
 SAVED_COMMANDS = (("annotate",), ("names",))
 _DATASET_OPTS = ("-d", "--dataset")
 _OUT_OPTS = ("-o", "--out")
+# options whose value is text, never a file: --set OPTION=VALUE and --text MATCH=NEW of a figure spec (a file that
+# an option set this way names is listed in the Record under inputs.spec, cartoagent.figspec)
+_TEXT_OPTS = ("--set", "--text")
 
 
 # ================================================================ small helpers
@@ -222,8 +225,10 @@ def file_refs(step, split_equals=True):
         if skip_next:
             skip_next = False
             continue
-        if t in _DATASET_OPTS or t == "--runbook" or t in _OUT_OPTS:
+        if t in _DATASET_OPTS or t == "--runbook" or t in _OUT_OPTS or t in _TEXT_OPTS:
             skip_next = True
+            continue
+        if t.startswith(tuple(o + "=" for o in _TEXT_OPTS)):
             continue
         if t.startswith("-") and "=" not in t:
             continue

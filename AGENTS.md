@@ -60,7 +60,7 @@ Workspace), write them with the checkout's path in front.
   Route, public copy, Access mode, Alias, Runbook, Promotion, Transcript, Summary, Display item, Item folder, Skill,
   Agent, Guide, Names table, Labels store, Parameter file, and the notebook terms Step, Record, Common group, Item
   notebook, Report notebook, Required notebook, Needs / makes list, Clean run, Free cell code, Out of date,
-  Notebook status, Repair, Judgement, View description and Interactive map mean exactly what `CONTEXT.md` says. When a new term or a
+  Notebook status, Repair, Judgement, View description, Interactive map and Figure spec mean exactly what `CONTEXT.md` says. When a new term or a
   hard-to-reverse decision comes up, update `CONTEXT.md` or add an ADR in `docs/adr/`.
 - **Exit code 3 means ask the user.** Show the `choices` from the JSON result, in plain words (with your tool's
   question form if it has one), and wait.
@@ -99,6 +99,9 @@ Workspace), write them with the checkout's path in front.
   table *Which command makes which figure or table* in the core skill (`cartoagent agents figures` prints it). Never
   draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code; when the command cannot do
   what is asked, say so to the user.
+- **To change how a figure looks, use a Figure spec first.** Try `--spec`, `--set` or `--text` before anything else
+  (`cartoagent spec keys "<command>"` lists the options a spec may set; `--list-texts` lists the drawn text). Where an
+  option sets a text, use it rather than `--text`. Ask for a new option only when no option and no rewording does it; never redraw the figure with code of your own.
 - **Explore in the shell; keep what counts in notebooks** (`skills/runbooks/SKILL.md` and its
   `reference/notebooks.md`). While exploring, write to the `cache/` of a common group
   (`<runbook>/common/<NN>-<what>/cache/...`). A result that something else reads is made by a step of a notebook

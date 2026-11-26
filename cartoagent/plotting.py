@@ -108,8 +108,9 @@ def save_figure(fig, out_prefix, dpi=300, formats=("pdf", "png"), close=True, na
     backends then skip resampling to dpi), the PNG keeps each image's interpolation.
     trim: a cartoagent.trim.Trim (--trim): every file is cut to the box of what is drawn plus its margin,
     instead of the tight box with a 0.02 in margin; trim.report then holds the size written."""
-    from cartoagent import trim as T
+    from cartoagent import figspec, trim as T
     trim = trim or T.active()
+    figspec.apply(fig, final=True, prefix=out_prefix)      # --text / texts: of a figure spec (nothing without)
     cut = dict(bbox_inches="tight", pad_inches=0.02)
     if trim:
         T.box(fig, dpi, trim)

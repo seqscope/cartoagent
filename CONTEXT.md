@@ -646,3 +646,13 @@ The pan-and-zoom drawing of a View description in a notebook, for looking only (
 the static image, and nothing an analysis computes may depend on it. It is not CartoScope and not a CartoScope
 session.
 _Avoid_: widget, CartoScope (for this map), live figure
+
+**Figure spec**:
+A YAML file of option values and text rewordings for the commands that make a figure, given with `--spec FILE`
+(repeatable; a later file wins). A key is an option name of the command without the dashes, so `--help` is the
+key reference; `all:` holds values for every figure command that has the option, a section named as the command
+(`plot coloc:`) holds values for that command, and `texts:` rewords text drawn on the figure. `--set` and an
+option on the command line beat the file. Whatever a spec changes is recorded in the Record (`params.spec`,
+`inputs.spec`). A spec holds the look, not the data a figure is drawn from. It is not a
+Parameter file: a Parameter file holds tuned gate values of an analysis, a Figure spec only how a figure looks.
+_Avoid_: style file, theme, config

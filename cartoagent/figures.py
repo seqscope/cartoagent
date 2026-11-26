@@ -385,8 +385,9 @@ def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, n
     to trim.width_mm exactly, when set) in place of bbox_inches; trim.report then holds the size written."""
     import matplotlib
     import matplotlib.pyplot as plt
-    from cartoagent import trim as T
+    from cartoagent import figspec, trim as T
     trim = trim or T.active()
+    figspec.apply(fig, final=True, prefix=prefix, clip=not trim)   # --text / texts: of a figure spec
     if trim:
         T.box(fig, dpi, trim)
     Path(prefix).parent.mkdir(parents=True, exist_ok=True)

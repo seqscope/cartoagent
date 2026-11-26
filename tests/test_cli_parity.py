@@ -430,7 +430,7 @@ plot/dotplot plot/marker-shares plot/ceiling plot/profile plot/verdicts plot/pre
 
 # every option shown in --help on 2026-11-08, after the fic route (ADR 0010) (regenerate: python tests/test_cli_parity.py).
 BASELINE_OPTIONS = {
-    '': '--dry-run --json --threads --verbose --version',
+    '': '--dry-run --json --no-pages --threads --verbose --version',
     'agents': '',
     'agents check': '',
     'agents figures': '--markdown',
@@ -532,8 +532,8 @@ BASELINE_OPTIONS = {
     'coexp': (
         '--bbox --boot --contacts-table --dataset --draft-names --engine --expect --factors --hard --layer '
         '--min-ci-windows --min-e --min-o --min-points --min-window-area --min-window-tokens --min-windows '
-        '--model --names --no-self --out --pixel-um --radii --refresh --report-min-share --roi --runbook --sample --seed '
-        '--self --self-null --soft --source --window-um --windows-table'
+        '--model --names --no-self --out --pixel-um --radii --refresh --report-min-share --roi --runbook '
+        '--sample --seed --self --self-null --soft --source --window-um --windows-table'
     ),
     'coexp calls': (
         '--focus --min-log2-fold --min-share --min-testable --min-windows --out --radius '
@@ -542,8 +542,8 @@ BASELINE_OPTIONS = {
     'coloc': (
         '--bbox --boot --contacts-table --dataset --draft-names --engine --expect --factors --hard --layer '
         '--min-ci-windows --min-e --min-o --min-points --min-window-area --min-window-tokens --min-windows '
-        '--model --names --no-self --out --pixel-um --radii --refresh --report-min-share --roi --runbook --sample --seed '
-        '--self --self-null --soft --source --window-um --windows-table'
+        '--model --names --no-self --out --pixel-um --radii --refresh --report-min-share --roi --runbook '
+        '--sample --seed --self --self-null --soft --source --window-um --windows-table'
     ),
     'coloc calls': (
         '--focus --min-log2-fold --min-share --min-testable --min-windows --out --radius '
@@ -567,7 +567,8 @@ BASELINE_OPTIONS = {
     ),
     'crosstab': (
         '--a --b --bbox --cell-model --dataset --draft-names --genes --groups --hard --model --names '
-        '--no-pvalue --out --pool --pool-samples --refresh --roi --runbook --sample --samples --source --top'
+        '--no-pvalue --out --pool --pool-samples --refresh --roi --runbook --sample --samples --source '
+        '--top'
     ),
     'da': '',
     'da samples': (
@@ -617,54 +618,56 @@ BASELINE_OPTIONS = {
     'domains partition': (
         '--alpha --catalog-id --cell-model --cos-cut --dataset --draft-names --labels '
         '--link-factor --min-area-um2 --min-hex --model --names --orient --out --params --roi '
-        '--rotate-deg --runbook --sample --smooth --source'
+        '--rotate-deg --rotate-smooth --runbook --sample --smooth --source'
     ),
     'domains subfloor': '--factors --floor --out --prep --top',
     'domains tree': '--cut --group-cut --labels --out --params --supergroups',
     'draw': '',
     'draw cells': (
-        '--bbox --cell-model --colors --dataset --draft-names --edge-width --edges --group-background '
-        '--groups --grow --mask-roi --model --names --no-scalebar-label --opacity --orient --out '
-        '--outline --outline-width --pad --print-width-mm --refresh --rigid --roi --rotate-deg '
-        '--rotate-smooth --runbook --sample --scale --scale-bar --scale-bar-pt --scalebar --scalebar-pt '
-        '--unlabeled'
+        '--bbox --cell-model --colors --dataset --draft-names --dump-spec --edge-width --edges '
+        '--group-background --groups --grow --list-texts --mask-roi --model --names --no-scalebar-label '
+        '--opacity --orient --out --outline --outline-width --pad --print-width-mm --refresh --rigid '
+        '--roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar --scale-bar-pt '
+        '--scalebar --scalebar-pt --set --spec --text --unlabeled'
     ),
     'draw factors': (
-        '--bbox --cell-model --channels --colors --dataset --draft-names --fill-dim --fill-empty '
-        '--fill-empty-islands --fill-empty-um --group-background --groups --grow --grow-min --grow-order '
-        '--island-smooth --layers '
-        '--mask-roi --min-prob --model --molecules --names --no-scalebar-label --orient --others '
-        '--others-as-background --out --outline --outline-width --pad --pixel-mode --print-width-mm '
-        '--refresh --rigid --roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar '
-        '--scale-bar-pt --scalebar --scalebar-pt --source --top-only'
+        '--bbox --cell-model --channels --colors --dataset --draft-names --dump-spec --fill-dim '
+        '--fill-empty --fill-empty-islands --fill-empty-um --group-background --groups --grow '
+        '--grow-min --grow-order --island-smooth --layers --list-texts --mask-roi --min-prob --model '
+        '--molecules --names --no-scalebar-label --orient --others --others-as-background --out '
+        '--outline --outline-width --pad --pixel-mode --print-width-mm --refresh --rigid --roi '
+        '--rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar --scale-bar-pt --scalebar '
+        '--scalebar-pt --set --source --spec --text --top-only'
     ),
     'draw genes': (
         '--background-max --bbox --cell-model --colors --dataset --density-background --density-quantile '
-        '--draft-names --fill-dim --fill-empty --fill-empty-um --genes --mask-roi --model --molecules '
-        '--names --no-scalebar-label --orient --out --outline --outline-width --pad --print-width-mm '
-        '--refresh --rigid --roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar '
-        '--scale-bar-pt --scalebar --scalebar-pt --source'
+        '--draft-names --dump-spec --fill-dim --fill-empty --fill-empty-um --genes --list-texts '
+        '--mask-roi --model --molecules --names --no-scalebar-label --orient --out --outline '
+        '--outline-width --pad --print-width-mm --refresh --rigid --roi --rotate-deg --rotate-smooth '
+        '--runbook --sample --scale --scale-bar --scale-bar-pt --scalebar --scalebar-pt --set --source '
+        '--spec --text'
     ),
     'draw hex': (
-        '--bbox --cell-model --colors --dataset --draft-names --heat --mask-roi --model --names '
-        '--no-scalebar-label --orient --out --outline --outline-width --pad --print-width-mm --radius '
-        '--refresh --rigid --roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar '
-        '--scale-bar-pt --scalebar --scalebar-pt --soft --source --vmax'
+        '--bbox --cell-model --colors --dataset --draft-names --dump-spec --heat --list-texts --mask-roi '
+        '--model --names --no-scalebar-label --orient --out --outline --outline-width --pad '
+        '--print-width-mm --radius --refresh --rigid --roi --rotate-deg --rotate-smooth --runbook --sample '
+        '--scale --scale-bar --scale-bar-pt --scalebar --scalebar-pt --set --soft --source --spec --text '
+        '--vmax'
     ),
     'draw molecules': (
         '--alpha-by-density --background-color --background-max --bbox --cell-model --channels --cmap '
         '--colors --dataset --density --density-background --density-max --density-quantile '
-        '--draft-names --fill-dim --fill-empty --fill-empty-um --genes --jitter --layers --mask-roi '
-        '--model --molecules --names --no-expand --no-scalebar-label --orient --others --out '
-        '--outline --outline-width --pad --point-edge --point-um --print-width-mm --refresh --rigid '
-        '--roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar --scale-bar-pt '
-        '--scalebar --scalebar-pt --seed --source --unlabeled'
+        '--draft-names --dump-spec --fill-dim --fill-empty --fill-empty-um --genes --jitter --layers '
+        '--list-texts --mask-roi --model --molecules --names --no-expand --no-scalebar-label --orient '
+        '--others --out --outline --outline-width --pad --point-edge --point-um --print-width-mm '
+        '--refresh --rigid --roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar '
+        '--scale-bar-pt --scalebar --scalebar-pt --seed --set --source --spec --text --unlabeled'
     ),
     'draw raster': (
-        '--background --bbox --dataset --draft-names --mask-roi --names --no-scalebar-label --orient '
-        '--out --outline --outline-width --pad --print-width-mm --raster --refresh --resample --rigid '
-        '--roi --rotate-deg --rotate-smooth --runbook --sample --scale --scale-bar --scale-bar-pt '
-        '--scalebar --scalebar-pt --zoom'
+        '--background --bbox --dataset --draft-names --dump-spec --list-texts --mask-roi --names '
+        '--no-scalebar-label --orient --out --outline --outline-width --pad --print-width-mm --raster '
+        '--refresh --resample --rigid --roi --rotate-deg --rotate-smooth --runbook --sample --scale '
+        '--scale-bar --scale-bar-pt --scalebar --scalebar-pt --set --spec --text --zoom'
     ),
     'extract': (
         '--background --bbox --cell-model --cells --dataset --draft-names --genes --gz --hex --layers '
@@ -678,16 +681,19 @@ BASELINE_OPTIONS = {
     'figures build': '--force --manifest --runbook --stale',
     'figures check': '--manifest --runbook --use',
     'figures collect': '--flat --manifest --out --runbook',
-    'figures compose': ('--background --dpi --format --gap-mm --letter-pt --letters --max-height-mm --out --pdf '
-                        '--pdf-compression --row --trim --trim-margin-mm --width-mm'),
+    'figures compose': (
+        '--background --dpi --dump-spec --format --gap-mm --letter-pt --letters --list-texts '
+        '--max-height-mm --out --pdf --pdf-compression --row --set --spec --text --trim '
+        '--trim-margin-mm --width-mm'
+    ),
     'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
     'figures legends': '--manifest --out --runbook',
     'figures record': '--manifest --runbook',
-    'figures review': '--items --manifest --open --reference --runbook',
-    'figures refresh':'--manifest --runbook',
+    'figures refresh': '--manifest --runbook',
     'figures remove': '--manifest --runbook',
     'figures rename': '--manifest --runbook',
+    'figures review': '--items --manifest --open --reference --runbook',
     'figures status': '--manifest --runbook --write',
     'figures verify': '--from-source --keep --manifest --recompute --runbook',
     'fit': '',
@@ -772,106 +778,117 @@ BASELINE_OPTIONS = {
     'params show': '--module',
     'plot': '',
     'plot ceiling': (
-        '--colors --dataset --dpi --draft-names --font-size --label-mode --layer-label --max-members '
-        '--name-genes --names --out --runbook --sample --title --trim --trim-margin-mm --unit --width'
+        '--colors --dataset --dpi --draft-names --dump-spec --font-size --label-mode --layer-label '
+        '--list-texts --max-members --name-genes --names --out --runbook --sample --set --spec --text '
+        '--title --trim --trim-margin-mm --unit --width'
     ),
     'plot coexp': (
-        '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset --dpi '
-        '--draft-names --estimate-only '
-        '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --na-label --name-genes '
-        '--names --no-call --no-call-color --no-call-label --out '
-        '--print-width-mm --rows --runbook --sample --style --title --transpose --trim --trim-margin-mm --width'
+        '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset '
+        '--dpi --draft-names --dump-spec --estimate-only --focus --font-size --groups --label-mode '
+        '--list-texts --max-members --min-estimated --na-color --na-label --name-genes --names --no-call '
+        '--no-call-color --no-call-label --out --print-width-mm --rows --runbook --sample --set --spec '
+        '--style --text --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot coloc': (
-        '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset --dpi '
-        '--draft-names --estimate-only '
-        '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --na-label --name-genes '
-        '--names --no-call --no-call-color --no-call-label --out '
-        '--print-width-mm --rows --runbook --sample --style --title --transpose --trim --trim-margin-mm --width'
+        '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset '
+        '--dpi --draft-names --dump-spec --estimate-only --focus --font-size --groups --label-mode '
+        '--list-texts --max-members --min-estimated --na-color --na-label --name-genes --names --no-call '
+        '--no-call-color --no-call-label --out --print-width-mm --rows --runbook --sample --set --spec '
+        '--style --text --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot composition': (
-        '--colors --dataset --dpi --draft-names --font-size --group-by --groups --keep --label-mode '
-        '--layers --max-members --min-fraction --missing --name-genes --names --out --rois '
-        '--runbook --sample --segment-labels --title --top --trim --trim-margin-mm --width'
+        '--colors --dataset --dpi --draft-names --dump-spec --font-size --group-by --groups --keep '
+        '--label-mode --layers --list-texts --max-members --min-fraction --missing --name-genes '
+        '--names --out --rois --runbook --sample --segment-labels --set --spec --text --title --top '
+        '--trim --trim-margin-mm --width'
     ),
     'plot crosstab': (
-        '--annot --bar-labels --bar-titles --bars --cell-mm --cluster-metric --cluster-on --col-rotation --color '
-        '--color-title --colors --cols '
-        '--composition --coverage --dataset --dot-max-mm --dpi --draft-names --font-size --grid --groups '
-        '--label-mode --layer-a --layer-b --legend-below --legend-pos --legend-rotate --max-members --min-cell '
-        '--min-share --name-genes --names --no-row-share --order --others --out --print-width-mm --right-bar-mm --roi '
-        '--row-mm --row-share --rows --runbook --same-order --sample --size --size-ref --size-s0 --size-scale '
-        '--size-title --style --title --titles --top-cols --top-rows --trim --trim-margin-mm --value --vlim --vmax '
-        '--width'
+        '--annot --bar-labels --bar-titles --bars --cell-mm --cluster-metric --cluster-on '
+        '--col-rotation --color --color-title --colors --cols --composition --coverage --dataset '
+        '--dot-max-mm --dpi --draft-names --dump-spec --font-size --grid --groups --label-mode '
+        '--layer-a --layer-b --legend-below --legend-pos --legend-rotate --list-texts --max-members '
+        '--min-cell --min-share --name-genes --names --no-row-share --order --others --out '
+        '--print-width-mm --right-bar-mm --roi --row-mm --row-share --rows --runbook --same-order '
+        '--sample --set --size --size-ref --size-s0 --size-scale --size-title --spec --style --text '
+        '--title --titles --top-cols --top-rows --trim --trim-margin-mm --value --vlim --vmax --width'
     ),
     'plot da': (
-        '--colors --contrast --dataset --dpi --draft-names --factors --font-size --label-mode --log-y '
-        '--max-members --name-genes --names --ncol --out --pairs --runbook --sample --title --top --trim '
-        '--trim-margin-mm --width'
+        '--colors --contrast --dataset --dpi --draft-names --dump-spec --factors --font-size --label-mode '
+        '--list-texts --log-y --max-members --name-genes --names --ncol --out --pairs --runbook --sample '
+        '--set --spec --text --title --top --trim --trim-margin-mm --width'
     ),
     'plot de': (
-        '--cell-mm --colors --contrast --dataset --dpi --draft-names --factors --fdr --font-size --genes '
-        '--keep-low-n --label-mode --label-top --layer --max-factors --max-members --name-genes --names '
-        '--ncol --out --panel-mm --runbook --sample --style --title --top --trim --trim-margin-mm --vmax --width '
-        '--ymax'
+        '--cell-mm --colors --contrast --dataset --dpi --draft-names --dump-spec --factors --fdr --font-size '
+        '--genes --keep-low-n --label-mode --label-top --layer --list-texts --max-factors --max-members '
+        '--name-genes --names --ncol --out --panel-mm --runbook --sample --set --spec --style --text --title '
+        '--top --trim --trim-margin-mm --vmax --width --ymax'
     ),
     'plot dotplot': (
-        '--block --block-title-align --cell-mm --colors --dataset --dpi --draft-names --font-size --genes '
-        '--genes-tsv --groups --label-mode --max-members --name-genes --names --others-name --out --rows '
-        '--runbook --sample --size-ref --size-scale --theme-font-pt --theme-headings --tidy --title --trim '
-        '--trim-margin-mm --vlim'
+        '--block --block-title-align --cell-mm --colors --dataset --dpi --draft-names --dump-spec '
+        '--font-size --genes --genes-tsv --groups --label-mode --list-texts --max-members --name-genes '
+        '--names --others-name --out --rows --runbook --sample --set --size-ref --size-scale --spec '
+        '--text --theme-font-pt --theme-headings --tidy --title --trim --trim-margin-mm --vlim'
     ),
     'plot marker-shares': (
-        '--colors --dataset --dots --dpi --draft-names --font-size --groups --highlight '
-        '--highlight-label --label-mode --layers --legend-ncol --match --max-genes --max-members '
-        '--min-fraction --name-genes --names --out --runbook --sample --sets --title --trim --trim-margin-mm '
-        '--width --xlabel'
+        '--colors --dataset --dots --dpi --draft-names --dump-spec --font-size --groups '
+        '--highlight --highlight-label --label-mode --layers --legend-ncol --list-texts --match '
+        '--max-genes --max-members --min-fraction --name-genes --names --out --runbook --sample '
+        '--set --sets --spec --text --title --trim --trim-margin-mm --width --xlabel'
     ),
     'plot markers': (
-        '--cell-mm --colors --dataset --dpi --draft-names --factors --font-size --keep-low-n '
-        '--label-mode --layer --max-members --name-genes --names --no-transpose --orient --out '
-        '--pseudobulk --runbook --sample --size --size-scale --style --title --top --transpose --trim '
-        '--trim-margin-mm --vmax --width'
+        '--cell-mm --colors --dataset --dpi --draft-names --dump-spec --factors --font-size '
+        '--keep-low-n --label-mode --layer --list-texts --max-members --name-genes --names '
+        '--no-transpose --orient --out --pseudobulk --runbook --sample --set --size --size-scale --spec '
+        '--style --text --title --top --transpose --trim --trim-margin-mm --vmax --width'
     ),
     'plot neighbors': (
         '--band --by-roi --cell-mm --cluster-metric --cluster-on --colors --cols --dataset --diagonal '
-        '--dot-max-mm --dpi --draft-names --font-size --label-mode --layout --legend-pos --legend-rotate --lower --mark '
-        '--max-members --min-regions --min-share '
-        '--name-genes --names --order --out --panel-cols --print-width-mm --roi --row-share --rows --runbook --sample '
-        '--share-of --size-max --size-s0 --size-scale --style --summary --title --trim --trim-margin-mm --vlim --width'
+        '--dot-max-mm --dpi --draft-names --dump-spec --font-size --label-mode --layout --legend-pos '
+        '--legend-rotate --list-texts --lower --mark --max-members --min-regions --min-share '
+        '--name-genes --names --order --out --panel-cols --print-width-mm --roi --row-share --rows '
+        '--runbook --sample --set --share-of --size-max --size-s0 --size-scale --spec --style '
+        '--summary --text --title --trim --trim-margin-mm --vlim --width'
     ),
     'plot neighbours': (
-        '--band --by-roi --cell-mm --cluster-metric --cluster-on --colors --cols --dataset --diagonal '
-        '--dot-max-mm --dpi --draft-names --font-size --label-mode --layout --legend-pos --legend-rotate --lower --mark '
-        '--max-members --min-regions --min-share '
-        '--name-genes --names --order --out --panel-cols --print-width-mm --roi --row-share --rows --runbook --sample '
-        '--share-of --size-max --size-s0 --size-scale --style --summary --title --trim --trim-margin-mm --vlim --width'
+        '--band --by-roi --cell-mm --cluster-metric --cluster-on --colors --cols --dataset '
+        '--diagonal --dot-max-mm --dpi --draft-names --dump-spec --font-size --label-mode --layout '
+        '--legend-pos --legend-rotate --list-texts --lower --mark --max-members --min-regions '
+        '--min-share --name-genes --names --order --out --panel-cols --print-width-mm --roi '
+        '--row-share --rows --runbook --sample --set --share-of --size-max --size-s0 --size-scale '
+        '--spec --style --summary --text --title --trim --trim-margin-mm --vlim --width'
     ),
     'plot panel': (
-        '--absent-note --background --colors --connectors --dataset --dpi --draft-names --first-letter '
-        '--font-size --groups --inset --inset-frac --inset-pos --inset-scale-bar --label-mode --legend '
-        '--legend-inside --legend-merge --legend-ncol --legend-shares --legend-title --letter --letters '
-        '--max-members --name-genes --names --ncol --one-letter --orient --out --overview --overview-box '
-        '--overview-connectors --overview-mm --overview-scale-bar --panel-mm --print-width-mm --roi '
-        '--roi-colors --roi-highlight --roi-label-color --roi-label-pt --roi-labels '
-        '--roi-style --rotate-deg --runbook --same-scale --sample --scale-bar --scale-bar-color '
-        '--scale-bar-label --scale-bar-pt --scale-bar-where --strip-mm --svg --text-pt --title --title-gap-mm '
-        '--titles --trim --trim-margin-mm --um-per-px --width'
+        '--absent-note --background --colors --connectors --dataset --dpi --draft-names --dump-spec '
+        '--first-letter --font-size --groups --inset --inset-frac --inset-pos --inset-scale-bar '
+        '--label-mode --legend --legend-inside --legend-merge --legend-ncol --legend-shares '
+        '--legend-title --letter --letters --list-texts --max-members --name-genes --names --ncol '
+        '--one-letter --orient --out --overview --overview-box --overview-connectors --overview-mm '
+        '--overview-scale-bar --panel-mm --print-width-mm --roi --roi-colors --roi-highlight '
+        '--roi-label-color --roi-label-pt --roi-labels --roi-style --rotate-deg --runbook --same-scale '
+        '--sample --scale-bar --scale-bar-color --scale-bar-label --scale-bar-pt --scale-bar-where --set '
+        '--spec --strip-mm --svg --text --text-pt --title --title-gap-mm --titles --trim --trim-margin-mm '
+        '--um-per-px --width'
     ),
-    'plot presence': ('--dpi --enrich --font-size --out --pair --params --ref-line --title --trim '
-                      '--trim-margin-mm'),
+    'plot presence': (
+        '--dpi --dump-spec --enrich --font-size --list-texts --out --pair --params --ref-line --set '
+        '--spec --text --title --trim --trim-margin-mm'
+    ),
     'plot profile': (
-        '--breaks --colors --dataset --dpi --draft-names --facet-height --font-size --groups --heatmap '
-        '--keep --label-mode --layers --max-members --min-count --name-genes --names --others --out '
-        '--runbook --sample --smooth --stacked --title --top --trim --trim-margin-mm --value --vmax --width '
-        '--xlabel'
+        '--breaks --colors --dataset --dpi --draft-names --dump-spec --facet-height --font-size '
+        '--groups --heatmap --keep --label-mode --layers --list-texts --max-members --min-count '
+        '--name-genes --names --others --out --runbook --sample --set --smooth --spec --stacked --text '
+        '--title --top --trim --trim-margin-mm --value --vmax --width --xlabel'
     ),
     'plot similarity': (
-        '--annot --cell-mm --colors --cols --dataset --dpi --draft-names --font-size --label-mode '
-        '--max-members --min-col-value --name-genes --names --no-box --order --out --rows --runbook '
-        '--sample --title --trim --trim-margin-mm --value --vmax --vmin --width'
+        '--annot --cell-mm --colors --cols --dataset --dpi --draft-names --dump-spec --font-size '
+        '--label-mode --list-texts --max-members --min-col-value --name-genes --names --no-box '
+        '--order --out --rows --runbook --sample --set --spec --text --title --trim --trim-margin-mm '
+        '--value --vmax --vmin --width'
     ),
-    'plot verdicts': '--cell-mm --dpi --font-size --out --title --trim --trim-margin-mm --vs',
+    'plot verdicts': (
+        '--cell-mm --dpi --dump-spec --font-size --list-texts --out --set --spec --text --title --trim '
+        '--trim-margin-mm --vs'
+    ),
     'profile': '',
     'profile axis': (
         '--axis --axis-file --band --bbox --bin --catalog-id --cell-model --dataset --depth-bin '
@@ -939,11 +956,11 @@ BASELINE_OPTIONS = {
     'roi': '',
     'roi concordance': '--anchors --min-cover --out --params --region-level --regions --rename',
     'roi detect': (
-        '--bbox --catalog-id --cell-model --color --dataset --draft-names --erode --factors --gene-weights '
-        '--grid --layer --layers --marker-genes --max-radius --max-ratio --min-density --min-frac --min-host '
-        '--min-inside --min-mass --min-radius --min-tissue --model --name --names --no-overview --out --pad '
-        '--params --pick-min-share --report-factors --roi --runbook --sample --scale --score --shape --sigma '
-        '--size --source --step-um --target --top --within-factors'
+        '--bbox --catalog-id --cell-model --color --dataset --draft-names --erode --factors '
+        '--gene-weights --grid --layer --layers --marker-genes --max-radius --max-ratio --min-density '
+        '--min-frac --min-host --min-inside --min-mass --min-radius --min-tissue --model --name --names '
+        '--no-overview --out --pad --params --pick-min-share --report-factors --roi --runbook --sample '
+        '--scale --score --shape --sigma --size --source --step-um --target --top --within-factors'
     ),
     'roi export': (
         '--asks --cell-model --dataset --draft-names --force --limitations --model --names --out --roi '
@@ -974,7 +991,7 @@ BASELINE_OPTIONS = {
     'roi show': (
         '--bbox --cell-model --colors --dataset --draft-names --factors --highlight --highlight-colors '
         '--layer --layers --map --model --names --no-labels --orient --others --out --pad --roi '
-        '--rotate-deg --runbook --sample --scale --source --title --zoom'
+        '--rotate-deg --rotate-smooth --runbook --sample --scale --source --title --zoom'
     ),
     'runbook': '',
     'runbook check': '--location --public',
@@ -992,11 +1009,12 @@ BASELINE_OPTIONS = {
     ),
     'sankey': (
         '--align --band-alpha --band-color --bbox --bold-labels --cell-model --colors --column-title-size '
-        '--dataset --dpi --draft-names --drop-unlabeled --font-size --footer-size --genes --group-headers '
-        '--group-mode --groups --hard --height --label-collide --label-mode --layers --max-members '
-        '--min-label --min-node --model --name-genes --names --no-html --no-label-box --no-title '
-        '--node-gap-mm --node-outline --node-outline-color --order --out --pool --refresh --roi --runbook '
-        '--sample --source --title --titles --total-width-mm --trim --trim-margin-mm --width'
+        '--dataset --dpi --draft-names --drop-unlabeled --dump-spec --font-size --footer-size --genes '
+        '--group-headers --group-mode --groups --hard --height --label-collide --label-mode --layers '
+        '--list-texts --max-members --min-label --min-node --model --name-genes --names --no-html '
+        '--no-label-box --no-title --node-gap-mm --node-outline --node-outline-color --order --out --pool '
+        '--refresh --roi --runbook --sample --set --source --spec --text --title --titles --total-width-mm '
+        '--trim --trim-margin-mm --width'
     ),
     'sc': '',
     'sc mex': (
@@ -1020,12 +1038,15 @@ BASELINE_OPTIONS = {
         '--merge-gap-um --merge-max-area-mult --merge-min-jump --merge-size-frac --merge-touch-um '
         '--params'
     ),
+    'spec': '',
+    'spec check': '--for',
+    'spec keys': '--grep',
     'tissue-domains': '',
     'tissue-domains dry-run': '--lam --min-classes --regions --target-classes',
     'tissue-domains figures': (
         '--dataset --draft-names --lam --max-zooms --min-classes --min-programs --names '
-        '--no-names --orient --out --regions --rotate-deg --runbook --sample --target-classes '
-        '--title --zoom-mm'
+        '--no-names --orient --out --regions --rotate-deg --rotate-smooth --runbook --sample '
+        '--target-classes --title --zoom-mm'
     ),
     'tissue-domains init': (
         '--allow-remote-whole --cell-model --dataset --draft-names --force --k --model --name '
