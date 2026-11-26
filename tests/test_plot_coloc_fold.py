@@ -971,3 +971,301 @@ def test_mark_options_warnings_and_errors(run_json, s2d, tmp_path, seen):
     assert code == 0 and not marks(seen)[0] and seen["info"]["key"] == ["not estimated"]
     assert p["result"]["mark_count"] == 0
     assert "no cell of the figure is one" in (tmp_path / "n.coloc.caption.md").read_text()
+
+
+# ---------------------------------------------------------------- what the caption reports (--caption)
+
+def fold_only(calls):
+    return ("plot", "coloc", calls, "--style", "fold", "--no-call", "fill", "--estimate-only", "fill",
+            "--mark-clear", "none", "--na-label", "no estimate (program < 0.1%)", "--rows", ",".join(S2D_ROWS),
+            "--cols", ",".join(S2D_COLS), "--label-mode", "members:name", *PRINT)
+
+
+def test_caption_figure_reports_only_what_a_fold_figure_draws(run_json, s2d, tmp_path):
+    calls, group = s2d
+    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "full"))
+    assert code == 0, p
+    full = (tmp_path / "full.coloc.caption.md").read_text()
+    assert "By those calls" in full and "caption" not in p["result"]            # the default: as before
+    code, p = run_json(*fold_only(calls), "--caption", "figure", "-o", str(tmp_path / "fig"))
+    assert code == 0, p
+    cap = (tmp_path / "fig.coloc.caption.md").read_text()
+    shown = "no interval, call or test is shown"
+    assert shown in cap
+    rest = cap.replace(shown, "")
+    for word in ("clear", "testable", "estimate only", "interval", "95%", "replicat", "call", "threshold"):
+        assert word not in rest, word
+    assert "observed / expected" in cap and "clipped at ×0.25 and ×4" in cap
+    assert '("no estimate (program < 0.1%)" in the key)' in cap and "14 cells:" in cap
+    assert p["result"]["caption"] == "figure"
+    rec = json.loads((tmp_path / "fig.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["caption"] == "figure"
+    # the table beside the figure keeps the calls
+    assert (tmp_path / "fig.coloc.tsv").read_text() == (tmp_path / "full.coloc.tsv").read_text()
+    # the same words set from a figure spec
+    code, p = run_json(*fold_only(calls), "--set", "caption=figure", "-o", str(tmp_path / "set"))
+    assert code == 0, p
+    assert shown in (tmp_path / "set.coloc.caption.md").read_text()
+
+
+def test_caption_figure_keeps_the_calls_a_figure_draws_and_none_writes_no_file(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    cmd = [a for a in fold_only(calls)]
+    cmd[cmd.index("--mark-clear") + 1] = "outline"
+    code, p = run_json(*cmd, "--caption", "figure", "-o", str(tmp_path / "m"))
+    assert code == 0, p
+    cap = (tmp_path / "m.coloc.caption.md").read_text()
+    assert "marks each of the 39 clear calls" in cap and "A clear call is a testable cell" in cap
+    assert "By those calls" not in cap and "no interval, call or test is shown" not in cap
+    code, p = run_json(*fold_only(calls), "--caption", "none", "-o", str(tmp_path / "n"))
+    assert code == 0, p
+    assert not (tmp_path / "n.coloc.caption.md").exists() and (tmp_path / "n.coloc.tsv").exists()
+    rec = json.loads((tmp_path / "n.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["caption"] == "none" and not any("caption.md" in f for f in rec["params"]["also_written"])
+
+
+# ---------------------------------------------------------------- the caption reworded by the user
+
+def test_caption_sentences_are_reworded_and_hidden_from_the_command_line_and_a_spec(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    full = (tmp_path / "a.coloc.caption.md").read_text()
+    rec0 = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
+    assert "spec" not in rec0["params"] and "caption_texts" not in p["result"]
+    code, p = run_json(*fold_only(calls), "--caption-hide", "By those calls*", "--caption-text",
+                       "The colour is the fold alone*=Only the fold is shown.", "--list-caption",
+                       "-o", str(tmp_path / "b"))
+    assert code == 0, p
+    cap = (tmp_path / "b.coloc.caption.md").read_text()
+    assert "By those calls" not in cap and "Only the fold is shown." in cap and cap.endswith("\n")
+    assert "a strong colour is not by itself" not in cap
+    # nothing else changed: the first sentences and the last one are as the command wrote them
+    from cartoagent.figspec import caption_sentences
+    old, new = [s for s, _ in caption_sentences(full.rstrip())], [s for s, _ in caption_sentences(cap.rstrip())]
+    assert len(new) == len(old) - 1 and new[:3] == old[:3] and new[-1] == old[-1]
+    rows = p["result"]["caption_texts"]
+    assert [r["n"] for r in rows] == [1, 1] and rows[1]["hidden"] and rows[0]["new"] == "Only the fold is shown."
+    assert p["result"]["caption_sentences"][0]["sentences"] == new
+    rec = json.loads((tmp_path / "b.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["spec"]["caption_texts"] == [
+        {"match": "The colour is the fold alone*", "new": "Only the fold is shown.", "from": "--caption-text"},
+        {"match": "By those calls*", "hidden": True, "from": "--caption-hide"}]
+    # the same from a spec; under `all:` a rewording that meets no sentence is skipped, under the command it is not
+    spec = tmp_path / "s.yaml"
+    spec.write_text('cartoagent-spec: 1\nall:\n  caption-texts:\n    - {match: "No such sentence*", hide: true}\n'
+                    'plot coloc:\n  caption-texts:\n    - {match: "By those calls*", hide: true}\n')
+    code, p = run_json("spec", "check", str(spec))
+    assert code == 0, p
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "-o", str(tmp_path / "c"))
+    assert code == 0, p
+    assert "By those calls" not in (tmp_path / "c.coloc.caption.md").read_text()
+    # a rewording that meets no sentence: exit 4, with the sentences
+    code, p = run_json(*fold_only(calls), "--caption-hide", "By thse calls*", "-o", str(tmp_path / "d"))
+    assert code == 4 and "matched no sentence" in str(p) and "Neighbours of" in str(p)
+    code, p = run_json(*fold_only(calls), "--caption-text", "By those calls*=", "-o", str(tmp_path / "e"))
+    assert code == 4 and "--caption-hide" in str(p)
+
+
+# ---------------------------------------------------------------- a caption of one's own (--caption-file)
+
+TEMPLATE = ("**Neighbours of focus {params.focus}** ({params.radius} µm disk; {params.cells.na} cells without an "
+            "estimate; {params.print_width_mm} mm wide, trimmed: {params.trim.trimmed}; regions {params.cols}).\n\n"
+            "{sentence.1}\n\n{caption}\n\nBraces as written: {{like this}}.\n")
+
+
+def test_caption_file_fills_a_template_with_the_fields_of_the_figure(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    full = (tmp_path / "a.coloc.caption.md").read_text().rstrip()
+    assert "caption_file" not in p["result"] and "caption_fields" not in p["result"]     # nothing without the option
+    from cartoagent.figspec import caption_sentences
+    first = caption_sentences(full)[0][0]
+    tpl = tmp_path / "cap.md"
+    tpl.write_text(TEMPLATE)
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
+    assert code == 0, p
+    cap = (tmp_path / "b.coloc.caption.md").read_text()
+    assert cap == ("**Neighbours of focus 7** (15 µm disk; 14 cells without an estimate; 89 mm wide, trimmed: yes; "
+                   f"regions R1, R2, R3, R4, R5, R6, R7, R8).\n\n{first}\n\n{full}\n\nBraces as written: "
+                   "{like this}.\n")
+    assert p["result"]["caption_file"] == str(tpl)
+    rec = json.loads((tmp_path / "b.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["spec"]["caption_file"] == str(tpl)
+    entry = [e for e in rec["inputs"]["spec"] if e.get("option") == "caption-file"]
+    assert len(entry) == 1 and entry[0]["file"] == str(tpl) and entry[0]["sha256"]
+    # with --caption-hide: the template gets the caption as reworded, and its sentences are counted after it
+    tpl.write_text("{caption}\n\nLast: {sentence.12}")
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "--caption-hide", "By those calls*",
+                       "-o", str(tmp_path / "c"))
+    assert code == 0, p
+    cap = (tmp_path / "c.coloc.caption.md").read_text()
+    assert "By those calls" not in cap and cap.endswith("\n")
+    assert cap.split("\n\n")[-1] == "Last: " + caption_sentences(full)[-1][0] + "\n"
+    # the line that figure rewording adds comes after the filled template
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "--text", "R1=Region 1",
+                       "-o", str(tmp_path / "d"))
+    assert code == 0, p
+    cap = (tmp_path / "d.coloc.caption.md").read_text()
+    assert cap.startswith(full[:40]) and cap.rstrip().endswith('"R1" -> "Region 1".')
+    assert "Last: " in cap and cap.index("Last: ") < cap.index("Text reworded on the figure")
+
+
+def test_caption_file_errors_say_which_fields_there_are(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    tpl = tmp_path / "cap.md"
+    # a field the figure lacks: exit 4 after drawing, with the fields; the caption stays as the command wrote it
+    tpl.write_text("Disk {params.radiuss} µm. {caption}")
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "a"))
+    assert code == 4 and "{params.radiuss} is not a field" in str(p)
+    assert "params.radius" in str(p) and "sentence.1 to sentence.13" in str(p) and "--list-caption-fields" in str(p)
+    assert (tmp_path / "a.coloc.caption.md").read_text().startswith("Neighbours of")
+    for text, want in (("{sentence.99}", "the caption has 13 sentence"),
+                       ("{params.cells}", "name one inside it, e.g. {params.cells.fold}")):
+        tpl.write_text(text)
+        code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
+        assert code == 4 and want in str(p), p
+    # a malformed template or an unknown kind of field: exit 4 before anything is drawn
+    for text, want in (("Focus {params.focus", "no '}' closes"), ("a } alone", "no '{' opens"),
+                       ("{focus}", "{focus} is not a field"), ("{sentence.x}", "a whole number from 1")):
+        tpl.write_text(text)
+        code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "early"))
+        assert code == 4 and want in str(p), p
+        assert not (tmp_path / "early.coloc.png").exists()
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tmp_path / "none.md"), "-o", str(tmp_path / "e"))
+    assert code == 4 and "cannot read the caption template" in str(p) and not (tmp_path / "e.coloc.png").exists()
+    # --caption none writes no caption file, so there is nothing to fill
+    tpl.write_text("{caption}")
+    code, p = run_json(*fold_only(calls), "--caption", "none", "--caption-file", str(tpl), "-o", str(tmp_path / "n"))
+    assert code == 4 and "--caption none" in str(p)
+
+
+def test_list_caption_fields(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    code, p = run_json(*fold_only(calls), "--list-caption-fields", "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    (one,) = p["result"]["caption_fields"]
+    assert one["caption"].endswith("a.coloc.caption.md")
+    f = one["fields"]
+    assert str(f["params.radius"]) == "15" and f["params.cells.na"] == 14 and f["result.status_counts.clear"] == 39
+    assert f["sentence.1"].startswith("Neighbours of") and f["caption"].startswith(f["sentence.1"])
+    assert not any(k.startswith("result.caption_fields") for k in f)
+    # nothing else changes: the caption is the one the command wrote
+    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "b"))
+    assert (tmp_path / "a.coloc.caption.md").read_text() == (tmp_path / "b.coloc.caption.md").read_text()
+
+
+def test_caption_file_from_a_spec(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    specs = tmp_path / "specs"
+    specs.mkdir()
+    (specs / "all.md").write_text("ALL {params.focus}\n")
+    (specs / "own.md").write_text("OWN {params.radius}\n")
+    (tmp_path / "cli.md").write_text("CLI {sentence.1}\n")
+    # under `all:`, relative to the spec file
+    spec = specs / "s.yaml"
+    spec.write_text("cartoagent-spec: 1\nall:\n  caption-file: all.md\n")
+    code, p = run_json("spec", "check", str(spec))
+    assert code == 0, p
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    assert (tmp_path / "a.coloc.caption.md").read_text() == "ALL 7\n"
+    rec = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["spec"]["caption_file"] == "all.md"
+    assert any(e.get("option") == "caption-file" and e["file"] == str(specs / "all.md") and e["sha256"]
+               for e in rec["inputs"]["spec"])
+    # the command's section wins over `all:`, and the command line over both
+    spec.write_text("cartoagent-spec: 1\nall:\n  caption-file: all.md\nplot coloc:\n  caption-file: own.md\n")
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "-o", str(tmp_path / "b"))
+    assert code == 0 and (tmp_path / "b.coloc.caption.md").read_text() == "OWN 15\n"
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "--caption-file", str(tmp_path / "cli.md"),
+                       "-o", str(tmp_path / "c"))
+    assert code == 0 and (tmp_path / "c.coloc.caption.md").read_text().startswith("CLI Neighbours of")
+    # --dump-spec writes the key, its path relative to the spec it writes
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "--dump-spec", str(tmp_path / "d.yaml"),
+                       "-o", str(tmp_path / "d"))
+    assert code == 0 and "caption-file: specs/own.md" in (tmp_path / "d.yaml").read_text()
+    # under `all:`, a command that writes no caption file skips it; under the command it does not
+    spec.write_text("cartoagent-spec: 1\nall:\n  caption-file: all.md\n")
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "--caption", "none", "-o", str(tmp_path / "e"))
+    assert code == 0 and not (tmp_path / "e.coloc.caption.md").exists()
+    spec.write_text("cartoagent-spec: 1\nplot coloc:\n  caption-file: all.md\n")
+    code, p = run_json(*fold_only(calls), "--spec", str(spec), "--caption", "none", "-o", str(tmp_path / "f"))
+    assert code == 4 and "--caption none" in str(p)
+    # `spec check` reads the template
+    (specs / "bad.md").write_text("{params.focus")
+    (specs / "kind.md").write_text("{focus}")
+    spec.write_text("cartoagent-spec: 1\nall:\n  caption-file: bad.md\nplot coloc:\n  caption-file: kind.md\n"
+                    "plot neighbours:\n  caption-file: missing.md\n")
+    code, p = run_json("spec", "check", str(spec))
+    problems = p["result"]["files"][0]["problems"]
+    assert code == 4 and len(problems) == 3, problems
+    assert "no '}' closes" in problems[0] and "{focus} is not a field" in problems[1]
+    assert "cannot read" in problems[2]
+
+
+def test_nb_step_passes_caption_file():
+    from cartoagent.nb import _option_args
+    assert _option_args({"caption_file": "x.md", "list_caption_fields": True}) == [
+        "--caption-file", "x.md", "--list-caption-fields"]
+
+
+def test_caption_file_on_plot_neighbours_uses_its_own_fields(run_json, tmp_path):
+    from test_plot_neighbours_more import contacts, write
+    ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
+    tpl = tmp_path / "cap.md"
+    tpl.write_text("Region {params.rois} ({params.windows_used.R1} windows; {params.cells.dot} dots). {sentence.2}")
+    code, p = run_json("plot", "neighbours", ct, "--order", "given", "--min-share", "0", "--roi", "R1",
+                       "--caption-file", str(tpl), "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    assert (tmp_path / "a.neighbours.caption.md").read_text() == (
+        "Region R1 (14 windows; 20 dots). Rows are the label whose neighbourhood is described, columns the "
+        "neighbouring label.\n")
+    # a field of `plot coloc` is not one of this figure
+    tpl.write_text("{params.focus}")
+    code, p = run_json("plot", "neighbours", ct, "--order", "given", "--min-share", "0", "--roi", "R1",
+                       "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
+    assert code == 4 and "{params.focus} is not a field" in str(p) and "params.rois" in str(p)
+
+
+def test_caption_file_edge_cases(run_json, s2d, tmp_path):
+    calls, _ = s2d
+    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "a"))
+    full = (tmp_path / "a.coloc.caption.md").read_text()
+    tpl = tmp_path / "cap.md"
+    # braces beside fields, and braces in a filled-in value: a value is never read as a template again
+    tpl.write_text("{{{params.focus}}} {{}} {{{{x}}}} {caption}")
+    code, p = run_json(*fold_only(calls), "--caption-text", "Rows are partner labels*={params.focus} {{ } {nope}",
+                       "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
+    assert code == 0, p
+    cap = (tmp_path / "b.coloc.caption.md").read_text()
+    assert cap.startswith("{7} {} {{x}} ") and "{params.focus} {{ } {nope} Colour: fold" in cap
+    # a template with a byte-order mark; a digit that is not 0-9 is not a number (exit 4, no traceback)
+    tpl.write_bytes(b"\xef\xbb\xbfFocus {params.focus}")
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "c"))
+    assert code == 0 and (tmp_path / "c.coloc.caption.md").read_text() == "Focus 7\n"
+    for text, want in (("{sentence.²}", "a whole number from 1"), (" \n", "is empty")):
+        tpl.write_text(text)
+        code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "early"))
+        assert code == 4 and want in str(p), p
+        assert not (tmp_path / "early.coloc.png").exists()
+    tpl.write_text("{params.rows.²}")
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "d"))
+    assert code == 4 and "is not a field of this figure" in str(p)
+    # an empty path is an error, not a run without the template
+    code, p = run_json(*fold_only(calls), "--caption-file", "", "-o", str(tmp_path / "e"))
+    assert code == 4 and "takes the path" in str(p) and not (tmp_path / "e.coloc.png").exists()
+    # a template with a problem leaves the caption whole, and the line of the figure rewording is still added
+    tpl.write_text("{params.nope}")
+    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "--text", "R1=Region 1",
+                       "-o", str(tmp_path / "f"))
+    assert code == 4
+    cap = (tmp_path / "f.coloc.caption.md").read_text()
+    assert cap.startswith(full.rstrip()) and cap.rstrip().endswith('"R1" -> "Region 1".')
+    # a dry run reads and checks the template, and writes nothing
+    spec = tmp_path / "s.yaml"
+    tpl.write_text("Focus {params.focus}")
+    spec.write_text("cartoagent-spec: 1\nall:\n  caption-file: cap.md\n")
+    code, p = run_json("--dry-run", *fold_only(calls), "--spec", str(spec), "-o", str(tmp_path / "g"))
+    assert code == 0 and not (tmp_path / "g.coloc.caption.md").exists() and "caption_file" not in p["result"]

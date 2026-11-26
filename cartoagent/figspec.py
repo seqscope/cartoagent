@@ -15,7 +15,9 @@ the key reference and every option, also one added later, can be set with no cod
 
 The options, on every figure command (FIGURE_COMMANDS; added in one place, `add_options`, from cli.build_parser):
 `--spec FILE` (repeatable; later files win; in a file the command's section beats `all:`), `--set OPTION=VALUE`,
-`--text 'MATCH=NEW'`, `--hide-text MATCH`, `--dump-spec FILE|-` and `--list-texts`.
+`--text 'MATCH=NEW'`, `--hide-text MATCH`, `--dump-spec FILE|-` and `--list-texts`; for the caption file a command
+writes beside its figure, `--caption-text`, `--caption-hide`, `--list-caption`, `--caption-file FILE` (a template
+filled with the fields of the figure, `_fill_captions`) and `--list-caption-fields`.
 
 Order, lowest to highest: the command's default < spec files in the order given < --set < an option given on
 the command line. A value is typed by the option's own argparse action (its type, choices, nargs), so there is
@@ -51,7 +53,12 @@ log = logging.getLogger("cartoagent")
 SPEC_KEY = "cartoagent-spec"
 VERSION = 1
 FIGURE_COMMANDS = ("plot", "draw", "sankey", "figures compose")     # a group name stands for all its subcommands
-OPTION_DESTS = ("figspec", "figspec_set", "figspec_text", "figspec_hide", "dump_spec", "list_texts")
+OPTION_DESTS = ("figspec", "figspec_set", "figspec_text", "figspec_hide", "dump_spec", "list_texts",
+                "figspec_caption_text", "figspec_caption_hide", "list_caption", "figspec_caption_file",
+                "list_caption_fields")
+CAPTION_KEY = "caption-texts"   # a section's list of rewordings of the caption file written beside a figure
+CAPTION_FILE_KEY = "caption-file"   # a section's caption template, filled with the fields of the figure
+FIELD_KINDS = ("caption", "sentence", "params", "result")   # the first word of a field of a caption template
 # options a spec may not set: which data is read, where the result goes, and the spec options themselves
 # (also every option a command requires, `_settable`)
 DENIED_DESTS = frozenset({"out", "dataset", "dataset_pos", "sample", "runbook", "names", "draft_names", "params",
@@ -134,6 +141,31 @@ def add_options(parser):
                        help="write the options given on this command line (its own options, --set, --spec "
                             "files) as one spec file, each value with a comment saying where it came from, and "
                             "stop without drawing. `-` prints it")
+        g.add_argument("--caption-text", dest="figspec_caption_text", action="append", default=[],
+                       metavar="MATCH=NEW",
+                       help="reword a sentence of the caption the command writes beside the figure "
+                            "(OUT.*.caption.md), after it is written: MATCH is the whole sentence, with * for any "
+                            "run of characters ('By those calls*'); NEW replaces it and may be several sentences. "
+                            "The numbers in the other sentences stay as the command wrote them. It must match a "
+                            "sentence (exit 4 otherwise, with the list of sentences). Repeatable. In a spec: "
+                            f"`{CAPTION_KEY}:`, a list of {{match, text}} or {{match, hide: true}}")
+        g.add_argument("--caption-hide", dest="figspec_caption_hide", action="append", default=[], metavar="MATCH",
+                       help="take a sentence out of the caption: MATCH as for --caption-text. It must match a "
+                            "sentence (exit 4 otherwise). The Record lists it. Repeatable")
+        g.add_argument("--list-caption", dest="list_caption", action="store_true",
+                       help="run as usual and also print the caption sentence by sentence, as --caption-text and "
+                            "--caption-hide match it (and return it as `caption_sentences` with --json)")
+        g.add_argument("--caption-file", dest="figspec_caption_file", default=None, metavar="FILE",
+                       help="a caption of your own: FILE is a Markdown or text template that replaces the caption "
+                            "the command writes (OUT.*.caption.md), with its fields filled in: {caption} (the "
+                            "caption the command wrote, after --caption-text and --caption-hide), {sentence.N} (its "
+                            "N-th sentence), {params.NAME} (a value of the command's Record, e.g. "
+                            "{params.font_size}) and {result.NAME} (a value of its result); a dot names a field "
+                            "inside another, and {{ and }} are braces themselves. A field the figure lacks exits 4 "
+                            "with the list of fields. In a spec: `caption-file: FILE` (relative to the spec file)")
+        g.add_argument("--list-caption-fields", dest="list_caption_fields", action="store_true",
+                       help="run as usual and also print every field a --caption-file template can use, with its "
+                            "value for this figure (and return them as `caption_fields` with --json)")
         g.add_argument("--list-texts", dest="list_texts", action="store_true",
                        help="draw as usual and also print every text on the figure (and return it as "
                             "`figure_texts` with --json): its id when it has one, the text, its size in points "
@@ -358,7 +390,129 @@ def read_file(path, commands=None):
         out[sec] = dict(section)
         if "texts" in section:
             out[sec]["texts"] = _text_entries(section["texts"], f"{path}: 'texts' under '{sec}'")
+        if CAPTION_KEY in section:
+            out[sec][CAPTION_KEY] = _caption_entries(section[CAPTION_KEY], f"{path}: '{CAPTION_KEY}' under '{sec}'")
+        if CAPTION_FILE_KEY in section:
+            v = section[CAPTION_FILE_KEY]
+            if v is not None and (not isinstance(v, str) or not v.strip()):
+                raise UserFixableError(f"{path}: '{CAPTION_FILE_KEY}' under '{sec}' is the path of a caption "
+                                       f"template, e.g. `{CAPTION_FILE_KEY}: caption.md` (relative to the spec file)")
     return out
+
+
+def _spec_relative(spec_path, given):
+    """A path written in a spec file, as a path from the working directory (relative paths start at the file)."""
+    p = os.path.expanduser(str(given))
+    if os.path.isabs(p):
+        return p
+    return os.path.normpath(os.path.join(os.path.dirname(os.path.expanduser(str(spec_path))), p))
+
+
+def template_parts(text, where):
+    """[("text", s) | ("field", name)] of a caption template: {name} is a field, {{ and }} are braces. A brace
+    without its partner, an empty {} and a field whose first word is not one of FIELD_KINDS are errors."""
+    parts, buf, i, n = [], [], 0, len(text)
+
+    def at(k):
+        return f"{where}, line {text.count(chr(10), 0, k) + 1}"
+    while i < n:
+        c = text[i]
+        if c == "{":
+            if text.startswith("{{", i):
+                buf.append("{")
+                i += 2
+                continue
+            j = text.find("}", i + 1)
+            k = text.find("{", i + 1)
+            if j < 0 or (0 <= k < j) or "\n" in text[i:j]:
+                raise UserFixableError(f"{at(i)}: a '{{' that no '}}' closes on its line ({text[i:i + 30]!r}). A "
+                                       "field is {caption}, {sentence.N}, {params.NAME} or {result.NAME}; write {{ "
+                                       "for a brace itself. --list-caption-fields lists the fields")
+            if buf:
+                parts.append(("text", "".join(buf)))
+                buf = []
+            name = text[i + 1:j].strip()
+            problem = field_problem(name)
+            if problem:
+                raise UserFixableError(f"{at(i)}: {problem}")
+            parts.append(("field", name))
+            i = j + 1
+        elif c == "}":
+            if text.startswith("}}", i):
+                buf.append("}")
+                i += 2
+                continue
+            raise UserFixableError(f"{at(i)}: a '}}' that no '{{' opens ({text[max(0, i - 30):i + 1]!r}); write }}}} "
+                                   "for a brace itself")
+        else:
+            buf.append(c)
+            i += 1
+    if buf:
+        parts.append(("text", "".join(buf)))
+    return parts
+
+
+def field_problem(name):
+    """Why {name} cannot be a field of any figure (None when it can be): checked before the command runs."""
+    kinds = "{caption}, {sentence.N}, {params.NAME} or {result.NAME}"
+    if not name:
+        return f"an empty {{}} is not a field; a field is {kinds}; write {{{{ and }}}} for braces themselves"
+    first, _, rest = name.partition(".")
+    if first not in FIELD_KINDS:
+        return (f"{{{name}}} is not a field: a field is {kinds} (--list-caption-fields lists them with their "
+                "values); write {{ and }} for braces themselves")
+    if first == "caption" and rest:
+        return f"{{{name}}}: {{caption}} is the whole caption; a sentence of it is {{sentence.N}}"
+    if first == "sentence" and not (rest.isascii() and rest.isdigit() and int(rest) >= 1):
+        return f"{{{name}}}: a sentence is {{sentence.N}}, N a whole number from 1 (the first sentence)"
+    if first in ("params", "result") and not rest.strip("."):
+        return f"{{{name}}}: name a value, e.g. {{{first}.NAME}} (--list-caption-fields lists them)"
+    return None
+
+
+def read_template(path, where="the caption template"):
+    """(text, parts) of a caption template file; a file that cannot be read or a malformed field exits 4."""
+    p = Path(os.path.expanduser(str(path)))
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        why = getattr(e, "strerror", None) or ("not a text file (UTF-8)" if isinstance(e, UnicodeDecodeError)
+                                                else str(e))
+        raise UserFixableError(f"cannot read {where} {path}: {why}") from None
+    if not text.strip():      # it would leave an empty caption file
+        raise UserFixableError(f"{where} {path} is empty: write the caption in it, with fields such as {{caption}} "
+                               "or {sentence.1} (--list-caption-fields lists them); --caption-hide takes single "
+                               "sentences out")
+    return text, template_parts(text, f"{where} {path}")
+
+
+def _caption_entries(raw, where):
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise UserFixableError(f"{where} is a list of rewordings of caption sentences, each "
+                               f"`- {{match: \"old*\", text: \"new\"}}` or `- {{match: \"old*\", {HIDE}: true}}`")
+    return [_caption_entry(e, f"{where}, entry {i + 1}") for i, e in enumerate(raw)]
+
+
+def _caption_entry(e, where):
+    if not isinstance(e, dict) or not isinstance(e.get("match"), str) or not e["match"].strip():
+        raise UserFixableError(f"{where}: a caption rewording is a mapping with `match:` (the sentence, with * for "
+                               f"any run of characters) and `text:` (the new wording) or `{HIDE}: true`")
+    unknown = sorted(set(map(str, e)) - {"match", "text", HIDE})
+    if unknown:
+        raise UserFixableError(f"{where}: unknown field {', '.join(unknown)} (fields: match, text, {HIDE})")
+    hide = e.get(HIDE, False)
+    if not isinstance(hide, bool):
+        raise UserFixableError(f"{where}: '{HIDE}' is true or false")
+    if hide and "text" in e:
+        raise UserFixableError(f"{where}: give either `text:` or `{HIDE}: true` for '{e['match']}', not both")
+    if hide:
+        return {"match": e["match"], HIDE: True}
+    if not isinstance(e.get("text"), str) or not e["text"].strip():
+        raise UserFixableError(f"{where}: the new wording of '{e['match']}' is empty; to take the sentence out, "
+                               f"use `{HIDE}: true` (--caption-hide)")
+    return {"match": e["match"], "text": " ".join(e["text"].split())}
 
 
 def _text_entries(raw, where):
@@ -458,6 +612,13 @@ class State:
         self.values = {}
         self.texts = []
         self.list_texts = False
+        self.caption_texts = []    # rewordings of caption sentences: {match, text | hide, must, source}
+        self.list_caption = False
+        # --caption-file / `caption-file:`: {given, path, source, must, text, parts}
+        self.caption_file = None
+        self.list_caption_fields = False
+        self.params = {}           # the params of the Records written during the command (later keys win)
+        self.args = None
         self.started = time.time()
         self.saved = 0             # figures saved through matplotlib
         self.total = []            # matches of each rewording over the whole command
@@ -470,7 +631,7 @@ class State:
 
     @property
     def recorded(self):
-        return bool(self.files or self.sets or self.texts)
+        return bool(self.files or self.sets or self.texts or self.caption_texts or self.caption_file)
 
     def add_text(self, entry, must, source):
         self.texts.append(dict(entry, must=must, source=source))
@@ -529,6 +690,9 @@ def resolve(parsers, command, args, argv):
     commands = figure_parsers(parsers[0])
     st = State(command)
     st.list_texts = bool(getattr(args, "list_texts", False))
+    st.list_caption = bool(getattr(args, "list_caption", False))
+    st.list_caption_fields = bool(getattr(args, "list_caption_fields", False))
+    st.args = args
     for f in getattr(args, "figspec", None) or []:
         data = read_file(f, commands)
         st.files.append(str(f))
@@ -541,6 +705,13 @@ def resolve(parsers, command, args, argv):
                 if key == "texts":
                     for e in raw:
                         st.add_text(e, must=not lenient, source=f"{f} ({sec})")
+                    continue
+                if key == CAPTION_KEY:
+                    st.caption_texts += [dict(e, must=not lenient, source=f"{f} ({sec})") for e in raw]
+                    continue
+                if key == CAPTION_FILE_KEY:           # null: not set here, an earlier template is dropped
+                    st.caption_file = None if raw is None else {
+                        "given": raw, "path": _spec_relative(f, raw), "source": f"{f} ({sec})", "must": not lenient}
                     continue
                 hit = _lookup(parsers, command, key, where, lenient=lenient)
                 if hit is None:
@@ -583,6 +754,27 @@ def resolve(parsers, command, args, argv):
             raise UserFixableError("--hide-text takes the text to take off the figure, as drawn (with * for a "
                                    "part) or its id, e.g. --hide-text 'R1'; --list-texts shows them")
         st.add_text({"match": str(item), HIDE: True}, must=True, source="--hide-text")
+    for item in getattr(args, "figspec_caption_text", None) or []:
+        match, new = _set_pair(item, "--caption-text")
+        st.caption_texts.append(dict(_caption_entry({"match": match, "text": new}, f"--caption-text {item!r}"),
+                                     must=True, source="--caption-text"))
+    for item in getattr(args, "figspec_caption_hide", None) or []:
+        st.caption_texts.append(dict(_caption_entry({"match": str(item), HIDE: True}, f"--caption-hide {item!r}"),
+                                     must=True, source="--caption-hide"))
+    cf = getattr(args, "figspec_caption_file", None)
+    if cf is not None:
+        if not str(cf).strip():
+            raise UserFixableError("--caption-file takes the path of a caption template, e.g. --caption-file "
+                                   "caption.md")
+        if st.caption_file is not None:
+            log.info("--caption-file on the command line is used (%s); %s gives %s", cf, st.caption_file["source"],
+                     st.caption_file["given"])
+        st.caption_file = {"given": str(cf), "path": os.path.expanduser(str(cf)), "source": "command line",
+                           "must": True}
+    if st.caption_file is not None:    # read and checked now, so that a broken template costs no drawing
+        where = ("the caption template" if st.caption_file["source"] == "command line"
+                 else f"the caption template of {st.caption_file['source']}")
+        st.caption_file["text"], st.caption_file["parts"] = read_template(st.caption_file["path"], where)
     given = _given(parsers, argv)
     by_dest = {}
     for a in leaf._actions:
@@ -639,7 +831,8 @@ def run(parser, args, argv):
     """Run the parsed command (`args.func(args)`), with the spec options when it is a figure command that was
     given one. Without them nothing differs from a plain call."""
     parsers, words = _chain(parser, args)
-    used = is_figure_command(words) and any(getattr(args, d, None) for d in OPTION_DESTS)
+    used = is_figure_command(words) and (any(getattr(args, d, None) for d in OPTION_DESTS)
+                                         or getattr(args, "figspec_caption_file", None) is not None)
     if not used:
         with _activated(None):       # a command run inside a figure command does not take over its spec
             return args.func(args)
@@ -655,7 +848,14 @@ def run(parser, args, argv):
 def _finish(st, result):
     from cartoagent import tools
     from cartoagent.cli import echo
-    _caption_lines(st)
+    own = {}
+    if (st.caption_file or st.list_caption_fields) and isinstance(result, dict):
+        own = _plain(tools.json_safe(result))        # the command's own result, before this module adds to it
+    try:
+        _reword_captions(st, result)
+        _fill_captions(st, result, own)
+    finally:                 # also when a rewording or the template has a problem: the figure was reworded
+        _caption_lines(st)
     if st.list_texts:
         for f in st.figures:
             echo(f"texts of {f['figure']}:")
@@ -685,6 +885,296 @@ def _finish(st, result):
             f"the rewording of {names} matched no text of the figure, which was saved without it. The texts "
             f"drawn: {shown}. Give the text as drawn (with * for a part), or its id; --list-texts shows them")
     return result
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])(?:(?<=\.\))|(?<![.!?]\)))[ \t]+(?=[A-Z\"'(\[`])|(?<=[.!?]\))[ \t]+(?=[A-Z])"
+                           r"|\s*\n\s*")
+
+
+def caption_sentences(text):
+    """[(sentence, the space or line break after it)] of a caption: a sentence ends with . ! or ? (also inside a
+    closing bracket) before a capital letter, a quote or a bracket, or at a line break."""
+    out, pos = [], 0
+    for m in _SENTENCE_END.finditer(text):
+        if m.start() > pos:
+            out.append((text[pos:m.start()], m.group(0)))
+        elif out:
+            out[-1] = (out[-1][0], out[-1][1] + m.group(0))
+        pos = m.end()
+    if pos < len(text):
+        out.append((text[pos:], ""))
+    return out
+
+
+def _caption_files(st, result):
+    """The caption files this command wrote: every `*.caption.md` its result names, else beside its figures."""
+    found = []
+
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str) and v.endswith(".caption.md") and len(v) < 4096 and v not in found:
+            found.append(v)
+    walk(result)
+    for f in st.figures + [{"figure": k} for k in st.captions]:
+        stem = str(f["figure"])
+        for cand in (stem + ".caption.md", stem.rsplit(".", 1)[0] + ".caption.md"):
+            if cand not in found:
+                found.append(cand)
+    out = []
+    for c in found:
+        try:
+            if os.path.isfile(c) and os.path.getmtime(c) >= st.started - 1:
+                out.append(c)
+        except OSError:
+            pass
+    return out
+
+
+def _reword_captions(st, result):
+    """--caption-text / --caption-hide / `caption-texts:` applied to the caption files the command wrote, and
+    --list-caption. The result gains `caption_texts` (what each rewording met) and `caption_sentences`."""
+    from cartoagent import tools
+    from cartoagent.cli import echo
+    if not (st.caption_texts or st.list_caption) or tools.is_dry_run():
+        return
+    files = _caption_files(st, result)
+    rows = [{"match": e["match"], **({"hidden": True} if e.get(HIDE) else {"new": e["text"]}), "n": 0, "old": [],
+             "from": e["source"]} for e in st.caption_texts]
+    listed = []
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        tail = text[len(text.rstrip()):]
+        parts = caption_sentences(text.rstrip())
+        kept = []
+        for sentence, sep in parts:
+            new = sentence
+            for e, row in zip(st.caption_texts, rows):
+                if _pattern(e["match"]).fullmatch(sentence):
+                    row["n"] += 1
+                    row["old"].append(sentence)
+                    new = None if e.get(HIDE) else e["text"]
+            if new is None:
+                if not sep.strip(" \t") == "" and kept:       # a hidden sentence that ended a paragraph
+                    kept[-1] = (kept[-1][0], sep)
+                continue
+            kept.append((new, sep))
+        if st.caption_texts and kept != parts:
+            body = "".join(s_ + sep for s_, sep in kept[:-1]) + (kept[-1][0] if kept else "")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(body + (tail or "\n"))
+        listed.append({"caption": path, "sentences": [s_ for s_, _ in kept]})
+    if st.list_caption:
+        for f in listed:
+            echo(f"sentences of {f['caption']}:")
+            for s_ in f["sentences"]:
+                echo("  " + s_)
+        if not listed:
+            echo(f"no caption to list: `cartoagent {st.command}` wrote no caption file")
+        if isinstance(result, dict):
+            result["caption_sentences"] = listed
+    if st.caption_texts and isinstance(result, dict):
+        result["caption_texts"] = rows
+    missed = [e for e, row in zip(st.caption_texts, rows) if e["must"] and not row["n"]]
+    if missed:
+        names = ", ".join(f"'{e['match']}' ({e['source']})" for e in missed)
+        if not files:
+            raise UserFixableError(f"the caption rewording of {names} met no caption: `cartoagent {st.command}` "
+                                   "wrote no caption file here")
+        was = "; ".join(f"'{s_[:70]}{'...' if len(s_) > 70 else ''}'" for f in listed for s_ in f["sentences"])
+        raise UserFixableError(
+            f"the caption rewording of {names} matched no sentence of the caption (the other rewordings were "
+            f"applied). Give the whole sentence, with * for a part, e.g. 'By those calls*'. The sentences: {was}. "
+            "--list-caption prints them in full")
+
+
+# ---------------------------------------------------------------- a caption template (--caption-file)
+
+class _Unfit(Exception):
+    """A field whose value cannot be written as text (a mapping, a list of mappings)."""
+
+
+def field_value(v):
+    """A value as the text a template gets: a number as written (89.0 -> 89), yes / no, nothing for None, a list
+    of plain values joined with ', '. A mapping or a list of them raises _Unfit."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+    if isinstance(v, (int, str)):
+        return str(v)
+    if isinstance(v, (list, tuple)):
+        if any(isinstance(x, (dict, list, tuple)) for x in v):
+            raise _Unfit
+        return ", ".join(field_value(x) for x in v)
+    if isinstance(v, dict):
+        raise _Unfit
+    return str(v)
+
+
+def _leaves(prefix, v, out):
+    """{name: value} of every field below `prefix`: a mapping by its keys, a list that holds lists or mappings by
+    the place of each item (from 1)."""
+    if isinstance(v, dict):
+        for k, x in v.items():
+            _leaves(f"{prefix}.{k}", x, out)
+    elif isinstance(v, (list, tuple)) and any(isinstance(x, (dict, list, tuple)) for x in v):
+        for i, x in enumerate(v, 1):
+            _leaves(f"{prefix}.{i}", x, out)
+    else:
+        out[prefix] = v
+    return out
+
+
+_MISSING = object()
+
+
+def _dig(root, parts):
+    """The value at the dotted path `parts` below `root` (a key may itself hold dots; a list item is its place,
+    from 1), or _MISSING."""
+    v, i = root, 0
+    while i < len(parts):
+        if isinstance(v, dict):
+            for j in range(len(parts), i, -1):
+                k = ".".join(parts[i:j])
+                if k in v:
+                    v, i = v[k], j
+                    break
+            else:
+                return _MISSING
+        elif (isinstance(v, (list, tuple)) and parts[i].isascii() and parts[i].isdigit()
+              and 1 <= int(parts[i]) <= len(v)):
+            v, i = v[int(parts[i]) - 1], i + 1
+        else:
+            return _MISSING
+    return v
+
+
+def caption_fields(caption, params, result):
+    """{field: value} of one caption: caption, sentence.N, params.* and result.* (as _leaves names them)."""
+    out = {}
+    if caption is not None:
+        out["caption"] = caption
+        for i, (s, _) in enumerate(caption_sentences(caption), 1):
+            out[f"sentence.{i}"] = s
+    _leaves("params", params or {}, out)
+    _leaves("result", result or {}, out)
+    return {k: v for k, v in out.items() if k not in ("params", "result")}
+
+
+def _field_names(fields, limit=80):
+    names = list(fields)
+    sentences = [n for n in names if n.startswith("sentence.")]
+    shown = [n for n in names if not n.startswith("sentence.")]
+    if sentences:
+        shown.insert(1 if "caption" in shown else 0,
+                     sentences[0] if len(sentences) == 1 else f"sentence.1 to {sentences[-1]}")
+    more = len(shown) - limit
+    return ", ".join(shown[:limit]) + (f" ... and {more} more" if more > 0 else "")
+
+
+def fill_template(parts, caption, params, result):
+    """The template filled for one caption, or (None, [problems])."""
+    out, problems = [], []
+    sentences = caption_sentences(caption) if caption is not None else []
+    for kind, s in parts:
+        if kind == "text":
+            out.append(s)
+            continue
+        first, _, rest = s.partition(".")
+        if first == "caption":
+            out.append(caption or "")
+            continue
+        if first == "sentence":
+            n = int(rest)
+            if n > len(sentences):
+                problems.append(f"{{{s}}}: the caption has {len(sentences)} sentence(s)")
+            else:
+                out.append(sentences[n - 1][0])
+            continue
+        v = _dig(params if first == "params" else result, [p for p in rest.split(".")])
+        if v is _MISSING:
+            problems.append(f"{{{s}}} is not a field of this figure")
+            continue
+        try:
+            out.append(field_value(v))
+        except _Unfit:
+            inner = list(_leaves(s, v, {}))[:6]
+            problems.append(f"{{{s}}} holds several values; name one inside it"
+                            + (f", e.g. {', '.join('{' + n + '}' for n in inner)}" if inner else ""))
+    return ("".join(out), []) if not problems else (None, problems)
+
+
+def _fill_captions(st, result, own):
+    """--caption-file: each caption file the command wrote replaced by the template with its fields filled, and
+    --list-caption-fields. The result gains `caption_file` and `caption_fields`."""
+    from cartoagent import tools
+    from cartoagent.cli import echo
+    cf = st.caption_file
+    if not (cf or st.list_caption_fields) or tools.is_dry_run():
+        return
+    files = _caption_files(st, result)
+    captions = []
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            captions.append((path, fh.read().rstrip()))
+    if st.list_caption_fields:
+        listed = []
+        for path, cap in captions or [(None, None)]:
+            fields = caption_fields(cap, st.params, own)
+            echo(f"caption fields of {path}:" if path else
+                 f"fields (`cartoagent {st.command}` wrote no caption file, so there is no {{caption}} or "
+                 "{sentence.N}):")
+            for name, v in fields.items():
+                try:
+                    text = field_value(v)
+                except _Unfit:           # an empty mapping: nothing inside it to name
+                    continue
+                text = " ".join(text.split())
+                echo(f"  {{{name}}} = {text[:100]}{'...' if len(text) > 100 else ''}")
+            listed.append({"caption": path, "fields": {k: v for k, v in fields.items()
+                                                       if not isinstance(v, dict)}})
+        if isinstance(result, dict):
+            result["caption_fields"] = listed
+    if not cf:
+        return
+    if not captions:
+        coloc_none = getattr(st.args, "caption", None) == "none"
+        if not cf["must"]:
+            log.info("%s: `cartoagent %s` wrote no caption file; the caption template is not used here",
+                     cf["source"], st.command)
+            return
+        opt = "--caption-file" if cf["source"] == "command line" else f"`{CAPTION_FILE_KEY}:` of {cf['source']}"
+        if coloc_none:
+            raise UserFixableError(f"{opt} fills the caption file, but --caption none writes none; drop --caption "
+                                   "none (or give --caption full or figure), or drop the caption template")
+        raise UserFixableError(f"{opt}: `cartoagent {st.command}` writes no caption file, so there is no caption "
+                               "to fill; drop the caption template for this command (under `all:` in a spec it "
+                               "is skipped where there is no caption)")
+    filled, problems = [], []
+    for path, cap in captions:
+        text, bad = fill_template(cf["parts"], cap, st.params, own)
+        if bad:
+            fields = caption_fields(cap, st.params, own)
+            problems.append(f"{'; '.join(bad)}. The fields of {path}: {_field_names(fields)}")
+        filled.append((path, text))
+    if problems:
+        raise UserFixableError(
+            f"the caption template {cf['given']} ({cf['source']}): " + " | ".join(problems)
+            + ". The caption was left as the command wrote it; --list-caption-fields prints every field with its "
+            "value")
+    for path, text in filled:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.rstrip("\n") + "\n")
+    if isinstance(result, dict):
+        result["caption_file"] = cf["given"]
 
 
 def _text_line(t):
@@ -1047,8 +1537,11 @@ def for_record(inputs, params):
     """(inputs, params) of a Record with what the active spec gave: `params.spec` = {files, set, values:
     {option: {value, from}}, texts: [{match, old, new, n}]} and `inputs.spec` = [{file}] (the spec files, and
     every file an option value from a spec or --set names, also as a part of `LAYER:file`; tools hashes them).
-    Unchanged without spec options."""
+    Unchanged without spec options. The params are also kept for the {params.NAME} fields of a caption template."""
     st = active()
+    if st is not None and isinstance(params, dict):
+        from cartoagent import tools
+        st.params.update(_plain(tools.json_safe(params)))
     if st is None or not st.recorded:
         return inputs, params
     texts = []
@@ -1060,12 +1553,20 @@ def for_record(inputs, params):
             row["hidden"] = True
         texts.append(row)
         b.update(n=0, old=[], new=[])
+    cap = [{"match": e["match"], **({"hidden": True} if e.get(HIDE) else {"new": e["text"]}), "from": e["source"]}
+           for e in st.caption_texts]
     spec = {"files": list(st.files), "set": list(st.sets),
             # what a spec or --set gave, and an option of the command line where it won over one of them
             "values": {e["key"]: {"value": _plain(e["value"]), "from": e["from"]} for e in st.values.values()
                        if e["from"] != "command line" or e.get("over")},
             "texts": texts}
+    if cap:                                  # recorded only when given
+        spec["caption_texts"] = cap
+    if st.caption_file:
+        spec["caption_file"] = st.caption_file["given"]
     files = [{"file": f} for f in st.files]
+    if st.caption_file:                      # its checksum: an edited template makes the item out of date
+        files.append({"file": st.caption_file["path"], "option": CAPTION_FILE_KEY})
     for e in st.values.values():
         if e["from"] == "command line":
             continue
@@ -1108,11 +1609,13 @@ def _number_or_text(s):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and str(v) == s else s
 
 
-def spec_text(st):
-    """The spec file that gives `st` again: one command section, a comment per value saying where it came from."""
+def spec_text(st, base=None):
+    """The spec file that gives `st` again: one command section, a comment per value saying where it came from.
+    base: the folder the spec file is written to (a caption template's path is written relative to it)."""
+    some = st.values or st.texts or st.caption_texts or st.caption_file
     lines = [f"# figure spec of `cartoagent {st.command}`, written by --dump-spec: the options given on that",
              "# command line. The arguments, --out and the options that say which data is read are not kept.",
-             f"{SPEC_KEY}: {VERSION}", f"{st.command}:" + ("" if st.values or st.texts else " {}")]
+             f"{SPEC_KEY}: {VERSION}", f"{st.command}:" + ("" if some else " {}")]
     for e in st.values.values():
         raw = e["raw"]
         value = [_number_or_text(x) for x in raw] if isinstance(raw, (list, tuple)) else _number_or_text(raw)
@@ -1122,16 +1625,28 @@ def spec_text(st):
         for e in st.texts:
             entry = {k: e[k] for k in ("match", *TEXT_FIELDS, HIDE) if k in e}
             lines.append(f"    - {_scalar(entry)}  # {e['source']}")
+    if st.caption_texts:
+        lines.append(f"  {CAPTION_KEY}:")
+        for e in st.caption_texts:
+            entry = {k: e[k] for k in ("match", "text", HIDE) if k in e}
+            lines.append(f"    - {_scalar(entry)}  # {e['source']}")
+    if st.caption_file:
+        path = st.caption_file["path"]
+        if not os.path.isabs(os.path.expanduser(str(st.caption_file["given"]))):
+            # given relative: written relative to the spec written here, as a spec file's paths are read
+            path = os.path.relpath(os.path.abspath(path), os.path.abspath(base or os.getcwd()))
+        lines.append(f"  {CAPTION_FILE_KEY}: {_scalar(path)}  # {st.caption_file['source']}")
     return "\n".join(lines) + "\n"
 
 
 def _dump(st, target):
     from cartoagent.cli import echo
-    text = spec_text(st)
     if target == "-":
+        text = spec_text(st)
         echo(text.rstrip("\n"))
         return {"spec": None, "spec_text": text, "command": st.command}
     p = Path(os.path.expanduser(str(target)))
+    text = spec_text(st, base=str(p.parent))
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text)
     echo(str(p))
@@ -1202,9 +1717,16 @@ def check_file(parser, path, command=None):
             return None
 
     for sec, section in data.items():
-        keys = [k for k in section if k != "texts"]
+        keys = [k for k in section if k not in ("texts", CAPTION_KEY, CAPTION_FILE_KEY)]
         sections[sec] = {"options": len(keys), "texts": len(section.get("texts") or [])}
         where = f"{path}: under '{sec}'"
+        if section.get(CAPTION_FILE_KEY) is not None:
+            sections[sec]["caption_file"] = section[CAPTION_FILE_KEY]
+            try:
+                read_template(_spec_relative(path, section[CAPTION_FILE_KEY]),
+                              f"the caption template ('{CAPTION_FILE_KEY}' under '{sec}')")
+            except UserFixableError as e:
+                problems.append(f"{path}: {e}")
         for key in keys:
             raw = section[key]
             if sec != "all":

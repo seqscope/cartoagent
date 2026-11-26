@@ -84,3 +84,39 @@ plot <command>:            # the command as typed; a key it does not have is an 
   was drawn: "old" -> "new"; ...`.
 - In a notebook, `nb.step(..., spec="f.yaml", set={"font-size": 7}, text={"R1": "Region 1"})`; a spec file is an
   input of the step, so editing it makes the notebook out of date. A text that holds `=` goes in a spec file. `show_text=True` shows what the command printed.
+
+## Rewording the caption a command writes
+
+Some commands write a caption beside the figure (`OUT.*.caption.md`). Its sentences can be reworded or taken out
+after it is written; the numbers in the other sentences stay as the command wrote them.
+
+- `--caption-text 'MATCH=NEW'` replaces a sentence; `--caption-hide MATCH` takes one out. MATCH is the whole
+  sentence, with `*` for any run of characters (`'By those calls*'`). A MATCH that meets no sentence exits 4 and
+  lists the sentences.
+- `--list-caption` prints the caption sentence by sentence.
+- In a spec, under `all:` or a command: `caption-texts:`, a list of `{match, text}` or `{match, hide: true}`.
+  Under `all:` an entry that meets no sentence of a command's caption is skipped.
+- The Record lists each rewording under `params.spec.caption_texts`.
+
+## A caption of your own (`--caption-file`)
+
+`--caption-file FILE` replaces each caption the command writes with FILE, a Markdown or text template, its fields
+filled with the values of this figure. The numbers come from the run, so the caption stays right when the figure
+is made again.
+
+- `{caption}` is the caption the command wrote (after `--caption-text` and `--caption-hide`), `{sentence.N}` its
+  N-th sentence (from 1), `{params.NAME}` a value of the command's Record and `{result.NAME}` a value of its
+  result. A dot names a value inside another: `{params.trim.width_mm}`. `{{` and `}}` are braces themselves.
+- A number is written as it is (89.0 as 89), a list as `a, b, c`, true and false as yes and no. A field that holds
+  several named values is an error that names the fields inside it.
+- `--list-caption-fields` runs the command as usual and prints every field with its value. It works without
+  `--caption-file`, to choose the fields.
+- A field the figure lacks, or a sentence past the end of the caption, exits 4 with the list of fields; the caption
+  stays as the command wrote it. A template that cannot be read, or a brace without its partner, exits 4 before
+  anything is drawn.
+- In a spec, under `all:` or a command: `caption-file: FILE`, relative to the spec file. Under `all:` it is
+  skipped by a command that writes no caption; given on the command line or under the command, that exits 4.
+- The Record has `params.spec.caption_file`, and the template under `inputs.spec` with its hash: editing the
+  template makes the item out of date. In a notebook, `nb.step(..., caption_file="caption.md")`.
+- The line that figure rewording adds (`Text reworded on the figure after it was drawn: ...`) comes after the
+  filled template.

@@ -64,6 +64,7 @@ FOLD_LABELS = ["≤×0.25", "×0.5", "×1", "×2", "≥×4"]
 LOG2_LABELS = ["−2", "−1", "0", "1", "2"]   # --color-ticks log2: the same places, as log2 of the fold
 COLOR_TICKS = ("fold", "log2")
 NO_CALL = "no call"                        # --estimate-only grey: the one key entry of the two kinds of grey cell
+CAPTIONS = ("full", "figure", "none")      # --caption
 NAMED_CELLS = 30                           # the caption names at most this many grey cells of a kind
 EST_BG = "#e6e6e6"
 ABSENT_EC = "#bdbdbd"
@@ -147,6 +148,14 @@ def register(sub):
                         f"estimated'; with --estimate-only grey '{NO_CALL}', since the grey cells are then of two "
                         "kinds: without an estimate, and with an estimate that has too little support for a call; "
                         "the caption says how many cells are of each kind and which)")
+    p.add_argument("--caption", choices=CAPTIONS, default=None,
+                   help="what the caption written beside the figure (OUT.coloc.caption.md) reports: full = also "
+                        "the calls behind the figure (how many cells are clear calls, testable or an estimate "
+                        "only, the 95%% intervals, which partners are replicated), whether the figure draws them "
+                        "or not (default); figure = only what the figure draws: with --style fold and no cell set "
+                        "apart by its call, the fold and its scale, what the grey cells are and which, and that "
+                        "no interval, call or test is shown; none = no caption file. The table beside the figure "
+                        "keeps every column")
     p.add_argument("--no-call", choices=NO_CALL_MODES, default=None,
                    help="--style fold: how a testable cell without a clear call is drawn (its 95%% interval "
                         "includes ×1, or its fold is small, or the hard-label run has the other sign): fill = "
@@ -1109,9 +1118,35 @@ def _merged_key_text(info):
     return " ".join(out)
 
 
-def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, ai=False, cell_name=None):
+def calls_drawn(cells, info):
+    """Whether a `--style fold` figure sets any cell apart by its call: a mark on the clear calls, the cells
+    without a clear call in grey or under dots, or an estimate only in grey or under stripes."""
+    n_est = int((cells["status"] == "estimate only").sum())
+    return bool(info.get("mark_clear") or info.get("no_call") in ("grey", "hatch")
+                or (n_est and info["estimate_only"] in ("grey", "hatch")))
+
+
+def _grey_only_text(cells, summ, info, cols, cell_name):
+    """--caption figure, no call drawn: what the grey cells are, how many, and which."""
+    name = cell_name or (lambda p, roi: f"{p} × {roi}")
+    none, _ = grey_cells(cells, list(dict.fromkeys(summ["partner"].astype(str))), cols)
+    none = [(p, roi, "" if why == "no row" else why) for p, roi, why in none]
+    if not none:
+        return ""
+    grey = "Grey" if info["na_color"].lower() == NA_COLOR else f"The colour {info['na_color']}"
+    entry = info["key"][-1] if info.get("key") else "not estimated"
+    return (f"{grey} (\"{entry}\" in the key): no fold (the pair has no row in the table, or the partner is too "
+            f"rare in the region for a fold to be reported); {len(none)} cell{'s' if len(none) != 1 else ''}: "
+            f"{_cell_list(none, name)}.")
+
+
+def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, ai=False, cell_name=None,
+                  mode="full"):
     """The caption of `--style fold`: what the colour is, that it carries no interval, and where the calls are.
-    cell_name(partner, region) gives a cell's name as the figure shows it (row × column)."""
+    cell_name(partner, region) gives a cell's name as the figure shows it (row × column). mode 'figure': only what
+    the figure draws (no calls, intervals or replication unless the figure sets cells apart by their call)."""
+    figure = mode == "figure"
+    plain = figure and not calls_drawn(cells, info)
     first = cells.iloc[0]
     share = CX.table_share(cells)
     mt = first.get("min_testable")
@@ -1152,13 +1187,15 @@ def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, a
         "scale clipped at ×0.25 and ×4, blue below ×1 and red above."
         + (" The colour bar is labelled with the log2 of the fold: −2 is ×0.25, 0 is ×1 and 2 is ×4."
            if info.get("color_ticks") == "log2" else ""),
+        "The figure shows the fold alone: no interval, call or test is shown." if plain else
         "The colour is the fold alone and carries no interval: a strong colour is not by itself a clear call. The "
         f"call of every cell (clear, testable, estimate only, not estimated) is in {Path(calls_file).name} and in "
         "the table written beside this figure (columns status and call), with the counts over the regions.",
-        _no_call_text(cells, info),
-        not_est,
-        est,
-        _merged_key_text(info),
+        _grey_only_text(cells, summ, info, cols, cell_name) if plain else _no_call_text(cells, info),
+        "" if plain else not_est,
+        "" if plain else est,
+        "" if plain else _merged_key_text(info),
+        "" if figure else
         f"By those calls, {n_rep} of {len(summ)} partners are replicated in the {_band_text(info['radius'])}: a "
         f"clear call in the same direction in at least {CX.share_text(share)} of at least {mt} testable regions, "
         f"and none in the opposite direction. The thresholds are in the Record of `cartoagent {kind} calls`. "
@@ -1295,7 +1332,9 @@ def run(args):
     if args.min_estimated:
         params["min_estimated"], params["partners_not_shown"] = args.min_estimated, hidden
     if not tools.is_dry_run():               # the Record names the two text files written next to the figure
-        params["also_written"] = [f"{prefix}.tsv", f"{prefix}.caption.md"]
+        params["also_written"] = [f"{prefix}.tsv"] + ([] if args.caption == "none" else [f"{prefix}.caption.md"])
+    if args.caption:                         # recorded only when given
+        params["caption"] = args.caption
     if note:                                 # also for names the calls table brought (the Report checks this)
         params["names_note"] = note
     reading = "black frame = clear; dot on grey = estimate only; white = not estimated"
@@ -1336,18 +1375,21 @@ def run(args):
         front = ["part", "focus", "partner", "label", "group", "row", "roi", "col"]
         table = table[front + [c for c in table.columns if c not in front]]
         extra.append(str(write_tsv(table, f"{prefix}.tsv")))
-        cap = Path(f"{prefix}.caption.md")
         def cell_name(p, roi):               # row × column, as the figure names them
             a, b = labels.get(p, p), args._col_labels.get(roi, roi)
             return f"{b} × {a}" if info.get("transposed") else f"{a} × {b}"
-        text = (_caption_fold(cells, summ, info, focus_text, cols, note, kind, args.inputs[0], ai, cell_name) if fold
+        text = (_caption_fold(cells, summ, info, focus_text, cols, note, kind, args.inputs[0], ai, cell_name,
+                              args.caption or "full") if fold
                 else _caption(cells, summ, info, focus_text, cols, note, kind, ai))
         if hidden:
             text += (f" {len(hidden)} more partner{'s have' if len(hidden) > 1 else ' has'} a fold in fewer than "
                      f"{args.min_estimated} of the regions shown and {'are' if len(hidden) > 1 else 'is'} not drawn; "
-                     "the calls table has them.")
-        cap.write_text(text + "\n", encoding="utf-8")
-        extra.append(str(cap))
+                     + ("the table the figure was drawn from has them." if args.caption == "figure"
+                        else "the calls table has them."))
+        if args.caption != "none":
+            cap = Path(f"{prefix}.caption.md")
+            cap.write_text(text + "\n", encoding="utf-8")
+            extra.append(str(cap))
         for e in extra:
             PL.echo(e)
     status = {k: int(v) for k, v in cells["status"].value_counts().items()}
@@ -1357,6 +1399,8 @@ def run(args):
         more["grey_cells"] = info["grey_cells"]
     if info.get("cell_groups"):
         more["cell_groups"] = info["cell_groups"]
+    if args.caption:
+        more["caption"] = args.caption
     for k in ("mark_clear", "mark_count", "mark_color", "mark_width_pt", "mark_size_mm", "mark_label"):
         if k in info:
             more[k] = info[k]
