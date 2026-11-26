@@ -120,6 +120,17 @@ def register(sub):
                            "--theme-headings level and --cell-mm 2.7); the rest of the plot keeps --font-size. "
                            "With raise, a heading that does not fit is still made smaller, down to 4.6 pt or PT, "
                            "whichever is smaller")
+    look.add_argument("--theme-valign", choices=D.HEADING_VALIGNS, default="edge",
+                      help="how theme headings of one line and of several lines line up: edge (default) = the "
+                           "lowest edge of each heading's letters on one line, so a heading with letters that reach "
+                           "below the line (g, y, p, /) stands a little higher than one without; bottom = the last "
+                           "lines of all headings on one base line; top = the first lines of all headings on one base "
+                           "line, a heading of more lines reaching down toward its bracket")
+    look.add_argument("--theme-wrap", choices=D.HEADING_WRAPS, default="auto",
+                      help="auto (default) = a theme heading wider than its columns is wrapped onto more lines (see "
+                           "--theme-headings); none = never wrapped by the command, only at a line break written in "
+                           "the theme name (\\n): one that does not fit is then made smaller and raised (raise), or "
+                           "moved sideways and, if that is not enough, raised (level)")
     look.add_argument("--title", help="small italic title at the top left (default: none; a blank title is none)")
     look.add_argument("--font-size", type=float, default=6.5, help="base font size in pt (default 6.5)")
     look.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
@@ -397,7 +408,9 @@ def run(args):
     fig, finfo = D.plot_dotplot(tab, title=args.title or "", vlim=args.vlim, cell_mm=args.cell_mm,
                                 size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size,
                                 block_title_align=args.block_title_align, theme_headings=args.theme_headings,
-                                theme_font_pt=getattr(args, "theme_font_pt", None))
+                                theme_font_pt=getattr(args, "theme_font_pt", None),
+                                theme_valign=getattr(args, "theme_valign", "edge"),
+                                theme_wrap=getattr(args, "theme_wrap", "auto"))
     prefix = _prefix(args)
     params = {"blocks": [{k: b[k] for k in ("title", "layer", "pseudobulk", "markers", "rows")} for b in info],
               "tidy": args.tidy, "genes": finfo["genes"], "themes": finfo["themes"], "vlim": args.vlim,
@@ -407,6 +420,9 @@ def run(args):
               "theme_font_pt": finfo.get("theme_font_pt"), "raised_themes": finfo.get("raised_themes", []),
               "size": "share_within_method = c_gk / c_g over all labels of the method",
               "colour": "log2 punkst de-chisq fold change where reported, else the pseudobulk rate ratio"}
+    for key, default in (("theme_valign", "edge"), ("theme_wrap", "auto")):    # recorded only when changed
+        if getattr(args, key, default) != default:
+            params[key] = getattr(args, key)
     notes = {"enrichment_cells": {b["title"]: {"punkst": b["punkst_cells"], "ratio": b["ratio_cells"]}
                                   for b in info},
              "absent_genes": {b["title"]: b["absent_genes"] for b in info if b["absent_genes"]},

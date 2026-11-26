@@ -69,6 +69,10 @@ factors --grow K,K:UM (mode majority; display only): every pixel with >= --grow-
 it; MajorityRaster.counts) grows by UM tissue µm into a round disk (raster.grow_disks) painted over the map after
 the fill, rarest label last (--grow-order); the Record, <png>.json ('grow'), legend.tsv ('note') and the log
 say the labels are enlarged and not to scale.
+factors (mode blend) / hex --soft: --stretch quantile [--stretch-quantile Q --stretch-target T --gamma G] (display
+only; apply_stretch): over the drawn (non-black) pixels of the map as drawn, the Q quantile of the brightness
+max(R, G, B) is shown at T, then b -> b^(1/G); hue kept, black stays black. Recorded (notes.images[].stretch, the
+options in params only when given), in <png>.json ('stretch') and in the printed result.
 --scalebar-pt PT --print-width-mm MM: the scale-bar label is PT points on a page where the image is MM wide
 (default: shorter side / 22 pixels).
 --rigid RIGID.json (any draw; `cartoagent align search`): the moving Sample in the fixed Sample's frame. The fixed
@@ -359,6 +363,128 @@ def fill_empty(png, radius, dim=0.5, inside=None, applied="before orientation, o
     a[fill] = src
     Image.fromarray(a, "RGBA" if alpha else "RGB").save(png)
     info["n_filled"] = int(fill.sum())
+    return info
+
+
+# ---------------------------------------------------------------- display brightness (--stretch, blended maps)
+# A display rule, not a value tuned on a Dataset: the defaults are the usual percentile stretch of image viewers.
+
+STRETCH_MODES = ("none", "quantile")
+STRETCH_DEFAULTS = {"quantile": 0.995, "target": 0.9, "gamma": 1.0}
+STRETCH_DESTS = ("stretch", "stretch_quantile", "stretch_target", "gamma")   # recorded only when given
+
+
+def _stretch_args(p):
+    g = p.add_argument_group("display brightness (blended colours only)")
+    g.add_argument("--stretch", choices=STRETCH_MODES, default=None,
+                   help="brighten a map whose blended colours read dark (e.g. a whole section of a few "
+                        "programs): quantile = scale every drawn pixel so that the --stretch-quantile of the drawn "
+                        "pixels' brightness (the brightest of R, G, B) is shown at --stretch-target of full "
+                        "brightness. Each colour keeps its hue and black (no molecule) stays black; only the "
+                        "display changes, and the Record, the <png>.json sidecar and the printed result say so "
+                        "('brightness stretched to the 99.5th percentile'); say it in the figure legend too. "
+                        "Applied to the map as drawn, before --fill-empty, --orient, --mask-roi, outlines and "
+                        "scale bar. Only for blended colours: draw factors in --pixel-mode blend (the default), "
+                        "draw hex with --soft. Default none (the colours as drawn)")
+    g.add_argument("--stretch-quantile", type=float, default=None, metavar="Q",
+                   help=f"with --stretch quantile: the share of drawn pixels at or below the reference brightness, "
+                        f"in (0, 1] (default {STRETCH_DEFAULTS['quantile']:g}); brighter pixels saturate")
+    g.add_argument("--stretch-target", type=float, default=None, metavar="T",
+                   help=f"with --stretch quantile: the brightness, in (0, 1], at which the reference is shown "
+                        f"(default {STRETCH_DEFAULTS['target']:g})")
+    g.add_argument("--gamma", type=float, default=None, metavar="G",
+                   help=f"with --stretch quantile: after the stretch each brightness b becomes b^(1/G); G > 1 "
+                        f"lifts dim pixels more than bright ones, G < 1 the opposite (default "
+                        f"{STRETCH_DEFAULTS['gamma']:g} = no change)")
+
+
+def stretch_spec(args, blended=True, why=""):
+    """The --stretch options as {'quantile', 'target', 'gamma'}, or None for no stretch. Exit 4 for a value out of
+    range, an option given without --stretch quantile, or a map that is not drawn in blended colours (`blended`: a
+    bool or a function asked only when --stretch is given; `why` says how to get one)."""
+    mode = getattr(args, "stretch", None) or "none"
+    vals = {k: getattr(args, d, None) for k, d in (("quantile", "stretch_quantile"), ("target", "stretch_target"),
+                                                   ("gamma", "gamma"))}
+    if mode not in STRETCH_MODES:
+        raise UserFixableError(f"--stretch must be one of {', '.join(STRETCH_MODES)}, got {mode!r}")
+    if mode == "none":
+        given = [f"--{d.replace('_', '-')}" for k, d in (("quantile", "stretch_quantile"),
+                                                         ("target", "stretch_target"), ("gamma", "gamma"))
+                 if vals[k] is not None]
+        if given:
+            raise UserFixableError(f"{', '.join(given)} {'needs' if len(given) == 1 else 'need'} --stretch quantile")
+        return None
+    out = {k: float(STRETCH_DEFAULTS[k] if v is None else v) for k, v in vals.items()}
+    for k, flag in (("quantile", "--stretch-quantile"), ("target", "--stretch-target")):
+        if not (math.isfinite(out[k]) and 0 < out[k] <= 1):
+            raise UserFixableError(f"{flag} must be in (0, 1], got {out[k]:g}")
+    if not (math.isfinite(out["gamma"]) and out["gamma"] > 0):
+        raise UserFixableError(f"--gamma must be > 0, got {out['gamma']:g}")
+    if not (blended() if callable(blended) else blended):
+        raise UserFixableError("--stretch brightens blended colours only; " + why)
+    return out
+
+
+def _ordinal(v):
+    """99.5 -> '99.5th', 99 -> '99th', 91 -> '91st'."""
+    s = f"{v:g}"
+    if "." in s or "e" in s:
+        return s + "th"
+    n = int(round(v))
+    return s + ("th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
+def stretch_note(spec):
+    """The sentence a figure legend gives for a stretched map."""
+    note = f"brightness stretched to the {_ordinal(spec['quantile'] * 100)} percentile"
+    if spec["target"] != STRETCH_DEFAULTS["target"]:
+        note += f" (shown at {spec['target'] * 100:g}% of full brightness)"
+    if spec["gamma"] != 1.0:
+        note += f", gamma {spec['gamma']:g}"
+    return note + "; display only"
+
+
+def apply_stretch(png, spec):
+    """Brighten a drawn map in place (display only): the brightness b of a pixel is the largest of its R, G, B
+    (0..1); over the drawn (non-black) pixels the spec['quantile'] of b is the reference r, and every drawn pixel's
+    colour is multiplied by min(1, b * target / r) ^ (1 / gamma) / b, so it keeps its hue, never clips a channel, and
+    black stays black (a drawn pixel never becomes black). Returns the record dict (gain, reference, pixels)."""
+    im = Image.open(png)
+    alpha = "A" in im.mode or "transparency" in im.info
+    a = np.asarray(im.convert("RGBA" if alpha else "RGB")).copy()
+    rgb = a[..., :3].astype(np.float64)
+    b = rgb.max(axis=2) / 255.0
+    on = b > 0
+    rec = {"mode": "quantile", **spec, "brightness": "the largest of R, G, B of a pixel, 0..1",
+           "pixels": "the drawn (non-black) pixels of the map as drawn, before --fill-empty, --orient and "
+                     "--mask-roi", "n_pixels": int(on.sum()), "note": stretch_note(spec)}
+    if not on.any():
+        rec.update(reference=None, gain=1.0, n_saturated=0)
+        return rec
+    ref = float(np.quantile(b[on], spec["quantile"]))
+    gain = spec["target"] / ref
+    nb = np.minimum(1.0, b[on] * gain)
+    sat = int((b[on] * gain >= 1.0).sum())
+    if spec["gamma"] != 1.0:
+        nb = nb ** (1.0 / spec["gamma"])
+    nb = np.maximum(nb, 1.0 / 255.0)             # a drawn pixel stays drawn: its brightest channel at least 1
+    a[..., :3][on] = np.clip(np.rint(rgb[on] * (nb / b[on])[:, None]), 0, 255).astype(np.uint8)
+    Image.fromarray(a, "RGBA" if alpha else "RGB").save(png, compress_level=rastmod.PNG_COMPRESS)
+    rec.update(reference=round(ref, 6), gain=round(gain, 6), n_saturated=sat)
+    return rec
+
+
+def _stretch_png(png, info, spec):
+    """--stretch on one drawn map: the Record (info['stretch']), the sidecar (info['sidecar']['stretch']) and
+    the log."""
+    if spec is None or info is None or tools.is_dry_run():
+        return info
+    rec = apply_stretch(png, spec)
+    info["stretch"] = rec
+    info.setdefault("sidecar", {})["stretch"] = {k: rec[k] for k in ("mode", "quantile", "target", "gamma",
+                                                                    "reference", "gain", "note")}
+    log.info("%s: %s (reference brightness %s, gain %.3g)", Path(png).name, rec["note"],
+             "-" if rec["reference"] is None else f"{rec['reference']:.3f}", rec["gain"])
     return info
 
 
@@ -1973,6 +2099,7 @@ def register(subparsers):
                         "molecules there. A highlight panel then shows exactly the pixels the label owns in "
                         "the full map drawn with the same pixel rule. Uses --pixel-mode majority (or "
                         "--island-smooth N when that is given). Not with --others")
+    _stretch_args(q)
     g = q.add_argument_group("enlarge rare labels for visibility (display only)")
     g.add_argument("--grow", action="append", default=[], metavar="K,K:UM",
                    help="after the map is drawn, every pixel that holds at least --grow-min molecules of label K "
@@ -2083,6 +2210,7 @@ def register(subparsers):
                    help="recolour the model from a K/hex table")
     q.add_argument("--radius", type=float, metavar="UM", help="max distance (um) from a pixel to a hexagon centre "
                                                               "(default: the hexagon side from the model id)")
+    _stretch_args(q)
     g = q.add_argument_group("single-factor heatmap")
     g.add_argument("--heat", type=int, metavar="K",
                    help="draw factor K's hexagon posterior on a ramp from dark grey (0) to pale yellow (vmax), every "
@@ -2334,7 +2462,8 @@ def _run(args, what, draw_one):
     if mask is not None:
         inputs["mask_roi"] = {"file": mask["file"], "rule": MASK_RULE,
                               "rois": [{"name": n, "hash": h} for n, h in zip(mask["names"], mask["hashes"])]}
-    params = {k: v for k, v in vars(args).items() if k not in ("func",) and not k.startswith("_")}
+    params = {k: v for k, v in vars(args).items() if k not in ("func",) and not k.startswith("_")
+              and not (k in STRETCH_DESTS and v is None)}
     params["elapsed_s"] = round(time.time() - t0, 2)
     infos = _jsonable(infos)
     prov = tools.write_provenance(out, kind=kind, inputs=inputs, outputs=outputs, params=params,
@@ -2354,6 +2483,8 @@ def _run(args, what, draw_one):
             how += f"; only inside {' + '.join(i['mask_roi']['names'])}"
         if i.get("grow"):
             how += f"; {grow_note(i['grow']['labels'], short=True)}"
+        if i.get("stretch"):
+            how += f"; {i['stretch']['note']}"
         lines.append(f"{i['path']}  {w}x{h} px at {res}  ({i.get('layer') or i.get('kind')}; {how})")
         if (i.get("mask_roi") or {}).get("warning"):
             lines.append(f"  WARNING: {i['mask_roi']['warning']}")
@@ -2384,6 +2515,12 @@ def run_factors(args):
         if ch or hexes or tables or args.others or args.others_as_background:
             raise UserFixableError("--groups colours every label by its group: drop --channels/--colors/--others")
         groups = grpmod.load_groups(args.groups)
+    mode = lambda: pixel_mode_for(args.pixel_mode, args.top_only, args.island_smooth,  # noqa: E731
+                                  args.others_as_background)
+    st = stretch_spec(args, blended=lambda: mode() == "blend",
+                      why="this map is drawn with one label colour per molecule or pixel (--top-only, --pixel-mode "
+                          "top or majority, --island-smooth or --others-as-background), exactly as the key shows it. "
+                          "Use --pixel-mode blend (the default) without those options, or drop --stretch")
 
     def what(ds):
         lays = laymod.resolve_many(ds, args.layers)
@@ -2404,7 +2541,7 @@ def run_factors(args):
                 groups, ly, [{"image": Path(png).name, "layer": ly.id, "K": k, "name": g, "color": h}
                              for k, g, h in legend])
             info["groups"] = str(groups.source)
-        return info
+        return _stretch_png(png, info, st)
     return _run(args, what, one)
 
 
@@ -2466,6 +2603,8 @@ def run_hex_heat(args):
     import copy
     if args.soft or args.colors:
         raise UserFixableError("--heat colours one factor's posterior: drop --soft/--colors")
+    if stretch_spec(args) is not None:
+        raise UserFixableError("--heat has its own brightness rule (--vmax): drop --stretch")
     k = int(args.heat)
     fixed_vmax = _vmax_arg(args.vmax)
     multi = (args.sample or "").lower() == "all"
@@ -2538,14 +2677,17 @@ def run_hex(args):
     hexes, tables = split_colors(args.colors)
     if hexes:
         raise UserFixableError("draw hex --colors takes LAYER:TSV only")
+    st = stretch_spec(args, blended=bool(args.soft),
+                      why="without --soft every hexagon is drawn in its top factor's colour, exactly as the key "
+                          "shows it. Add --soft (a P-weighted blend), or drop --stretch")
 
     def what(ds):
         mid = hex_model(ds)
         _check_overrides(tables, [laymod.resolve(ds, mid)])
         return [(mid, f"{M.safe_name(mid)}-hex")]
-    return _run(args, what, lambda ds, m, fr, png: draw_hex(
+    return _run(args, what, lambda ds, m, fr, png: _stretch_png(png, draw_hex(
         ds, fr, png, model=m, top_only=not args.soft, radius=args.radius, refresh=args.refresh,
-        color_table=layer_override(tables, m), source=args.source))
+        color_table=layer_override(tables, m), source=args.source), st))
 
 
 def run_raster(args):

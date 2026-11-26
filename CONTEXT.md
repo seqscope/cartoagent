@@ -215,6 +215,11 @@ A region of interest on one Sample, in the Catalog's micrometre coordinates, kep
 that CartoScope and every tool read the same shape; one file may hold several ROIs.
 _Avoid_: mask, selection, bounding box (a box is not an ROI until it is written as one)
 
+**Overlay**:
+A YAML file of marks (lines, polygons, circles, markers with text) in micrometre coordinates, drawn over the images
+of a `plot panel` figure; it adds to the picture and never changes the data.
+_Avoid_: annotation layer (annotation means naming labels)
+
 **Field**:
 A fixed-size rectangular ROI chosen for a magnified view: the W x H µm window where the target Factors or genes are
 strongest, with its score against the Sample's mean.

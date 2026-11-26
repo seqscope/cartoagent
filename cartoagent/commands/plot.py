@@ -88,6 +88,8 @@ OTHER_K = -2                         # the lumped 'All other <layer> labels' row
 DOT_PSEUDO = 0.5                     # log2oe pseudocount of lumped cells (as summaries.PSEUDO)
 COL_WRAP_MM = 32.0                   # crosstab: column names longer than this are wrapped (layout only)
 ROW_WRAP_MM = 60.0                   # crosstab: row names longer than this are wrapped (layout only)
+COMPOSITION_ORDERS = ("given", "share")             # composition --segment-order
+COMPOSITION_LEGEND_POS = ("right", "below", "none")  # composition --legend-pos
 
 
 # ---------------------------------------------------------------- argument plumbing
@@ -185,6 +187,28 @@ def register(subparsers):
     p.add_argument("--group-by", choices=("roi", "layer"), default="roi", help="bar grouping (default roi)")
     p.add_argument("--segment-labels", choices=("K", "name", "none"), default=None,
                    help="text inside wide segments (default K; grouped tables: name)")
+    p.add_argument("--segment-order", choices=COMPOSITION_ORDERS, default=None,
+                   help="order of the segments in each bar and of the lines of the key: given (the order of the "
+                        "labels in the input table) or share (largest share over all bars first; with label "
+                        "groups the background groups, e.g. 'Other', go last). The lumped 'other labels' segment "
+                        "is always last. Default: labels by share, label groups in the order of the groups file")
+    p.add_argument("--legend-pos", choices=COMPOSITION_LEGEND_POS, default=None,
+                   help="where the key goes: right (default), below (under the x-axis title, its lines in as "
+                        "many columns as fit the width of the bars) or none (no key)")
+    p.add_argument("--legend-title", action="append", default=None, metavar="TEXT",
+                   help="heading of the key (default: the layer id, e.g. t12-f48); a blank TEXT ('') draws no "
+                        "heading. Repeatable: one per layer, in the order of the layers")
+    p.add_argument("--no-coverage", action="store_true",
+                   help="leave out the coverage column at the right of the bars (and its heading)")
+    p.add_argument("--xlabel", metavar="TEXT",
+                   help="x-axis title (default '%% of labeled mass', with --missing '%% of molecules'); a blank "
+                        "TEXT ('') draws none")
+    p.add_argument("--bar-labels", metavar="COLUMN[:sum]",
+                   help="print a value beside each bar, from a column of the input table, headed by the column "
+                        "name: COLUMN takes the bar's one value (the same on every row of that ROI and layer, e.g. a "
+                        "cell count you added to the table); COLUMN:sum adds the column up over the bar's labels "
+                        "(e.g. n_molecules:sum, the labeled molecules). Whole numbers are printed with thousands "
+                        "separators (12,034). E.g. --bar-labels n_molecules:sum")
     _groups_arg(p)
     p.set_defaults(func=run_composition, label_mode=None)
 
@@ -459,9 +483,12 @@ def register(subparsers):
     p.add_argument("--scale-bar-where", choices=PP.BAR_PLACES, default=None,
                    help="draw the scale bar in the print style: a bar 0.5 mm thick with its label beside it, in "
                         "readable units ('200 µm', '2 mm'). black-space puts it in the lowest empty (background) "
-                        "place of the map; lower-left and lower-right in that corner. Default: the print style "
+                        "place of the map; lower-left, lower-right, upper-left and upper-right in that corner, "
+                        "1.2 mm from its two edges, so the same place on every image of one size (for a row of "
+                        "items that must look alike, give every item the same corner). Default: the print style "
                         "at lower-right when --scale-bar-pt or --scale-bar-label is given, else a thin bar with "
-                        "its label above it")
+                        "its label above it. When --legend-inside-where puts the legend in the bar's corner, the "
+                        "bar goes to the nearest free corner (said in the log)")
     p.add_argument("--scale-bar-pt", type=float, metavar="PT",
                    help="size of the scale bar label in points, e.g. 7 (the same as --text-pt scalebar=PT)")
     p.add_argument("--scale-bar-label", metavar="TEXT",
@@ -477,6 +504,34 @@ def register(subparsers):
                         "half when two are level. Colours and names: COLORS.tsv (a `cartoagent "
                         "draw` legend.tsv), --colors LAYER:TSV or -d. Give it once for every image, or once per "
                         "image in order ('-' for an image without one)")
+    p.add_argument("--legend-inside-where", choices=PP.INSIDE_PLACES, default=None,
+                   help="where the --legend-inside legend goes. auto (the default): the first empty place, as "
+                        "described there, so it can differ from image to image. upper-left, upper-right, "
+                        "lower-left, lower-right: that corner on every image, also over the map (then in a box, "
+                        "see --legend-inside-box). top-row, bottom-row: all entries in one row along the top or "
+                        "bottom edge, starting at the left, on a second row only when wider than the map. A scale "
+                        "bar in the same corner goes to another corner (said in the log)")
+    p.add_argument("--legend-inside-ncol", type=int, metavar="N",
+                   help="columns of the --legend-inside legend (default 1; with top-row or bottom-row as many as "
+                        "the entries, so one row)")
+    p.add_argument("--legend-inside-box", nargs="?", const="on", default=None, metavar="on|off|KEY=VALUE,..",
+                   help="a box behind the --legend-inside legend so that it reads over the map: on, off, or its "
+                        "look as a comma list of fill=HEX (default: the --background colour), alpha=0..1 (0.6), "
+                        "edge=HEX or none (default: the text colour), edge-pt=PT (0.3) and pad-mm=MM (0.5), e.g. "
+                        "fill=#000000,alpha=0.6,edge=#ffffff,edge-pt=0.3,pad-mm=0.5. Default: no box where the "
+                        "legend lies in empty space; a box when a corner or row of --legend-inside-where has "
+                        "over 0.3 %% drawn under it, and when auto finds no place under 5 %% drawn (said in the "
+                        "log)")
+    p.add_argument("--legend-inside-chip", choices=PP.INSIDE_CHIPS, default=None,
+                   help="the colour mark of each --legend-inside line: square (the default: a 1.6 mm colour "
+                        "square, then 'K name') or number (the label number K written inside a larger colour "
+                        "square, in white or black whichever reads on that colour, then the name)")
+    p.add_argument("--legend-inside-weight", choices=PP.INSIDE_WEIGHTS, default=None,
+                   help="weight of the --legend-inside text (default bold)")
+    p.add_argument("--legend-inside-offset-mm", metavar="DX,DY",
+                   help="with a corner or row of --legend-inside-where: the space in mm between the legend (its "
+                        "box) and the side edge, then the top or bottom edge of the image (default 1.2,1.2, as "
+                        "the scale bar)")
     p.add_argument("--legend-shares", metavar="COMPOSITION.tsv[:ROI]",
                    help="with --legend-inside: add each label's share to its line ('K name 77.7%%'), 100 x the "
                         "`fraction` column of a `cartoagent composition` table, to one decimal; name the ROI when "
@@ -496,6 +551,19 @@ def register(subparsers):
                                                                     "image bounds in µm). Repeatable")
     p.add_argument("--roi-style", choices=("dashed", "solid"), default="dashed",
                    help="line of the --roi outlines (default dashed)")
+    p.add_argument("--overlay", action="append", default=[], metavar="FILE.yaml",
+                   help="marks drawn over every image that has µm bounds, from a YAML file with one list "
+                        "`overlays:`; each entry is a layer, drawn in the order given, in the image's µm frame "
+                        "and orientation (as --roi). Kinds: lines (file: GeoJSON lines; feature, style "
+                        "solid|dashed|dotted, width_pt, color), polygons (file: GeoJSON; feature, edge colour or "
+                        "none, fill colour or \"@PROPERTY\" for one colour per value, colors, alpha, style, "
+                        "width_pt), circles (file: TSV; x, y column names, r_um, style, width_pt, color), markers "
+                        "(file: TSV; x, y, text column names, shape arrowhead|dot, size_mm, text_pt, color, r_um = "
+                        "the tip stops this far from the point, direction auto|N|NE|E|SE|S|SW|W|NW = the side of "
+                        "the point the mark and its text stand on; auto: the free side nearest the image centre, "
+                        "inside the map, clear of other marker texts, the legend inside the map and the scale "
+                        "bar). Any layer: `key: TEXT` adds a line to the --legend-inside legend. Paths are read "
+                        "relative to the file. Writes OUT.overlays.tsv, one row per drawn mark. Repeatable")
     p.add_argument("--roi-labels", nargs="?", const="name", choices=("name", "none"), default=None,
                    help="write each ROI's name (the name CartoScope shows) beside its outline, in bold with a "
                         "thin halo, at --roi-label-pt at print: outside the outline, on the side with the most "
@@ -900,8 +968,11 @@ def _finish(fig, prefix, args, inputs, params, notes=None, native_pdf_images=Fal
     written = getattr(args, "_written", None)
     if isinstance(written, list):
         entry = {"prefix": str(prefix), "pdf": paths[0], "png": paths[1], "provenance": str(prov) if prov else None}
-        if len(paths) > 2:                     # e.g. the .svg of `plot panel --svg`
+        if len(paths) > 2 and str(paths[2]).endswith(".svg"):      # the .svg of `plot panel --svg`
             entry["svg"] = paths[2]
+        tables = [q for q in paths[2:] if str(q).endswith(".tsv")]   # e.g. OUT.overlays.tsv of --overlay
+        if tables:
+            entry["tables"] = tables
         if trim:
             entry["trim"] = dict(trim.report)
             entry["size_mm"] = trim.report["size_mm"]
@@ -1010,10 +1081,13 @@ def _kv(d):
 
 # ---------------------------------------------------------------- composition
 
-def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, sort_k=False):
+def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, sort_k=False, order=None,
+                     last=None):
     """Segments per bar. Returns (bars, kept, lumped): bars = [(roi, layer, coverage, [(K|'other'|
     'missing', width)])], kept = {layer: [K by total fraction]}, lumped = {layer: {K: max fraction}}.
-    keep = {layer or '*': [K]}: labels always kept (added to the --top / --min-fraction selection)."""
+    keep = {layer or '*': [K]}: labels always kept (added to the --top / --min-fraction selection).
+    order (--segment-order): None = by total fraction (by K with sort_k); 'given' = the order of the labels in
+    `df`; 'share' = by total fraction with the K of last = {layer: {K}} (background groups) at the end."""
     kept, lumped = {}, {}
     keep = keep or {}
     for lay in layers:
@@ -1028,7 +1102,13 @@ def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, so
             log.warning("%s: --keep label(s) %s not in the table", lay, absent)
         keep_set = set(auto) | set(forced)
         keep_l = [k for k in tot.index if k in keep_set]
-        kept[lay] = sorted(int(k) for k in keep_l) if sort_k else [int(k) for k in keep_l]
+        if order == "given":
+            kept[lay] = [int(k) for k in dict.fromkeys(d["K"]) if k in keep_set]
+        elif order == "share":
+            back = (last or {}).get(lay, set())
+            kept[lay] = [int(k) for k in keep_l if int(k) not in back] + [int(k) for k in keep_l if int(k) in back]
+        else:
+            kept[lay] = sorted(int(k) for k in keep_l) if sort_k else [int(k) for k in keep_l]
         lumped[lay] = {int(k): float(mx[k]) for k in tot.index if k not in keep_set and mx[k] > 0}
     bars = []
     for roi in rois:
@@ -1052,6 +1132,7 @@ def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, so
 def run_composition(args):
     _start(args)
     df = _read(args.inputs, "composition")
+    bar_values = _bar_label_values(args, df)      # --bar-labels: from the table as read (before --groups)
     df, grouped = _apply_groups(df, args, "composition")
     if args.top is None:
         args.top = 0 if grouped else 10
@@ -1075,8 +1156,14 @@ def run_composition(args):
     keep = parse_keep(args.keep)
     if grouped:   # all groups with mass, in group order
         df = df[df.groupby(["layer", "K"])["fraction"].transform("max") > 0]
+    seg_order = getattr(args, "segment_order", None)
+    last = {}
+    if seg_order == "share" and grouped and "background" in df.columns:     # background groups ('Other') go last
+        bg = df["background"].map(lambda b: bool(b) if isinstance(b, (bool, np.bool_))
+                                  else str(b).strip().lower() in G.TRUE)
+        last = {lay: set(df.loc[bg & (df.layer == lay), "K"].astype(int)) for lay in layers}
     bars, kept, lumped = composition_bars(df, layers, rois, args.top, args.min_fraction, args.missing, keep,
-                                          sort_k=grouped)
+                                          sort_k=grouped, order=seg_order, last=last)
     for lay, lm in lumped.items():
         if lm:
             log.info("%s: lumped %d label(s) into 'other' (max fraction %.3f): %s", lay, len(lm),
@@ -1126,21 +1213,45 @@ def run_composition(args):
                 cmap.get(k, P.colmod.MISSING_HEX)
             ax.barh(yy * yscale, w, left=left, height=bar_h * yscale, color=c, edgecolor="white", lw=0.4)
             if args.segment_labels != "none" and not isinstance(k, str) and w * plot_w >= 3.5:
-                txt = str(k) if args.segment_labels == "K" else P.shorten_genes(
-                    P.name_map(tables[lay]).get(k, str(k)), getattr(args, "name_genes", None))
-                if args.segment_labels == "K" or len(txt) * 1.2 < w * plot_w:
+                if args.segment_labels == "K" and grouped:     # the label numbers the group holds, not its position
+                    txt = _group_k_text(args, k, P.name_map(tables[lay]).get(k, str(k)), members.get(lay))
+                else:
+                    txt = str(k) if args.segment_labels == "K" else P.shorten_genes(
+                        P.name_map(tables[lay]).get(k, str(k)), getattr(args, "name_genes", None))
+                if (args.segment_labels == "K" and not grouped) or len(txt) * 1.2 < w * plot_w:
                     ax.text(left + w / 2, yy * yscale, txt, ha="center", va="center",
                             fontsize=plt_small(), color=P.text_color(c))
             left += w
-        ax.text(1.02, yy * yscale, f"{cov:.0%}", ha="left", va="center", transform=ax.get_yaxis_transform(),
-                fontsize=plt_small(), color=P.MUTED)
-    ax.text(1.02, -0.6 * step * yscale, "coverage", ha="left", va="bottom", transform=ax.get_yaxis_transform(),
-            fontsize=plt_small(), color=P.MUTED)
+        if not args.no_coverage:
+            ax.text(1.02, yy * yscale, f"{cov:.0%}", ha="left", va="center", transform=ax.get_yaxis_transform(),
+                    fontsize=plt_small(), color=P.MUTED)
+    if not args.no_coverage:
+        ax.text(1.02, -0.6 * step * yscale, "coverage", ha="left", va="bottom",
+                transform=ax.get_yaxis_transform(), fontsize=plt_small(), color=P.MUTED)
+    # the columns at the right of the bars, in mm from the bars' left edge: where the key may start
+    right_mm = plot_w + (0.02 * plot_w + _width_mm(["coverage"] + [f"{b[2]:.0%}" for b in bars], plt_small())
+                         if not args.no_coverage else 0.0)
+    shown_values = {}
+    if bar_values is not None:
+        heading, values = bar_values
+        x_mm = right_mm + (2.5 if not args.no_coverage else 0.02 * plot_w)
+        for b, yy in zip(bars, ys):
+            txt = values.get((b[0], b[1]), "")
+            shown_values[f"{b[0]}|{b[1]}"] = txt
+            ax.text(x_mm / plot_w, yy * yscale, txt, ha="left", va="center",
+                    transform=ax.get_yaxis_transform(), fontsize=plt_small(), color=P.MUTED)
+        ax.text(x_mm / plot_w, -0.6 * step * yscale, heading, ha="left", va="bottom",
+                transform=ax.get_yaxis_transform(), fontsize=plt_small(), color=P.MUTED)
+        right_mm = x_mm + _width_mm([heading] + list(shown_values.values()), plt_small())
     ax.set_yticks([yy * yscale for yy in ys], ticks)
     ax.set_ylim(max(ys) * yscale + 0.5 * bar_h * yscale + 0.02, -0.5 * bar_h * yscale - 0.02)
     ax.set_xlim(0, 1)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0", "25", "50", "75", "100"])
-    ax.set_xlabel("% of molecules" if args.missing else "% of labeled mass")
+    xlabel = getattr(args, "xlabel", None)
+    if xlabel is None:
+        xlabel = "% of molecules" if args.missing else "% of labeled mass"
+    if xlabel.strip():
+        ax.set_xlabel(xlabel)
     ax.spines["left"].set_visible(False)
     ax.tick_params(axis="y", length=0)
     if multi:
@@ -1162,20 +1273,129 @@ def run_composition(args):
         extra = [(f"other labels ({len(lumped[lay])})", P.OTHER_COLOR)] if lumped[lay] else []
         if args.missing:
             extra.append(("missing", P.MISSING_COLOR))
-        entries = _entries(args, tables[lay], kept[lay], members.get(lay)) + extra
+        if grouped and args.label_mode == "K":       # the label numbers each group holds, not its position
+            cmap, nmap = P.color_map(tables[lay]), P.name_map(tables[lay])
+            entries = [(_group_k_text(args, k, nmap.get(k, str(k)), members.get(lay)),
+                        cmap.get(k, P.colmod.MISSING_HEX)) for k in kept[lay]] + extra
+        else:
+            entries = _entries(args, tables[lay], kept[lay], members.get(lay)) + extra
         specs.append({"title": lay, "entries": entries})
-    P.place_legends(fig, specs, 26 + plot_w + 14, 8 + plot_h + (3 if title else 0) + title_extra)
+    titles = getattr(args, "legend_title", None)
+    if titles is not None:
+        if len(titles) > len(specs):
+            raise UserFixableError(f"{len(titles)} --legend-title given for {len(specs)} key(s) (one per layer "
+                                   f"shown: {', '.join(s['title'] for s in specs)}): give at most {len(specs)}")
+        for s, t in zip(specs, titles):
+            s["title"] = t if t.strip() else None
+    pos = getattr(args, "legend_pos", None) or "right"
+    new_look = args.no_coverage or bar_values is not None
+    if pos == "right":
+        P.place_legends(fig, specs, 26 + (right_mm + 3.5 if new_look else plot_w + 14),
+                        8 + plot_h + (3 if title else 0) + title_extra)
+    elif pos == "below" and specs:
+        _legends_below(fig, ax, specs, 26 + right_mm)
     prefix = _out_prefix(args, "composition", args.inputs[0])
-    _finish(fig, prefix, args, {"tables": args.inputs},
-            {"rois": rois, "layers": layers, "top": args.top, "min_fraction": args.min_fraction,
-             "keep": keep, "missing": args.missing, "label_mode": args.label_mode, "roi_identity": identity,
-             "groups": getattr(args, "groups", None), "grouped": grouped},
+    params = {"rois": rois, "layers": layers, "top": args.top, "min_fraction": args.min_fraction,
+              "keep": keep, "missing": args.missing, "label_mode": args.label_mode, "roi_identity": identity,
+              "groups": getattr(args, "groups", None), "grouped": grouped}
+    # the looks added later: recorded only when given, so that the Record of a call without them is as before
+    for key, val in (("segment_order", seg_order), ("legend_pos", getattr(args, "legend_pos", None)),
+                     ("legend_title", titles), ("coverage", False if args.no_coverage else None),
+                     ("xlabel", getattr(args, "xlabel", None)), ("bar_labels", getattr(args, "bar_labels", None))):
+        if val is not None:
+            params[key] = val
+    _finish(fig, prefix, args, {"tables": args.inputs}, params,
             {"lumped": {k: v for k, v in lumped.items() if v}, "color_sources": pal.sources})
+    extra = {"bar_labels": shown_values} if bar_values is not None else {}
     return _result(args, "composition", rois=rois, layers=layers, roi_identity=identity, grouped=grouped,
                    shown={lay: ks for lay, ks in kept.items()},
                    lumped={lay: sorted(lm) for lay, lm in lumped.items() if lm},
                    coverage={f"{b[0]}|{b[1]}": round(b[2], 4) for b in bars},
-                   color_sources=dict(pal.sources))
+                   color_sources=dict(pal.sources), **extra)
+
+
+def _group_k_text(args, k, name, members):
+    """--label-mode K (or --segment-labels K) on a grouped table: the label numbers the group holds ('10, 37'),
+    from the table's members column; a background group, or a table without members, shows its name."""
+    mem = (members or {}).get(int(k))
+    return P.members_text(mem, getattr(args, "max_members", None)) if mem else str(name)
+
+
+def _width_mm(texts, size):
+    """Width in mm of the widest of `texts` at `size` pt."""
+    return max((_text_width_pt(str(t), size) for t in texts), default=0.0) * 25.4 / 72
+
+
+def _legends_below(fig, ax, specs, right_mm, gap=2.0):
+    """composition --legend-pos below: the keys under the x-axis title, from the left edge of the row names, each
+    in as many columns as fit the width up to `right_mm` (the right end of the bars and their columns)."""
+    r = P.renderer(fig)
+    s = 25.4 / fig.dpi
+    bb = ax.get_tightbbox(r)
+    x, y = bb.x0 * s, bb.y0 * s - gap
+    width = right_mm - x
+    for spec in specs:
+        for nc in range(max(1, len(spec["entries"])), 0, -1):
+            legs, _, right = P.place_legends(fig, [dict(spec, ncol=nc)], x, y)
+            legs[0].remove()
+            if right - x <= width:
+                break
+        spec["ncol"] = nc
+    return P.place_legends(fig, specs, x, y, max_width=width)
+
+
+def _bar_label_values(args, df):
+    """--bar-labels COLUMN[:sum]: (heading, {(roi as shown, layer): text}) from the composition table as read,
+    or None without the option. COLUMN: the bar's one value; COLUMN:sum: the column added up over its labels."""
+    spec = getattr(args, "bar_labels", None)
+    if spec is None:
+        return None
+    col, _, how = str(spec).partition(":")
+    col, how = col.strip(), how.strip()
+    if how not in ("", "sum"):
+        raise UserFixableError(f"--bar-labels {spec}: write COLUMN (the bar's one value) or COLUMN:sum (added up "
+                               f"over the bar's labels), e.g. n_molecules:sum")
+    usable = [c for c in df.columns if not c.startswith("_")]
+    if col not in usable:
+        raise UserFixableError(f"--bar-labels: no column '{col}' in the table; its columns are {', '.join(usable)}")
+    d = df.copy()
+    d["K"] = pd.to_numeric(d["K"], errors="coerce")
+    d = d[d["K"] >= 0]
+    level = log.level
+    log.setLevel(logging.ERROR)        # the ROI labels are logged once, by the figure itself
+    try:
+        unit_rois(d, ["roi", "layer", "K"])
+    finally:
+        log.setLevel(level)
+    out = {}
+    for (roi, lay), g in d.groupby(["roi", "layer"], sort=False):
+        vals = g[col]
+        if how == "sum":
+            num = pd.to_numeric(vals, errors="coerce")
+            if num.isna().any():
+                raise UserFixableError(f"--bar-labels {col}:sum: the column '{col}' holds values that are not "
+                                       f"numbers (ROI {roi}, layer {lay}); give a column of numbers")
+            v = float(num.sum())
+        else:
+            seen = vals.dropna().unique()
+            if len(seen) > 1:
+                raise UserFixableError(f"--bar-labels {col}: the column has {len(seen)} different values in the bar "
+                                       f"of ROI {roi}, layer {lay}; give {col}:sum to add them up, or a column "
+                                       f"with one value per ROI and layer")
+            v = seen[0] if len(seen) else ""
+        out[(roi, lay)] = _value_text(v)
+    return col, out
+
+
+def _value_text(v):
+    """A --bar-labels value as printed: whole numbers with thousands separators, other numbers to 3 digits."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if not np.isfinite(f):
+        return ""
+    return f"{int(round(f)):,}" if float(f).is_integer() else f"{f:.3g}"
 
 
 def plt_small():
@@ -3504,6 +3724,13 @@ def _run_panel(args):
     _start(args)
     from PIL import Image
     from cartoagent import figures as F
+    overlays = []                                 # --overlay: read and checked before anything is drawn
+    if getattr(args, "overlay", None):
+        from cartoagent import overlays as OV
+        overlays = [OV.load(f) for f in args.overlay]
+    overlay_keys = OV.key_entries(overlays) if overlays else []
+    overlay_marks = any(lay["kind"] == "markers" for ov in overlays for lay in ov["layers"])
+    overlay_rec, overlay_rows = [], []
     printing = getattr(args, "print_width_mm", None)
     if printing is not None and printing <= 0:
         raise UserFixableError("--print-width-mm must be > 0")
@@ -3655,6 +3882,7 @@ def _run_panel(args):
         letters = F.letters_from(first, n)
     inset = _inset_meta(args, metas) if getattr(args, "inset", None) else None
     inside = _inside_specs(args, metas)
+    inside_look = _inside_look(args, any(inside))
     shares = PP.read_shares(args.legend_shares) if getattr(args, "legend_shares", None) else None
     if shares and not any(inside):
         raise UserFixableError("--legend-shares adds shares to the lines of --legend-inside: give that too")
@@ -3667,7 +3895,8 @@ def _run_panel(args):
         locator = overview_box(args.overview_box, metas)
     print_bar = any(getattr(args, a, None) is not None for a in ("scale_bar_where", "scale_bar_pt",
                                                                  "scale_bar_label"))
-    extras = {"strips": [], "legend_inside": [], "scale_bars": [], "inset": None, "locators": [], "tile_titles": []}
+    extras = {"strips": [], "legend_inside": [], "scale_bars": [], "inset": None, "locators": [], "tile_titles": [],
+              "scale_bar_moved": []}
     pal = Palette(args)
     gap = 2.0
     gut = 0.0                    # print layout, letters left: a gutter as wide as the widest letter before each panel
@@ -3710,7 +3939,7 @@ def _run_panel(args):
     rois = []
     for r in args.roi:
         from cartoagent.roi import load_rois
-        rois += load_rois(r)
+        rois += load_rois(r, merge=False)         # drawn one by one: two features may share a name, or have none
     roi_colors, roi_label_colors, roi_names, roi_rec = _roi_styles(args, rois)
     # the panel's own bar goes on the last image that has a scale and no bar of its own (`cartoagent draw
     # --scalebar` notes its bar in the sidecar); a second bar over the first would be unreadable
@@ -3827,7 +4056,11 @@ def _run_panel(args):
             if inset is not None and inset["panel"] == i:
                 extras["inset"] = _draw_inset(fig, ax, cv, m, inset, args, pt, empty())
             if inside[i]:
-                extras["legend_inside"].append(_draw_inside(cv, empty(), m, inside[i], shares, pal, args, pt))
+                extras["legend_inside"].append(_draw_inside(cv, empty(), m, inside[i], shares, pal, args, pt,
+                                                            inside_look, **({"more": overlay_keys} if overlay_keys
+                                                                            else {})))
+            # a legend at a fixed place: a scale bar that would lie on it goes to another corner
+            fixed_key = bool(inside[i]) and inside_look is not None and inside_look["where"] != "auto"
             if i in bars and print_bar:
                 from cartoagent.commands.draw import expansion_note
                 ref = max(k["extent_tissue_um"][0] for k in (
@@ -3838,7 +4071,9 @@ def _run_panel(args):
                 extras["scale_bars"].append(dict(PP.print_scale_bar(
                     cv, sb_len, m["extent_tissue_um"][0] / w, pt["scalebar"], where=where,
                     label=args.scale_bar_label, color=args.scale_bar_color, suffix=note or None,
-                    fs=empty() if (where == "black-space" or space or roi_names) else None), image=m["path"]))
+                    fs=empty() if (where == "black-space" or space or roi_names or overlay_marks) else None,
+                    move=fixed_key),
+                    image=m["path"]))
             elif i in bars:
                 from cartoagent.commands.draw import expansion_note
                 # the bar length fits the widest panel of the figure, or of its row with --same-scale (one bar per
@@ -3846,10 +4081,22 @@ def _run_panel(args):
                 ref = max(k["extent_tissue_um"][0] for k in (
                     [k for k in row if "extent_um" in k] if getattr(args, "same_scale", False) else known))
                 note = expansion_note(m["expansion"]) or ("expansion-corrected" if any(e != 1 for e in exps) else "")
-                sb_len = P.scale_bar(ax, args.scale_bar or P.nice_length(ref * 0.25), units_per_um=m["expansion"],
-                                     color=args.scale_bar_color, label_suffix=note or None, fontsize=pt["scalebar"])
-                if roi_names:                     # the names keep clear of this bar too
-                    empty().take(*_thin_bar_box(m, w, h, sb_len, pt["scalebar"], note or None))
+                sb_um = args.scale_bar or P.nice_length(ref * 0.25)
+                bar_at = _thin_bar_corner(empty(), m, w, h, sb_um, pt["scalebar"], note or None) if fixed_key \
+                    else "lower-right"
+                if bar_at != "lower-right":
+                    extras["scale_bar_moved"].append({"image": m["path"], "from": "lower-right", "to": bar_at})
+                sb_len = P.scale_bar(ax, sb_um, units_per_um=m["expansion"],
+                                     color=args.scale_bar_color, label_suffix=note or None, fontsize=pt["scalebar"],
+                                     **({"loc": bar_at.replace("-", " ")} if bar_at != "lower-right" else {}))
+                if roi_names or overlay_marks:    # the names and marker texts keep clear of this bar too
+                    empty().take(*_thin_bar_box(m, w, h, sb_len, pt["scalebar"], note or None, bar_at))
+            if overlays and b:                    # after the inset, the legend and the scale bar
+                recs, rows_ = OV.draw(ax, cv, overlays, m, place, empty() if (overlay_marks or roi_names) else None)
+                overlay_rec.append({"image": m["path"], "layers": recs})
+                overlay_rows += rows_
+            elif overlays:
+                log.warning("%s: --overlay needs image bounds in um (sidecar/provenance); not drawn", imgs[i])
             if roi_names and rois and b:          # last: after the inset, the legend and the scale bar
                 drawn_lines = []                  # the inset's field box, a locator box and its connectors
                 if inset is not None and inset["panel"] == i and extras["inset"]:
@@ -3896,9 +4143,20 @@ def _run_panel(args):
         extras["roi_style"] = args.roi_style
     if roi_rec:                  # --roi-labels / --roi-colors / --roi-highlight: where each name went, the colours
         extras["roi"] = roi_rec
+    if overlays:                 # --overlay: the layers as read, what each drew per image, and the table of marks
+        if overlay_keys and not any(inside):
+            log.info("--overlay: the `key:` lines are not shown: they go into the legend inside the map, and no "
+                     "--legend-inside is given")
+        extras["overlays"] = {"layers": OV.layer_params(overlays), "images": overlay_rec,
+                              "table": f"{prefix}.overlays.tsv"}
+        panel_save = saver
+
+        def saver(fig, prefix):                   # the table is one of the outputs of the Record
+            return panel_save(fig, prefix) + [OV.write_table(f"{prefix}.overlays.tsv", overlay_rows)]
     _finish(fig, prefix, args, {"images": [str(p) for p in imgs], "rois": args.roi,
                                 "overview": args.overview if ov else None,
                                 **({"inset": args.inset} if inset else {}),
+                                **({"overlays": OV.record_inputs(overlays)} if overlays else {}),
                                 **({"legend_shares": shares[2]} if shares else {})},
             {"titles": titles, "ncol": ncol, "panel_mm": pw, "scale_bar_um": sb_len, "mm_per_um": mm_per_um,
              "images_with_own_scale_bar": own,
@@ -4155,7 +4413,36 @@ def _inside_specs(args, metas):
             for s, m in zip(specs, metas)]
 
 
-def _draw_inside(cv, fs, m, spec, shares, pal, args, pt):
+INSIDE_LOOK_OPTIONS = (("--legend-inside-where", "legend_inside_where"), ("--legend-inside-ncol", "legend_inside_ncol"),
+                       ("--legend-inside-box", "legend_inside_box"), ("--legend-inside-chip", "legend_inside_chip"),
+                       ("--legend-inside-weight", "legend_inside_weight"),
+                       ("--legend-inside-offset-mm", "legend_inside_offset_mm"))
+INSIDE_LOOK_KEYS = ("where", "ncol", "nrow", "chip", "weight", "box", "box_by_rule", "box_mm", "offset_mm",
+                    "chips_mm")
+
+
+def _inside_look(args, used):
+    """The look of the --legend-inside legends from the --legend-inside-* options: {where, ncol, box, chip,
+    weight, offset}, or None when none of them is given (the legend is then drawn and recorded as before)."""
+    given = [o for o, a in INSIDE_LOOK_OPTIONS if getattr(args, a, None) is not None]
+    if not given:
+        return None
+    if not used:
+        log.warning("%s: not used without --legend-inside", ", ".join(given))
+    ncol = getattr(args, "legend_inside_ncol", None)
+    if ncol is not None and ncol < 1:
+        raise UserFixableError("--legend-inside-ncol must be 1 or more")
+    where = getattr(args, "legend_inside_where", None) or "auto"
+    offset = PP.parse_inside_offset(getattr(args, "legend_inside_offset_mm", None))
+    if offset is not None and where == "auto":
+        log.warning("--legend-inside-offset-mm is measured from a corner: it is not used with "
+                    "--legend-inside-where auto (give one of %s)", ", ".join(PP.INSIDE_PLACES[1:]))
+    return {"where": where, "ncol": ncol, "box": PP.parse_inside_box(getattr(args, "legend_inside_box", None)),
+            "chip": getattr(args, "legend_inside_chip", None) or "square",
+            "weight": getattr(args, "legend_inside_weight", None) or "bold", "offset": offset}
+
+
+def _draw_inside(cv, fs, m, spec, shares, pal, args, pt, look=None, more=()):
     layer, path, ks = spec
     if path:
         pal.tables[layer] = P.read_colors(path, layer=layer)
@@ -4176,10 +4463,25 @@ def _draw_inside(cv, fs, m, spec, shares, pal, args, pt):
             name = P.shorten_genes(str(name), args.name_genes)
         mode = args.label_mode if args.label_mode in ("K", "name") else "K:name"
         lab = PP.inside_label(k, name, mode, sh)
-        entries.append((lab, hexes.get(k, P.colmod.MISSING_HEX)))
+        if look is not None and look["chip"] == "number":      # the number is in the square: the name beside it
+            named = name is not None and str(name) not in ("", "nan", str(int(k))) and mode != "K"
+            lab = " ".join(v for v in (str(name) if named else None,
+                                       None if sh is None else f"{100 * sh:.1f}%") if v)
+        entries.append((lab, hexes.get(k, P.colmod.MISSING_HEX), int(k)))
         rows.append({"K": int(k), "label": lab, "share_pct": None if sh is None else round(100 * sh, 1)})
+    for lab, hexcol in more:                      # the `key:` lines of --overlay layers, after the labels
+        entries.append((lab, hexcol, ""))
+        rows.append({"K": None, "label": lab, "share_pct": None, "overlay": True})
     rec = PP.legend_inside(cv, fs, entries, size_pt=pt["inside"],
-                           color="black" if PP.is_light(args.background) else "white")
+                           color="black" if PP.is_light(args.background) else "white", background=args.background,
+                           **(look or {}))
+    if rec["box_by_rule"] and rec["where"] != "auto":
+        log.info("%s: the legend inside the map at the %s lies over the map (%.1f %% of its place is drawn): a box "
+                 "is drawn behind it (--legend-inside-box off: no box)", m["path"], rec["where"].replace("-", " "),
+                 100 * rec["drawn_fraction_under"])
+    if look is None and not rec["box_by_rule"]:       # recorded only when used: the Record of other calls is as before
+        for key in INSIDE_LOOK_KEYS:
+            rec.pop(key)
     if (rec["allowed_drawn_fraction"] or 0) > PP.DRAWN_STEPS[0]:
         log.info("%s: the legend inside the map lies where %.2f %% of its box is drawn (no place with under "
                  "%g %%)", m["path"], 100 * rec["drawn_fraction_under"], 100 * PP.DRAWN_STEPS[0])
@@ -4274,15 +4576,34 @@ def _roi_mm(roi, m, place, w, h):
     return unary_union([p if p.is_valid else p.buffer(0) for p in parts])
 
 
-def _thin_bar_box(m, w, h, um, size_pt, suffix=None):
-    """(x, y, w, h) mm of the thin scale bar of plotting.scale_bar (lower right, label above it) on an image
-    shown w x h mm, so that the ROI names keep clear of it."""
+def _thin_bar_box(m, w, h, um, size_pt, suffix=None, where="lower-right"):
+    """(x, y, w, h) mm of the thin scale bar of plotting.scale_bar (label above it; at the lower right unless
+    `where` names another corner) on an image shown w x h mm, so that the ROI names keep clear of it."""
     from cartoagent import figures as F
     bar = um / m["extent_tissue_um"][0] * w
     tw = F.text_mm(f"{um:g} µm" + (f", {suffix}" if suffix else ""), size_pt)
     xc = 0.96 * w - bar / 2
     top = 0.945 * h - PP.line_mm(size_pt)
-    return (xc - max(bar, tw) / 2, top, max(bar, tw), 0.96 * h + 0.3 - top)
+    if where == "lower-right":
+        return (xc - max(bar, tw) / 2, top, max(bar, tw), 0.96 * h + 0.3 - top)
+    bh = 0.96 * h + 0.3 - top
+    if where.endswith("left"):
+        xc = 0.04 * w + bar / 2
+    if where.startswith("upper"):         # plotting.scale_bar: the bar 10 % below the top, the label above it
+        top = 0.085 * h - PP.line_mm(size_pt)
+    return (xc - max(bar, tw) / 2, top, max(bar, tw), bh)
+
+
+def _thin_bar_corner(fs, m, w, h, um, size_pt, suffix=None):
+    """The corner of the thin scale bar on an image whose legend lies at a fixed place: the lower right, or the
+    nearest corner the legend leaves free (said in the log)."""
+    for where in ["lower-right"] + PP.other_corners("lower-right"):
+        if not fs.is_taken(*_thin_bar_box(m, w, h, um, size_pt, suffix, where)):
+            if where != "lower-right":
+                log.info("%s: the scale bar goes to the %s: the legend inside the map is at the lower right",
+                         m["path"], where.replace("-", " "))
+            return where
+    return "lower-right"
 
 
 def _draw_roi_labels(cv, fs, m, place, rois, label_colors, pt_size, lines=()):
@@ -4290,7 +4611,7 @@ def _draw_roi_labels(cv, fs, m, place, rois, label_colors, pt_size, lines=()):
     warning naming each one that had no clean place. lines: other lines drawn on the image, in mm (the box of
     the inset's field, a locator box and its connectors), which the names keep off. Returns the image's record."""
     geoms = [_roi_mm(r, m, place, cv.w, cv.h) for r in rois]
-    sizes = [PP.roi_label_size(cv, r.name, pt_size) for r in rois]
+    sizes = [PP.roi_label_size(cv, r.name, pt_size) for r in rois]      # an empty or blank name: no label
     places = PP.roi_label_places([r.name for r in rois], geoms, sizes, cv.w, cv.h, fs, lines=lines)
     for p, col in zip(places, label_colors):
         p["color"] = col

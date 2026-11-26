@@ -387,7 +387,9 @@ def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, n
     import matplotlib.pyplot as plt
     from cartoagent import figspec, trim as T
     trim = trim or T.active()
-    figspec.apply(fig, final=True, prefix=prefix, clip=not trim)   # --text / texts: of a figure spec
+    # --text / texts: of a figure spec; a text is cut at the box that is saved, which may reach beyond the figure
+    figspec.apply(fig, final=True, prefix=prefix, clip=not trim,
+                  page=bbox_inches if hasattr(bbox_inches, "x0") else None)
     if trim:
         T.box(fig, dpi, trim)
     Path(prefix).parent.mkdir(parents=True, exist_ok=True)

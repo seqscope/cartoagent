@@ -141,6 +141,23 @@ CHECKSUM_MAX_BYTES = 64 * 1024 ** 2    # files larger than this get size only (n
 _VERSIONS = {}              # per-process cache: code version, tool versions, library versions
 
 
+def is_file(path, exists=False):
+    """Whether the text `path` names a file here (exists=True: anything at all). Safe for any text: an option
+    value that only looks like a path (a long --genes list with a '/' in a theme name, a NUL) names none, where
+    the file system would raise "File name too long"."""
+    try:
+        return os.path.exists(path) if exists else os.path.isfile(path)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _is_dir(path):
+    try:
+        return os.path.isdir(path)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def sha256_file(path, max_bytes=None):
     """sha256 hex digest of a file, or None when it is missing or larger than max_bytes."""
     import hashlib
@@ -239,7 +256,7 @@ def _add_input_checksums(obj):
     if isinstance(obj, dict):
         out = {k: _add_input_checksums(v) for k, v in obj.items()}
         f = obj.get("file")
-        if isinstance(f, (str, Path)) and "sha256" not in obj and Path(f).is_file():
+        if isinstance(f, (str, Path)) and "sha256" not in obj and is_file(f):
             out["sha256"] = sha256_file(f, CHECKSUM_MAX_BYTES)
             out["size"] = Path(f).stat().st_size
         return out
@@ -253,7 +270,7 @@ def output_checksums(outputs):
     out = []
     for o in outputs or []:
         p = Path(o)
-        if p.is_file():
+        if is_file(p):
             out.append({"path": str(o), "sha256": sha256_file(p, CHECKSUM_MAX_BYTES), "size": p.stat().st_size})
     return out
 
@@ -398,7 +415,7 @@ def machine_paths_left(obj):
                 walk(x)
         elif isinstance(v, str):
             hits = [m.group(1) for m in word.finditer(v)
-                    if len(Path(m.group(1)).parts) > 2 and Path("/", Path(m.group(1)).parts[1]).is_dir()]
+                    if len(Path(m.group(1)).parts) > 2 and _is_dir(os.path.join("/", Path(m.group(1)).parts[1]))]
             if not hits and any(k != "/" and k in v for k in known):
                 hits = [v]
             found.extend(h for h in hits if h not in found)
@@ -500,7 +517,7 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     if ga:
         rec["genes_all_kept"] = ga
     if relative_to is not None:   # cwd-relative path arguments first become absolute, then folder-relative
-        rec["argv"] = [str(Path(a).resolve()) if not a.startswith("-") and os.sep in a and Path(a).exists() else a
+        rec["argv"] = [str(Path(a).resolve()) if not a.startswith("-") and os.sep in a and is_file(a, True) else a
                        for a in rec["argv"]]
         rec = relativize(json.loads(json.dumps(rec, default=str)), relative_to)
         if in_notebook_step():      # the Record sits beside tracked results: no path of this machine in it

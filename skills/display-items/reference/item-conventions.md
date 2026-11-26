@@ -52,8 +52,11 @@ larger base size, or the Unicode subscripts (₂, ₁₀), which are set at the 
 | `--title-gap-mm 2.2` | with `--strip-mm`: the space between the right edge of the letter and the start of the title (default 1.2 mm; with `--one-letter`, the row's title); a strip without a letter is not changed |
 | `--strip-mm 7.53 --letter C --title T --titles 'i,ii,iii' --one-letter` | several images that are ONE panel: one strip as wide as the row (one letter, one title, still exactly 7.53 mm high), the tile titles (7 pt, `--text-pt tile=PT`) in a line of their own under it; `--panel-mm` is the width of one tile, `--print-width-mm` the width of the row |
 | `--legend-inside LAYER:[COLORS.tsv:]K,K` | a one-column legend in the map's empty space (5 pt bold; `--text-pt inside=PT`) |
+| `--legend-inside-where upper-left\|upper-right\|lower-left\|lower-right\|top-row\|bottom-row` | a fixed corner or row on every image, 1.2 mm from the edges (`--legend-inside-offset-mm DX,DY`); default `auto` |
+| `--legend-inside-ncol N`, `--legend-inside-box [on\|off\|fill=..,alpha=..]`, `--legend-inside-chip square\|number`, `--legend-inside-weight bold\|normal` | columns, a box behind the legend (added by itself over drawn pixels), label number inside the colour square, text weight |
+| `--overlay FILE.yaml` | marks over every image: lines, polygons, circles, markers with text; `key:` adds a legend line; writes `<prefix>.overlays.tsv` |
 | `--legend-shares COMPOSITION.tsv[:ROI]` | adds "77.7%" to each line of `--legend-inside` (100 x `fraction`, one decimal) |
-| `--scale-bar UM --scale-bar-where black-space\|lower-left\|lower-right` | a bar 0.5 mm thick, label beside it in readable units; `--scale-bar-pt PT`, `--scale-bar-label TEXT` |
+| `--scale-bar UM --scale-bar-where black-space\|lower-left\|lower-right\|upper-left\|upper-right` | a bar 0.5 mm thick, label beside it in readable units; `--scale-bar-pt PT`, `--scale-bar-label TEXT` |
 | `--inset IMAGE.png --inset-pos CORNER --inset-frac F` | a closer draw over a corner (white 0.8 pt border) and its box on the map (solid white 0.6 pt); `--inset-scale-bar UM` |
 | `--roi-style solid` | `--roi` outlines as solid lines (default dashed) |
 | `--connectors sides` (also `--overview-connectors sides`) | dashed lines from the box to the image's left and right edges; with `--overview-box` and no `--overview` the image itself is the locator |

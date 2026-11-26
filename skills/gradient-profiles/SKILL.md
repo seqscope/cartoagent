@@ -37,7 +37,7 @@ Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`,
 | Is X layered (basal vs surface), and does the layering change along the structure? | `profile axis --depth-bin` + `plot profile --heatmap LAYER:K` |
 | Which genes rise or fall along the axis? | `profile axis -g G,G` + `plot profile <out>.profile.genes.tsv` |
 | Layers of a curved band (cornea, epidermis, cortex) seen from a centre | `profile band` + `plot profile <out>.band.depth.tsv` |
-| Does a gene in the surrounding tissue change with the distance to many small structures? | `profile distance`, then `profile meta` across Samples |
+| Does a gene in the surrounding tissue change with the distance to many small structures? | `profile distance`, then `profile meta` across Samples; `profile distance --map-image` also writes the structure masks as a plain image with a scale sidecar for `plot panel` (`--orient`, `--map-scale`) |
 | Is part A different from part B, and in which genes? | `--write-zones`, then `markers` / `de region` on the zone files (section 5) |
 | Two separate regions with no continuous path between them | not a profile: skill `compare-conditions` |
 

@@ -51,6 +51,8 @@ profile distance: gene trends with the distance to a structure (cartoagent/profi
     <p>.distance.units.tsv       every unit: centre, molecules, host share, distances, kept
     <p>.distance.structures.tsv  the structures (centre, area, diameter, signal molecules)
     <p>.distance.grid.npz / .map.png   the masks and distance fields (5 um grid) and a map of them
+    <p>.distance.map.image.png (+ <png>.json)   (--map-image [--map-scale UM] [--orient SPEC]) the masks alone as a
+                                 plain image with the sidecar of `cartoagent draw`, for `plot panel` (scale bar)
     <p>.distance.provenance.json
   Statistics: cartoagent.stats.poisson_trend_score only (quasi-Poisson score test on log distance).
 
@@ -467,7 +469,93 @@ def _register_distance(sub):
     p.add_argument("--refresh", action="store_true", help="re-extract the molecules even when cached")
     S.add_source_arg(p)
     params.add_params_arg(p)
+    _distance_image_args(p)
     p.set_defaults(func=run_distance)
+
+
+DIST_IMAGE_COLORS = {"outside the tissue": "#ffffff", "tissue": "#d9d9d9", "small component": "#8c1a1a",
+                     "structure": "#f28c1a"}
+DIST_COVARIATE_COLORS = ("#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf", "#bcbd22")
+
+
+def _distance_image_args(p):
+    """--map-image and its frame options (off by default: the outputs are then exactly as before)."""
+    from cartoagent import orient as orientmod
+    g = p.add_argument_group("map image for `plot panel` (optional)")
+    g.add_argument("--map-image", action="store_true",
+                   help="also write <p>.distance.map.image.png: the masks alone as a plain image (no axes, title "
+                        "or key), one grid cell per pixel, and its <png>.json sidecar (µm bounds, µm per pixel, "
+                        "orientation) as `cartoagent draw` writes it, so that `plot panel` can place it, give it a "
+                        "scale bar and line it up with draw maps. Colours as in <p>.distance.map.png: white outside "
+                        "the tissue, tissue light grey, structures orange, small components (pieces under the "
+                        "structure size thresholds) dark red, covariate masks outlined; no distance contours or "
+                        "unit dots. Rows run from the smallest y down (as `cartoagent draw`); give --orient yup to "
+                        "turn it y up as in <p>.distance.map.png")
+    g.add_argument("--map-scale", type=float, default=None, metavar="UM_PER_PX",
+                   help="with --map-image: µm per pixel of the image (default: the run's grid, 5 µm unless "
+                        "profile_distance.grid_um in --params says otherwise). A finer value "
+                        "repeats each grid cell's colour, so that the image prints sharp; it must divide the grid "
+                        "into a whole number of pixels (e.g. 2.5, 1 or 0.5 for a 5 µm grid)")
+    orientmod.add_args(g)
+
+
+def _distance_image_spec(args):
+    """The --map-image options, checked before any work: None without --map-image (exit 4 when one of its options
+    is given alone), else {'scale': µm/px or None, 'orient': Orient}."""
+    from cartoagent import orient as orientmod
+    turned = (str(getattr(args, "orient", None) or "raw").strip().lower() != "raw"
+              or getattr(args, "rotate_deg", None) is not None or getattr(args, "rotate_smooth", None) is not None)
+    if not getattr(args, "map_image", False):
+        given = [f for f, on in (("--map-scale", args.map_scale is not None),
+                                 ("--orient / --rotate-deg / --rotate-smooth", turned)) if on]
+        if given:
+            raise UserFixableError(f"{' and '.join(given)} set the map image: add --map-image")
+        return None
+    if args.map_scale is not None and not args.map_scale > 0:
+        raise UserFixableError(f"--map-scale must be > 0 µm per pixel, got {args.map_scale:g}")
+    return {"scale": args.map_scale, "orient": orientmod.Orient.from_args(args)}
+
+
+def _distance_map_image(fields, path, spec):
+    """<p>.distance.map.image.png + <png>.json: the masks of `fields` as a raw image (row 0 = the smallest y, as
+    `cartoagent draw`), each grid cell n x n pixels, oriented by spec['orient'], with the draw sidecar
+    (orient.write_sidecar). Returns (png, sidecar, record dict)."""
+    from PIL import Image
+    from scipy import ndimage
+    from cartoagent import colors as colmod, orient as orientmod
+    f = fields.frame
+    grid = float(f.grid)
+    scale = grid if spec["scale"] is None else float(spec["scale"])
+    n = int(round(grid / scale))
+    if n < 1 or abs(n * scale - grid) > 1e-6 * grid:
+        raise UserFixableError(f"--map-scale {scale:g} does not divide the {grid:g} µm grid into whole pixels: give "
+                               f"{grid:g} divided by a whole number, e.g. {grid:g}, {grid / 2:g}, {grid / 5:g} or "
+                               f"{grid / 10:g}")
+    rgb = colmod.hex_to_rgb
+    up = (lambda a: np.repeat(np.repeat(a, n, axis=0), n, axis=1))
+    img = np.empty((f.ny * n, f.nx * n, 3), dtype=np.uint8)
+    img[:] = rgb(DIST_IMAGE_COLORS["outside the tissue"])
+    img[up(fields.tissue.T > 0)] = rgb(DIST_IMAGE_COLORS["tissue"])
+    img[up(fields.small_lab.T > 0)] = rgb(DIST_IMAGE_COLORS["small component"])
+    img[up(fields.structure_lab.T > 0)] = rgb(DIST_IMAGE_COLORS["structure"])
+    colors = dict(DIST_IMAGE_COLORS)
+    for i, (name, m) in enumerate(fields.cov_masks.items()):
+        if m.any():
+            col = DIST_COVARIATE_COLORS[i % len(DIST_COVARIATE_COLORS)]
+            mm = up(m.T > 0)
+            img[mm & ~ndimage.binary_erosion(mm, border_value=0)] = rgb(col)
+            colors[f"covariate {name} (outline)"] = col
+    path = Path(path)
+    Image.fromarray(img, "RGB").save(path)
+    place = spec["orient"].place(f.x0, f.y0, scale, f.nx * n, f.ny * n)
+    if not place.identity:
+        place.apply_png(path)
+    extra = {"kind": "distance-map", "drawn_by": "cartoagent profile distance --map-image", "grid_um": grid,
+             "colors": colors, "note": "masks only: no distance contours, unit dots or key"}
+    side = orientmod.write_sidecar(path, place, extra)
+    rec = {"image": str(path), "sidecar": side, "um_per_px": scale, "grid_um": grid, "pixels_per_cell": n,
+           "size": list(place.size), "orient": place.describe()["name"], "colors": colors}
+    return path, side, rec
 
 
 def _parse_units(spec):
@@ -554,6 +642,7 @@ def run_distance(args):
         raise UserFixableError("--per-roi needs -r ROI files (one ROI per pseudo-replicate)")
     if spec["size"] and not spec["size"][0] <= spec["size"][1]:
         raise UserFixableError("--size-classes S,L needs S <= L")
+    spec["map_image"] = _distance_image_spec(args)
     P = params.from_args(args)
     vals = _distance_values(PD, P, spec["host"], spec["covs"])
     bands = P.get(PD.MOD, "bands_um", flag=("--bands", args.bands))
@@ -694,6 +783,10 @@ def _distance_sample(PD, ds, args, vals, spec, prefix):
     outs.append(grid_path)
     outs.append(_distance_map(fields, units.table, Path(f"{prefix}.distance.map.png"),
                               f"{tag}: {qc['n_structures']} structures, {int(keep.sum())} kept {spec['kind']}"))
+    map_image = None
+    if spec.get("map_image") is not None:
+        png, side, map_image = _distance_map_image(fields, f"{prefix}.distance.map.image.png", spec["map_image"])
+        outs += [png, side]
     reps = [(None, keep)]
     if args.per_roi:
         ux, uy = units.table["x"].to_numpy(), units.table["y"].to_numpy()
@@ -755,7 +848,8 @@ def _distance_sample(PD, ds, args, vals, spec, prefix):
                     "host_factors": host, "covariates": covs, "exclude_genes": spec["excl"], "bands": spec["edges"],
                     "size_classes": spec["size"], "null": args.null, "seed": args.seed, "replicate": rep,
                     "values": vals, "gates": spec.get("gates"),
-                    "frame": fields.frame.to_dict()},
+                    "frame": fields.frame.to_dict(),
+                    **({"map_image": map_image} if map_image is not None else {})},
             notes={"qc": qc, "n_units_total": int(len(units.table)), "n_units_kept": n_units,
                    "joins": df.attrs.get("joins"), "statistics": "cartoagent.stats.poisson_trend_score; q = "
                    "stats.bh over the genes with a finite p; p_perm = empirical over the null draws"})

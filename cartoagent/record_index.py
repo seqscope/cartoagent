@@ -22,9 +22,9 @@ CHOICE_COMMANDS = (("roi",), ("sections",), ("domains",), ("tissue-domains",), (
 SAVED_COMMANDS = (("annotate",), ("names",))
 _DATASET_OPTS = ("-d", "--dataset")
 _OUT_OPTS = ("-o", "--out")
-# options whose value is text, never a file: --set OPTION=VALUE and --text MATCH=NEW of a figure spec (a file that
-# an option set this way names is listed in the Record under inputs.spec, cartoagent.figspec)
-_TEXT_OPTS = ("--set", "--text")
+# options whose value is text, never a file: --set OPTION=VALUE, --text MATCH=NEW and --hide-text MATCH of a figure
+# spec (a file that an option set this way names is listed in the Record under inputs.spec, cartoagent.figspec)
+_TEXT_OPTS = ("--set", "--text", "--hide-text")
 
 
 # ================================================================ small helpers
@@ -38,11 +38,19 @@ def _load_json(p):
 
 def _abs(token, cwd):
     """The canonical absolute path of a recorded path (relative ones against the step's cwd; symbolic links of
-    existing folders resolved, e.g. /var -> /private/var on macOS), so that every lookup agrees."""
-    p = Path(token).expanduser()
+    existing folders resolved, e.g. /var -> /private/var on macOS), so that every lookup agrees. A text that
+    cannot be a path (a NUL, a part longer than the file system allows) is only made absolute."""
+    try:
+        p = Path(token).expanduser()
+    except (OSError, ValueError, RuntimeError):
+        p = Path(token)
     if not p.is_absolute():
         p = Path(cwd or ".") / p
-    return Path(os.path.normpath(str(p.absolute()))).resolve()
+    p = Path(os.path.normpath(str(p.absolute())))
+    try:
+        return p.resolve()
+    except (OSError, ValueError, RuntimeError):
+        return p
 
 
 def _is_url(t):
@@ -54,6 +62,13 @@ def _is_file(p, exists=False):
     list: the file system answers "File name too long") is none."""
     try:
         return Path(p).exists() if exists else Path(p).is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _is_dir(p):
+    try:
+        return Path(p).is_dir()
     except (OSError, ValueError):
         return False
 
@@ -204,8 +219,8 @@ def file_refs(step, split_equals=True):
             if str(p) not in outs:
                 refs.append(str(p))
             return True
-        if (os.sep in tok or "/" in tok) and p.parent.is_dir() and p.suffix and str(p) not in outs \
-                and not p.is_dir() and tok != out_val:
+        if (os.sep in tok or "/" in tok) and _is_dir(p.parent) and p.suffix and str(p) not in outs \
+                and not _is_dir(p) and tok != out_val:
             missing.append(str(p))
             return True
         return False

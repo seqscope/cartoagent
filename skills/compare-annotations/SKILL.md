@@ -266,7 +266,7 @@ cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members
   `--group-headers` adds a bracket with the group name beside each group's nodes.
 - **For print** (the look only): `--total-width-mm` (the whole figure with its labels), `--align top`,
   `--node-gap-mm`, `--label-collide down`, `--no-label-box`, `--band-alpha`, `--node-outline-color`; `plot
-  dotplot --block-title-align right`, `--theme-headings level`. Skill `display-items`, reference `item-conventions.md`, says what each does.
+  dotplot --block-title-align right`, `--theme-headings level`, `--theme-valign bottom`, `--theme-wrap none`; `plot composition --legend-pos below|none`, `--legend-title`, `--no-coverage`, `--xlabel`, `--segment-order share`, `--bar-labels COLUMN[:sum]`. Skill `display-items`, reference `item-conventions.md`, says what each does.
 - **Label modes with member ids** (`--label-mode` of `sankey`, `plot crosstab`, `plot composition`, `plot
   marker-shares`, `plot ceiling`, `plot dotplot`): `K`, `name`, `K:name`, and for label groups `members:name`
   ('10, 37 Macrophage', the K each group holds first) or `name (members)` ('Macrophage (10, 37)'). Background

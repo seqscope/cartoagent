@@ -46,7 +46,10 @@ Extracts are cached under <cache>/extracts/<dataset key>/<sample>/<key>/ (cache 
 key = Sample id + hash of its catalog location (dataset_key); key = roi_hash, or 'all' for the whole sample): genes_all.tsv/.index and genes_bin<N>.*, <cell>-cells.*,
 <model>-hex.tsv, <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson; on the fic
 route fic.tiled.*, fic.bin.<decode id>.* and fic.<decode ids>[.res0.01].* (fic_cache_name).
-Delete a directory (or call clear_cache) to re-extract; `refresh=True` re-runs the tools.
+Delete a directory (or call clear_cache; `cartoagent workspace cache` lists and clears them) to re-extract;
+`refresh=True` re-runs the tools. Runs building one cache file at once are safe (_cached_run, _publish): each
+writes under its own temporary name and the first complete copy is kept. A cached extract holds every column of its
+source, so `extra_columns` needs no cache key of its own.
 
 PMTiles references go to punkst as s3:// URLs and to pmpoint as their public https:// form.
 
@@ -64,14 +67,19 @@ Empty K cells are read as K = -1 (read_table), so only check_export_labels tells
 molecules.
 """
 
+import contextlib
 import difflib
 import functools
+import glob
 import hashlib
 import json
 import logging
 import os
+import secrets
 import shutil
+import socket
 import struct
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -164,16 +172,36 @@ class Region:
             return d
         d.mkdir(parents=True, exist_ok=True)
         if self.roi is not None and not (d / "roi.geojson").exists():
-            roimod.write_roi(d / "roi.geojson", self.roi.geom, self.roi.name, self.roi.color,
-                             self.roi.props.get("catalogId", ""))
+            # written under a per-writer name, then renamed: a run starting at the same time never reads half a file
+            tmp = d / f"roi.geojson.tmp-{writer_tag()}"
+            try:
+                roimod.write_roi(tmp, self.roi.geom, self.roi.name, self.roi.color,
+                                 self.roi.props.get("catalogId", ""))
+                os.replace(tmp, d / "roi.geojson")
+            finally:
+                tmp.unlink(missing_ok=True)
         return d
 
     def geojson(self, ds):
         """GeoJSON path accepted by punkst/pmpoint, or None for the whole sample."""
         if self.roi is None:
             return None
-        # dry-run: a temp copy (if one is needed at all) instead of a cache stub
-        return roimod.tool_geojson(self.roi, tmpdir=None if tools.is_dry_run() else self.dir(ds))
+        if tools.is_dry_run():   # a temp copy (if one is needed at all) instead of a cache stub
+            return roimod.tool_geojson(self.roi, tmpdir=None)
+        d = self.dir(ds)
+        # tool_geojson writes its wrapper next to the cache files: build it in a folder of this writer's own and
+        # rename it into place, so a run starting at the same time never hands half a file to a tool
+        stage = d / f".stage-{writer_tag()}"
+        try:
+            made = roimod.tool_geojson(self.roi, tmpdir=stage)
+            if Path(made).parent != stage:   # the ROI's own file qualifies: nothing written
+                return made
+            dest = d / Path(made).name
+            if not dest.exists():
+                os.replace(made, dest)
+            return dest
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
 
     def bounds(self, pad=0.0):
         return roimod.bounds(self.roi, pad) if self.roi is not None else None
@@ -212,10 +240,84 @@ def _have(prefix, exts=(".tsv", ".index")):
     return all(Path(f"{prefix}{e}").exists() for e in exts)
 
 
-def _publish(tmp_prefix, prefix, exts):
-    """Atomically move <tmp>.<ext> -> <prefix>.<ext> once a tool has finished."""
-    for e in exts:
-        os.replace(f"{tmp_prefix}{e}", f"{prefix}{e}")
+# Several runs may build the same cache file at once (two notebooks on one Sample, threads of one command, jobs on
+# two cluster nodes sharing the cache). Each writer has its own temporary name (host, process, thread and a random
+# part: two nodes can share a process id); publishing (a few renames) is serialized by a short lock on
+# <prefix>.lock, and a writer that finds the files already complete keeps them and drops its own copy. Readers
+# never take the lock: a file is replaced only by a rename, so an open file stays whole.
+
+def writer_tag():
+    """A name part no other writer of the cache shares: host, process id, thread id and a random part."""
+    host = safe_name(socket.gethostname().split(".")[0])[:32]
+    return f"{host}-{os.getpid()}-{threading.get_ident()}-{secrets.token_hex(4)}"
+
+
+def tmp_prefix(prefix):
+    """A temporary prefix for one writer of <prefix>.* (writer_tag)."""
+    return f"{prefix}.tmp-{writer_tag()}"
+
+
+def write_text_atomic(path, text):
+    """Write a small cache file under a per-writer temporary name, then rename it into place."""
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.tmp-{writer_tag()}")
+    try:
+        tmp.write_text(text)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def _publish_lock(prefix):
+    """Short exclusive lock around publishing one cache entry, so two writers never mix their files (one's .tsv
+    with the other's .index). Best effort: without fcntl, or on a file system that refuses locks, it goes on
+    without one."""
+    try:
+        import fcntl
+        fh = open(f"{prefix}.lock", "a+")
+    except (ImportError, OSError):
+        yield
+        return
+    try:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        except OSError:
+            pass
+        yield
+    finally:
+        fh.close()
+
+
+def _complete(prefix, exts, stamp):
+    return _have(prefix, exts) and (stamp is None or _stamp_ok(prefix, stamp))
+
+
+def _publish(tmp_prefix, prefix, exts, stamp=None, replace=True):
+    """Move <tmp>.<ext> -> <prefix>.<ext> once a tool has finished (os.replace, atomic per file), under
+    _publish_lock. replace=False: when <prefix> is already complete (another writer finished first; with `stamp`,
+    built from the same Run directory files), keep it and leave the temporary files to the caller. The stamp
+    (<prefix>.src.json) is written after the files. Returns True when this writer's files were published."""
+    with _publish_lock(prefix):
+        if not replace and _complete(prefix, exts, stamp):
+            log.debug("cache: %s was completed by another run meanwhile; keeping it", prefix)
+            return False
+        for e in exts:
+            os.replace(f"{tmp_prefix}{e}", f"{prefix}{e}")
+        if stamp is not None:
+            write_text_atomic(f"{prefix}.src.json", json.dumps(stamp) + "\n")
+    return True
+
+
+def _drop_tmp(tmp_prefix):
+    """Remove what is left of one writer's temporary files (a failed tool, or a copy another writer beat)."""
+    p = Path(tmp_prefix)
+    try:
+        for f in p.parent.glob(glob.escape(p.name) + "*"):
+            if f.is_file():
+                f.unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 STAMP_EXTS = ("", ".bin", ".index", ".tsv", ".json")
@@ -247,18 +349,21 @@ def _stamp_ok(prefix, stamp):
 def _cached_run(cmd_fn, prefix, exts=(".tsv", ".index"), refresh=False, sources=None):
     """Run cmd_fn(tmp_prefix) unless <prefix><ext> all exist. Returns False in dry-run. sources: the Run directory
     files the output is built from (fic route): their stamp (run_stamp) is kept in <prefix>.src.json and a
-    different stamp re-runs the command."""
+    different stamp re-runs the command. Safe when several runs build the same prefix at once (_publish): the
+    first complete copy is kept (refresh replaces it)."""
     stamp = run_stamp(sources) if sources is not None else None
-    if _have(prefix, exts) and not refresh and (stamp is None or _stamp_ok(prefix, stamp)):
+    if not refresh and _complete(prefix, exts, stamp):
         log.debug("cache hit: %s", prefix)
         return True
-    tmp = f"{prefix}.tmp{os.getpid()}"
-    tools.run(cmd_fn(tmp))
-    if tools.is_dry_run():
-        return False
-    _publish(tmp, prefix, exts)
-    if stamp is not None:
-        Path(f"{prefix}.src.json").write_text(json.dumps(stamp) + "\n")
+    tmp = tmp_prefix(prefix)
+    try:
+        tools.run(cmd_fn(tmp))
+        if tools.is_dry_run():
+            return False
+        _publish(tmp, prefix, exts, stamp=stamp, replace=refresh)
+    finally:
+        if not tools.is_dry_run():
+            _drop_tmp(tmp)
     return True
 
 
@@ -441,9 +546,7 @@ def _write_check_cache(ds, tag, rec):
     p.parent.mkdir(parents=True, exist_ok=True)
     allrec = _read_check_cache(ds)
     allrec[tag] = rec
-    tmp = p.with_suffix(f".tmp{os.getpid()}")
-    tmp.write_text(json.dumps(tools.json_safe(allrec), indent=1) + "\n")
-    os.replace(tmp, p)
+    write_text_atomic(p, json.dumps(tools.json_safe(allrec), indent=1) + "\n")
 
 
 def _export_sum(prefix, decode_ids=None):
@@ -487,9 +590,7 @@ def export_label_shares(prefix, decode_ids):
         tot, lab = _export_sum(prefix, need)
         have.update({i: [lab[i], tot] for i in lab})
         if not tools.is_dry_run():
-            tmp = side.with_suffix(f".tmp{os.getpid()}")
-            tmp.write_text(json.dumps({"stamp": stamp, "shares": have}) + "\n")
-            os.replace(tmp, side)
+            write_text_atomic(side, json.dumps({"stamp": stamp, "shares": have}) + "\n")
     return {i: tuple(have[i]) for i in decode_ids if i in have}
 
 
@@ -1365,15 +1466,16 @@ def _read_base(path, want):
     return read_table(path, want)
 
 
-def _read_decoded(prefix, decodes, want):
-    """The base columns plus each decode's K/P columns of an exported or merged table; exit 4 when a decode's
-    columns are missing; a decode published with top-1 only (no _K2.._P3) gets empty other slots."""
+def _read_decoded(prefix, decodes, want, extra=()):
+    """The base columns plus each decode's K/P columns of an exported or merged table (plus the `extra` columns,
+    checked by _check_extra); exit 4 when a decode's columns are missing; a decode published with top-1 only (no
+    _K2.._P3) gets empty other slots."""
     hdr = [RENAME.get(h, h) for h in read_header(f"{prefix}.tsv")]
     miss = [ly.decode_id for ly in decodes if f"{ly.decode_id}_K1" not in hdr]
     if miss:
         have = sorted({h[:-3] for h in hdr if h.endswith("_K1")})
         raise UserFixableError(f"{prefix}.tsv has no decode columns for {miss}; has {have}")
-    return _read_base(f"{prefix}.tsv", [c for c in want if c in BASE_COLS or c in hdr])
+    return _read_base(f"{prefix}.tsv", [c for c in want if c in BASE_COLS or c in hdr] + list(extra))
 
 
 def _fill_slots(part, want):
@@ -1383,8 +1485,53 @@ def _fill_slots(part, want):
     return part[[c for c in want if c in part.columns]]
 
 
-def _load_region(ds, region, lays, genes, refresh, route="pmtiles"):
+def _label_col(c):
+    """True for a decode label column (<id>_K1.._P3, K1..P3)."""
+    c = str(c)
+    return c[-3:] in ("_K1", "_K2", "_K3", "_P1", "_P2", "_P3") or c in ("K1", "K2", "K3", "P1", "P2", "P3")
+
+
+def parse_extra_columns(value):
+    """Extra molecule-table columns from a comma list or a list -> [names] (None for none). Exit 4 for a name
+    that every molecule table has anyway (x, y, gene, count, cell_id, roi) or for a decode label column (ask for
+    the Layer instead)."""
+    if value is None:
+        return None
+    items = value.split(",") if isinstance(value, str) else list(value)
+    cols = list(dict.fromkeys(str(c).strip() for c in items if str(c).strip()))
+    if not cols:
+        return None
+    always = [c for c in cols if RENAME.get(c, c) in BASE_COLS + ["roi"]]
+    if always:
+        raise UserFixableError(f"extra column(s) {', '.join(always)}: every molecule table has x, y, gene, count, "
+                               "cell_id and roi already; name other columns of the platform's molecule table")
+    labels = [c for c in cols if _label_col(c)]
+    if labels:
+        raise UserFixableError(f"extra column(s) {', '.join(labels)} are decode labels: ask for the Layer with "
+                               "--layers instead")
+    return cols
+
+
+def _check_extra(ds, path, extra, route):
+    """Exit 4 when the molecule table read (path) lacks one of the extra columns, naming the columns it has."""
+    hdr = [RENAME.get(h, h) for h in read_header(path)]
+    miss = [c for c in extra if c not in hdr]
+    if not miss:
+        return
+    have = [c for c in hdr if c and c not in BASE_COLS and not _label_col(c)]
+    lst = ", ".join(have) if have else "none besides x, y, gene, count, cell_id and the decode labels"
+    msg = (f"{ds.name}/{ds.sample}: the molecule table has no column {', '.join(miss)} ({Path(str(path)).name}, "
+           f"{route} route). Columns it has that --extra-columns can keep: {lst}.")
+    if route == "pmtiles":
+        msg += (" On the pmtiles route the molecule table is the export of the Catalog's genes PMTiles, which "
+                "carries only these columns; a local Run directory's FICTURE2 output (-d <run dir>, --source fic) "
+                "keeps every column of its <sample>.tiled.tsv.")
+    raise UserFixableError(msg)
+
+
+def _load_region(ds, region, lays, genes, refresh, route="pmtiles", extra=None):
     decodes = [ly for ly in lays if ly.kind == "decode"]
+    extra = list(extra or [])
     out_cols = BASE_COLS + [c for ly in lays for c in ly.columns]
     joins, parts = [], []
     want = BASE_COLS + [c for ly in decodes for c in laymod.k_cols(ly.decode_id)]
@@ -1392,18 +1539,22 @@ def _load_region(ds, region, lays, genes, refresh, route="pmtiles"):
         # the tiled molecules annotated with every decode: no PUNKST_DROP, so no genes_all / export-label checks
         prefix, meta = _base_fic(ds, region, decodes, refresh)
         if prefix is None:   # dry-run
-            return _empty(out_cols + ["roi"]), joins
-        part = _zero_tiny(_read_decoded(prefix, decodes, want))
-        parts.append(_fill_slots(part, want))
+            return _empty(out_cols + ["roi"] + extra), joins
+        if extra:
+            _check_extra(ds, f"{prefix}.tsv", extra, route)
+        part = _zero_tiny(_read_decoded(prefix, decodes, want, extra))
+        parts.append(_fill_slots(part, want + extra))
         joins.append({"how": "base", "source": f"{prefix}.tsv", **meta})
     else:
         for prefix, _ in _base_pmtiles(ds, region, genes, refresh, [ly.decode_id for ly in decodes]):
             if prefix is None:   # dry-run
-                return _empty(out_cols + ["roi"]), joins
-            part = _read_decoded(prefix, decodes, want)
+                return _empty(out_cols + ["roi"] + extra), joins
+            if extra:
+                _check_extra(ds, f"{prefix}.tsv", extra, route)
+            part = _read_decoded(prefix, decodes, want, extra)
             # measured on the whole export, before any gene filter: empty K cells are a dropped tile or unlabelled
             labelled = check_export_labels(ds, f"{prefix}.tsv", label_shares(part, [ly.decode_id for ly in decodes]))
-            parts.append(_fill_slots(part, want))
+            parts.append(_fill_slots(part, want + extra))
             joins.append({"how": "base", "route": "pmtiles", "source": f"{prefix}.tsv",
                           **({"decode_labelled": labelled} if labelled else {})})
     has_ids = all(p.attrs.get("cell_ids", True) for p in parts)
@@ -1421,7 +1572,7 @@ def _load_region(ds, region, lays, genes, refresh, route="pmtiles"):
             if isinstance(df[c].dtype, pd.CategoricalDtype):
                 df[c] = df[c].cat.remove_unused_categories()
     df["roi"] = pd.Categorical.from_codes(np.zeros(len(df), dtype=np.int8), [region.name])
-    return df[BASE_COLS + ["roi"] + [c for ly in lays for c in ly.columns]], joins
+    return df[BASE_COLS + ["roi"] + [c for ly in lays for c in ly.columns] + extra], joins
 
 
 def _explicit_none(layers):
@@ -1429,14 +1580,19 @@ def _explicit_none(layers):
     return layers is not None and not isinstance(layers, str) and len(layers) == 0
 
 
-def load_molecules(ds, rois=None, layers=None, genes=None, bbox=None, source="auto", refresh=False):
+def load_molecules(ds, rois=None, layers=None, genes=None, bbox=None, source="auto", refresh=False,
+                   extra_columns=None):
     """Molecule table for ROI(s) (or bbox, or the whole sample) with the requested layers.
 
     rois: Roi, list of Roi, or GeoJSON path(s); one extract per ROI, `roi` column = ROI name
     (a molecule inside two overlapping ROIs appears once per ROI). layers: comma list or list of
     ids / Layer objects (None: ds.model; an empty list: no layers, for gene-only or density tables).
     genes: keep only these genes. bbox: (xmin, ymin, xmax, ymax). source: auto | pmtiles | fic (choose_source;
-    module docstring). refresh: re-extract even if cached.
+    module docstring). refresh: re-extract even if cached. extra_columns: further columns of the platform's
+    molecule table to keep (comma list or list, e.g. 'overlaps_nucleus,nucleus_distance' of a Xenium Run
+    directory's <s>.tiled.tsv), appended after the layer columns as read; exit 4 naming the columns the table has
+    when one is missing (the Catalog's genes PMTiles carry fewer columns than a Run directory's FICTURE2 output).
+    Every cached extract holds all columns of its source, so the cache serves any choice of extra columns.
     df.attrs: 'layers' (ids), 'route' ('fic' | 'pmtiles', the concrete Route read: record it with
     ds.provenance_record(route=...)), 'source' ([route], a list as before), 'joins' (per-region join stats; base
     exports read for decode Layers on the pmtiles route carry 'decode_labelled', the labelled share measured by
@@ -1445,17 +1601,20 @@ def load_molecules(ds, rois=None, layers=None, genes=None, bbox=None, source="au
     route only).
     """
     _check_source(source)
+    extra = parse_extra_columns(extra_columns)
     lays = [] if _explicit_none(layers) else laymod.resolve_many(ds, layers)
     genes = _check_genes(ds, genes)
     route = choose_source(ds, lays, source)
     frames, joins = [], []
     for reg in regions(rois, bbox):
-        df, js = _load_region(ds, reg, lays, genes, refresh, route)
+        df, js = _load_region(ds, reg, lays, genes, refresh, route, extra)
         frames.append(df)
         joins += [dict(j, roi=reg.name, region_key=reg.key) for j in js]
     out = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
     out.attrs.update({"layers": [ly.id for ly in lays], "route": route, "source": [route], "joins": joins,
                       "coord_mode": "raw" if route == "fic" else "pmtiles"})
+    if extra:
+        out.attrs["extra_columns"] = extra
     chk = getattr(ds, "_genes_all_check", None) if route == "pmtiles" else None
     if chk is not None:   # the completeness check ran (genes_all used or considered): callers can record it
         out.attrs["genes_all_kept"] = {k: chk.get(k) for k in ("kept", "decode_labelled", "decode_kept", "box",
@@ -1819,3 +1978,64 @@ def clear_cache(ds, region_key=None):
         d = d / region_key
     if d.exists():
         shutil.rmtree(d)
+
+
+def _files(d):
+    """[(relative path, bytes)] of the files below folder d (sorted; the empty <prefix>.lock files of _publish_lock
+    left out); a file removed meanwhile is skipped."""
+    out = []
+    for f in sorted(Path(d).rglob("*")):
+        try:
+            if f.is_file() and f.suffix != ".lock":
+                out.append((str(f.relative_to(d)), f.stat().st_size))
+        except OSError:
+            pass
+    return out
+
+
+def _region_label(d):
+    """What a region folder holds: 'whole Sample' for 'all', 'ROI <name>' from its roi.geojson, else ''."""
+    if d.name == "all":
+        return "whole Sample"
+    try:
+        doc = json.loads((d / "roi.geojson").read_text())
+        return f"ROI {doc.get('title') or doc.get('name')}" if (doc.get("title") or doc.get("name")) else "ROI"
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def cached_datasets():
+    """[{folder, samples, files, bytes}] of every Dataset folder of the extract cache (cache_root()), largest
+    first. folder: the dataset_key (Sample id + hash of its Catalog location)."""
+    root = cache_root()
+    rows = []
+    for d in sorted(root.iterdir()) if root.is_dir() else ():
+        if d.is_dir():
+            fs = _files(d)
+            rows.append({"folder": d.name, "samples": sorted(s.name for s in d.iterdir() if s.is_dir()),
+                         "files": len(fs), "bytes": sum(b for _, b in fs)})
+    return sorted(rows, key=lambda r: -r["bytes"])
+
+
+def cached_extracts(folder):
+    """One Dataset folder of the extract cache (a Path, or a dataset_key under cache_root()) -> [{sample, region,
+    what, files [{file, bytes}], bytes}], one row per region folder (key 'all', an ROI hash, or a check folder);
+    files directly in a Sample or Dataset folder (e.g. genes_all_check.json) form a row with region ''."""
+    d = Path(folder) if isinstance(folder, Path) else cache_root() / folder
+    rows = []
+    if not d.is_dir():
+        return rows
+    top = [(f.name, f.stat().st_size) for f in sorted(d.iterdir()) if f.is_file() and f.suffix != ".lock"]
+    if top:
+        rows.append({"sample": "", "region": "", "what": "Dataset files", "bytes": sum(b for _, b in top),
+                     "files": [{"file": n, "bytes": b} for n, b in top]})
+    for s in sorted(p for p in d.iterdir() if p.is_dir()):
+        loose = [(f.name, f.stat().st_size) for f in sorted(s.iterdir()) if f.is_file() and f.suffix != ".lock"]
+        if loose:
+            rows.append({"sample": s.name, "region": "", "what": "Sample files", "bytes": sum(b for _, b in loose),
+                         "files": [{"file": n, "bytes": b} for n, b in loose]})
+        for r in sorted(p for p in s.iterdir() if p.is_dir()):
+            fs = _files(r)
+            rows.append({"sample": s.name, "region": r.name, "what": _region_label(r),
+                         "bytes": sum(b for _, b in fs), "files": [{"file": n, "bytes": b} for n, b in fs]})
+    return rows

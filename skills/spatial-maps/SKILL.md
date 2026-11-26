@@ -204,6 +204,13 @@ viewer.show_map(desc)                      # the map; prints one line and makes 
 - **Install:** `pip install 'cartoagent[map]'` and JupyterLab 4.4 or newer (`pip install jupyterlab`) in the
   same environment; running notebooks from the command line needs `'cartoagent[notebook]'`.
 
+## Brightening blended colours
+
+`draw factors` (blend mode) and `draw hex --soft` take `--stretch quantile` (with `--stretch-quantile`,
+`--stretch-target`, `--gamma`): it only brightens the picture, keeps each hue and leaves black black. It is
+refused on maps drawn in exact label colours. The Record and the sidecar say it was used; say so in the figure
+legend ("brightness stretched; display only").
+
 ## Look before reporting
 
 Open every image and look at it. Check: the structure is in frame and the outline is where expected; colours are distinct and

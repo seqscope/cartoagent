@@ -140,6 +140,9 @@ have no text to reword. In a notebook step, give `spec="look.yaml"`, `set={"font
   ([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
 - **Reuse ROIs.** Extracts are cached by Dataset and ROI shape. A second command on the same ROI does not read the
   Catalog again, even from another Runbook.
+- **See and clear the cache.** `cartoagent workspace cache` lists the cached extracts of each Dataset with their
+  sizes; `-d DATASET` goes region by region, and `--clear DATASET` removes them (`--dry-run` shows what would go).
+  `extract --extra-columns A,B` keeps further columns of the platform's molecule table.
 - **Plan with `--dry-run`.** It prints the tool commands without running them, which is useful for showing the
   user a plan.
 - **Parse with `--json`.** It prints one JSON object. Exit code 3 means "ask the user" and comes with `choices`

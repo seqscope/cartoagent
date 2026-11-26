@@ -12,6 +12,7 @@ Extracts are cached per Sample and ROI (molecules.cache_root()); --refresh re-ru
 
 Outputs (next to --out):
   <out>.molecules.tsv[.gz]   x y gene count cell_id roi <layer>_K1 <layer>_P1 ..  (K -1 / P 0 = missing)
+                             [+ the --extra-columns, as read from the platform's molecule table]
   <out>.coverage.tsv         roi layer n_molecules count labeled_count labeled_mass coverage
   <out>.hex.tsv              --hex: roi x y topK topP 0..K-1 (hexagon centre inside the ROI)
   <out>.cells.tsv            --cells: roi cell_id x y K name (centroid inside the ROI)
@@ -50,6 +51,11 @@ def register(subparsers):
     p.add_argument("--layers", "-l", help="comma list of layers (default: the model), e.g. "
                                           "t12-f48,xeniumranger,xeniumranger-cell; see `cartoagent info`")
     p.add_argument("--genes", "-g", help="comma list of genes to keep")
+    p.add_argument("--extra-columns", metavar="A,B",
+                   help="comma list of further columns of the platform's molecule table to keep, written after the "
+                        "layer columns, e.g. overlaps_nucleus,nucleus_distance of a Xenium Run directory's "
+                        "<sample>.tiled.tsv; a column the table lacks exits 4 naming the ones it has (the Catalog's "
+                        "genes PMTiles, read on the pmtiles route, carry fewer columns than a Run directory)")
     p.add_argument("--bbox", help="xmin,ymin,xmax,ymax in µm (clips the ROIs, or replaces them)")
     p.add_argument("--gz", action="store_true", help="gzip the molecule table")
     p.add_argument("--no-molecules", action="store_true", help="skip the molecule table (e.g. only --cells or --raster)")
@@ -66,11 +72,16 @@ def register(subparsers):
     p.set_defaults(func=run)
 
 
-def write_molecules(df, path):
-    """Plain-header TSV; x/y with 2 decimals, P with 4 significant digits."""
+def write_molecules(df, path, extra=()):
+    """Plain-header TSV; x/y with 2 decimals, P with 4 significant digits; float `extra` columns (the platform's
+    own, e.g. nucleus_distance) with 6 significant digits."""
     out = df.copy()
     for c in ("x", "y"):
         out[c] = np.char.mod("%.2f", out[c].to_numpy(dtype=float))
+    for c in extra:
+        if c in out.columns and out[c].dtype.kind == "f":
+            v = out[c].to_numpy(dtype=float)
+            out[c] = np.where(np.isnan(v), "", np.char.mod("%.6g", v))
     return write_tsv(out, path, float_format="%.4g")
 
 
@@ -89,16 +100,20 @@ def run(args):
     outputs, params, notes, result, routes = [], {}, {}, {}, {}
 
     if not args.no_molecules:
+        extra = M.parse_extra_columns(getattr(args, "extra_columns", None))
         df = M.load_molecules(ds, rois=roi_args, layers=args.layers, genes=genes, refresh=args.refresh,
-                              source=args.source)
+                              source=args.source, extra_columns=extra)
         routes["molecules"] = df.attrs.get("route")
         if not tools.is_dry_run():
             path = f"{out}.molecules.tsv" + (".gz" if args.gz else "")
-            write_molecules(df, path)
+            write_molecules(df, path, extra or ())
             cov = M.coverage(df, df.attrs["layers"])
             write_tsv(cov, f"{out}.coverage.tsv")
             outputs += [path, f"{out}.coverage.tsv"]
             params.update(layers=df.attrs["layers"], source=df.attrs["source"], coord_mode=df.attrs["coord_mode"])
+            if extra:   # recorded only when given: Records of runs without it stay as they were
+                params["extra_columns"] = extra
+                result["extra_columns"] = extra
             notes["joins"] = df.attrs["joins"]
             result.update(layers=df.attrs["layers"], n_molecules=int(len(df)), molecules=_counts(df),
                           coverage=cov.to_dict("records"))

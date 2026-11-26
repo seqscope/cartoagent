@@ -99,7 +99,7 @@ Layout rules, reported by `notebook graph` and `runbook check`:
 
 | Call | What it does |
 |---|---|
-| `nb.step(command, *args, out=None, text=False, **options)` | runs one cartoagent command. `key=value` becomes `--key value`; `_` becomes `-`; a one-letter key becomes `-k value`; `True` gives the flag alone; `False` and `None` are left out; a list repeats the option; `lambda_=` gives `--lambda`. `out=` is written last as `--out`. `text=True` also shows what the command printed when it made no file |
+| `nb.step(command, *args, out=None, show_show_text=False, **options)` | runs one cartoagent command. `key=value` becomes `--key value`; `_` becomes `-`; a one-letter key becomes `-k value`; `True` gives the flag alone; `False` and `None` are left out; a list repeats the option; `lambda_=` gives `--lambda`. `out=` is written last as `--out`. `show_text=True` also shows what the command printed when it made no file |
 | `nb.script(script, *args, out=None, **options)` | runs one saved script under the unit's `scripts/`. The script must end with `cartoagent.record.write(...)`. A script of another folder is refused: "nb.script: ../01-tiles/scripts/tiles.py is not a saved script in common/02-loose/scripts/ (a notebook runs only the scripts of its own folder: copy the script into common/02-loose/scripts/, or run the step in a notebook of the folder that owns the script)" |
 | `nb.run_args(argv, reads=())` | runs one ready argument list: everything after `cartoagent` |
 | `nb.draw(description, out)` | runs every draw command of a view description ([The interactive map](../guides/interactive-map.md)) |

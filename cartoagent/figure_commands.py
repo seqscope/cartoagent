@@ -398,7 +398,9 @@ EXAMPLES = {
                 "tiles that is one panel: W1.png W2.png W3.png --strip-mm 7.53 --letter C --title 'Panel title' "
                 "--titles 'i,ii,iii' --one-letter. A print overview that names the regions: WHOLE.png "
                 "--panel-mm 44 --strip-mm 7.53 -r ROIS.geojson --roi-style solid --roi-labels --roi-label-pt 6 "
-                "--roi-highlight NAME."},
+                "--roi-highlight NAME. Legend at the same place on every image: --legend-inside-where "
+                "lower-right (or top-row), with --legend-inside-box, --legend-inside-chip number. Marks over "
+                "the images (lines, circles, arrows with text): --overlay MARKS.yaml."},
     "plot dotplot": {"lines": DOTPLOT_LINES, "note": DOTPLOT_NOTE,
                      "title": "example (two layers in one region; run the first two lines once per layer; the "
                               "last line draws the figure again with wider cells):"},

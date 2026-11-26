@@ -161,7 +161,7 @@ To change a size, a colour title, a tick style or the wording of a label, do not
    changes one option without a file.
 4. One house spec for a Runbook (`all:` for font size, dpi, trim) is passed as the first `--spec`; a figure's own
    spec comes after it and wins. An option typed on the command line wins over both.
-5. In a notebook: `nb.step(..., spec="f.yaml", set={"color-title": "x"}, text={"old": "new"})`.
+5. In a notebook: `nb.step(..., spec="f.yaml", set={"color-title": "x"}, text={"old": "new"})` (`text=` rewords; `show_text=True` shows what the command printed).
 6. `cartoagent spec check FILE... [--for "<command>"]` validates a spec before it is used.
 
 Rewording changes drawn text only, and where the layout is worked out before drawing it is not made again (a
@@ -265,9 +265,23 @@ cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --wid
   under 3 %, then 5 % (the result says which). `--legend-shares COMPOSITION.tsv[:ROI]` adds each
   label's share ("K name 77.7%", from the `fraction` column of `cartoagent composition`): say in the caption
   what the shares are shares of.
-- `--scale-bar UM` with `--scale-bar-where black-space|lower-left|lower-right` draws a bar 0.5 mm thick with its
+- `--scale-bar UM` with `--scale-bar-where black-space|lower-left|lower-right|upper-left|upper-right` draws a bar 0.5 mm thick with its
   label beside it ("200 µm", "2 mm"), at `--scale-bar-pt` points; `--scale-bar-label` replaces the text. One
   bar for a row of maps at one scale is enough: give the other items `--scale-bar 0`.
+- **Legend inside the map, where and how** (`plot panel`): `--legend-inside-where
+  upper-left|upper-right|lower-left|lower-right|top-row|bottom-row` puts it at the same corner (or in one row) on
+  every image, 1.2 mm from the edges (`--legend-inside-offset-mm DX,DY`), over the map if need be; the default
+  `auto` looks for empty space as above. `--legend-inside-ncol N` sets the columns, `--legend-inside-box`
+  puts a box behind it (by default one is added when a fixed place has more than 0.3 % drawn under it, or `auto`
+  finds no place under 5 %; `off` stops it), `--legend-inside-chip number` writes each label number inside its
+  colour square, `--legend-inside-weight normal` turns off bold. `--scale-bar-where` also takes
+  `upper-left|upper-right`; the bar moves to a free corner when the legend takes its own.
+- **Marks over the images** (`plot panel --overlay FILE.yaml`, repeatable): a YAML file with a list `overlays:` of
+  layers, drawn over every image with micrometre bounds. A layer is `lines`, `polygons`, `circles` or `markers`
+  (arrowheads or dots with text), each with a `file` (GeoJSON, or a TSV with x/y columns), a look (`style`
+  solid|dashed|dotted, `width_pt`, `color`, ...) and an optional `key: TEXT` that adds a line to the legend inside
+  the map. The file is checked before anything is drawn (exit 4, with the valid choices); the format is in the
+  docstring of `cartoagent/overlays.py`. A table `<prefix>.overlays.tsv` lists every mark drawn.
 - `--inset IMAGE.png` puts a closer `cartoagent draw` of a small box over a corner (`--inset-pos`, width
   `--inset-frac` of the panel, white border) and marks that box on the map with a solid white line, placed from
   the two images' sidecars; `--inset-scale-bar UM` gives the inset its own bar.

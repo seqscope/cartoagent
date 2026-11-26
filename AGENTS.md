@@ -101,7 +101,7 @@ Workspace), write them with the checkout's path in front.
   what is asked, say so to the user.
 - **To change how a figure looks, use a Figure spec first.** Try `--spec`, `--set` or `--text` before anything else
   (`cartoagent spec keys "<command>"` lists the options a spec may set; `--list-texts` lists the drawn text). Where an
-  option sets a text, use it rather than `--text`. Ask for a new option only when no option and no rewording does it; never redraw the figure with code of your own.
+  option sets a text, use it rather than `--text`. Ask for a new option only when no option and no rewording does it; never redraw the figure with code of your own. `--hide-text MATCH` takes a text off; `plot panel --overlay FILE.yaml` draws marks over images.
 - **Explore in the shell; keep what counts in notebooks** (`skills/runbooks/SKILL.md` and its
   `reference/notebooks.md`). While exploring, write to the `cache/` of a common group
   (`<runbook>/common/<NN>-<what>/cache/...`). A result that something else reads is made by a step of a notebook

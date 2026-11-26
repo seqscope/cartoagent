@@ -12,6 +12,9 @@ settings given. `workspace remove` undoes init and keeps the Runbooks, the group
 
 Each initialised Workspace is listed in <checkout>/.claude/workspaces.json (untracked), so `cartoagent uninstall`
 can find the Workspaces that use the checkout it removes.
+
+`workspace cache` lists the extract cache (sizes per Dataset folder, or one Dataset's files) and, with
+`--clear DATASET`, removes one Dataset's extracts (one Sample with -s, one region with --region).
 """
 
 import argparse
@@ -638,6 +641,92 @@ def cmd_remove(args):
     return {**done, "dry_run": bool(args.dry_run)}
 
 
+# ---------------------------------------------------------------- workspace cache: the extract cache
+
+def _size(n):
+    """Bytes in plain units (B, KB, MB, GB, TB; 1 KB = 1000 B)."""
+    n = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1000:
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1000
+    return f"{n:.1f} TB"
+
+
+def _cache_target(ref, sample, runbook):
+    """(Dataset folder name in the extract cache, Sample folder name or None, Dataset or None) for a Dataset
+    reference or for a folder name the listing printed."""
+    from cartoagent import molecules as M
+    from cartoagent.dataset import open_dataset
+    if "/" not in ref and (M.cache_root() / ref).is_dir():
+        return ref, (M.safe_name(sample) if sample else None), None
+    ds = open_dataset(ref, sample=sample, runbook=runbook)
+    return M.dataset_key(ds), M.safe_name(ds.sample), ds
+
+
+def cmd_cache(args):
+    from cartoagent import molecules as M
+    from cartoagent import tools
+    root = M.cache_root()
+    ref = args.clear or args.dataset
+    if args.clear and args.dataset and args.clear != args.dataset:
+        raise UserFixableError(f"--clear names {args.clear} but --dataset names {args.dataset}; name one Dataset "
+                               "(--clear alone is enough)")
+    if args.region and not args.clear:
+        raise UserFixableError("--region picks what --clear removes; list a Dataset's extracts with --dataset")
+    if not ref:
+        rows = M.cached_datasets()
+        cli.echo(f"extract cache: {root}")
+        for r in rows:
+            cli.echo(f"  {r['folder']:<40} {_size(r['bytes']):>10}  {r['files']:>5} files  "
+                     f"Sample(s): {', '.join(r['samples']) or '-'}")
+        if not rows:
+            cli.echo("  (empty)")
+        else:
+            cli.echo("List one: cartoagent workspace cache -d DATASET (or a folder name above); remove one: "
+                     "cartoagent workspace cache --clear DATASET")
+        return {"cache": str(root), "datasets": rows, "bytes": sum(r["bytes"] for r in rows)}
+    folder, sample, ds = _cache_target(ref, args.sample, args.runbook)
+    rows = [r for r in M.cached_extracts(folder) if sample is None or r["sample"] in (sample, "")]
+    if args.region:
+        keys = sorted({r["region"] for r in rows if r["region"]})
+        if args.region not in keys:
+            raise UserFixableError(f"no cached region '{args.region}' for {ref}; cached regions: "
+                                   f"{', '.join(keys) or '(none)'}")
+        rows = [r for r in rows if r["region"] == args.region]
+    if args.clear and args.region:
+        rows = [r for r in rows if r["sample"]]
+    total = sum(r["bytes"] for r in rows)
+    cli.echo(f"extract cache of {ref}" + (f" (Sample {ds.sample})" if ds is not None else "") +
+             f": {root / folder}" + (f"/{sample}" if sample else ""))
+    for r in rows:
+        where = f"{r['sample']}/{r['region']}" if r["region"] else (r["sample"] or ".")
+        cli.echo(f"  {where:<40} {_size(r['bytes']):>10}  {r['what']}")
+        for f in r["files"]:
+            cli.echo(f"      {f['file']:<52} {_size(f['bytes']):>10}")
+    cli.echo(f"total {_size(total)} in {sum(len(r['files']) for r in rows)} files" if rows else "  (nothing cached)")
+    out = {"cache": str(root), "folder": folder, "sample": sample, "regions": rows, "bytes": total}
+    if not args.clear:
+        return out
+    dry = bool(args.dry_run) or tools.is_dry_run()
+    if args.region:            # one region folder of the Sample
+        targets = [root / folder / r["sample"] / r["region"] for r in rows]
+        freed = total
+    elif sample is not None:   # one Sample's extracts (the Dataset's own check file stays)
+        targets = [root / folder / sample]
+        freed = sum(r["bytes"] for r in rows if r["sample"] == sample)
+    else:                      # the whole Dataset folder
+        targets = [root / folder]
+        freed = total
+    targets = [t for t in targets if t.exists()]
+    if not dry:
+        for t in targets:
+            shutil.rmtree(t)
+    cli.echo(("would remove " if dry else "removed ") + (", ".join(str(t) for t in targets) or "nothing") +
+             (f" ({_size(freed)})" if targets else ""))
+    return dict(out, cleared=[str(t) for t in targets], freed_bytes=freed if targets else 0, dry_run=dry)
+
+
 def register(subparsers):
     sub = cli.add_group(subparsers, "workspace", help="a folder outside the checkout, ready for your coding agent")
     p = sub.add_parser(
@@ -677,3 +766,26 @@ def register(subparsers):
                     "Use --dry-run to see what would be removed.")
     p.add_argument("dir", nargs="?", default=".", help="the folder (default: the current one)")
     p.set_defaults(func=cmd_remove)
+    p = sub.add_parser(
+        "cache", help="list the cached molecule extracts (sizes per Dataset, or one Dataset's files) or clear one "
+                      "Dataset's",
+        description="The extract cache (<cache>/extracts/, the cache `cartoagent doctor` prints) keeps every "
+                    "molecule table, hexagon, cell and boundary extract a command made, one folder per Dataset "
+                    "Sample and region (all = the whole Sample, else one ROI), so that later commands are fast. "
+                    "Without options: each Dataset folder with its size. -d DATASET: that Dataset's extracts, file "
+                    "by file with sizes. --clear DATASET: remove that Dataset's extracts (one Sample with -s, one "
+                    "region with --region); the next command that needs them extracts them again. A folder name "
+                    "the listing prints may stand for the Dataset (no Catalog needed). --dry-run shows what would "
+                    "be removed.")
+    p.add_argument("--dataset", "-d", type=cli.stripped, metavar="DATASET",
+                   help="list this Dataset's extracts (an Alias, a CartoStore id, a Catalog or Run directory, as "
+                        "for other commands, or a folder name the plain listing prints)")
+    p.add_argument("--sample", "-s", type=cli.stripped,
+                   help="only this Sample of a Multi-sample dataset (required to open one with several Samples)")
+    p.add_argument("--runbook", type=cli.stripped, default=None, help="Runbook whose Aliases name Datasets")
+    p.add_argument("--clear", type=cli.stripped, metavar="DATASET",
+                   help="remove this Dataset's cached extracts; the Dataset is named in the flag itself, so "
+                        "nothing is removed by a listing")
+    p.add_argument("--region", type=cli.stripped, metavar="KEY",
+                   help="with --clear: remove only this region folder (all, or an ROI's key as the listing prints)")
+    p.set_defaults(func=cmd_cache)

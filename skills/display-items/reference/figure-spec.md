@@ -40,7 +40,8 @@ plot <command>:            # the command as typed; a key it does not have is an 
 
 - `match` is an id from `--list-texts`, else the exact drawn text, else the text as typed in its option; `*` stands
   for any run of characters. A subscript reads as its digit, so `log2 fold` finds log₂ fold. `text` may not be
-  empty: a text cannot be taken off the figure this way (use the command's own option, e.g. `--title ' '`).
+  empty. To take a text off the figure use `--hide-text MATCH` (repeatable), or `- {match: "MATCH", hide: true}`
+  in a spec; it must match a text too, and `--list-texts` marks it `(hidden)`. The place stays empty: the figure is not laid out again.
 - Only `plot coloc` and `plot neighbours` give their texts ids (`title:0`, `row:5`, `key:size-title`). In `plot
   crosstab`, `dotplot`, `markers`, `composition`, `panel` and `sankey` a text is found by its wording, so equal
   texts are reworded together (`composition` draws `100%` once per bar), and a match on a number that changes with
@@ -65,7 +66,7 @@ plot <command>:            # the command as typed; a key it does not have is an 
   `--print-width-mm` that can end in the command's usual "the names, bars and legends alone take ... mm" error,
   which does not say that the new text is the cause.
 - Only text can be changed this way: not the colour of a bar, dot, chip or band, a line width, or the place of a
-  key other than through the command's own options. A text cannot be added or removed.
+  key other than through the command's own options. A text cannot be added; it can be hidden (`--hide-text`).
 - A rewording can remove a caveat from the picture (a panel title that says "draft names"). The Record and the
   caption keep the old text, but nothing warns. Check the new wording keeps what the old one said.
 - Only `plot coloc` and `plot neighbours` write a caption file, so only there the rewordings are also in the
@@ -82,4 +83,4 @@ plot <command>:            # the command as typed; a key it does not have is an 
 - A `*.caption.md` the command writes gets one paragraph after the caption: `Text reworded on the figure after it
   was drawn: "old" -> "new"; ...`.
 - In a notebook, `nb.step(..., spec="f.yaml", set={"font-size": 7}, text={"R1": "Region 1"})`; a spec file is an
-  input of the step, so editing it makes the notebook out of date. A text that holds `=` goes in a spec file.
+  input of the step, so editing it makes the notebook out of date. A text that holds `=` goes in a spec file. `show_text=True` shows what the command printed.

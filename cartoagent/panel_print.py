@@ -1,7 +1,8 @@
 """Print additions of `cartoagent plot panel`: what a figure of maps needs at its printed size.
 
 - FreeSpace: where text may go on a map (the pixels that show only the background), on a 0.2 mm grid;
-- legend_inside: a one-column legend drawn inside the map ("K name 77.7%" beside a 1.6 mm swatch), in empty space;
+- legend_inside: a legend drawn inside the map ("K name 77.7%" beside a 1.6 mm swatch): one column in empty space,
+  or at a fixed corner or in a row along the top or bottom, with a box behind it and the number in the swatch;
 - print_scale_bar: a 0.5 mm thick bar with its label beside it, in readable units ("2 mm" for 2000 µm);
 - inset: a second, closer draw over a corner of the map, with its box marked on the map;
 - frame_box / side_connectors: a box on a whole-section map and dashed lines from it to the image's left and
@@ -46,7 +47,16 @@ TILE_PT = 7.0                         # tile titles under the strip (--one-lette
 TILE_TOP_MM = 0.4                     # tile titles' top below the strip's bottom
 CAP = 0.716                           # cap height of Arial / Liberation Sans, in font sizes
 CORNERS = ("lower-left", "lower-right", "upper-left", "upper-right")
-BAR_PLACES = ("black-space", "lower-left", "lower-right")
+BAR_PLACES = ("black-space", "lower-left", "lower-right", "upper-left", "upper-right")
+# --legend-inside-where: auto = the first empty place (the rule of place_free); a corner or a row is used as given
+INSIDE_PLACES = ("auto", "upper-left", "upper-right", "lower-left", "lower-right", "top-row", "bottom-row")
+INSIDE_CHIPS = ("square", "number")   # --legend-inside-chip
+INSIDE_WEIGHTS = ("bold", "normal")   # --legend-inside-weight
+COL_GAP_MM = 1.5                      # between two columns of a legend inside the map
+CHIP_PAD_MM = 0.3                     # a number to the edge of its colour square (--legend-inside-chip number)
+BOX_ALPHA, BOX_EDGE_PT, BOX_PAD_MM = 0.6, 0.3, 0.5    # --legend-inside-box defaults
+BOX_SLACK_MM = 0.3                    # text is measured by its ink: it starts at its left bearing, so runs a little wider
+BOX_KEYS = ("fill", "alpha", "edge", "edge-pt", "pad-mm")
 
 
 def line_mm(size_pt):
@@ -296,41 +306,234 @@ def inside_label(k, name, mode="K:name", share=None):
     return lab if share is None else f"{lab} {100 * share:.1f}%"
 
 
-def legend_inside(cv, fs, entries, size_pt=INSIDE_PT, color="white"):
-    """One column of (label, colour) lines in the empty space of the map `fs` describes, drawn on canvas `cv`.
-    Returns {x_mm, y_mm, w_mm, h_mm, drawn_fraction_under, allowed_drawn_fraction}; the box is marked as taken."""
+def parse_inside_box(value):
+    """--legend-inside-box VALUE -> None (not given: a box only where the legend covers the map), False ('off')
+    or {fill, alpha, edge, edge_pt, pad_mm} ('on', or a comma list such as 'fill=#000000,alpha=0.6,edge=#ffffff,
+    edge-pt=0.3,pad-mm=0.5'; a part left out keeps its default: fill and edge None = the background colour and the
+    text colour)."""
+    from matplotlib.colors import is_color_like, to_hex
+    if value is None:
+        return None
+    text = str(value).strip()
+    if text.lower() in ("off", "none", "no", "false"):
+        return False
+    box = {"fill": None, "alpha": BOX_ALPHA, "edge": None, "edge_pt": BOX_EDGE_PT, "pad_mm": BOX_PAD_MM}
+    if text.lower() in ("", "on", "yes", "true"):
+        return box
+    usage = (f"--legend-inside-box takes on, off, or a comma list of {', '.join(k + '=VALUE' for k in BOX_KEYS)} "
+             "(e.g. fill=#000000,alpha=0.6,edge=#ffffff,edge-pt=0.3,pad-mm=0.5)")
+    for part in text.split(","):
+        key, eq, val = (v.strip() for v in part.partition("="))
+        key = key.lower().replace("_", "-")
+        if not eq or key not in BOX_KEYS or not val:
+            raise UserFixableError(f"{usage}; got '{part.strip()}'")
+        if key in ("fill", "edge"):
+            if key == "edge" and val.lower() == "none":
+                box["edge"] = "none"
+                continue
+            if not is_color_like(val):
+                raise UserFixableError(f"--legend-inside-box {key}={val}: not a colour; give a hex colour such as "
+                                       "#000000" + (", or none for no edge line" if key == "edge" else ""))
+            box[key] = to_hex(val)
+            continue
+        try:
+            num = float(val)
+        except ValueError:
+            raise UserFixableError(f"--legend-inside-box {key}={val}: not a number. {usage}") from None
+        if key == "alpha" and not 0 <= num <= 1:
+            raise UserFixableError("--legend-inside-box alpha is between 0 (clear) and 1 (solid)")
+        if not 0 <= num < float("inf"):
+            raise UserFixableError(f"--legend-inside-box {key} must be 0 or above")
+        box[key.replace("-", "_")] = num
+    return box
+
+
+def parse_inside_offset(value):
+    """--legend-inside-offset-mm 'DX,DY' -> (dx, dy) mm from the two edges of the chosen corner, or None."""
+    if value is None:
+        return None
+    try:
+        dx, dy = (float(v) for v in str(value).split(","))
+    except ValueError:
+        raise UserFixableError(f"--legend-inside-offset-mm takes two numbers DX,DY in mm (the space between the "
+                               f"legend and the side edge, then the top or bottom edge), e.g. 1.2,1.2; got "
+                               f"'{value}'") from None
+    if not (0 <= dx < float("inf") and 0 <= dy < float("inf")):
+        raise UserFixableError("--legend-inside-offset-mm: both numbers must be 0 or above (they are measured from "
+                               "the edges of the map inwards)")
+    return dx, dy
+
+
+def _inside_grid(widths, ncol, by_row, room=None):
+    """(ncol, nrow, [(row, col) per entry], [column width]) of a legend of entries `widths` mm wide. by_row: the
+    entries run along the rows (a row legend), else down the columns. Without ncol a row legend takes as many
+    columns as fit in `room` mm (all in one row when they fit), any other legend one column."""
+    n = len(widths)
+
+    def lay(c):
+        nrow = -(-n // c)
+        cells = [(i // c, i % c) if by_row else (i % nrow, i // nrow) for i in range(n)]
+        used = max(col for _, col in cells) + 1
+        cw = [max(w for w, (_, col) in zip(widths, cells) if col == j) for j in range(used)]
+        return used, nrow, cells, cw
+    if ncol:
+        return lay(min(int(ncol), n))
+    if not by_row:
+        return lay(1)
+    for c in range(n, 0, -1):
+        out = lay(c)
+        if c == 1 or room is None or sum(out[3]) + (out[0] - 1) * COL_GAP_MM <= room + 1e-9:
+            return out
+
+
+def legend_inside(cv, fs, entries, size_pt=INSIDE_PT, color="white", where="auto", ncol=None, box=None,
+                  chip="square", weight="bold", offset=None, background="black"):
+    """A legend of (label, colour[, label number]) entries inside the map `fs` describes, drawn on canvas `cv`.
+
+    where: 'auto' = in the empty space of the map (place_free: the first box under 0.3 % drawn, else 3 %, 5 %,
+    else where the fewest pixels are drawn); a corner ('lower-right' ...) or 'top-row' / 'bottom-row' = at that
+    place whatever is drawn there, `offset` (dx, dy) mm from the edges (default EDGE_MM, as the scale bar).
+    ncol: columns (default 1; a row legend: all entries in one row, wrapped when wider than the map).
+    box: None = a box behind the legend only where it covers the map (a fixed place with over 0.3 % drawn under
+    it; 'auto' with no place under 5 %), False = never, a dict of parse_inside_box = always.
+    chip: 'square' (a 1.6 mm colour square) or 'number' (the label number inside a larger colour square, white
+    or black by the colour's lightness). weight: of the label text.
+    Returns {x_mm, y_mm, w_mm, h_mm (the entries), drawn_fraction_under, allowed_drawn_fraction, where, ncol,
+    nrow, chip, weight, box (the box drawn or None), box_by_rule, box_mm [x, y, w, h] (the box, or the entries
+    and the space kept around them), offset_mm, chips_mm [x, y, side] of each entry's colour square}; the box is
+    marked as taken."""
+    from matplotlib.colors import to_hex, to_rgba
     ll = line_mm(size_pt)
-    w = max(cv.text_mm(lab, size_pt, weight="bold") for lab, _ in entries) + SWATCH_MM + SWATCH_GAP_MM
-    h = len(entries) * ll + (len(entries) - 1) * ROW_GAP * ll
+    n = len(entries)
+    labs = [e[0] for e in entries]
+    tws = [cv.text_mm(lab, size_pt, weight=weight) if lab else 0.0 for lab in labs]
+    if chip == "number":
+        nums = [str(e[2]) for e in entries]
+        cap = CAP * size_pt * PT
+        side = max([SWATCH_MM, cap + 2 * CHIP_PAD_MM]
+                   + [cv.text_mm(s, size_pt, weight="bold") + 2 * CHIP_PAD_MM for s in nums])
+        rh = max(ll, side)
+    else:
+        side, rh = SWATCH_MM, ll
+    widths = [(tw + side + SWATCH_GAP_MM) if lab else side for tw, lab in zip(tws, labs)]
+    fixed = where != "auto"
+    by_row = where in ("top-row", "bottom-row")
+    pad = 0.0 if box is False else (box["pad_mm"] if box else BOX_PAD_MM)
+    ox, oy = offset if offset is not None else (EDGE_MM, EDGE_MM)
+    used, nrow, cells, cw = _inside_grid(widths, ncol, by_row, room=cv.w - 2 * ox - 2 * pad - BOX_SLACK_MM)
+    w = sum(cw) + (used - 1) * COL_GAP_MM if used > 1 else cw[0]
+    h = nrow * rh + (nrow - 1) * ROW_GAP * ll
     if w > cv.w - 2 * MARGIN_MM:
         log.warning("legend inside the map: the widest line is %.1f mm, the map %.1f mm; shorten the names "
                     "(--label-mode K) or widen the panel", w, cv.w)
-    pos, step = place_free(fs, w, h, prefer_left_of=0.55 * cv.w, row_mm=ll)
-    if pos is None:
-        pos = fs.least(w, h) or (MARGIN_MM, MARGIN_MM)
-        log.warning("legend inside the map: no place with under 5 %% drawn pixels; it lies over the map where "
-                    "the fewest pixels are drawn (%.1f %% under it). Use --legend for a legend below instead",
-                    100 * fs.under(pos[0], pos[1], w, h))
-    x, y = pos
-    yy = y
-    for lab, hexcol in entries:
-        cv.rect(x, yy + 0.5 * ll - SWATCH_MM / 2 + 0.15, SWATCH_MM, SWATCH_MM, fc=hexcol, ec="#9a9a9a", lw=0.3)
-        cv.text(x + SWATCH_MM + SWATCH_GAP_MM, yy + 0.78 * ll, lab, fontsize=size_pt, fontweight="bold",
+    step, by_rule = None, False
+    if fixed:
+        bw, bh = w + BOX_SLACK_MM + 2 * pad, h + 2 * pad
+        bx = cv.w - ox - bw if where.endswith("right") else ox
+        by = cv.h - oy - bh if where.startswith(("lower", "bottom")) else oy
+        x, y = bx + pad, by + pad
+        if fs.is_taken(bx, by, bw, bh):
+            log.warning("the legend inside the map at the %s lies on the inset: give another "
+                        "--legend-inside-where", where.replace("-", " "))
+        if box is None and fs.under(bx, by, bw, bh) > DRAWN_STEPS[0]:
+            box, by_rule = parse_inside_box("on"), True
+    elif box:                             # a box was asked for: the place is looked for with its padding
+        pos, step = place_free(fs, w + BOX_SLACK_MM + 2 * pad, h + 2 * pad, prefer_left_of=0.55 * cv.w, row_mm=ll)
+        if pos is None:
+            pos = fs.least(w + BOX_SLACK_MM + 2 * pad, h + 2 * pad) or (MARGIN_MM, MARGIN_MM)
+            log.warning("legend inside the map: no place with under 5 %% drawn pixels; it lies in its box over "
+                        "the map where the fewest pixels are drawn (%.1f %% under it)",
+                        100 * fs.under(pos[0], pos[1], w + BOX_SLACK_MM + 2 * pad, h + 2 * pad))
+        (bx, by), bw, bh = pos, w + BOX_SLACK_MM + 2 * pad, h + 2 * pad
+        x, y = bx + pad, by + pad
+    else:
+        pos, step = place_free(fs, w, h, prefer_left_of=0.55 * cv.w, row_mm=ll)
+        if pos is None and box is None:   # over the map: in a box, so that it can be read
+            box, by_rule = parse_inside_box("on"), True
+            pad = box["pad_mm"]
+            bw, bh = w + BOX_SLACK_MM + 2 * pad, h + 2 * pad
+            bx, by = fs.least(bw, bh) or (MARGIN_MM, MARGIN_MM)
+            x, y = bx + pad, by + pad
+            log.warning("legend inside the map: no place with under 5 %% drawn pixels; it lies over the map where "
+                        "the fewest pixels are drawn (%.1f %% under it), in a box so that it can be read "
+                        "(--legend-inside-box off: no box). Give --legend-inside-where a corner to fix its place, "
+                        "or use --legend for a legend below instead", 100 * fs.under(bx, by, bw, bh))
+        else:
+            if pos is None:
+                pos = fs.least(w, h) or (MARGIN_MM, MARGIN_MM)
+                log.warning("legend inside the map: no place with under 5 %% drawn pixels; it lies over the map "
+                            "where the fewest pixels are drawn (%.1f %% under it). Use --legend for a legend below "
+                            "instead", 100 * fs.under(pos[0], pos[1], w, h))
+            x, y = pos
+            bx, by, bw, bh = x, y, w, h
+    shown = None
+    if box:
+        fill = box["fill"] or to_hex(background)
+        color = "black" if is_light(fill) else "white"
+        edge = box["edge"] or to_hex(color)
+        cv.rect(bx, by, bw, bh, fc=to_rgba(fill, box["alpha"]), ec=edge, lw=box["edge_pt"] if edge != "none" else 0,
+                zorder=19.5)
+        shown = {"fill": fill, "alpha": box["alpha"], "edge": edge, "edge_pt": box["edge_pt"],
+                 "pad_mm": box["pad_mm"]}
+    xs, ys = [x], [y]
+    for j in range(1, used):
+        xs.append(xs[-1] + cw[j - 1] + COL_GAP_MM)
+    for _ in range(1, nrow):
+        ys.append(ys[-1] + rh + ROW_GAP * ll)
+    chips = []
+    for e, (r, c) in zip(entries, cells):
+        lab, hexcol = e[0], e[1]
+        ex, ey = xs[c], ys[r]
+        chips.append([round(ex, 3), round(ey + ((rh - side) / 2 if chip == "number" else 0.5 * ll - SWATCH_MM / 2 + 0.15), 3),
+                      round(side, 3)])
+        if chip == "number":
+            base = ey + rh / 2 + CAP * size_pt * PT / 2
+            cv.rect(ex, ey + (rh - side) / 2, side, side, fc=hexcol, ec="#9a9a9a", lw=0.3)
+            cv.text(ex + side / 2, base, str(e[2]), fontsize=size_pt, fontweight="bold", ha="center",
+                    color="black" if is_light(hexcol) else "white")
+            if lab:
+                cv.text(ex + side + SWATCH_GAP_MM, base, lab, fontsize=size_pt, fontweight=weight, color=color)
+            continue
+        cv.rect(ex, ey + 0.5 * ll - SWATCH_MM / 2 + 0.15, SWATCH_MM, SWATCH_MM, fc=hexcol, ec="#9a9a9a", lw=0.3)
+        cv.text(ex + SWATCH_MM + SWATCH_GAP_MM, ey + 0.78 * ll, lab, fontsize=size_pt, fontweight=weight,
                 color=color)
-        yy += ll + ROW_GAP * ll
-    under = fs.under(x, y, w, h)
-    fs.take(x, y, w, h)
+    if box or fixed:
+        under = fs.under(bx, by, bw, bh)
+        fs.take(bx, by, bw, bh)
+    else:
+        under = fs.under(x, y, w, h)
+        fs.take(x, y, w, h)
     return {"x_mm": round(x, 2), "y_mm": round(y, 2), "w_mm": round(w, 2), "h_mm": round(h, 2),
-            "drawn_fraction_under": round(under, 5), "allowed_drawn_fraction": step}
+            "drawn_fraction_under": round(under, 5), "allowed_drawn_fraction": step,
+            "where": where, "ncol": used, "nrow": nrow, "chip": chip, "weight": weight, "box": shown,
+            "box_by_rule": by_rule, "box_mm": [round(v, 3) for v in (bx, by, bw, bh)],
+            "offset_mm": [ox, oy] if fixed else None, "chips_mm": chips}
 
 
 # ---------------------------------------------------------------- scale bar in print units
 
+def bar_corner(where, w, h, cv_w, cv_h):
+    """(x, y) mm of a w x h box EDGE_MM from the two edges of a corner of a map cv_w x cv_h mm: the same place on
+    every map of that size."""
+    return (EDGE_MM if where.endswith("left") else cv_w - EDGE_MM - w,
+            EDGE_MM if where.startswith("upper") else cv_h - EDGE_MM - h)
+
+
+def other_corners(where):
+    """The other three corners, nearest first: across (the same height), then above or below, then opposite."""
+    v, hz = where.split("-")
+    v2, h2 = ("upper" if v == "lower" else "lower"), ("left" if hz == "right" else "right")
+    return [f"{v}-{h2}", f"{v2}-{hz}", f"{v2}-{h2}"]
+
+
 def print_scale_bar(cv, um, um_per_mm, size_pt, where="lower-right", label=None, color="white", fs=None,
-                    suffix=None):
+                    suffix=None, move=False):
     """A 0.5 mm thick bar of `um` µm with its label beside it on canvas `cv` (the map shows `um_per_mm` µm per
-    mm). where: 'lower-left' (label right of the bar), 'lower-right' (label left of it) or 'black-space' (the
-    lowest empty place of `fs`, label right of the bar; lower-right when there is none). Returns the record."""
+    mm). where: a corner, EDGE_MM from its two edges ('lower-left', 'upper-left': label right of the bar;
+    'lower-right', 'upper-right': label left of it), or 'black-space' (the lowest empty place of `fs`, label
+    right of the bar; lower-right when there is none). move: when the corner is taken (by the legend inside the
+    map, placed at a fixed corner), the bar goes to the nearest free corner (said in the log; `moved_from` in the
+    record). Returns the record."""
     text = label if label is not None else readable_length(um) + (f", {suffix}" if suffix else "")
     blen = um / um_per_mm
     tw = cv.text_mm(text, size_pt) if text else 0.0
@@ -345,19 +548,30 @@ def print_scale_bar(cv, um, um_per_mm, size_pt, where="lower-right", label=None,
         if pos is None:
             log.warning("--scale-bar-where black-space: no empty place for the bar; it goes to the lower right")
             placed = "lower-right"
+    moved_from = None
     if placed != "black-space":
-        pos = (EDGE_MM if placed == "lower-left" else cv.w - EDGE_MM - w, cv.h - EDGE_MM - h)
+        pos = bar_corner(placed, w, h, cv.w, cv.h)
+        if move and fs is not None and fs.is_taken(pos[0], pos[1], w, h):
+            for other in other_corners(placed):
+                q = bar_corner(other, w, h, cv.w, cv.h)
+                if not fs.is_taken(q[0], q[1], w, h):
+                    log.info("the scale bar goes to the %s: the legend inside the map is at the %s",
+                             other.replace("-", " "), placed.replace("-", " "))
+                    moved_from, placed, pos = placed, other, q
+                    break
         if fs is not None and fs.is_taken(pos[0], pos[1], w, h):
             log.warning("the scale bar at the %s lies on the inset or on the legend inside the map: give another "
                         "--scale-bar-where (black-space keeps clear of both)", placed.replace("-", " "))
     x, y = pos
-    bar_x = x + (tw + BAR_GAP_MM if (placed == "lower-right" and text) else 0.0)
+    bar_x = x + (tw + BAR_GAP_MM if (placed.endswith("right") and text) else 0.0)
     cv.rect(bar_x, y + 0.55 * h, blen, BAR_MM, fc=color, ec="none", lw=0)
     if text:
-        tx = x if placed == "lower-right" else x + blen + BAR_GAP_MM
+        tx = x if placed.endswith("right") else x + blen + BAR_GAP_MM
         cv.text(tx, y + 0.8 * h, text, fontsize=size_pt, color=color, ha="left")
     rec = {"um": float(um), "label": text, "where": placed, "x_mm": round(x, 2), "y_mm": round(y, 2),
            "w_mm": round(w, 2), "h_mm": round(h, 2), "bar_mm": [round(blen, 3), BAR_MM], "pt": size_pt}
+    if moved_from:
+        rec["moved_from"] = moved_from
     if fs is not None:
         rec["drawn_fraction_under"] = round(fs.under(x, y, w, h), 5)
         if step is not None:
@@ -521,6 +735,8 @@ DESCENDERS = set("gjpqy,;()[]{}_|Q")
 def roi_label_size(cv, name, size_pt):
     """(w, h) mm of the box of a bold name at `size_pt`: its ink plus the halo on every side. The height is the
     cap height, plus the descender when the name has one."""
+    if not str(name).strip():             # no name, no label (a name of spaces has no outline to measure)
+        return 0.0, 0.0
     h = CAP * size_pt * PT + (0.21 * size_pt * PT if DESCENDERS & set(name) else 0.0)
     return cv.text_mm(name, size_pt, weight="bold") + 2 * LABEL_PAD_MM, h + 2 * LABEL_PAD_MM
 
@@ -542,7 +758,8 @@ def roi_label_places(names, geoms, sizes, w_mm, h_mm, fs=None, lines=()):
        that fills the map, or with no room around it); the emptiest place, then the nearest to its outline;
     4. 'forced': else the box near the outline that covers the least of the outlines; its leader, when it has
        one, is not checked (the caller warns);
-    5. 'left out': no such box; 'outside': the ROI does not lie on this map.
+    5. 'left out': no such box; 'outside': the ROI does not lie on this map; 'no name': the ROI has an empty
+       or blank name, so nothing is written (its outline still keeps the other names off).
     The ROIs with the fewest places are placed first. Returns one record per ROI, in input order: {name, status,
     x_mm, y_mm, w_mm, h_mm, gap_mm, leader_mm [[x, y] at the box, [x, y] on the outline] or None,
     drawn_fraction_under}."""
@@ -576,6 +793,8 @@ def roi_label_places(names, geoms, sizes, w_mm, h_mm, fs=None, lines=()):
 
     def prep(i):
         g, (bw, bh) = outer[i], sizes[i]
+        if not str(names[i]).strip():
+            return "no name"
         if g.is_empty or not g.intersects(panel):
             return "outside"
         cw, ch = int(np.ceil(bw / cell - 1e-9)), int(np.ceil(bh / cell - 1e-9))

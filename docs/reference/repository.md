@@ -55,6 +55,7 @@ cartoagent/                       Python package
   legend_corner.py                the keys of a figure (dot sizes, colour bar, a note) in its empty lower-left corner, measured after drawing; --legend-pos and --legend-rotate
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
+  overlays.py                     marks drawn over a map from a YAML file (`plot panel --overlay FILE`): lines, polygons, circles and markers in the image's µm frame and orientation
   dotplot.py                      chosen marker genes by label, for one or several layers (`plot dotplot`): share within method, punkst fold change else rate ratio
   figure_commands.py              which command makes which figure or table: the one list behind `agents figures`, the table in the core skill and the example at the end of each `--help`
   figspec.py                      figure specs: `--spec`, `--set`, `--text`, `--dump-spec`, `--list-texts` on every figure command (option values typed by the option's own argparse action; drawn text reworded before each save), the Record's `params.spec` and `inputs.spec`

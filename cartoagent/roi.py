@@ -244,14 +244,19 @@ def iter_features(path):
 polygons = _polygons   # public name: flat list of the Polygons in any geometry
 
 
-def load_rois(path):
+def load_rois(path, merge=True):
     """Load ROIs from a GeoJSON file in any supported shape. Returns a list of Roi.
 
     Accepted: the CartoScope wrapper (or a list of them), a Feature, a FeatureCollection (including the browser
     download, `downloadRoisGeojson`), a bare Polygon/MultiPolygon, and a Playwright MCP result spilled to a file
     (plain or double-encoded; its '_pad' filler and the features' 'status' are dropped). Names come from
     `title`, `properties.title/name/id` (a 'roi-bookmark-' id prefix removed), else `<stem>_<i>`. Features that
-    share a name are unioned into one ROI. Coordinates are read as they are (µm).
+    share a name are unioned into one ROI (the tables of the analysis commands have one row per name).
+    Coordinates are read as they are (µm).
+
+    merge=False is for drawing outlines: every feature stays an ROI of its own, in file order, also when two share
+    a name, and a feature whose title or name is empty or only spaces gets the name '' (nothing to write beside
+    it). A feature with no title or name at all is named from its id or the file, as with merge.
     """
     path = Path(path)
     if not path.exists():
@@ -272,6 +277,13 @@ def load_rois(path):
         if geom.geom_type == "GeometryCollection":
             geom = _area_only(geom)
         geom, changed = _clean(geom, f"{path.name}:{name}")
+        if not merge:
+            blank = [k for k in ("title", "name") if isinstance(props.get(k), str) and not props[k].strip()]
+            if not name.strip() or (blank and not any(str(props.get(k) or "").strip() for k in ("title", "name"))):
+                name = ""
+            rois[i] = Roi(name, geom, props, path, not changed)
+            order.append(i)
+            continue
         if name in rois:
             log.warning("ROI %s: several features share this name; unioned", name)
             prev = rois[name]

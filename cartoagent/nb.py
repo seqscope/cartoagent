@@ -20,8 +20,9 @@ Record is the same as from the command line.
                                    --set font-size=7 --set trim=true, text={"old": "new"} gives
                                    --text old=new),
                                    lambda_= gives --lambda);
-                                   out= is written last as --out. text=True (not passed to the command) also
-                                   shows what the command printed when it made no file (`info` and the like)
+                                   out= is written last as --out. show_text=True (not passed to the command;
+                                   text=True is the same) also shows what the command printed when it made no
+                                   file (`info` and the like); text= with a mapping, a list or a text is --text
     nb.script("scripts/tiles.py", seed=1, out="results/tiles")
                                    one saved script under the unit's scripts/ (it must end with
                                    cartoagent.record.write)
@@ -734,14 +735,24 @@ class Notebook:
 
     # ------------------------------------------------------------ steps
 
-    def step(self, command, *args, out=None, text=False, **options):
+    def step(self, command, *args, out=None, show_text=False, **options):
         """Run one cartoagent command as a step, e.g. nb.step("plot panel", "a.png", "b.png", out="results/p").
-        text=True: when the command makes no file (`info`), the cell also shows what it printed, without the
-        log lines and with no path of this machine, cut at MAX_TEXT_LINES lines."""
+        show_text=True: when the command makes no file (`info`), the cell also shows what it printed, without the
+        log lines and with no path of this machine, cut at MAX_TEXT_LINES lines. text=True / False is the same
+        switch (the older name); any other text= is the figure option --text: a mapping {"old": "new"}, a list
+        ["old=new", ...] or one "old=new"."""
+        text = options.pop("text", None)
+        if isinstance(text, bool):
+            show_text = show_text or text
+        elif text is not None:
+            if isinstance(text, (list, tuple)):
+                text = list(text)          # a tuple would give one --text with several values
+            options["text"] = text
         argv = [*str(command).split(), *[str(a) for a in args], *_option_args(options)]
         if out is not None:
             argv += ["--out", str(self._out_path(out))]
-        return self._run_step("cartoagent " + " ".join(str(command).split()), argv, script=None, text=bool(text))
+        return self._run_step("cartoagent " + " ".join(str(command).split()), argv, script=None,
+                              text=bool(show_text))
 
     def script(self, script, *args, out=None, **options):
         """Run one saved script of the unit's scripts/ folder as a step. The script must end with
@@ -962,7 +973,7 @@ class Notebook:
             if sp:
                 reads.append(str(record_index._abs(sp, self.root)))
         reads += [str(p) for p in extra_reads]
-        outputs = [o for o in outputs if Path(o).is_file()]
+        outputs = [o for o in outputs if _is_file(o)]
         # The Records of the step are files it wrote too. They are listed after its outputs, so that a notebook
         # that reads a Record (the Summary page shows how each result was made) can name it in its needs list,
         # and the notebook that writes it in its makes list. A Record never has to be declared.

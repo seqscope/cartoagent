@@ -15,7 +15,7 @@ the key reference and every option, also one added later, can be set with no cod
 
 The options, on every figure command (FIGURE_COMMANDS; added in one place, `add_options`, from cli.build_parser):
 `--spec FILE` (repeatable; later files win; in a file the command's section beats `all:`), `--set OPTION=VALUE`,
-`--text 'MATCH=NEW'`, `--dump-spec FILE|-` and `--list-texts`.
+`--text 'MATCH=NEW'`, `--hide-text MATCH`, `--dump-spec FILE|-` and `--list-texts`.
 
 Order, lowest to highest: the command's default < spec files in the order given < --set < an option given on
 the command line. A value is typed by the option's own argparse action (its type, choices, nargs), so there is
@@ -51,12 +51,13 @@ log = logging.getLogger("cartoagent")
 SPEC_KEY = "cartoagent-spec"
 VERSION = 1
 FIGURE_COMMANDS = ("plot", "draw", "sankey", "figures compose")     # a group name stands for all its subcommands
-OPTION_DESTS = ("figspec", "figspec_set", "figspec_text", "dump_spec", "list_texts")
+OPTION_DESTS = ("figspec", "figspec_set", "figspec_text", "figspec_hide", "dump_spec", "list_texts")
 # options a spec may not set: which data is read, where the result goes, and the spec options themselves
 # (also every option a command requires, `_settable`)
 DENIED_DESTS = frozenset({"out", "dataset", "dataset_pos", "sample", "runbook", "names", "draft_names", "params",
                           "help", *OPTION_DESTS})
 TEXT_FIELDS = ("text", "pt", "color", "weight", "dx_mm", "dy_mm")
+HIDE = "hide"           # a `texts:` entry {match, hide: true} takes the text off the figure (--hide-text MATCH)
 WEIGHTS = ("normal", "bold", "light", "medium", "semibold", "heavy")
 PIXEL_NOTE = ("a figure drawn pixel by pixel (the maps of `cartoagent draw`, the page and letters of `figures "
               "compose`) has no text that can be reworded")
@@ -109,7 +110,8 @@ def add_options(parser):
                             "values under `all:` (every figure command that has the option) and under the "
                             f"command as typed (`{name}:`). A key is an option name without the dashes "
                             "(font-size: 7, trim: true); `texts:` is a list of rewordings, each {match, text} "
-                            "(also pt, color, weight, dx_mm, dy_mm). Repeatable: a later file wins, and in one "
+                            "(also pt, color, weight, dx_mm, dy_mm), or {match, hide: true} to take a text off the "
+                            "figure. Repeatable: a later file wins, and in one "
                             "file the command's section wins over `all:`")
         g.add_argument("--set", dest="figspec_set", action="append", default=[], metavar="OPTION=VALUE",
                        help="set one option as a spec would, e.g. --set font-size=7 or --set trim=true. "
@@ -119,9 +121,15 @@ def add_options(parser):
                        help="reword text drawn on the figure, after it is drawn: MATCH is the text as drawn (or "
                             "as typed in the option that set it), with * for any run of characters, or the id "
                             "that --list-texts shows; NEW replaces it. It must match a text (exit 4 otherwise, "
-                            "with the list of texts), and NEW may not be empty. The layout is not made again for "
+                            "with the list of texts), and NEW may not be empty (to take a text off, use "
+                            "--hide-text). The layout is not made again for "
                             "the new text: a warning says when it is wider. Repeatable. For a size, a colour or "
                             "a MATCH that holds '=', write the entry under `texts:` in a spec")
+        g.add_argument("--hide-text", dest="figspec_hide", action="append", default=[], metavar="MATCH",
+                       help="take a text off the figure: MATCH as for --text (the text as drawn, with * for any "
+                            "run of characters, or its id). It must match a text (exit 4 otherwise). The place it "
+                            "took stays empty (--trim cuts an empty edge). The Record says it was hidden. "
+                            "Repeatable")
         g.add_argument("--dump-spec", dest="dump_spec", default=None, metavar="FILE",
                        help="write the options given on this command line (its own options, --set, --spec "
                             "files) as one spec file, each value with a comment saying where it came from, and "
@@ -364,17 +372,28 @@ def _text_entries(raw, where):
 def _text_entry(e, where):
     if not isinstance(e, dict) or not isinstance(e.get("match"), str) or not e["match"]:
         raise UserFixableError(f"{where}: a rewording is a mapping with `match:` (the text as drawn, or its id) and "
-                               f"at least one of {', '.join(TEXT_FIELDS)}")
-    unknown = sorted(set(map(str, e)) - {"match", *TEXT_FIELDS})
+                               f"at least one of {', '.join(TEXT_FIELDS)}, or `{HIDE}: true`")
+    unknown = sorted(set(map(str, e)) - {"match", HIDE, *TEXT_FIELDS})
     if unknown:
         raise UserFixableError(f"{where}: unknown field {', '.join(unknown)} (fields: match, "
-                               f"{', '.join(TEXT_FIELDS)})")
+                               f"{', '.join(TEXT_FIELDS)}, {HIDE})")
     out = {"match": e["match"]}
+    if HIDE in e:
+        if not isinstance(e[HIDE], bool):
+            raise UserFixableError(f"{where}: '{HIDE}' is true or false")
+        others = sorted(set(map(str, e)) & set(TEXT_FIELDS))
+        if e[HIDE] and others:
+            raise UserFixableError(f"{where}: '{e['match']}' is hidden, so it takes no {', '.join(others)}; "
+                                   f"give either `{HIDE}: true` or the new look")
+        if e[HIDE]:
+            out[HIDE] = True
+            return out
     if "text" in e:
         if not isinstance(e["text"], str) or not e["text"].strip():
             raise UserFixableError(
-                f"{where}: the replacement of '{e['match']}' is empty; a text cannot be taken off the figure this "
-                "way (use the command's own option, e.g. --title ' ' for no title)")
+                f"{where}: the replacement of '{e['match']}' is empty. To take the text off the figure, say so: "
+                f"--hide-text '{e['match']}' on the command line, or `- {{match: \"{e['match']}\", {HIDE}: true}}` "
+                "under `texts:` in a spec (or use the command's own option, e.g. --title ' ' for no title)")
         out["text"] = e["text"]
     for f in ("pt", "dx_mm", "dy_mm"):
         if f in e:
@@ -394,7 +413,7 @@ def _text_entry(e, where):
         out["weight"] = w
     if len(out) == 1:
         raise UserFixableError(f"{where}: the rewording of '{e['match']}' changes nothing; give `text:` or one of "
-                               f"{', '.join(TEXT_FIELDS[1:])}")
+                               f"{', '.join(TEXT_FIELDS[1:])}, or `{HIDE}: true`")
     return out
 
 
@@ -559,6 +578,11 @@ def resolve(parsers, command, args, argv):
     for item in getattr(args, "figspec_text", None) or []:
         match, new = _set_pair(item, "--text")
         st.add_text(_text_entry({"match": match, "text": new}, f"--text {item!r}"), must=True, source="--text")
+    for item in getattr(args, "figspec_hide", None) or []:
+        if not str(item).strip():
+            raise UserFixableError("--hide-text takes the text to take off the figure, as drawn (with * for a "
+                                   "part) or its id, e.g. --hide-text 'R1'; --list-texts shows them")
+        st.add_text({"match": str(item), HIDE: True}, must=True, source="--hide-text")
     given = _given(parsers, argv)
     by_dest = {}
     for a in leaf._actions:
@@ -668,7 +692,7 @@ def _text_line(t):
     tail = "" if t["rewordable"] else "  (cannot be reworded)"
     if t.get("kind") == "tick label":
         tail = "  (tick label: the text can be reworded, not its size or colour)"
-    new = f"  -> {t['reworded_to']!r}" if t.get("reworded_to") else ""
+    new = f"  -> {t['reworded_to']!r}" if t.get("reworded_to") else "  (hidden)" if t.get("hidden") else ""
     return f"{head}{t['pt']:g} pt  {t['text']!r}{new}{tail}"
 
 
@@ -754,7 +778,8 @@ def _figure_texts(fig):
     for t in fig.findobj(mtext.Text):
         if id(t) in hidden and id(t) not in ticks:
             continue
-        if not t.get_visible() or not str(t.get_text()).strip():
+        if (not t.get_visible() or not str(t.get_text()).strip()) and not (
+                getattr(t, "_figspec", None) or {}).get("hidden"):
             continue
         ax = getattr(t, "axes", None)
         if ax is not None and not ax.get_visible():
@@ -829,7 +854,7 @@ def _reword_ticks(st, axis):
                 if set(e) & set(TEXT_FIELDS[1:]):     # a tick label takes a new text only: this entry passes it by
                     st.tick_only.add(i)
                     continue
-                table[old] = (_math(e["text"]), i)
+                table[old] = ("" if e.get(HIDE) else _math(e["text"]), i)
                 break
         if table and not wrapped:
             Reworded = Reworded or _tick_formatter()
@@ -872,6 +897,9 @@ def _reword(st, t, fig):
     dx = dy = 0.0
     for i in idx:
         e = st.texts[i]
+        if e.get(HIDE):
+            t.set_visible(False)
+            mark["hidden"] = True
         if "text" in e:
             t.set_text(_math(e["text"]))
         if "pt" in e:
@@ -888,12 +916,13 @@ def _reword(st, t, fig):
     return mark
 
 
-def apply(fig, final=False, prefix=None, clip=False):
+def apply(fig, final=False, prefix=None, clip=False, page=None):
     """Reword the texts of a figure as the active spec says (nothing without one). Called before every save
     (final=True, with the output prefix: the matches are then counted, listed for --list-texts and checked) and
     before every measuring of a figure that is laid out again, so that the layout is measured with the texts it
     will be saved with. A text is reworded once, however often this is called. clip: the figure is saved at its
-    own size, so a text that reaches beyond it is cut (warned about)."""
+    own size, so a text that reaches beyond it is cut (warned about); page: the box that is saved when it is not
+    the figure's own (a matplotlib Bbox in inches, e.g. with the legends of `plot panel` below the figure)."""
     st = active()
     if st is None or not (st.texts or st.list_texts):
         return
@@ -905,11 +934,12 @@ def apply(fig, final=False, prefix=None, clip=False):
         # the formatter also names the ticks beyond the ends of the axis, which are not drawn
         shown = {str(t.get_text()) for t, kind, a in found if kind == "tick label" and a is axis}
         for old, new, i in rows:
-            if (old if new is None else new) not in shown:
+            if new != "" and (old if new is None else new) not in shown:     # (a hidden label is not shown)
                 continue
             if final:
                 listed.append({"gid": None, "text": old, "pt": None, "kind": "tick label", "rewordable": True,
-                               "axis": axis, **({"reworded_to": new} if new is not None else {})})
+                               "axis": axis, **({"reworded_to": new} if new is not None else {}),
+                               **({"hidden": True} if new == "" else {})})
                 if i is not None:
                     _count(st, i, old, new, lines)
     marks = []
@@ -928,7 +958,9 @@ def apply(fig, final=False, prefix=None, clip=False):
             done.add(id(t))
             row = {"gid": t.get_gid() or None, "text": mark["old"] if mark else str(t.get_text()),
                    "pt": round(float(t.get_fontsize()), 2), "kind": kind, "rewordable": kind == "text"}
-            if mark is not None and str(t.get_text()) != mark["old"]:
+            if mark is not None and mark.get("hidden"):
+                row["hidden"] = True
+            elif mark is not None and str(t.get_text()) != mark["old"]:
                 row["reworded_to"] = str(t.get_text())
             listed.append(row)
     if not final:
@@ -950,8 +982,9 @@ def apply(fig, final=False, prefix=None, clip=False):
         if not mark["counted"]:
             mark["counted"] = True
             for i in mark["entries"]:
-                _count(st, i, mark["old"], str(t.get_text()), lines)
-        _warn_size(st, t, mark, fig, clip)
+                _count(st, i, mark["old"], "" if mark.get("hidden") else str(t.get_text()), lines)
+        if not mark.get("hidden"):
+            _warn_size(st, t, mark, fig, clip, page)
     if st.list_texts:
         st.figures.append({"figure": str(prefix) if prefix is not None else None, "texts": listed})
     if lines and prefix is not None:
@@ -966,11 +999,13 @@ def _count(st, i, old, new, lines):
         b["old"].append(old)
     if new not in b["new"]:
         b["new"].append(new)
-    if old != new:
+    if new == "" and st.texts[i].get(HIDE):
+        lines.append(f"\"{old}\" taken off")
+    elif old != new:
         lines.append(f"\"{old}\" -> \"{new}\"")
 
 
-def _warn_size(st, t, mark, fig, clip):
+def _warn_size(st, t, mark, fig, clip, page=None):
     w1 = _width(t, fig)
     key = (mark["old"], tuple(mark["entries"]))
     if w1 is None or key in st.warned:
@@ -982,7 +1017,12 @@ def _warn_size(st, t, mark, fig, clip):
                     "look at what is beside it", str(t.get_text()), w1 * mm, mark["old"], mark["w0"] * mm)
     if clip:
         try:
-            bb, page = t.get_window_extent(fig.canvas.get_renderer()), fig.bbox
+            bb = t.get_window_extent(fig.canvas.get_renderer())
+            if page is None:
+                page = fig.bbox
+            else:                       # inches -> the pixels the text is measured in
+                from matplotlib.transforms import Bbox
+                page = Bbox([[page.x0 * fig.dpi, page.y0 * fig.dpi], [page.x1 * fig.dpi, page.y1 * fig.dpi]])
             if bb.x0 < page.x0 - 1 or bb.x1 > page.x1 + 1 or bb.y0 < page.y0 - 1 or bb.y1 > page.y1 + 1:
                 st.warned.add(key)
                 log.warning("the text %r reaches beyond the edge of the figure and is cut there; shorten it, or "
@@ -1016,6 +1056,8 @@ def for_record(inputs, params):
         row = {"match": e["match"], "old": b["old"][0] if len(b["old"]) == 1 else list(b["old"]),
                "new": b["new"][0] if len(b["new"]) == 1 else list(b["new"]), "n": b["n"], "from": e["source"]}
         row.update({f: e[f] for f in TEXT_FIELDS[1:] if f in e})
+        if e.get(HIDE):
+            row["hidden"] = True
         texts.append(row)
         b.update(n=0, old=[], new=[])
     spec = {"files": list(st.files), "set": list(st.sets),
@@ -1078,7 +1120,7 @@ def spec_text(st):
     if st.texts:
         lines.append("  texts:")
         for e in st.texts:
-            entry = {k: e[k] for k in ("match", *TEXT_FIELDS) if k in e}
+            entry = {k: e[k] for k in ("match", *TEXT_FIELDS, HIDE) if k in e}
             lines.append(f"    - {_scalar(entry)}  # {e['source']}")
     return "\n".join(lines) + "\n"
 
