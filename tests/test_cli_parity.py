@@ -785,16 +785,18 @@ BASELINE_OPTIONS = {
     'plot coexp': (
         '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset '
         '--dpi --draft-names --dump-spec --estimate-only --focus --font-size --groups --label-mode '
-        '--list-texts --max-members --min-estimated --na-color --na-label --name-genes --names --no-call '
-        '--no-call-color --no-call-label --out --print-width-mm --rows --runbook --sample --set --spec '
-        '--style --text --title --transpose --trim --trim-margin-mm --width'
+        '--list-texts --mark-clear --mark-color --mark-label --mark-size-mm --mark-width-pt --max-members '
+        '--min-estimated --na-color --na-label --name-genes --names --no-call --no-call-color '
+        '--no-call-label --out --print-width-mm --rows --runbook --sample --set --spec --style --text '
+        '--title --transpose --trim --trim-margin-mm --width'
     ),
     'plot coloc': (
         '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset '
         '--dpi --draft-names --dump-spec --estimate-only --focus --font-size --groups --label-mode '
-        '--list-texts --max-members --min-estimated --na-color --na-label --name-genes --names --no-call '
-        '--no-call-color --no-call-label --out --print-width-mm --rows --runbook --sample --set --spec '
-        '--style --text --title --transpose --trim --trim-margin-mm --width'
+        '--list-texts --mark-clear --mark-color --mark-label --mark-size-mm --mark-width-pt --max-members '
+        '--min-estimated --na-color --na-label --name-genes --names --no-call --no-call-color '
+        '--no-call-label --out --print-width-mm --rows --runbook --sample --set --spec --style --text '
+        '--title --transpose --trim --trim-margin-mm --width'
     ),
     'plot composition': (
         '--colors --dataset --dpi --draft-names --dump-spec --font-size --group-by --groups --keep '

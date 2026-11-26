@@ -142,7 +142,9 @@ cartoagent plot coloc <out>.calls.tsv -d <ds> [--groups 'replicated:K,K;not repl
   with `grey` the key has one entry, "no call", `--na-label` words it, and the caption names the cells of each
   kind). `--no-call grey` draws the testable cells without a clear call in a lighter grey, with a key entry of
   their own, "no clear call" (`--no-call-label` words it; `hatch` puts grey dots over their colour instead), and
-  the caption counts the cells of each group. `--color-ticks log2` labels the colour bar −2 to 2 and
+  the caption counts the cells of each group. `--mark-clear outline` (or `dot`) keeps every fill and sets the
+  clear calls apart with a frame inside the cell, with a key entry of its own (`--mark-label`); with
+  `--no-call fill` every testable cell is then coloured and grey means not testable. `--color-ticks log2` labels the colour bar −2 to 2 and
   `--color-title "log₂ fold"` words it. `--col-labels
   '<roi>=<text>,...'` shows the regions under shorter names. The colour alone carries no interval: say so, and
   quote the calls from the tables. With many labels, `--min-estimated 1` (both styles) leaves out the partners

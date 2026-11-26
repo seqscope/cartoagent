@@ -274,7 +274,9 @@ EXAMPLES = {
                 "caption says how many of them have no estimate and how many have one with too little support. "
                 "Its --no-call grey draws the testable cells without a clear call in a lighter grey, with a key "
                 "entry of their own ('no clear call'), so that only the clear calls are coloured; the caption "
-                "counts the cells of each group and gives the rule of a clear call."},
+                "counts the cells of each group and gives the rule of a clear call. To keep every testable cell "
+                "coloured and set the clear calls apart instead, give --mark-clear outline (a frame inside the "
+                "cell) or dot, with --mark-label for its key entry."},
     "plot neighbours": {
         "lines": ["cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --radii 7,15,30 --contacts-table -o OUT",
                   "cartoagent plot neighbours OUT.contacts.tsv -d DS -o OUT",

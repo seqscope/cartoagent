@@ -78,7 +78,8 @@ def seen(monkeypatch):
                        bar_title=[t.get_text() for t in ax.texts if (t.get_gid() or "").startswith("bar-title:")],
                        ticks=[t.get_text() for t in fig.axes[-1].get_xticklabels()],
                        tick_at=[float(v) for v in fig.axes[-1].get_xticks()],
-                       stripes=len(ax.lines), axes=len(fig.axes))
+                       stripes=len(ax.lines), axes=len(fig.axes),
+                       patches={q.get_gid(): q for q in ax.patches if q.get_gid()})
             return fig, W, H, info
         monkeypatch.setattr(PC, name, spy)
     wrap("draw")
@@ -248,7 +249,8 @@ def test_help_names_the_new_options(capsys):
     for want in ("--style {calls,fold}", "--na-color HEX", "--estimate-only {hatch,grey,fill}", "--col-rotation DEG",
                  "--na-label TEXT", "--color-title TEXT", "--color-ticks {fold,log2}",
                  "--no-call {fill,grey,hatch}", "--no-call-color HEX", "--no-call-label TEXT",
-                 "--col-labels", "carries no interval"):
+                 "--mark-clear {outline,dot,none}", "--mark-color HEX", "--mark-width-pt PT", "--mark-size-mm MM",
+                 "--mark-label TEXT", "--col-labels", "carries no interval"):
         assert want in text, want
 
 
@@ -762,3 +764,210 @@ def test_kinds_drawn_alike_with_one_text_share_one_key_line(run_json, s2d, tmp_p
     assert "One key entry" not in (tmp_path / "d.coloc.caption.md").read_text()
     assert PC.merge_key([("hatch", "a"), ("na", "b")], lambda k: ("#dddddd", None if k == "na" else "stripes")) == [
         (("hatch",), "a"), (("na",), "b")]
+
+
+# ---------------------------------------------------------------- the clear calls marked (--mark-clear)
+
+S2D_SPEC = ('cartoagent-spec: 1\nplot coloc:\n  style: fold\n  no-call: fill\n  estimate-only: grey\n'
+            '  na-color: "#dddddd"\n  na-label: "not testable"\n  mark-clear: outline\n  mark-color: "#000000"\n'
+            '  mark-width-pt: 0.8\n  mark-label: "significant (clear call)"\n')
+
+
+def mark_command(calls, *more):
+    return ("plot", "coloc", calls, *more, "--color-title", "log₂ fold", "--color-ticks", "log2", "--rows",
+            ",".join(S2D_ROWS), "--cols", ",".join(S2D_COLS), "--label-mode", "members:name", *PRINT)
+
+
+def marks(seen):
+    """{(partner, region): the mark's patch} of the cells, and the key's mark (or None)."""
+    out = {tuple(g.split(":")[1:]): q for g, q in seen["patches"].items() if g.startswith("mark:")}
+    return out, seen["patches"].get("key-mark")
+
+
+def inside(inner, outer):
+    """The patch `inner`, with half its line width, lies within the rectangle patch `outer` (mm)."""
+    t = inner.get_linewidth() * 25.4 / 72 / 2
+    a, b = inner.get_bbox(), outer.get_bbox()
+    e = 1e-9
+    return (a.x0 - t >= b.x0 - e and a.y0 - t >= b.y0 - e and a.x1 + t <= b.x1 + e and a.y1 + t <= b.y1 + e)
+
+
+def test_mark_clear_outline_frames_the_clear_calls_on_every_testable_colour(run_json, s2d, tmp_path, seen):
+    """The spec of the request: every testable cell coloured by its fold, the clear calls framed, grey only for
+    the cells that are not testable."""
+    from matplotlib.patches import Rectangle
+    calls, group = s2d
+    spec = tmp_path / "s2d.spec.yaml"
+    spec.write_text(S2D_SPEC, encoding="utf-8")
+    code, p = run_json("spec", "check", str(spec))
+    assert code == 0, p
+    code, p = run_json(*mark_command(calls, "--spec", str(spec)), "-o", str(tmp_path / "m"))
+    assert code == 0, p
+    assert p["result"]["size_mm"][0] == pytest.approx(89.0, abs=0.1)              # --print-width-mm 89 --trim
+    t = table(tmp_path / "m")
+    cells = t[t["part"] == "cell"]
+    l2 = {(r.partner, r.roi): r.log2fold for r in cells.itertuples()}
+    kinds = [k for k, _ in seen["cells"].values()]
+    assert {k: kinds.count(k) for k in set(kinds)} == {"fold": 39, "no-call-fill": 64, "na": 17}
+    for (partner, roi), (kind, color) in seen["cells"].items():
+        if kind == "na":                                                          # not testable: grey
+            assert group[(partner, roi)] in ("absent", "rare", "few") and same(color, to_rgb("#dddddd"))
+        else:                                                                     # the fill is the fold
+            assert same(color, PC.fold_color(l2[(partner, roi)]))
+    # exactly 39 frames, each on a clear cell and inside it, in black at 0.8 pt
+    m, key_mark = marks(seen)
+    assert len(m) == 39 and {group[c] for c in m} == {"clear"}
+    for (partner, roi), q in m.items():
+        assert isinstance(q, Rectangle) and not q.get_fill() and same(q.get_edgecolor(), (0, 0, 0))
+        assert q.get_linewidth() == pytest.approx(0.8)
+        cell = seen["patches"][f"cell:{partner}:{roi}:fold"]
+        assert inside(q, cell) and q.get_bbox().width < cell.get_width()
+    assert seen["frames"] == 39 + 1                                               # and the key's
+    # the key: the colour bar, one grey entry, one entry with the frame; nothing overlaps
+    assert seen["info"]["key"] == ["not testable", "significant (clear call)"]
+    assert list(seen["key"]) == ["na", "mark"] and same(seen["key"]["mark"], to_rgb("white"))
+    assert isinstance(key_mark, Rectangle) and inside(key_mark, seen["patches"]["key:mark"])
+    assert [g for g, _ in seen["boxes"] if g.startswith("key-text:")] == ["key-text:na", "key-text:mark"]
+    no_overlap(seen["boxes"])
+    # the caption: the mark, the rule, and the cells of each group, without "does not tell them apart"
+    cap = (tmp_path / "m.coloc.caption.md").read_text()
+    for want in ("Cells by call (120 in all): 39 clear calls, coloured by their fold; 64 testable cells without a "
+                 "clear call, coloured by their fold: 45 whose",
+                 'A black frame inside the cell marks each of the 39 clear calls ("significant (clear call)" in the '
+                 "key). A clear call is a testable cell",
+                 "whose fold is large enough (|log₂ fold| ≥ 0.5) and whose hard-label run has the same sign.",
+                 'Grey ("not testable" in the key): 17 cells of two kinds'):
+        assert want in cap, want
+    assert "does not tell them apart" not in cap
+    # the drawn table: the mark of each cell; drawn_as as without the mark
+    assert cells["mark"].fillna("").value_counts().to_dict() == {"outline": 39, "": 81}
+    assert set(cells[cells["mark"] == "outline"]["status"]) == {"clear"}
+    assert cells["drawn_as"].value_counts().to_dict() == {"no-call-fill": 64, "fold": 39, "na": 17}
+    # the Record and the result
+    rec = json.loads((tmp_path / "m.coloc.plot.provenance.json").read_text())
+    want = {"mark_clear": "outline", "mark_count": 39, "mark_color": "#000000", "mark_width_pt": 0.8,
+            "mark_label": "significant (clear call)"}
+    assert {k: rec["params"][k] for k in want} == want and "mark_size_mm" not in rec["params"]
+    assert {k: p["result"][k] for k in want} == want
+    assert p["result"]["cell_groups"]["clear call"] == 39 and rec["params"]["no_call"] == "fill"
+    assert "a frame inside the cell = clear call" in rec["notes"]["reading"]
+
+
+def test_mark_clear_dot_is_black_on_light_fills_and_white_on_dark(run_json, s2d, tmp_path, seen):
+    from matplotlib.patches import Ellipse
+    calls, group = s2d
+    t = pd.read_csv(calls, sep="\t", dtype=str)                    # a third of the clear calls stronger: dark fills
+    clear = t.index[t["status"] == "clear"]
+    for ix in clear[::3]:
+        t.loc[ix, "log2fold"] = "1.9" if float(t.loc[ix, "log2fold"]) > 0 else "-1.9"
+    t.to_csv(tmp_path / "strong.calls.tsv", sep="\t", index=False)
+    base = mark_command(str(tmp_path / "strong.calls.tsv"), "--style", "fold", "--no-call", "fill",
+                        "--estimate-only", "grey", "--na-label", "not testable", "--mark-clear", "dot")
+    code, p = run_json(*base, "-o", str(tmp_path / "d"))
+    assert code == 0, p
+    assert p["result"]["size_mm"][0] == pytest.approx(89.0, abs=0.1)
+    m, key_mark = marks(seen)
+    assert len(m) == 39 and {group[c] for c in m} == {"clear"}
+    cw, ch = seen["info"]["cell_mm"]
+    inks = []
+    for (partner, roi), q in m.items():
+        assert isinstance(q, Ellipse) and q.width == pytest.approx(PC.MARK_SIZE * min(cw, ch), abs=1e-3)
+        fill = seen["cells"][(partner, roi)][1]
+        inks.append(PC.mark_ink(fill))
+        assert same(q.get_facecolor(), to_rgb(inks[-1]))
+        cell = seen["patches"][f"cell:{partner}:{roi}:fold"].get_bbox()
+        assert cell.x0 < q.center[0] - q.width / 2 and q.center[0] + q.width / 2 < cell.x1
+    assert inks.count("#ffffff") == 13 and inks.count("#000000") == 26              # the stronger third: white
+    assert PC.mark_ink(PC.fold_color(2.0)) == PC.mark_ink(PC.fold_color(-2.0)) == "#ffffff"
+    assert PC.mark_ink(PC.fold_color(0.0)) == PC.mark_ink(PC.fold_color(0.5)) == "#000000"
+    assert seen["info"]["key"] == ["not testable", "clear call"] and isinstance(key_mark, Ellipse)
+    no_overlap(seen["boxes"])
+    t = table(tmp_path / "d")
+    assert t[t["part"] == "cell"]["mark"].fillna("").value_counts().to_dict() == {"dot": 39, "": 81}
+    cap = (tmp_path / "d.coloc.caption.md").read_text()
+    assert ('A dot at the centre of the cell, black on a light fill and white on a dark one, marks each of the 39 '
+            'clear calls ("clear call" in the key).') in cap
+    # a colour and a size of one's own
+    code, p = run_json(*base, "--mark-color", "#00aa00", "--mark-size-mm", "0.6", "-o", str(tmp_path / "d2"))
+    assert code == 0 and not p["warnings"], p
+    m, _ = marks(seen)
+    assert all(same(q.get_facecolor(), to_rgb("#00aa00")) and q.width == pytest.approx(0.6) for q in m.values())
+    assert p["result"]["mark_color"] == "#00aa00" and p["result"]["mark_size_mm"] == 0.6
+    assert "A dot in the colour #00aa00 at the centre of the cell marks" in (tmp_path / "d2.coloc.caption.md").read_text()
+
+
+def test_mark_clear_goes_with_every_no_call_and_estimate_only(run_json, s2d, tmp_path, seen):
+    calls, group = s2d
+    for i, (nc, est, n_key) in enumerate((("grey", "grey", ["no clear call", "not tested", "clear call"]),
+                                          ("hatch", "hatch", ["no clear call", "estimate only: too little support "
+                                                              "for a call", "not estimated", "clear call"]),
+                                          ("fill", "fill", ["not estimated", "clear call"]))):
+        code, p = run_json(*mark_command(calls, "--style", "fold", "--no-call", nc, "--estimate-only", est,
+                                         "--mark-clear", "outline"), "-o", str(tmp_path / f"c{i}"))
+        assert code == 0, p
+        m, _ = marks(seen)
+        assert len(m) == 39 and {group[c] for c in m} == {"clear"}
+        assert seen["info"]["key"] == n_key
+        no_overlap(seen["boxes"])
+        assert p["result"]["size_mm"][0] == pytest.approx(89.0, abs=0.1)
+    # transposed: the same 39 cells
+    code, p = run_json(*mark_command(calls, "--style", "fold", "--transpose", "--mark-clear", "dot"),
+                       "-o", str(tmp_path / "tr"))
+    assert code == 0, p
+    m, _ = marks(seen)
+    assert len(m) == 39 and {group[c] for c in m} == {"clear"}
+
+
+def test_without_mark_clear_nothing_changes(run_json, s2d, tmp_path, seen):
+    calls, _ = s2d
+    base = s2d_command(calls)
+    code, p = run_json(*base, "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    assert not marks(seen)[0] and marks(seen)[1] is None and "mark" not in seen["key"]
+    assert not [k for k in p["result"] if k.startswith("mark")] and "cell_groups" not in p["result"]
+    rec = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
+    assert not [k for k in rec["params"] if k.startswith("mark")] and "cell_groups" not in rec["params"]
+    assert "mark" not in table(tmp_path / "a").columns
+    assert "Cells by call" not in (tmp_path / "a.coloc.caption.md").read_text()
+    # --mark-clear none: as without it
+    code, p = run_json(*base, "--mark-clear", "none", "-o", str(tmp_path / "b"))
+    assert code == 0 and not p["warnings"], p
+    for ext in ("caption.md", "tsv", "png"):
+        assert (tmp_path / f"a.coloc.{ext}").read_bytes() == (tmp_path / f"b.coloc.{ext}").read_bytes(), ext
+
+
+def test_mark_options_warnings_and_errors(run_json, s2d, tmp_path, seen):
+    calls, _ = s2d
+    base = s2d_command(calls)
+    # the look of a mark without a mark: a warning, nothing marked
+    code, p = run_json(*base, "--mark-color", "#ff0000", "--mark-label", "x", "-o", str(tmp_path / "w1"))
+    assert code == 0 and not marks(seen)[0]
+    assert any("--mark-color, --mark-label" in w and "--mark-clear outline or dot" in w for w in p["warnings"]), p
+    code, p = run_json(*base, "--mark-clear", "outline", "--mark-size-mm", "1", "-o", str(tmp_path / "w2"))
+    assert code == 0 and any("--mark-size-mm" in w and "dot only" in w for w in p["warnings"])
+    assert "mark_size_mm" not in p["result"]
+    code, p = run_json(*base, "--mark-clear", "dot", "--mark-width-pt", "1", "-o", str(tmp_path / "w3"))
+    assert code == 0 and any("--mark-width-pt" in w and "outline only" in w for w in p["warnings"])
+    assert "mark_width_pt" not in p["result"]
+    code, p = run_json(*base, "--mark-clear", "dot", "--mark-size-mm", "9", "-o", str(tmp_path / "w4"))
+    assert code == 0 and any("larger than" in w for w in p["warnings"])
+    # --style calls: named with the other options of the fold style
+    code, p = run_json("plot", "coloc", calls, "--mark-clear", "outline", "--mark-label", "x", "-o",
+                       str(tmp_path / "w5"))
+    assert code == 0 and any("--mark-clear, --mark-label" in w and "--style fold only" in w for w in p["warnings"])
+    # errors the user can fix
+    for i, (opts, word) in enumerate(((("--mark-color", "greyish"), "--mark-color"),
+                                      (("--mark-label", " "), "--mark-label"),
+                                      (("--mark-width-pt", "0"), "--mark-width-pt"),
+                                      (("--mark-size-mm", "-1"), "--mark-size-mm"))):
+        code, p = run_json(*base, "--mark-clear", "outline", *opts, "-o", str(tmp_path / f"e{i}"))
+        assert code == 4 and word in p["message"], p
+    # a figure without a clear call: no mark, no key entry, the caption says so
+    t = pd.read_csv(calls, sep="\t", dtype=str)
+    t.loc[t["status"] == "clear", "status"] = "testable"
+    t.to_csv(tmp_path / "none.calls.tsv", sep="\t", index=False)
+    code, p = run_json(*s2d_command(str(tmp_path / "none.calls.tsv")), "--mark-clear", "outline",
+                       "-o", str(tmp_path / "n"))
+    assert code == 0 and not marks(seen)[0] and seen["info"]["key"] == ["not estimated"]
+    assert p["result"]["mark_count"] == 0
+    assert "no cell of the figure is one" in (tmp_path / "n.coloc.caption.md").read_text()

@@ -5,6 +5,8 @@
                           [--na-color HEX] [--estimate-only hatch|grey|fill] [--na-label TEXT] [--transpose]
                           [--color-title TEXT] [--color-ticks fold|log2]
                           [--no-call fill|grey|hatch] [--no-call-color HEX] [--no-call-label TEXT]
+                          [--mark-clear outline|dot|none] [--mark-color HEX] [--mark-width-pt PT]
+                          [--mark-size-mm MM] [--mark-label TEXT]
                           [--print-width-mm MM] [--cell-mm W[xH]] [--font-size PT] [--title TEXT] -o OUT
 
 Input: OUT.calls.tsv of `cartoagent coloc calls`. Nothing is computed here except counting the calls over the
@@ -25,7 +27,10 @@ one entry for both kinds, "no call" (--na-label words it), and the caption count
 `--color-title` words the colour bar and `--color-ticks log2` labels it -2 .. 2 instead of x0.25 .. x4 (the same
 colours; its title then says log2). `--no-call grey|hatch` sets apart the testable cells without a clear call
 (drawn grey, or their colour under grey dots, with a key entry of their own); the default, fill, colours them by
-their fold like the clear calls. Kinds of cell drawn alike with the same key text share one key entry (the caption
+their fold like the clear calls. `--mark-clear outline|dot` sets apart the clear calls without changing any fill:
+a frame inside the cell, or a dot at its centre (black on a light fill, white on a dark one), with a key entry
+(--mark-label) after the grey ones; the caption then says what the mark means and counts the cells of each group,
+as with --no-call. Kinds of cell drawn alike with the same key text share one key entry (the caption
 and the Record still count each kind). The calls stay in the tables and the caption. `--transpose` turns that figure: regions as rows, partners as columns (their colour chips
 above the columns); the cells are drawn the same way, and the table and the caption say which way it is drawn.
 `--trim` with `--print-width-mm` lays either style out again until what is drawn fills the width (cartoagent.trim).
@@ -77,6 +82,11 @@ NO_CALL_LABEL = "no clear call"            # its key entry: true of every such c
 NOT_TESTED = "not tested"                  # the --na-color entry next to it, for the two kinds of untestable cell
 DOT_MM = 0.75                              # --no-call hatch: distance between the grey dots, mm
 DOT_EC = "#4d4d4d"                         # ... and their colour
+MARK_MODES = ("outline", "dot", "none")    # --style fold: how a clear call is set apart (none: not at all)
+MARK_COLOR = "#000000"                     # --mark-clear outline: the frame
+MARK_WIDTH_PT = 0.8                        # ... its line width, points
+MARK_SIZE = 0.45                           # --mark-clear dot: diameter, as a share of the shorter side of a cell
+MARK_LABEL = "clear call"                  # its key entry
 
 
 def register(sub):
@@ -153,6 +163,24 @@ def register(sub):
                         "but a small fold or hard labels that disagree). Given the same text and colour as "
                         "--na-label and --na-color, the key has one entry for both, and the caption still counts "
                         "each kind of cell")
+    p.add_argument("--mark-clear", choices=MARK_MODES, default=None,
+                   help="--style fold: set apart the clear calls with a mark that leaves their fill as it is: "
+                        "outline = a frame drawn inside the cell, dot = a small dot at the cell centre, black on a "
+                        "light fill and white on a dark one, none = no mark (default). The mark goes on the clear "
+                        "calls only, whatever --no-call and --estimate-only say: with --no-call fill every testable "
+                        "cell is coloured by its fold and the frame tells the clear calls apart. It gets a key entry "
+                        "(--mark-label), and the caption counts the cells of each group")
+    p.add_argument("--mark-color", default=None, metavar="HEX",
+                   help=f"--style fold with --mark-clear: colour of the mark [outline: {MARK_COLOR}; dot: black or "
+                        "white by the fill's lightness, which a colour given here replaces]")
+    p.add_argument("--mark-width-pt", type=float, default=None, metavar="PT",
+                   help=f"--style fold with --mark-clear outline: line width of the frame in points [{MARK_WIDTH_PT}]")
+    p.add_argument("--mark-size-mm", type=float, default=None, metavar="MM",
+                   help=f"--style fold with --mark-clear dot: diameter of the dot in mm [{MARK_SIZE:g} of the shorter "
+                        "side of a cell, about 1 mm at the default cell height]")
+    p.add_argument("--mark-label", default=None, metavar="TEXT",
+                   help=f"--style fold with --mark-clear outline or dot: the text of its key entry (default: "
+                        f"'{MARK_LABEL}'), e.g. 'significant (clear call)'")
     p.add_argument("--color-title", metavar="TEXT",
                    help="--style fold: title of the colour bar, e.g. \"log₂ fold\" (default: 'fold over chance "
                         "(obs/exp)' and the radius, with 'log₂' in front when --color-ticks log2 is given). "
@@ -630,6 +658,35 @@ def _dots(ax, box, color=DOT_EC, step=DOT_MM):
     ln.set_clip_path(box)
 
 
+def mark_ink(fill):
+    """The colour of a dot on a cell of this fill: black on a light fill, white on a dark one, whichever contrasts
+    more by the fill's relative luminance (WCAG 2: the two contrasts are equal at 0.179)."""
+    from matplotlib.colors import to_rgb
+
+    def lin(v):
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(v) for v in to_rgb(fill))
+    return "#000000" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 else "#ffffff"
+
+
+def _mark(ax, box, mode, color, width_pt, size_mm, gid):
+    """The mark of a clear call on the rectangle patch `box`: a frame drawn inside it (its line does not reach out
+    of the box, so the frames of neighbouring cells never touch and the cell keeps its size), or a dot at its
+    centre. Returns the patch."""
+    from matplotlib.patches import Ellipse, Rectangle
+    x0, y0 = box.get_xy()
+    w, h = box.get_width(), box.get_height()
+    if mode == "outline":
+        t = min(width_pt * 25.4 / 72, 0.45 * min(w, h))          # the line, mm: drawn on the middle of its width
+        patch = Rectangle((x0 + t / 2, y0 + t / 2), w - t, h - t, fill=False, ec=color or MARK_COLOR, lw=width_pt,
+                          joinstyle="miter", zorder=2.7, gid=gid, snap=False)   # snapped, a pixel of fill shows
+    else:
+        patch = Ellipse((x0 + w / 2, y0 + h / 2), size_mm, size_mm, ec="none",
+                        fc=color or mark_ink(box.get_facecolor()), zorder=2.7, gid=gid)
+    ax.add_patch(patch)
+    return patch
+
+
 KEY_LOOK_TEXT = {"stripes": "the fold under white stripes", "dots": "the fold under grey dots"}
 KEY_OPTIONS = {"na": ("--na-label", "--na-color"), "no-call": ("--no-call-label", "--no-call-color"),
                "no-call-hatch": ("--no-call-label", "--no-call"), "hatch": (None, "--estimate-only")}
@@ -685,6 +742,11 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     nc = getattr(args, "no_call", None)                     # None: not given (drawn as fill, nothing recorded)
     nc_color = getattr(args, "no_call_color", None) or NO_CALL_COLOR
     nc_label = getattr(args, "no_call_label", None)
+    mark = getattr(args, "mark_clear", None)
+    mark = None if mark == "none" else mark                 # None: no mark (nothing recorded)
+    mark_color = getattr(args, "mark_color", None)
+    mark_w = getattr(args, "mark_width_pt", None) or MARK_WIDTH_PT
+    mark_label = getattr(args, "mark_label", None)
     shown = [p for _, ps in row_groups for p in ps]
     col_text = getattr(args, "_col_labels", None) or {}
     tr = bool(getattr(args, "transpose", False))
@@ -757,6 +819,8 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
         raise UserFixableError("--na-label needs a text, e.g. --na-label 'not estimated'")
     if nc_label is not None and not str(nc_label).strip():
         raise UserFixableError(f"--no-call-label needs a text, e.g. --no-call-label '{NO_CALL_LABEL}'")
+    if mark_label is not None and not str(mark_label).strip():
+        raise UserFixableError(f"--mark-label needs a text, e.g. --mark-label '{MARK_LABEL}'")
     two_kinds = est == "grey" and bool(est_n)                # grey cells with and without an estimate
     nc_key = nc in ("grey", "hatch") and bool(count[NO_CALL_KIND[nc]])
     if nc_key:                                               # the testable cells without a clear call
@@ -771,6 +835,9 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
         return (na if k == "na" else nc_color if k == "no-call" else fold_color(1.2),
                 {"hatch": "stripes", "no-call-hatch": "dots"}.get(k))
     key = merge_key(key, look)      # one line per distinct (fill, pattern, text)
+    n_clear = int(((cells["status"] == "clear") & cells["log2fold"].notna()).sum())
+    if mark and n_clear:            # the mark: an entry of its own after the grey ones, never merged with another
+        key.append((("mark",), str(mark_label).strip() if mark_label else MARK_LABEL))
     ticks = getattr(args, "color_ticks", None) or COLOR_TICKS[0]
     tick_labels = LOG2_LABELS if ticks == "log2" else FOLD_LABELS
     color_title = getattr(args, "color_title", None)
@@ -822,6 +889,11 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     C = cells.set_index(["partner", "roi"])
     px, py = 0.06 * cw, 0.08 * ch
     yy = gy
+    marked = 0
+    if mark == "dot" and getattr(args, "mark_size_mm", None) and args.mark_size_mm > min(cw - 2 * px, ch - 2 * py):
+        log.warning("--mark-size-mm %g: the dot is larger than the %.1f x %.1f mm cells and covers their colour; "
+                    "give a smaller size, or leave it out (%g of the shorter side of a cell)", args.mark_size_mm,
+                    cw - 2 * px, ch - 2 * py, MARK_SIZE)
     for header, parts in r_groups:
         if header:
             ax.text(MARGIN, yy + grp_h / 2, header, fontsize=fss, va="center", style="italic")
@@ -843,6 +915,10 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
                     _stripes(ax, box)
                 elif kind == "no-call-hatch":
                     _dots(ax, box)
+                if mark and kind != "na" and r["status"] == "clear":
+                    d = getattr(args, "mark_size_mm", None) or MARK_SIZE * min(cw, ch)
+                    _mark(ax, box, mark, mark_color, mark_w, d, f"mark:{p}:{roi}")
+                    marked += 1
             tx = MARGIN
             if chip:
                 ax.add_patch(Rectangle((tx + 0.2, yc - chip / 2), chip, chip, fc=colors.get(rk, P.MISSING_COLOR),
@@ -862,6 +938,16 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     kx, y1 = (MARGIN + left_w + 4.0, ky + dy * 0.5) if side else (MARGIN, ky + left_h + 0.8 + dy * 0.5)
     for ks, lines_ in key_lines:
         k, gid = ks[0], "+".join(ks)                         # a merged line: its kinds look alike
+        if k == "mark":             # an empty box framed as a clear call, or a coloured one with the dot
+            box = Rectangle((kx, y1 - gh / 2), gw, gh, ec="none", fc="white" if mark == "outline" else fold_color(1.2),
+                            gid="key:mark")
+            ax.add_patch(box)
+            _mark(ax, box, mark, mark_color, mark_w, getattr(args, "mark_size_mm", None) or MARK_SIZE * gh,
+                  "key-mark")
+            for s_ in lines_:
+                ax.text(kx + gw + 0.8, y1, s_, fontsize=fss, va="center", gid="key-text:mark")
+                y1 += dy
+            continue
         box = Rectangle((kx, y1 - gh / 2), gw, gh, ec="none", fc=look(k)[0], gid=f"key:{gid}")
         ax.add_patch(box)
         if k == "hatch":
@@ -880,6 +966,8 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
             if k == "na":
                 return ({"not estimated": count["na"] - est_n, "estimate only": est_n} if two_kinds
                         else {"not estimated": count["na"]})
+            if k == "mark":
+                return {"clear call": marked}
             return {"estimate only": count["hatch"]} if k == "hatch" else {"no clear call": count[k]}
         info["key_lines"] = [{"text": text, "kinds": {n: c for k in ks for n, c in kinds_of(k).items() if c}}
                              for ks, text in key]
@@ -887,10 +975,17 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
         info["grey_cells"] = {"not estimated": count["na"] - est_n, "estimate only": est_n}
     if nc:                          # the cells of each group: the figure draws them in up to four ways
         info["no_call"] = nc
+    if nc or mark:
         info["cell_groups"] = call_groups(cells, n_cells)
+    if mark:                        # the clear calls marked
+        info["mark_clear"], info["mark_count"] = mark, marked
     for name, v in (("na_label", na_label), ("color_title", color_title),
                     ("color_ticks", getattr(args, "color_ticks", None)),
-                    ("no_call_color", getattr(args, "no_call_color", None)), ("no_call_label", nc_label)):
+                    ("no_call_color", getattr(args, "no_call_color", None)), ("no_call_label", nc_label),
+                    ("mark_color", mark_color if mark else None),
+                    ("mark_width_pt", getattr(args, "mark_width_pt", None) if mark == "outline" else None),
+                    ("mark_size_mm", getattr(args, "mark_size_mm", None) if mark == "dot" else None),
+                    ("mark_label", mark_label if mark else None)):
         if v is not None:
             info[name] = v
     if tr:
@@ -942,7 +1037,8 @@ def _cell_list(found, name):
 def _no_call_text(cells, info):
     """--no-call given: the caption's sentences on the groups of cells (how many, how each is drawn) and the rule of
     a clear call, as `coloc calls` makes it (cartoagent.coloc.make_calls); '' otherwise."""
-    g, nc = info.get("cell_groups"), info.get("no_call")
+    g, mark = info.get("cell_groups"), info.get("mark_clear")
+    nc = info.get("no_call") or ("fill" if mark else None)     # --mark-clear alone: as --no-call fill
     if not g or not nc:
         return ""
     n = g["no clear call"]
@@ -972,8 +1068,27 @@ def _no_call_text(cells, info):
             + (f" (|log₂ fold| ≥ {x})" if x else "") + " and whose hard-label run has the same sign.")
     fill = (f" The {n} testable cell{'s' if n != 1 else ''} without a clear call {'are' if n != 1 else 'is'} "
             "coloured by {} estimate like the clear calls: the figure does not tell them apart."
-            .format("their" if n != 1 else "its")) if nc == "fill" and n else ""
-    return groups + " " + rule + fill
+            .format("their" if n != 1 else "its")) if nc == "fill" and n and not mark else ""
+    return " ".join(t for t in (groups, _mark_text(info), rule) if t) + fill
+
+
+def _mark_text(info):
+    """--mark-clear outline|dot: the caption's sentence on what the mark means and how many cells carry it."""
+    mark = info.get("mark_clear")
+    if not mark:
+        return ""
+    n, color = info.get("mark_count", 0), info.get("mark_color")
+    label = str(info.get("mark_label") or MARK_LABEL).strip()
+    if mark == "outline":
+        what = ("A black frame" if (color or MARK_COLOR).lower() in ("#000000", "black", "k")
+                else f"A frame in the colour {color}") + " inside the cell"
+    else:
+        what = ("A dot at the centre of the cell, black on a light fill and white on a dark one," if not color
+                else f"A dot in the colour {color} at the centre of the cell")
+    if not n:
+        return f"{what} would mark a clear call; no cell of the figure is one."
+    return (f"{what} marks " + (f"each of the {n} clear calls" if n != 1 else "the one clear call")
+            + f' ("{label}" in the key).')
 
 
 KIND_TEXT = {"no clear call": "testable without a clear call", "not estimated": "not estimated",
@@ -1018,7 +1133,7 @@ def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, a
     if info.get("grey_cells"):      # --estimate-only grey: one key entry, two kinds of cell; say which is which
         name = cell_name or (lambda p, roi: f"{p} × {roi}")
         none, only = grey_cells(cells, list(dict.fromkeys(summ["partner"].astype(str))), cols)
-        entry = info["key"][-1]
+        entry = info["key"][-2 if info.get("mark_count") else -1]     # the grey entry: the mark's comes after it
         not_est = (f"Of these, {len(none)} {'is' if len(none) == 1 else 'are'} not estimated (no row, or the "
                    f"partner is rare in the region): {_cell_list(none, name)}." if none else "")
         est = (f"{grey} (\"{entry}\" in the key): {len(none) + len(only)} cells of two kinds, which the figure "
@@ -1127,7 +1242,10 @@ def run(args):
                                 ("--col-rotation", args.col_rotation), ("--transpose", args.transpose or None),
                                 ("--na-label", args.na_label), ("--color-title", args.color_title),
                                 ("--color-ticks", args.color_ticks), ("--no-call", args.no_call),
-                                ("--no-call-color", args.no_call_color), ("--no-call-label", args.no_call_label))
+                                ("--no-call-color", args.no_call_color), ("--no-call-label", args.no_call_label),
+                                ("--mark-clear", args.mark_clear), ("--mark-color", args.mark_color),
+                                ("--mark-width-pt", args.mark_width_pt), ("--mark-size-mm", args.mark_size_mm),
+                                ("--mark-label", args.mark_label))
                  if v is not None]
         if given:
             log.warning("%s: used by --style fold only; --style calls draws its cells as before", ", ".join(given))
@@ -1138,9 +1256,23 @@ def run(args):
         if args.no_call_label is not None and args.no_call not in ("grey", "hatch"):
             log.warning("--no-call-label: used with --no-call grey or hatch only; with fill the testable cells "
                         "without a clear call are coloured by their fold and have no key entry")
+        mark_opts = [o for o, v in (("--mark-color", args.mark_color), ("--mark-width-pt", args.mark_width_pt),
+                                    ("--mark-size-mm", args.mark_size_mm), ("--mark-label", args.mark_label))
+                     if v is not None]
+        if mark_opts and args.mark_clear in (None, "none"):
+            log.warning("%s: used with --mark-clear outline or dot only; the clear calls are not marked",
+                        ", ".join(mark_opts))
+        elif args.mark_clear == "outline" and args.mark_size_mm is not None:
+            log.warning("--mark-size-mm: used with --mark-clear dot only; the frame has --mark-width-pt")
+        elif args.mark_clear == "dot" and args.mark_width_pt is not None:
+            log.warning("--mark-width-pt: used with --mark-clear outline only; the dot has --mark-size-mm")
+        for opt, v in (("--mark-width-pt", args.mark_width_pt), ("--mark-size-mm", args.mark_size_mm)):
+            if v is not None and not v > 0:
+                raise UserFixableError(f"{opt} must be above 0, got {v:g}")
     from matplotlib.colors import is_color_like
     for opt, v, eg in (("--na-color", args.na_color, NA_COLOR), ("--no-call-color", args.no_call_color,
-                                                                  NO_CALL_COLOR)):
+                                                                  NO_CALL_COLOR),
+                       ("--mark-color", args.mark_color, MARK_COLOR)):
         if v and not is_color_like(v):
             raise UserFixableError(f"{opt} '{v}': give a colour as #RRGGBB, e.g. {eg}")
     args._col_labels = parse_col_labels(args.col_labels, cols)
@@ -1179,6 +1311,9 @@ def run(args):
                 "hatch": "grey dots over the colour = testable without a clear call; ",
                 "fill": "a testable cell without a clear call is filled like a clear call; "}[info["no_call"]]
                if info.get("no_call") else "")
+            + ({"outline": "a frame inside the cell = clear call; ",
+                "dot": "a dot at the centre of the cell = clear call; "}[info["mark_clear"]]
+               if info.get("mark_clear") else "")
             + "the calls are in the calls table and in the table beside the figure")
     paths = PL._finish(fig, prefix, args, {"table": str(args.inputs[0])}, params, {"reading": reading},
                        saver=_saver(args, size))
@@ -1189,6 +1324,9 @@ def run(args):
             drawn["col_label"] = drawn["roi"].map(lambda r: args._col_labels.get(r, r))
         if fold:
             drawn["drawn_as"] = [fold_kind(s_, l_, info["estimate_only"], info.get("no_call"))
+                                 for s_, l_ in zip(drawn["status"], drawn["log2fold"])]
+            if info.get("mark_clear"):       # the mark on the cell, as drawn: on the clear calls with a fold
+                drawn["mark"] = [info["mark_clear"] if s_ == "clear" and not pd.isna(l_) else ""
                                  for s_, l_ in zip(drawn["status"], drawn["log2fold"])]
         if info.get("transposed"):       # as drawn: a region per row, a partner per column
             drawn["row"], drawn["col"] = drawn["col"], drawn["row"]
@@ -1219,6 +1357,9 @@ def run(args):
         more["grey_cells"] = info["grey_cells"]
     if info.get("cell_groups"):
         more["cell_groups"] = info["cell_groups"]
+    for k in ("mark_clear", "mark_count", "mark_color", "mark_width_pt", "mark_size_mm", "mark_label"):
+        if k in info:
+            more[k] = info[k]
     return PL._result(args, kind, focus=focus, rows=params["rows"], cols=cols, **more,
                       size_mm=written[-1].get("size_mm") or size["size_mm"],
                       status_counts=status, table=extra[0] if extra else None, captions=extra[1:],

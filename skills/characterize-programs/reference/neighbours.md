@@ -185,6 +185,18 @@ For a small figure, about half a page wide (`--print-width-mm 90`), that shows o
   those whose interval includes ×1 and the others; not estimated; estimate only) and gives the rule of a clear
   call; `drawn_as` in the drawn table says how each cell was drawn (`no-call`, `no-call-hatch`, `no-call-fill`),
   and the Record and the result carry the counts (`cell_groups`).
+- **The clear calls marked** (`--mark-clear outline|dot`): a mark that leaves every fill and every kind of cell as
+  it is, on the clear calls only, whatever `--no-call` and `--estimate-only` say. `outline` draws a frame inside
+  the cell (`--mark-color`, default black; `--mark-width-pt`, default 0.8), so the frames of neighbouring cells
+  never touch and the cells keep their size; `dot` puts a small dot at the cell centre (`--mark-size-mm`, default
+  0.45 of the shorter side of a cell), black on a light fill and white on a dark one unless `--mark-color` is
+  given. With `--no-call fill --estimate-only grey` every testable cell is coloured by its fold, the clear calls
+  are framed and grey means not testable (`--na-label "not testable"`). The mark has a key entry of its own after
+  the grey ones, "clear call" (`--mark-label TEXT` words it), never merged with another. The caption says what the
+  mark means with the rule of a clear call and counts the cells of each group, as with `--no-call`; the drawn
+  table gets a column `mark` (`outline`, `dot` or empty), and the Record and the result carry `mark_clear` and
+  `mark_count`. A frame marks the few clear calls and keeps every colour true; prefer it to greying out the many
+  cells without a clear call when the colours of those cells matter.
 - The colour bar reads "fold over chance (obs/exp)" with the radius, and its ticks ×0.25 to ×4.
   `--color-ticks log2` labels the same places −2, −1, 0, 1, 2 (the log2 of the fold; the colours and the clip at
   ×0.25 and ×4 do not change), and the title then starts with "log₂", so that the title and the ticks agree with
