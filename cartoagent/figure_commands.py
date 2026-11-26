@@ -259,14 +259,19 @@ EXAMPLES = {
                   "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --col-labels 'roi_a=R1,roi_b=R2,roi_c=R3' "
                   "--print-width-mm 90 -o OUT.fold",
                   "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --transpose --col-rotation 45 "
-                  "--print-width-mm 90 --trim --title '' -o OUT.fold.byregion"],
+                  "--print-width-mm 90 --trim --title '' -o OUT.fold.byregion",
+                  "cartoagent plot coloc OUT.calls.tsv -d DS --style fold --estimate-only grey --color-ticks log2 "
+                  "--color-title 'log₂ fold' --print-width-mm 90 -o OUT.fold.log2"],
         "note": "Rows are the partners of the focus label, columns the regions. --groups sets the rows and their "
                 "headers (or --rows 31,5,27 for the order alone); leave both out to show every partner. -d gives "
-                "the label names and the colour chips. Also writes OUT.coloc.tsv, the cells it drew. The last "
+                "the label names and the colour chips. Also writes OUT.coloc.tsv, the cells it drew. The third "
                 "line is the small figure: the fold alone as the cell fill, half a page wide, the regions "
                 "shown as R1 to R3; its colour carries no interval, and the calls stay in the tables and the "
                 "caption. The line after it turns that figure (--transpose: regions as rows, partners as "
-                "columns), without a title and cut to what is drawn (--trim), still exactly 90 mm wide."},
+                "columns), without a title and cut to what is drawn (--trim), still exactly 90 mm wide. The "
+                "last line labels the colour bar of the small figure in log2 (-2 to 2, titled 'log₂ fold'), as "
+                "`plot neighbours` does, and draws the cells without a call grey under one key entry; the "
+                "caption says how many of them have no estimate and how many have one with too little support."},
     "plot neighbours": {
         "lines": ["cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --radii 7,15,30 --contacts-table -o OUT",
                   "cartoagent plot neighbours OUT.contacts.tsv -d DS -o OUT",
@@ -373,7 +378,9 @@ EXAMPLES = {
                 "finished panels of other commands: they are resized only, never redrawn. So that --gap-mm "
                 "alone sets every gap, draw the panels with --trim (`cartoagent plot ... --trim`, `cartoagent "
                 "sankey --trim`); for images made elsewhere, add --trim here: each one is first cut to the "
-                "box of what it shows."},
+                "box of what it shows. With pdf in --format, the PDF is the PNG page stored without loss; "
+                "add --pdf vector for a PDF put together from the PDFs saved beside the images (A.pdf beside "
+                "A.png), in which text stays text."},
     "plot panel": {
         "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
         "note": "The images come from `cartoagent draw`, whose files beside each image give its scale. An "
@@ -381,7 +388,8 @@ EXAMPLES = {
                 "here. For a title that holds a comma, give --titles once per image. For a map at its printed "
                 "size, made as an item of its own: --panel-mm 35.8 --strip-mm 7.53 --letter A --title 'One\\ntwo' "
                 "--legend-inside LAYER:K,K --legend-shares COMPOSITION.tsv:ROI --scale-bar 200 --scale-bar-where "
-                "black-space (also --inset IMAGE.png, --roi-style solid, --overview-connectors sides). A row of "
+                "black-space (also --inset IMAGE.png, --roi-style solid, --overview-connectors sides; "
+                "--title-gap-mm 2.2 for more space between the letter and the title). A row of "
                 "tiles that is one panel: W1.png W2.png W3.png --strip-mm 7.53 --letter C --title 'Panel title' "
                 "--titles 'i,ii,iii' --one-letter. A print overview that names the regions: WHOLE.png "
                 "--panel-mm 44 --strip-mm 7.53 -r ROIS.geojson --roi-style solid --roi-labels --roi-label-pt 6 "

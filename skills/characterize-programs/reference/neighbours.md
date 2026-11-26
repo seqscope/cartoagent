@@ -169,6 +169,17 @@ For a small figure, about half a page wide (`--print-width-mm 90`), that shows o
   support should not look as firm as the others. `--estimate-only grey` draws these cells grey, like the cells
   that are not estimated; `--estimate-only fill` draws them like any other cell, and the figure then cannot tell
   them apart (the caption says so). The key has one line for each kind that is on the figure.
+- With `--estimate-only grey` the grey cells are of two kinds that look the same: cells without an estimate (no
+  row, or the partner is rare in the region) and cells with an estimate that has too little support for a call.
+  The key then has one entry that is true of both, "no call" (`--na-label TEXT` words it, in any mode), and the
+  caption says how many grey cells are of each kind and names them (row × column as the figure shows them, with
+  the reason, such as "only 6 windows"). The Record and the result carry the two counts (`grey_cells`).
+- The colour bar reads "fold over chance (obs/exp)" with the radius, and its ticks ×0.25 to ×4.
+  `--color-ticks log2` labels the same places −2, −1, 0, 1, 2 (the log2 of the fold; the colours and the clip at
+  ×0.25 and ×4 do not change), and the title then starts with "log₂", so that the title and the ticks agree with
+  the colour bar of `plot neighbours` beside it. `--color-title TEXT` words the title (`"log₂ fold"`: the
+  subscript is drawn in the figure's font; `\n` breaks the line); with a title of your own, make it say the same
+  as the ticks.
 - Column names are upright when each fits its column, else turned; `--col-rotation 45` slants them.
 - **The colour alone carries no interval.** A strong colour is not a clear call. The calls stay in
   `OUT.calls.tsv`, `OUT.replication.tsv` and the drawn table (`status`, `call`, and `drawn_as` for how each cell

@@ -71,6 +71,9 @@ def seen(monkeypatch):
                        outlines=sum(1 for q in ax.patches if isinstance(q, Rectangle) and not q.get_fill()
                                     and same(q.get_edgecolor(), to_rgb(PC.HATCH_EC))),
                        titles=[t.get_text() for t in ax.texts if (t.get_gid() or "").startswith("title:")],
+                       bar_title=[t.get_text() for t in ax.texts if (t.get_gid() or "").startswith("bar-title:")],
+                       ticks=[t.get_text() for t in fig.axes[-1].get_xticklabels()],
+                       tick_at=[float(v) for v in fig.axes[-1].get_xticks()],
                        stripes=len(ax.lines), axes=len(fig.axes))
             return fig, W, H, info
         monkeypatch.setattr(PC, name, spy)
@@ -159,11 +162,19 @@ def test_estimate_only_and_na_color(run_json, calls, tmp_path, seen):
     for pr in FEW | ABSENT:
         assert seen["cells"][pr][0] == "na" and same(seen["cells"][pr][1], to_rgb("#bbccdd")), pr
     assert seen["stripes"] == 0 and set(seen["key"]) == {"na"}
-    assert "not estimated or estimate only (too little support for a call)" in " ".join(seen["texts"])
+    # one key entry for the grey cells, worded so that it is true of both kinds
+    assert "no call" in seen["texts"] and "not estimated" not in " ".join(seen["texts"])
+    assert seen["info"]["key"] == ["no call"] and "na_label" not in seen["info"]
     cap = (tmp_path / "a.coloc.caption.md").read_text()
-    # the caption names the colour that was drawn, and counts the two kinds of cell apart
-    assert "The colour #bbccdd: not estimated (no row, or the partner is rare in the region); 2 cells." in cap
-    assert "The colour #bbccdd also: estimate only" in cap and "(3 cells)" in cap and "Grey" not in cap
+    # the caption names the colour that was drawn, and counts and names the two kinds of cell apart
+    assert 'The colour #bbccdd ("no call" in the key): 5 cells of two kinds, which the figure draws alike.' in cap
+    assert ("Of these, 2 are not estimated (no row, or the partner is rare in the region): 34:P34 × R3 (no row), "
+            "34:P34 × R7 (no row).") in cap
+    assert "3 are an estimate only, a fold with too little support for a call" in cap
+    assert "32:P32 × R2 (only 4 windows), 32:P32 × R6 (only 4 windows), 33:P33 × R5 (only 4 windows)." in cap
+    assert "Grey" not in cap and cap.count("not estimated (no row") == 1
+    assert p["result"]["grey_cells"] == {"not estimated": 2, "estimate only": 3}
+    assert seen["info"]["grey_cells"] == p["result"]["grey_cells"]
     assert seen["outlines"] == 0
     reading = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())["notes"]["reading"]
     assert reading.count("not estimated") == 1 and "not estimated or estimate only" in reading
@@ -231,6 +242,7 @@ def test_help_names_the_new_options(capsys):
         cli.main(["plot", "coloc", "--help"])
     text = " ".join(capsys.readouterr().out.split())
     for want in ("--style {calls,fold}", "--na-color HEX", "--estimate-only {hatch,grey,fill}", "--col-rotation DEG",
+                 "--na-label TEXT", "--color-title TEXT", "--color-ticks {fold,log2}",
                  "--col-labels", "carries no interval"):
         assert want in text, want
 
@@ -361,3 +373,137 @@ def test_calls_style_blank_title_leaves_no_line(run_json, calls, tmp_path, seen)
     code, b = run_json("plot", "coloc", calls, "--title", " ", "-o", str(tmp_path / "b"))
     assert code == 0 and seen["titles"] == [] and "neighbours of 7:Focus" not in seen["texts"]
     assert b["result"]["size_mm"][1] < a["result"]["size_mm"][1] - 2.5         # the line is gone
+
+
+# ---------------------------------------------------------------- the wording of the key (--style fold)
+
+@pytest.fixture
+def calls3(tmp_path, run_json):
+    """A calls table with every kind of cell: called (clear or testable), an estimate only for each reason (too few
+    windows, too few pairs, no hard-label row), and no estimate (no row; the partner too rare in the region)."""
+    S, H = [], []
+    few, unsup, nohard = {("32", "R2"), ("33", "R5")}, {("32", "R6")}, {("35", "R1")}
+    absent, rare = {("34", "R3"), ("34", "R7")}, {("35", "R4")}
+    for b, f in {**BASE_FOLD, "35": 0.7}.items():
+        for roi in REGIONS:
+            if (b, roi) in absent:
+                continue
+            S.append(pairs_row(roi, b, f, f * 0.8, f * 1.25, n_windows=6 if (b, roi) in few else 12,
+                               supported=0 if (b, roi) in unsup else 1,
+                               share_b=0.001 if (b, roi) in rare else 0.05))
+            if (b, roi) not in nohard:
+                H.append(pairs_row(roi, b, f * 0.9, f * 0.7, f * 1.1, mode="hard"))
+    pd.DataFrame(S).to_csv(tmp_path / "y.soft.pairs.tsv", sep="\t", index=False)
+    pd.DataFrame(H).to_csv(tmp_path / "y.hard.pairs.tsv", sep="\t", index=False)
+    code, p = run_json("coloc", "calls", str(tmp_path / "y.soft.pairs.tsv"), str(tmp_path / "y.hard.pairs.tsv"),
+                       "--focus", "7", "--radius", "15", "-o", str(tmp_path / "y"))
+    assert code == 0, p
+    assert p["result"]["status_counts"]["estimate only"] == 4 and p["result"]["status_counts"]["not estimated"] == 3
+    return str(tmp_path / "y.calls.tsv")
+
+
+PRINT = ("--font-size", "7", "--print-width-mm", "89", "--trim", "--title", " ")
+SHOWN = ("--rows", "35,32,34,31,33", "--cols", "R1,R2,R3,R4,R5,R6,R7,R8", "--label-mode", "members:name")
+
+
+def test_grey_cells_get_one_key_entry_and_the_caption_tells_the_kinds_apart(run_json, calls3, tmp_path, seen):
+    base = ("plot", "coloc", calls3, "--style", "fold", *SHOWN, *PRINT)
+    code, p = run_json(*base, "--estimate-only", "grey", "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    assert p["result"]["size_mm"][0] == pytest.approx(89.0, abs=0.1) and seen["titles"] == []
+    assert set(seen["key"]) == {"na"} and seen["info"]["key"] == ["no call"] and "no call" in seen["texts"]
+    assert seen["info"]["cells"] == {"fold": 33, "hatch": 0, "na": 7}
+    assert p["result"]["grey_cells"] == {"not estimated": 3, "estimate only": 4}
+    cap = (tmp_path / "a.coloc.caption.md").read_text()
+    # every grey cell is named once, as the figure names it (row × column), with its reason, in the order drawn
+    for want in ('Grey ("no call" in the key): 7 cells of two kinds, which the figure draws alike.',
+                 "Of these, 3 are not estimated (no row, or the partner is rare in the region): 35 P35 × R4 "
+                 "(partner under 0.2% of the region), 34 P34 × R3 (no row), 34 P34 × R7 (no row).",
+                 "4 are an estimate only, a fold with too little support for a call (too few windows or pairs, no "
+                 "hard-label row, or the focus label is rare in the region): 35 P35 × R1 (no hard-label row), "
+                 "32 P32 × R2 (only 6 windows), 32 P32 × R6 (too few pairs), 33 P33 × R5 (only 6 windows).",
+                 "The table beside this figure tells the two kinds apart (column status).",
+                 "The thresholds are in the Record of `cartoagent coloc calls`."):
+        assert want in cap, want
+    rec = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["grey_cells"] == {"not estimated": 3, "estimate only": 4}
+    assert "not estimated or estimate only (3 and 4 cells)" in rec["notes"]["reading"]
+    for unused in ("na_label", "color_title", "color_ticks"):               # recorded only when given
+        assert unused not in rec["params"]
+    # a region outside --cols is not counted or named (R9 is left out)
+    assert "R9" not in cap
+    # --na-label words the entry; the caption quotes it; the Record keeps it
+    code, p = run_json(*base, "--estimate-only", "grey", "--na-label", "not called", "-o", str(tmp_path / "b"))
+    assert code == 0 and seen["info"]["key"] == ["not called"] and "not called" in seen["texts"]
+    assert 'Grey ("not called" in the key): 7 cells of two kinds' in (tmp_path / "b.coloc.caption.md").read_text()
+    assert json.loads((tmp_path / "b.coloc.plot.provenance.json").read_text())["params"]["na_label"] == "not called"
+    # transposed: the cells are named region × partner, as drawn
+    code, p = run_json(*base, "--estimate-only", "grey", "--transpose", "--col-labels", "R4=fourth", "-o",
+                       str(tmp_path / "t"))
+    assert code == 0, p
+    assert "fourth × 35 P35 (partner under 0.2% of the region)" in (tmp_path / "t.coloc.caption.md").read_text()
+    # the other modes keep their key and caption: the striped cells and the grey ones are told apart on the figure
+    code, p = run_json(*base, "-o", str(tmp_path / "h"))
+    assert code == 0 and seen["info"]["key"] == ["estimate only: too little support for a call", "not estimated"]
+    assert "grey_cells" not in p["result"] and "grey_cells" not in seen["info"]
+    cap = (tmp_path / "h.coloc.caption.md").read_text()
+    assert "Grey: not estimated (no row, or the partner is rare in the region); 3 cells." in cap
+    assert "estimate only, a fold with too little support for a call (too few windows or pairs" in cap
+    code, p = run_json(*base, "--na-label", "no estimate", "-o", str(tmp_path / "h2"))
+    assert code == 0 and seen["info"]["key"][-1] == "no estimate"
+    code, p = run_json(*base, "--estimate-only", "fill", "-o", str(tmp_path / "f"))
+    assert code == 0 and seen["info"]["key"] == ["not estimated"] and "grey_cells" not in p["result"]
+    # grey without any estimate-only cell on the figure: one kind only, so the entry stays "not estimated"
+    code, p = run_json("plot", "coloc", calls3, "--style", "fold", "--rows", "34,31", "--estimate-only", "grey",
+                       "-o", str(tmp_path / "g"))
+    assert code == 0 and seen["info"]["key"] == ["not estimated"] and "grey_cells" not in p["result"]
+    # grey cells that are all an estimate only: one kind, so the caption does not speak of two
+    code, p = run_json("plot", "coloc", calls3, "--style", "fold", "--rows", "32,33", "--estimate-only", "grey",
+                       "-o", str(tmp_path / "o"))
+    assert code == 0 and seen["info"]["key"] == ["no call"]
+    assert p["result"]["grey_cells"] == {"not estimated": 0, "estimate only": 3}
+    cap = (tmp_path / "o.coloc.caption.md").read_text()
+    assert 'Grey ("no call" in the key): 3 are an estimate only' in cap and "two kinds" not in cap
+    code, p = run_json(*base, "--na-label", " ", "-o", str(tmp_path / "e"))
+    assert code == 4 and "--na-label" in p["message"]
+    assert PC.reason_text("few_windows(6);no_hard_row") == "only 6 windows, no hard-label row"
+    assert PC.reason_text("focus_rare(<0.002)") == "focus label under 0.2% of the region"
+    assert PC.reason_text(None) == "" and PC.reason_text(float("nan")) == "" and PC.reason_text("odd(") == ""
+
+
+def test_color_title_and_color_ticks(run_json, calls3, tmp_path, seen):
+    base = ("plot", "coloc", calls3, "--style", "fold", *SHOWN, *PRINT, "--estimate-only", "grey")
+    code, p = run_json(*base, "-o", str(tmp_path / "a"))
+    assert code == 0, p
+    plain = dict(seen)
+    assert plain["bar_title"] == ["fold over chance (obs/exp), 15 µm disk"] and plain["ticks"] == PC.FOLD_LABELS
+    # log2 ticks: the same places and colours, a real minus sign, and a title that says log2 too
+    code, p = run_json(*base, "--color-ticks", "log2", "-o", str(tmp_path / "b"))
+    assert code == 0, p
+    assert seen["ticks"] == ["−2", "−1", "0", "1", "2"] and seen["tick_at"] == plain["tick_at"] == [-2, -1, 0, 1, 2]
+    assert seen["bar_title"] == [PC.PL.math_text("log₂ fold over chance (obs/exp), 15 µm disk")]
+    assert "₂" not in seen["bar_title"][0] and "mathregular{2}" in seen["bar_title"][0]   # in the figure's font
+    for key, (kind, color) in seen["cells"].items():
+        assert kind == plain["cells"][key][0] and same(color, plain["cells"][key][1]), key
+    cap = (tmp_path / "b.coloc.caption.md").read_text()
+    assert "clipped at ×0.25 and ×4" in cap and "−2 is ×0.25, 0 is ×1 and 2 is ×4" in cap
+    assert "−2 is ×0.25" not in (tmp_path / "a.coloc.caption.md").read_text()
+    rec = json.loads((tmp_path / "b.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["color_ticks"] == "log2" and "color_title" not in rec["params"]
+    # a title of one's own, on two lines: the bar moves down by a line and nothing else changes
+    code, p = run_json(*base, "--color-ticks", "log2", "--color-title", "log₂ fold\\n15 µm disk", "-o",
+                       str(tmp_path / "c"))
+    assert code == 0, p
+    assert seen["bar_title"] == [PC.PL.math_text("log₂ fold"), "15 µm disk"] and seen["ticks"][0] == "−2"
+    assert seen["size"][1] > plain["size"][1]
+    rec = json.loads((tmp_path / "c.coloc.plot.provenance.json").read_text())
+    assert rec["params"]["color_title"] == "log₂ fold\\n15 µm disk"
+    code, p = run_json(*base, "--color-title", "fold", "-o", str(tmp_path / "d"))
+    assert code == 0 and seen["bar_title"] == ["fold"] and seen["ticks"] == PC.FOLD_LABELS
+    # the calls style has no such key: the options are named in a warning and its figure stays as it was
+    code, p = run_json("plot", "coloc", calls3, "-o", str(tmp_path / "k0"))
+    code, q = run_json("plot", "coloc", calls3, "--color-ticks", "log2", "--color-title", "x", "--na-label", "y",
+                       "-o", str(tmp_path / "k1"))
+    assert code == 0 and any("--color-title" in w and "--color-ticks" in w and "--na-label" in w
+                             and "--style fold" in w for w in q["warnings"])
+    assert (tmp_path / "k0.coloc.png").read_bytes() == (tmp_path / "k1.coloc.png").read_bytes()

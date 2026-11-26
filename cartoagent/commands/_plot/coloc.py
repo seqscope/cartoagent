@@ -2,7 +2,8 @@
 
     cartoagent plot coloc OUT.calls.tsv [-d DS] [--rows K,K | --groups 'HEADER:K,K;HEADER:K,K'] [--cols ROI,ROI]
                           [--style calls|fold] [--col-labels 'ROI=TEXT,...'] [--col-rotation DEG]
-                          [--na-color HEX] [--estimate-only hatch|grey|fill] [--transpose]
+                          [--na-color HEX] [--estimate-only hatch|grey|fill] [--na-label TEXT] [--transpose]
+                          [--color-title TEXT] [--color-ticks fold|log2]
                           [--print-width-mm MM] [--cell-mm W[xH]] [--font-size PT] [--title TEXT] -o OUT
 
 Input: OUT.calls.tsv of `cartoagent coloc calls`. Nothing is computed here except counting the calls over the
@@ -18,7 +19,10 @@ regions that are shown (cartoagent.coloc.grid_table).
 `--style fold` is the simple figure: the fold as the cell fill and nothing else (no frames, no dots, no count
 columns, the colour bar under the grid). There a cell that is not estimated has the colour of --na-color, and a cell
 that is an estimate only (a fold with too little support for a call) is drawn as --estimate-only says: hatch (the
-default: its colour under white stripes), grey (as not estimated) or fill (as any other cell). The calls stay in the
+default: its colour under white stripes), grey (as not estimated) or fill (as any other cell). With grey the key has
+one entry for both kinds, "no call" (--na-label words it), and the caption counts and names the cells of each kind.
+`--color-title` words the colour bar and `--color-ticks log2` labels it -2 .. 2 instead of x0.25 .. x4 (the same
+colours; its title then says log2). The calls stay in the
 tables and the caption. `--transpose` turns that figure: regions as rows, partners as columns (their colour chips
 above the columns); the cells are drawn the same way, and the table and the caption say which way it is drawn.
 `--trim` with `--print-width-mm` lays either style out again until what is drawn fills the width (cartoagent.trim).
@@ -49,6 +53,10 @@ ALIASES = ["coexp"]                        # the name before: the same figure, w
 VL = 2.0                                   # colour limit in log2 fold: x0.25 .. x4
 FOLD_TICKS = [-2, -1, 0, 1, 2]
 FOLD_LABELS = ["≤×0.25", "×0.5", "×1", "×2", "≥×4"]
+LOG2_LABELS = ["−2", "−1", "0", "1", "2"]   # --color-ticks log2: the same places, as log2 of the fold
+COLOR_TICKS = ("fold", "log2")
+NO_CALL = "no call"                        # --estimate-only grey: the one key entry of the two kinds of grey cell
+NAMED_CELLS = 30                           # the caption names at most this many grey cells of a kind
 EST_BG = "#e6e6e6"
 ABSENT_EC = "#bdbdbd"
 DIM_TXT = "#8c8c8c"
@@ -114,6 +122,20 @@ def register(sub):
                         "(too few windows or pairs, no hard-label row, or a rare focus label): hatch = its colour "
                         "under white stripes (default), grey = the --na-color, as a cell that is not estimated, "
                         "fill = as any other cell (the figure then cannot tell it from a supported fold)")
+    p.add_argument("--na-label", default=None, metavar="TEXT",
+                   help="--style fold: the text of the key entry for the cells in the --na-color (default: 'not "
+                        f"estimated'; with --estimate-only grey '{NO_CALL}', since the grey cells are then of two "
+                        "kinds: without an estimate, and with an estimate that has too little support for a call; "
+                        "the caption says how many cells are of each kind and which)")
+    p.add_argument("--color-title", metavar="TEXT",
+                   help="--style fold: title of the colour bar, e.g. \"log₂ fold\" (default: 'fold over chance "
+                        "(obs/exp)' and the radius, with 'log₂' in front when --color-ticks log2 is given). "
+                        "Subscript and superscript digits are drawn as such in the figure's font (\"log₂ fold\"), "
+                        "text between $ signs is drawn as a math formula, and \\n breaks the line")
+    p.add_argument("--color-ticks", choices=COLOR_TICKS, default=None,
+                   help="--style fold: how the colour bar is labelled: fold = ×0.25, ×0.5, ×1, ×2, ×4 (default); "
+                        "log2 = −2, −1, 0, 1, 2, the log2 of the same folds at the same colours. The colours are "
+                        "clipped at ×0.25 and ×4 either way")
     p.add_argument("--transpose", action="store_true",
                    help="--style fold: regions as rows and partners as columns (default: partners as rows). The "
                         "partner names, with their colour chips, go above the columns (--col-rotation turns them) "
@@ -283,12 +305,12 @@ def parse_col_labels(spec, cols):
     return out
 
 
-def key_bar(fs):
+def key_bar(fs, labels=None):
     """(left offset, width) in mm of the colour bar of the key at font size fs: wide enough that neighbouring tick
     labels do not touch, and far enough from the left edge that the first one stays inside the figure."""
-    tick_w = [text_mm(t, fs) for t in FOLD_LABELS]
+    tick_w = [text_mm(t, fs) for t in labels or FOLD_LABELS]
     step = max((a + b) / 2 for a, b in zip(tick_w, tick_w[1:])) + 0.9
-    return max(2.8, tick_w[0] / 2 + 0.3), max(26.0, step * (len(FOLD_LABELS) - 1))
+    return max(2.8, tick_w[0] / 2 + 0.3), max(26.0, step * (len(tick_w) - 1))
 
 
 def _band_text(label):
@@ -456,6 +478,54 @@ def fold_kind(status, log2fold, estimate_only="hatch"):
     return "fold"
 
 
+REASON_TEXT = {"no_row": "no row", "unsupported": "too few pairs", "no_hard_row": "no hard-label row"}
+
+
+def reason_text(reason):
+    """The `reason` of a row of the calls table in plain words: 'few_windows(6);no_hard_row' -> 'only 6 windows, no
+    hard-label row' ('' when the table gives none)."""
+    out = []
+    for t in ("" if reason is None or pd.isna(reason) else str(reason)).split(";"):
+        name, _, arg = t.strip().partition("(")
+        arg = arg.rstrip(")").lstrip("<")
+        try:
+            if name in REASON_TEXT:
+                out.append(REASON_TEXT[name])
+            elif name == "few_windows":
+                out.append(f"only {int(arg)} windows")
+            elif name in ("partner_rare", "focus_rare"):
+                out.append(f"{'partner' if name == 'partner_rare' else 'focus label'} under "
+                           f"{float(arg) * 100:g}% of the region")
+        except ValueError:
+            continue
+    return ", ".join(out)
+
+
+def grey_cells(cells, partners, rois):
+    """The cells that `--estimate-only grey` draws in the na colour, in two lists of (partner, region, reason in
+    plain words): those without an estimate (no row, or the partner is rare in the region) and those that are an
+    estimate only (a fold with too little support for a call). Partner by partner, in the order given."""
+    C = cells.drop_duplicates(["partner", "roi"]).set_index(["partner", "roi"])
+    none, only = [], []
+    for p in partners:
+        for roi in rois:
+            if (p, roi) not in C.index:
+                none.append((p, roi, "no row"))
+                continue
+            r = C.loc[(p, roi)]
+            kind = fold_kind(r["status"], r["log2fold"], "grey")
+            if kind == "na":
+                why = reason_text(r.get("reason"))
+                (only if r["status"] == "estimate only" else none).append((p, roi, why))
+    return none, only
+
+
+def _plain(text):
+    """A colour bar title as plain text, to measure its width: subscripts and superscripts as digits, no $."""
+    return "".join({**PL._SUB, **PL._SUP}.get(ch, ch) for ch in str(text)
+                   if ch not in "$\\{}_^").replace("mathregular", "")
+
+
 def _stripes(ax, box, color="white", step=HATCH_MM, lw=0.45):
     """White stripes at 45 degrees over the rectangle patch `box`, cut at its edge, and a thin grey outline: the
     stripes alone cannot be seen on the almost white cell of a fold near x1."""
@@ -552,15 +622,27 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     count["na"] += n_cells - len(kinds_here)                 # a pair without a row in a region
     est_n = int((cells["status"] == "estimate only").sum())
     key = []
+    na_label = getattr(args, "na_label", None)
+    if na_label is not None and not str(na_label).strip():
+        raise UserFixableError("--na-label needs a text, e.g. --na-label 'not estimated'")
+    two_kinds = est == "grey" and bool(est_n)                # grey cells with and without an estimate
     if count["hatch"]:
         key.append(("hatch", "estimate only: too little support for a call"))
     if count["na"]:
-        key.append(("na", "not estimated" + (" or estimate only (too little support for a call)"
-                                             if est == "grey" and est_n else "")))
+        key.append(("na", str(na_label).strip() if na_label else NO_CALL if two_kinds else "not estimated"))
+    ticks = getattr(args, "color_ticks", None) or COLOR_TICKS[0]
+    tick_labels = LOG2_LABELS if ticks == "log2" else FOLD_LABELS
+    color_title = getattr(args, "color_title", None)
     bar_title = f"fold over chance (obs/exp), {_band_text(radius)}"
-    bar_x, bar_w = key_bar(fss)
-    left_w = max(text_mm(bar_title, fss), bar_x + bar_w + text_mm(FOLD_LABELS[-1], fss) / 2)
-    left_h = line + 1.2 + 1.5 + 0.8 + line
+    if color_title is not None:                              # as given; a blank one leaves the line out
+        bar_lines = [s_.strip() for s_ in str(color_title).replace("\\n", "\n").split("\n") if s_.strip()]
+    else:                                                    # with log2 ticks the title says log2 as well
+        bar_lines = ["log₂ " + bar_title if ticks == "log2" else bar_title]
+    bar_x, bar_w = key_bar(fss, tick_labels)
+    left_w = max([text_mm(_plain(s_), fss) for s_ in bar_lines]
+                 + [bar_x + bar_w + text_mm(tick_labels[-1], fss) / 2])
+    bar_top = len(bar_lines) * line                          # the title lines above the colour bar
+    left_h = bar_top + 1.2 + 1.5 + 0.8 + line
     gh = max(1.8, 0.68 * line)
     gw, dy = gh * 1.45, line + 0.3
     if not args.print_width_mm:
@@ -625,11 +707,12 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
             ax.text(tx, yc, r_text.get(rk, rk), fontsize=fss, va="center", gid=f"row:{rk}")
         yy += len(parts) * ch
     ky = yy + 1.6
-    ax.text(MARGIN, ky + line * 0.5, bar_title, fontsize=fss, va="center")
-    cax = fig.add_axes([(MARGIN + bar_x) / W, 1 - (ky + line + 1.2 + 1.5) / H, bar_w / W, 1.5 / H])
+    for i, s_ in enumerate(bar_lines):
+        ax.text(MARGIN, ky + (i + 0.5) * line, PL.math_text(s_), fontsize=fss, va="center", gid=f"bar-title:{i}")
+    cax = fig.add_axes([(MARGIN + bar_x) / W, 1 - (ky + bar_top + 1.2 + 1.5) / H, bar_w / W, 1.5 / H])
     sm = plt.cm.ScalarMappable(norm=plt.Normalize(-VL, VL), cmap=plt.get_cmap(P.DIV_CMAP))
     cb = fig.colorbar(sm, cax=cax, orientation="horizontal", ticks=FOLD_TICKS)
-    cb.ax.set_xticklabels(FOLD_LABELS, fontsize=fss)
+    cb.ax.set_xticklabels(tick_labels, fontsize=fss)
     cb.ax.tick_params(length=1.2, width=0.4, pad=0.8)
     cb.outline.set_linewidth(0.4)
     kx, y1 = (MARGIN + left_w + 4.0, ky + dy * 0.5) if side else (MARGIN, ky + left_h + 0.8 + dy * 0.5)
@@ -645,6 +728,12 @@ def draw_fold(cells, summ, row_groups, cols, labels, colors, focus_text, args):
     info = {"cell_mm": [round(cw, 3), round(ch, 3)], "radius": radius, "ring": ring, "style": "fold",
             "col_rotation": rot, "na_color": na, "estimate_only": est, "cells": count,
             "key": [text for _, text in key]}
+    if two_kinds:                   # the grey cells of each kind: the figure draws them alike
+        info["grey_cells"] = {"not estimated": count["na"] - est_n, "estimate only": est_n}
+    for name, v in (("na_label", na_label), ("color_title", color_title),
+                    ("color_ticks", getattr(args, "color_ticks", None))):
+        if v is not None:
+            info[name] = v
     if tr:
         info["transposed"] = True
     return fig, W, H, info
@@ -684,8 +773,16 @@ def names_sentence(note, ai=False):
     return (NAMES_AI if ai else NAMES_DRAFT) if note else ""
 
 
-def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, ai=False):
-    """The caption of `--style fold`: what the colour is, that it carries no interval, and where the calls are."""
+def _cell_list(found, name):
+    """'A × R1 (only 6 windows), B × R2' for a list of grey_cells, at most NAMED_CELLS of them."""
+    out = [name(p, roi) + (f" ({why})" if why else "") for p, roi, why in found[:NAMED_CELLS]]
+    more = len(found) - len(out)
+    return ", ".join(out) + (f", and {more} more (the table beside this figure has them)" if more > 0 else "")
+
+
+def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, ai=False, cell_name=None):
+    """The caption of `--style fold`: what the colour is, that it carries no interval, and where the calls are.
+    cell_name(partner, region) gives a cell's name as the figure shows it (row × column)."""
     first = cells.iloc[0]
     share = CX.table_share(cells)
     mt = first.get("min_testable")
@@ -698,23 +795,38 @@ def _caption_fold(cells, summ, info, focus_text, cols, note, kind, calls_file, a
     est = {"hatch": "White stripes over the colour, with a thin grey outline: estimate only, a fold with too "
                     "little support for a call (too few windows or pairs, no hard-label row, or the focus label is "
                     f"rare in the region); {c['hatch']} cells.",
-           "grey": f"{grey} also: estimate only, a fold with too little support for a call ({n_est} cells); the "
-                   "figure does not tell these from the cells that are not estimated.",
+           "grey": "",
            "fill": "Cells that are an estimate only (a fold with too little support for a call) are filled like "
                    "the others: the figure does not tell them apart."}[info["estimate_only"]]
     if not int((cells["status"] == "estimate only").sum()):
         est = ""
+    not_est = f"{grey}: not estimated (no row, or the partner is rare in the region); {n_na} cells." if n_na else ""
+    if info.get("grey_cells"):      # --estimate-only grey: one key entry, two kinds of cell; say which is which
+        name = cell_name or (lambda p, roi: f"{p} × {roi}")
+        none, only = grey_cells(cells, list(dict.fromkeys(summ["partner"].astype(str))), cols)
+        entry = info["key"][-1]
+        not_est = (f"Of these, {len(none)} {'is' if len(none) == 1 else 'are'} not estimated (no row, or the "
+                   f"partner is rare in the region): {_cell_list(none, name)}." if none else "")
+        est = (f"{grey} (\"{entry}\" in the key): {len(none) + len(only)} cells of two kinds, which the figure "
+               f"draws alike. {not_est} " if none else f"{grey} (\"{entry}\" in the key): ") \
+            + (f"{len(only)} {'is' if len(only) == 1 else 'are'} an estimate only, a fold with too little support "
+               "for a call (too few windows or pairs, no hard-label row, or the focus label is rare in the "
+               f"region): {_cell_list(only, name)}."
+               + (" The table beside this figure tells the two kinds apart (column status)." if none else ""))
+        not_est = ""
     return " ".join(t for t in (
         f"Neighbours of {focus_text} in {len(cols)} regions. "
         + ("Rows are regions, columns partner labels (the figure is drawn transposed)." if info.get("transposed")
            else "Rows are partner labels, columns regions.") + " Colour: fold "
         f"over chance (observed / expected number of pairs of the two labels in different 2 µm pixels within the "
         f"{_band_text(info['radius'])}; `cartoagent {kind}`, soft labels, null fitted inside windows), on a log2 "
-        "scale clipped at ×0.25 and ×4, blue below ×1 and red above.",
+        "scale clipped at ×0.25 and ×4, blue below ×1 and red above."
+        + (" The colour bar is labelled with the log2 of the fold: −2 is ×0.25, 0 is ×1 and 2 is ×4."
+           if info.get("color_ticks") == "log2" else ""),
         "The colour is the fold alone and carries no interval: a strong colour is not by itself a clear call. The "
         f"call of every cell (clear, testable, estimate only, not estimated) is in {Path(calls_file).name} and in "
         "the table written beside this figure (columns status and call), with the counts over the regions.",
-        f"{grey}: not estimated (no row, or the partner is rare in the region); {n_na} cells." if n_na else "",
+        not_est,
         est,
         f"By those calls, {n_rep} of {len(summ)} partners are replicated in the {_band_text(info['radius'])}: a "
         f"clear call in the same direction in at least {CX.share_text(share)} of at least {mt} testable regions, "
@@ -796,7 +908,9 @@ def run(args):
     fold = args.style == "fold"
     if not fold:
         given = [o for o, v in (("--na-color", args.na_color), ("--estimate-only", args.estimate_only),
-                                ("--col-rotation", args.col_rotation), ("--transpose", args.transpose or None))
+                                ("--col-rotation", args.col_rotation), ("--transpose", args.transpose or None),
+                                ("--na-label", args.na_label), ("--color-title", args.color_title),
+                                ("--color-ticks", args.color_ticks))
                  if v is not None]
         if given:
             log.warning("%s: used by --style fold only; --style calls draws its cells as before", ", ".join(given))
@@ -831,7 +945,9 @@ def run(args):
     if fold:
         reading = ("fill = fold over chance, without its interval; " + {
             "hatch": "white stripes and a grey outline = estimate only; the --na-color (grey) = not estimated; ",
-            "grey": "the --na-color (grey) = not estimated or estimate only; ",
+            "grey": "the --na-color (grey) = not estimated or estimate only"
+                    + (" ({} and {} cells)".format(*info["grey_cells"].values()) if info.get("grey_cells") else "")
+                    + "; ",
             "fill": "an estimate only is filled like any other cell; the --na-color (grey) = not estimated; "}[
                 info["estimate_only"]]
             + "the calls are in the calls table and in the table beside the figure")
@@ -854,7 +970,10 @@ def run(args):
         table = table[front + [c for c in table.columns if c not in front]]
         extra.append(str(write_tsv(table, f"{prefix}.tsv")))
         cap = Path(f"{prefix}.caption.md")
-        text = (_caption_fold(cells, summ, info, focus_text, cols, note, kind, args.inputs[0], ai) if fold
+        def cell_name(p, roi):               # row × column, as the figure names them
+            a, b = labels.get(p, p), args._col_labels.get(roi, roi)
+            return f"{b} × {a}" if info.get("transposed") else f"{a} × {b}"
+        text = (_caption_fold(cells, summ, info, focus_text, cols, note, kind, args.inputs[0], ai, cell_name) if fold
                 else _caption(cells, summ, info, focus_text, cols, note, kind, ai))
         if hidden:
             text += (f" {len(hidden)} more partner{'s have' if len(hidden) > 1 else ' has'} a fold in fewer than "
@@ -867,6 +986,8 @@ def run(args):
     status = {k: int(v) for k, v in cells["status"].value_counts().items()}
     written = getattr(args, "_written", None) or [{}]
     more = {"transposed": True} if info.get("transposed") else {}
+    if info.get("grey_cells"):
+        more["grey_cells"] = info["grey_cells"]
     return PL._result(args, kind, focus=focus, rows=params["rows"], cols=cols, **more,
                       size_mm=written[-1].get("size_mm") or size["size_mm"],
                       status_counts=status, table=extra[0] if extra else None, captions=extra[1:],

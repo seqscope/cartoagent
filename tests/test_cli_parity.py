@@ -678,8 +678,8 @@ BASELINE_OPTIONS = {
     'figures build': '--force --manifest --runbook --stale',
     'figures check': '--manifest --runbook --use',
     'figures collect': '--flat --manifest --out --runbook',
-    'figures compose': ('--background --dpi --format --gap-mm --letter-pt --letters --max-height-mm --out --row '
-                        '--trim --trim-margin-mm --width-mm'),
+    'figures compose': ('--background --dpi --format --gap-mm --letter-pt --letters --max-height-mm --out --pdf '
+                        '--pdf-compression --row --trim --trim-margin-mm --width-mm'),
     'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
     'figures legends': '--manifest --out --runbook',
@@ -776,13 +776,17 @@ BASELINE_OPTIONS = {
         '--name-genes --names --out --runbook --sample --title --trim --trim-margin-mm --unit --width'
     ),
     'plot coexp': (
-        '--cell-mm --col-labels --col-rotation --colors --cols --dataset --dpi --draft-names --estimate-only '
-        '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --name-genes --names --out '
+        '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset --dpi '
+        '--draft-names --estimate-only '
+        '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --na-label --name-genes '
+        '--names --out '
         '--print-width-mm --rows --runbook --sample --style --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot coloc': (
-        '--cell-mm --col-labels --col-rotation --colors --cols --dataset --dpi --draft-names --estimate-only '
-        '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --name-genes --names --out '
+        '--cell-mm --col-labels --col-rotation --color-ticks --color-title --colors --cols --dataset --dpi '
+        '--draft-names --estimate-only '
+        '--focus --font-size --groups --label-mode --max-members --min-estimated --na-color --na-label --name-genes '
+        '--names --out '
         '--print-width-mm --rows --runbook --sample --style --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot composition': (
@@ -851,8 +855,8 @@ BASELINE_OPTIONS = {
         '--overview-connectors --overview-mm --overview-scale-bar --panel-mm --print-width-mm --roi '
         '--roi-colors --roi-highlight --roi-label-color --roi-label-pt --roi-labels '
         '--roi-style --rotate-deg --runbook --same-scale --sample --scale-bar --scale-bar-color '
-        '--scale-bar-label --scale-bar-pt --scale-bar-where --strip-mm --svg --text-pt --title --titles '
-        '--trim --trim-margin-mm --um-per-px --width'
+        '--scale-bar-label --scale-bar-pt --scale-bar-where --strip-mm --svg --text-pt --title --title-gap-mm '
+        '--titles --trim --trim-margin-mm --um-per-px --width'
     ),
     'plot presence': ('--dpi --enrich --font-size --out --pair --params --ref-line --title --trim '
                       '--trim-margin-mm'),

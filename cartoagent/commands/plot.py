@@ -558,8 +558,12 @@ def register(subparsers):
                         "by one with the same --strip-mm and --panel-mm then line up in `cartoagent figures "
                         "compose`. The letter (--letter A) is bold at the strip's top left; the title (--title, "
                         "or --titles for several images; type \\n for a line break) is bold, its bottom just "
-                        "above the image, starting 1.2 mm right of the letter. 7.53 holds a 14 pt letter and two "
+                        "above the image, starting 1.2 mm right of the letter (--title-gap-mm). 7.53 holds a 14 pt letter and two "
                         "7 pt title lines. Text sizes then default to label 7, letter 14, scalebar 7, legend 7 pt")
+    g.add_argument("--title-gap-mm", type=float, metavar="MM",
+                   help="with --strip-mm: the space in mm between the right edge of the letter and the start of "
+                        "the title (default 1.2); with --one-letter, the same for the row's title. A strip "
+                        "without a letter is not changed. E.g. --title-gap-mm 2.2")
     g.add_argument("--one-letter", action="store_true",
                    help="with --strip-mm and several images in one row: the row is ONE panel. The strip, still "
                         "exactly --strip-mm high and as wide as the row, gets one letter (--letter C) and one "
@@ -3514,6 +3518,14 @@ def _run_panel(args):
     strip = getattr(args, "strip_mm", None)
     if strip is not None and strip <= 0:
         raise UserFixableError("--strip-mm must be above 0")
+    title_gap = getattr(args, "title_gap_mm", None)
+    if title_gap is not None:
+        if not 0 <= title_gap < float("inf"):      # also refuses nan and inf
+            raise UserFixableError("--title-gap-mm must be 0 or above: it is the space in mm between the letter "
+                                   "and the title")
+        if not strip:
+            raise UserFixableError("--title-gap-mm sets the space between the letter and the title in the strip "
+                                   "above an image: give --strip-mm too (e.g. --strip-mm 7.53)")
     if strip and getattr(args, "trim", False):
         # --strip-mm promises the laid-out size, so that items made one by one line up; it has no blank border
         # at the left, right or bottom, and the strip above the image is part of the item
@@ -3735,14 +3747,15 @@ def _run_panel(args):
                 if i == 0:
                     extras["strips"].append(dict(PP.draw_strip(fig, x, y_top + band, W - x, strip,
                                                                letters[0] if letters else None, row_title, pt,
-                                                               W_fig, H_fig, family),
+                                                               W_fig, H_fig, family, title_gap_mm=title_gap),
                                                  images=[q["path"] for q in metas]))
                 if band:
                     extras["tile_titles"].append(dict(PP.draw_tile_title(fig, x, y_top, w, titles[i], pt["tile"],
                                                                          W_fig, H_fig, family), image=m["path"]))
             elif strip:                           # letter at the strip's top left, title bottom-aligned
                 extras["strips"].append(dict(PP.draw_strip(fig, x, y_top, w, strip, letters[i] if letters else None,
-                                                           titles[i], pt, W_fig, H_fig, family), image=m["path"]))
+                                                           titles[i], pt, W_fig, H_fig, family,
+                                                           title_gap_mm=title_gap), image=m["path"]))
             elif args.letters == "top":           # letter above the panel, title beside it, on one baseline
                 yb = (y_top + LETTER_PAD_MM) / H_fig
                 fig.text(x / W_fig, yb, letters[i], ha="left", va="baseline", fontweight="bold",
@@ -3871,6 +3884,8 @@ def _run_panel(args):
     extras = {k: v for k, v in extras.items() if v}
     if strip:
         extras["strip_mm"] = float(strip)
+    if title_gap is not None:    # recorded only when given: the Record of other calls is as before
+        extras["title_gap_mm"] = float(title_gap)
     if one_letter:               # recorded only when used: the Record of other calls is as before
         extras["one_letter"] = True
         if "tile_titles" in extras:

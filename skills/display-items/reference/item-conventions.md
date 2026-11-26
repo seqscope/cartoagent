@@ -49,6 +49,7 @@ larger base size, or the Unicode subscripts (₂, ₁₀), which are set at the 
 | `--svg` | also an SVG with editable text |
 | `--overview WHOLE.png` | the locator row above the panels (skill `spatial-maps`) |
 | `--strip-mm 7.53 --letter A --title "One\ntwo"` | a strip of fixed height above the image (14 pt bold letter top left, 7 pt bold title bottom-aligned); the figure has exactly its laid-out size, so items made one by one line up in `figures compose` |
+| `--title-gap-mm 2.2` | with `--strip-mm`: the space between the right edge of the letter and the start of the title (default 1.2 mm; with `--one-letter`, the row's title); a strip without a letter is not changed |
 | `--strip-mm 7.53 --letter C --title T --titles 'i,ii,iii' --one-letter` | several images that are ONE panel: one strip as wide as the row (one letter, one title, still exactly 7.53 mm high), the tile titles (7 pt, `--text-pt tile=PT`) in a line of their own under it; `--panel-mm` is the width of one tile, `--print-width-mm` the width of the row |
 | `--legend-inside LAYER:[COLORS.tsv:]K,K` | a one-column legend in the map's empty space (5 pt bold; `--text-pt inside=PT`) |
 | `--legend-shares COMPOSITION.tsv[:ROI]` | adds "77.7%" to each line of `--legend-inside` (100 x `fraction`, one decimal) |

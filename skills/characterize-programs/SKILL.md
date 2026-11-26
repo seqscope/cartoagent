@@ -138,7 +138,9 @@ cartoagent plot coloc <out>.calls.tsv -d <ds> [--groups 'replicated:K,K;not repl
   `--transpose` turns it (regions as rows, partners as columns); `--trim` cuts the blank border and keeps the
   width given; `--title ''` leaves the title and its line out.
   It has no frames, dots or count columns. Grey = not estimated; white stripes over the colour, in a thin grey
-  outline = an estimate only (`--estimate-only grey` or `fill` draws it another way; `--na-color` sets the grey). `--col-labels
+  outline = an estimate only (`--estimate-only grey` or `fill` draws it another way; `--na-color` sets the grey;
+  with `grey` the key has one entry, "no call", `--na-label` words it, and the caption names the cells of each
+  kind). `--color-ticks log2` labels the colour bar −2 to 2 and `--color-title "log₂ fold"` words it. `--col-labels
   '<roi>=<text>,...'` shows the regions under shorter names. The colour alone carries no interval: say so, and
   quote the calls from the tables. With many labels, `--min-estimated 1` (both styles) leaves out the partners
   that have no fold in any region.

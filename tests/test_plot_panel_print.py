@@ -514,3 +514,92 @@ def test_items_line_up_in_figures_compose(tmp_path, run_json):
         x = int((p["x_mm"] + p["width_mm"] / 2) / 25.4 * 300)
         tops.append(int(np.argmax(page[:, x].sum(-1) < 60)))
     assert max(tops) - min(tops) <= 1 and tops[0] == pytest.approx(STRIP / 25.4 * 300, abs=2)
+
+
+# ---------------------------------------------------------------- --title-gap-mm (space between letter and title)
+
+def _title_ink_mm(img, strip_mm, from_mm):
+    """First inked column (mm from the left) of the strip's lower part, right of from_mm: where the title starts."""
+    ink = img[int((strip_mm - 5.0) * PX): int(strip_mm * PX) - 2, int(from_mm * PX):].sum(-1) < 380
+    return from_mm + np.flatnonzero(ink.any(0))[0] / PX
+
+
+def test_title_gap_mm(tmp_path, run_json, capsys):
+    img = _map(tmp_path / "m.t12-f48.png", _lower())
+    strip_mm, title = 5.5, "Top cluster in\\nthe facial muscle"
+    call = ["plot", "panel", img, "--panel-mm", str(PANEL), "--strip-mm", str(strip_mm), "--dpi", str(DPI),
+            "--letter", "C", "--title", title, "--scale-bar", "0"]
+    code, d = run_json(*call, "-o", str(tmp_path / "d"))
+    assert code == 0, d
+    code, g = run_json(*call, "--title-gap-mm", "2.2", "-o", str(tmp_path / "g"))
+    assert code == 0, g
+    code, same = run_json(*call, "--title-gap-mm", "1.2", "-o", str(tmp_path / "same"))
+    assert code == 0, same
+    fam = d["result"]["font"]["family"]
+    lw = F.text_mm("C", 14, weight="bold", family=fam)
+    sd, sg = d["result"]["strips"][0], g["result"]["strips"][0]
+    # the default is as before (1.2 mm right of the letter) and its Record does not name the option
+    assert sd["title_x_mm"] == pytest.approx(lw + 1.2, abs=0.01)
+    assert "title_gap_mm" not in d["result"]
+    assert "title_gap_mm" not in json.loads((tmp_path / "d.panel.plot.provenance.json").read_text())["params"]
+    pd_, pg = _png(tmp_path / "d"), _png(tmp_path / "g")
+    assert np.array_equal(pd_, _png(tmp_path / "same"))          # the default gap given by hand: the same pixels
+    # 2.2 mm: the title starts exactly 1.0 mm further right, in the Record and on the PNG; nothing else moves
+    assert sg["title_x_mm"] - sd["title_x_mm"] == pytest.approx(1.0, abs=0.002)
+    assert g["result"]["title_gap_mm"] == 2.2
+    assert json.loads((tmp_path / "g.panel.plot.provenance.json").read_text())["params"]["title_gap_mm"] == 2.2
+    xd, xg = _title_ink_mm(pd_, strip_mm, lw + 0.3), _title_ink_mm(pg, strip_mm, lw + 0.3)
+    assert xg - xd == pytest.approx(1.0, abs=1.5 / PX)
+    assert pd_.shape == pg.shape and g["result"]["size_mm"] == d["result"]["size_mm"]
+    lpx = int(np.ceil(lw * PX)) + 2
+    assert np.array_equal(pd_[:, :lpx], pg[:, :lpx])              # the letter
+    assert np.array_equal(pd_[int(strip_mm * PX) + 1:], pg[int(strip_mm * PX) + 1:])   # the map
+    spans = _spans(tmp_path / "g")
+    assert spans["C"] == 14 and spans["Top cluster in"] == 7 and spans["the facial muscle"] == 7
+    # without a letter the gap does not apply: the title stays 0.3 mm from the left
+    nl = [a for a in call if a not in ("--letter", "C")]
+    code, n0 = run_json(*nl, "-o", str(tmp_path / "n0"))
+    code2, n1 = run_json(*nl, "--title-gap-mm", "2.2", "-o", str(tmp_path / "n1"))
+    assert code == 0 and code2 == 0
+    assert n0["result"]["strips"][0]["title_x_mm"] == n1["result"]["strips"][0]["title_x_mm"] == PP.TITLE_LEFT_MM
+    assert np.array_equal(_png(tmp_path / "n0"), _png(tmp_path / "n1"))
+    # the width warning counts the gap in force: a title that fits at 1.2 mm and not at 20 mm
+    import matplotlib.pyplot as plt
+    fig, pt = plt.figure(), dict(PP.STRIP_PT)
+    capsys.readouterr()
+    PP.draw_strip(fig, 0, 30, PANEL, strip_mm, "C", PP.strip_title(title), pt, PANEL, 40, fam)
+    assert "wide beside its letter" not in capsys.readouterr().err
+    rec = PP.draw_strip(fig, 0, 30, PANEL, strip_mm, "C", PP.strip_title(title), pt, PANEL, 40, fam, title_gap_mm=20)
+    plt.close(fig)
+    assert rec["title_x_mm"] == pytest.approx(lw + 20, abs=0.01)
+    assert "wide beside its letter" in capsys.readouterr().err
+    # rules: not below 0, and only with the strip
+    code, res = run_json(*call, "--title-gap-mm", "-1", "-o", str(tmp_path / "x"))
+    assert code == 4 and "--title-gap-mm must be 0 or above" in res["message"]
+    code, res = run_json("plot", "panel", img, "--title-gap-mm", "2.2", "-o", str(tmp_path / "x"))
+    assert code == 4 and "--strip-mm" in res["message"]
+    for bad in ("nan", "inf"):                # not a length: refused like a negative value, nothing drawn
+        code, res = run_json(*call, "--title-gap-mm", bad, "-o", str(tmp_path / "x"))
+        assert code == 4 and "--title-gap-mm must be 0 or above" in res["message"]
+
+
+def test_title_gap_mm_several_images_and_one_letter(tmp_path, run_json):
+    img = _map(tmp_path / "m.t12-f48.png", _lower())
+    size = ["--panel-mm", str(PANEL), "--strip-mm", "5.5", "--dpi", "200", "--scale-bar", "0", "--letter", "C"]
+    row = ["plot", "panel", img, img, *size, "--title", "Top cluster in\\nthe facial muscle", "--titles", "i,ii",
+           "--one-letter"]
+    code, d = run_json(*row, "-o", str(tmp_path / "d"))
+    assert code == 0, d
+    code, g = run_json(*row, "--title-gap-mm", "2.2", "-o", str(tmp_path / "g"))
+    assert code == 0, g
+    (sd,), (sg,) = d["result"]["strips"], g["result"]["strips"]
+    assert sg["title_x_mm"] - sd["title_x_mm"] == pytest.approx(1.0, abs=0.002)
+    assert g["result"]["title_gap_mm"] == 2.2 and "title_gap_mm" not in d["result"]
+    assert g["result"]["tile_titles"] == d["result"]["tile_titles"]      # the tile titles stay where they were
+    # several images, a letter each: every strip gets the gap
+    two = ["plot", "panel", img, img, *size, "--titles", "One,Two"]
+    code, d = run_json(*two, "-o", str(tmp_path / "d2"))
+    code2, g = run_json(*two, "--title-gap-mm", "2.2", "-o", str(tmp_path / "g2"))
+    assert code == 0 and code2 == 0
+    assert [round(b["title_x_mm"] - a["title_x_mm"], 3) for a, b in zip(d["result"]["strips"], g["result"]["strips"])] \
+        == [1.0, 1.0]

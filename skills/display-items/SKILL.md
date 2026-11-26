@@ -187,6 +187,14 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
 - `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the
   pixels per inch at which it is shown, and warns when an image is enlarged: then draw that panel larger or
   finer, do not lower the page's quality silently.
+- `--format png,pdf,tiff` names the files written. The PDF is by default the PNG page as one image, stored
+  without loss (`--pdf-compression jpeg` for a JPEG of high quality instead: smaller only for a page of maps or
+  photographs). `--pdf vector` puts the PDF together from the PDFs saved beside the images (`<a>.pdf` beside
+  `<a>.png`, as every `cartoagent plot ...` writes one): text stays text and plots keep their lines. An image
+  with no PDF beside it, or with one of another shape or of several pages, goes in as its own pixels; the result
+  says how many images were placed as PDF, and the Record says which and why. The PDF beside an image is taken
+  to show the same figure, so redraw the panel (both files) rather than replacing one of them. Look at the PDF
+  as well as the PNG: a figure's PDF may differ from its PNG by a fraction of a millimetre.
 - Where it lives: a step of the Report notebook (`summary/notebooks/summary.ipynb`,
   `nb.step("figures compose", row=[...], out="results/<name>")`). An item may read common groups but never
   another item, and the Report notebook is the one place that may read every item. It is rebuilt by running
@@ -216,7 +224,8 @@ cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --wid
   so draw every map of the row over a box of one shape (the whole-section image too), or an item is resized and
   its strip with it. The letter (`--letter`) is 14 pt bold at the top left;
   the title (`--title`; type `\n` for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
-  the letter. 7.53 mm holds the letter and two title lines.
+  the letter (`--title-gap-mm MM` sets that space, also for the row's title with `--one-letter`).
+  7.53 mm holds the letter and two title lines.
 - A row of tiles that is one panel (several windows, one letter): give the tiles as the images with `--letter C
   --title "<panel title>" --titles 'i,ii,iii,iv' --one-letter`. The strip (still exactly `--strip-mm` high) spans
   the row with one letter and one title; the tile titles (7 pt) sit in a line of their own under it, each above

@@ -445,11 +445,13 @@ def strip_title(text):
     return str(text).replace("\\n", "\n").strip()
 
 
-def draw_strip(fig, x_mm, bottom_mm, w_mm, strip_mm, letter, title, pt, W, H, family=None):
+def draw_strip(fig, x_mm, bottom_mm, w_mm, strip_mm, letter, title, pt, W, H, family=None, title_gap_mm=None):
     """The strip above a panel whose top left corner is (x_mm, bottom_mm) in mm from the figure's lower left
     corner (W x H mm): the letter in bold at the strip's top left, the title in bold with its bottom 0.5 mm above
-    the panel, starting 1.2 mm right of the letter (0.3 mm from the left without one). Returns the record."""
+    the panel, starting title_gap_mm right of the letter (`plot panel --title-gap-mm`; default 1.2 mm) or, without
+    a letter, 0.3 mm from the left (the gap does not apply then). Returns the record."""
     from cartoagent import figures as F
+    gap = TITLE_AFTER_LETTER_MM if title_gap_mm is None else float(title_gap_mm)
     rec = {"strip_mm": float(strip_mm), "letter": letter, "title": title or None}
     tx = x_mm + TITLE_LEFT_MM
     if letter:
@@ -459,7 +461,7 @@ def draw_strip(fig, x_mm, bottom_mm, w_mm, strip_mm, letter, title, pt, W, H, fa
                         strip_mm, pt["letter"], cap)
         fig.text(x_mm / W, (bottom_mm + strip_mm - LETTER_TOP_MM - cap) / H, letter, ha="left", va="baseline",
                  fontweight="bold", fontsize=pt["letter"])
-        tx = x_mm + F.text_mm(letter, pt["letter"], weight="bold", family=family) + TITLE_AFTER_LETTER_MM
+        tx = x_mm + F.text_mm(letter, pt["letter"], weight="bold", family=family) + gap
     if title:
         lines = title.split("\n")
         widest = max(F.text_mm(s, pt["label"], weight="bold", family=family) for s in lines if s) if any(lines) \
