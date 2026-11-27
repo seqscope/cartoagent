@@ -104,7 +104,7 @@ Workspace), write them with the checkout's path in front.
   option sets a text, use it rather than `--text`. Ask for a new option only when no option and no rewording does it; never redraw the figure with code of your own. `--hide-text MATCH` takes a text off; `plot panel --overlay FILE.yaml` draws marks over images.
 - **Explore in the shell; keep what counts in notebooks** (`skills/runbooks/SKILL.md` and its
   `reference/notebooks.md`). While exploring, write to the `cache/` of a common group
-  (`<runbook>/common/<NN>-<what>/cache/...`). A result that something else reads is made by a step of a notebook
+  (`<runbook>/common/<NN>-<what>/cache/...`, a link to `<runbook>/cache/common/<NN>-<what>/`). A result that something else reads is made by a step of a notebook
   into that unit's `results/`. Judgements (names, approvals, verdicts, the wording of a finding) are saved files,
   never cells. After the user edits a notebook, re-run only what the edit touched
   (`notebook run --cells`, then `notebook run --out-of-date --all`); ask before `notebook
@@ -122,7 +122,7 @@ Workspace), write them with the checkout's path in front.
   `cartoagent.record.write`, never
   `python -c`. `cartoagent figures add` writes the item's notebook; a run of it in a fresh session must
   reproduce the image. Run `cartoagent figures verify` before calling one reproduced or sharing it, open and look
-  at any difference image (`items/<name>/cache/<name>.differences.png`; when you cannot view images, say so and
+  at any difference image (`review/<name>.differences.png`; when you cannot view images, say so and
   ask the user to open it), and never accept a difference silently: change
   an item by editing its notebook, and run `cartoagent figures accept` only on the user's word. (In a Runbook of
   the earlier layout, one with `run.sh`: edit only `item.json`, then `figures refresh`.)

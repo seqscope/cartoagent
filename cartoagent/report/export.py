@@ -66,6 +66,7 @@ from pathlib import Path
 
 from cartoagent import errors, tools
 from cartoagent.report import claims as C
+from cartoagent.notebook import layout
 from cartoagent.report import collect, shapes
 from cartoagent.report import history as H
 
@@ -75,7 +76,7 @@ OLD_SPEC_LINE = (f"{shapes.SUMMARY_DIR}/{shapes.OLD_SPEC_FILE} is still there; t
                  f"{shapes.SUMMARY_DIR}/{shapes.CLAIMS_FILE} and the Report notebook, and the old file is not read")
 RUN_OUT_OF_DATE = "cartoagent notebook run --out-of-date --all"      # alone, --out-of-date only lists and exits 3
 COPY_TYPES = (".webp", ".png")
-EMBED_CACHE = "cache/embedded"           # under summary/: the images of the page as they were encoded last time
+EMBED_CACHE = "cache/" + shapes.EMBEDDED_DIR      # under summary/: the images of the page as they were encoded last time
 
 
 def for_runbook(command, runbook=None):
@@ -387,8 +388,8 @@ def write_pending(root, pending, now):
     bad = shapes.pending_problems(obj)
     if bad:
         raise RuntimeError("the pending file would not have its shape: " + "; ".join(bad[:5]))
+    layout.cache_dir(f["summary"])          # makes the cache folder and the link summary/cache
     path = f["pending"]
-    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, path)
@@ -648,7 +649,7 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
     shown_hist = sorted([s for s in past if s.get("round") != rnd] + [snap], key=lambda s: s.get("round", 0))
     page_path = draft_path if draft else html
     build_warnings = []
-    embedded = {"dir": f["summary"] / EMBED_CACHE, "used": set()}
+    embedded = {"dir": layout.cache_dir(f["summary"]) / shapes.EMBEDDED_DIR, "used": set()}
     info = {"out": page_path, "embed_cache": embedded, "tables": spec.tables, "warnings": build_warnings, "diff": diff,
             "history": shown_hist, "history_enabled": True, "history_dir": hdir, "round": rnd, "date": date,
             "built": built, "max_px": int(max_px), "max_image_bytes": int(max_image_mb * 1e6), "cdn": cdn,

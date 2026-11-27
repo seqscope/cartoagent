@@ -432,6 +432,20 @@ def _relative_cwd(folder):
     return None
 
 
+def _in_runbook(path, root):
+    """The absolute path of a file as a Record names it before its paths are made relative to the folder
+    `root`. In a Runbook of the notebook layout it is spelled the one way every recorded path is spelled
+    (cartoagent.notebook.layout.runbook_rel): a file of a unit's cache at its real place,
+    <runbook>/cache/<unit path>/..., whether the path came through the unit's link or not. Anywhere else: the
+    path with its links followed."""
+    from cartoagent.notebook import layout
+    root = Path(root).resolve()
+    if not layout.is_notebook_layout(root):
+        return str(Path(path).resolve())
+    rel = layout.runbook_rel(root, os.path.abspath(str(path)))
+    return rel if rel.startswith("/") else str(root / rel)
+
+
 def json_safe(obj):
     """obj with non-finite floats (NaN, inf; numpy too) replaced by None, so json.dumps writes strict JSON."""
     import math
@@ -458,7 +472,8 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
 
     The Record of a notebook step (written with $CARTOAGENT_RECORD_ROOT set) has paths of two kinds. Relative
     to the Runbook: its outputs, the script, cwd, an argument that is an existing path with a slash in it, and
-    any path that was absolute. As typed, relative to the unit folder (the Record's cwd): `--out`, a
+    any path that was absolute. Among these a file of a unit's cache is named at its real place,
+    `cache/<unit path>/...`, as in the run file (`_in_runbook`). As typed, relative to the unit folder (the Record's cwd): `--out`, a
     `name=path` value, an argument without a slash, and a relative `file` under inputs. To know which files a
     step read and wrote, read the notebook's run file (cartoagent.notebook.runfile), not the Record. Such a
     Record holds no path of the checkout's cache, temporary folders or programs (mask_machine_paths): programs
@@ -480,7 +495,7 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     step_root = os.environ.get("CARTOAGENT_RECORD_ROOT") if relative_to is None else None
     if step_root:
         relative_to = step_root
-        outputs = [str(Path(o).resolve()) for o in outputs]     # then every output is relative to the Runbook
+        outputs = [_in_runbook(o, step_root) for o in outputs]  # then every output is relative to the Runbook
     step = None
     if os.environ.get("CARTOAGENT_STEP"):
         try:
@@ -517,8 +532,8 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     if ga:
         rec["genes_all_kept"] = ga
     if relative_to is not None:   # cwd-relative path arguments first become absolute, then folder-relative
-        rec["argv"] = [str(Path(a).resolve()) if not a.startswith("-") and os.sep in a and is_file(a, True) else a
-                       for a in rec["argv"]]
+        rec["argv"] = [_in_runbook(a, relative_to) if not a.startswith("-") and os.sep in a and is_file(a, True)
+                       else a for a in rec["argv"]]
         rec = relativize(json.loads(json.dumps(rec, default=str)), relative_to)
         if in_notebook_step():      # the Record sits beside tracked results: no path of this machine in it
             rec = {k: mask_machine_paths(v, internal=k not in _TYPED_KEYS, datasets=k == "external_commands")

@@ -7,12 +7,15 @@ entry (by: user) and the state `verified`. It is also how the first image of a n
 `figures add --item NAME` stopped with exit 3).
 
 Refused (exit 4) unless the rebuild in cache/rebuilt/ came from a clean run of the notebook as it is now and from
-the inputs as they are now; the message says `rebuild first: cartoagent figures verify NAME`.
+the inputs as they are now; the message says `rebuild first: cartoagent figures verify NAME`. On a copy of the
+Runbook that came without its cache (`layout.copy_has_no_cache`) the rebuild is not there: the message says that
+the cache was not copied and to accept on the computer that ran the notebooks (exit 4).
 """
 
 from cartoagent import figures as F, item_notebook as N, items as I, tools
 from cartoagent.cli import echo
 from cartoagent.errors import UserFixableError
+from cartoagent.notebook import layout
 
 
 def register(sub):
@@ -41,6 +44,10 @@ def run(args):
             + ("is an Item folder of the earlier layout (its image is taken with `figures add IMAGE`)"
                if (folder / I.ITEM_JSON).is_file() else
                f"is not a display item yet (cartoagent figures add --item {name})"))
+    if layout.copy_has_no_cache(root):
+        raise layout.cache_not_copied(
+            root, f"figures accept {name}",
+            why="the image to accept is the newest rebuild, which is kept there until it is accepted")
     if tools.is_dry_run():
         echo(f"would copy {I.ITEMS_DIR}/{name}/{N.REBUILT}/ over {I.ITEMS_DIR}/{name}/{N.RESULTS}/")
         return {"name": name, "dry_run": True}

@@ -109,8 +109,13 @@ common/01-regions/
   notebooks/01-regions.run.json  what its last runs read and wrote; written by cartoagent
   scripts/                       saved scripts the notebook runs
   results/                       what the unit makes for others
-  cache/                         working files and logs; never under version control
+  cache                          a link to <runbook>/cache/common/01-regions/: working files and logs; never under version control
+  previews/                      small copies of the pictures its steps made; never under version control
 ```
+
+The link leads to `<runbook>/cache/common/01-regions/`; every unit has its working files under that one `cache/`
+folder of the Runbook (`cache/items/<name>/`, `cache/summary/`). `<runbook>/review/` holds the review page of
+`figures review`. Notebooks link to the pictures in `previews/`, so a copy without the cache still shows them.
 
 Make a unit with one command; the next free two-digit number is put in front of the name:
 
@@ -526,9 +531,34 @@ and `cartoagent report build` until it is changed over. `cartoagent report conve
 notebook from it and leaves `report.yaml` as it is. When the notebook that is there holds cells that are not
 carried over, `summary/` is first copied to `backups/`.
 
+## Move an older Runbook, and copy a Runbook to another computer
+
+A Runbook made before the one cache folder keeps each unit's working files in a real `cache/` folder inside the
+unit. `cartoagent runbook check` says so in one line. `cartoagent runbook move-cache <name> --dry-run` shows what
+would change; `cartoagent runbook move-cache <name>` copies the files it rewrites to `backups/`, moves each
+unit's cache under `<runbook>/cache/`, leaves a link in the unit, moves the review page to `review/`, and
+rewrites the path text in run files and the picture links in saved notebooks. Run it a second time and it does
+nothing. Then run `cartoagent figures review` once to write the review page again.
+
+### Copy a Runbook to another computer
+
+Copy with `rsync`, never with `zip` or `scp -r`, which follow the `cache` links and copy the cache again
+under every unit. Let cartoagent write the list of what to leave out:
+
+```bash
+cartoagent runbook copy-rules kidney-glomeruli --out leave-out.txt --to laptop:Runbooks/
+```
+
+It prints what is left out (`cache/`, `backups/` and the large `results/` of common groups), with sizes, and the
+`rsync` line to run, which uses `--exclude-from=leave-out.txt`. The `results/` of items and of `summary/`,
+`review/` and the `previews/` folders are copied, so the copy shows its figures, the Report, the review page and
+the pictures in the notebooks. A notebook that needs a cache file, `figures review`, `figures accept` and
+`report recheck` answer "the cache was not copied" on the copy and change nothing: run them on the computer that
+ran the notebooks.
+
 ## Sharing
 
-`cache/` and `backups/` are never under version control. Everything else in a Runbook is, with one exception
+`cache/`, `review/`, `previews/` and `backups/` are never under version control. Everything else in a Runbook is, with one exception
 that needs no action from you: when the `results/` of a common group holds a file over 10 MB, or more than
 50 MB in total, that folder is left out, and `runbook check`, `runbook commit` and `runbook promote` each say
 so in one line. Two keys of `runbook.yaml` change this: `untracked:` (patterns of files to keep out, for

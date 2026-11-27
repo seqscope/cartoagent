@@ -8,7 +8,7 @@ import json
 import yaml
 
 from cartoagent import report as R
-from cartoagent.notebook import hashing, status
+from cartoagent.notebook import hashing, layout, status
 from cartoagent.report import shapes
 from helpers import notebooks as NB
 from helpers import summary as S
@@ -273,7 +273,7 @@ def test_fixture_summary(tmp_path):
     assert shapes.route(fx.root) == "report"
     assert f["claims"] == fx.claims and f["notebook"] == fx.notebook
     assert f["html"] == fx.summary / "results" / "report.html"
-    assert f["draft"].name == "report.draft.html" and f["collected"].parent == fx.summary / "cache"
+    assert f["draft"].name == "report.draft.html" and f["collected"].parent == layout.cache_dir(fx.summary, make=False)
     words = yaml.safe_load(fx.claims.read_text())
     assert shapes.claims_problems(words) == []
     # the cells of the Report notebook: a declaration, constants, and one or more calls of the cell forms each

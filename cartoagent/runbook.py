@@ -42,12 +42,16 @@ Size rule for tracked files: > 10 MB warns, > 100 MB (GitHub's limit) is an erro
 A Runbook in the notebook layout (it has common/ or any items/*/notebooks/; ADR 0011, 0012;
 `cartoagent.notebook.layout.is_notebook_layout`) has no run.sh and no top-level results/. Its work is in units:
 
-    common/<NN>-<what>/  notebooks/ (with the run files)  scripts/  results/  cache/
-    items/<NN>-<name>/   item.json  rebuild.sh  notebooks/  scripts/  results/  cache/
-    summary/             notebooks/  scripts/  results/  cache/
+    common/<NN>-<what>/  notebooks/ (with the run files)  scripts/  results/  previews/  cache (a link)
+    items/<NN>-<name>/   item.json  rebuild.sh  notebooks/  scripts/  results/  previews/  cache (a link)
+    summary/             notebooks/  scripts/  results/  previews/  cache (a link)
+    cache/               the working files of every unit (cache/common/..., cache/items/..., cache/summary/)
+    review/              the review page of `figures review` and the images it shows
     backups/             copies made before a repair
 
-    never tracked     cache/, backups/ and .ipynb_checkpoints/ at any depth
+    never tracked     a cache folder, or the link named cache that leads to it, at any depth; backups/ and
+                      .ipynb_checkpoints/ at any depth; review/ at the top and the previews/ of every unit
+                      (these two are copied with the Runbook, `viewing_only`, but not tracked in git; ADR 0021)
     tracked           everything else, except:
     left out (large)  the results/ of a common group that holds a file over 10 MB or more than 50 MB in total
                       (`layout.left_out_groups`). No action by the user; check, commit and promote each say one
@@ -101,13 +105,14 @@ from pathlib import Path
 import yaml
 
 from cartoagent import paths
+from cartoagent import notebook as NBK
 from cartoagent.errors import UserFixableError
 from cartoagent.notebook import layout as nblayout
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
-UNTRACKED_PARTS = ("results", "cache")                         # at the top of a Runbook: never tracked
-UNTRACKED_TOP = UNTRACKED_PARTS + ("backups",)
-UNTRACKED_DIRS = ("cache", "backups", ".ipynb_checkpoints")    # a folder of this name at any depth: never tracked
+UNTRACKED_PARTS = ("results", NBK.CACHE)                       # at the top of a Runbook: never tracked
+UNTRACKED_TOP = UNTRACKED_PARTS + ("backups", NBK.REVIEW)
+UNTRACKED_DIRS = (NBK.CACHE, "backups", ".ipynb_checkpoints")  # a folder of this name at any depth: never tracked
 WARN_BYTES = 10 * 1024 ** 2
 MAX_BYTES = 100 * 1024 ** 2
 # What a notebook file may store as outputs (conventions that keep notebooks small and easy to compare, not
@@ -908,7 +913,8 @@ def _report_cells(folder):
     """(the claim ids the cells of the Report notebook show, the ids of the numbers, figures, flows and tables
     they give), read from the code of the notebook without running it; (None, None) when the notebook is not
     there or cannot be read. An id that the code builds (`nb.number(f"n_glom_{i}")` in a loop) cannot be read
-    from the text, so the ids the last run of the notebook wrote down are added (`_collected_ids`)."""
+    from the text, so the ids the last run of the notebook wrote down are added (`_collected_ids`), or, on a
+    copy that came without its cache, the ids the last export wrote down (`_exported_ids`)."""
     try:
         nb = json.loads((Path(folder) / REPORT_NOTEBOOK).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -921,14 +927,19 @@ def _report_cells(folder):
 
 def _collected_ids(folder):
     """(claim ids, ids of numbers, figures, flows and tables) that the last run of the Report notebook wrote
-    down in summary/cache/summary.collected.json; two empty sets when that file is not there, cannot be read,
-    or was written by a run of other code than the notebook holds now (it is then not current: an id it names
-    may be gone). Nothing is run."""
+    down in its working file summary.collected.json, in the cache of summary/; two empty sets when that file
+    cannot be read, or was written by a run of other code than the notebook holds now (it is then not current:
+    an id it names may be gone). When the file is not there at all (a copy of the Runbook without its cache, a
+    fresh clone), the ids come from the tracked summary/sources.json instead (`_exported_ids`). Nothing is
+    run."""
     from cartoagent.notebook import hashing
     from cartoagent.report import shapes
     folder = Path(folder)
     try:
-        obj = json.loads(shapes.files(folder)["collected"].read_text(encoding="utf-8"))
+        collected = shapes.files(folder)["collected"]
+        if not collected.is_file():
+            return set(), _exported_ids(folder)
+        obj = json.loads(collected.read_text(encoding="utf-8"))
         if not isinstance(obj, dict) or obj.get("code_sha256") != hashing.code_sha256(folder / REPORT_NOTEBOOK):
             return set(), set()
     except Exception:   # noqa: BLE001 - a file that cannot be read adds no id; the check goes on from the code
@@ -938,6 +949,26 @@ def _collected_ids(folder):
     given |= {str(f["id"]) for f in figures or [] if isinstance(f, dict) and f.get("id")} \
         if isinstance(figures, list) else set()
     return ({str(c) for c in claims} if isinstance(claims, list) else set()), given
+
+
+def _exported_ids(folder):
+    """The ids of the numbers, figures, flows and tables that the last `report export` wrote down in the tracked
+    file summary/sources.json. Used only where the working file of the Report notebook is not there (the cache
+    was not copied). An empty set when sources.json cannot be read, or when the notebook's code is no longer
+    the code of its last run from the top (the `clean` block of its run file, also tracked): the ids may then
+    be gone. sources.json names no claim, so no claim id comes from here. Nothing is run."""
+    from cartoagent.notebook import hashing, runfile
+    from cartoagent.report import shapes
+    folder = Path(folder)
+    try:
+        notebook = folder / REPORT_NOTEBOOK
+        clean = (runfile.load(notebook) or {}).get("clean") or {}
+        if not clean.get("ok") or clean.get("code_sha256") != hashing.code_sha256(notebook):
+            return set()
+        entries = json.loads(shapes.files(folder)["sources"].read_text(encoding="utf-8")).get("entries")
+        return {str(e["id"]) for e in entries or [] if isinstance(e, dict) and e.get("id") is not None}
+    except Exception:   # noqa: BLE001 - adds no id; the check goes on from the code
+        return set()
 
 
 def _check_claims(folder, public, add):
@@ -1184,14 +1215,32 @@ def _check_old_pages(folder, rules, public, add):
 
 # ---------------------------------------------------------------- what is tracked
 
-def _never_tracked(rel):
-    """True for a path (relative to the Runbook) that is never tracked, whatever runbook.yaml says: the top-level
-    results/, cache/ and backups/; a cache/, backups/ or .ipynb_checkpoints/ folder at any depth; the rebuilt/
-    folder of an old-layout display item."""
+def viewing_only(rel):
+    """True for a path (relative to the Runbook) that is copied with the Runbook but never tracked in git: the
+    review/ folder at the top (the review page of `figures review` and the images it shows) and the previews/
+    folder of each unit (small copies of the images of steps, which the saved notebooks show). The folder itself
+    counts too."""
     parts = Path(rel).parts
     if not parts:
         return False
-    if parts[0] in UNTRACKED_TOP or any(x in UNTRACKED_DIRS for x in parts[:-1]):
+    if parts[0] == NBK.REVIEW:
+        return True
+    if parts[0] == "summary":
+        return len(parts) > 1 and parts[1] == NBK.PREVIEWS
+    return parts[0] in ("common", "items") and len(parts) > 2 and parts[2] == NBK.PREVIEWS
+
+
+def _never_tracked(rel):
+    """True for a path (relative to the Runbook) that is never tracked, whatever runbook.yaml says: the top-level
+    results/, cache/, backups/ and review/; a cache/, backups/ or .ipynb_checkpoints/ folder at any depth; a path
+    whose last part is named cache (the link a unit has to its folder under <runbook>/cache, or the folder
+    itself); the previews/ of each unit (`viewing_only`); the rebuilt/ folder of an old-layout display item."""
+    parts = Path(rel).parts
+    if not parts:
+        return False
+    if parts[0] in UNTRACKED_TOP or any(x in UNTRACKED_DIRS for x in parts[:-1]) or parts[-1] == NBK.CACHE:
+        return True
+    if viewing_only(rel):
         return True
     return parts[0] == "items" and len(parts) > 3 and parts[2] == "rebuilt"   # a display item's rebuild output
 
@@ -1611,6 +1660,9 @@ def check(folder, public=None, include_transcripts=True):
         _check_names(folder, meta, add)
     _check_tracking(folder, rules, add)
     if new_layout:
+        from cartoagent.notebook import move_cache          # a Runbook made before the cache was moved (ADR 0021)
+        if move_cache.needs_move(folder):
+            add(Issue("note", NBK.CACHE, move_cache.notice(folder, reach(folder))))
         _check_notebooks(folder, public, rules, add)
         _check_notebook_state(folder, add, rules)
         _check_script_figures(folder, add, meta)
@@ -1756,7 +1808,9 @@ def _check_pages(folder, rules, add):
 
     A link in a notebook that leads to a file of a cache folder is no warning: cache folders hold working files
     and are never tracked or copied, so on a copy that was sent to someone, or on a fresh clone, those files are
-    not there until the notebook runs. All such links together are one note (`_cache_links_note`).
+    not there until the notebook runs. All such links together are one note (`_cache_links_note`). A link to a
+    picture in a unit's previews/ is the same on a fresh clone (previews are copied but not tracked in git): one
+    note for all of them (`_previews_links_note`).
 
     Neither is ever an error, and a failure of the check itself is a warning too."""
     from cartoagent import pages as _pages
@@ -1791,9 +1845,9 @@ def _check_pages(folder, rules, add):
     draft = REPORT_PAGE.replace("report.html", "report.draft.html")
     # a status file of an earlier version is never tracked, so a clone or a promoted copy has none
     known = (REPORT_PAGE, draft) + tuple(x for x in [getattr(_pages, "STATUS_FILE", None)] if x)
-    # the review page of `figures review` is a working page in cache/: never tracked, written on demand; the
+    # the review page of `figures review` (review/index.html) is never tracked and is written on demand; the
     # Front page gives the line that writes it beside the link
-    known += ("cache/review/index.html",)
+    known += (nblayout.review_page(folder).relative_to(Path(folder).resolve()).as_posix(),)
     for rel in dict.fromkeys([FRONT_PAGE, PROMPT_PAGE, *pages, REPORT_PAGE, draft]):
         path = folder / rel
         if not path.is_file() or path.stat().st_size > 50 * 1024 ** 2:
@@ -1805,16 +1859,22 @@ def _check_pages(folder, rules, add):
         _add_missing_links(add, rel, _missing_targets(folder, rel, found, known), "on this page", name, index_cmd)
     if rules.notebook_layout:
         in_cache = {}                           # notebook -> the cache files its links lead to that are not there
+        in_previews = {}                        # notebook -> the previews its links lead to that are not there
         for p, rel in _tracked_files(folder, rules=rules):
             if p.suffix == ".ipynb":
                 missing = _missing_targets(folder, rel, _notebook_links(p), known)
-                cache = [m for m in missing if _never_tracked(m)]
+                shown = [m for m in missing if viewing_only(m)]
+                cache = [m for m in missing if _never_tracked(m) and m not in shown]
                 if cache:
                     in_cache[rel.as_posix()] = cache
-                _add_missing_links(add, rel.as_posix(), [m for m in missing if m not in cache],
+                if shown:
+                    in_previews[rel.as_posix()] = shown
+                _add_missing_links(add, rel.as_posix(), [m for m in missing if m not in cache and m not in shown],
                                    "in this notebook (in a note, or in what a cell shows)", name, index_cmd)
         if in_cache:
             add(Issue("note", next(iter(in_cache)), _cache_links_note(folder, in_cache, name)))
+        if in_previews:
+            add(Issue("note", next(iter(in_previews)), _previews_links_note(folder, in_previews, name)))
 
 
 def _cache_links_note(folder, in_cache, name):
@@ -1833,7 +1893,10 @@ def _cache_links_note(folder, in_cache, name):
         at = next((i for i, x in enumerate(parts[:-1]) if x in UNTRACKED_DIRS), 0)
         return folder.joinpath(*parts[:at + 1])
 
-    if not any(cache_folder(m).is_dir() for found in in_cache.values() for m in found):
+    # a unit's cache is a link into <runbook>/cache (ADR 0021): a copy without that folder has the link leading
+    # nowhere, or no link at all
+    if nblayout.copy_has_no_cache(folder) or \
+            not any(cache_folder(m).is_dir() for found in in_cache.values() for m in found):
         return (f"note: this copy came without its cache folders ({links} inside {where} {lead}). That is normal "
                 "for a copy that was sent to you: the results and the pages are complete, and cache files are "
                 "made again when the notebooks run. Nothing has to be done.")
@@ -1842,6 +1905,23 @@ def _cache_links_note(folder, in_cache, name):
             "working files that are never tracked or copied; the results and the pages are complete. The files "
             f"are made again when {'the notebook runs' if k == 1 else 'the notebooks run'}: cartoagent notebook "
             f"run {short} --runbook {name}")
+
+
+def _previews_links_note(folder, in_previews, name):
+    """The one note about links in notebooks that lead to pictures in a unit's previews/ that are not there.
+    in_previews: {notebook: [missing file, ...]}, paths from the Runbook folder. Previews are copied with the
+    Runbook but never tracked in git, so a fresh clone has none until the notebooks run."""
+    n = sum(len(v) for v in in_previews.values())
+    k = len(in_previews)
+    links = "1 link" if n == 1 else f"{n} links"
+    where = "a notebook" if k == 1 else f"{k} notebooks"
+    lead = "leads to a picture" if n == 1 else "lead to pictures"
+    short = " ".join(nblayout.short_name(folder, nb) for nb in in_previews)
+    return (f"note: {links} inside {where} {lead} in previews/ that {'is' if n == 1 else 'are'} not there. "
+            "previews/ holds small copies of the images the steps made; they are copied with the Runbook but "
+            "never tracked in git, so a fresh clone has none. The results and the pages are complete. The "
+            f"pictures are made again when {'the notebook runs' if k == 1 else 'the notebooks run'}: cartoagent "
+            f"notebook run {short} --runbook {name}")
 
 
 def _add_missing_links(add, rel, missing, where, name, index_cmd):
@@ -2236,7 +2316,8 @@ def _check_claims_checked(folder, add):
 
 def _check_left_behind(folder, meta, public, add):
     """Two things a hand-over tends to forget. A warning for each `.ipynb_checkpoints` folder (JupyterLab
-    leaves old copies of notebooks there; cache/ and backups/ are not looked into). A note when the Runbook has
+    leaves old copies of notebooks there; cache/, backups/, review/ and previews/ are not looked into). A note
+    when the Runbook has
     notebooks and transcripts/ holds no Transcript; not for a public Runbook or a promoted one, whose
     Transcripts may have been left out on purpose."""
     for base, dirs, _ in os.walk(folder):
@@ -2244,7 +2325,8 @@ def _check_left_behind(folder, meta, public, add):
             rel = (Path(base) / ".ipynb_checkpoints").relative_to(folder).as_posix()
             add(Issue("warning", rel + "/", "left by JupyterLab; delete the folder (it holds old copies of "
                                             "notebooks that nothing reads)"))
-        dirs[:] = sorted(d for d in dirs if d not in UNTRACKED_DIRS and d != ".git")
+        dirs[:] = sorted(d for d in dirs if d not in UNTRACKED_DIRS and d != ".git"
+                         and not viewing_only(Path(base, d).relative_to(folder)))
     if public or (meta or {}).get("promoted") or transcript_files(folder) or not nblayout.notebooks(folder):
         return
     name = reach(folder)
@@ -2408,7 +2490,7 @@ def fic_route_outputs(folder):
         if not d.is_dir():
             continue
         for p in sorted(d.rglob("*.provenance.json")):
-            if "cache" in p.relative_to(d).parts:      # summary/cache/: working files, not results
+            if {NBK.CACHE, NBK.PREVIEWS} & set(p.relative_to(d).parts):   # summary/cache, previews: not results
                 continue
             try:
                 rec = json.loads(p.read_text(encoding="utf-8"))
@@ -2556,6 +2638,9 @@ def commit(name, message=None, dry_run=False, location="group"):
     base = f"runbooks/{name}"
     exclude = [f":(exclude){base}/{d}" for d in sorted(UNTRACKED_TOP)]
     exclude += [f":(exclude,glob){base}/**/{d}/**" for d in UNTRACKED_DIRS]
+    exclude.append(f":(exclude,glob){base}/**/{NBK.CACHE}")      # the link a unit has to its cache folder
+    for unit in ("common/*", "items/*", "summary"):              # the previews of each unit
+        exclude += [f":(exclude,glob){base}/{unit}/{NBK.PREVIEWS}", f":(exclude,glob){base}/{unit}/{NBK.PREVIEWS}/**"]
     exclude += [f":(exclude){base}/{g['results'].rstrip('/')}" for g in rules.left_out]
     for p in rules.untracked:                # a pattern names a file, or a folder and everything below it
         p = p.removesuffix("/**").replace("[", "\\[")
@@ -2587,9 +2672,10 @@ def commit(name, message=None, dry_run=False, location="group"):
             f"Commit the other changes first, or unstage them (git -C {repo} restore --staged -- <file>), then "
             "run this command again. Nothing was committed")
     if changes:
-        # the two .gitignore files (ensured above) keep results/, cache/ and what this Runbook leaves out from
-        # being added. `git add` refuses an exclude that names an ignored path, so it gets none; a never-tracked
-        # file the .gitignore files do not name (backups/, .ipynb_checkpoints/) is taken out of the index again.
+        # the two .gitignore files (ensured above) keep results/, cache, review/, previews/ and what this Runbook
+        # leaves out from being added. `git add` refuses an exclude that names an ignored path, so it gets none; a
+        # never-tracked file the .gitignore files do not name (an older group .gitignore, backups/,
+        # .ipynb_checkpoints/) is taken out of the index again.
         r = _git(repo, "add", "-A", "--", *pathspec)
         if r.returncode != 0:
             raise UserFixableError(f"git add failed: {r.stderr.strip()}")

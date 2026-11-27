@@ -31,7 +31,12 @@ SETTINGS = "settings.local.json"     # personal and machine-specific (absolute p
 GITIGNORE_LINES = ("skills/", SETTINGS)
 SKILLS_GITIGNORE_LINES = ("skills/",)                  # .agents/.gitignore and .github/.gitignore
 # The Workspace's own .gitignore, for a user who tracks personal/ in git: group clones are separate repositories.
-ROOT_GITIGNORE_LINES = ("personal/*/results/", "personal/*/cache/", "*.llm/", "cache/", "site/", "groups/")
+# `cache` has no slash at the end so that it also keeps out the link named cache in each unit of a Runbook; it
+# covers the Workspace's extract cache and every Runbook's cache/ too. review/ and previews/ are copied with a
+# Runbook but not kept in git (ADR 0021).
+ROOT_GITIGNORE_LINES = ("personal/*/results/", "personal/*/review/", "personal/*/common/*/previews/",
+                        "personal/*/items/*/previews/", "personal/*/summary/previews/", "*.llm/", "cache", "site/",
+                        "groups/")
 ENV_KEYS = ("CARTOAGENT_HOME", "CARTOAGENT_WORKSPACE", "CARTOAGENT_RUNBOOK", "CARTOAGENT_THREADS",
             "CARTOAGENT_OFFLINE", "CARTOAGENT_PRIVATE")      # CARTOAGENT_PRIVATE: written by earlier versions
 REGISTRY = Path(".claude") / "workspaces.json"

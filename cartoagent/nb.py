@@ -44,9 +44,13 @@ What a step leaves behind:
     Records and from the notebook's needs list) and wrote. The entry is written only when the text of the running
     cell is a code cell of the saved notebook file; otherwise the step runs and the cell says
     "not recorded: save the notebook, then run the cell again".
-  - everything the step printed, in `cache/logs/<step key>.log`. It is never stored in the notebook.
+  - everything the step printed, in `cache/logs/<step key>.log` (`cache` in the unit is a link to the unit's
+    folder in <runbook>/cache/). It is never stored in the notebook.
   - a short text in the cell: the command, its warnings, the images it made, the files it made by link, then
-    its notes. A line said several times is shown once with its count; when the cell asked for draft names,
+    its notes. An image the step made in cache/ is shown through its preview, a small copy in
+    `previews/<notebook>/` (cartoagent.notebook.previews), so the stored text shows a picture on a copy of the
+    Runbook that came without its cache; an image an Item notebook made for results/ is shown by the link to
+    results/, where it is once accepted. A line said several times is shown once with its count; when the cell asked for draft names,
     the lines that say so are one note, not warnings (StepResult.warnings keeps every line). No time, no date,
     no machine path, so running the cell again does not change the notebook file.
 
@@ -291,12 +295,13 @@ class StepResult:
     """
 
     def __init__(self, command, argv, exit_code, payload, records, outputs, log, key, recorded, links=None,
-                 note=None, printed=None, plain=None):
+                 note=None, printed=None, plain=None, images=None):
         self.command, self.argv, self.exit_code, self.payload = command, list(argv), exit_code, payload
         self.records, self.outputs, self.log = list(records), list(outputs), log
         self.key, self.recorded = key, recorded
         self._links = dict(links or {})       # output -> link relative to the notebook file
         self._plain = dict(plain or {})       # output -> why it gets no link (a file the Runbook does not keep)
+        self._images = dict(images or {})     # image output -> the link that shows it (its preview, or results/)
         self._notes = [note] if isinstance(note, str) else list(note or [])
         self._printed = printed               # with text=True and no file made: the lines the command printed
         self._shown = False
@@ -334,7 +339,7 @@ class StepResult:
         if warned:
             blocks.append(warned)
         for o in [o for o in self.outputs if o.lower().endswith(".png")][:MAX_IMAGES]:
-            blocks.append([f"![{Path(o).name}]({self._links.get(o, o)})"])
+            blocks.append([f"![{Path(o).name}]({self._images.get(o) or self._links.get(o, o)})"])
 
         def link(o):
             if o in self._plain:
@@ -444,10 +449,14 @@ def notebook(needs=(), makes=(), embed_images=False, name=None):
     path = _find_notebook(name)
     root, unit = _place(path)
     os.chdir(unit)
+    from cartoagent.notebook import layout
+    layout.cache_dir(unit)          # <runbook>/cache/<unit> and the link <unit>/cache to it, before any cell writes
     nb = Notebook(root, unit, path, list(needs), list(makes), bool(embed_images))
     print(f"working folder: {nb.unit_rel}")
     nb._show_opening()
     if nb.clean_run:
+        from cartoagent.notebook import previews
+        previews.clear(path)        # a run from the top: no preview stays of an image the notebook no longer makes
         runfile.save(path, runfile.empty(nb.rel), partial=True)
     return nb
 
@@ -629,12 +638,37 @@ class Notebook:
         return p if p.is_absolute() else self.unit / p
 
     def _unit_path(self, path):
-        """A path as a cell would type it: relative to the unit folder."""
-        return Path(os.path.relpath(self._abs(path), self.unit)).as_posix()
+        """A path as a cell would type it: relative to the unit folder. A file of the unit's cache is named
+        through the unit's link, `cache/...`, also when the path names its real place in <runbook>/cache/."""
+        from cartoagent.notebook import layout
+        p = Path(os.path.abspath(self._abs(path)))
+        real = layout.cache_dir(self.unit, make=False)
+        for cache in (real, real.resolve()):
+            if p == cache or cache in p.parents:
+                return Path(NBK.CACHE, p.relative_to(cache)).as_posix()
+        return Path(os.path.relpath(p, self.unit)).as_posix()
 
     def _link(self, path):
         """A path as a link from the notebook file."""
         return Path(os.path.relpath(self._abs(path), self.path.parent)).as_posix()
+
+    def _image_link(self, path):
+        """The link a stored text shows an image by. An image an Item notebook wrote to cache/rebuilt/ in place
+        of results/ gets the link to results/, where it is once it is accepted. Any other image in the unit's
+        cache gets the link to its preview, which is written (again) here; the cache is not copied with the
+        Runbook and the previews are. Anything else, and a cache image no preview could be made of, gets the
+        link to the file itself."""
+        rel = self._unit_path(path)
+        if rel.startswith(_REBUILT_PREFIX):
+            kept = "results/" + rel[len(_REBUILT_PREFIX):]
+            if str(self._out_path(kept)) == rel:
+                return self._link(kept)
+        if rel.startswith(NBK.CACHE + "/"):
+            from cartoagent.notebook import previews
+            made = previews.write(self.path, self._abs(rel))
+            if made is not None:
+                return self._link(made)
+        return self._link(path)
 
     def _root_path(self, path):
         """A path as people read it: from the Runbook folder. None for a file outside the Runbook."""
@@ -881,7 +915,9 @@ class Notebook:
     def _run_step(self, command, argv, script=None, reads=(), text=False):
         run, n, row = self._call()
         key = hashing.step_key(run["cell_sha256"], n)
-        logs = self.unit / "cache" / "logs"
+        from cartoagent.notebook import layout
+        layout.cache_dir(self.unit)                     # makes or repairs the unit's link <unit>/cache
+        logs = self.unit / NBK.CACHE / "logs"           # through the link, so the log is named as a cell types it
         logs.mkdir(parents=True, exist_ok=True)
         log_path = logs / hashing.log_name(key)
         log_rel = self._unit_path(log_path)
@@ -939,9 +975,13 @@ class Notebook:
                for o in outs if o.startswith(_REBUILT_PREFIX)):
             notes.append(WAITS_IN_CACHE)
         plain = {o: why for o, why in ((o, self._no_link(self._root_path(o))) for o in outs) if why}
+        # every image the step made in cache/ gets its preview, also one the short text does not show
+        from cartoagent.notebook import previews
+        images = {o: self._image_link(o) for o in outs
+                  if Path(o).suffix.lower() in previews.IMAGE_SUFFIXES and o.startswith(NBK.CACHE + "/")}
         result = StepResult(command, shown, 0, payload, [self._unit_path(r) for r in record_paths], outs, log_rel,
                             key, recorded, links={o: self._link(o) for o in outs}, plain=plain,
-                            note=notes,
+                            images=images, note=notes,
                             printed=self._printed(log_path, log_rel) if text and not outs else None)
         result._shown = True
         live.finish(result._bundle())
@@ -1047,14 +1087,15 @@ class Notebook:
 
     def show(self, *images, caption=True, width=None):
         """Show images by link: the notebook file stores the link, not the image, so it stays small and does
-        not change when the image is made again. caption=True adds the text of `<image without its ending>
+        not change when the image is made again. An image in cache/ is shown through its preview (a small copy
+        in previews/, see _image_link), since the cache is not copied with the Runbook. caption=True adds the text of `<image without its ending>
         .caption.md` when there is one. With embed_images=True in notebook(...) the image itself is stored.
         In a notebook of an Item folder, an image of results/ whose new version waits in cache/rebuilt/ and is
         another picture is followed by that new one, labelled "new (not accepted)"; that part is shown only
         while the notebook is open and is never stored (so the stored text does not depend on cache/)."""
         for image in images:
             p = self._abs(image)
-            name, link = p.name, self._link(p)
+            name, link = p.name, self._image_link(p) if p.is_file() else self._link(p)
             new = self._waiting(p)
             if new is not None and not p.is_file():
                 # nothing kept yet: the stored text is the link to the place the image has once it is accepted

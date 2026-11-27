@@ -198,7 +198,7 @@ viewer.show_map(desc)                      # the map; prints one line and makes 
 - **Looking around, then fixing the view.** While exploring, `m = viewer.show_map(desc)` and `m.print_view()`
   prints the current view as `--bbox ...` in µm; copy it into the description. In a notebook that must run
   clean, `viewer.show_map(desc)` stands alone on its line: its value is `None` there.
-- **A page to open without JupyterLab:** `viewer.to_html(desc, "cache/<name>.map.html", image="<static
+- **A page to open without JupyterLab:** `viewer.to_html(desc, "results/<name>.map.html", image="<static
   image>.png")` writes one local HTML file with the map and the static image side by side, for a Dataset in a
   public bucket (a layer read from a local file is refused). It is a local file; never upload it.
 - **Install:** `pip install 'cartoagent[map]'` and JupyterLab 4.4 or newer (`pip install jupyterlab`) in the

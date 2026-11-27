@@ -45,7 +45,7 @@ never pushes or pulls, and gives you the commands when you ask how. `runbook com
 refuses a Runbook with errors (a file over 100 MB, for example).
 
 `runbook commit` commits only that Runbook's folder (and the repository's `.gitignore` when it changed), so other
-work in progress in the clone is left alone. It first adds cartoagent's ignore lines (working files in `cache/`,
+work in progress in the clone is left alone. It first adds cartoagent's ignore lines (working files in `cache/` and the `cache` link of each unit, the review page and `previews/`,
 copies made before a repair in `backups/`, built docs, and the top-level `results/` of a Runbook of the earlier
 layout) to the clone's `.gitignore` when they are missing, and refuses a commit that would contain them. In a
 Runbook made of notebooks the notebooks and their results are committed; the `results/` of a large common group

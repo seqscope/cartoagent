@@ -360,7 +360,7 @@ def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
     assert res["record"] == str(f["record"]) and rec["argv"] == ["cartoagent", "report", "export"]
     assert rec["params"]["draft"] is False and rec["params"]["pending"] == {"claims": {}, "report": []}
     assert rec["inputs"]["claims"] == "summary/claims.yaml"
-    assert rec["inputs"]["collected"]["file"] == "summary/cache/summary.collected.json"
+    assert rec["inputs"]["collected"]["file"] == "cache/summary/summary.collected.json"
     assert rec["inputs"]["collected"]["sha256"] == S.sha256(f["collected"])
     assert "summary/results/report.html" in rec["outputs"] and str(fx.root) not in f["record"].read_text()
 

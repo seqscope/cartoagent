@@ -24,7 +24,8 @@ from helpers import notebooks as NB
 
 REPO = Path(__file__).resolve().parents[1]
 KIDNEY = REPO / "runbooks" / "compare-models-kidney"
-TRY = "common/01-tiles/cache/try"
+TRY = "common/01-tiles/cache/try"          # as it is typed: through the link of the common group
+TRY_REAL = "cache/common/01-tiles/try"     # the same folder as a recorded path names it (its real place)
 
 
 @pytest.fixture
@@ -105,7 +106,9 @@ def test_image_made_in_a_common_cache_becomes_an_item_its_notebook_reproduces(fx
 
     assert res["name"] == "02-pair"                      # items/01-panel is there: the next free number
     assert res["status"] == "verified" and res["pixels_differ"] == 0
-    assert res["written_from"] == [f"{TRY}/one.panel.plot.provenance.json", f"{TRY}/two.panel.plot.provenance.json"]
+    assert res["written_from"] == [f"{TRY_REAL}/one.panel.plot.provenance.json",
+                                   f"{TRY_REAL}/two.panel.plot.provenance.json"]
+    assert res["rebuilt"] == "cache/items/02-pair/rebuilt/two.panel.png" and (fx.root / res["rebuilt"]).is_file()
     folder = fx.root / "items" / "02-pair"
     item = json.loads((folder / "item.json").read_text())
     assert item["format_version"] == 2 and item["status"] == "verified" and item["accepted"] == []
@@ -195,7 +198,7 @@ def test_refused_without_a_session_for_each_kind_of_file_an_item_may_not_read(tm
     record(cache / "g.rois.provenance.json", ["cartoagent", "roi", "detect", "d", "--out", f"{TRY}/g"],
            [str(cache / "g.geojson")], root)
     problems = add(NB.TILE_A, "--roi", f"{TRY}/g.geojson")
-    assert len(problems) == 1 and problems[0].startswith(f"{TRY}/g.geojson")
+    assert len(problems) == 1 and problems[0].startswith(f"{TRY_REAL}/g.geojson")   # named at its real place
     assert "`cartoagent roi detect`" in problems[0] and "common notebook" in problems[0]
     # the same outline, once a common notebook makes it, is a need (the trace stops there): no problem left
     plan = None
@@ -288,7 +291,7 @@ def test_where_the_files_of_a_step_go_in_the_item(tmp_path):
                [str(made)], root, script={"path": "common/01-tiles/scripts/tiles.py"})
         trace = N._ImageTrace(root, made, state)
         place = N._plan_outputs(trace, folder)
-        assert trace.problems == [] and place[str(made)] == "results/s.a.png"
+        assert trace.problems == [] and place[str(made.resolve())] == "results/s.a.png"   # as recorded
         # nb.script(out=) sends results/ of a clean run to cache/rebuilt/ itself; a typed -o must name it
         assert N._moved_words(trace.steps[-1], place, script_out=True) == want
 
@@ -338,8 +341,9 @@ def test_an_image_the_notebook_does_not_reproduce_is_not_kept(fx, run_json):
     res = e.value.result
     assert res["result"] == "differs" and res["pixels_differ"] == 2 and res["removed"] == "items/02-touched"
     assert not (fx.root / "items" / "02-touched").exists()   # an image that is not made again is not an item
-    assert res["side_by_side"] == "common/01-tiles/cache/02-touched.differences.png"
+    assert res["side_by_side"] == "review/02-touched.differences.png"       # kept outside the removed folder
     assert (fx.root / res["side_by_side"]).is_file() and res["side_by_side"] in str(e.value)
+    assert not (fx.root / "cache" / "items" / "02-touched").exists()        # its cache folder went with it
     assert image.is_file()
 
 
@@ -370,12 +374,13 @@ def test_a_clean_run_that_fails_in_a_step_leaves_no_folder_and_keeps_the_text_of
     assert not (fx.root / "items" / "02-gone").exists()
     assert sorted(p.name for p in (fx.root / "items").iterdir()) == ["01-panel"]
     # the text of the failed step is kept outside the folder that was removed, and the message names that copy
-    assert res["failed"]["log"] == "common/01-tiles/cache/02-gone.failed-step.log"
+    assert res["failed"]["log"] == "cache/common/01-tiles/02-gone.failed-step.log"
+    assert not (fx.root / "cache" / "items" / "02-gone").exists()
     assert (fx.root / res["failed"]["log"]).is_file() and res["failed"]["log"] in text
     assert "items/02-gone/cache" not in text and "items/02-gone/ was removed" in text
     # and it says which named file is no longer there
     assert res["missing"] == ["scratch/copy.png"]
-    assert "scratch/copy.png (in common/01-tiles/cache/try/gone.panel.plot.provenance.json)" in text
+    assert f"scratch/copy.png (in {TRY_REAL}/gone.panel.plot.provenance.json)" in text
 
 
 # ================================================================ through the command

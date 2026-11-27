@@ -11,16 +11,18 @@ The files, lists and fields behind the notebooks of a Runbook. For how to work w
   common/<NN>-<what>/
       notebooks/<name>.ipynb         one or more
       notebooks/<name>.run.json      the run file, one per notebook
-      scripts/  results/  cache/
+      scripts/  results/  cache (link)
   items/<NN>-<name>/
       item.json  rebuild.sh
       notebooks/<NN>-<name>.ipynb    exactly one
       notebooks/<NN>-<name>.run.json
-      scripts/  results/  cache/
+      scripts/  results/  cache (link)
   summary/
       notebooks/summary.ipynb        the Report notebook
       claims.yaml  claims.checked.json
-      scripts/  results/  cache/
+      scripts/  results/  cache (link)
+  cache/                             every unit's working files: cache/common/<NN>-<what>/, cache/items/<name>/, cache/summary/
+  review/                            the review page and the difference images
   backups/<date and time>[-label]/
 ```
 
@@ -39,7 +41,8 @@ The files, lists and fields behind the notebooks of a Runbook. For how to work w
 
 | Path | Tracked |
 |---|---|
-| `cache/`, `backups/`, `.ipynb_checkpoints/`, at any depth | never |
+| `cache/` (the folder, and the `cache` link in each unit), `backups/`, `.ipynb_checkpoints/`, at any depth | never |
+| `review/`, and `previews/` in a unit | never (they are copied with the Runbook) |
 | `notebooks/` (with the run files), `scripts/`, `item.json`, `rebuild.sh` | yes |
 | `items/*/results/`, `summary/` | yes |
 | `common/*/results/` | yes, unless the folder holds a file over 10 MB or more than 50 MB in total: then it is left out, and `runbook check`, `commit` and `promote` each print `left out (large): common/<group>/results/ <size>` |

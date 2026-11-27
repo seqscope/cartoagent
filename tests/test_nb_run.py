@@ -236,7 +236,7 @@ def test_clean_run_uses_this_interpreter_and_writes_outputs_back(fx, monkeypatch
     assert [(s["key"], s["cell_index"], s["command"], s["exit_code"]) for s in out["steps"]] == \
         [(rf["steps"][0]["key"], NB.TILES_STEP, "python scripts/tiles.py", 0)]
     log = out["steps"][0]["log"]
-    assert log == "common/01-tiles/cache/logs/" + hashing.log_name(rf["steps"][0]["key"])
+    assert log == "cache/common/01-tiles/logs/" + hashing.log_name(rf["steps"][0]["key"])
     assert (fx.root / log).is_file()
     # one line when each cell starts and one when it ends
     assert len(lines) == 10
@@ -332,7 +332,7 @@ def test_step_that_needs_a_decision_comes_back_with_its_choices(fx):
     assert out["message"] == "the Dataset has 2 Samples: say which one"
     assert out["choices"] == ["--sample a", "--sample b"]
     key = keys(fx.loose_nb, 1)[0]
-    assert out["log"] == "common/02-loose/cache/logs/" + hashing.log_name(key)
+    assert out["log"] == "cache/common/02-loose/logs/" + hashing.log_name(key)
     assert "looking at the samples" in (fx.root / out["log"]).read_text()
     assert [(s["key"], s["exit_code"]) for s in out["steps"]] == [(key, 3)]
     assert lines[-1].startswith("common/02-loose 02-loose.ipynb [2/3] cell 1: nb.script(") \
@@ -473,7 +473,7 @@ def test_steps_list_has_warnings_and_names(fx):
         {"key": key, "cell_index": 2, "command": "cartoagent draw factors", "exit_code": 0,
          "warnings": ["draft names applied to 2 factors"],
          "names": {"kid": {"t12-f48": {"draft_used": True, "table": "names/kid.tsv"}}},
-         "genes_all_kept": {"kid": 12}, "log": "common/02-loose/cache/logs/" + hashing.log_name(key)}
+         "genes_all_kept": {"kid": 12}, "log": "cache/common/02-loose/logs/" + hashing.log_name(key)}
         for key in (key_a, key_b)]
     assert "- draft names used" in texts(cells_of(fx.loose_nb)[2])
     # a second run does not repeat the steps of the first
@@ -498,9 +498,11 @@ def test_real_run_file_equals_write_runfile(fx):
                        "writes": [NB.LOOSE_TABLE, "common/02-loose/results/loose.provenance.json"]}),
         # `plot panel` names its PDF before its PNG; a step of an item notebook writes to cache/rebuilt/
         (fx.panel_nb, {"cell": NB.PANEL_STEP, "command": "cartoagent plot panel",
-                       "record": "items/01-panel/cache/rebuilt/panel.panel.plot.provenance.json",
-                       "reads": [NB.TILE_A, NB.TILE_B], "writes": ["items/01-panel/cache/rebuilt/panel.panel.pdf", "items/01-panel/cache/rebuilt/panel.panel.png",
-                                  "items/01-panel/cache/rebuilt/panel.panel.plot.provenance.json"]}),
+                       "record": "cache/items/01-panel/rebuilt/panel.panel.plot.provenance.json",
+                       "reads": [NB.TILE_A, NB.TILE_B],
+                       "writes": ["cache/items/01-panel/rebuilt/panel.panel.pdf",
+                                  "cache/items/01-panel/rebuilt/panel.panel.png",
+                                  "cache/items/01-panel/rebuilt/panel.panel.plot.provenance.json"]}),
     ]
     for path, step in plan:
         got = real[path]

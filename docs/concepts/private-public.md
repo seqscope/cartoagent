@@ -12,7 +12,7 @@ my-workspace/                        a Workspace: where you start your agent (ca
   groups/<repository>/               a clone of a group repository (a private GitHub repository)
     runbooks/<name>/                 GROUP Runbooks: shared when you commit and then push with git
   cache/                             downloads and Extracts (untracked)
-  .gitignore                         cache/  groups/  site/  personal/*/results/ ...
+  .gitignore                         cache  groups/  site/  personal/*/results/ ...
   AGENTS.md  CLAUDE.md               the agent's instructions, written by workspace init
   .claude/  .agents/  .github/       skill links (and, in .claude/, the settings) written by workspace init (untracked)
 ```
@@ -62,7 +62,8 @@ Group and public repositories track the same parts of a Runbook:
 | `common/<group>/` | yes: `notebooks/` (with the run files), `scripts/` and `results/` | the notebooks that are the analysis and what they make for others. When a group's `results/` holds a file over 10 MB or more than 50 MB in total, that folder is left out, and each command says so in one line |
 | `figures.yaml`, `items/` | yes | the figures manifest with its list of display items, and one folder per item: its notebook, the kept image in `results/`, `item.json` and `rebuild.sh` ([Reproducible display items](../guides/reproducible-display-items.md)) |
 | `summary/` | yes | the Report (`results/report.html`), its notebook, its words (`claims.yaml`), the record of re-checks (`claims.checked.json`). In a Runbook that still has a `report.yaml`: that file and `report.html` |
-| `cache/`, `backups/` at any depth | **never** | working files, logs, the newest rebuild of each item, copies made before a repair |
+| `cache/`, `backups/` at any depth (the `cache` link of a unit too) | **never** | working files, logs, the newest rebuild of each item, copies made before a repair |
+| `review/`, `previews/` of a unit | **never** | the review page with its image copies and the small copies of notebook pictures; copied with the Runbook to another computer, not committed or promoted |
 
 Two keys of `runbook.yaml` change what is kept: `untracked:` (patterns of files to leave out, for example
 `items/*/results/`) and `tracked:` (a large common group to keep in). Details:

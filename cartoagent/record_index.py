@@ -14,6 +14,7 @@ from cartoagent import paths
 
 ITEMS_DIR = "items"
 REBUILT_DIR = "rebuilt"
+CACHE_DIR = "cache"                    # <runbook>/cache/<unit path>/: the cache folder of every unit (ADR 0021)
 # commands whose outputs are choices (ROI outlines, colour tables, label groups): kept in inputs/ and replayed;
 # `figures verify --recompute` reruns them and compares
 CHOICE_COMMANDS = (("roi",), ("sections",), ("domains",), ("tissue-domains",), ("colors", "match"),
@@ -109,8 +110,9 @@ def _is_saved(key):
 # ================================================================ the records of a Runbook
 
 class Records:
-    """Every `*.provenance.json` under the Runbook (outside items/), indexed by the files they list as outputs; the
-    newest record wins when several list the same file."""
+    """Every `*.provenance.json` under the Runbook (outside items/ and the cache folders of items,
+    cache/items/), indexed by the files they list as outputs; the newest record wins when several list the same
+    file."""
 
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -125,7 +127,8 @@ class Records:
         it = folder.rglob("*.provenance.json") if recursive else folder.glob("*.provenance.json")
         for p in it:
             rel = p.relative_to(folder).parts
-            if (folder == self.root and rel and rel[0] == ITEMS_DIR) or REBUILT_DIR in rel[:-1]:
+            of_item = folder == self.root and (rel[:1] == (ITEMS_DIR,) or rel[:2] == (CACHE_DIR, ITEMS_DIR))
+            if of_item or REBUILT_DIR in rel[:-1]:
                 continue
             rec = _load_json(p)
             if not isinstance(rec, dict):

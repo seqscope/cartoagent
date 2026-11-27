@@ -320,11 +320,11 @@ def _register_items(sub):
                                    "cartoagent you have installed, and compare the rebuilt image with the image as "
                                    "made, pixel by pixel: identical -> verified; otherwise differs, with the number "
                                    "of pixels that differ and <name>.differences.png (original | rebuilt | "
-                                   "difference) in the item folder; a rebuild that stops -> failed. The result and "
+                                   "difference) in the item folder (in review/ of the Runbook for an item of the notebook layout); a rebuild that stops -> failed. The result and "
                                    "its date go into item.json (status, checks) and the note. Warns, never blocks. "
                                    "An item of the notebook layout is checked by a clean run of its notebook: the "
                                    "new image goes to its cache/rebuilt/ and is compared with the kept image in "
-                                   "results/, which is never changed (a difference image goes to cache/). When "
+                                   "results/, which is never changed (a difference image goes to review/ in the Runbook). When "
                                    "something the item needs must be made again first, nothing runs and the "
                                    "message names the notebooks to run (--from-source runs them first). For such "
                                    "items the command exits 4 when one is not verified and 3 when a step needs a "
@@ -586,7 +586,9 @@ def run_verify(args):
         elif res["result"] == "differs":
             line += (f", {res['pixels_differ']} of {res['pixels_total']} pixels differ"
                      if res.get("pixels_differ") is not None else f", {res.get('message')}")
-            line += f"; side by side: {Path(res['folder']) / res['side_by_side']}"
+            side = Path(root) / N.difference_path(n, res["side_by_side"]) if n in notebook_items else \
+                Path(res["folder"]) / res["side_by_side"]
+            line += f"; side by side: {side}"
         elif res["result"] == "failed":
             line += f" ({res.get('message')}); " + " | ".join(res.get("log_tail") or [])[-400:]
         elif res["result"] in ("stopped", "unchecked", "kept-changed"):

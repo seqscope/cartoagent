@@ -168,7 +168,15 @@ RUN_SUFFIX = ".run.json"               # notebooks/<stem>.run.json
 PARTIAL_SUFFIX = ".partial"            # notebooks/<stem>.run.json.partial, while a clean run is going
 
 UNIT_KINDS = ("common", "items", "summary")
-UNIT_FOLDERS = ("notebooks", "scripts", "results", "cache")
+UNIT_KEPT_FOLDERS = ("notebooks", "scripts", "results")       # the real folders of a unit (ADR 0021)
+CACHE = "cache"                        # <runbook>/cache/<unit path>/ holds a unit's working files; the unit has
+#                                        a link of this name to it. The one place that knows where:
+#                                        notebook.layout.cache_dir
+PREVIEWS = "previews"                  # <unit>/previews/<notebook stem>/: small copies of the images of steps
+PREVIEW_MAX_PX = 1000                  # the long side of a preview, at most
+PREVIEW_SEP = "--"                     # stands for "/" in the file name of a preview
+REBUILT = "rebuilt"                    # in the cache of an Item folder: what a clean run of the item made
+REVIEW = "review"                      # <runbook>/review/: the review page and the images it shows
 LARGE_FILE_BYTES = 10 * 1024 ** 2      # a common group with a result file over this is left out of tracking
 LARGE_GROUP_BYTES = 50 * 1024 ** 2     # ... or with results over this in total (a convention, not a tuned value)
 

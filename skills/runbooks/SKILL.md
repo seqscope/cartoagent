@@ -34,19 +34,18 @@ prompts/                            the prompt, verbatim (tracked)
 index.html  prompt.html             the Front page and the Prompt page, for a person's web browser (tracked;
                                     written by cartoagent, never by hand)
 transcripts/  names/                record (tracked; transcripts public only with consent)
-common/<NN>-<what>/                 a common group: notebooks/ (the analysis), scripts/, results/, cache/
+common/<NN>-<what>/                 a common group: notebooks/ (the analysis), scripts/, results/, cache (a link)
 figures.yaml  items/<NN>-<name>/    the figures manifest with its list of display items; one folder per item, with
                                     the notebook that draws it and the kept image in results/
 summary/                            the Report notebook (notebooks/summary.ipynb), the words of the Report
-                                    (claims.yaml), the Report (results/report.html), what made each part of it
-                                    (sources.json)
+                                    (claims.yaml), the Report (results/report.html), what made each part (sources.json)
+cache/                              every unit's working files, one folder per unit; a unit's `cache` link leads here
 backups/                            copies made before a repair (never tracked)
 ```
 
-`cache/` at any depth is never tracked. The `results/` of a large common group (a file over 10 MB, or more than
-50 MB in total) is left out of tracking with one line saying so; everything else is tracked. The notebooks are
-the analysis: there is no `run.sh` and no top-level `results/`. Cell forms, the helper, the status categories
-and the repair procedure in full: [reference/notebooks.md](reference/notebooks.md).
+`review/` (the review page) and each unit's `previews/` (small copies of step pictures) are copied, never tracked.
+The `results/` of a large common group (a file over 10 MB, or 50 MB in total) is left out of tracking with one line
+saying so; everything else is tracked. The notebooks are the analysis: no `run.sh`, no top-level `results/`. Cell forms, the helper, status categories and repair in full: [reference/notebooks.md](reference/notebooks.md).
 
 The `summary:` key of `runbook.yaml` is the answer in two or three sentences (the Front page opens with it, and
 the docs list of Runbooks shows it). It is not the `summary/` folder.
@@ -357,9 +356,9 @@ is no HTML page of a notebook and no `guide.html`. The pages are local files; ne
   files themselves. The pages hold no status and no date other than the date of the prompt, by design: to
   "what is out of date?" answer from `notebook status`. One note is the exception: while a display item waits
   to be accepted (a new image that was never accepted, or one that differs from the kept image), the Front
-  page says so under "How the analysis was done" and links the review page `cache/review/index.html`, which
+  page says so under "How the analysis was done" and links the review page `review/index.html`, which
   `cartoagent figures review` writes (skill `display-items`). That page is a working page, not a fourth page of
-  the Runbook: it stays in `cache/`, and a promoted or public Runbook never shows the note.
+  the Runbook: it stays in `review/`, and a promoted or public Runbook never shows the note.
 - **They are brought up to date by the commands** that change what they list (`notebook new | run`, `notebook
   backup --restore`, the `figures` commands, `report export | recheck | convert`, `annotate apply`, `names
   approve`, `roi review merge`, `runbook share | commit | promote`), once the Runbook has its Front page
@@ -417,7 +416,7 @@ note, whose file is not there (run the notebook that makes the file, or correct 
 Report that "were drawn by the script ..., not by a cartoagent command" (one line per script): when one is a
 dot plot, crosstab, Sankey, composition chart or map, draw it with the command. Do not hand over with a warning you have not
 acted on: run what the status names, open and look at any difference image
-(`items/<item>/cache/<item>.differences.png`), and tell the user each item's state.
+(`review/<item>.differences.png`), and tell the user each item's state.
 
 **The outputs must be in the notebook file, each small enough to read.** What a cell printed (text, the first
 rows of a table, a link to each file) is what a reader needs to find there. A few things do not belong in the
@@ -466,6 +465,12 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
    (`items/` and `common/` are copied without their `cache/`; a large common group's `results/` is left out,
    with one line): name every item that is not verified. Better: run `cartoagent notebook status --strict` and
    `cartoagent figures verify --runbook <name>` before promoting, so that every item arrives verified.
+
+## Copy a Runbook to another computer
+
+Use `rsync`, never `zip` or `scp -r` (they follow the `cache` links): `cartoagent runbook copy-rules <name>
+--out leave-out.txt --to <dest>` writes the leave-out list and the `rsync` line. A copy without its cache says "the cache was not copied" to `notebook run`,
+`figures review | accept` and `report recheck`: use the original computer. Old layout: `runbook move-cache <name>`.
 
 ## Don'ts
 

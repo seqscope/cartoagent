@@ -48,6 +48,7 @@ from pathlib import Path
 from cartoagent import __version__, cli, tools
 from cartoagent import runbook as rbmod
 from cartoagent.errors import UserFixableError
+from cartoagent.notebook import layout
 
 log = logging.getLogger("cartoagent")
 
@@ -446,14 +447,13 @@ WARNINGS_FILE = "report.warnings.txt"      # under summary/cache/: every warning
 def _write_warnings(folder, warnings):
     """Write every warning of this export to summary/cache/report.warnings.txt (never tracked; replaced by each
     export, removed when there is none). Returns its path as text, or None when nothing was written."""
-    path = Path(folder) / SUMMARY_DIR / "cache" / WARNINGS_FILE
     try:
         if not warnings:
-            path.unlink(missing_ok=True)
+            (layout.cache_dir(Path(folder) / SUMMARY_DIR, make=False) / WARNINGS_FILE).unlink(missing_ok=True)
             return None
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path = layout.cache_dir(Path(folder) / SUMMARY_DIR) / WARNINGS_FILE
         path.write_text("".join(f"{w}\n" for w in warnings), encoding="utf-8")
-    except OSError:
+    except (OSError, UserFixableError):
         return None
     return str(path)
 
@@ -572,7 +572,14 @@ def run_recheck(args):
                                f"'{shapes.LEAD_ID}'), --notes FILE.yaml, --all --note \"...\", or --removed ID "
                                '--note "..." for a claim taken out on purpose')
 
-    # what the last export showed, and whether the disk is still what it judged
+    # what the last export showed, and whether the disk is still what it judged. Both are working files in the
+    # cache: on a copy that came without it, they are not here, and the check belongs to the computer that ran
+    # the notebooks
+    if not (f["pending"].is_file() and f["collected"].is_file()) and layout.copy_has_no_cache(root):
+        raise layout.cache_not_copied(
+            root, "report recheck",
+            why=(f"what the last export listed and what the Report notebook found are in it "
+                 f"({shapes.SUMMARY_DIR}/{shapes.PENDING_FILE}, {shapes.SUMMARY_DIR}/{shapes.COLLECTED_FILE})"))
     if not f["pending"].is_file():
         raise _stale(folder, "no export has listed the findings of this Runbook yet")
     try:
@@ -922,7 +929,10 @@ def register(subparsers):
                                    "command exits 4 asking for another export. It cannot clear a notebook that "
                                    "is out of date or failing, a Display item that fails its check, or a quoted "
                                    "number that has no row: run or fix those. Each note is shown in the Report "
-                                   "beside its claim, with the date and who recorded it.")
+                                   "beside its claim, with the date and who recorded it. It reads two working "
+                                   "files of the last export from the cache, so on a copy of the Runbook that "
+                                   "came without its cache it says so and is done on the computer that ran the "
+                                   "notebooks.")
     r.add_argument("--runbook", type=cli.stripped, default=None, help=rb_help)
     r.add_argument("--claim", action=_InOrder, metavar="ID",
                    help="a claim that was read again (repeatable; `lead` is the lead text with the sections and "

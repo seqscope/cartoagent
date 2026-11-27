@@ -344,7 +344,7 @@ d. **Tidy the notebook that `add` wrote.** Put a note above each step saying wha
 e. **Verify:** `cartoagent figures verify <item> --runbook <name>` runs the item notebook in a fresh session,
    writes the new image to `cache/rebuilt/` and compares it with the kept image, which it never changes.
    - `verified`: identical. Only then call the item reproduced.
-   - `differs` (exit 4): open and look at `items/<item>/cache/<item>.differences.png` (kept, rebuilt, differing pixels in
+   - `differs` (exit 4): open and look at `review/<item>.differences.png` in the Runbook (kept, rebuilt, differing pixels in
      magenta) and tell the user how many pixels differ, where, and the likely cause.
    - `failed` (exit 4), or a step that needs a decision (exit 3): read the message, fix or ask.
    - When something the item needs is out of date, nothing runs and the message names the notebooks to run
@@ -357,14 +357,16 @@ f. **Change an item by editing its notebook**, never `item.json`, `rebuild.sh` o
    (a new item's `results/` is empty) and the image is in `items/<item>/cache/rebuilt/`. `cartoagent figures
    review --runbook <name>` (`--items <a>,<b>` for some; `--reference <image> ...` puts images to compare with,
    such as a published figure, at the top; `--open` opens it) writes one local page,
-   `<runbook>/cache/review/index.html`, and prints its path: for each item the new image, the kept image and
+   `<runbook>/review/index.html`, and prints its path: for each item the new image, the kept image and
    the difference image when they differ, the print size in mm and dpi, the caption, the state in plain words
    (new, never accepted / differs from the kept image / same as the kept image) and the exact `figures accept`
    line. An item that makes more than one image has the others shown too when they are new or differ, since
    accepting copies them all. Give the user that path whenever `figures add --item` or `figures verify` says an image waits, and
    run it again after a notebook ran. It runs nothing and changes no kept image; the page links the images by
-   relative path, so it is read where it was written. It is a working page in `cache/`: not one of the
-   Runbook's pages, never committed, promoted or uploaded.
+   relative path, so it is read where it was written. The images it shows are copied into `review/images/`, so the
+   page still shows them on a copy without the cache. It is a working page in `review/`: not one of the
+   Runbook's pages, never committed, promoted or uploaded. On a copy without its cache `figures review` and
+   `figures accept` say "the cache was not copied" and change nothing.
 g. **Keep track and hand over.** `figures items` lists each item with its state and whether it is out of date
    (an item can be verified and out of date at once: its notebook or an input changed after the last check).
    `figures collect --out <folder>` copies every item's kept files into one local folder with a table.

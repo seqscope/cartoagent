@@ -1,14 +1,18 @@
 """The review page: one local HTML page for the images of display items that wait to be accepted.
 
 In the notebook layout a new item has no kept image until `cartoagent figures accept`: its results/ is empty and
-the new image sits in items/<name>/cache/rebuilt/. With several items the images to look at are in as many
-folders. `cartoagent figures review` puts them on one page, `<Runbook>/cache/review/index.html`.
+the new image sits in the item's cache (cache/rebuilt/ as the item types it, <Runbook>/cache/items/<name>/rebuilt/
+on the disk). With several items the images to look at are in as many folders. `cartoagent figures review` puts
+them on one page, `<Runbook>/review/index.html`.
 
-The page is a working page of this computer. It is not one of the three pages of a Runbook (ADR 0018): it lies
-in the top-level cache/, which is never tracked, committed, copied by `runbook promote` or read by the docs
-site, and nothing uploads it. It is written only by `figures review`; no other command brings it up to date.
+The page is for looking only. It is not one of the three pages of a Runbook (ADR 0018): it lies in review/
+(ADR 0021), which is copied with the Runbook folder but never tracked, committed, copied by `runbook promote` or
+read by the docs site, and nothing uploads it. It is written only by `figures review`; no other command brings
+it up to date. The cache is not copied with a Runbook, so the page shows a new image from a copy of its own,
+review/images/<item>/<file>, written with the page (`_copy_shown`): a copy of the Runbook without its cache
+still shows what waits to be accepted. Accepting is done where the cache is.
 
-    REVIEW_PAGE                 'cache/review/index.html', relative to the Runbook
+    REVIEW_PAGE                 'review/index.html', relative to the Runbook
     item_state(root, item)      one item as it is on the disk now: its state, the images and what to type
     states(root, names=None)    the same for every item of the notebook layout (or the named ones)
     recorded_waiting(root)      the names of the items whose item.json says they wait (for the Front page)
@@ -40,8 +44,9 @@ file (`others` of a row), and names the other files that would be copied.
 
 Images are referenced by relative path, not embedded: print-size images of many items would make a page of
 hundreds of megabytes. The paths stay right while the page stays where it was written, because every image it
-shows lies in the same Runbook folder: the items' images where they are, and each `--reference` image as a
-copy in cache/review/reference/.
+shows lies in the same Runbook folder and outside the cache: the kept images in the items' results/, the new
+images as copies in review/images/<item>/, the difference images in review/, and each `--reference` image as a
+copy in review/reference/.
 """
 
 import datetime as _dt
@@ -51,11 +56,13 @@ import posixpath
 import shutil
 from pathlib import Path
 
+from cartoagent import notebook as NBK
 from cartoagent.errors import UserFixableError
+from cartoagent.notebook import layout
 from cartoagent.record_index import ITEMS_DIR
 
-REVIEW_PAGE = "cache/review/index.html"
-REFERENCE_DIR = "cache/review/reference"
+REVIEW_PAGE = f"{NBK.REVIEW}/index.html"            # layout.review_page, relative to the Runbook
+REFERENCE_DIR = f"{NBK.REVIEW}/reference"
 COMMAND = "cartoagent figures review"
 WAITING = ("new", "kept-missing", "differs", "kept-changed")
 ORDER = ("new", "kept-missing", "differs", "kept-changed", "same", "no-rebuild", "unreadable")
@@ -221,7 +228,8 @@ def item_state(root, item, runbook=None):
     `figures accept` would refuse the rebuild as it is, or None), "commands": [{"line", "what"}], "others"
     (the other PNG images of the rebuild whose pixels are not those of the kept file: [{"file", "rebuilt",
     "kept", "state": 'new' | 'differs', "size"}]), "also_copied" (the names of the other files `figures accept`
-    would copy)}."""
+    would copy)}. "shown" (of the row and of each of `others`) is None here; `write` sets it to the copy of the
+    new image the page shows (review/images/<item>/<file>, relative to the Runbook)."""
     N = _N()
     from cartoagent.notebook import parse
     root = Path(root).resolve()
@@ -233,7 +241,8 @@ def item_state(root, item, runbook=None):
     accept = {"line": f"cartoagent figures accept {name} --runbook {rb_name}",
               "what": "makes the new image the kept image; only on the user's word"}
     row = {"name": name, "title": item.get("title"), "figure": item.get("figure"), "state": None, "words": None,
-           "waits": False, "detail": None, "image": None, "kept": None, "rebuilt": None, "difference": None,
+           "waits": False, "detail": None, "image": None, "kept": None, "rebuilt": None, "shown": None,
+           "difference": None,
            "pixels_differ": None, "pixels_total": None, "size": None, "rebuild_problem": None, "commands": [],
            "others": [], "also_copied": []}
 
@@ -317,7 +326,7 @@ def item_state(root, item, runbook=None):
             return done("same", f"{said} The comparison is with a rebuild that is not of the notebook and its "
                                 "inputs as they are now, so a new run may give another image.", [verify])
         return done("same", f"{said} Nothing to accept.")
-    row["difference"] = f"{ITEMS_DIR}/{name}/{cmp['side_by_side']}" if cmp.get("side_by_side") else None
+    row["difference"] = N.difference_path(name, cmp["side_by_side"]) if cmp.get("side_by_side") else None
     how = (f"{cmp['pixels_differ']} of {cmp['pixels_total']} pixels differ" if cmp.get("pixels_differ") is not None
            else f"the sizes differ ({cmp.get('message')})")
     return done("differs", how[:1].upper() + how[1:] + ". The kept image is not changed until the new one is "
@@ -345,7 +354,7 @@ def _other_files(root, folder, rb, image):
                 continue
         except Exception:                               # noqa: BLE001
             pass
-        others.append({"file": name, "rebuilt": path, "state": "differs" if old.is_file() else "new",
+        others.append({"file": name, "rebuilt": path, "shown": None, "state": "differs" if old.is_file() else "new",
                        "kept": f"{ITEMS_DIR}/{Path(folder).name}/{name}" if old.is_file() else None,
                        "size": print_size(new)})
     return others, names
@@ -397,7 +406,7 @@ def front_note(root, meta=None):
     """The note of the Front page while a display item waits to be accepted, as HTML; '' when none waits. It
     links the review page and gives the line that writes it. Decided from item.json alone (tracked), so the
     same files give the same Front page. Left out of a promoted Runbook and of one in the public folder: the
-    review page lies in cache/, which is never copied there."""
+    review page lies in review/, which is never copied there."""
     from cartoagent.pages import FRONT_PAGE, style
     from cartoagent.pages.links import rel_href
     from cartoagent.pages.markdown import escape
@@ -418,9 +427,10 @@ def front_note(root, meta=None):
     return (f'<p class="draftnote"><b>{n} display item{"" if one else "s"} wait{"s" if one else ""} to be '
             f"accepted</b> ({escape(shown)}). Until a new image is accepted, the item's <code>results/</code> "
             "folder does not hold it. The images to look at are on one page, the review page: "
-            f'<a href="{escape(rel_href(FRONT_PAGE, REVIEW_PAGE))}">{escape(REVIEW_PAGE)}</a>. It is a working '
-            "page of this computer; when the link opens nothing, or after an image changed, write it again by "
-            f"typing this in a terminal, in the folder that holds this page: {style.copy_control(COMMAND)}</p>")
+            f'<a href="{escape(rel_href(FRONT_PAGE, REVIEW_PAGE))}">{escape(REVIEW_PAGE)}</a>. That page is '
+            "not kept in git; when the link opens nothing, or after an image changed, write it again by typing "
+            "this in a terminal on the computer that ran the notebooks, in the folder that holds this page: "
+            f"{style.copy_control(COMMAND)}</p>")
 
 
 # ------------------------------------------------------------------------------------------------ the page
@@ -459,13 +469,15 @@ def _href(target):
     return rel_href(REVIEW_PAGE, target)
 
 
-def _picture(root, rel, label, note=None):
-    """One image of the page: shown at the width of its column, a click opens the file itself."""
+def _picture(root, rel, label, note=None, shown=None):
+    """One image of the page: shown at the width of its column, a click opens the file itself. `rel` is the
+    file the text names; `shown` is the file the page shows in its place (the copy in review/images/ of an image
+    that lies in the cache), when there is one."""
     from cartoagent.pages import style
     from cartoagent.pages.markdown import escape
-    size = style.image_size(Path(root) / rel)
+    size = style.image_size(Path(root) / (shown or rel))
     wh = f' width="{size[0]}" height="{size[1]}"' if size else ""
-    href = escape(_href(rel))
+    href = escape(_href(shown or rel))
     return (f'<figure><a href="{href}"><img src="{href}" alt="{escape(label)}"{wh} loading="lazy"></a>'
             f"<figcaption><b>{escape(label)}</b>: <code>{escape(rel)}</code>"
             + (f"<br>{escape(note)}" if note else "") + "</figcaption></figure>")
@@ -497,7 +509,7 @@ def _item_html(root, row, caption):
         pics.append(_picture(root, row["kept"], "Kept image (the rebuilt one has the same pixels)"))
     else:
         if row["rebuilt"]:
-            pics.append(_picture(root, row["rebuilt"], "New image (the newest rebuild)"))
+            pics.append(_picture(root, row["rebuilt"], "New image (the newest rebuild)", shown=row.get("shown")))
         if row["kept"]:
             pics.append(_picture(root, row["kept"], "Kept image"))
     if pics:
@@ -511,7 +523,7 @@ def _item_html(root, row, caption):
         words = "new, never accepted" if o["state"] == "new" else "differs from the kept file"
         out.append(f'<p class="facts">Another image of this item, <code>{escape(o["file"])}</code>: {words} · '
                    f'print size: {escape(size_words(o["size"]))}</p>')
-        both = [_picture(root, o["rebuilt"], "New image (the newest rebuild)")]
+        both = [_picture(root, o["rebuilt"], "New image (the newest rebuild)", shown=o.get("shown"))]
         if o.get("kept"):
             both.append(_picture(root, o["kept"], "Kept image"))
         out.append(f'<div class="pics{" one" if len(both) == 1 else ""}">{"".join(both)}</div>')
@@ -554,9 +566,10 @@ def render(root, rows, references=(), runbook=None, written=None, item_captions=
             "<h1>Images waiting to be accepted</h1>",
             f'<p class="sub">Runbook <code>{escape(runbook)}</code>'
             + (f" · written {escape(written)}" if written else "")
-            + f" · a working page of this computer (<code>{escape(REVIEW_PAGE)}</code>): it is not part of the "
-              "Runbook, is never committed, promoted or uploaded, and shows the images as they were when it was "
-              "written.</p>",
+            + f" · a page for looking only (<code>{escape(REVIEW_PAGE)}</code>): it is copied with the Runbook "
+              "folder but never committed, promoted or uploaded, and shows the images as they were when it was "
+              "written. A new image is shown from a copy in <code>review/images/</code>; the file that "
+              "<code>figures accept</code> takes is the one named under it.</p>",
             f'<p class="summary"><b>{escape(summary_line(rows))}.</b></p>',
             f'<p class="rule">{escape(ACCEPT_RULE)} To write this page again after an image changed: '
             f"{style.copy_control(COMMAND + ' --runbook ' + _reach(root))}</p>"]
@@ -598,7 +611,7 @@ def _report_page():
 # ------------------------------------------------------------------------------------------------ writing
 
 def _copy_references(root, references):
-    """Copy each reference image into cache/review/reference/ (emptied first: the folder is this command's own),
+    """Copy each reference image into review/reference/ (emptied first: the folder is this command's own),
     as `<n>-<file name>`. Returns [{"file": relative to the Runbook, "name": as given, "source": full path}]."""
     dest = Path(root) / REFERENCE_DIR
     paths = []
@@ -629,14 +642,46 @@ def _copy_references(root, references):
     return out
 
 
+def _copy_shown(root, rows, every_item):
+    """Copy the new images the page shows out of the cache, into review/images/<item>/ (`layout.review_image`),
+    and set "shown" of each row and of each of its `others` to the copy (relative to the Runbook). The folder of
+    each item of `rows` is emptied first, so it holds only what the page shows now: the new image of an item
+    whose state is not 'same', and its other images that are not as kept. every_item: `rows` are all items of
+    the Runbook, so the folder of any other name (an item that was removed) is taken away too."""
+    root = Path(root).resolve()
+    images = layout.review_image(root, "x", "x").parent.parent
+    if every_item and images.is_dir():
+        have = {r["name"] for r in rows}
+        for d in images.iterdir():
+            if d.name not in have:
+                shutil.rmtree(d, ignore_errors=True) if d.is_dir() else d.unlink(missing_ok=True)
+    for r in rows:
+        shutil.rmtree(images / r["name"], ignore_errors=True)
+        r["shown"] = None
+        want = [r] if r.get("rebuilt") and r["state"] != "same" else []
+        for holder in want + list(r.get("others") or []):
+            holder["shown"] = None
+            src = root / holder["rebuilt"]
+            below = layout.rebuilt_name(f"{ITEMS_DIR}/{r['name']}", holder["rebuilt"]) or src.name
+            dest = layout.review_image(root, r["name"], below.replace("/", NBK.PREVIEW_SEP))
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dest)
+            except OSError:
+                continue                                # not copied: the page shows the file where it is
+            holder["shown"] = dest.relative_to(root).as_posix()
+
+
 def write(root, names=None, references=(), runbook=None):
     """Write the review page of the Runbook folder `root`. names: only these items; references: image files to
     show at the top. Returns {"page", "runbook", "items": [item_state rows], "waiting": [names], "summary",
-    "references", "written": whether the bytes changed}. Changes nothing in results/ and no item.json."""
+    "references", "written": whether the bytes changed}. The new images the page shows are copied into
+    review/images/ (`_copy_shown`). Changes nothing in results/ and no item.json."""
     from cartoagent.pages import write_text
     root = Path(root).resolve()
     rows = states(root, names, runbook=runbook)
     refs = _copy_references(root, references)
+    _copy_shown(root, rows, every_item=not names)
     page = root / REVIEW_PAGE
     text = render(root, rows, refs, runbook=root.name,
                   written=_dt.datetime.now().isoformat(sep=" ", timespec="minutes"))

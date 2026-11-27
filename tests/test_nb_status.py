@@ -76,8 +76,7 @@ def _runbook(tmp_path, yaml_text="name: rb\ndatasets: {}\n"):
 
 
 def _nb(root, unit, needs=(), makes=(), steps=('nb.step("info", out="results/x")',)):
-    for sub in NBK.UNIT_FOLDERS:
-        (root / unit / sub).mkdir(parents=True, exist_ok=True)
+    NB._unit(root, unit)
     return NB.write_nb(root / unit / "notebooks" / (unit.split("/")[-1] + ".ipynb"), [_decl(needs, makes), *steps])
 
 
@@ -384,6 +383,82 @@ def test_fresh_clone_all_made_files_missing(fx):
     assert S.NOT_MADE_HERE == "not made yet on this machine"
     assert tiles["out_of_date"] and st["out_of_date"] == [TILES, PANEL]
     assert st["run_order"].index(TILES) < st["run_order"].index(PANEL)
+
+
+def _copy_without_cache_and_large_group(fx, monkeypatch):
+    """The fixture as a copy made on a laptop: the tiles group wrote an intermediate into the cache, the
+    item has a kept image (item.json with made_from), a Report notebook reads the item, and the copy came
+    without <runbook>/cache, the units' cache links and the results/ of the tiles group, which is large."""
+    from cartoagent.notebook import layout
+    import shutil
+    _item_json(fx)
+    raw = layout.cache_dir(fx.tiles) / "tiles.raw.tsv"
+    raw.write_text("raw\n")
+    raw_rel = layout.runbook_rel(fx.root, raw)
+    assert raw_rel == "cache/common/01-tiles/tiles.raw.tsv"
+    NB.write_runfile(fx.tiles_nb, [{"cell": NB.TILES_STEP, "command": "python scripts/tiles.py",
+                                    "record": "common/01-tiles/results/tiles.provenance.json",
+                                    "reads": [TILES_SCRIPT],
+                                    "writes": [raw_rel, NB.TILE_A, NB.TILE_B, NB.TILE_TABLE]}])
+    for sub in NBK.UNIT_KEPT_FOLDERS:
+        (fx.root / "summary" / sub).mkdir(parents=True, exist_ok=True)
+    summary = NB.write_nb(fx.root / "summary" / "notebooks" / "summary.ipynb",
+                          [_decl(needs=["../items/01-panel/results/panel.panel.png"], makes=["results/report.html"]),
+                           'nb.step("info", "../items/01-panel/results/panel.panel.png", out="results/report")'])
+    (fx.root / "summary/results/report.html").write_text("<p>report</p>\n")
+    NB.write_runfile(summary, [{"cell": 1, "reads": [NB.PANEL_PNG], "writes": ["summary/results/report.html"]}])
+    assert _judge(fx.root)["clean"] is True
+    # the tiles are large: their results/ is left out of tracking and of a copy (the limits are made small)
+    monkeypatch.setattr(NBK, "LARGE_FILE_BYTES", 1000)
+    assert [g["unit"] for g in layout.left_out_groups(fx.root)] == ["common/01-tiles"]
+    shutil.rmtree(fx.root / "cache")
+    for unit in (fx.tiles, fx.loose, fx.panel):
+        link = layout.unit_cache_link(unit)
+        if link.is_symlink():
+            link.unlink()
+        elif link.is_dir():
+            shutil.rmtree(link)
+    shutil.rmtree(fx.tiles / "results")
+    assert layout.copy_has_no_cache(fx.root)
+    return "summary/notebooks/summary.ipynb"
+
+
+def test_copy_without_cache_and_a_large_groups_results_keeps_its_readers_up_to_date(fx, monkeypatch):
+    """Not verified in the design memo: on a copy without cache/ and without the results/ of a large common
+    group, the items that read the group (and the Report that reads the items) are neither out of date nor
+    broken. The group itself says what a fresh clone says: not made yet on this machine."""
+    summary = _copy_without_cache_and_large_group(fx, monkeypatch)
+    st = _judge(fx.root)
+    panel, tiles, report = _row(st, PANEL), _row(st, TILES), _row(st, summary)
+    assert panel["categories"] == ["up-to-date"] and panel["out_of_date"] is False and panel["why"] == []
+    assert "fails" not in panel["categories"] and "undeclared" not in panel["categories"]
+    assert report["categories"] == ["up-to-date"] and report["out_of_date"] is False
+    assert S.good_to_read(fx.root, NB.PANEL_PNG) == (True, None)
+    assert _result(st, NB.PANEL_PNG)["category"] == "up-to-date"
+    assert _why(tiles, "result-changed") == [{"category": "result-changed", "detail": S.NOT_MADE_HERE,
+                                              "paths": [NB.TILE_A, NB.TILE_B, NB.TILE_TABLE]}]
+    assert st["out_of_date"] == [TILES]
+    # a run of the item still has to make the tiles first: the evidence says so, marked as left out
+    assert S.evidence(fx.root, PANEL) == [
+        {"path": p, "reason": "missing", "notebook": TILES, "command": f"cartoagent notebook run {TILES}",
+         "left_out": True} for p in (NB.TILE_A, NB.TILE_B)]
+    # the same files gone from a small group are a deletion by hand: the item is out of date, as before
+    monkeypatch.setattr(NBK, "LARGE_FILE_BYTES", 10 * 1024 ** 2)
+    st = _judge(fx.root)
+    assert _row(st, PANEL)["out_of_date"] is True and "input-changed" in _row(st, PANEL)["categories"]
+    assert st["out_of_date"] == [TILES, PANEL, summary]
+
+
+def test_copy_with_one_file_of_a_large_group_back_is_judged_as_usual(fx, monkeypatch):
+    """Once some of the group's results are on this computer again, a gone one is missing as usual."""
+    _copy_without_cache_and_large_group(fx, monkeypatch)
+    (fx.tiles / "results").mkdir()
+    NB.make_tiles(fx.tiles / "results" / "tiles", NB.SEED, NB.SIZE)
+    (fx.root / NB.TILE_B).unlink()
+    st = _judge(fx.root)
+    assert _row(st, PANEL)["out_of_date"] is True
+    assert _why(_row(st, PANEL), "input-changed") == [{"category": "input-changed", "path": NB.TILE_B,
+                                                       "detail": "missing"}]
 
 
 MID, A_TSV = "common/01-a/cache/mid.tsv", "common/01-a/results/a.tsv"
@@ -912,8 +987,7 @@ def test_item_kept_image_is_good_to_read_by_made_from_not_by_the_run_file(fx):
     """A Report notebook reads the kept image. A run of the item notebook by hand with nothing changed is no
     evidence against it; an input changed and the item run clean again without accepting is."""
     _item_json(fx)
-    for sub in NBK.UNIT_FOLDERS:
-        (fx.root / "summary" / sub).mkdir(parents=True, exist_ok=True)
+    NB._unit(fx.root, "summary")
     summary = NB.write_nb(fx.root / "summary" / "notebooks" / "summary.ipynb",
                           [_decl(needs=["../items/01-panel/results/panel.panel.png"], makes=["results/report.html"]),
                            'nb.step("info", "../items/01-panel/results/panel.panel.png", out="results/report")'])
@@ -969,7 +1043,8 @@ def test_item_kept_files_are_compared_with_item_json(fx):
 
 # ------------------------------------------------------------------------------------------------ judgements
 
-EVIDENCE = "common/01-tiles/cache/k12.evidence.json"
+EVIDENCE = "common/01-tiles/cache/k12.evidence.json"          # as typed: through the link of the group
+EVIDENCE_SHOWN = "cache/common/01-tiles/k12.evidence.json"    # as status names it: its real place (ADR 0021)
 ANSWER = "annotations/k12.annotations.json"
 NAMES = "names/kidney.k12.tsv"
 APPLIED = "annotations/k12.annotations.tsv"
@@ -1020,8 +1095,8 @@ def test_judgement_older_than_its_basis_is_reported_and_nothing_is_out_of_date(f
     assert [n["path"] for n in notes] == [APPLIED, NAMES] and st["notes"] == notes       # one per Judgement file
     names = notes[1]
     assert names["record"] == APPLY_RECORD and names["command"] == "annotate apply"
-    assert names["basis"] == [{"path": EVIDENCE, "detail": "changed"}]
-    assert EVIDENCE in names["message"] and "Nothing is run again" in names["message"]
+    assert names["basis"] == [{"path": EVIDENCE_SHOWN, "detail": "changed"}]
+    assert EVIDENCE_SHOWN in names["message"] and "Nothing is run again" in names["message"]
     # reported only: nothing is out of date, no notebook changes its state, the Runbook stays clean
     assert st["clean"] is True and st["out_of_date"] == []
     for row in st["notebooks"]:
@@ -1045,14 +1120,14 @@ def test_judgement_basis_that_is_not_found_is_reported_as_not_comparable(fx):
     assert _older(st) == [] and [(n["note"], n["path"]) for n in st["notes"]] == [
         (S.JUDGEMENT_NO_BASIS, APPLIED), (S.JUDGEMENT_NO_BASIS, NAMES)]
     note = st["notes"][1]
-    assert note["basis"] == [{"path": EVIDENCE, "detail": "not found"}]
-    assert "cannot be compared" in note["message"] and EVIDENCE in note["message"]
+    assert note["basis"] == [{"path": EVIDENCE_SHOWN, "detail": "not found"}]
+    assert "cannot be compared" in note["message"] and EVIDENCE_SHOWN in note["message"]
     assert "older" not in note["message"]
     assert st["clean"] is True and st["out_of_date"] == []
     # a changed input beside it: the Judgement is older, and the file not found is still listed
     _write(fx.root, ANSWER, json.dumps({"factors": [{"k": 0, "name": "Thick ascending limb"}]}))
     note = _older(_judge(fx.root))[1]
-    assert note["basis"] == [{"path": ANSWER, "detail": "changed"}, {"path": EVIDENCE, "detail": "not found"}]
+    assert note["basis"] == [{"path": ANSWER, "detail": "changed"}, {"path": EVIDENCE_SHOWN, "detail": "not found"}]
     assert "older than" in note["message"] and "Not found" in note["message"]
 
 
@@ -1079,9 +1154,9 @@ def test_judgement_record_written_from_outside_the_runbook_or_on_another_machine
     _write(fx.root, EVIDENCE, json.dumps({"layer": "k12", "profiles": {"0": ["UMOD"]}}))
     notes = _older(_judge(fx.root))
     assert [(n["path"], n["basis"]) for n in notes] == [
-        (p, [{"path": EVIDENCE, "detail": "changed"}]) for p in (APPLIED, NAMES)]
+        (p, [{"path": EVIDENCE_SHOWN, "detail": "changed"}]) for p in (APPLIED, NAMES)]
     (fx.root / EVIDENCE).unlink()
-    assert [n["basis"] for n in _judge(fx.root)["notes"]] == [[{"path": EVIDENCE, "detail": "not found"}]] * 2
+    assert [n["basis"] for n in _judge(fx.root)["notes"]] == [[{"path": EVIDENCE_SHOWN, "detail": "not found"}]] * 2
 
 
 def test_evidence_made_by_a_step_and_a_notebook_that_needs_the_names_table(tmp_path):
@@ -1118,7 +1193,7 @@ def test_evidence_made_again_with_the_same_content_is_not_a_changed_basis(fx):
     _write(fx.root, EVIDENCE, json.dumps(dict(evidence, profiles={"0": ["UMOD"]})))
     assert [n["path"] for n in _older(_judge(fx.root))] == [APPLIED, NAMES]
     _write(fx.root, EVIDENCE, "not JSON")
-    assert [n["basis"] for n in _older(_judge(fx.root))] == [[{"path": EVIDENCE, "detail": "changed"}]] * 2
+    assert [n["basis"] for n in _older(_judge(fx.root))] == [[{"path": EVIDENCE_SHOWN, "detail": "changed"}]] * 2
 
 
 def test_judgement_basis_given_as_files_and_only_the_newest_record_counts(fx):

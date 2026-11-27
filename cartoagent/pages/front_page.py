@@ -48,7 +48,7 @@ What the page shows, top to bottom, and where each part comes from:
                                                  with cells that hold no stored output. While a display
                                                  item waits to be accepted (its item.json, a tracked file,
                                                  says unchecked, differs or kept-changed): a note that names
-                                                 the items, links the review page cache/review/index.html and
+                                                 the items, links the review page review/index.html and
                                                  gives the line that writes it (`item_review.front_note`);
                                                  never in a promoted or public Runbook
     5. Run it again                             three commands

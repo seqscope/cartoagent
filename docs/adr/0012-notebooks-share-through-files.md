@@ -6,7 +6,8 @@ decision of 2026-11-15.
 
 - **Layout of a Runbook.** Every unit of work has the same four folders: `notebooks/` (the notebooks),
   `scripts/` (saved scripts), `results/` (what the unit produces for others) and `cache/` (working files a
-  re-run refills, never tracked).
+  re-run refills, never tracked). (Amended 2026-11-27 by [0021](0021-one-cache-directory-per-runbook.md): `cache` in a unit is a link into one
+  cache directory of the Runbook, and a unit also has `previews/`.)
 
   ```
   runbooks/<name>/

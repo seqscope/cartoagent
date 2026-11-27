@@ -106,7 +106,7 @@ file does not change from run to run.
 ## A page to open without JupyterLab
 
 ```python
-viewer.to_html(desc, "cache/field.map.html", image="cache/maps/field.dapi-raster.png", title="Field")
+viewer.to_html(desc, "results/field.map.html", image="cache/maps/field.dapi-raster.png", title="Field")
 ```
 
 writes one local HTML file with the map and, beside it, the static image. It opens from disk in a browser and

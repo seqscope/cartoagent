@@ -9,6 +9,7 @@ import pytest
 
 from cartoagent import notebook as NBK
 from cartoagent.notebook import hashing as H
+from cartoagent.notebook import layout
 from helpers import notebooks as NB
 
 DECL = 'from cartoagent.nb import notebook\n\nnb = notebook(needs=[], makes=["results/a.png"])'
@@ -364,7 +365,8 @@ def test_fixture_runbook_has_the_agreed_shape(tmp_path):
                                                  "common/02-loose/notebooks/02-loose.ipynb",
                                                  "items/01-panel/notebooks/01-panel.ipynb"]
     for unit in (fx.tiles, fx.loose, fx.panel):
-        assert all((unit / sub).is_dir() for sub in NBK.UNIT_FOLDERS)
+        assert all((unit / sub).is_dir() for sub in NBK.UNIT_KEPT_FOLDERS)
+        assert (unit / NBK.CACHE).is_symlink() and layout.cache_dir(unit, make=False).is_dir()
     assert [r["kind"] for r in H.cells(fx.tiles_nb)] == ["text", "declaration", "constants", "step", "step"]
     assert [r["kind"] for r in H.cells(fx.loose_nb)] == ["declaration", "step"]
     assert [r["kind"] for r in H.cells(fx.panel_nb)] == ["text", "declaration", "step", "step"]

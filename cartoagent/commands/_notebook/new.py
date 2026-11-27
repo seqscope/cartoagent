@@ -4,8 +4,9 @@
     cartoagent notebook new --item glom-panel     items/<NN>-glom-panel/ with notebooks/<NN>-glom-panel.ipynb
     cartoagent notebook new --report              summary/ with notebooks/summary.ipynb (the Report notebook)
 
-The unit gets its four folders (notebooks/, scripts/, results/, cache/) and a notebook with a title note and
-the cell that holds the needs / makes list, both empty. The title note gives the rule for the note above a
+The unit gets its three folders (notebooks/, scripts/, results/), the link `cache` to its working folder
+<runbook>/cache/<unit>/, and a notebook with a title note and the cell that holds the needs / makes list, both
+empty. The title note gives the rule for the note above a
 step whose options are short codes, with one example (it names no page for the web browser: a notebook links
 only to notebooks); the note of a new item names `figures verify` and `figures accept`. The words come
 from `cartoagent.notebook.write`. The next free two-digit number is put in front of the
@@ -148,8 +149,8 @@ REPORT_CLAIMS = (
 def register(sub):
     p = sub.add_parser(
         "new", help="a new unit (common group, item or the Report notebook) with a starter notebook",
-        description="Create a unit of a Runbook: its folders notebooks/, scripts/, results/ and cache/, and a "
-                    "starter notebook with a title note and the needs / makes cell. The next free two-digit "
+        description="Create a unit of a Runbook: its folders notebooks/, scripts/ and results/, a link cache to "
+                    "its working folder <runbook>/cache/<unit>/, and a starter notebook with a title note and the needs / makes cell. The next free two-digit "
                     "number is put in front of the name. Refuses a name that is already there.")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--common", metavar="WHAT", help="a common group, e.g. regions -> common/03-regions/")
@@ -260,8 +261,9 @@ def run(args):
     if tools.is_dry_run():
         echo(f"would create the unit {rel} with {nb_rel}")
         return {"unit": rel, "notebook": nb_rel, "would_create": True, "warnings": warnings}
-    for sub in NBK.UNIT_FOLDERS:
+    for sub in NBK.UNIT_KEPT_FOLDERS:
         (unit / sub).mkdir(parents=True, exist_ok=True)
+    layout.cache_dir(unit)
     content = (report_starter(title, nb_rel) if args.report
                else starter(title, nb_rel, item=stem if args.item else None))
     notebook.write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -68,11 +68,18 @@ __all__ = ["Context", "prompt_of", "numbers_of", "report_round", "judgement_kind
 PROMPTS_DIR = "prompts"
 CLAIMS_FILE = "summary/claims.yaml"
 CHECKED_FILE = "summary/claims.checked.json"
-COLLECTED_FILE = "summary/cache/summary.collected.json"
+COLLECTED_NAME = "summary.collected.json"       # in the cache folder of summary/
+PENDING_NAME = "report.pending.json"            # never tracked; same place
 HISTORY_DIR = "summary/results/report/history"
 DRAFT_RECORD_FILE = "summary/results/report.draft.report.provenance.json"   # tracked; written by the export
-PENDING_FILE = "summary/cache/report.pending.json"                          # never tracked
 REPORT_RECORD_FILE = "summary/results/report.report.provenance.json"        # tracked; written with the Report
+
+
+def _summary_cache(root):
+    """The cache folder of summary/ (its real place; nothing is made)."""
+    return layout.cache_dir(Path(root) / "summary", make=False)
+
+
 NOT_FOUND = "(see the Report)"
 NOT_COLLECTED = "(not collected: the Report notebook has not been run)"
 NOT_EXPORTED = "(not collected: the Report has not been exported)"
@@ -315,7 +322,7 @@ def draft_on_record(root):
     for e in files if isinstance(files, list) else ():
         if isinstance(e, dict) and e.get("file") == CLAIMS_FILE and e.get("sha256") == now:
             return True
-    pending = root / PENDING_FILE
+    pending = _summary_cache(root) / PENDING_NAME
     if _json(pending).get("claims_sha256") != now:
         return False
     try:        # `report check` writes the pending file too, and no page: it counts only when the Draft is newer
@@ -359,7 +366,7 @@ def report_by_export(root):
     if _record_of_export(rec):
         return True
     try:
-        pending = (root / PENDING_FILE).stat().st_mtime_ns
+        pending = (_summary_cache(root) / PENDING_NAME).stat().st_mtime_ns
         return record.stat().st_mtime_ns < pending <= page.stat().st_mtime_ns
     except OSError:
         return False
@@ -409,7 +416,7 @@ def numbers_of(root, sources=None, only_sources=False):
             out[str(e["id"])] = str(e["display"]).strip()
     if only_sources:
         return out
-    collected = _json(root / COLLECTED_FILE).get("numbers")
+    collected = _json(_summary_cache(root) / COLLECTED_NAME).get("numbers")
     for nid, n in (collected.items() if isinstance(collected, dict) else ()):
         if str(nid) not in out and isinstance(n, dict) and n.get("error") is None and _text(n.get("display")):
             out[str(nid)] = str(n["display"]).strip()

@@ -431,8 +431,10 @@ worth keeping, and a Report when one was exported and kept); everything else the
 its notebooks. Two things with a similar name are not the Summary: the `summary:` key of `runbook.yaml`, the
 answer in two or three sentences, and the Report notebook, which states the findings. In the Runbook layout of
 2026-11-15 the results of Display items and the Report are tracked by default (the user can opt out), the
-results of a Common group when small, and `cache/` never; what the Summary is in that layout is not decided
-(ADR 0012, open).
+results of a Common group when small, and `cache`, `review/` and `previews/` never (ADR 0021); what the
+Summary is in that layout is not decided (ADR 0012, open). A copy of a Runbook to another computer always
+takes the results of Display items and of `summary/`, and leaves out the cache and the large results of
+Common groups.
 _Avoid_: report (that is the Report), summary notebook, results, outputs
 
 **Display item**:
@@ -447,9 +449,12 @@ _Avoid_: final figure, deliverable, bundle, package
 
 **Item folder**:
 The folder `items/<name>/` of one Display item: `item.json` (the short machine-readable record), `rebuild.sh`
-(one line that runs the notebook), and the four folders every unit of work in a Runbook has: `notebooks/` (the
+(one line that runs the notebook), and what every unit of work in a Runbook has: the folders `notebooks/` (the
 Item notebook), `scripts/` (saved scripts), `results/` (the Display item itself: image, caption, table, ready to
-copy) and `cache/` (working files a re-run refills, never tracked). Its notebook reads the results of Common
+copy) and `previews/` (small copies of the images its steps made in the cache, so the notebook shows them
+without the cache; never tracked), and a link named `cache` to the unit's folder in the Runbook's one cache
+directory, `<runbook>/cache/items/<name>/` (working files a re-run refills; never tracked, and left out when
+the Runbook is copied to another computer; ADR 0021). Its notebook reads the results of Common
 groups, so it does not rebuild the image from its own folder alone; whether the Item folder together with
 `common/` is always enough is not decided (ADR 0012, open). Not decided (ADR 0011, open): whether `item.json`
 is still edited by hand. (An Item folder made before notebooks has the older layout, with an
@@ -487,7 +492,9 @@ _Avoid_: log, metadata, history
 **Common group**:
 One folder `common/<group>/` of a Runbook: set-up, exploration and results that Display items or later Common
 groups read. A Runbook can have several, added as the request evolves. Its name carries the number in which it
-was added and what it holds, as in `common/01-regions`; Display items are named the same way.
+was added and what it holds, as in `common/01-regions`; Display items are named the same way. Like an Item
+folder it has `notebooks/`, `scripts/`, `results/`, `previews/` and the link `cache` (ADR 0021), and so has
+`summary/`.
 _Avoid_: stage, phase, shared folder, pipeline
 
 **Shared-step notebook**:
@@ -550,7 +557,7 @@ has changed since it was made. "Changed" means the content of a file changed (it
 tool version alone does not make anything Out of date, and neither does editing only the text cells of a
 notebook: only code cells count as an edit. An Out-of-date Display item keeps its previous image in `results/`
 until the rebuilt one, written to the item's `cache/` first, passes the check or the user accepts it, and may
-still be verified. The Notebook status category "something it reads has changed" is Out of date; whether the
+still be verified; the page and images for looking at the two are kept in the Runbook's `review/` folder. The Notebook status category "something it reads has changed" is Out of date; whether the
 categories "notebook edited" and "result changed by hand" also count is not decided (ADR 0012, open).
 _Avoid_: dirty, invalid
 

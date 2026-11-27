@@ -34,7 +34,7 @@ example in an item folder, it may be left out):
 | `figures add IMAGE [--name NAME] [--figure ID]` | makes an image made while exploring a display item: traces it through the recorded steps, writes `items/<name>/` with its notebook, runs it and keeps the item when no pixel differs (earlier layout: fills `items/<name>/` and marks it *unchecked*) |
 | `figures verify [NAME ...] [--from-source]` | rebuilds each item and compares it with the kept image: *verified*, *differs* or *failed* |
 | `figures accept NAME` | takes the newest rebuilt image as the kept image, when you said it is the one you mean |
-| `figures review [--items NAME,...] [--reference IMG ...] [--open]` | writes one local page, `cache/review/index.html` in the Runbook folder, with every image that waits to be accepted: the new image, the kept image, the difference, the print size, the caption and the accept line |
+| `figures review [--items NAME,...] [--reference IMG ...] [--open]` | writes one local page, `review/index.html` in the Runbook folder, with every image that waits to be accepted: the new image, the kept image, the difference, the print size, the caption and the accept line |
 | `figures items` | one row per item: its figure number, its state, the date of the last check, and whether it is out of date |
 | `figures collect --out DIR` | copies the kept files of every notebook item into `DIR`, with a table of the items |
 | `figures refresh [NAME ...]` | writes `rebuild.sh` again (earlier layout: also the note, after you edited `item.json`) |
@@ -99,7 +99,7 @@ it is the one you mean, take it with `cartoagent figures accept 01-glom-panel`.
 
 Until you accept it, the item's `results/` folder is empty, so there is nothing to open there. To see every
 image that waits in one place, type `cartoagent figures review --runbook kidney-glomeruli` and open the page it
-prints, `cache/review/index.html` in the Runbook folder. For each item it shows the new image, the kept image
+prints, `review/index.html` in the Runbook folder. For each item it shows the new image, the kept image
 and the difference image when the two differ, the print size in mm and dpi, the caption, whether the image is
 new, differs from the kept one or is the same, and the line that accepts it. `--reference published.png` puts
 an image to compare with at the top. The Front page links this page while an item waits. It is a working page
@@ -121,7 +121,7 @@ items/01-glom-panel/
   item.json                          the record of the item: the kept image, what it was made from, the checks
   rebuild.sh                         one line that runs the notebook
   scripts/                           the item's own scripts (none here)
-  cache/                             working files: the single maps, the newest rebuild (never tracked)
+  cache                              link to <runbook>/cache/items/<NN>-<name>/: the single maps, the newest rebuild (never tracked)
 ```
 
 Unlike an item of the earlier layout, the folder holds no copy of the data: the notebook reads the Dataset and
@@ -162,7 +162,7 @@ decision from you.
 ### 5. When the image should change
 
 When the image is meant to change (new data, approved names, another layout), edit the notebook, run `verify`,
-look at the new image in `cache/rebuilt/` and the difference image in `cache/`, and then take it:
+look at the new image in `cache/rebuilt/` and the difference image in `review/`, and then take it:
 
 ```bash
 cartoagent figures accept 01-glom-panel --runbook kidney-glomeruli
@@ -201,7 +201,7 @@ item needs again first, run every notebook of the Runbook:
 | State | What it means | What to do |
 |---|---|---|
 | unchecked | added or edited, not rebuilt yet | `cartoagent figures verify NAME --runbook RUNBOOK` |
-| differs | the rebuild ran but the image is not identical | open the difference image: `items/<name>/cache/`, or `items/<name>/<name>.differences.png` in the earlier layout |
+| differs | the rebuild ran but the image is not identical | open the difference image: `review/<name>.differences.png` in the Runbook, or `items/<name>/<name>.differences.png` in the earlier layout |
 | failed | the rebuild stopped with an error, or the item cannot be rebuilt (its `message` says why) | read the message; in the earlier layout, the end of the log in the last entry of `checks` in `item.json` |
 
 The difference image shows the original, the rebuilt image and, on the right, every pixel that differs in

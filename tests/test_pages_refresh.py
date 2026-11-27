@@ -338,7 +338,8 @@ def test_no_pages_appear_in_a_runbook_without_a_front_page(toy, run_json, monkey
     kept_names = set(tree(toy))
     code, out = run_json("figures", "add", "--runbook", NAME)
     assert code == 0 and out["warnings"] == []
-    assert set(tree(toy)) == kept_names and not list(toy.rglob("*.html")) and not (toy / "cache").exists()
+    # nothing new anywhere, the one cache folder included (it is made with the units, ADR 0021), and no review page
+    assert set(tree(toy)) == kept_names and not list(toy.rglob("*.html")) and not (toy / "review").exists()
     # a Runbook of the earlier layout: the same
     monkeypatch.setattr(cli, "build_parser", REAL_PARSER)
     monkeypatch.setenv(pages_write.ENV_SWITCH, "off")

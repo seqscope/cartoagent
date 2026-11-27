@@ -16,10 +16,11 @@ from PIL import Image
 
 from cartoagent import cli, item_review as R
 from cartoagent import notebook as NBK
+from cartoagent.notebook import layout
 from cartoagent.pages import front_page, write as pages_write
 from helpers import notebooks as NB
 
-PAGE = "cache/review/index.html"
+PAGE = "review/index.html"
 
 
 @pytest.fixture
@@ -85,7 +86,7 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     assert "wait" not in (root / "index.html").read_text()      # both accepted: nothing waits
     code, out = run_json("figures", "add", "--item", "03-fresh", "--runbook", rb)
     assert code == 3 and out["choices"] == ["figures accept 03-fresh"], out
-    shown = root / "items/03-fresh/cache/rebuilt/panel.panel.png"
+    shown = root / "cache/items/03-fresh/rebuilt/panel.panel.png"       # the real place (ADR 0021)
     assert str(shown) in out["message"] and shown.is_file()
     assert "cartoagent figures review --runbook toy" in out["message"] and PAGE in out["message"]
     assert out["result"]["image_to_show"] == str(shown)
@@ -94,7 +95,7 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     # the Front page was written again after the exit 3 and now links the review page
     front = (root / "index.html").read_text()
     assert "1 display item waits to be accepted" in front and "03-fresh" in front
-    assert 'href="cache/review/index.html"' in front and "cartoagent figures review" in front
+    assert 'href="review/index.html"' in front and "cartoagent figures review" in front
     assert pages_write.check(root) == []                        # ... and is what would be written now
 
     # ---- a rebuild that differs: `figures verify` (exit 4) names the page too
@@ -124,7 +125,7 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     # its Record: inputs as a dict, paths relative to the Runbook
     rec = json.loads(Path(res["record"]).read_text())
     assert isinstance(rec["inputs"], dict) and rec["outputs"] == [PAGE]
-    assert {"file": "items/03-fresh/cache/rebuilt/panel.panel.png"}.items() <= rec["inputs"]["files"][-1].items()
+    assert {"file": "cache/items/03-fresh/rebuilt/panel.panel.png"}.items() <= rec["inputs"]["files"][-1].items()
 
     text = (root / PAGE).read_text()
     assert res["summary"] in text and "only on the user's word" in html.unescape(text)
@@ -132,22 +133,27 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     assert "prefers-color-scheme: dark" in text
     # every image and link of the page leads to a file that is there, by relative path
     for src in srcs(text):
-        assert not src.startswith(("/", "file:", "data:")) and (root / "cache/review" / src).resolve().is_file(), src
+        assert not src.startswith(("/", "file:", "data:")) and (root / "review" / src).resolve().is_file(), src
+        assert "cache" not in src.split("/")                    # nothing the page shows lies in the cache
     new = section(text, "03-fresh")
     assert "new, never accepted" in new
-    assert srcs(new) == ["../../items/03-fresh/cache/rebuilt/panel.panel.png"]
+    # the new image is shown from its copy in review/images/, and named where `figures accept` takes it from
+    assert srcs(new) == ["images/03-fresh/panel.panel.png"]
+    assert (root / "review/images/03-fresh/panel.panel.png").read_bytes() == shown.read_bytes()
+    assert "<code>cache/items/03-fresh/rebuilt/panel.panel.png</code>" in new
+    assert not (root / "review/images/01-panel").exists()       # same as kept: nothing to copy
     assert "cartoagent figures accept 03-fresh --runbook toy" in new and "figures verify" not in new
     assert "The fresh panel" in new and "<strong>side by side</strong>" in new and "summary/claims.yaml" in new
     size = R.print_size(shown)
     assert f"{size['px'][0]} × {size['px'][1]} px" in new and " mm at " in new and " dpi" in new
     dif = section(text, "02-edited")
     assert "differs from the kept image" in dif and "pixels differ" in dif
-    assert srcs(dif) == ["../../items/02-edited/cache/rebuilt/panel.panel.png",
-                         "../../items/02-edited/results/panel.panel.png",
-                         "../../items/02-edited/cache/02-edited.differences.png"]
+    assert srcs(dif) == ["images/02-edited/panel.panel.png",
+                         "../items/02-edited/results/panel.panel.png",
+                         "02-edited.differences.png"]
     assert "cartoagent figures accept 02-edited --runbook toy" in dif
     same = section(text, "01-panel")
-    assert "same as the kept image" in same and srcs(same) == ["../../items/01-panel/results/panel.panel.png"]
+    assert "same as the kept image" in same and srcs(same) == ["../items/01-panel/results/panel.panel.png"]
     assert "figures accept" not in same
 
     # every command line of the page is one the real parser takes, for this Runbook and an item of the page
@@ -170,11 +176,13 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     code, out = run_json("figures", "review", "--runbook", rb, "--items", "04-two")
     assert code == 0, out
     sec = section((root / PAGE).read_text(), "04-two")
-    assert srcs(sec) == ["../../items/04-two/cache/rebuilt/panel.panel.png",
-                         "../../items/04-two/cache/rebuilt/second.panel.png"]
+    assert srcs(sec) == ["images/04-two/panel.panel.png", "images/04-two/second.panel.png"]
     assert "Accepting also copies" in sec and "results/panel.panel.pdf" in sec
+    # a page for some items leaves the copies of the other items alone
+    assert (root / "review/images/03-fresh/panel.panel.png").is_file()
     code, out = run_json("figures", "accept", "04-two", "--runbook", rb)
     assert code == 0, out
+    assert not (root / "review/images/04-two").exists()         # accepted: the copy is taken away
     row = R.states(root, ["04-two"], runbook="toy")[0]
     assert row["state"] == "same" and row["others"] == [] and row["commands"] == []
     # the second image alone changes: `figures verify` compares the item's image only and says verified; the
@@ -189,9 +197,10 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     assert row["others"][0]["state"] == "differs" and row["others"][0]["kept"] == "items/04-two/results/second.panel.png"
     assert [c["line"] for c in row["commands"]] == ["cartoagent figures accept 04-two --runbook toy"]
     sec = section(R.render(root, [row]), "04-two")
-    assert srcs(sec) == ["../../items/04-two/results/panel.panel.png",
-                         "../../items/04-two/cache/rebuilt/second.panel.png",
-                         "../../items/04-two/results/second.panel.png"]
+    # (rendered from the states alone, with no copy made: the image is linked where it is)
+    assert srcs(sec) == ["../items/04-two/results/panel.panel.png",
+                         "../cache/items/04-two/rebuilt/second.panel.png",
+                         "../items/04-two/results/second.panel.png"]
     assert "Nothing to accept" not in sec
     code, out = run_json("figures", "accept", "04-two", "--runbook", rb)
     assert code == 0, out
@@ -219,16 +228,17 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     text = (root / PAGE).read_text()
     assert 'id="item-01-panel"' not in text and text.index('id="reference"') < text.index('id="item-03-fresh"')
     assert "reference/01-published%20page.png" in srcs(text)
-    assert (root / "cache/review/reference/01-published page.png").read_bytes() == ref.read_bytes()
+    assert (root / "review/reference/01-published page.png").read_bytes() == ref.read_bytes()
     assert 'href="reference/02-published.pdf"' in text
     assert str(tmp_path) not in text.replace(str(root), "")      # no path of the reference's own folder
     # a reference given from the page's own folder (the copy an earlier page shows) is read before it is emptied
     code, out = run_json("figures", "review", "--runbook", rb, "--reference",
-                         str(root / "cache/review/reference/01-published page.png"))
+                         str(root / "review/reference/01-published page.png"))
     assert code == 0 and out["result"]["references"][0]["name"] == "published page.png", out
-    assert (root / "cache/review/reference/01-published page.png").read_bytes() == ref.read_bytes()
-    assert sorted(p.name for p in (root / "cache/review").iterdir()) == [
-        "index.html", "index.review.provenance.json", "reference"]
+    assert (root / "review/reference/01-published page.png").read_bytes() == ref.read_bytes()
+    assert sorted(p.name for p in (root / "review").iterdir()) == [
+        "02-edited.differences.png", "images", "index.html", "index.review.provenance.json", "reference"]
+    assert sorted(p.name for p in (root / "review/images").iterdir()) == ["02-edited", "03-fresh"]
     code, out = run_json("figures", "review", "--runbook", rb, "--items", "nope")
     assert code == 4 and "--items nope" in out["message"]
     code, out = run_json("figures", "review", "--runbook", rb, "--reference", str(tmp_path / "missing.png"))
@@ -237,7 +247,7 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     code, out = run_json("--dry-run", "figures", "review", "--runbook", rb)
     assert code == 0 and out["result"]["dry_run"] is True
     code, out = run_json("figures", "review", "--runbook", rb)
-    assert code == 0 and not (root / "cache/review/reference").exists()
+    assert code == 0 and not (root / "review/reference").exists()
 
     # ---- a rebuild that is not of the notebook as it is now: verify first, then accept
     NB.write_nb(root / "items/03-fresh/notebooks/03-fresh.ipynb", panel_cells("x,z"))
@@ -251,7 +261,8 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
         code, out = run_json("figures", "accept", name, "--runbook", rb)
         assert code == 0, out
     front = (root / "index.html").read_text()
-    assert "wait" not in front and "cache/review" not in front
+    assert "wait" not in front and "review/index.html" not in front
+    assert not any((root / "review/images").iterdir())          # nothing waits: no copy is left
 
 
 def test_notebook_run_names_the_page_when_a_new_image_differs():
@@ -281,24 +292,24 @@ def test_the_front_page_note_follows_item_json_and_stays_out_of_promoted_pages(t
     item_folder(root, "03-c", "differs")
     assert R.recorded_waiting(root) == ["02-b", "03-c"]
     note = R.front_note(root, {})
-    assert "2 display items wait to be accepted" in note and 'href="cache/review/index.html"' in note
+    assert "2 display items wait to be accepted" in note and 'href="review/index.html"' in note
     assert "cartoagent figures review" in note and str(tmp_path) not in note
     page = front_page.page(root)
     # the note is on the Front page whether or not the review page was written (the same files, the same page)
-    assert 'href="cache/review/index.html"' in page
-    # a promoted Runbook, and one in the public folder, never get it: cache/ is not copied there
+    assert 'href="review/index.html"' in page
+    # a promoted Runbook, and one in the public folder, never get it: review/ is not copied there
     assert R.front_note(root, {"promoted": {"date": "2026-11-25"}}) == ""
     (root / "runbook.yaml").write_text("name: rb\ntitle: T\npromoted:\n  date: '2026-11-25'\n")
-    assert "cache/review" not in front_page.page(root)
+    assert "review/index.html" not in front_page.page(root)
     public = checkout / "runbooks" / "pub"
     public.mkdir()
     (public / "runbook.yaml").write_text("name: pub\ntitle: T\n")
     item_folder(public, "01-a", "unchecked")
     assert R.recorded_waiting(public) == ["01-a"] and R.front_note(public, {}) == ""
-    assert "cache/review" not in front_page.page(public)
+    assert "review/index.html" not in front_page.page(public)
     # the review page is never a tracked file of the Runbook
     from cartoagent import runbook as rbmod
-    assert rbmod._never_tracked(PAGE) and rbmod._never_tracked("cache/review/reference/01-x.png")
+    assert rbmod._never_tracked(PAGE) and rbmod._never_tracked("review/reference/01-x.png")
 
 
 def test_states_without_a_run_and_text_that_is_escaped(tmp_path):
@@ -314,7 +325,7 @@ def test_states_without_a_run_and_text_that_is_escaped(tmp_path):
         item = json.loads((d / "item.json").read_text())
         item.update(image={"file": "results/panel.panel.png"}, title="A <i>title</i> & more")
         (d / "item.json").write_text(json.dumps(item))
-        (d / "cache" / "rebuilt").mkdir(parents=True)
+        layout.rebuilt_dir(d, make=True).mkdir()                   # <runbook>/cache/items/<name>/rebuilt
         Image.new("RGB", (60, 30), "white").save(d / "cache/rebuilt/panel.panel.png", dpi=(300, 300))
         if i % 3 == 0:
             (d / "results").mkdir()
@@ -340,7 +351,14 @@ def test_states_without_a_run_and_text_that_is_escaped(tmp_path):
     root.rename(moved)
     from urllib.parse import unquote
     for src in srcs(text):
-        assert (moved / "cache/review" / unquote(src)).resolve().is_file(), src
+        assert (moved / "review" / unquote(src)).resolve().is_file(), src
+    # ... and none of them lies in the cache: the page still shows its images on a copy without the cache
+    import shutil
+    shutil.rmtree(moved / "cache")
+    for d in moved.glob("items/*/cache"):
+        d.unlink()
+    for src in srcs(text):
+        assert (moved / "review" / unquote(src)).resolve().is_file(), src
     # the note of the Front page names six items and counts the rest
     assert "01-it, 02-it, 03-it, 04-it, 05-it, 06-it and 24 more" in R.front_note(moved, {})
 
@@ -358,7 +376,7 @@ def test_print_size_and_the_caption_file(tmp_path):
     # the caption a plot command wrote beside the image: the rebuilt one first, with or without the plot kind
     item = tmp_path / "items" / "01-a"
     (item / "results").mkdir(parents=True)
-    (item / "cache" / "rebuilt").mkdir(parents=True)
+    layout.rebuilt_dir(item, make=True).mkdir()
     assert R._caption_file(item, "results/x.panel.png") is None
     (item / "results" / "x.caption.md").write_text("kept words\n")
     assert R._caption_file(item, "results/x.panel.png") == ("kept words", "results/x.caption.md")

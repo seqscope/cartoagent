@@ -159,3 +159,29 @@ def test_link_script_names_the_three_folders():
     text = (REPO / "scripts" / "link-skills.sh").read_text(encoding="utf-8")
     for folder in SKILL_DIRS:
         assert folder in text
+
+
+def test_the_checkouts_gitignore_hides_the_cache_link_review_and_previews_of_a_public_runbook(tmp_path):
+    """A unit of a Runbook holds a link named cache (ADR 0021). A pattern `cache/` matches folders only, so the
+    link of a Public Runbook would show up as a new file; review/ and previews/ are copied but never tracked."""
+    import shutil
+    if not shutil.which("git"):
+        pytest.skip("git is not installed")
+    repo = tmp_path / "repo"
+    unit = repo / "runbooks" / "toy" / "items" / "01-panel"
+    (repo / "runbooks" / "toy" / "cache" / "items" / "01-panel").mkdir(parents=True)
+    (unit / "notebooks").mkdir(parents=True)
+    (unit / "cache").symlink_to("../../cache/items/01-panel")
+    shutil.copy(REPO / ".gitignore", repo / ".gitignore")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    hidden = ["runbooks/toy/items/01-panel/cache", "runbooks/toy/cache/items/01-panel/a.tsv",
+              "runbooks/toy/summary/cache", "runbooks/toy/review/index.html",
+              "runbooks/toy/items/01-panel/previews/01-panel/maps--a.png",
+              "runbooks/toy/common/01-tiles/previews/01-tiles/a.png", "runbooks/toy/summary/previews/summary/a.png"]
+    for rel in hidden:
+        r = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", rel])
+        assert r.returncode == 0, f".gitignore does not hide {rel}"
+    for rel in ("runbooks/toy/items/01-panel/notebooks/01-panel.ipynb", "runbooks/toy/items/01-panel/results/a.png",
+                "runbooks/toy/index.html"):
+        r = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", rel])
+        assert r.returncode == 1, f".gitignore hides {rel}"

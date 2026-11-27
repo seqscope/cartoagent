@@ -10,6 +10,7 @@ import pytest
 
 from cartoagent import notebook as NBK
 from cartoagent.notebook import backup as B
+from cartoagent.notebook import layout
 from helpers import notebooks as NB
 
 TILES = "common/01-tiles/notebooks/01-tiles.ipynb"
@@ -502,10 +503,10 @@ def test_run_refuses_a_broken_layout_rule_and_wrong_options(fx, run_json):
 
 
 def test_dry_run_says_what_would_run_and_changes_nothing(fx, run_json):
-    (fx.tiles / "cache" / "work.tmp").write_text("x")
+    (layout.cache_dir(fx.tiles) / "work.tmp").write_text("x")
     code, out = run_json("--dry-run", "notebook", "run", "--all", "--runbook", str(fx.root))
     assert code == 0 and out["result"]["would_run"] == [TILES, PANEL]
-    assert out["result"]["would_empty"] == ["common/01-tiles/cache/", "items/01-panel/cache/"]
+    assert out["result"]["would_empty"] == ["cache/common/01-tiles/", "cache/items/01-panel/"]
     assert out["result"]["skipped"] == [{"notebook": LOOSE, "reason": "exploration: nothing reads it"}]
     assert (fx.tiles / "cache" / "work.tmp").is_file()
 
@@ -597,6 +598,9 @@ def test_new_makes_a_unit_with_a_starter_notebook(fx, run_json):
     assert out["result"]["notebook"] == "common/03-regions/notebooks/03-regions.ipynb"
     unit = fx.root / "common" / "03-regions"
     assert sorted(p.name for p in unit.iterdir()) == ["cache", "notebooks", "results", "scripts"]
+    # cache is a link to the unit's folder in the one cache directory of the Runbook
+    assert (unit / "cache").is_symlink() and (unit / "cache").readlink().as_posix() == "../../cache/common/03-regions"
+    assert (fx.root / "cache" / "common" / "03-regions").is_dir()
     code, shown = run_json("notebook", "show", "03-regions", "--runbook", root)
     cells = shown["result"]["cells"]
     assert [(c["type"], c["kind"]) for c in cells] == [("markdown", "text"), ("code", "declaration")]
@@ -631,6 +635,28 @@ def test_new_makes_a_unit_with_a_starter_notebook(fx, run_json):
 
 def _first_note(root, rel):
     return "".join(json.loads((root / rel).read_text())["cells"][0]["source"])
+
+
+def test_emptying_a_cache_keeps_the_link_and_an_items_rebuilt_files(fx):
+    from cartoagent.commands._notebook import run as R
+    real = layout.cache_dir(fx.panel)
+    (real / "maps").mkdir()
+    (real / "maps" / "a.png").write_text("x")
+    (real / "rebuilt").mkdir()
+    (real / "rebuilt" / "kept.png").write_text("y")
+    assert R.empty_cache(fx.panel, "items") == 1
+    assert (fx.panel / "cache").is_symlink() and real.is_dir() and not (real / "maps").exists()
+    assert (fx.panel / "cache" / "rebuilt" / "kept.png").read_text() == "y"
+    assert R._cache_shown(fx.root, "items/01-panel") == "cache/items/01-panel/"
+    # a unit still in the old layout (a real folder <unit>/cache with something in it) is emptied in place
+    old = fx.tiles / "cache"
+    if old.is_symlink():
+        old.unlink()
+    (old / "logs").mkdir(parents=True, exist_ok=True)
+    (old / "logs" / "x.log").write_text("z")
+    assert R._cache_shown(fx.root, "common/01-tiles") == "common/01-tiles/cache/"
+    assert R.empty_cache(fx.tiles, "common") == 1
+    assert old.is_dir() and not old.is_symlink() and list(old.iterdir()) == []
 
 
 def test_new_names_no_page_for_the_browser_in_the_first_note(fx, run_json):
@@ -924,6 +950,7 @@ def test_restore_puts_back_a_unit_that_lost_its_notebooks_or_is_gone(fx, run_jso
     assert out["result"]["units"] == ["common/01-tiles", "items/01-panel", "summary"]
     assert fx.panel_nb.read_bytes() == panel_bytes and summary_nb.read_bytes() == summary_bytes
     assert fx.tiles_nb.is_file() and (fx.root / NB.TILE_A).is_file() and (fx.tiles / "cache").is_dir()
+    assert (fx.tiles / "cache").is_symlink()                    # the unit that was gone gets its link again
     assert not (fx.panel / "results" / "left.txt").exists()
     # what was left of the two folders was copied first; the unit that was gone is not in that copy
     before = fx.root / out["result"]["backup"]
@@ -1022,11 +1049,11 @@ def test_out_of_date_all_with_a_maker_result_changed_by_hand(fx, run_json):
 
 def test_run_all_then_out_of_date_all_remakes_a_deleted_result(unrun, run_json):
     fx, root = unrun, str(unrun.root)
-    junk = {u: u / "cache" / "old" / "work.tmp" for u in (fx.tiles, fx.loose, fx.panel)}
+    junk = {u: layout.cache_dir(u) / "old" / "work.tmp" for u in (fx.tiles, fx.loose, fx.panel)}
     for p in junk.values():
         p.parent.mkdir(parents=True)
         p.write_text("x")
-    (fx.panel / "cache" / "rebuilt").mkdir()
+    (fx.panel / "cache" / "rebuilt").mkdir()                    # through the unit's link
     (fx.panel / "cache" / "rebuilt" / "kept.png").write_text("the last rebuild")
     loose_before = {p: p.read_bytes() for p in fx.loose.rglob("*") if p.is_file()}
 
@@ -1036,10 +1063,11 @@ def test_run_all_then_out_of_date_all_remakes_a_deleted_result(unrun, run_json):
     assert [r["notebook"] for r in res["ran"]] == [TILES, PANEL] and res["failed"] == []
     assert all(r["ok"] and r["clean"] for r in res["ran"])
     assert res["skipped"] == [{"notebook": LOOSE, "reason": "exploration: nothing reads it"}]
-    assert res["emptied"] == ["common/01-tiles/cache/", "items/01-panel/cache/"] and res["out_of_date"] == []
+    assert res["emptied"] == ["cache/common/01-tiles/", "cache/items/01-panel/"] and res["out_of_date"] == []
     step = res["ran"][1]["steps"][0]
     assert step["command"] == "cartoagent plot panel" and step["exit_code"] == 0 and step["cell_index"] == 2
-    assert step["log"].startswith("items/01-panel/cache/logs/")
+    assert step["log"].startswith("cache/items/01-panel/logs/") and (fx.root / step["log"]).is_file()
+    assert (fx.tiles / "cache").is_symlink() and (fx.panel / "cache").is_symlink()     # emptied, the links stay
     # the caches of the units that ran were emptied first (an item's cache/rebuilt/ is kept); the exploration
     # unit is exactly as it was
     assert not junk[fx.tiles].exists() and not junk[fx.panel].exists()
@@ -1062,7 +1090,7 @@ def test_run_all_then_out_of_date_all_remakes_a_deleted_result(unrun, run_json):
     assert (fx.panel / "cache" / "rebuilt" / "panel.panel.png").is_file()
     assert not (fx.root / NB.PANEL_PNG).exists()
     writes = [w["path"] for s in NB.read_runfile(fx.panel_nb)["steps"] for w in s["writes"]]
-    assert writes and all(w.startswith("items/01-panel/cache/rebuilt/") for w in writes)
+    assert writes and all(w.startswith("cache/items/01-panel/rebuilt/") for w in writes)
     code, st = run_json("notebook", "status", "--strict", "01-tiles", "01-panel", "--runbook", root)
     assert code == 0 and [n["run_clean"] for n in st["result"]["notebooks"]] == [True, True]
 
@@ -1135,7 +1163,7 @@ def test_chosen_cells_are_not_a_clean_run(unrun, run_json):
     assert (fx.panel / "cache" / "rebuilt" / "panel.panel.png").is_file()
     assert not (fx.root / NB.PANEL_PNG).exists()
     writes = [w["path"] for s in NB.read_runfile(fx.panel_nb)["steps"] for w in s["writes"]]
-    assert writes and all(w.startswith("items/01-panel/cache/rebuilt/") for w in writes)
+    assert writes and all(w.startswith("cache/items/01-panel/rebuilt/") for w in writes)
     # a clean run of the reader is refused until its maker was run clean
     code, out = run_json("notebook", "run", "01-panel", "--runbook", root)
     assert code == 4 and [r["notebook"] for r in out["result"]["rerun"]] == [TILES]

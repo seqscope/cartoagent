@@ -106,7 +106,7 @@ def test_nb_step_plot_dotplot_with_a_long_genes_text(fx, monkeypatch):
     assert res.exit_code == 0
     assert (fx.loose / "cache" / "dots.dotplot.png").is_file()
     entry = NB.read_runfile(fx.loose_nb)["steps"][0]
-    assert [r["path"] for r in entry["reads"]] == ["common/02-loose/cache/a.pseudobulk.tsv"]
+    assert [r["path"] for r in entry["reads"]] == ["cache/common/02-loose/a.pseudobulk.tsv"]     # its real place
 
 
 # ---------------------------------------------------------------- 4.5: nb.step(text=...) is --text

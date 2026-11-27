@@ -100,7 +100,8 @@ def test_reads_of_run_args_in_an_item_notebook_name_the_new_file(fx, monkeypatch
                         (seen.append(env) or 0, json.dumps({"ok": True}), []))
     nb._cell(1)
     nb.run_args(["info", "kid"], reads=["results/x.tsv"])
-    assert json.loads(seen[-1][NBK.ENV_STEP])["reads"] == ["items/04-reads/cache/rebuilt/x.tsv"]
+    # named at its real place, the one spelling of a cache file (ADR 0021)
+    assert json.loads(seen[-1][NBK.ENV_STEP])["reads"] == ["cache/items/04-reads/rebuilt/x.tsv"]
 
 
 def test_a_clean_run_of_an_item_notebook_tables_what_it_wrote(fx, monkeypatch):

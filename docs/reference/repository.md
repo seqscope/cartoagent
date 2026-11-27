@@ -62,7 +62,7 @@ cartoagent/                       Python package
   images.py                       compact images for Summaries and reports (lossless WebP)
   items.py                        display items: trace an image back through the records to its data, items/<name>/ (item.json, note, rebuild.sh, inputs), verify by rebuilding and comparing pixels
   item_notebook.py                display items of the notebook layout: an item made by its own notebook (item.json format 2), add --item, add IMAGE, verify by a clean run into cache/rebuilt/, accept, collect
-  item_review.py                  the review page of `figures review`: one local HTML page (cache/review/index.html) for the images of display items that wait to be accepted
+  item_review.py                  the review page of `figures review`: one local HTML page (review/index.html) for the images of display items that wait to be accepted
   record.py                       records (.provenance.json) for custom scripts, so display items can trace through them
   record_index.py                 reading Records: find the Record that made a file, read one Record as a step, list the files a step read (used by display items and notebooks)
   nb.py                           the cell helper of a notebook: each call (a cartoagent command or a saved script) runs as one step in its own process and writes its Record; the cells of the Report notebook (number, figure, sankey, data_table, judgement, claim, lead)
@@ -202,7 +202,7 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 |---|---|---|
 | `private/` | no | an earlier version's nested private repository; private work now lives in Workspaces |
 | `runbooks/*/common/`, `runbooks/*/items/` | yes | the notebooks, their run files, scripts and results; a display item's kept image, `item.json` and `rebuild.sh`. The `results/` of a large common group is left out (`runbook check` says which) |
-| `runbooks/*/**/cache/`, `runbooks/*/backups/` | no | working files, logs and the newest rebuild of each item; copies made before a repair |
+| `runbooks/*/**/cache`, `runbooks/*/review/`, `runbooks/*/**/previews/`, `runbooks/*/backups/` | no | working files, logs and the newest rebuild of each item; copies made before a repair |
 | `runbooks/*/results/` | no | only in a Runbook of the earlier layout: rebuilt by its `run.sh` |
 | `cache/`, `.cache/`, `.venv/`, `site/` | no | per machine |
 | `.playwright-mcp/` | no | Playwright scripts and ROI upload sets staged for one browser session |
