@@ -17,14 +17,14 @@ that group (label '10, 37 Macrophage' with --label-mode members:name). Without -
 
 Writes OUT.dotplot.{pdf,png,svg}, the tidy table OUT.dotplot.tsv (block label colour gene theme
 share_within_method log2_enrichment + detail columns) and OUT.dotplot.plot.provenance.json. --tidy TSV redraws
-a tidy table (written here or by hand) without recomputing.
+a tidy table (written here or by hand) without recomputing. --published [TITLE=]LAYER draws a block of the whole
+Sample from the tables the -d Catalog publishes for that model (its gene-by-label count table and its marker table),
+with no pseudobulk; with one --published and no --genes the top --top marker genes of each label are shown.
 """
 
 import logging
 import re
 from pathlib import Path
-
-import pandas as pd
 
 from cartoagent import dotplot as D, figure_commands as FC, groups as G, plotting as P, tools
 from cartoagent.cli import echo
@@ -57,6 +57,16 @@ def register(sub):
                           "e.g. the Samples of a Multi-sample dataset) and optionally the 1-vs-rest markers table "
                           "of the SAME scope (`cartoagent markers`, punkst de-chisq) for the colour. Without "
                           "'TITLE=' the layer id is the title")
+    src.add_argument("--published", action="append", default=[], metavar="[TITLE=]LAYER",
+                     help="one block of the whole Sample from the tables the -d Catalog publishes for model LAYER "
+                          "(repeatable, instead of --block): its gene-by-label count table (the model's, or the "
+                          "per-cluster cell counts of a cell model) and its marker table for the colour; no "
+                          "pseudobulk is computed and no map is read. The counts are the model's, not molecules, "
+                          "so the legend says counts. With one --published and no --genes, the --top marker genes "
+                          "of each label are shown; several --published need --genes or --genes-tsv")
+    src.add_argument("--top", type=int, default=D.TOP_DEFAULT, metavar="N",
+                     help=f"with one --published and no --genes: the N genes with the smallest p-value in the "
+                          f"published marker table for each label, a gene shown once (default {D.TOP_DEFAULT})")
     src.add_argument("--tidy", metavar="TIDY.tsv",
                      help="redraw the table an earlier run of this command wrote (OUT.dotplot.tsv: block label "
                           "colour gene theme share_within_method log2_enrichment), to change only the look; "
@@ -143,42 +153,6 @@ def register(sub):
     p.set_defaults(func=run)
 
 
-# ---------------------------------------------------------------- argument parsing
-
-def parse_block(spec):
-    """'TITLE=LAYER:PB.tsv[,PB2.tsv][:MARKERS.tsv]' -> (title, layer, [pb paths], markers path or None). The
-    paths must not contain '=' or ':'."""
-    title, sep, rest = str(spec).rpartition("=")   # the last '=': a title may hold one ('K = 48')
-    if not sep:
-        title, rest = "", str(spec)
-    parts = rest.split(":")
-    if len(parts) not in (2, 3) or not parts[0].strip() or not parts[1].strip():
-        raise UserFixableError(f"--block needs TITLE=LAYER:PB.tsv[:MARKERS.tsv], got '{spec}'")
-    layer = parts[0].strip()
-    pbs = [x.strip() for x in parts[1].split(",") if x.strip()]
-    mk = parts[2].strip() if len(parts) == 3 and parts[2].strip() else None
-    return (title.strip() or layer), layer, pbs, mk
-
-
-def parse_rows(specs):
-    """--rows values -> {key: [tokens]} (a repeated key appends)."""
-    out = {}
-    for spec in specs or []:
-        key, sep, toks = str(spec).partition(":")
-        if not sep or not key.strip():
-            raise UserFixableError(f"--rows needs KEY:K,K[,others], got '{spec}'")
-        out.setdefault(key.strip(), [])
-        out[key.strip()] += [t.strip() for t in toks.split(",") if t.strip()]
-    return out
-
-
-def others_name(layer, given=None):
-    if given:
-        return given
-    lid = D.layer_key(layer)
-    return "All other programs" if re.match(r"^t\d+-f\d+", lid) or "lda" in lid else "All other labels"
-
-
 # options that --tidy does not read: the table already holds its rows, their label text and their colours
 TIDY_IGNORES = (("rows", "--rows"), ("groups", "--groups"), ("others_name", "--others-name"),
                 ("max_members", "--max-members"), ("name_genes", "--name-genes"), ("colors", "--colors"),
@@ -193,119 +167,73 @@ def ignored_with_tidy(args):
     return given
 
 
-def _size_ref(spec):
-    refs = PL._csv(spec, float)
-    if not refs or any(v <= 0 or v > 100 for v in refs):
-        raise UserFixableError(f"--size-ref takes percentages in (0, 100], got {spec!r}")
-    return [v / 100 for v in refs]
-
-
 # ---------------------------------------------------------------- building the tidy table
 
-def _marker_names(path, layer):
-    """{K: name} from a markers table's name column (rows of `layer`), for labels without other names."""
-    t = read_tsv(path)
-    if "name" not in t.columns:
-        return {}
-    if "layer" in t.columns:
-        sel = t["layer"].astype(str).map(D.layer_key) == D.layer_key(layer)
-        if sel.any():
-            t = t[sel]
-    out = {}
-    for k, n in zip(t["K"], t["name"]):
-        try:
-            out.setdefault(int(k), str(n))
-        except (TypeError, ValueError):
-            continue
+def published_blocks(args, pal):
+    """[(title, layer, count table path, marker table path or None, counts key)] of --published, from the -d
+    Dataset's Catalog: the count table is the model's (`model`; `post`, the per-cluster cell counts, of a cell
+    model), the marker table its published DE table."""
+    from cartoagent.dataset import CELL_LIKE
+    ds = pal.dataset()
+    out = []
+    for spec in args.published:
+        title, sep, layer = str(spec).rpartition("=")
+        layer = layer.strip()
+        if not layer:
+            raise UserFixableError(f"--published needs [TITLE=]LAYER, got '{spec}'")
+        kind = ds._entry(layer).get("kind")
+        counts = ds.table_path(layer, "model")
+        if counts is None:
+            raise UserFixableError(f"Model {layer} publishes no gene-by-label count table (no `model` or `post` "
+                                   "entry in the Catalog), so the dot plot cannot be made from the published "
+                                   "tables.")
+        de = ds.table_path(layer, "de")
+        out.append(((title.strip() if sep else "") or layer, layer, str(counts), str(de) if de is not None else None,
+                    "post" if kind in CELL_LIKE else "model"))
     return out
 
 
-def block_rows(args, title, layer, labels, tokens, pal_table, groups, mapping):
-    """[{'K', 'members', 'label', 'colour'}] of one block from its --rows tokens."""
-    names = P.name_map(pal_table)
-    hexes = P.color_map(pal_table)
-    rows, others_at, seen = [], None, {}
-
-    def _once(key, tok):   # a repeated --rows token would draw the same row twice
-        if key in seen:
-            raise UserFixableError(f"--rows {title}: '{tok}' repeats '{seen[key]}'; list each label, group or "
-                                   "'others' once")
-        seen[key] = tok
-
-    for tok in tokens:
-        if tok.lower() == D.OTHER_TOKEN:
-            if others_at is not None:
-                raise UserFixableError(f"--rows {title}: 'others' given twice")
-            others_at = len(rows)
-            rows.append(None)
-            continue
-        if re.fullmatch(r"-?\d+", tok):
-            k = int(tok)
-            _once(("label", k), tok)
-            if k not in labels:
-                raise UserFixableError(f"block '{title}': label {k} is not a column of the pseudobulk of {layer} "
-                                       f"(labels {labels[0]}..{labels[-1]})")
-            colour = (groups.color(mapping[k]) if groups is not None and k in mapping
-                      else hexes.get(k, P.colmod.MISSING_HEX))
-            nm = names.get(k)
-            nm = None if nm is None or str(nm) == str(k) else nm   # an unnamed label shows 'K', not 'K K'
-            rows.append({"K": k, "members": [k], "colour": colour, "label": PL._lab(args, k, nm)})
-            continue
-        if groups is None:
-            raise UserFixableError(f"--rows {title}: '{tok}' is not a label K or 'others' (group names need "
-                                   "--groups)")
-        hit = [g for g in groups.names if g == tok] or [g for g in groups.names if g.lower() == tok.lower()]
-        if not hit:
-            raise UserFixableError(f"--rows {title}: '{tok}' is not a label K, 'others' or a group of "
-                                   f"{groups.source} (groups: {', '.join(groups.names)})")
-        g = hit[0]
-        _once(("group", g), tok)
-        mem = sorted(k for k, gg in mapping.items() if gg == g)
-        if not mem:
-            raise UserFixableError(f"block '{title}': group '{g}' holds no label of {layer}")
-        gk = groups.index(g)
-        rows.append({"K": gk, "members": mem, "colour": groups.color(g), "group": g,
-                     "label": P.label_text(gk, g, args.label_mode, members=mem, max_members=args.max_members,
-                                           name_genes=args.name_genes)})
-    shown = [m for r in rows if r for m in r["members"]]
-    dup = sorted({m for m in shown if shown.count(m) > 1})
-    if dup:
-        log.warning("block '%s': label(s) %s are in more than one row; their molecules count in each", title, dup)
-    if others_at is not None:
-        rest = [k for k in labels if k not in set(shown)]
-        nm = others_name(layer, args.others_name)
-        rows[others_at] = {"K": D.OTHER_K, "members": rest, "colour": P.OTHER_COLOR, "label": nm}
-        if not rest:
-            log.warning("block '%s': the 'others' row is empty (every label is shown)", title)
-    texts = [r["label"] for r in rows]
-    same = sorted({t for t in texts if texts.count(t) > 1})
-    if same:
-        raise UserFixableError(f"block '{title}': several rows would read {same} with --label-mode "
-                               f"{args.label_mode}; use --label-mode K:name or members:name so each row reads "
-                               "differently")
-    return rows
+def pick_genes(published, top):
+    """(gene_blocks, picks) of one --published block: the `top` marker genes of each label (D.pick_top), the
+    heading of each group of genes the label's number."""
+    title, layer, counts, de, _ = published[0]
+    if de is None:
+        raise UserFixableError(f"Model {layer} publishes no marker table, so give the genes with --genes or "
+                               "--genes-tsv.")
+    pb = D.read_pseudobulk([counts])
+    labels = sorted(c for c in pb.columns if isinstance(c, int) and c >= 0)
+    gene_blocks, picks = D.pick_top(D.published_de(read_tsv(de)), labels, top=top, genes=pb.index)
+    short = [k for k in labels if sum(p["label"] == k for p in picks) < top]
+    if short:
+        log.warning("%s: label(s) %s had fewer than %d marker genes left", layer, short, top)
+    if not gene_blocks:
+        raise UserFixableError(f"the marker table of {layer} gives no gene of its count table")
+    return gene_blocks, picks
 
 
-def build_table(args, gene_blocks):
-    """(tidy table, per-block info) from --block / --rows / --groups and the gene themes."""
+def build_table(args, gene_blocks, pal=None, published=()):
+    """(tidy table, per-block info) from --block (or --published) / --rows / --groups and the gene themes."""
     genes = [g for _, gs in gene_blocks for g in gs]
     theme = D.theme_of(gene_blocks)
-    blocks = [parse_block(b) for b in args.block]
+    blocks = [D.parse_block(b) for b in args.block] + [(t, lay, [c], de) for t, lay, c, de, _ in published]
     titles = [b[0] for b in blocks]
     dup = sorted({t for t in titles if titles.count(t) > 1})
     if dup:
         raise UserFixableError(f"--block titles must differ: {dup} repeated (use 'TITLE=LAYER:...')")
-    rows_spec = parse_rows(args.rows)
+    rows_spec = D.parse_rows(args.rows)
     used_keys = set()
-    pal = PL.Palette(args)
+    pal = pal or PL.Palette(args)
     groups = G.load_groups(args.groups) if args.groups else None
-    frames, info, present = [], [], {}
+    frames, info = [], []
     for title, layer, pbs, mk in blocks:
         pb = D.read_pseudobulk(pbs)
         labels = sorted(c for c in pb.columns if isinstance(c, int) and c >= 0)
         if not labels:
             raise UserFixableError(f"block '{title}': the pseudobulk has no integer label columns (0 .. n-1)")
-        fold = D.read_markers(mk, layer) if mk else {}
+        if published:
+            fold = D.fold_changes(D.published_de(read_tsv(mk))) if mk else {}
+        else:
+            fold = D.read_markers(mk, layer) if mk else {}
         key = title if title in rows_spec else next(
             (k for k in rows_spec if D.layer_key(k) == D.layer_key(layer)), None)
         if key is not None:
@@ -315,44 +243,25 @@ def build_table(args, gene_blocks):
             tokens = [str(k) for k in labels]
             log.info("block '%s': no --rows, showing all %d labels of %s", title, len(labels), layer)
         t = pal.table(layer, labels)
-        if mk:   # the markers table's names fill in labels that have no name from -d / --colors / --names
-            mn = _marker_names(mk, layer)
+        if mk and not published:   # the markers table's names fill in labels that have no name from -d / --colors
+            mn = D.marker_names(mk, layer)
             t["name"] = [mn.get(int(k), n) if str(n) == str(int(k)) else n for k, n in zip(t["K"], t["name"])]
         mapping = {}
         if groups is not None:
             nm = P.name_map(t)
             mapping = groups.resolve(layer, {k: nm.get(k, str(k)) for k in labels})
-        rows = block_rows(args, title, layer, labels, tokens, t, groups, mapping)
-        m = D.method_metrics(pb, rows, genes, fold)
-        # rows are matched by position ('row'), never by K: a group row's K (its group index) can equal a label K
-        m.insert(0, "block", title)
-        m.insert(1, "label", [rows[i]["label"] for i in m["row"]])
-        m.insert(2, "colour", [rows[i]["colour"] for i in m["row"]])
-        m.insert(4, "theme", m["gene"].map(theme))
-        m["layer"] = layer
-        m["members"] = [",".join(str(x) for x in rows[i]["members"]) for i in m["row"]]
+        rows = D.block_rows(title, layer, labels, tokens, P.name_map(t), P.color_map(t), args.label_mode,
+                            args.max_members, args.name_genes, args.others_name, groups, mapping,
+                            missing=P.colmod.MISSING_HEX)
+        m, b = D.block_table(title, layer, pb, rows, genes, theme, fold, pseudobulk=pbs, markers=mk)
         frames.append(m)
-        present[title] = [g for g in genes if g in pb.index]
-        src = m["enrichment_source"].value_counts().to_dict()
-        info.append({"title": title, "layer": layer, "pseudobulk": pbs, "markers": mk,
-                     "rows": [{"K": int(r["K"]), "label": r["label"], "members": [int(x) for x in r["members"]],
-                               **({"group": r["group"]} if "group" in r else {})} for r in rows],
-                     "punkst_cells": int(src.get(D.SRC_PUNKST, 0)), "ratio_cells": int(src.get(D.SRC_RATIO, 0)),
-                     "absent_genes": [g for g in genes if g not in pb.index]})
+        info.append(b)
     unused = sorted(set(rows_spec) - used_keys)
     if unused:
         raise UserFixableError(f"--rows key(s) {unused} match no block title or layer (blocks: "
                                + ", ".join(f"{t} ({lay})" for t, lay, _, _ in blocks) + ")")
-    nowhere = [g for g in genes if not any(g in v for v in present.values())]
-    if nowhere:
-        raise UserFixableError(f"gene(s) in no block's pseudobulk: {', '.join(nowhere)} (check the spelling, or "
-                               "whether the gene is on the panel)")
-    for b in info:
-        if b["absent_genes"]:
-            log.warning("block '%s': %d gene(s) not in its pseudobulk, no dots: %s", b["title"],
-                        len(b["absent_genes"]), ", ".join(b["absent_genes"]))
-    tab = pd.concat(frames, ignore_index=True)
-    return tab[D.TIDY_COLS + D.DETAIL_COLS], info, pal
+    tab = D.join_blocks(frames, info, genes)
+    return tab, info, pal
 
 
 # ---------------------------------------------------------------- command
@@ -365,17 +274,31 @@ def _prefix(args):
 
 
 def run(args):
-    if not args.block and not args.tidy:
+    published = getattr(args, "published", None) or []
+    if not args.block and not args.tidy and not published:
         raise UserFixableError("give at least one --block TITLE=LAYER:PB.tsv[:MARKERS.tsv] (or --tidy TSV)")
+    if published and (args.block or args.tidy):
+        raise UserFixableError("--published draws the Catalog's published tables: drop "
+                               + ("--block" if args.block else "--tidy"))
     if args.block and args.tidy:
         raise UserFixableError("--tidy redraws a finished table: drop --block (or --tidy)")
     if args.block and not args.out:
         raise UserFixableError("--out/-o is required with --block")
+    if published:
+        if not args.out:
+            raise UserFixableError("--out/-o is required with --published")
+        if not getattr(args, "dataset", None):
+            raise UserFixableError("--published reads the tables the Dataset publishes: give it with -d")
+        if len(published) > 1 and not args.genes and not args.genes_tsv:
+            raise UserFixableError("several --published need the genes given: --genes 'THEME:G1,G2;THEME2:G3' or "
+                                   "--genes-tsv GENES.tsv")
+        if args.top < 1:
+            raise UserFixableError(f"--top must be 1 or more, not {args.top}")
     if args.vlim <= 0 or args.cell_mm <= 0:
         raise UserFixableError("--vlim and --cell-mm must be positive")
-    share_ref = _size_ref(args.size_ref)
+    share_ref = D.size_ref(args.size_ref)
     PL._start(args)
-    pal, info = None, []
+    pal, info, pub, picks = None, [], [], None
     if args.tidy:
         if not Path(args.tidy).exists():
             raise UserFixableError(f"--tidy table not found: {args.tidy}")
@@ -387,30 +310,29 @@ def run(args):
                         ", ".join(ignored), "was" if len(ignored) == 1 else "were")
         if args.genes or args.genes_tsv:   # reorder / subset the genes of the table
             gb = D.parse_genes(args.genes) if args.genes else D.read_genes_tsv(args.genes_tsv)
-            want = [g for _, gs in gb for g in gs]
-            miss = [g for g in want if g not in set(tab["gene"])]
-            if miss:
-                raise UserFixableError(f"gene(s) not in {args.tidy}: {', '.join(miss)}")
-            th = D.theme_of(gb)
-            tab = tab[tab["gene"].isin(want)].copy()
-            tab["theme"] = tab["gene"].map(th)
-            tab["_g"] = tab["gene"].map({g: i for i, g in enumerate(want)})
-            tab["_b"] = tab["block"].map({b: i for i, b in enumerate(dict.fromkeys(tab["block"]))})
-            tab["_r"] = tab.groupby("block", sort=False)["label"].transform(
-                lambda s: s.map({v: i for i, v in enumerate(dict.fromkeys(s))}))
-            tab = tab.sort_values(["_b", "_r", "_g"]).drop(columns=["_g", "_b", "_r"])
+            tab = D.reorder_tidy(tab, gb, args.tidy)
         gene_blocks = None
+    elif published:
+        pal = PL.Palette(args)
+        pub = published_blocks(args, pal)
+        if args.genes or args.genes_tsv:
+            gene_blocks = D.parse_genes(args.genes) if args.genes else D.read_genes_tsv(args.genes_tsv)
+        else:
+            gene_blocks, picks = pick_genes(pub, args.top)
+        tab, info, pal = build_table(args, gene_blocks, pal, pub)
     else:
         if not args.genes and not args.genes_tsv:
             raise UserFixableError("give the genes: --genes 'THEME:G1,G2;THEME2:G3' or --genes-tsv GENES.tsv")
         gene_blocks = D.parse_genes(args.genes) if args.genes else D.read_genes_tsv(args.genes_tsv)
         tab, info, pal = build_table(args, gene_blocks)
+    # the published counts are the model's, not molecules: the legends say so
+    legends = {"size_title": D.LITE_SIZE_TITLE, "cbar_title": D.LITE_CBAR_TITLE} if pub else {}
     fig, finfo = D.plot_dotplot(tab, title=args.title or "", vlim=args.vlim, cell_mm=args.cell_mm,
                                 size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size,
                                 block_title_align=args.block_title_align, theme_headings=args.theme_headings,
                                 theme_font_pt=getattr(args, "theme_font_pt", None),
                                 theme_valign=getattr(args, "theme_valign", "edge"),
-                                theme_wrap=getattr(args, "theme_wrap", "auto"))
+                                theme_wrap=getattr(args, "theme_wrap", "auto"), **legends)
     prefix = _prefix(args)
     params = {"blocks": [{k: b[k] for k in ("title", "layer", "pseudobulk", "markers", "rows")} for b in info],
               "tidy": args.tidy, "genes": finfo["genes"], "themes": finfo["themes"], "vlim": args.vlim,
@@ -430,6 +352,14 @@ def run(args):
     inputs = {"pseudobulk": [p for b in info for p in b["pseudobulk"]],
               "markers": [b["markers"] for b in info if b["markers"]], "genes_tsv": args.genes_tsv,
               "groups": args.groups, "tidy": args.tidy}
+    if pub:      # recorded only with --published, so every other Record stays as it was
+        params["published"] = [{"title": t, "layer": lay} for t, lay, _, _, _ in pub]
+        params["top"] = None if picks is None else args.top
+        params["counts_table"] = {t: key for t, _, _, _, key in pub}
+        inputs["counts_tables"] = [c for _, _, c, _, _ in pub]
+        inputs["marker_tables"] = [de for _, _, _, de, _ in pub if de]
+        if picks is not None:
+            notes["picked_genes"] = picks
     written, table_path = [], None
     if tools.is_dry_run():
         import matplotlib.pyplot as plt

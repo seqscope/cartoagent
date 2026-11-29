@@ -67,12 +67,8 @@ print; images under 300 dpi are warned about.
 
 ## Dot plots
 
-| Encoding | Rule |
-|---|---|
-| size | share of the gene's molecules held by the label within its method, c_gk / c_g over every label of the method; area ~ sqrt(share); legend 5/10/20/50/100 % |
-| colour | log₂ enrichment against the other labels of the same method in the same scope: punkst de-chisq fold change where the markers table has it, else the pseudobulk rate ratio with pseudocount 0.5; RdBu_r clipped at ±6 |
-| layout | one block per method with a bold header and a colour chip per row; themes bracketed on top; italic gene names below; rows ordered so the themes form a diagonal |
-| scope | one gene counts table per method and scope, made with `pseudobulk --hard --pool` for every layer (recipe: skill `compare-annotations`, section 1c) |
+One encoding for every marker dot plot: what size and colour mean, the legends and the colour limit are in skill
+`marker-dotplot`, `reference/dots.md` (the recipe is on that skill's commands page).
 
 Never scale across methods. `plot dotplot` writes the tidy table beside the figure; keep it, and redraw from it with
 `--tidy` when only the look changes, to another prefix than the first run (at the same prefix the redraw replaces

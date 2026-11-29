@@ -177,8 +177,17 @@ def sha256_file(path, max_bytes=None):
 def code_version(repo=None):
     """{commit (full), short, uncommitted_edits (bool), changed_files [...]} of the cartoagent checkout (cached
     per process), or {} when cartoagent is not run from a git checkout. Uncommitted edits are recorded, never
-    refused."""
-    repo = repo or paths.home()
+    refused. For the checkout itself (no `repo` given) it also holds `lite`: {commit, uncommitted_edits} of the
+    cartoagent-lite code in use (its own git checkout, the lite/ submodule), which draws some figures."""
+    if repo is None:
+        home = paths.home()
+        if home is None:
+            return {}
+        out = code_version(home)
+        lite = _lite_version()
+        if out and lite:
+            out["lite"] = lite
+        return out
     key = ("code", str(repo))
     if key in _VERSIONS:
         return dict(_VERSIONS[key])
@@ -195,10 +204,22 @@ def code_version(repo=None):
             # edited tracked files, plus new files of the package itself (code that runs but is not committed);
             # other untracked files (Runbook outputs, scratch) are not code
             changed = sorted({ln[3:].split(" -> ")[-1].strip() for ln in st.splitlines()
-                              if len(ln) > 3 and (not ln.startswith("??") or ln[3:].startswith("cartoagent/"))})
+                              if len(ln) > 3 and (not ln.startswith("??")
+                                                    or ln[3:].startswith(("cartoagent/", "cartoagent_lite/")))})
             out = {"commit": full, "short": full[:7], "uncommitted_edits": bool(changed), "changed_files": changed}
     _VERSIONS[key] = out
     return dict(out)
+
+
+def _lite_version():
+    """{commit, uncommitted_edits} of the cartoagent-lite folder in use when it is a git checkout, else {}."""
+    key = ("lite",)
+    if key not in _VERSIONS:
+        from cartoagent import lite
+        f = lite.folder()
+        v = code_version(f) if f is not None and (Path(f) / ".git").exists() else {}
+        _VERSIONS[key] = {"commit": v["commit"], "uncommitted_edits": v["uncommitted_edits"]} if v else {}
+    return dict(_VERSIONS[key])
 
 
 def tool_versions():

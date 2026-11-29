@@ -367,8 +367,21 @@ A saved CartoScope session, identified by an id and opened by its link: the Data
 with their colours and every ROI of the session. It names a view, not a Dataset. A Bookmark is saved Public or
 Unlisted; Unlisted means not listed, and anyone with the id can open it. cartoagent reads Bookmarks only when the
 user has set up the read, and saves one only in the user's browser, with the user's approval for that Bookmark,
-always Unlisted.
+always Unlisted. A Bookmark kept as a file is a Bookmark file.
 _Avoid_: saved session, snapshot, save point
+
+**Bookmark file**:
+The JSON file CartoScope downloads and uploads with no account (Save and share current work > Offline > Download;
+the Bookmark button of the catalog page): the same Dataset, view, layers and ROIs as a Bookmark, kept as a local
+file. cartoagent writes one from Bookmark settings with no browser, checks one against the analysis and reads one
+back into ROI files (`cartoagent bookmark`). Writing one, and opening it in a CartoScope page that is not signed
+in, need no approval.
+_Avoid_: offline bookmark (in prose), session file, bookmark JSON
+
+**Bookmark settings**:
+The small YAML file a Bookmark file is written from: a title, the Dataset by its Catalog address (or an Alias),
+the layers to show bottom first, the ROI files and the view. It lives in the Runbook beside the ROI files it names.
+_Avoid_: bookmark config, bookmark spec
 
 ### Knowledge
 

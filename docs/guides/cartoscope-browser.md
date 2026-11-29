@@ -62,9 +62,9 @@ Save is disabled, sign in and tell it to go on.
 
 | What | You are asked |
 |---|---|
-| opening a Dataset or a Bookmark, reading the page, reading or downloading ROIs | nothing (these are reads) |
+| opening a Dataset, a Bookmark or a Bookmark file, reading the page, reading or downloading ROIs, downloading a Bookmark file | nothing (these are reads) |
 | uploading ROIs, renaming or deleting ROIs, burst drawing, uploading factor names | once per batch: the agent shows the host, the Dataset, the count and the titles (or the names file and layers) and waits for your yes |
-| saving a Bookmark | every time, on its own: the agent shows the title, the description and "Unlisted", and saves only after your yes |
+| saving an online Bookmark (a link) | every time, on its own: the agent shows the title, the description and "Unlisted", and saves only after your yes |
 
 Bookmarks the agent saves are always **Unlisted**: not listed in CartoScope, but anyone who has the link can open
 it. The agent never makes a Bookmark Public; you can change that yourself in CartoScope. Factor names are uploaded
@@ -88,6 +88,19 @@ public copy there is no browser session; the agent offers the commands that need
 **Bookmarks do not cross domains.** A Bookmark saved on `test.cartoscope.app` does not open on
 `main.cartoscope.app`, and the reverse. To look at the same Dataset on the other host, open its launch link there
 (`cartoagent cartoscope url -d <dataset> --host <host>`).
+
+## Bookmark files
+
+A Bookmark can also be a file, which needs no account at all. The agent writes one from a short settings file
+(the Dataset, the layers, the ROI files and the view) with `cartoagent bookmark write`, checks it against the
+analysis with `cartoagent bookmark check`, and gives it to you. To open it: go to `https://test.cartoscope.app/datasets`,
+click **Bookmark** at the top right, choose the file, click **Preview**, then **Open bookmark**. To keep what you
+see as a file: click **Save and share current work** (the bookmark icon), type a title and a description (it needs both) and, with no account, click
+**Download**; give the file to the agent, which checks it and reads its ROIs back with `cartoagent bookmark read`.
+Nothing of this asks for your approval, because nothing is saved online. Bookmark files are meant for the test site
+for now (`--site` or `CARTOAGENT_LITE_CARTOSCOPE_SITE` changes it). On that site a file does not bring back a
+rotation or a flip of the map, and a file whose Dataset was changed by hand opens without a warning, so the agent
+checks any file that came from elsewhere before relying on it.
 
 ## Optional: reading Bookmarks without a browser
 

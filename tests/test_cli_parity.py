@@ -515,6 +515,13 @@ BASELINE_OPTIONS = {
     'annotate view handoff': '--layer --region',
     'annotate view handoff-done': '--bookmark --id',
     'annotate view serve': '--host --port',
+    'bookmark': '',
+    'bookmark check': '--colors --dataset --draft-names --names --report --rois --runbook --settings --tol-um',
+    'bookmark read': '--out',
+    'bookmark script': '',
+    'bookmark script download': '--description --name --save-as --title',
+    'bookmark script upload': '--name --site',
+    'bookmark write': '--colors --dataset --draft-names --names --out --runbook --site',
     'cartoscope': '',
     'cartoscope script': '',
     'cartoscope script alias-upload': (
@@ -846,9 +853,9 @@ BASELINE_OPTIONS = {
         '--block --block-title-align --caption-file --caption-hide --caption-text --cell-mm --colors '
         '--dataset --dpi --draft-names --dump-spec --font-size --genes --genes-tsv --groups --hide-text '
         '--label-mode --list-caption --list-caption-fields --list-texts --max-members --name-genes '
-        '--names --others-name --out --rows --runbook --sample --set --size-ref --size-scale --spec '
-        '--text --theme-font-pt --theme-headings --theme-valign --theme-wrap --tidy --title --trim '
-        '--trim-margin-mm --vlim'
+        '--names --others-name --out --published --rows --runbook --sample --set --size-ref '
+        '--size-scale --spec --text --theme-font-pt --theme-headings --theme-valign --theme-wrap --tidy '
+        '--title --top --trim --trim-margin-mm --vlim'
     ),
     'plot marker-shares': (
         '--caption-file --caption-hide --caption-text --colors --dataset --dots --dpi '

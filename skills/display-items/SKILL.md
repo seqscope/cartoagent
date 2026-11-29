@@ -91,8 +91,8 @@ the Report then says: section 10, step i).
 Every marker dot plot uses one encoding; do not invent another (CPM, min-max colour, row-normalised size), and
 never draw one with your own plotting code:
 
-- `plot dotplot`: the recipe, from the gene counts tables to the figure, is in skill `compare-annotations`,
-  section *Marker genes by label (dot plot)*. What it looks like: one block of rows per method with a bold
+- `plot dotplot`: the recipe, from the gene counts tables to the figure, and what every dot means are in skill
+  `marker-dotplot` (its `reference/dots.md`). What it looks like: one block of rows per method with a bold
   header and a colour chip per row, gene themes bracketed on top, italic gene names below; never scaled across
   methods. For a kept figure, keep its table `<out>.dotplot.tsv` and change only the look with `--tidy`
   (`--cell-mm`, the order of the genes), so that the numbers do not move.

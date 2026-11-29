@@ -1,10 +1,9 @@
 ---
 name: review-in-cartoscope
 description: >
-  Have the user check a short list of cells or regions by eye in CartoScope and bring the verdicts back into the
-  analysis: build the review set and its verification sheet, stage it, save an Unlisted Bookmark only after the
-  user approved it, and merge the verdicts. Use for "check these cells in CartoScope", "is this spillover",
-  "merged cells?", "make a review bookmark", "verification sheet", "verdicts", "send to CartoScope".
+  Have the user check a few cells or regions by eye in CartoScope and bring the verdicts back: the review set and
+  its verification sheet, a checked Bookmark file, the verdicts merged. Use for "check these cells
+  in CartoScope", "is this spillover", "merged cells?", "review bookmark", "verification sheet", "verdicts".
 ---
 
 # Review in CartoScope
@@ -12,9 +11,10 @@ description: >
 **Scope in full.** Have the user check a short list of cells or regions by eye in CartoScope and bring the verdicts
 back into the analysis: choose and record the selection rule, build the review set and its verification sheet (`roi
 review build`), stage it (`cartoscope stage`), prepare the session with one Playwright script (`cartoscope script
-review-session`), save it as an Unlisted Bookmark only after the user approved that Bookmark (`cartoscope script
-save-bookmark`), hand the Bookmark and the sheet to the reviewer, and merge the verdicts by cell id (`roi review
-merge`). Also: cells as ROIs (`roi from-cells`, burst draw where segmentation fails), regions sent from a local
+review-session`), write and check the Bookmark file (`bookmark write`, `bookmark check`; skill
+`cartoscope-bookmark`), hand the file and the sheet to the reviewer, read the file the reviewer sends back
+(`bookmark read`), and merge the verdicts by cell id (`roi review merge`). An Unlisted Bookmark (`cartoscope script
+save-bookmark`) only when the user asks for a link, after approving that Bookmark. Also: cells as ROIs (`roi from-cells`, burst draw where segmentation fails), regions sent from a local
 annotation page, and approved factor names in the review Bookmark (`cartoscope script alias-upload`). Use for
 "check these cells in CartoScope", "is this spillover", "merged cells?", "make a review bookmark", "verification
 sheet", "verdicts", "send to CartoScope", "upload the factor names to the bookmark".
@@ -25,8 +25,9 @@ molecules together. This skill turns a short list into ROIs a reviewer can walk 
 the verdicts back onto the analysis table.
 
 Browser rules (driver, setup, permission gates) are in `skills/cartoscope-browser/SKILL.md`; read it first. In
-short: reads are free; the ROI upload and an alias upload are each confirmed once per batch; the Bookmark is
-approved on its own and is always Unlisted; never sign in for the user. Check its step 0 first
+short: reads are free, and so are writing a Bookmark file and opening it in a page that is not signed in; the ROI
+upload and an alias upload are each confirmed once per batch; an online Bookmark is approved on its own and is
+always Unlisted; never sign in for the user. Check its step 0 first
 (`capabilities.browser` of `cartoagent --json info`): local data opens only through its verified public copy, which
 shows the public copy and refuses Layers only the local run holds; with no public copy there is no browser review: offer
 maps of each ROI instead (`roi show`, `draw factors`, `draw cells`; skill `spatial-maps`) for the user to judge.
@@ -95,30 +96,47 @@ cartoagent cartoscope script review-session -d <ds> -s <sample> --rois .playwrig
   the launch URL, so a rerun is a new session.
 - Look at the session (one screenshot) before asking for the save.
 
-## 5. Ask, then save the Bookmark
+## 5. Write and check the Bookmark file
 
-Show the user the title, the description (layers, the group token, the first ROI) and "Unlisted". Only after the
-user approves this Bookmark:
+The review Bookmark is a file (skill `cartoscope-bookmark`): no account, no approval. Write a settings file in the
+review set's folder (`<set>/review.bookmark.yaml`): the Dataset, the layers of step 4 bottom first (backgrounds,
+factor layers with their mode, each gene as its own layer with its colour), the review ROIs (`rois:` naming
+`rois_native.json`) and the view (`fit: rois`, or a `box:` around the first ROI). Then:
 
 ```bash
-cartoagent cartoscope script save-bookmark --title '<title>' --description '<what it shows>' \
-    --rois .playwright-mcp/<set> -o .playwright-mcp/<set>/save.js
+cartoagent bookmark write <set>/review.bookmark.yaml
+cartoagent bookmark check <set>/review.bookmark.json --settings <set>/review.bookmark.yaml
 ```
 
-Run it once in the same tab. It returns the URL and `restoreOk` (a fresh restore compared with the saved
-session). Record the URL in the note above the step that made the review set; a later Bookmark of the same set supersedes
-it (mark the old one, keep it).
+`check` must end with "The Bookmark matches the analysis." Factor names come from the Runbook's Names table
+(approved rows; draft rows only with `--draft-names`, and then the description says "draft names"). A gene group, a
+hidden factor or a solo set is not written to a file yet: list genes one per layer, or use the session of step 4
+and the online route below. Write the settings, `write` and `check` as steps of the notebook that made the set.
 
 ## 6. Hand over
 
-Give the reviewer the Bookmark link and the sheet (`verification_sheet.tsv`), and say:
+Give the reviewer the Bookmark file and the sheet (`verification_sheet.tsv`), and the steps (no account needed):
 
-- the Bookmark restores lazily: ROIs after a few seconds, the gene groups after up to a minute;
+- open `<site>/datasets` (the test site for now), click **Bookmark** (top right), choose the file, click
+  **Preview**, then **Open bookmark**; the Dataset opens with the layers, the ROIs and the view of the file;
+- the session loads lazily: ROIs after a few seconds, gene layers after up to a minute;
 - walk the ROIs in the sheet's `list_order` with the ROI drawer's list or a layer row's "Align Center"; the layer
   search box with the group token narrows the list;
-- a factor layer saved with a solo set comes back hidden and without the solo applied: show the row, open the
-  Factor drawer from the row, double-click any tile twice;
-- fill `verdict` (vocabulary: [reference/verdicts.md](reference/verdicts.md)) and `note`, one row per ROI.
+- fill `verdict` (vocabulary: [reference/verdicts.md](reference/verdicts.md)) and `note`, one row per ROI;
+- when ROIs were added or redrawn, save the session as a file: **Save and share current work**, a title and a description (both are needed), Offline,
+  **Download**; send the file back.
+
+A returned file: `cartoagent bookmark check <file> --settings <set>/review.bookmark.yaml` says what changed, and
+`cartoagent bookmark read <file> -o <set>/returned` turns it into ROI files and settings.
+
+To open the file in a browser yourself, `cartoagent bookmark script upload <file>` writes the Playwright steps
+(no sign-in). **Online:** only when the user asks for a link, show the title, the description (layers, the group
+token, the first ROI) and "Unlisted", and after the user approves this Bookmark run `cartoagent cartoscope script
+save-bookmark --title '<title>' --description '<what it shows>' --rois .playwright-mcp/<set> -o
+.playwright-mcp/<set>/save.js` once in the tab of step 4. Record the URL in the note above the step that made the
+review set; a later Bookmark of the same set supersedes it (mark the old one, keep it). A factor layer saved
+online with a solo set comes back hidden and without the solo applied: show the row, open the Factor drawer from
+the row, double-click any tile twice.
 
 Optional: approved factor names in the review Bookmark, [reference/aliases.md](reference/aliases.md).
 
@@ -130,7 +148,7 @@ cartoagent roi review merge --sheet <set>/verification_sheet.tsv --cells cells.t
 ```
 
 The verdict outranks the automated call for those cells. Re-read the result with the verdicts, cite the
-Bookmark next to it, and report the counts per verdict and class. An empty verdict means "not reviewed"; report
+Bookmark file (or link) next to it, and report the counts per verdict and class. An empty verdict means "not reviewed"; report
 those cells as such, not as clean.
 
 ## References

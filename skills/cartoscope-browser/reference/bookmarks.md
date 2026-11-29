@@ -1,11 +1,22 @@
-# Bookmarks: save, restore, record
+# Bookmarks: files first; save, restore, record
+
+## Files first
+
+A Bookmark is first a file: CartoScope downloads and uploads it with no account (skill `cartoscope-bookmark`).
+Write it from a settings file (`cartoagent bookmark write`), check it (`cartoagent bookmark check`), open it on the
+catalog page (**Bookmark**, **Preview**, **Open bookmark**) and download the session as a file (**Save and share
+current work** > Offline > **Download**), then check and read that file (`cartoagent bookmark read`). No approval
+is needed for any of this. The rest of this page is about online Bookmarks (a link), which need the user's account
+and are saved only when the user asks for a link.
+
+## Online Bookmarks
 
 A Bookmark is CartoScope's only saved state. It keeps the view, the layers with their colours and settings, every
 ROI of the session and the factor names (aliases) uploaded to each factor layer. Anything else in a tab is lost
 when the tab closes. cartoagent saves a Bookmark only in the user's browser, only after the user approved that one
 Bookmark, and always Unlisted. Unlisted means not listed: anyone who has the id can open it.
 
-## Saving (approved on its own)
+## Saving online (approved on its own)
 
 1. Ask for the approval of this one Bookmark: title, description, Unlisted. The description says what the
    Bookmark shows (layers, ROIs and their group token, the first ROI to look at) and "draft names" when draft
@@ -54,6 +65,7 @@ conversation.
 | Kept | Not kept, or not applied |
 |---|---|
 | view (centre, zoom), layers and their order, colours, gene-group radius and opacity, a hidden factor layer, the factor layer's mode | polygons drawn but not created as ROIs |
+| a Bookmark file: the same, and ROI renames (the file holds the titles as they are at download) | a Bookmark file on the test site: rotation and flip are not restored; files over 50 MB or with more than 1000 layers and ROIs are refused |
 | every ROI with its title, colour and geometry | the Factor-drawer solo set: stored, but not applied to the map on restore. Show the row, open the Factor drawer from the row, double-click any tile twice |
 | uploaded factor names (aliases), per factor layer | ROI load status: ROIs show *Loading* until someone presses "Load all ROI data" (the Bookmark does not need it) |
 
@@ -75,7 +87,8 @@ saved data is not damaged, but the session becomes unreadable. So:
 
 ## Size
 
-One save stores the whole session as one database item of at most 400 KB. Many detailed ROIs can exceed it:
+The 400 KB rule is for online Bookmarks only; a Bookmark file may be up to 50 MB with up to 1000 layers and ROIs.
+One online save stores the whole session as one database item of at most 400 KB. Many detailed ROIs can exceed it:
 `cartoscope stage` flags files over 400 KB, and `cartoagent roi pack` simplifies a large set to fit one Bookmark.
 
 ## Reading a Bookmark without a browser

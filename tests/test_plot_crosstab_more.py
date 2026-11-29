@@ -385,6 +385,11 @@ def head_package(dest):
         return None
     with tarfile.open(tar) as tf:
         tf.extractall(dest, filter="data")
+    # cartoagent-lite is a submodule, so `git archive` leaves it out; the package of the last commit imports it at
+    # start. Give it this checkout's lite/ (a link), as a real checkout has.
+    lite = REPO / "lite"
+    if (lite / "cartoagent_lite").is_dir() and not (dest / "lite").exists():
+        (dest / "lite").symlink_to(lite, target_is_directory=True)
     return dest
 
 

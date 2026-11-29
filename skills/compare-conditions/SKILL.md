@@ -1,9 +1,8 @@
 ---
 name: compare-conditions
 description: >
-  Compare two regions of one Sample, or the Samples of a Multi-sample dataset, with cartoagent: which punkst test
-  to use, composition, differential expression within factors or cell types, factor abundance across Samples,
-  volcano and dot plots, and what not to conclude. Use for "what differs between X and Y", "disease vs control",
+  Compare two regions of one Sample, or the Samples of a Multi-sample dataset, with cartoagent: which punkst test,
+  composition, DE within factors or cell types, factor abundance, volcano plots, what not to conclude. Use for "what differs between X and Y", "disease vs control",
   "DE", "volcano", "region A vs B", "differential abundance", "donor effect".
 ---
 
@@ -13,7 +12,7 @@ description: >
 which punkst test to use when; composition with coverage; DE within each factor (`de region`, `de samples`,
 `--method pois|nb`), label-free (`de genes`) or the quick chi-square (`markers --compare`); cell-type DE across
 Samples (`sc mex`, `de cells`); factor abundance with one Sample as one observation (`da samples`,
-`--descriptive`); the Sample sheet (`samples profile`); volcano and dot plots; distance trends (`profile
+`--descriptive`); the Sample sheet (`samples profile`); volcano and DE plots; distance trends (`profile
 distance`); gene-set ORA. Explains direction (beta > 0 = higher in B), fdr, low_n, absent_in and what NOT to
 conclude. Use for "what differs between X and Y", "disease vs control", "which genes are up in X", "DE",
 "conditional DE", "volcano", "region A vs B", "structure vs rest", "differential abundance", "which programs expand

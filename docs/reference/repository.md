@@ -40,6 +40,7 @@ cartoagent/                       Python package
   modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
   sections.py                     Tissue sections: the code of cartoagent-lite (lite/cartoagent_lite/sections.py) with exit-4 errors and cartoagent's review figure style
+  bookmark_file.py                Bookmark files: the code of cartoagent-lite (lite/cartoagent_lite/bookmark_file.py) with exit-4 / exit-5 errors and a fetcher over cartoagent's cache
   lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
   stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
@@ -51,13 +52,13 @@ cartoagent/                       Python package
   points.py                       jittered molecule points and their rasterisation (draw molecules)
   colors.py                       colour tables per Layer: Catalog tables, palettes, punkst --in-color
   orient.py                       image orientation of maps (--orient, --rotate-deg)
-  plotting.py                     matplotlib helpers: style, mm sizes, PDF+PNG save, scale bars, legends
+  plotting.py                     matplotlib helpers: PDF+PNG save, scale bars, legends; the figure style, mm sizes and dot matrix are cartoagent-lite's (lite/cartoagent_lite/figstyle.py)
   trim.py                         --trim: a figure saved with no blank border (measuring, cutting, an exact width kept by laying out again)
   legend_corner.py                the keys of a figure (dot sizes, colour bar, a note) in its empty lower-left corner, measured after drawing; --legend-pos and --legend-rotate
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
   overlays.py                     marks drawn over a map from a YAML file (`plot panel --overlay FILE`): lines, polygons, circles and markers in the image's µm frame and orientation
-  dotplot.py                      chosen marker genes by label, for one or several layers (`plot dotplot`): share within method, punkst fold change else rate ratio
+  dotplot.py                      marker dot plot (`plot dotplot`): the code of cartoagent-lite (lite/cartoagent_lite/dotplot.py) with exit-4 errors and warnings on cartoagent's logger
   figure_commands.py              which command makes which figure or table: the one list behind `agents figures`, the table in the core skill and the example at the end of each `--help`
   figspec.py                      figure specs: `--spec`, `--set`, `--text`, `--dump-spec`, `--list-texts` on every figure command (option values typed by the option's own argparse action; drawn text reworded before each save), the Record's `params.spec` and `inputs.spec`
   images.py                       compact images for Summaries and reports (lossless WebP)
@@ -69,7 +70,7 @@ cartoagent/                       Python package
   nb.py                           the cell helper of a notebook: each call (a cartoagent command or a saved script) runs as one step in its own process and writes its Record; the cells of the Report notebook (number, figure, sankey, data_table, judgement, claim, lead)
   notebook/                       the notebook core: parse.py (reading a notebook's cells and steps), hashing.py, layout.py (the folders of a Runbook in the notebook layout), runfile.py (the run file beside a notebook), status.py (the state of each notebook, judged from disk), stored.py (the one rule for whether a notebook file holds the outputs of a run), runner.py (a run in a fresh session), pipes.py (a session that needs no local connection, for a shell that may not open one)
   viewer/                         the interactive map of a notebook: description.py (the view description and its draw commands), coords.py, resolve.py (the files and styles of a description), widget.py (the map shown in a cell), host.py, js/ (sources of the map), static/ (the built bundle)
-  tsv.py                          TSV helpers (read by header name)
+  tsv.py                          TSV helpers (read by header name): cartoagent-lite's (lite/cartoagent_lite/tables.py)
   runbook.py                      Runbook create, check, promote
   pages/                          the pages of a Runbook for a web browser: front_page.py (index.html), prompt_page.py (prompt.html), report_cell.py (the first cell of the Report notebook), context.py (the notebooks, prompt and claims of one Runbook, read once), write.py (writes them and removes the files of earlier versions)
   transcript.py                   a Runbook's Transcript: a Claude Code session or another agent's JSON-lines log -> Markdown; any other export is kept as it is
@@ -169,6 +170,7 @@ cartoagent/                       Python package
                                   (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours)
     report.py                     `report export|recheck|convert`: the Report of a Runbook with notebooks (or a Draft report), the record of re-checks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
+    bookmark.py                   `bookmark write|check|read|script`: Bookmark files from settings, checked against the analysis, read back; upload / download steps
     annotate.py                   `annotate <subcommand>`: name every Factor of a Layer jointly from its evidence
                                   (plugins in _annotate/: evidence, call, run, candidates, apply, verify, ingest,
                                   reference, markers-ref, packets, gate, view, status / round / stop, combine,

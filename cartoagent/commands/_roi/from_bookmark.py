@@ -42,7 +42,8 @@ def register(sub):
                     "(<out>.<layer>.colors.tsv). Opt-in: needs CARTOAGENT_APPSYNC_ENDPOINT and "
                     "CARTOAGENT_COGNITO_IDENTITY_POOL (or ~/.config/cartoagent/cartoscope.json); without them it "
                     "exits 4, and the browser route (cartoscope-browser skill) is the fallback. ROI assets without "
-                    "geometry exit 5 and nothing is written. Bookmarks are never changed.")
+                    "geometry exit 5 and nothing is written. Bookmarks are never changed. For a Bookmark file use "
+                    "`cartoagent bookmark read`.")
     p.add_argument("bookmark", metavar="BOOKMARK_ID|URL", type=stripped,
                    help="the Bookmark id, or the CartoScope link that carries it (…/dataset?bookmark=<id>)")
     sel = p.add_mutually_exclusive_group()

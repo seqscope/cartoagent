@@ -1,18 +1,18 @@
 ---
 name: cartoscope-browser
 description: >
-  Work in CartoScope itself, in the user's own browser, for the few things that need it: view a Dataset or
-  Bookmark, get drawn ROIs out as GeoJSON, upload, rename or delete ROIs, burst-draw, upload factor names, save
-  an Unlisted Bookmark; with the permission gates. Use for "open this in CartoScope", "download the ROIs I drew",
-  "upload these ROIs", "burst draw", "save a bookmark", "Playwright", "Claude in Chrome".
+  Work in CartoScope itself, in the user's own browser: view a Dataset, download drawn ROIs, upload,
+  rename or delete ROIs, burst-draw, upload factor names, an Unlisted Bookmark when asked; the permission gates.
+  Use for "open this in CartoScope", "download the ROIs I drew", "upload these ROIs", "burst draw",
+  "Playwright", "Claude in Chrome".
 ---
 
 # CartoScope in the browser
 
 **Scope in full.** Work in CartoScope itself, in the user's own browser, for the few things that need it: viewing a
 Dataset or a Bookmark, getting the ROIs of a live session out as GeoJSON, putting ROIs in (upload), renaming or
-deleting them, burst-drawing many ROIs, uploading factor names (aliases), and saving the session as an Unlisted
-Bookmark. Covers whether the Dataset opens there (remote, or local via a verified public copy; else headless), the
+deleting them, burst-drawing many ROIs, uploading factor names (aliases), opening and downloading Bookmark files
+(no account), and saving the session as an Unlisted Bookmark when the user asks for a link. Covers whether the Dataset opens there (remote, or local via a verified public copy; else headless), the
 driver (a Playwright MCP server, or Claude in Chrome), session setup (`cartoscope url`, browser modules,
 window._cartoCatalog), the permission gates (reads free; session changes confirmed once per batch; each Bookmark
 approved on its own, always Unlisted; never sign in for the user), and which browser numbers have a headless
@@ -21,8 +21,10 @@ ROIs", "burst draw", "save a bookmark", "load this bookmark", "ROI Stats", "uplo
 "Playwright", "Claude in Chrome".
 
 CartoScope runs in the user's browser and keeps its state in one tab: the Dataset, the layers, the ROIs and the
-view. Nothing in that tab is saved until a Bookmark is saved. cartoagent drives that tab only in the user's own
-browser profile, which the user signed into themselves (`docs/adr/0007-driving-cartoscope-in-the-browser.md`).
+view. Nothing in that tab is saved until a Bookmark is saved, as a file or online. cartoagent drives that tab only
+in the user's own browser profile, which the user signed into themselves
+(`docs/adr/0007-driving-cartoscope-in-the-browser.md`); opening or downloading a Bookmark file needs no sign-in, so
+it may also run in a browser that is not signed in.
 Setup for a person: `docs/guides/cartoscope-browser.md`.
 
 ## Step 0: can this Dataset open in CartoScope?
@@ -58,7 +60,9 @@ was measured.
 | genes enriched in an ROI (ROI Stats > Gene) | `cartoagent genes enrich -d <ds> -s <sample> -r <roi>.geojson [--background <bg>.geojson] -o <out>` (default background: the ROI's bounding box, not the whole section), or within each factor `cartoagent markers -r <roi>.geojson --rest -o <out>` |
 | two ROIs compared (Comparison) | `cartoagent markers --compare -r <a> -r <b>` (quick chi-square), `cartoagent de region -r <a> -r <b>` (punkst conditional DE) |
 | Comparison > Conditional counts | `cartoagent pseudobulk --hard --long -r <a> -r <b>` (matched 99.8% of browser rows; `skills/compare-conditions/reference/cartoscope-conditional.md`) |
-| the ROIs of a saved Bookmark | `cartoagent roi from-bookmark <id or link> -o <prefix>` (opt-in; exit 4 "not configured" sends you here) |
+| a Bookmark of the analysis (layers, ROIs, view) | `cartoagent bookmark write <settings>.yaml` (a Bookmark file, no browser; skill `cartoscope-bookmark`) |
+| the ROIs of a Bookmark file | `cartoagent bookmark read <file>.json -o <prefix>` |
+| the ROIs of a saved online Bookmark | `cartoagent roi from-bookmark <id or link> -o <prefix>` (opt-in; exit 4 "not configured" sends you here) |
 | one ROI per segmented cell | `cartoagent roi from-cells ...` (`skills/define-regions/SKILL.md`) |
 | a map or a figure | `cartoagent draw ...` (`skills/spatial-maps/SKILL.md`) |
 
@@ -72,12 +76,13 @@ the browser's own fold-change and p-value columns when the user asks for those e
 These are rules, not defaults. Say them to the user the first time you drive the browser in a session.
 
 - **Reads need nothing.** Opening a launch URL or a Bookmark, reading the page, reading ROIs or grids, and
-  downloading the ROIs as GeoJSON are reads.
+  downloading the ROIs as GeoJSON are reads. Writing a Bookmark file and opening it in a page that is not signed in
+  are reads: no approval. Downloading the session as a Bookmark file (Offline) is a read too.
 - **Session changes are confirmed once per batch.** ROI upload, rename and delete, burst draw, and alias upload
   change the tab's session (not anything saved). Before each batch, show: the host and Dataset (Sample), what will
   happen, the count, and the list of titles (or old -> new names, or the layers and the names file). Wait for a
   yes; then run the whole batch. A new or changed batch is a new confirmation.
-- **Each Bookmark is approved on its own.** A Bookmark save is an online write under the user's account. Show the
+- **Each online Bookmark is approved on its own.** An online Bookmark save is a write under the user's account. Show the
   title, the description (what it shows: layers, ROIs, first ROI; "draft names" when draft names were uploaded)
   and the visibility, which is always **Unlisted**. Never Public; a Public Bookmark is a choice the user makes in
   CartoScope by hand. One approval = one save; never save in a loop or retry a save without asking (a second save
@@ -86,7 +91,8 @@ These are rules, not defaults. Say them to the user the first time you drive the
   Save button is greyed out); ask the user to sign in themselves in that browser profile.
 - **Host.** The default host is `main.cartoscope.app`; use `test.cartoscope.app` only when the user says so
   (`--host test.cartoscope.app`). Bookmarks do not cross domains: a Bookmark of one host does not open on the
-  other.
+  other. Bookmark files are opened on the test site for now (`cartoagent bookmark ... --site`, or
+  `$CARTOAGENT_LITE_CARTOSCOPE_SITE`, a setting of its own).
 - **Nothing leaves the machine** except what CartoScope itself does in the user's tab. Downloads go to local
   files; the loopback server (`cartoscope serve`) binds to 127.0.0.1 only.
 
@@ -182,6 +188,15 @@ the first number, the colour and the maximum count first. Procedure, the exact t
 
 ## Bookmarks
 
+A Bookmark is first a file (skill `cartoscope-bookmark`): no account, no approval. Write it from a settings file
+with `cartoagent bookmark write`, check it with `cartoagent bookmark check`, open it with the upload steps
+(`cartoagent bookmark script upload`, or the user's own clicks on the catalog page: **Bookmark**, **Preview**,
+**Open bookmark**), and get a session back as a file with **Save and share current work** > Offline > **Download**
+(`cartoagent bookmark script download`), then `bookmark check` and `bookmark read` it. Save an online Bookmark only
+when the user asks for a link:
+
+**Online (signed in)**
+
 - **Save** (approved on its own, always Unlisted): `cartoagent cartoscope script save-bookmark --title '<t>'
   --description '<d>' --rois <set> -o .playwright-mcp/<name>/save.js`, run once in the tab that holds the session.
   It refuses a guest session, selects and checks Unlisted, reads the URL from the clipboard and compares a fresh
@@ -189,7 +204,8 @@ the first number, the colour and the maximum count first. Procedure, the exact t
   themselves, or you do it after the approval; never choose Public.
 - **Record** every Bookmark in the Runbook, in the note above the step whose result it belongs to: the full URL, title, date, host
   and what it shows. A newer Bookmark supersedes an older one: mark the old row superseded, never delete it.
-- **Read**: open the link (a read), or `cartoagent roi from-bookmark` (headless, opt-in).
+- **Read**: open the link (a read), or `cartoagent roi from-bookmark` (headless, opt-in). A file: `cartoagent
+  bookmark read`.
 
 What a Bookmark keeps and loses, restore timing, title collisions and the 400 KB limit:
 [reference/bookmarks.md](reference/bookmarks.md).
@@ -210,7 +226,7 @@ user's own words: [reference/cartoscope-ui.md](reference/cartoscope-ui.md).
 ## References
 
 - [reference/harness.md](reference/harness.md): Playwright MCP and Claude in Chrome limits, reading large results
-- [reference/bookmarks.md](reference/bookmarks.md): save, restore, record, what a Bookmark holds
+- [reference/bookmarks.md](reference/bookmarks.md): files first; save, restore, record, what a Bookmark holds
 - [reference/upload.md](reference/upload.md): the ROI upload format and measured behaviour
 - [reference/roi-stats.md](reference/roi-stats.md): ROI Stats and Comparison in the browser, and the commands that do the same without the browser
 - [reference/burst-draw.md](reference/burst-draw.md): burst draw with the exact Web-Mercator transform

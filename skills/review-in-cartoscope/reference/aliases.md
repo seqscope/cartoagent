@@ -1,5 +1,9 @@
 # Factor names in a review Bookmark (alias upload)
 
+Names go into a Bookmark file first, through the settings' `names:` line or the Runbook's Names table (skill
+`cartoscope-bookmark`, `cartoagent bookmark write`); no browser and no account. The alias upload below, into a
+signed-in tab, is the online route, for when the user asks for a link.
+
 A reviewer reads a factor layer more easily with names than with numbers. CartoScope keeps uploaded names
 (aliases) per factor layer as session state, and a Bookmark save stores them with the layer. An upload never
 changes what other people see in the Catalog, and the old Bookmark is never changed: the names reach a new

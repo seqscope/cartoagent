@@ -1,6 +1,6 @@
 # cartoagent-lite is the base; cartoagent is built on it
 
-Decided 2026-11-28. Status: steps 1 to 3 are done; the later steps are not built yet.
+Decided 2026-11-28. Status: steps 1 to 3 and 7 are done; the other steps are not built yet.
 
 Two packages serve two ways of working, and one is a subset of the other.
 
@@ -57,6 +57,8 @@ Two packages serve two ways of working, and one is a subset of the other.
    binary can be had. Results folder and the zip of it.
 5. Pack each lite skill as one folder with the code it needs, for claude.ai chat.
 6. Replace cartoagent's remaining copies of lite code skill by skill.
+   The marker dot plot is the first: its drawing, numbers and style are in lite; lite draws it for a deployed
+   Dataset from the published tables.
 7. Bookmarks as files. The CartoScope at test.cartoscope.app can download a Bookmark as a JSON file and
    upload one from its catalog page, with no account. The file form was read from the site on 2026-11-28
    (`format: cartoscope-bookmark`, `version: 1`; ROIs as GeoJSON in micrometres; links taken from
@@ -75,6 +77,15 @@ Two packages serve two ways of working, and one is a subset of the other.
      use files.
    Known limits of the test build: rotation and flip are not restored from a file; a file whose Dataset
    was changed by hand is accepted without a warning.
+   Built as `cartoagent_lite.bookmark_file` (with `cartoagent_lite.miniyaml`), called by `cartoagent
+   bookmark write | check | read | script`; skill `cartoscope-bookmark` is shared. The first version refuses
+   or reports, never guesses: gene groups, hidden factors, Multi-sample datasets, Datasets outside S3,
+   rotation and flip, and online Bookmarks are not written.
+   Live test on the test site, not signed in, 2026-11-28, with the public IgAN kidney Dataset: written files
+   opened with the Dataset, the view, both kinds of background, a factor layer in the RASTER and HEX modes, a gene
+   layer, ROIs (titles, colours, a hole) and given factor names and colours; a file downloaded from each restored
+   session checked clean against its settings. What the site showed and what is still untested is in the limits
+   section of skill `cartoscope-bookmark`.
 
 ## Open
 

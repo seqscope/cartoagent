@@ -1,5 +1,9 @@
 # Regions sent from a local annotation page
 
+A Bookmark file is the first route for regions sent from the page: put their ROI file in a settings file and
+run `cartoagent bookmark write` (skill `cartoscope-bookmark`); no browser and no account. The "signed-in tab"
+steps below are the online route, for when the user asks for a link.
+
 A local annotation page (the annotate view, served on 127.0.0.1 only) lets a person look at regions and mark some
 "send to CartoScope". The page does not touch CartoScope: it only queues each marked region as a GeoJSON file
 (an outline in the Catalog's µm, simplified to about one hexagon pitch) with a `queued` entry. The agent then works

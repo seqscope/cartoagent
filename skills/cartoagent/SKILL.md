@@ -1,9 +1,9 @@
 ---
 name: cartoagent
 description: >
-  Core skill for cartoagent, the CLI for scientific questions about spatial-omics Datasets in the CartoScope
-  ecosystem (CartoStore) or a local cartloader Run directory. Load it first for any cartoagent request: ground
-  rules, environment check, vocabulary, exit codes, and which skill fits the request. Use for "cartoagent",
+  Core skill for cartoagent, the CLI for questions about spatial-omics Datasets of CartoStore or a local
+  cartloader Run directory. Load it first for any cartoagent request: ground rules, environment check,
+  vocabulary, exit codes, which skill fits. Use for "cartoagent",
   "CartoStore", "CartoScope dataset", "catalog.yaml", "run directory", "analyse this dataset".
 ---
 
@@ -79,7 +79,8 @@ region".
 | start, record, check or promote an analysis; export a transcript; the notebooks of a Runbook: run, re-run what an edit touched, status, repair after hand edits; change one figure or number and bring the Report up to date; the pages for a web browser (`index.html`, `prompt.html`) | `runbooks` |
 | find Datasets (also from CartoScope dataset or gallery links); open a local Run directory; describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue, Sample sheet and `local:`/`public:` Aliases in runbook.yaml | `find-datasets` |
 | ROIs: make from coordinates, detect structures or fields, copy, buffer, rings, choose, review, export; the ROIs of a saved Bookmark; one ROI per Tissue section (route), domain ROI sets (`domains compose`), staging ROIs for CartoScope (`cartoscope stage`) | `define-regions` |
-| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
+| a Bookmark file: write one from a settings file (no browser), check one against the analysis ("is this bookmark reproducible"), read a downloaded one back into ROI files, open or download one in CartoScope with no account | `cartoscope-bookmark` |
+| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark when asked for a link; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
 | cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `review-in-cartoscope` |
 | Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
 | tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |
@@ -87,7 +88,8 @@ region".
 | "what is factor K", "which factor is X", name a Factor | `characterize-programs` |
 | "name all factors", "name the clusters", "vet the names", "are these names right" (a whole Layer), "re-annotate the AI names"; naming rounds, the stop rule, a Label release | `annotate-factors` |
 | name the tissue regions / label the regions / name the domains; the annotation loop over regions and factors (round 0, evidence packets, the anatomy gate, the review page with regions, the stop rule); release the labels | `annotate-regions` |
-| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; dot plots of marker genes by label, crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
+| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
+| dot plot of marker genes by label, for one layer or several: the whole Sample from the tables the Catalog publishes (`plot dotplot --published`), or counts in regions | `marker-dotplot` |
 | ROI vs ROI, Sample vs Sample, condition vs condition; DE | `compare-conditions` |
 | how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
@@ -103,7 +105,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 <!-- figure-commands:begin (written by `cartoagent agents figures --markdown`; do not edit by hand) -->
 | Asked for | Commands, in order | Recipe in skill |
 |---|---|---|
-| dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `compare-annotations` |
+| dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `marker-dotplot` |
 | top marker genes of one layer, picked by rank (dot plot or heatmap); to choose the genes yourself or to show several models, use the row above | `markers`, then `plot markers` | `characterize-programs` |
 | crosstab: a table of how the labels of two layers overlap, per region or for several regions together, with two agreement numbers (NMI, ARI) | `crosstab` | `compare-annotations` |
 | crosstab figure: heatmap, or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
@@ -340,7 +342,7 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | the Runbook's names for a Model's Factors: show, approve or reject one row (on the user's word), check, export | `names show / approve / reject / check / export / merge / release` |
 | tuned gate values for a Dataset: print them, or start a Parameter file from another | `params show`, `params init` |
 | show it on the tissue | `draw factors / genes / cells / hex / raster / molecules`; `colors` for colour tables; `raster register` before overlaying on DAPI / H&E |
-| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
+| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); a Bookmark file first: `bookmark write | check | read | script` (no account, no approval; `cartoscope-bookmark` skill); saving an online Bookmark: `cartoscope script save-bookmark`, only when the user asks for a link and approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
 | a figure or a table of a kind people ask for by name (dot plot, crosstab, Sankey, bars, heatmap, volcano, map) | the table *Which command makes which figure or table*, above |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
 | keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add IMAGE` or `figures add --item NAME` (then `figures verify`, `--from-source`), `figures accept` (only on the user's word), `figures items / collect / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |

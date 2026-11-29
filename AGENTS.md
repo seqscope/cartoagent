@@ -38,6 +38,8 @@ Workspace), write them with the checkout's path in front.
   delete, burst draw and alias upload are confirmed once per batch (list the titles); every Bookmark save is approved
   on its own (title, description), always Unlisted, never Public, one save per approval; record each Bookmark URL in
   the Runbook, in the note above the step it belongs to. Alias uploads use approved names only unless the user asks for draft names.
+  A Bookmark file (`cartoagent bookmark write | check | read`, skill `cartoscope-bookmark`) is a local file:
+  writing it, and opening it in a CartoScope page that is not signed in, need no approval; saving it online does.
 - **Private by default, tier stated by the user.** A new analysis is a personal Runbook
   (`runbook new <name> --personal`, `<workspace>/personal/`) or a group Runbook (`--group <repo>`,
   `<workspace>/groups/<repo>/runbooks/`), as the user says; when they did not say and the Workspace has a group
@@ -174,7 +176,9 @@ Workspace), write them with the checkout's path in front.
   `tests/test_js.py` skips them when node is absent, so CI should install node.
 - Code ported from carto-ops, carto-ops-custom, miniagent or cartloader gets a row in `PROVENANCE.tsv`.
 - `lite/` is the cartoagent-lite submodule. Code both packages need is kept there once and imported through
-  `cartoagent/lite.py` (`docs/adr/0022-cartoagent-lite-is-the-base.md`); so far: `cartoagent/sections.py`.
+  `cartoagent/lite.py` (`docs/adr/0022-cartoagent-lite-is-the-base.md`); so far: `cartoagent/sections.py`,
+  `cartoagent/bookmark_file.py`, `cartoagent/dotplot.py`, and the figure style and table reader behind
+  `cartoagent/plotting.py` and `cartoagent/tsv.py`.
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
   only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding

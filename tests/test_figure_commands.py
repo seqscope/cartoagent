@@ -86,7 +86,7 @@ def test_the_list_covers_the_usual_requests():
             "draw cells", "draw molecules", "draw hex", "plot panel", "roi show"} <= used
     by_id = {r["id"]: r for r in FC.ROWS}
     assert FC.chain(by_id["marker-dotplot"]) == "pseudobulk --hard --pool -> markers --pseudobulk -> plot dotplot"
-    assert by_id["marker-dotplot"]["skill"] == "compare-annotations"
+    assert by_id["marker-dotplot"]["skill"] == "marker-dotplot"
     for rid in ("crosstab-table", "crosstab-figure", "flows", "composition-table", "composition-bars"):
         assert by_id[rid]["skill"] == "compare-annotations"
 
@@ -208,7 +208,7 @@ def test_agents_figures_text_and_markdown(capsys):
     out = capsys.readouterr().out
     assert out.rstrip("\n") == FC.text()
     assert "commands: pseudobulk --hard --pool -> markers --pseudobulk -> plot dotplot" in out
-    assert "recipe:   skill compare-annotations" in out and FC.RULE in out
+    assert "recipe:   skill marker-dotplot" in out and FC.RULE in out
     for r in FC.ROWS:
         assert r["ask"] in out and r["example"] in out
     assert cli.invoke(["agents", "figures", "--markdown"])[0] == 0

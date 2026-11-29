@@ -64,7 +64,7 @@ cartoagent plot markers <out>.mk.markers.tsv --pseudobulk <out>.mk.pseudobulk.ts
 - The published table has no counts: `plot markers` draws it as a heatmap unless you pass `--pseudobulk`.
 - `plot markers` shows the top genes of ONE layer, picked by rank. A gene list you choose, or several methods
   side by side (programs, cell clusters, external labels): `cartoagent plot dotplot`, with the recipe in skill
-  `compare-annotations`, section *Marker genes by label (dot plot)*. For one label in depth give `--rows
+  `marker-dotplot`. For one label in depth give `--rows
   '<title>:<K>,others'`, so that the label stands against everything else in its layer, and read
   `<out>.dotplot.tsv` for every number shown (`enrichment_source` says, for each dot, whether its colour comes
   from the punkst test or from the ratio of rates).

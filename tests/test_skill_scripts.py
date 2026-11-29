@@ -292,7 +292,7 @@ def test_command_check_catches_mistakes():
 
 
 GUARDED_SKILLS = ["gradient-profiles", "visium-hd", "tissue-domains", "annotate-factors", "annotate-regions",
-                  "define-regions", "spatial-maps", "find-datasets"]
+                  "define-regions", "spatial-maps", "find-datasets", "marker-dotplot"]
 
 
 def _description(skill_md):

@@ -32,7 +32,7 @@ ROWS = [
     {"id": "marker-dotplot",
      "ask": "dot plot of marker genes by label, for one or several models (layers) in a region",
      "steps": ["pseudobulk --hard --pool", "markers --pseudobulk", "plot dotplot"],
-     "skill": "compare-annotations",
+     "skill": "marker-dotplot",
      "example": "cartoagent plot dotplot -d DS --block 'TITLE=LAYER:OUT.pseudobulk.tsv:OUT.markers.tsv' "
                 "--rows 'TITLE:12,31,others' --genes 'THEME:GENE1,GENE2' -o OUT",
      "redraw": "cartoagent plot dotplot --tidy OUT.dotplot.tsv --cell-mm 3.2 -o OUT.wide"},
@@ -189,7 +189,9 @@ DOTPLOT_NOTE = (
     "--tidy OUT.dotplot.tsv redraws a table that an earlier run of this command wrote, without computing "
     "anything; a table that holds other measures (for example the share of all molecules in the region) is "
     "not such a table. Write a redraw to another prefix than the first run (the last line): at the same prefix "
-    "it replaces the Record that names the gene counts and markers tables. Leave out --rows to show every label.")
+    "it replaces the Record that names the gene counts and markers tables. Leave out --rows to show every label. "
+    "For the whole Sample from the tables the Catalog publishes (no pseudobulk, no map read): "
+    "cartoagent plot dotplot -d DS --published LAYER --top 2 -o OUT.")
 
 EXAMPLES = {
     "pseudobulk": {
