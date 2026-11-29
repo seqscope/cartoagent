@@ -27,6 +27,14 @@ def test_load_takes_the_submodule_copy():
     assert lite.folder() == ROOT / "lite"
 
 
+def test_the_region_modules_come_from_the_submodule():
+    from cartoagent import molecules, roi
+    from cartoagent.commands import roi as roicmd
+    for mod in (roi._r, roicmd._r, molecules._rc, molecules._pr):
+        assert Path(mod.__file__).resolve().is_relative_to((ROOT / "lite").resolve()), mod.__file__
+    assert roi._r is roicmd._r
+
+
 def test_a_missing_name_says_lite_is_too_old():
     with pytest.raises(lite.LiteMissing, match="older than this cartoagent needs") as e:
         lite.load("sections", needs=("no_such_name",))

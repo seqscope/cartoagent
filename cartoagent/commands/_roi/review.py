@@ -1,5 +1,5 @@
 """`cartoagent roi review build | merge`: per-cell calls -> CartoScope ROIs for a human to look at -> verdicts
-back onto the analysis table (cartoagent.review; skills/define-regions/reference/per-cell-review.md).
+back onto the analysis table (cartoagent.review; skills/define-regions/reference/cartoagent/per-cell-review.md).
 
 build: per_roi/NN_<title>.geojson (one ROI per selected cell: its largest fragment; the files the CartoScope
 upload takes, in list order), rois_native.json (all of them), verification_sheet.tsv (title cell reason

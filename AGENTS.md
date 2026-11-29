@@ -177,8 +177,10 @@ Workspace), write them with the checkout's path in front.
 - Code ported from carto-ops, carto-ops-custom, miniagent or cartloader gets a row in `PROVENANCE.tsv`.
 - `lite/` is the cartoagent-lite submodule. Code both packages need is kept there once and imported through
   `cartoagent/lite.py` (`docs/adr/0022-cartoagent-lite-is-the-base.md`); so far: `cartoagent/sections.py`,
-  `cartoagent/bookmark_file.py`, `cartoagent/dotplot.py`, and the figure style and table reader behind
-  `cartoagent/plotting.py` and `cartoagent/tsv.py`.
+  `cartoagent/bookmark_file.py`, `cartoagent/dotplot.py`, the figure style and table reader behind
+  `cartoagent/plotting.py` and `cartoagent/tsv.py`, and region detection with the ROI writers, the review
+  figure and the counts inside regions behind `cartoagent/roi.py`, `commands/roi.py`, `molecules.py` and
+  `summaries.py`.
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
   only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding

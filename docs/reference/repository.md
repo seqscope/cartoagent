@@ -11,20 +11,20 @@ cartoagent/                       Python package
   dataset.py                      Dataset resolver (Alias, Run directory, local Catalog, URL, CartoStore id -> files); Access mode, public copy, provenance record; Model families
   fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (ADR 0010)
   cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
-  roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection
+  roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection; the detection steps, the punkst ring check and the ROI writers are cartoagent-lite's (lite/cartoagent_lite/regions.py), called with cartoagent's shapely outline
   roi_build.py                    ROIs from cell boundaries and hexagon labels, bookmark upload packs, anchor concordance
   domains.py                      domain partition of a model's hexagons: smoothing, components, alpha shapes, classes, tree, compose, sub-floor sweep
   bookmark.py                     opt-in headless read of a saved CartoScope Bookmark (anonymous guest identity): ROIs, colours, cleaned record
   review.py                       per-cell ROI review: cell polygons -> CartoScope ROIs + verification sheet; verdicts merged back
   hexgrid.py                      hexagon lattices: exact region outlines, coordinate joins, fit-prep hex/results/model files
   fitprep.py                      punkst-format fit inputs from Catalog data: fit prep, hexagon units, punkst fit calls
-  molecules.py                    ROI Extracts (molecules, hexagons, cells, boundaries) and the Extract cache
+  molecules.py                    ROI Extracts (molecules, hexagons, cells, boundaries) and the Extract cache; the table reader, label shares and the punkst export arguments are cartoagent-lite's (lite/cartoagent_lite/region_counts.py, punkst_run.py)
   layers.py                       per-molecule Layer labels (top-k K, P pairs)
   groups.py                       label groups that make the labels of different Layers comparable
   names.py                        Names tables: read, check, approve/reject single rows, export; factor-name precedence
   labels.py                       Labels store: naming passes, independent checks, notes, build keys
   params.py                       Parameter files: tuned gate values with class and source; flag > file > default
-  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks)
+  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks); hard pseudobulk counts are cartoagent-lite's (lite/cartoagent_lite/region_counts.py)
   profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
   profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
   axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString
@@ -130,7 +130,8 @@ cartoagent/                       Python package
     params.py                     `params show|init`: print a Parameter file; start one from another (INHERITED)
     roi.py                        `roi make|detect|show`: write, auto-detect and draw ROIs (circles, blobs, fixed-size
                                   fields, rings); plugins in _roi/: from-cells, from-hex, pack, concordance, review, export,
-                                  from-bookmark
+                                  from-bookmark; the review figure and detect's ROI files are cartoagent-lite's
+                                  (lite/cartoagent_lite/regions.py)
     sections.py                   `sections detect|pin|catalog`: Tissue sections, the pinned grouping, the reference-id catalog
     domains.py                    `domains partition|tree|compose|subfloor`: tissue domains from a Catalog model's hexagons (no fit), as ROIs
     extract.py                    `extract`: molecules of ROIs and Layers, plus hexagons, cells, raster crops
@@ -177,7 +178,10 @@ cartoagent/                       Python package
                                   subfactorize)
     _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
 skills/<name>/SKILL.md            skills for the agent (+ reference/, scripts/); linked into .claude/skills/,
-                                  .agents/skills/ and .github/skills/ (scripts/link-skills.sh)
+                                  .agents/skills/ and .github/skills/ (scripts/link-skills.sh); the skills listed in
+                                  scripts/shared-skills.txt (section-identification, cartoscope-bookmark, marker-dotplot,
+                                  define-regions) are copies of lite/skills/<name>/ (scripts/build-skills.py) plus
+                                  cartoagent's own reference/cartoagent.md
 runbooks/<name>/                  Public Runbooks: common/<group>/ = the notebooks that are the analysis and their
                                   results; items/<name>/ = one display item each, with its notebook
                                   (docs/guides/notebooks.md, docs/guides/reproducible-display-items.md); cache/ and

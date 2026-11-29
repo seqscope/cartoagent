@@ -1,7 +1,7 @@
 """Per-cell ROI review: turn per-cell calls into CartoScope ROIs for a human to look at, and merge the verdicts
 back onto the analysis table (`cartoagent roi review build | merge`).
 
-The loop (skills/define-regions/reference/per-cell-review.md):
+The loop (skills/define-regions/reference/cartoagent/per-cell-review.md):
  1. an analysis on segmented cells gives one polygon per cell (an `extract --cells` boundaries table, or a GeoJSON
     FeatureCollection with one feature per cell whose properties hold its calls and metrics) and a SHORT selection
     of cells that need a human eye (selection.tsv: cell, title, reason [, color]); a dozen, not the cohort;

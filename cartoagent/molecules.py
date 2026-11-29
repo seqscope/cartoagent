@@ -65,6 +65,11 @@ CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1:
     export_genes_all(decode_ids=...)): the share of its molecules that carry a label (df.attrs['joins']).
 Empty K cells are read as K = -1 (read_table), so only check_export_labels tells a dropped tile from unlabelled
 molecules.
+
+Kept once in cartoagent-lite (`cartoagent_lite.region_counts` and `punkst_run`; docs/adr/0022): the table reader
+(read_table), the label shares and their thresholds (label_shares, _export_sum, check_export_labels' arithmetic) and
+the arguments of `punkst export-pmtiles`. The cache, the locks, the completeness check, the error sentences and the
+environment variable stay here.
 """
 
 import contextlib
@@ -85,15 +90,19 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import fic as ficmod, layers as laymod, paths, roi as roimod, tools
+from cartoagent import fic as ficmod, layers as laymod, lite as _lite, paths, roi as roimod, tools
 from cartoagent.dataset import MAX_GENE_BINS, fetch, is_remote, offline, require_online, to_https, to_s3
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import read_header, read_tsv
 
+_rc = _lite.load("region_counts", needs=("read_export", "label_shares", "export_sum", "label_check", "RENAME",
+                                         "GENES_ALL_WARN", "GENES_ALL_FAIL", "LABEL_MIN_UNLABELLED", "PUNKST_DROP"))
+_pr = _lite.load("punkst_run", needs=("export_pmtiles_args", "TILE_SIZE"))
+
 log = logging.getLogger("cartoagent")
 
 BASE_COLS = ["x", "y", "gene", "count", "cell_id"]
-TILE_SIZE = 500
+TILE_SIZE = _pr.TILE_SIZE
 CELL_MARGIN = 60.0          # µm around an ROI when fetching cell labels (cells straddle the edge)
 LABEL_MIN_FRAC = 0.5        # below this labelled fraction a cells PMTiles' topK is treated as missing
 PMT_BOUND = 20037508.3428   # pmpoint EPSG_3857_bound
@@ -108,7 +117,7 @@ INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x
 SQUARE_TOL = 0.01           # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
 NO_CELL = ("UNASSIGNED", "", "nan", "NA", "-1")   # cell_id values meaning "not in a cell"
 POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
-RENAME = {"X": "x", "Y": "y", "feature": "gene", "Feature": "gene"}   # tool header -> table column
+RENAME = _rc.RENAME   # tool header -> table column
 
 
 # ---------------------------------------------------------------- cache / regions / tool inputs
@@ -370,45 +379,13 @@ def _cached_run(cmd_fn, prefix, exts=(".tsv", ".index"), refresh=False, sources=
 # ---------------------------------------------------------------- reading
 
 def read_table(path, columns=None):
-    """Read a punkst/pmpoint TSV by header name, normalizing X/Y/feature/Feature -> x/y/gene.
-    columns: normalized names to keep (missing ones raise)."""
-    hdr = read_header(path)
-    norm = [RENAME.get(c, c) for c in hdr]
-    # segmentation-free platforms (e.g. Visium HD) have no cell_id column: add it as all-missing
-    no_cell = columns is not None and "cell_id" in columns and "cell_id" not in norm
-    if no_cell:
-        columns = [c for c in columns if c != "cell_id"]
-    if columns is not None:
-        missing = [c for c in columns if c not in norm]
-        if missing:
-            raise UserFixableError(f"{path}: missing columns {missing}; has {norm}")
-    dtype = {}
-    for raw, c in zip(hdr, norm):
-        if columns is not None and c not in columns:
-            continue
-        if c in ("x", "y"):
-            dtype[raw] = "float64"
-        elif c in ("gene", "cell_id"):
-            dtype[raw] = "category"
-        elif c == "count":
-            dtype[raw] = "int32"
-        elif c.endswith(("_K1", "_K2", "_K3")) or c in ("K1", "K2", "K3"):
-            # empty for unlabelled molecules AND for every molecule of a tile punkst dropped the column of:
-            # read as NaN, stored as -1 below; callers reading decode labels run check_export_labels
-            dtype[raw] = "float32"
-        elif c.endswith(("_P1", "_P2", "_P3")) or c in ("P1", "P2", "P3"):
-            dtype[raw] = "float32"
-    use = None if columns is None else [h for h, c in zip(hdr, norm) if c in columns]
-    # low_memory=True: chunked parsing (low_memory=False tokenizes every column of the file at once,
-    # 5+ GB for a whole-sample genes_all export); dtypes are explicit so chunking is safe
-    df = read_tsv(path, usecols=use, dtype=dtype, low_memory=True)
-    df = df.rename(columns=dict(zip(hdr, norm)))
-    for c in df.columns:
-        if c.endswith(("_K1", "_K2", "_K3")) or c in ("K1", "K2", "K3"):
-            df[c] = df[c].fillna(-1).astype("int16")
-    if no_cell:
-        df["cell_id"] = pd.Categorical.from_codes(np.full(len(df), -1, dtype=np.int8), ["UNASSIGNED"])
-    return df
+    """Read a punkst/pmpoint TSV by header name, normalizing X/Y/feature/Feature -> x/y/gene (lite's read_export).
+    columns: normalized names to keep (missing ones raise). A segmentation-free platform (e.g. Visium HD) has no
+    cell_id column: it is added as all-missing. Empty K cells are read as -1."""
+    try:
+        return _rc.read_export(path, columns)
+    except _rc.RegionsError as e:
+        raise UserFixableError(str(e)) from None
 
 
 # ---------------------------------------------------------------- base extracts
@@ -428,12 +405,7 @@ def export_pmtiles(ds, region, ref, name=None, refresh=False, bounds=None):
 
     def cmd(out):
         require_online(ref)
-        c = ["punkst", "export-pmtiles", "--in", punkst_src(ref), "--tile-size", TILE_SIZE, "--out", out]
-        if geo is not None:
-            c += ["--extract-region-geojson", geo]
-        if bounds is not None:
-            c += ["--xmin", bounds[0], "--ymin", bounds[1], "--xmax", bounds[2], "--ymax", bounds[3]]
-        return c
+        return ["punkst", *_pr.export_pmtiles_args(punkst_src(ref), out, geo, bounds)]
 
     ok = _cached_run(cmd, prefix, refresh=refresh)
     return prefix if ok else None
@@ -461,8 +433,8 @@ def export_genes_all(ds, region=None, bbox=None, refresh=False, decode_ids=None)
 
 # ---------------------------------------------------------------- genes_all completeness
 
-GENES_ALL_WARN = 0.95       # kept fraction below this: a warning (provenance, --json 'genes_all_kept')
-GENES_ALL_FAIL = 0.50       # kept fraction below this: exit 4 unless ALLOW_INCOMPLETE_ENV=1
+GENES_ALL_WARN = _rc.GENES_ALL_WARN   # kept fraction below 0.95: a warning (provenance, --json 'genes_all_kept')
+GENES_ALL_FAIL = _rc.GENES_ALL_FAIL   # kept fraction below 0.50: exit 4 unless ALLOW_INCOMPLETE_ENV=1
 ALLOW_INCOMPLETE_ENV = "CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL"
 CHECK_ZOOM = 18             # the box is one tile at this zoom (the genes_bin<N> files' max zoom)
 CHECK_TILE_UM = 2.0 * PMT_BOUND / 2 ** CHECK_ZOOM   # 152.87 µm
@@ -472,12 +444,10 @@ CHECK_KEY = "genes_all_check"   # cache folder of the check's tile exports
 CHECK_VERSION = 2           # bump when the cached record changes shape (older records are measured again)
 CHECK_PARALLEL = 4          # tile exports run at once by the check (a 50-bin Catalog has 51)
 CHECK_RETRIES = 2           # extra attempts of a failed tile export (remote reads fail now and then)
-LABEL_MIN_UNLABELLED = 10   # an export with fewer unlabelled molecules than this is never flagged (a few are normal)
+LABEL_MIN_UNLABELLED = _rc.LABEL_MIN_UNLABELLED   # fewer unlabelled molecules than this: never flagged (10)
 PMTILES_MAGIC = b"PMTiles"
 _UNCHECKED_WARN = ("offline", "empty", "tool_failed")   # reasons a check could not run that deserve a warning
-PUNKST_DROP = ("punkst export-pmtiles writes a <decode_id>_K1 column empty for every molecule of a tile when that "
-               "tile mixes integer and string ('NA') values in the column (a punkst issue; the PMTiles tiles carry "
-               "the labels)")
+PUNKST_DROP = _rc.PUNKST_DROP   # why a label column can come back empty (a punkst issue)
 
 
 def z18_tile_box(x, y):
@@ -549,29 +519,8 @@ def _write_check_cache(ds, tag, rec):
     write_text_atomic(p, json.dumps(tools.json_safe(allrec), indent=1) + "\n")
 
 
-def _export_sum(prefix, decode_ids=None):
-    """(molecule count, {decode id: labelled count (K1 non-empty and >= 0)}) of one export (molecules = sum of
-    `count`), for every decode column or only `decode_ids` (ids without a column are left out). A 0-byte export
-    (nothing in the box) is (0, {})."""
-    path = f"{prefix}.tsv"
-    if Path(path).stat().st_size == 0:
-        return 0.0, {}
-    hdr = [RENAME.get(h, h) for h in read_header(path)]
-    dec = [h[:-3] for h in hdr if h.endswith("_K1") and (decode_ids is None or h[:-3] in set(decode_ids))]
-    cols = ["count"] + [f"{d}_K1" for d in dec]
-    df = read_tsv(path, usecols=[h for h in read_header(path) if RENAME.get(h, h) in cols], dtype="float64")
-    df = df.rename(columns=RENAME)
-    cnt = df["count"].to_numpy()
-    return float(cnt.sum()), {d: float(cnt[df[f"{d}_K1"].to_numpy() >= 0].sum()) for d in dec}
-
-
-def label_shares(df, decode_ids, prefix=""):
-    """{decode id: (labelled molecules, molecules)} of a table read with read_table (molecules = sum of `count`;
-    labelled: K1 >= 0, i.e. non-empty). Columns are `<prefix><decode id>_K1` (prefix '' for raw export columns)."""
-    cnt = df["count"].to_numpy(dtype=float) if "count" in df.columns else np.ones(len(df))
-    tot = float(cnt.sum())
-    return {i: (float(cnt[df[f"{prefix}{i}_K1"].to_numpy() >= 0].sum()), tot)
-            for i in decode_ids if f"{prefix}{i}_K1" in df.columns}
+_export_sum = _rc.export_sum     # (molecule count, {decode id: labelled count}) of one export file
+label_shares = _rc.label_shares  # {decode id: (labelled molecules, molecules)} of a table read with read_table
 
 
 def export_label_shares(prefix, decode_ids):
@@ -601,17 +550,12 @@ def check_export_labels(ds, source, shares, enforce=True):
     GENES_ALL_WARN: a warning; with enforce, below GENES_ALL_FAIL: UserFixableError (exit 4) unless
     CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1. Exports with fewer than LABEL_MIN_UNLABELLED unlabelled molecules
     are never flagged. Returns {decode id: labelled share (None for an empty export)}."""
-    out, low = {}, {}
-    for i, (lab, tot) in shares.items():
-        out[i] = round(lab / tot, 6) if tot > 0 else None
-        if tot > 0 and tot - lab >= LABEL_MIN_UNLABELLED and out[i] < GENES_ALL_WARN:
-            low[i] = out[i]
+    out, low, bad = _rc.label_check(shares)
     if not low:
         return out
     name = f"{ds.name}/{ds.sample}"
     lst = ", ".join(f"{i} {f:.1%}" for i, f in low.items())
     allow = _allow_incomplete()
-    bad = {i: f for i, f in low.items() if f < GENES_ALL_FAIL}
     if enforce and bad and not allow:
         raise UserFixableError(
             f"{name}: most molecules read from {Path(str(source)).name} have no decode label (labelled: {lst}; "

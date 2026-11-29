@@ -39,6 +39,11 @@ on a --grid µm grid slid by --step-um (_window_search; ported from the miniagen
 
 show --highlight: the named ROIs in distinct colours (red first), every other ROI pale.
 
+The detection, the bounds of a --bbox, the ROI files of detect and the review figure (render_overview without
+--orient, its _figure / _finish / place_labels, auto_scale, the legend, the highlight composition and the arguments
+of `punkst draw-pixel-factors`) are `cartoagent_lite.regions` (docs/adr/0022-cartoagent-lite-is-the-base.md); this
+module keeps the options, the Dataset, the cache, the oriented view and the Record.
+
 Outputs: make: <out>.geojson (one ROI) or <out>.<name>.geojson each + <out>.rois.geojson; detect:
 <out>.rois.tsv (roi_id kind cx cy radius area score n_molecules factors genes target_mass min_frac sigma),
 <out>.rois.geojson, <out>.<roi_id>.geojson (one per ROI), <out>.overview.png, <out>.factors.tsv (marker
@@ -58,7 +63,7 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import colors as colmod, layers as laymod, molecules as M, orient as orientmod, params, roi as roimod
-from cartoagent import tools
+from cartoagent import lite as _lite, tools
 from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.colors import layer_override, split_colors
@@ -67,6 +72,10 @@ from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.plugins import register_subcommands
 from cartoagent.roi import SHAPE_DEFAULTS, detect, parse_bbox
 from cartoagent.tsv import read_header, write_tsv
+
+_r = _lite.load("regions", needs=("sample_bounds", "load_bounds", "auto_scale", "factor_legend", "result_set",
+                                  "draw_pixel_args", "read_png", "compose_highlight", "_figure", "_finish",
+                                  "render_overview", "place_labels", "write_detect_outputs", "Roi", "RegionsError"))
 
 SHAPES = tuple(SHAPE_DEFAULTS) + ("window",)
 WINDOW_SCORES = ("hexagons", "molecules")
@@ -411,15 +420,18 @@ def decode_layer(ds, layer):
     return ly
 
 
+def _bbox_error(e):
+    """lite's 'the box ... does not overlap the Sample ...' in cartoagent's words (it names --bbox)."""
+    msg = str(e).replace("the box ", "--bbox ", 1).replace(" the Sample (", " the Sample bbox (", 1)
+    return UserFixableError(msg)
+
+
 def ds_bounds(ds, bbox):
-    """bbox clipped to the Sample bbox (the Sample bbox when bbox is None)."""
-    full = tuple(ds.bbox())
-    if bbox is None:
-        return full
-    b = (max(bbox[0], full[0]), max(bbox[1], full[1]), min(bbox[2], full[2]), min(bbox[3], full[3]))
-    if b[0] >= b[2] or b[1] >= b[3]:
-        raise UserFixableError(f"--bbox {tuple(bbox)} does not overlap the Sample bbox {full}")
-    return b
+    """bbox clipped to the Sample bbox (the Sample bbox when bbox is None); lite's sample_bounds."""
+    try:
+        return _r.sample_bounds(tuple(ds.bbox()), bbox)
+    except _r.RegionsError as e:
+        raise _bbox_error(e) from None
 
 
 def load_bounds(ds, bbox, shape, max_radius=None, pad=None):
@@ -427,14 +439,13 @@ def load_bounds(ds, bbox, shape, max_radius=None, pad=None):
     centred inside it are whole), clipped to the Sample. None when there is no --bbox (the whole Sample)."""
     if bbox is None:
         return None
-    margin = (max_radius or SHAPE_DEFAULTS[shape]["max_radius"] or 200.0) + (pad or 0.0)
-    return ds_bounds(ds, (bbox[0] - margin, bbox[1] - margin, bbox[2] + margin, bbox[3] + margin))
+    try:
+        return _r.load_bounds(tuple(ds.bbox()), bbox, shape, max_radius, pad)
+    except _r.RegionsError as e:
+        raise _bbox_error(e) from None
 
 
-def auto_scale(bounds, max_px=4000, min_scale=0.5):
-    """µm per pixel so that the longer side has at most max_px pixels."""
-    span = max(bounds[2] - bounds[0], bounds[3] - bounds[1])
-    return max(min_scale, round(span / max_px, 2))
+auto_scale = _r.auto_scale   # µm per pixel so that the longer side has at most max_px pixels
 
 
 def layer_colors(ds, lid, color_table=None):
@@ -444,36 +455,29 @@ def layer_colors(ds, lid, color_table=None):
 
 def factor_legend(ds, lid, factors, color_table=None):
     col = layer_colors(ds, lid, color_table).set_index("K")
-    return [(f"{k}: {col.loc[k, 'name']}" if k in col.index else str(k),
-             col.loc[k, "hex"] if k in col.index else "#ffffff") for k in factors]
+    return _r.factor_legend(factors, dict(col["name"]), dict(col["hex"]))
 
 
 # ---------------------------------------------------------------- factor map (overview background)
 
 def _result_set(prefix, decode_id):
     """Index of `<decode_id>_K1` among the *_K1 columns of a genes_all export (punkst --result-set)."""
-    ks = [h[:-3] for h in read_header(f"{prefix}.tsv") if h.endswith("_K1")]
-    if decode_id not in ks:
-        raise UserFixableError(f"{prefix}.tsv has no {decode_id}_K1 column (has {ks})")
-    return ks.index(decode_id)
+    hdr = read_header(f"{prefix}.tsv")
+    try:
+        return _r.result_set(hdr, decode_id)
+    except _r.RegionsError:
+        ks = [h[:-3] for h in hdr if h.endswith("_K1")]
+        raise UserFixableError(f"{prefix}.tsv has no {decode_id}_K1 column (has {ks})") from None
 
 
 def _punkst_image(prefix, result_set, bounds, scale, out_png, colors=None, channels=None):
     """punkst draw-pixel-factors of one result set of a genes_all export (result_set None: a decode's own binary
     .bin, fic Route) over bounds -> RGB array (row 0 = ymin), or None in dry-run. colors: punkst --in-color table;
     channels: ([K], [hex])."""
-    from PIL import Image
-    src = (["--binary"] if result_set is None else ["--result-set", result_set, "--suppress-kp-warnings"])
-    cmd = ["punkst", "draw-pixel-factors", "--in", prefix, "--filter", *src, "--scale", scale,
-           "--xmin", bounds[0], "--ymin", bounds[1], "--xmax", bounds[2], "--ymax", bounds[3], "--out", out_png]
-    if channels is not None:
-        cmd += ["--channel-list", *channels[0], "--color-list", *channels[1]]
-    else:
-        cmd += ["--in-color", colors]
-    tools.run(cmd)
+    tools.run(["punkst", *_r.draw_pixel_args(prefix, result_set, bounds, scale, out_png, colors, channels)])
     if tools.is_dry_run():
         return None
-    return np.asarray(Image.open(out_png).convert("RGB"))
+    return _r.read_png(out_png)
 
 
 def _raster_image(ref, bounds, scale, out_png):
@@ -532,15 +536,9 @@ def background(ds, ly, bounds, scale, factors=None, dim=0.4, color_table=None, o
             hi = _punkst_image(prefix, rs, bounds, scale, Path(td) / "hi.png", channels=ch)
     if full is None or hi is None:
         return full, route
-    h, w = min(full.shape[0], hi.shape[0]), min(full.shape[1], hi.shape[1])
     if others:
-        img = np.zeros_like(full[:h, :w])
-        img[full[:h, :w].sum(axis=2) > 0] = np.array(colmod.hex_to_rgb(others), dtype=np.uint8)
-    else:
-        img = (full[:h, :w] * dim).astype(np.uint8)
-    on = hi[:h, :w].sum(axis=2) > 0
-    img[on] = hi[:h, :w][on]
-    return img, route
+        colmod.hex_to_rgb(others)                    # a bad colour exits 4 with cartoagent's sentence
+    return _r.compose_highlight(full, hi, dim, others), route
 
 
 # ---------------------------------------------------------------- overview rendering
@@ -585,15 +583,7 @@ def _oriented_ticks(ax, place, lims):
         axis.set_label_text(f"{lab[1]} (µm)" + (f"  [{note}]" if which == "x" else ""), fontsize=6)
 
 
-def _figure(w, h):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    long_in = 12.0
-    fw, fh = (long_in, max(3.0, long_in * h / w)) if w >= h else (max(3.0, long_in * w / h), long_in)
-    fig, ax = plt.subplots(figsize=(fw, fh), dpi=200)
-    ax.set_facecolor("black")
-    return fig, ax, fw
+_figure = _r._figure   # (fig, ax, figure width in inches) of the overview, black map background
 
 
 def outline_styles(rois, highlight=None, colors=None):
@@ -621,27 +611,7 @@ def outline_styles(rois, highlight=None, colors=None):
     return out
 
 
-def _finish(fig, ax, rois, out_png, title, legend, label, fw, span, styles=None):
-    import matplotlib.patheffects as pe
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import Patch
-    styles = styles or {}
-    for r in sorted(rois, key=lambda r: styles.get(r.name, {}).get("highlight", False)):   # highlighted on top
-        st = styles.get(r.name, {})
-        for poly in roimod._polygons(r.geom):
-            ax.plot(*poly.exterior.xy, color=st.get("color", r.color), lw=st.get("lw", 0.8),
-                    alpha=st.get("alpha", 1.0))
-    if title:
-        ax.set_title("\n".join(textwrap.wrap(title, max(30, int(fw * 14)))), fontsize=6)
-    if legend:
-        ax.legend(handles=[Patch(color=c, label=t) for t, c in legend], fontsize=5, loc="best", framealpha=0.6)
-    fig.tight_layout()
-    if label:   # after layout, so label extents are final
-        place_labels(fig, ax, rois, 0.004 * span, [pe.withStroke(linewidth=1.5, foreground="black")])
-    Path(out_png).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_png, facecolor="white", bbox_inches="tight", pad_inches=0.05)
-    plt.close(fig)
-    return out_png
+_finish = _r._finish   # outlines (highlighted on top), title, legend, names; saves the PNG
 
 
 def render_overview(img, bounds, scale, rois, out_png, title="", legend=None, label=True, orient=None, styles=None):
@@ -659,58 +629,11 @@ def render_overview(img, bounds, scale, rois, out_png, title="", legend=None, la
         ax.tick_params(labelsize=5)
         _oriented_ticks(ax, place, lims)
         return _finish(fig, ax, shown, out_png, title, legend, label, fw, max(w, h), styles)
-    w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    fig, ax, fw = _figure(w, h)
-    if img is not None:
-        ax.imshow(img, origin="lower", interpolation="nearest",
-                  extent=(bounds[0], bounds[0] + img.shape[1] * scale, bounds[1], bounds[1] + img.shape[0] * scale))
-    ax.set_xlim(bounds[0], bounds[2])
-    ax.set_ylim(bounds[3], bounds[1])   # y down (row 0 = ymin at the top), as in `cartoagent draw`
-    ax.set_aspect("equal")
-    ax.tick_params(labelsize=5)
-    ax.set_xlabel("x (µm)", fontsize=6)
-    ax.set_ylabel("y (µm)", fontsize=6)
-    return _finish(fig, ax, rois, out_png, title, legend, label, fw, max(w, h), styles)
+    # y down (row 0 = ymin at the top), as in `cartoagent draw`
+    return _r.render_overview(img, bounds, scale, rois, out_png, title, legend, label, styles)
 
 
-def place_labels(fig, ax, rois, gap, stroke):
-    """ROI names next to their outlines: above, else below/right/left (tall frames, e.g. a long tissue strip:
-    left, else right/above/below, so the name does not sit on the next structure along the strip). Picks the
-    first spot that overlaps neither a label already placed nor another ROI outline and stays on the map, else
-    the first spot clear of labels (greedy; large ROIs first, so small neighbours move)."""
-    from shapely.geometry import box
-    renderer = fig.canvas.get_renderer()
-    inv = ax.transData.inverted()
-    placed = []
-    frame = ax.get_window_extent(renderer)
-    for r in sorted(rois, key=lambda r: -r.geom.area):
-        minx, miny, maxx, maxy = r.geom.bounds
-        cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
-        top, bottom = (miny - gap, maxy + gap) if ax.yaxis_inverted() else (maxy + gap, miny - gap)
-        spots = [(cx, top, "center", "bottom"), (cx, bottom, "center", "top"),
-                 (maxx + gap, cy, "left", "center"), (minx - gap, cy, "right", "center")]
-        x_lo, x_hi = sorted(ax.get_xlim())
-        y_lo, y_hi = sorted(ax.get_ylim())
-        if (y_hi - y_lo) > 1.5 * (x_hi - x_lo):
-            spots = [spots[3], spots[2], spots[0], spots[1]]
-        others = [o.geom for o in rois if o is not r]
-        best, fallback = None, None
-        for x, y, ha, va in spots:
-            t = ax.text(x, y, r.name, color="white", fontsize=5, ha=ha, va=va, path_effects=stroke)
-            bb = t.get_window_extent(renderer)
-            t.remove()
-            if any(bb.expanded(1.05, 1.1).overlaps(p) for p in placed):
-                continue
-            if bb.x0 < frame.x0 or bb.x1 > frame.x1 or bb.y0 < frame.y0 or bb.y1 > frame.y1:
-                continue                     # would leave the map
-            (x0, y0), (x1, y1) = inv.transform([(bb.x0, bb.y0), (bb.x1, bb.y1)])
-            fallback = fallback or (x, y, ha, va)
-            if not any(box(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)).intersects(g) for g in others):
-                best = (x, y, ha, va)
-                break
-        x, y, ha, va = best or fallback or spots[0]
-        t = ax.text(x, y, r.name, color="white", fontsize=5, ha=ha, va=va, path_effects=stroke)
-        placed.append(t.get_window_extent(renderer))
+place_labels = _r.place_labels   # ROI names beside their outlines, clear of other labels and outlines
 
 
 # ---------------------------------------------------------------- make
@@ -881,20 +804,15 @@ def run_make(args):
 # ---------------------------------------------------------------- detect
 
 def write_detect_outputs(out, table, rois, color, cat_id, ds=None):
-    """rois.tsv, rois.geojson and one CartoScope GeoJSON per ROI. Returns the output paths."""
+    """rois.tsv, rois.geojson and one CartoScope GeoJSON per ROI (lite's write_detect_outputs, given the geometry
+    as cartoagent writes it). Returns the output paths. Each ROI keeps the written geometry and colour (the
+    overview draws them)."""
     for r in rois:
         r.props["color"] = color
         r.geom = roimod.tool_safe(r.geom, r.name)   # nudge once (it would be logged per file written)
-    outs = [write_tsv(table, f"{out}.rois.tsv")]
-    outs.append(roimod.write_roi_collection(f"{out}.rois.geojson", rois))
-    for r, rec in zip(rois, table.to_dict("records")):
-        genes = rec.get("genes")
-        target = ({"genes": genes, "target": "genes"} if isinstance(genes, str) and genes
-                  else {"factors": rec["factors"]})        # --target genes: the marker genes, no factors
-        outs.append(roimod.write_roi(f"{out}.{r.name}.geojson", r.geom, r.name, color, catalog_id=cat_id,
-                                     dataset=ds, kind=rec["kind"], score=round(rec["score"], 4),
-                                     radius=round(rec["radius"], 2), **target))
-    return [str(o) for o in outs]
+    shown = [_r.Roi(r.name, r.geom, dict(r.props)) for r in rois]
+    cat_id = roimod.catalog_id(ds) if cat_id is None else cat_id
+    return _r.write_detect_outputs(out, table, shown, color, cat_id or "", roimod.roi_zoom(ds))
 
 
 def target_factors(ds, ly, args, out, outputs, notes):

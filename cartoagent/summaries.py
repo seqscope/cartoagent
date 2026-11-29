@@ -48,6 +48,9 @@ Weights per molecule and label slot i (i = 1..3, or 1 only with hard=True):
 Molecule tables come from either Route (molecules.choose_source): the Catalog's PMTiles or a Run directory's
 FICTURE2 output. load_for takes --source (add_molecule_args) and records the concrete Route in the provenance
 (dataset_inputs: Dataset.provenance_record under inputs.dataset).
+
+The hard counts of pseudobulk (each molecule counted once, for its top label) are `cartoagent_lite.region_counts.
+counts`, kept once in cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md).
 """
 
 import logging
@@ -59,8 +62,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import tools
+from cartoagent import lite as _lite, tools
 from cartoagent.errors import UserFixableError
+
+_rc = _lite.load("region_counts", needs=("counts",))
 
 log = logging.getLogger("cartoagent")
 
@@ -627,6 +632,9 @@ def pseudobulk(ds, df, layer, hard=False, p1=False):
     n = _n_labels(ly, [k for k, _ in slots(df, ly.id)])
     out = {}
     for roi_name, g in df.groupby("roi", sort=False, observed=True):
+        if hard and not p1:   # each molecule once, for its top label: lite's counts (n is wide enough already)
+            out[roi_name] = _rc.counts(g, f"{ly.id}_K1", n)
+            continue
         genes = g["gene"].astype(str).to_numpy()
         uniq, gi = np.unique(genes, return_inverse=True)
         mat = np.zeros(len(uniq) * n)

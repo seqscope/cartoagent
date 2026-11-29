@@ -18,7 +18,8 @@ Figure spec, and every run leaves a Record.
   several layers*). The counts are molecules read from the map in the regions you give.
 
 When the request names a region, or asks for several layers side by side, it is the second route. When it is not
-clear which the user wants, ask.
+clear which the user wants, ask. The lite script's `--rois` option is this second route in one command: the same
+counts (each molecule once, for its top label), the same markers test and the same drawing.
 
 ## Where the work goes
 
@@ -85,6 +86,12 @@ nb.step("plot dotplot", dataset=D, draft_names=True, label_mode="K:name", name_g
         genes=GENES, title="<region>: every label (draft names)", out="results/<region>.all")
 ```
 
+- **The ROIs** are files from skill `define-regions` (`roi detect` writes `<out>.rois.geojson`, every region) or
+  drawn in CartoScope. Name the regions and how they were chosen in the title or caption: the legend says "within
+  method", and inside regions that means among the molecules inside them.
+- **Rows when the user chose none:** the labels that hold at least 2% of the molecules of the pooled table
+  (column sums over the table's total), largest first, then `others`; this is what the lite script does by
+  default. Say the rule and the value in the caption.
 - **One gene counts table per layer and region.** `--pool` sums all the ROIs into one `<out>.pseudobulk.tsv`
   (without it: one table per ROI); `--hard` counts each molecule for its top label, which the dot plot needs.
 - **Markers on that same table**, also for a single ROI: `markers --pseudobulk <the block's table>`, never

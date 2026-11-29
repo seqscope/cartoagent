@@ -3,3 +3,4 @@
 section-identification
 cartoscope-bookmark
 marker-dotplot
+define-regions
