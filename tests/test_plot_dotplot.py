@@ -369,8 +369,9 @@ def test_reference_table_redraws_with_the_standard_look(tmp_path, run_json):
     assert [t for r, t in italic if "rotate(-90)" not in r] == ["Glomeruli: marker genes by label"]
     # both legends
     for word in ("Share of gene's", "molecules", "(within method)", "5%", "10%", "20%", "50%", "100%",
-                 "log2 enrichment", "vs other labels", "<-6", "-3", "0", "3", ">6"):
+                 "vs other labels", "<\u22126", "\u22123", "0", "3", ">6"):
         assert word in said, word
+    assert "<!-- log$_\\mathregular{2}$ enrichment -->" in svg     # 'log' with a subscript 2 (mathtext)
     assert svg.count("<image") == 1                                  # the colour bar
     assert len(set(re.findall(r'id="(PathCollection_\d+)"', svg))) == len(blocks)   # one set of dots per block
 

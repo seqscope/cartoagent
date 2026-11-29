@@ -16,6 +16,7 @@ from cartoagent.pages import prompt_page as PP
 from cartoagent.pages import report_cell as RC
 from cartoagent.pages import style as S
 from cartoagent.pages import write as W
+from cartoagent.notebook import layout
 from cartoagent.pages.context import Context
 from helpers import earlier_layout
 from helpers import notebooks as NB
@@ -470,7 +471,7 @@ def test_before_the_first_report_the_numbers_come_from_the_tracked_file_then_the
     entries = [dict(e, display=None) if e.get("kind") == "number" else e for e in sources()["entries"]]
     P.write_text(rb / P.SOURCES_FILE, P.sources_text({"entries": entries}))
     assert Context(rb).numbers == {}
-    (rb / "summary" / "cache").mkdir()
+    layout.cache_dir(rb / "summary")                       # <runbook>/cache/summary, reached by summary/cache
     (rb / "summary" / "cache" / "summary.collected.json").write_text(json.dumps({"numbers": {
         "t0_n": {"display": "0.5", "error": None}, "n0_0": {"display": "9", "error": "gone"}}}), encoding="utf-8")
     (rb / "summary" / "claims.checked.json").write_text(json.dumps({"claims": {"c_inf": {"checks": [
@@ -677,7 +678,7 @@ def drafted(root, pending=False):
     the Draft's Record (or, with `pending`, in the working file the export writes before the page)."""
     claims = hashlib.sha256((root / "summary" / "claims.yaml").read_bytes()).hexdigest()
     if pending:
-        (root / "summary" / "cache").mkdir(exist_ok=True)
+        layout.cache_dir(root / "summary")
         (root / "summary" / "cache" / "report.pending.json").write_text(
             json.dumps({"claims_sha256": claims}), encoding="utf-8")
     else:
@@ -722,7 +723,7 @@ def test_the_findings_of_a_first_draft_are_shown_marked_as_a_draft(tmp_path, pen
 def test_draft_findings_take_their_numbers_from_the_export_only(tmp_path):
     """The numbers beside the Draft's words are those the export wrote, never those of an earlier run or check."""
     root = make(tmp_path, report=False, with_sources=False)
-    (root / "summary" / "cache").mkdir(exist_ok=True)
+    layout.cache_dir(root / "summary")
     (root / "summary" / "cache" / "summary.collected.json").write_text(
         json.dumps({"numbers": {"t0_n": {"display": "0.999", "error": None}}}), encoding="utf-8")
     drafted(root)
@@ -964,7 +965,7 @@ def test_while_an_export_writes_the_pages_the_old_record_does_not_count(rb):
     import os
     results = rb / "summary" / "results"
     record_of(rb, BUILD)
-    (rb / "summary" / "cache").mkdir(exist_ok=True)
+    layout.cache_dir(rb / "summary")
     pending = rb / "summary" / "cache" / "report.pending.json"
     pending.write_text("{}", encoding="utf-8")
     t = 1_700_000_000

@@ -141,6 +141,23 @@ CHECKSUM_MAX_BYTES = 64 * 1024 ** 2    # files larger than this get size only (n
 _VERSIONS = {}              # per-process cache: code version, tool versions, library versions
 
 
+def is_file(path, exists=False):
+    """Whether the text `path` names a file here (exists=True: anything at all). Safe for any text: an option
+    value that only looks like a path (a long --genes list with a '/' in a theme name, a NUL) names none, where
+    the file system would raise "File name too long"."""
+    try:
+        return os.path.exists(path) if exists else os.path.isfile(path)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _is_dir(path):
+    try:
+        return os.path.isdir(path)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def sha256_file(path, max_bytes=None):
     """sha256 hex digest of a file, or None when it is missing or larger than max_bytes."""
     import hashlib
@@ -239,7 +256,7 @@ def _add_input_checksums(obj):
     if isinstance(obj, dict):
         out = {k: _add_input_checksums(v) for k, v in obj.items()}
         f = obj.get("file")
-        if isinstance(f, (str, Path)) and "sha256" not in obj and Path(f).is_file():
+        if isinstance(f, (str, Path)) and "sha256" not in obj and is_file(f):
             out["sha256"] = sha256_file(f, CHECKSUM_MAX_BYTES)
             out["size"] = Path(f).stat().st_size
         return out
@@ -253,7 +270,7 @@ def output_checksums(outputs):
     out = []
     for o in outputs or []:
         p = Path(o)
-        if p.is_file():
+        if is_file(p):
             out.append({"path": str(o), "sha256": sha256_file(p, CHECKSUM_MAX_BYTES), "size": p.stat().st_size})
     return out
 
@@ -292,12 +309,36 @@ def in_notebook_step():
     return bool(os.environ.get("CARTOAGENT_RECORD_ROOT"))
 
 
-def mask_machine_paths(obj, folder=None, internal=True):
+def _local_dataset_folders():
+    """{folder: '<dataset:NAME>'} of the local Datasets this command opened: the Run directory, or the folder of
+    the Catalog, as it is on this machine (also behind a link, as the tools are given it). NAME is the Alias,
+    else the Dataset id."""
+    dsmod = sys.modules.get("cartoagent.dataset")
+    out = {}
+    for ds in (getattr(dsmod, "_SESSION", None) or {}).get("opened") or []:
+        try:
+            if getattr(ds, "remote", True):
+                continue
+            mark = f"<dataset:{ds.alias or ds.id}>"
+            root = Path(getattr(ds, "run_root", None) or Path(ds.catalog_url).parent)
+            out.setdefault(str(root), mark)
+            sample = Path(ds.sample_catalog_url()).parent       # a Sample kept outside that folder
+            if root.resolve() != sample.resolve() and root.resolve() not in sample.resolve().parents:
+                out.setdefault(str(sample), mark)
+        except Exception:   # noqa: BLE001 - a Dataset that cannot say where it is: its paths stay as they are
+            continue
+    return out
+
+
+def mask_machine_paths(obj, folder=None, internal=True, datasets=False):
     """`obj` (a string, or lists/dicts of them) without the absolute paths of this machine, for a file a notebook
     step writes into a tracked folder. A path inside `folder` (the Runbook) becomes relative to it; the path of
     an external tool or of this Python becomes the program's name (`pmtiles`, `python`); the cache folder
     becomes `<cache>`. With `internal` also: the temporary folders become `<tmp>`, the rest of the checkout
-    `<checkout>` and of the user's home folder `<user-home>`. A path is replaced only where it starts a word."""
+    `<checkout>` and of the user's home folder `<user-home>`. With `datasets` also: the folder of a local Dataset
+    this command opened becomes `<dataset:NAME>` (the Alias, else the id), for the commands the tools were run
+    with; the Record's `inputs.dataset` says which folder that is. A path is replaced only where it starts a
+    word."""
     import re
     import tempfile
     if folder is not None:
@@ -314,6 +355,9 @@ def mask_machine_paths(obj, folder=None, internal=True):
         add(find_binary(tool), tool, True)
     add(sys.executable, "python", True)
     add(paths.cache_dir(), CACHE_MARK)
+    if datasets:
+        for f, mark in _local_dataset_folders().items():
+            add(f, mark)
     if internal:
         for t in (tempfile.gettempdir(), "/tmp", "/var/tmp"):
             add(t, TMP_MARK)
@@ -371,7 +415,7 @@ def machine_paths_left(obj):
                 walk(x)
         elif isinstance(v, str):
             hits = [m.group(1) for m in word.finditer(v)
-                    if len(Path(m.group(1)).parts) > 2 and Path("/", Path(m.group(1)).parts[1]).is_dir()]
+                    if len(Path(m.group(1)).parts) > 2 and _is_dir(os.path.join("/", Path(m.group(1)).parts[1]))]
             if not hits and any(k != "/" and k in v for k in known):
                 hits = [v]
             found.extend(h for h in hits if h not in found)
@@ -386,6 +430,20 @@ def _relative_cwd(folder):
     if cwd == root or root in cwd.parents or cwd in root.parents:
         return os.path.relpath(cwd, root)
     return None
+
+
+def _in_runbook(path, root):
+    """The absolute path of a file as a Record names it before its paths are made relative to the folder
+    `root`. In a Runbook of the notebook layout it is spelled the one way every recorded path is spelled
+    (cartoagent.notebook.layout.runbook_rel): a file of a unit's cache at its real place,
+    <runbook>/cache/<unit path>/..., whether the path came through the unit's link or not. Anywhere else: the
+    path with its links followed."""
+    from cartoagent.notebook import layout
+    root = Path(root).resolve()
+    if not layout.is_notebook_layout(root):
+        return str(Path(path).resolve())
+    rel = layout.runbook_rel(root, os.path.abspath(str(path)))
+    return rel if rel.startswith("/") else str(root / rel)
 
 
 def json_safe(obj):
@@ -414,16 +472,21 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
 
     The Record of a notebook step (written with $CARTOAGENT_RECORD_ROOT set) has paths of two kinds. Relative
     to the Runbook: its outputs, the script, cwd, an argument that is an existing path with a slash in it, and
-    any path that was absolute. As typed, relative to the unit folder (the Record's cwd): `--out`, a
+    any path that was absolute. Among these a file of a unit's cache is named at its real place,
+    `cache/<unit path>/...`, as in the run file (`_in_runbook`). As typed, relative to the unit folder (the Record's cwd): `--out`, a
     `name=path` value, an argument without a slash, and a relative `file` under inputs. To know which files a
     step read and wrote, read the notebook's run file (cartoagent.notebook.runfile), not the Record. Such a
     Record holds no path of the checkout's cache, temporary folders or programs (mask_machine_paths): programs
-    by name, the cache as `<cache>/...`, temporary folders as `<tmp>/...`. It is not free of every absolute
+    by name, the cache as `<cache>/...`, temporary folders as `<tmp>/...`; in `external_commands` a file of a
+    local Dataset is `<dataset:NAME>/...` (the folder an Alias `local:` leads to may be on another disk, which
+    the tools are given by its real path). It is not free of every absolute
     path: a file outside the Runbook that the user typed or the command read (argv, inputs) keeps its path,
     unless it is in the cache, and a path glued to other text (`-I/dir`, `file:///dir`) is not recognised. When
     such a path stays, the command warns (the warning shows in the cell), naming the keys, not the paths."""
     if _STATE["dry_run"]:
         return None
+    from cartoagent import figspec
+    inputs, params = figspec.for_record(inputs, params)     # params.spec, inputs.spec: only with spec options
     path = Path(f"{out_prefix}{'.' + kind if kind else ''}.provenance.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     outputs = [str(o) for o in (outputs or [])]
@@ -432,7 +495,7 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     step_root = os.environ.get("CARTOAGENT_RECORD_ROOT") if relative_to is None else None
     if step_root:
         relative_to = step_root
-        outputs = [str(Path(o).resolve()) for o in outputs]     # then every output is relative to the Runbook
+        outputs = [_in_runbook(o, step_root) for o in outputs]  # then every output is relative to the Runbook
     step = None
     if os.environ.get("CARTOAGENT_STEP"):
         try:
@@ -469,11 +532,12 @@ def write_provenance(out_prefix, kind=None, inputs=None, outputs=None, params=No
     if ga:
         rec["genes_all_kept"] = ga
     if relative_to is not None:   # cwd-relative path arguments first become absolute, then folder-relative
-        rec["argv"] = [str(Path(a).resolve()) if not a.startswith("-") and os.sep in a and Path(a).exists() else a
-                       for a in rec["argv"]]
+        rec["argv"] = [_in_runbook(a, relative_to) if not a.startswith("-") and os.sep in a and is_file(a, True)
+                       else a for a in rec["argv"]]
         rec = relativize(json.loads(json.dumps(rec, default=str)), relative_to)
         if in_notebook_step():      # the Record sits beside tracked results: no path of this machine in it
-            rec = {k: mask_machine_paths(v, internal=k not in _TYPED_KEYS) for k, v in rec.items()}
+            rec = {k: mask_machine_paths(v, internal=k not in _TYPED_KEYS, datasets=k == "external_commands")
+                   for k, v in rec.items()}
             left = {k: machine_paths_left(v) for k, v in rec.items()}
             left = {k: v for k, v in left.items() if v}
             if left:

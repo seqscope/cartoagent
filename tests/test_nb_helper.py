@@ -286,14 +286,14 @@ def test_command_step_reads_needs_and_writes_are_hashed(fx, monkeypatch):
     assert NBK.runfile_problems(got) == []
     entry = got["steps"][0]
     assert entry["command"] == "cartoagent plot panel" and entry["clean"] is False
-    assert entry["record"] == "items/01-panel/cache/rebuilt/panel.panel.plot.provenance.json"
+    assert entry["record"] == "cache/items/01-panel/rebuilt/panel.panel.plot.provenance.json"
     assert entry["reads"] == [NB.file_entry(fx.root, NB.TILE_A), NB.file_entry(fx.root, NB.TILE_B)]
     # a declared need the Record does not name is hashed all the same; one already under reads is not repeated
     assert entry["needs"] == [NB.file_entry(fx.root, "names/kid.tsv")]
     assert sorted(entry["writes"], key=lambda f: f["path"]) == [
-        NB.file_entry(fx.root, "items/01-panel/cache/rebuilt/panel.panel.pdf"),
-        NB.file_entry(fx.root, "items/01-panel/cache/rebuilt/panel.panel.plot.provenance.json"),   # its Record
-        NB.file_entry(fx.root, "items/01-panel/cache/rebuilt/panel.panel.png")]
+        NB.file_entry(fx.root, "cache/items/01-panel/rebuilt/panel.panel.pdf"),
+        NB.file_entry(fx.root, "cache/items/01-panel/rebuilt/panel.panel.plot.provenance.json"),   # its Record
+        NB.file_entry(fx.root, "cache/items/01-panel/rebuilt/panel.panel.png")]
     assert [d["alias"] for d in entry["datasets"]] == ["kid"]             # declared as dataset:kid
 
 
@@ -386,8 +386,8 @@ def test_name_equals_path_argument_is_a_read(fx, monkeypatch, capsys):
     assert entry["reads"] == [NB.file_entry(fx.root, NB.TILE_TABLE),
                               NB.file_entry(fx.root, "items/01-panel/scripts/pair.py")]
     assert entry["needs"] == []                                   # it is under reads already
-    assert [w["path"] for w in entry["writes"]] == ["items/01-panel/cache/pair.txt",
-                                                    "items/01-panel/cache/pair.provenance.json"]
+    assert [w["path"] for w in entry["writes"]] == ["cache/items/01-panel/pair.txt",
+                                                    "cache/items/01-panel/pair.provenance.json"]
     # what the script printed is in the step's log, never in the cell
     shown = capsys.readouterr()
     assert "a line for the log" not in shown.out + shown.err
@@ -395,6 +395,20 @@ def test_name_equals_path_argument_is_a_read(fx, monkeypatch, capsys):
     log = (fx.panel / res.log).read_text()
     assert "a line for the log, not for the cell" in log and log.startswith("$ python scripts/pair.py")
     assert not list((fx.panel / "cache" / "logs").glob("*.records"))
+    # the log is at its real place in the one cache directory; <unit>/cache is the link to it
+    assert (fx.panel / "cache").is_symlink()
+    assert (fx.root / "cache" / "items" / "01-panel" / "logs" / hashing.log_name(res.key)).is_file()
+    assert nb._unit_path(fx.root / "cache" / "items" / "01-panel" / "pair.txt") == "cache/pair.txt"
+
+
+def test_starting_the_helper_makes_the_link_to_the_units_cache(fx, monkeypatch):
+    import shutil
+    (fx.loose / "cache").unlink()                      # a fresh clone: no link, no cache directory
+    shutil.rmtree(fx.root / "cache")
+    start(monkeypatch, fx.loose_nb)
+    link = fx.loose / "cache"
+    assert link.is_symlink() and link.readlink().as_posix() == "../../cache/common/02-loose"
+    assert (fx.root / "cache" / "common" / "02-loose").is_dir()
 
 
 LONG_SCRIPT = textwrap.dedent('''\
@@ -535,7 +549,7 @@ def test_changed_out_and_deleted_cell_leave_no_entry_that_counts(fx, monkeypatch
                                                          "common/02-loose/results/moved.provenance.json"]
     stale = [s for s in steps if not hashing.is_current(path, s)]
     assert sorted(w["path"] for s in stale for w in s["writes"]) == \
-        ["common/02-loose/cache/second.provenance.json", "common/02-loose/cache/second.tsv",
+        ["cache/common/02-loose/second.provenance.json", "cache/common/02-loose/second.tsv",
          "common/02-loose/results/loose.provenance.json", "common/02-loose/results/loose.tsv"]
     assert NBK.runfile_problems(NB.read_runfile(path)) == []
 
@@ -579,9 +593,9 @@ def test_run_args_with_reads(fx, monkeypatch):
     assert res.command == "cartoagent plot panel"
     assert res.argv == ["cartoagent", *NB.PANEL_ARGS[:-1], "cache/rebuilt/panel"]
     rec = json.loads((fx.panel / "cache" / "rebuilt" / "panel.panel.plot.provenance.json").read_text())
-    assert rec["step"]["reads"] == ["items/01-panel/cache/fig.view.json"]
+    assert rec["step"]["reads"] == ["cache/items/01-panel/fig.view.json"]
     entry = NB.read_runfile(fx.panel_nb)["steps"][0]
-    assert [r["path"] for r in entry["reads"]] == [NB.TILE_A, NB.TILE_B, "items/01-panel/cache/fig.view.json"]
+    assert [r["path"] for r in entry["reads"]] == [NB.TILE_A, NB.TILE_B, "cache/items/01-panel/fig.view.json"]
 
 
 def test_draw_runs_each_command_of_a_description_and_out_goes_through_the_hook(fx, monkeypatch, capsys):
@@ -606,12 +620,12 @@ def test_draw_runs_each_command_of_a_description_and_out_goes_through_the_hook(f
     assert [r.command for r in results] == ["cartoagent draw factors", "cartoagent draw cells"]
     assert [a[0][4:] for a in seen] == [["draw", "factors", "kid", "--out", "cache/rebuilt/fig1a"],
                                         ["draw", "cells", "kid", "--out=cache/rebuilt/fig1a-cells"]]
-    assert json.loads(seen[0][1][NBK.ENV_STEP])["reads"] == ["items/01-panel/cache/fig.view.json"]
+    assert json.loads(seen[0][1][NBK.ENV_STEP])["reads"] == ["cache/items/01-panel/fig.view.json"]
     item.step("plot panel", "a.png", out="results/p")
     assert seen[-1][0][-2:] == ["--out", "cache/rebuilt/p"]
     entries = NB.read_runfile(fx.panel_nb)["steps"]
     assert [e["key"].split(":")[1] for e in entries] == ["0", "1", "2"]
-    assert all(e["reads"][0]["path"] == "items/01-panel/cache/fig.view.json" for e in entries[:2])
+    assert all(e["reads"][0]["path"] == "cache/items/01-panel/fig.view.json" for e in entries[:2])
 
     class Noted(Desc):                                  # what only the map shows is said before the steps run
         def map_only_notes(self):
@@ -1066,3 +1080,57 @@ def test_step_run_by_hand_writes_no_status_file(fx, monkeypatch):
     (fx.root / "index.html").write_text("<!doctype html>\n")
     make_tiles(monkeypatch, fx)
     assert not (fx.root / "cache" / "status.js").exists()
+
+
+# ---------------------------------------------------------------- previews of cache images (ADR 0021)
+
+def test_a_cache_image_is_shown_by_its_preview_and_a_rebuilt_item_image_by_results(fx, monkeypatch):
+    from PIL import Image
+    from cartoagent.notebook import layout, previews
+    make_tiles(monkeypatch, fx)
+    nb = start(monkeypatch, fx.tiles_nb, makes=["results/tiles.a.png"])
+    nb._cell(source='nb.script("scripts/tiles.py", seed=1, size=8, out="cache/maps/try")')
+    res = nb.script("scripts/tiles.py", seed=1, size=8, out="cache/maps/try")
+    text = res.text()
+    # the stored text links the preview, and the "made:" list still names the real file
+    assert "![try.a.png](../previews/01-tiles/maps--try.a.png)" in text
+    assert "`cache/maps/try.a.png` (not kept in git; a working file of this computer)" in text
+    assert "](../cache/" not in text and "](../../../cache/" not in text
+    folder = layout.previews_dir(fx.tiles, fx.tiles_nb)
+    assert sorted(p.name for p in folder.iterdir()) == ["maps--try.a.png", "maps--try.b.png"]
+    with Image.open(folder / "maps--try.a.png") as im:
+        assert max(im.size) <= NBK.PREVIEW_MAX_PX
+    # a preview is written again when the step runs again, with the same bytes for the same image
+    before = (folder / "maps--try.a.png").read_bytes()
+    (folder / "maps--try.a.png").write_bytes(b"old")
+    nb.script("scripts/tiles.py", seed=1, size=8, out="cache/maps/try")
+    assert (folder / "maps--try.a.png").read_bytes() == before
+    # nb.show of a cache image stores the link to the preview too
+    shown = []
+    monkeypatch.setattr(nbmod, "_display", lambda bundle, **kw: shown.append(bundle))
+    nb.show("cache/maps/try.b.png", caption=False)
+    assert shown[-1]["text/markdown"] == "![try.b.png](../previews/01-tiles/maps--try.b.png)"
+    # a larger image is made smaller; an image outside the cache gets no preview
+    big = layout.cache_dir(fx.tiles) / "big.png"
+    Image.new("RGB", (2400, 600), (10, 20, 30)).save(big)
+    made = previews.write(fx.tiles_nb, "cache/big.png")
+    with Image.open(made) as im:
+        assert im.size == (1000, 250) and im.format == "PNG"
+    assert previews.link(fx.tiles_nb, big) == "../previews/01-tiles/big.png"
+    assert previews.write(fx.tiles_nb, fx.tiles / "results" / "tiles.a.png") is None
+    (layout.cache_dir(fx.tiles) / "bad.png").write_text("not an image")
+    assert previews.write(fx.tiles_nb, "cache/bad.png") is None
+    # an item notebook: the image it made for results/ is linked at results/, and has no preview
+    item = start(monkeypatch, fx.panel_nb, makes=["results/panel.panel.png"],
+                 needs=["../../common/01-tiles/results/tiles.*.png"])
+    item._cell(NB.PANEL_STEP)
+    out = item.step("plot panel", "../../common/01-tiles/results/tiles.a.png",
+                    "../../common/01-tiles/results/tiles.b.png", titles="a,b", out="results/panel")
+    assert "![panel.panel.png](../results/panel.panel.png)" in out.text()
+    assert "previews" not in out.text() and not layout.previews_dir(fx.panel).exists()
+    # a run from the top removes the previews of that notebook only
+    other = layout.previews_dir(fx.tiles, "99-other", make=True) / "x.png"
+    other.write_bytes(b"x")
+    monkeypatch.setenv(NBK.ENV_CLEAN_RUN, "1")
+    start(monkeypatch, fx.tiles_nb, makes=["results/tiles.a.png"])
+    assert not folder.exists() and other.is_file()

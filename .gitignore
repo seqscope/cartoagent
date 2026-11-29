@@ -230,8 +230,14 @@ cartoagent/viewer/js/node_modules/
 cartoagent/viewer/js/gen/
 # Claude API responses of API-mode annotation (`<out>.llm/`): local only, sha256 in the provenance
 *.llm/
-# Caches and per-machine state
-cache/
+# Caches and per-machine state. No slash at the end: in a Runbook each unit has a link named cache that leads to
+# <runbook>/cache/<unit path>/, and a pattern with a slash does not match a link.
+cache
+# The review page and the small pictures of steps: copied with a Runbook, not kept in git
+runbooks/*/review/
+runbooks/*/common/*/previews/
+runbooks/*/items/*/previews/
+runbooks/*/summary/previews/
 # Playwright scripts and ROI upload sets staged by `cartoagent cartoscope stage --playwright NAME`
 .playwright-mcp/
 # The skill links of the three folders coding agents look in are tracked (scripts/link-skills.sh):

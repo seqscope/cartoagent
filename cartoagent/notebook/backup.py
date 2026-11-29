@@ -14,7 +14,8 @@ at the unit's own path (`common/01-tiles/...`), and one `backup.json`:
      "units": ["common/01-tiles"], "files": [{"path": "common/01-tiles/results/a.png", "sha256": "...", "size": 1}],
      "bytes": 1}
 
-cache/ is never copied. A link below notebooks/, scripts/ or results/ is copied as a link (what it points to is
+The cache is never copied (neither the unit's link `cache` nor <runbook>/cache/), and neither are the previews
+(<unit>/previews/). A link below notebooks/, scripts/ or results/ is copied as a link (what it points to is
 not copied and not hashed). When one of these three folders is itself a link to a folder (large results kept on
 another disk), the files it points to are copied, and a restore puts them back into the folder the link points
 to: the link stays. backups/ is never tracked.
@@ -34,7 +35,7 @@ FOLDER = "backups"
 INFO = "backup.json"
 FORMAT = "cartoagent notebook backup"
 FORMAT_VERSION = 1
-PARTS = tuple(f for f in NBK.UNIT_FOLDERS if f != "cache")      # notebooks, scripts, results
+PARTS = NBK.UNIT_KEPT_FOLDERS                                  # notebooks, scripts, results
 _LABEL = re.compile(r"[^A-Za-z0-9._]+")
 
 
@@ -160,9 +161,10 @@ def restore(root, stamp, units=None):
     """Put the units of a backup back as they were when it was made. First the present state of those units is
     copied to a new backup (label `before-restore`), so a restore can itself be undone; whatever is left of a
     unit folder is copied, also when its notebooks/ is gone. Then, for each unit, notebooks/, scripts/, results/
-    and the files directly in the unit folder are replaced by the copies; cache/ is not touched. One of the three
-    folders that is a link to a folder stays a link: the folder it points to is emptied and filled again. units: only these units of the backup (default: all of them). Every file is compared with
-    the sha256 in backup.json before anything is changed. Returns
+    and the files directly in the unit folder are replaced by the copies; the cache is not touched (a unit that
+    lost its link `cache` gets it again). One of the three folders that is a link to a folder stays a link: the
+    folder it points to is emptied and filled again. units: only these units of the backup (default: all of
+    them). Every file is compared with the sha256 in backup.json before anything is changed. Returns
     {"restored": <backup path>, "units", "files": n, "bytes": n, "backup": <path of the copy made first> | null}."""
     root = Path(root).resolve()
     found = _find(root, stamp)
@@ -215,6 +217,6 @@ def restore(root, stamp, units=None):
         for p in sorted((folder / u).iterdir()):
             if p.is_file() and not p.is_symlink():
                 shutil.copy2(p, dest / p.name)
-        (dest / "cache").mkdir(exist_ok=True)
+        layout.cache_dir(dest)
     return {"restored": found["backup"], "stamp": found["stamp"], "units": chosen, "files": len(files),
             "bytes": sum(f["size"] for f in files), "backup": before["backup"] if before else None}

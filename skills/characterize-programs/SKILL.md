@@ -4,7 +4,7 @@ description: >
   Work out what one or a few labels of a layer are (a factor, a cell cluster, an external label), or which label
   carries a named biology, with cartoagent: marker genes, size and location, which cells carry it, and a DRAFT
   name. Use for "what is factor K", "what is cluster X", "is this name right", "which factor is the immune / X
-  program", "where is factor K", "top genes of K". A whole layer: annotate-factors.
+  program", "where is factor K", "top genes of K", "is A next to B". A whole layer: annotate-factors.
 ---
 
 # Characterize programs
@@ -12,7 +12,8 @@ description: >
 **Scope in full.** Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation
 cell cluster, an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`,
 `plot markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,
-`roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which cell clusters carry it
+`roi show -k`, `draw factors --channels`), where its signal sits (`hosts`), which labels sit next to it (`coloc`,
+`plot coloc`, `plot neighbours`: "do A and B sit next to each other / co-localize / neighbourhood"), which cell clusters carry it
 (`crosstab`), its vetting row (`annotate evidence --vet`), a reference cell type (`annotate reference`), how
 another Model splits it, and a DRAFT name chosen by the shared-core test (cell type vs program). Whole-layer naming
 is annotate-factors. Use for "what is factor K", "what is cluster X", "is this name right", "which factor is the
@@ -98,6 +99,103 @@ cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_b -o <out
   own hexagon frequency. A hotspot shows a Factor's peak; hosts show where most of it is. `--genes G,..` (with
   `-s all`) shows which Factors carry a gene in each Sample: a shared program can be carried by a different Factor
   in each Sample. Hexagons hold neighbouring cells: say co-location, never "the same cells".
+
+## 2a. Does it sit next to another label? (`coloc`, `coloc calls`, `plot coloc`, `plot neighbours`)
+
+For "do A and B sit next to each other", "do they co-localize", "what is in the neighbourhood of K". `hosts` works
+on hexagons and has no null; `crosstab` is about the same molecule. `coloc` (co-localization) counts pairs of
+labels in **different** 2 µm pixels within a radius, region by region, against a spatial null; the same pixel is
+never counted. (The command was called `coexp` before; a notebook that uses the old name still runs and stays
+up to date. Write `coloc` in new steps.)
+
+```bash
+cartoagent coloc -d <ds> [-s <sample>] -m <model> -r <rois>.geojson -k all --soft --radii 7,15,30 --report-min-share 0.001 -o <out>.soft
+cartoagent coloc -d <ds> [-s <sample>] -m <model> -r <rois>.geojson -k all --hard --radii 7,15,30 --report-min-share 0.001 -o <out>.hard
+cartoagent coloc calls <out>.soft.pairs.tsv <out>.hard.pairs.tsv --focus <K> --radius 15 --ring 15-30 -o <out>
+cartoagent plot coloc <out>.calls.tsv -d <ds> [--groups 'replicated:K,K;not replicated:K,K'] [--cols ROI,ROI] -o <out>
+```
+
+- One result block per ROI of the file (`OUT.pairs.tsv`: fold = observed / expected, 95% interval, windows,
+  shares). Radii are disks; the rings between them (`ring:15-30`) are added.
+- **The null.** Expected counts are fitted inside 250 µm windows over the full table of labels: each label keeps
+  its own number of neighbours, and its own clumping is left out. **Keep `-k all`**: a shorter list merges the
+  other labels into one `other` label, which is another null and changes the expected counts.
+- **Soft labels share probability between labels**, so part of a disk signal can be the decoder mixing two
+  labels, not two programs side by side. The ring (no pixel pair in common with the disk) and the hard-label run
+  answer that: quote both with every claim, and do not call a pair the hard run contradicts.
+- **Choose the regions by a rule that does not use partner B**: by the focus label alone, by anatomy or by a
+  third label. Regions picked where A and B are both present make the result true by construction. Write the
+  rule in the Runbook note.
+- A window counts when at least 10% of it lies inside the region polygon. A region too small for 8 windows gives
+  estimates only: say how many regions were testable.
+- A fold is relative to the label's other neighbours: below ×1 means "less than its share", not repulsion.
+- Calls: clear, testable, estimate only, not estimated; replicated = clear in at least two thirds of at least
+  three testable regions, none opposite. Rules, columns and how to read the figure:
+  [reference/neighbours.md](reference/neighbours.md). Look at the figure before you report it, and show a map of
+  the two labels in one region next to it (`draw factors`). For rows that read `<K> <name>`, as in `plot dotplot`,
+  give `plot coloc --label-mode members:name` (the default reads `<K>:<name>`).
+- **A small figure of the fold alone**, about half a page wide: `plot coloc ... --style fold --print-width-mm 90`.
+  `--transpose` turns it (regions as rows, partners as columns); `--trim` cuts the blank border and keeps the
+  width given; `--title ''` leaves the title and its line out.
+  It has no frames, dots or count columns. Grey = not estimated; white stripes over the colour, in a thin grey
+  outline = an estimate only (`--estimate-only grey` or `fill` draws it another way; `--na-color` sets the grey;
+  with `grey` the key has one entry, "no call", `--na-label` words it, and the caption names the cells of each
+  kind). `--no-call grey` draws the testable cells without a clear call in a lighter grey, with a key entry of
+  their own, "no clear call" (`--no-call-label` words it; `hatch` puts grey dots over their colour instead), and
+  the caption counts the cells of each group. `--mark-clear outline` (or `dot`) keeps every fill and sets the
+  clear calls apart with a frame inside the cell, with a key entry of its own (`--mark-label`); with
+  `--no-call fill` every testable cell is then coloured and grey means not testable. `--color-ticks log2` labels the colour bar −2 to 2 and
+  `--color-title "log₂ fold"` words it. `--col-labels
+  '<roi>=<text>,...'` shows the regions under shorter names. The colour alone carries no interval: say so, and
+  quote the calls from the tables. With many labels, `--min-estimated 1` (both styles) leaves out the partners
+  that have no fold in any region.
+
+**All labels at once**, the co-localization matrix ("which labels sit next to which", "what does the
+neighbourhood of each label look like"): two commands.
+
+```bash
+cartoagent coloc -d <ds> [-s <sample>] -m <model> -r <rois>.geojson -k all --radii 7,15,30 --contacts-table -o <out>
+cartoagent plot neighbours <out>.contacts.tsv -d <ds> -o <out>
+```
+
+- The figure is one plain dot plot, the same labels on rows and columns. **Dot size** = the share of the row
+  label's neighbours that are the column label (a share of the row, so it differs between A-next-to-B and
+  B-next-to-A). **Dot colour** = log2 fold over chance of the pair, the same both ways, clipped at ±2.
+- **The diagonal** is the label next to itself: its size is its share of its own neighbours, its colour its
+  own fold, which is measured against another null and says how much the label clumps (below).
+- **Sphere or shell.** The default is the disk: every neighbour within 15 µm. `--band ring:15-30` draws the
+  shell from 15 to 30 µm instead; add `--rows @<out>.neighbours.tsv:a` to give it the order of the first
+  figure. A red dot in the disk that is pale in the shell is contact or decoder mixing; one that stays red is
+  a neighbourhood.
+- A big pale dot is a common neighbour that is there because it is common; a small dark red dot is a rare
+  neighbour that is there more often than chance.
+- **Read `<out>.neighbours.caption.md` with the figure.** The picture holds only the dots and two keys; the
+  caption says the band, the nulls, how many labels are below 1% and not shown (`--min-share`), how many cells
+  have too few pairs for a reliable fold (they are drawn like the others; `<out>.neighbours.tsv` names them),
+  and that several regions were put together, where a large region outweighs the small ones.
+- Before you claim a neighbourhood from this figure, compare the disk with the shell and the soft figure with
+  the hard one (the same two commands with `--hard`), then make the calls for that label (`coloc calls`, above).
+
+Other options, when asked for (all in [reference/neighbours.md](reference/neighbours.md), *The whole table at
+once*): `--band 15,ring:15-30` (two panels), `--roi <name>` or `--by-roi`, `--rows` / `--cols`,
+`--mark unsupported` (cells with too few pairs as empty rings with a slash), `--mark ci`, `--summary median`
+with `--mark agree` (several regions, each counting once), `--share-of others`, `--diagonal framed | blank`,
+`--vlim`, `--size-scale` / `--size-max`, `--print-width-mm`, `--style heatmap` with `--lower` (the fold alone,
+soft above and hard below the diagonal), and `--layout full` (the figure with every key line and note on it).
+For print: `--legend-pos lower-left` puts the two keys of the plain figure into the empty corner under the row
+names, so the figure is only as wide as the names and the grid (`--legend-rotate 90` turns them; when they do
+not fit, a warning says so and they stay at the right); `--trim` cuts the blank border, also with
+`--print-width-mm`.
+
+**Does a label sit next to itself?** ("is it clumped", "does it form a structure"): add `--self` to the `coloc`
+run. `OUT.pairs.tsv` then has one more row per label with `a` = `b`, and a column `null` that names the null of
+every row. A self fold is a clumping index on another scale than the folds of two labels: compare labels with
+each other and the disk with the ring, never a self fold with the fold of two labels. It cannot exceed about
+1 / the label's share of the window, so a label that fills a region (a dense aggregate) has a small self fold and
+a rare label a large one: compare labels of alike share, and read the ring, where single scattered cells fall to
+×1 or below and tubules, vessels and aggregates stay above. `coloc calls` leaves these
+rows out. `--contacts-table` writes these folds into `OUT.contacts.tsv` without `--self`, and `plot neighbours`
+colours its diagonal with them (`--diagonal blank` leaves the diagonal without a fold). Details: [reference/neighbours.md](reference/neighbours.md), *A label next to itself*.
 
 ## 2b. Is it a stable, real program? (`annotate evidence --vet`, one row)
 

@@ -72,6 +72,9 @@ the Report then says: section 10, step i).
   `<checkout>/.venv/bin/python <checkout>/skills/display-items/scripts/k_lists.py <out>.composition.tsv --min 0.01 -o <out>.klists.tsv`
   prints `LAYER<TAB>K,K` per layer (the union over ROIs, by largest share; `--per-roi`, `--always LAYER:K,K`).
   Use the same list for `plot panel --legend LAYER:TSV:K,K`, `-k LAYER:K,K` and crosstab `--rows/--cols`.
+  `plot crosstab` and `plot similarity` read it from the file itself, `--cols @<out>.klists.tsv:<layer>` (also
+  `@FILE` with one K per line, or `@FILE:COLUMN` of a table), and keep the file in the Record, so a notebook
+  never retypes a list that a step chose.
 - **Every magnified view gets a locator:** the whole Sample at one coarse scale with a white box on the field
   (`plot panel <zooms> --overview <whole>.png`, skill `spatial-maps`). Colour only the labels the view shows;
   every other label is one muted dark colour (`draw factors --channels K,K --others <muted hex>`), clearly
@@ -80,7 +83,8 @@ the Report then says: section 10, step i).
 - **Composition and crosstabs:** `plot composition -k LAYER:K,K --missing` (coverage shown), one fixed `--cols`
   list for every crosstab of a region, `--segment-labels none` when K ids repeat across methods.
 - **Focus variants:** a panel with only the labels the claim is about (`--channels K,K --others "#404040"
-  --top-only`) sits next to the full-label panel.
+  --pixel-mode majority`, or `--others-as-background`) sits next to the full-label panel drawn with
+  `--pixel-mode majority`, so both give a pixel to the same label (`--top-only` averages colours instead).
 
 ## 4. The dot-plot standard
 
@@ -93,7 +97,16 @@ never draw one with your own plotting code:
   methods. For a kept figure, keep its table `<out>.dotplot.tsv` and change only the look with `--tidy`
   (`--cell-mm`, the order of the genes), so that the numbers do not move.
 - `plot crosstab --style dot`: label A x label B in the same encoding (size = share of the row label, colour =
-  log₂ observed/expected), with `--bars`, `--others` and `--coverage` when the comparison needs them.
+  log₂ observed/expected), with `--bars`, `--others` and `--coverage` when the comparison needs them. For a
+  print figure: `--print-width-mm MM` (the saved figure exactly MM wide; the column width follows, so give no
+  `--cell-mm`; with few columns in a wide figure also give `--dot-max-mm`) or `--cell-mm` (column
+  width), with `--row-mm` and `--dot-max-mm`, `--col-rotation 45`,
+  `--bar-labels top:share` (each column label's share of the region above its bar; `--composition` for the
+  composition table's shares), the wording (`--bar-titles 'TOP;RIGHT'`, `--size-title`, `--color-title
+  'log₂FC'`, blank `--titles ' , '`), `--legend-below`, `--legend-pos lower-left` (the legends in the empty
+  corner under the row names: a narrower figure), `--grid`, `--right-bar-mm`. Order and scale
+  (`--cluster-on log2oe`, `--same-order`, `--row-share`, `--size-scale log1p`): skill `compare-annotations`,
+  section 1; a log dot scale goes into the caption.
 - `plot marker-shares`: the share of each marker set's molecules in its matching labels per layer, from
   `composition --gene-sets`.
 
@@ -130,6 +143,33 @@ the text mentions is lumped into "other", the ROI outline and scale bar are righ
 field, and nothing overlaps. Show the user each path with one line on what it shows; ask about aesthetics rather
 than guessing.
 
+## Change how a figure looks (a Figure spec)
+
+To change a size, a colour title, a tick style or the wording of a label, do not redraw with your own code.
+
+1. `cartoagent spec keys "<command>" [--grep TEXT]` lists the options of that command that a spec may set. A key
+   is an option name without the dashes.
+2. For a wording, first look for an option that sets that text (a title, a colour-bar title, column labels): it
+   lays the figure out for the new text. Otherwise run the command with `--list-texts`: it draws the figure and
+   prints every text on it (id if any, text, size, whether it can be reworded). Then `--text 'OLD=NEW'` (`*`
+   matches any run of characters), or a `texts:` list in a spec for several, or for text that holds `=`. A
+   rewording must match something and cannot be empty. A tick label (a row name, an axis number) takes a new text
+   only, not a size or colour.
+3. For several changes: `--dump-spec FILE` writes the options in force (spec files, `--set`, command line) as a
+   spec file, each value with a comment on where it came from, and draws nothing. It keeps the look, not the
+   input tables, `--out` or other required options. Edit it, and draw with `--spec FILE`. `--set OPTION=VALUE`
+   changes one option without a file.
+4. One house spec for a Runbook (`all:` for font size, dpi, trim) is passed as the first `--spec`; a figure's own
+   spec comes after it and wins. An option typed on the command line wins over both.
+5. In a notebook: `nb.step(..., spec="f.yaml", set={"color-title": "x"}, text={"old": "new"})` (`text=` rewords; `show_text=True` shows what the command printed).
+6. `cartoagent spec check FILE... [--for "<command>"]` validates a spec before it is used.
+
+Rewording changes drawn text only, and where the layout is worked out before drawing it is not made again (a
+warning says so), so look at the figure for overlap. A reworded text can drop a caveat the old one carried. Maps and
+page letters drawn pixel by pixel have no text to reword. Everything a spec changes is in the Record
+(`params.spec`, `inputs.spec`) and, for the commands that write a caption file (`plot coloc`, `plot neighbours`),
+in a paragraph at its end. Details: `reference/figure-spec.md`.
+
 ## 8. Numbers only from TSVs
 
 Every number in a message, caption or report is copied from a table a command wrote (composition, crosstab,
@@ -162,12 +202,26 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
 ```
 
 - Each `--row` is one row, left to right; `<b>.png+<c>.png` is one cell with b above c. The cells of a row get
-  one height and fill the page width. Images are resized only: nothing is cropped, stretched or redrawn.
+  one height and fill the page width. Images are resized only: nothing is stretched or redrawn.
+- Draw the panels with `--trim` (every `cartoagent plot ...` and `cartoagent sankey`; `--trim-margin-mm` keeps a
+  margin), so that no panel brings a blank border of its own and `--gap-mm` alone sets every gap. A set width
+  (`--print-width-mm`, `--total-width-mm`) is still met, text sizes stay as given, and a blank `--title ''` takes
+  no line. For images made elsewhere, `figures compose --trim` cuts every image of the page to what it shows
+  before the page is laid out: a map on a plain background is then cut to its tissue too, so leave it off for a
+  page with maps. `plot panel --strip-mm` items are already tight and keep their exact size.
 - `--letters` puts A, B, C ... above the top left corner of each image, row by row (`--letters D` starts at D).
   A panel that already carries its letter needs none here: do not letter twice.
 - `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the
   pixels per inch at which it is shown, and warns when an image is enlarged: then draw that panel larger or
   finer, do not lower the page's quality silently.
+- `--format png,pdf,tiff` names the files written. The PDF is by default the PNG page as one image, stored
+  without loss (`--pdf-compression jpeg` for a JPEG of high quality instead: smaller only for a page of maps or
+  photographs). `--pdf vector` puts the PDF together from the PDFs saved beside the images (`<a>.pdf` beside
+  `<a>.png`, as every `cartoagent plot ...` writes one): text stays text and plots keep their lines. An image
+  with no PDF beside it, or with one of another shape or of several pages, goes in as its own pixels; the result
+  says how many images were placed as PDF, and the Record says which and why. The PDF beside an image is taken
+  to show the same figure, so redraw the panel (both files) rather than replacing one of them. Look at the PDF
+  as well as the PNG: a figure's PDF may differ from its PNG by a fraction of a millimetre.
 - Where it lives: a step of the Report notebook (`summary/notebooks/summary.ipynb`,
   `nb.step("figures compose", row=[...], out="results/<name>")`). An item may read common groups but never
   another item, and the Report notebook is the one place that may read every item. It is rebuilt by running
@@ -175,6 +229,81 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
 - A script of your own that draws something no command draws is named once in `runbook.yaml` with its reason
   (`own_scripts: {<script path>: "<why no command does this>"}`), so that `runbook check` notes it instead of
   warning on every check.
+
+**A print row of maps** (each map an item of its own, then one `figures compose` row). `plot panel` adds what a
+map needs at its printed size, so no layout script is needed:
+
+```bash
+cartoagent plot panel <map>.png --panel-mm <width mm> --strip-mm 7.53 --letter A \
+    --title "First line\nsecond line" \
+    --legend-inside <layer>:<draw legend>.tsv:<K,K,K> --legend-shares <out>.composition.tsv:<roi> \
+    --scale-bar 200 --scale-bar-pt 7 --scale-bar-where black-space \
+    --inset <closer draw>.png --inset-pos lower-left --inset-frac 0.56 --inset-scale-bar 50 \
+    -r <region>.geojson --roi-style solid -o <out>
+cartoagent plot panel <whole section>.png --panel-mm <width mm> --strip-mm 7.53 --letter E \
+    --overview-box <xmin,ymin,xmax,ymax | region.geojson> --overview-connectors sides --scale-bar 0 -o <out>
+cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --width-mm 183 --gap-mm 1 -o <page>
+```
+
+- `--strip-mm MM` keeps a strip exactly MM high above the image, with or without a title, and writes the figure
+  at exactly its size (no margin): give every item of the row the same `--strip-mm` and `--panel-mm` and they
+  line up in `figures compose` (use no `--letters` there). `figures compose` gives the cells of a row one height,
+  so draw every map of the row over a box of one shape (the whole-section image too), or an item is resized and
+  its strip with it. The letter (`--letter`) is 14 pt bold at the top left;
+  the title (`--title`; type `\n` for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
+  the letter (`--title-gap-mm MM` sets that space, also for the row's title with `--one-letter`).
+  7.53 mm holds the letter and two title lines.
+- A row of tiles that is one panel (several windows, one letter): give the tiles as the images with `--letter C
+  --title "<panel title>" --titles 'i,ii,iii,iv' --one-letter`. The strip (still exactly `--strip-mm` high) spans
+  the row with one letter and one title; the tile titles (7 pt) sit in a line of their own under it, each above
+  its tile, so the item is that line taller (`tile_titles.band_mm` in the result). `--panel-mm` is one tile's
+  width (the row is about n tiles plus 2 mm between two); `--print-width-mm` sets the row's width instead. Scale
+  bars and `--legend-inside` still go on single tiles. Beside a single-map item in one `figures compose` row, the
+  two strips line up when both items have the same height: draw the single map that line (`band_mm`) taller.
+- `--legend-inside LAYER:[COLORS.tsv:]K,K` draws the legend inside the map, one line per label (a 1.6 mm square
+  and "K name" in 5 pt bold), at the top-most place where under 0.3 % of its box is drawn; when there is none,
+  under 3 %, then 5 % (the result says which). `--legend-shares COMPOSITION.tsv[:ROI]` adds each
+  label's share ("K name 77.7%", from the `fraction` column of `cartoagent composition`): say in the caption
+  what the shares are shares of.
+- `--scale-bar UM` with `--scale-bar-where black-space|lower-left|lower-right|upper-left|upper-right` draws a bar 0.5 mm thick with its
+  label beside it ("200 µm", "2 mm"), at `--scale-bar-pt` points; `--scale-bar-label` replaces the text. One
+  bar for a row of maps at one scale is enough: give the other items `--scale-bar 0`.
+- **Legend inside the map, where and how** (`plot panel`): `--legend-inside-where
+  upper-left|upper-right|lower-left|lower-right|top-row|bottom-row` puts it at the same corner (or in one row) on
+  every image, 1.2 mm from the edges (`--legend-inside-offset-mm DX,DY`), over the map if need be; the default
+  `auto` looks for empty space as above. `--legend-inside-ncol N` sets the columns, `--legend-inside-box`
+  puts a box behind it (by default one is added when a fixed place has more than 0.3 % drawn under it, or `auto`
+  finds no place under 5 %; `off` stops it), `--legend-inside-chip number` writes each label number inside its
+  colour square, `--legend-inside-weight normal` turns off bold. `--scale-bar-where` also takes
+  `upper-left|upper-right`; the bar moves to a free corner when the legend takes its own.
+- **Marks over the images** (`plot panel --overlay FILE.yaml`, repeatable): a YAML file with a list `overlays:` of
+  layers, drawn over every image with micrometre bounds. A layer is `lines`, `polygons`, `circles` or `markers`
+  (arrowheads or dots with text), each with a `file` (GeoJSON, or a TSV with x/y columns), a look (`style`
+  solid|dashed|dotted, `width_pt`, `color`, ...) and an optional `key: TEXT` that adds a line to the legend inside
+  the map. The file is checked before anything is drawn (exit 4, with the valid choices); the format is in the
+  docstring of `cartoagent/overlays.py`. A table `<prefix>.overlays.tsv` lists every mark drawn.
+- `--inset IMAGE.png` puts a closer `cartoagent draw` of a small box over a corner (`--inset-pos`, width
+  `--inset-frac` of the panel, white border) and marks that box on the map with a solid white line, placed from
+  the two images' sidecars; `--inset-scale-bar UM` gives the inset its own bar.
+- `--overview-box` with `--overview-connectors sides` on a whole-section image (and no `--overview`) draws the
+  box and dashed lines from it to the image's left and right edges, top and bottom, so that on the page they
+  meet the panels placed left and right of it.
+- **A print overview that names the regions:** `cartoagent plot panel <whole section>.png --panel-mm <width mm>
+  --strip-mm 7.53 -r <regions>.geojson --roi-style solid --roi-labels --roi-label-pt 6 -o <out>` writes each
+  region's name (the name CartoScope shows) beside its outline, bold, white with a thin black halo, at that
+  point size in print. A name goes outside its outline, on the side with the most empty space; it gets a short
+  line to its outline only when no place beside the outline is free; it keeps off every outline and out of
+  every region, and never lies on another name, the legend inside the map, the scale bar or the inset. When a
+  name has no such place the log names it: it is then written inside its own region when it fits there (a
+  region that fills the map), else where it covers the least of the outlines, or left out when it would cover
+  another name. Then use a smaller `--roi-label-pt` (not under 5) or a wider `--panel-mm`. The legend inside
+  the map and the scale bar are placed first and do not avoid the outlines: look at the picture. To make
+  one region stand out: `--roi-highlight <name>` (yellow, or `<name>:<hex>`); one colour per region, in the
+  file's order: `--roi-colors <hex>,<hex>,..`; each name takes its outline's colour unless `--roi-label-color`
+  sets one. `roi show` is the review map (axes, legend); for print use this. The result lists where each name
+  went (`roi.labels`).
+- Open each PNG: check that the legend covers nothing that matters, and that every text is at least 5 pt
+  (`cartoagent figures check`).
 
 **Reproducing a published figure.** Before you compare your numbers with a published panel, find the script and
 the tables that made the published number, and say which they are. A draft panel and the final analysis of one
@@ -215,7 +344,7 @@ d. **Tidy the notebook that `add` wrote.** Put a note above each step saying wha
 e. **Verify:** `cartoagent figures verify <item> --runbook <name>` runs the item notebook in a fresh session,
    writes the new image to `cache/rebuilt/` and compares it with the kept image, which it never changes.
    - `verified`: identical. Only then call the item reproduced.
-   - `differs` (exit 4): open and look at `items/<item>/cache/<item>.differences.png` (kept, rebuilt, differing pixels in
+   - `differs` (exit 4): open and look at `review/<item>.differences.png` in the Runbook (kept, rebuilt, differing pixels in
      magenta) and tell the user how many pixels differ, where, and the likely cause.
    - `failed` (exit 4), or a step that needs a decision (exit 3): read the message, fix or ask.
    - When something the item needs is out of date, nothing runs and the message names the notebooks to run
@@ -224,6 +353,20 @@ f. **Change an item by editing its notebook**, never `item.json`, `rebuild.sh` o
    changed cells (`cartoagent notebook run items/<item> --cells <numbers>`), then `figures verify`, show the
    user the kept image, the new one and the difference image, and take the new one only on their word:
    `cartoagent figures accept <item> --runbook <name>`. Never accept on your own judgement.
+   **Show the waiting images on one page.** Until an image is accepted, the item's `results/` does not hold it
+   (a new item's `results/` is empty) and the image is in `items/<item>/cache/rebuilt/`. `cartoagent figures
+   review --runbook <name>` (`--items <a>,<b>` for some; `--reference <image> ...` puts images to compare with,
+   such as a published figure, at the top; `--open` opens it) writes one local page,
+   `<runbook>/review/index.html`, and prints its path: for each item the new image, the kept image and
+   the difference image when they differ, the print size in mm and dpi, the caption, the state in plain words
+   (new, never accepted / differs from the kept image / same as the kept image) and the exact `figures accept`
+   line. An item that makes more than one image has the others shown too when they are new or differ, since
+   accepting copies them all. Give the user that path whenever `figures add --item` or `figures verify` says an image waits, and
+   run it again after a notebook ran. It runs nothing and changes no kept image; the page links the images by
+   relative path, so it is read where it was written. The images it shows are copied into `review/images/`, so the
+   page still shows them on a copy without the cache. It is a working page in `review/`: not one of the
+   Runbook's pages, never committed, promoted or uploaded. On a copy without its cache `figures review` and
+   `figures accept` say "the cache was not copied" and change nothing.
 g. **Keep track and hand over.** `figures items` lists each item with its state and whether it is out of date
    (an item can be verified and out of date at once: its notebook or an input changed after the last check).
    `figures collect --out <folder>` copies every item's kept files into one local folder with a table.

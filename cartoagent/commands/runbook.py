@@ -1,4 +1,5 @@
-"""`cartoagent runbook new | list | check | index | share | commit | promote | transcript`."""
+"""`cartoagent runbook new | list | check | index | share | commit | promote | transcript | move-cache |
+copy-rules`."""
 
 import sys
 
@@ -159,6 +160,58 @@ def cmd_index(args):
     out["removed"] = list(res.get("removed") or [])
     out["left"] = list(res.get("left") or [])
     return out
+
+
+def cmd_move_cache(args):
+    from cartoagent.notebook import move_cache
+    loc, folder = _named(args)
+    res = move_cache.move(folder, dry_run=args.dry_run or args.dry_run_move)
+    for line in move_cache.lines(res, args.name):
+        cli.echo(line)
+    if res["moved"]:
+        cli.echo(f"To see that nothing else changed: cartoagent notebook status --runbook {args.name}")
+    res.update(location=loc, name=args.name)
+    return res
+
+
+def cmd_copy_rules(args):
+    from pathlib import Path
+    from cartoagent.notebook import copy_rules, move_cache
+    loc, folder = _named(args)
+    found = copy_rules.rules(folder)
+    text = copy_rules.exclude_file(found)
+    out = None
+    if args.out:
+        out = Path(args.out).expanduser()
+        if out.is_dir():
+            raise UserFixableError(f"--out {args.out} is a folder: give the name of the file to write, for "
+                                   f"example {out / (folder.name + '.leave-out.txt')}")
+        if not out.parent.is_dir():
+            raise UserFixableError(f"--out: the folder {out.parent} is not there: make it, or name a file in a "
+                                   "folder that is")
+        if not args.dry_run:
+            out.write_text(text, encoding="utf-8")
+        cli.echo(f"{'would write' if args.dry_run else 'wrote'} {out}")
+    else:
+        cli.echo(text.rstrip("\n"))
+        cli.echo("")
+    for row in found["left_out"]:
+        if row["files"] > 1 or row["bytes"] >= 1024 ** 2:      # a unit's link is one tiny file: not worth a line
+            cli.echo(f"left out: {row['path']} {copy_rules.size_text(row['bytes'])} ({row['why']})")
+    cli.echo(f"Left out of the copy: {copy_rules.size_text(found['left_out_bytes'])} in "
+             f"{found['left_out_files']} file(s). Copied: {copy_rules.size_text(found['kept_bytes'])} in "
+             f"{found['kept_files']} file(s).")
+    line = copy_rules.command(found, out=str(out) if out else None, dest=args.to)
+    cli.echo("To copy the Runbook, run yourself" + ("" if args.to else
+             f" (put the other computer and the folder there in place of {copy_rules.DEST})") + ":")
+    cli.echo(f"  {line}")
+    cli.echo("Copy with rsync, as above. zip and scp -r follow the link `cache` of each unit and would copy the "
+             "cache as well.")
+    note = move_cache.notice(folder, args.name)
+    if note:
+        cli.echo(note)
+    return {**found, "name": args.name, "location": loc, "out": str(out) if out else None, "exclude_file": text,
+            "command": line}
 
 
 def _front_page():
@@ -375,6 +428,56 @@ def register(subparsers):
     p.add_argument("--check", action="store_true",
                    help="write nothing; list the pages that are behind and exit 4 when there is one")
     p.set_defaults(func=cmd_index)
+
+    p = sub.add_parser(
+        "move-cache", help="move a Runbook of the old layout to the one cache folder <runbook>/cache/ (runs "
+                           "nothing, changes no result)",
+        description="For a Runbook made before the cache was moved: its units keep their working files in a "
+                    "folder inside the unit (common/<group>/cache, items/<name>/cache, summary/cache). This "
+                    "command moves each of those folders to <runbook>/cache/<unit path>/ and leaves a link "
+                    "named cache in the unit, so every path typed in a cell still works. It also writes the "
+                    "paths of cache files in the run files at their new place (no hash changes), moves the "
+                    "difference images, the review page and its reference images to review/, and makes the "
+                    "saved notebook outputs show their images from results/ or from small previews in "
+                    "previews/ instead of from the cache. No notebook is run, no cell is edited and no result "
+                    "changes: `notebook status` says the same before and after. The files it rewrites (run "
+                    "files, notebooks, item.json) are first copied to backups/<date>-before-move-cache/. "
+                    "Running it again does nothing. --dry-run lists what it would do. `runbook check` says "
+                    "when a Runbook still needs this.")
+    p.add_argument("name", nargs="?", default=None,
+                   help="the Runbook, by name or by its folder (default: the Runbook the current folder lies in)")
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="which copy: private (personal or group), personal, group, group:<repo> or public (default: the private one, then public)")
+    p.add_argument("--dry-run", dest="dry_run_move", action="store_true",
+                   help="change nothing; list what would be moved and rewritten")
+    p.set_defaults(func=cmd_move_cache)
+
+    p = sub.add_parser(
+        "copy-rules", help="print what a copy of a Runbook to another computer leaves out, as an rsync exclude "
+                           "file, and the rsync command to copy it",
+        description="To read a Runbook on another computer (a laptop), copy its folder without the files that "
+                    "are not needed for reading. This command prints that list as an rsync exclude file, the "
+                    "size that is left out and the size that is copied, and the full rsync command. Left out: "
+                    "the cache (<runbook>/cache/ and the link named cache in each unit), backups/, and the "
+                    "results/ of a common group that is large (a file over 10 MB, or more than 50 MB in "
+                    "total; a group named under tracked: in runbook.yaml is copied). Always copied: the "
+                    "pages, the notebooks, the results/ of every Item folder and of summary/ whatever their "
+                    "size, review/ and the previews/ of each unit. The list is made from the folder as it is "
+                    "now and does not need `runbook commit`; make it again when the Runbook has grown. "
+                    "Nothing is copied by this command. On the copy, the pages, the notebooks and `notebook "
+                    "status` work; a command that needs the cache says that it was not copied.")
+    p.add_argument("name", nargs="?", default=None,
+                   help="the Runbook, by name or by its folder (default: the Runbook the current folder lies in)")
+    p.add_argument("--out", "-o", metavar="FILE",
+                   help="also write the list to this file; the printed rsync command then uses it "
+                        "(--exclude-from=FILE). Without it the list is printed and the command names every "
+                        "pattern itself")
+    p.add_argument("--to", metavar="DEST",
+                   help="where the copy goes, as rsync takes it (for example me@laptop:work/NAME or "
+                        "/Volumes/disk/NAME), to print the command ready to run")
+    p.add_argument("--location", type=runbook.validate_location, metavar="WHERE",
+                   help="which copy: private (personal or group), personal, group, group:<repo> or public (default: the private one, then public)")
+    p.set_defaults(func=cmd_copy_rules)
 
     p = sub.add_parser("promote", help="copy a personal or group Runbook into the public runbooks/ after the public "
                                        "checks (never commits)",

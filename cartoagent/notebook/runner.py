@@ -27,7 +27,7 @@ Both runs give one dict, an entry of `ran` or of `failed` in the result of `cart
      "cell_indexes": [1, 2, 3], "saved": true,
      "steps": [{"key": "3f9a12c4d0e1:0", "cell_index": 3, "command": "cartoagent draw factors", "exit_code": 0,
                 "warnings": [...], "names": {...}, "genes_all_kept": null,
-                "log": "items/01-panel/cache/logs/3f9a12c4d0e1-0.log"}]}
+                "log": "cache/items/01-panel/logs/3f9a12c4d0e1-0.log"}]}
 
     {"notebook": "...", "ok": false, "clean": true, "cell_index": 4, "cell_id": "...",
      "kind": "stop" | "step" | "python", "exit_code": 3 | 4 | 5 | 1, "message": "...", "choices": [...] | null,
@@ -63,8 +63,9 @@ default the line is printed to stderr):
     common/01-tiles 01-tiles.ipynb [3/4] cell 3: nb.script("scripts/tiles.py", seed=SEED, ...
     common/01-tiles 01-tiles.ipynb [3/4] cell 3: nb.script("scripts/tiles.py", seed=SEED, ...  ok 2 s
 
-The `steps` list is read back from `<unit>/cache/logs/steps.jsonl`, one line for each step as it ends
-(`note_steps`, switched on in the session before the first cell).
+The `steps` list is read back from `logs/steps.jsonl` in the unit's cache folder (<runbook>/cache/<unit>/,
+`layout.cache_dir`), one line for each step as it ends (`note_steps`, switched on in the session before the
+first cell). A log is named by its real place in the Runbook (`layout.runbook_rel`).
 """
 
 import copy
@@ -89,7 +90,7 @@ from cartoagent.notebook import write as notebook_write
 EXTRA_MESSAGE = "install the notebook extra: pip install 'cartoagent[notebook]'"
 WIDGET_VIEW = "application/vnd.jupyter.widget-view+json"
 TRANSIENT_KEY, TRANSIENT_VALUE = "cartoagent", "transient"     # metadata of a display that is never saved
-STEPS_FILE = "steps.jsonl"             # in <unit>/cache/logs/
+STEPS_FILE = "steps.jsonl"             # in <runbook>/cache/<unit>/logs/
 FIRST_LINE_CHARS = 60                  # of a cell's first line, in a progress line
 TRACEBACK_LINES = 15
 _STEP_ERRORS = ("StepStopped", "StepFailed", "StepError")
@@ -257,9 +258,10 @@ def clean_outputs(nb):
 # ================================================================ the steps of a run
 
 def note_steps():
-    """Make the cell helper of this session write one line to `<unit>/cache/logs/steps.jsonl` when each step
-    ends: {notebook, key, command, exit_code, warnings, names, genes_all_kept, log} and, for a step that
-    stopped or failed, message and choices. Called in the session by a run, before the first cell."""
+    """Make the cell helper of this session write one line to `logs/steps.jsonl` of the unit's cache folder
+    (<runbook>/cache/<unit>/, `layout.cache_dir`) when each step ends: {notebook, key, command, exit_code,
+    warnings, names, genes_all_kept, log} and, for a step that stopped or failed, message and choices. Called in
+    the session by a run, before the first cell."""
     from cartoagent import nb as helper
     if getattr(helper.Notebook._run_step, "_notes_steps", False):
         return
@@ -267,11 +269,11 @@ def note_steps():
 
     def note(self, row):
         try:
-            folder = self.unit / "cache" / "logs"
+            folder = layout.cache_dir(self.unit) / "logs"
             folder.mkdir(parents=True, exist_ok=True)
             with open(folder / STEPS_FILE, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(dict(notebook=self.rel, **row)) + "\n")
-        except OSError:
+        except (OSError, errors.CartoagentError):
             pass
 
     def row_of(self, key, command, exit_code, payload, log):
@@ -279,7 +281,7 @@ def note_steps():
         return {"key": key, "command": command, "exit_code": exit_code,
                 "warnings": list(payload.get("warnings") or []), "names": payload.get("names") or {},
                 "genes_all_kept": payload.get("genes_all_kept"),
-                "log": f"{self.unit_rel}/{log}" if log else None}
+                "log": layout.runbook_rel(self.root, self.unit / log) if log else None}
 
     @functools.wraps(inner)
     def _run_step(self, command, argv, *args, **kwargs):
@@ -474,7 +476,7 @@ def _run(notebook, cells, timeout, save, progress):
     file_before = hashlib.sha256(path.read_bytes()).hexdigest()
     nb = nbformat.read(str(path), as_version=4)
     metadata = copy.deepcopy(nb.metadata)
-    steps_path = unit.path / "cache" / "logs" / STEPS_FILE
+    steps_path = layout.cache_dir(unit) / "logs" / STEPS_FILE      # also makes the unit's link <unit>/cache
     _forget_steps(steps_path, rel)
     partial = runfile.path_of(path, partial=True)
     partial.unlink(missing_ok=True)

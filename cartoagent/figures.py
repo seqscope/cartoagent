@@ -376,12 +376,22 @@ def setup():
     return plt
 
 
-def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, native_pdf_images=False, close=True):
+def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, native_pdf_images=False, close=True,
+               trim=None):
     """Save <prefix>.<fmt> for each format with the same bytes on every run (no creation date, SVG ids from
     content), text editable in PDF and SVG. bbox_inches: None = the figure as it is (exact size), or a
-    matplotlib Bbox in inches. native_pdf_images: the PDF and SVG embed every image at its own pixel size."""
+    matplotlib Bbox in inches. native_pdf_images: the PDF and SVG embed every image at its own pixel size.
+    trim: a cartoagent.trim.Trim (--trim): the files are cut to the box of what is drawn plus its margin (and
+    to trim.width_mm exactly, when set) in place of bbox_inches; trim.report then holds the size written."""
     import matplotlib
     import matplotlib.pyplot as plt
+    from cartoagent import figspec, trim as T
+    trim = trim or T.active()
+    # --text / texts: of a figure spec; a text is cut at the box that is saved, which may reach beyond the figure
+    figspec.apply(fig, final=True, prefix=prefix, clip=not trim,
+                  page=bbox_inches if hasattr(bbox_inches, "x0") else None)
+    if trim:
+        T.box(fig, dpi, trim)
     Path(prefix).parent.mkdir(parents=True, exist_ok=True)
     images = [im for ax in fig.axes for im in ax.get_images()] if native_pdf_images else []
     paths = []
@@ -392,6 +402,8 @@ def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, n
                 for im in images:
                     im.set_interpolation("none")
             p = f"{prefix}.{fmt}"
+            if trim:             # the PDF and SVG have a box of their own: no letter of theirs is cut (trim.box)
+                bbox_inches = T.page(trim, fmt)
             fig.savefig(p, dpi=dpi, facecolor="white", metadata=SAVE_METADATA.get(fmt), bbox_inches=bbox_inches,
                         pad_inches=0)
             for im, ip in zip(images, keep):

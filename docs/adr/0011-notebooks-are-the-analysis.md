@@ -32,6 +32,7 @@ notebook is the analysis: the thing that runs, not a picture of what ran. Some p
   image with the one kept. An item with no notebook that reproduces it is not a Display item.
 - **A rebuilt image goes to the item's `cache/` first** (2026-11-15). It replaces the image in `results/` only
   when it passes the check or the user accepts it; until then `results/` keeps the previous image.
+  (Where the cache is, and the `review/` folder for what is looked at meanwhile: [0021](0021-one-cache-directory-per-runbook.md).)
 - **Free code typed in a cell is allowed.** It is to be recorded (see Open), and the Report flags its results as
   untested.
 - **Saved scripts are allowed** (2026-11-15), in the `scripts/` folder of the unit of work

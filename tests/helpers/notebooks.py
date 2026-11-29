@@ -53,6 +53,7 @@ from pathlib import Path
 from cartoagent import __version__
 from cartoagent import notebook as NBK
 from cartoagent.notebook import hashing
+from cartoagent.notebook import layout
 
 CLEAN_DATE = "2026-11-15T10:02:11"
 SEED, SIZE, ROWS = 1, 24, 3
@@ -348,9 +349,12 @@ class Fixture:
 
 
 def _unit(root, rel):
+    """The folders of a unit as `notebook new` makes them: notebooks/, scripts/, results/, and the link `cache`
+    to <runbook>/cache/<rel> (ADR 0021)."""
     unit = root / rel
-    for sub in NBK.UNIT_FOLDERS:
+    for sub in NBK.UNIT_KEPT_FOLDERS:
         (unit / sub).mkdir(parents=True, exist_ok=True)
+    layout.cache_dir(unit)
     return unit
 
 

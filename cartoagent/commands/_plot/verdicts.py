@@ -47,6 +47,7 @@ def register(sub):
     p.add_argument("--cell-mm", type=float, default=9.0, help="cell size in mm [9]")
     p.add_argument("--font-size", type=float, default=P.FONT_SIZE, help=f"base font size in pt [{P.FONT_SIZE}]")
     p.add_argument("--dpi", type=int, default=300, help="PNG resolution [300]")
+    PL.T.add_options(p)
     p.set_defaults(func=run)
 
 
@@ -83,7 +84,7 @@ def draw(rl, cl, M, vs, args):
     sub = V.miss_summary(rl, cl, M, vs)
     what = "class agreement" if vs == "annotator" else "verdict agreement"
     pct = f" ({100 * ag / n:.0f}%)" if n else ""
-    ax.set_title(args.title or f"{what} {ag}/{n}{pct}\n{sub}", fontsize=fs + 0.5, loc="left")
+    ax.set_title(PL.title_of(args, f"{what} {ag}/{n}{pct}\n{sub}"), fontsize=fs + 0.5, loc="left")
     return fig, n, ag, sub
 
 

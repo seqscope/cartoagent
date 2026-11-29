@@ -51,7 +51,6 @@ Routes (--source, docs/adr/0010; `route` in summary.tsv and the provenance):
 import gzip
 import json
 import logging
-import os
 import time
 from pathlib import Path
 
@@ -208,16 +207,14 @@ def export_base(ds, region, zoom=None, refresh=False):
     if all(Path(f"{prefix}{e}").exists() for e in (".tsv", ".index")) and not refresh:
         return prefix
     geo = region.geojson(ds)
-    require_online(ref)
-    tmp = f"{prefix}.tmp{os.getpid()}"
-    cmd = ["punkst", "export-pmtiles", "--in", M.punkst_src(ref), "--tile-size", M.TILE_SIZE, "--out", tmp,
-           "--zoom", int(zoom)]
-    tools.run(cmd + (["--extract-region-geojson", geo] if geo is not None else []))
-    if tools.is_dry_run():
-        return None
-    for e in (".tsv", ".index"):
-        os.replace(f"{tmp}{e}", f"{prefix}{e}")
-    return prefix
+
+    def cmd(tmp):   # M._cached_run: a temporary name per writer, safe when two runs build this file at once
+        require_online(ref)
+        c = ["punkst", "export-pmtiles", "--in", M.punkst_src(ref), "--tile-size", M.TILE_SIZE, "--out", tmp,
+             "--zoom", int(zoom)]
+        return c + (["--extract-region-geojson", geo] if geo is not None else [])
+
+    return prefix if M._cached_run(cmd, prefix, refresh=refresh) else None
 
 
 def read_chunk(prefix, decodes):

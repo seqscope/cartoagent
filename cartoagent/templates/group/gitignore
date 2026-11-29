@@ -1,14 +1,20 @@
 # cartoagent group repository: each Runbook's record (runbook.yaml, prompts/, names/, params/,
 # transcripts/), its notebooks (common/, items/) and its summary/ are tracked. Never tracked: working files
-# (cache/ at any depth), backups made before a repair, built docs, and, in a Runbook of the earlier layout
+# (a cache folder, or the link named cache that leads to it, at any depth: so `cache` has no slash at the end),
+# backups made before a repair, the review page and the small pictures of steps (review/ and each unit's
+# previews/: copied with a Runbook, not kept in git), built docs, and, in a Runbook of the earlier layout
 # (one with run.sh), the top-level results/ that run.sh rebuilds.
 runbooks/*/results/
-runbooks/*/cache/
+runbooks/*/cache
 runbooks/*/backups/
+runbooks/*/review/
+runbooks/*/common/*/previews/
+runbooks/*/items/*/previews/
+runbooks/*/summary/previews/
 .ipynb_checkpoints/
 # Claude API responses of API-mode annotation (`<out>.llm/`): local only, sha256 in the provenance
 *.llm/
-cache/
+cache
 site/
 .DS_Store
 __pycache__/

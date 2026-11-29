@@ -35,7 +35,8 @@ def test_init_links_skills_and_writes_settings(run_json, checkout, tmp_path):
         assert (ws / rel).parent.joinpath(".gitignore").read_text().splitlines() == ["skills/"]
         assert payload["result"]["skill_folders"][rel]["mode"] == "links"
     assert (ws / "personal").is_dir() and (ws / "groups").is_dir()
-    assert {"cache/", "groups/", "personal/*/results/"} <= set((ws / ".gitignore").read_text().splitlines())
+    assert {"cache", "groups/", "personal/*/results/", "personal/*/review/",
+            "personal/*/items/*/previews/"} <= set((ws / ".gitignore").read_text().splitlines())
 
 
 def test_rerun_refreshes_links_and_keeps_unspecified_settings(run_json, checkout, tmp_path):

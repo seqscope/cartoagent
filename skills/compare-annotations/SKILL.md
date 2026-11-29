@@ -96,12 +96,49 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
 - `log2oe` = enrichment over independence; a big `frac_of_a` with `log2oe` ≈ 0 is just an abundant label.
   `log10p` is punkst prob-dot, two-sided; lead with effect sizes. Only molecules labelled in both count
   (`both_coverage`).
-- `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns.
+- `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns. A list that a
+  step wrote is read from its file: `--cols @<lists>.tsv:<name>` (a line `<name><TAB>K,K`), `@FILE:COLUMN` (a
+  column of a table) or `@FILE` (one K per line); the Record keeps the file.
 - `plot crosstab --style dot` is the manuscript crosstab style: dot area = share of the row label (radius ~
   sqrt), colour = log2oe clipped at ±4, rows by mass with their share, columns beside their best row partner;
   `--bars top[,right]` adds stacked share bars, `--others` lumps the labels not shown into 'All other <layer>
   labels' (summed mass), `--coverage` prints 'Labelled in both'. `--name-genes 2` cuts gene lists in names to two
   genes.
+- Print options of the dot style (the defaults draw the figure above):
+  - sizes: `--cell-mm` is the column width, `--row-mm` the row height, `--dot-max-mm` the diameter of a 100% dot,
+    `--right-bar-mm` the width of the right bars; `--print-width-mm MM` makes the whole figure MM wide and finds
+    the column width itself (not with `--cell-mm`);
+  - `--col-rotation 45` slants the column names; `--grid both|rows|columns|none` sets the grid lines through the
+    dots;
+  - `--bar-labels top:share` (with `--bars top`) prints each column label's share of the region above its bar,
+    '23' from 10% and '4.5' below; the share is the crosstab's column mass, or the `fraction` of a
+    `--composition <out>.composition.tsv` table;
+  - wording: `--bar-titles "TOP;RIGHT"` (`\n` breaks a line), `--size-title`, `--color-title "log₂FC"` (subscripts
+    drawn in the figure's font, true minus signs on the ticks), and `--titles ' ,Cells'` leaves an axis without a
+    name;
+  - `--legend-below` (or `--legend-pos below`) puts the legends under the right bars; `--legend-pos lower-left`
+    puts them in the empty corner under the row names, so that the figure has no legend column (long row names
+    and upright column names leave the most room, a slanted name takes part of the corner; `--legend-rotate 90`
+    turns the legends). When they do not fit, a warning says what may make room and they stay at the right.
+- Order, row shares and dot size (heatmap and dot style; the defaults draw the figures above):
+  - `--order cluster` groups rows (and columns) whose profiles look alike. `--cluster-on share` (default) compares
+    where each label's mass goes, which the abundant partners dominate; `--cluster-on log2oe` compares the
+    enrichments (log₂ obs/exp, clipped at the colour limit), so that a rare label sits beside the partner it is
+    enriched with. `--cluster-metric correlation` groups rows of the same pattern at any level.
+  - `--same-order`: one order for the rows and the columns, for a layer against itself (a square table); it
+    stops with a plain message when the rows and the columns shown are not the same labels.
+  - The share after each row name, 'POD (33%)' (on in the dot style, off in the heatmap): `--row-share joint`
+    (the label's share of the molecules labelled in both layers), `--row-share composition:<out>.composition.tsv`
+    (its fraction of the region in that table), `--no-row-share` (none). Leave it out when the table is not an
+    overlap of two labellings, e.g. neighbour counts laid out as a crosstab.
+  - `--size-scale log1p` (dot style): dot area grows with log(1 + share / `--size-s0`, default 1%), for tables
+    where a few shares are far larger than the rest (a label next to itself). The size legend is drawn in the
+    same scale and its title says 'log scale'; the caption must say so too, since a log scale hides how much
+    larger a big share is.
+
+```
+cartoagent plot crosstab <out>.xt.crosstab.tsv --style dot --bars top,right --bar-labels top:share --cell-mm 5.1 --row-mm 2.9 --col-rotation 45 --color-title "log₂FC" --legend-below -o <out>.xt.dot
+```
 - Marker genes by label, for one or several layers: `plot dotplot`, section 1c.
 - **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> -a
   <joint model> -b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
@@ -227,6 +264,9 @@ cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members
 - `--group-mode color` keeps one node per label, coloured by its group and ordered by group then mass; its flows
   summed by group equal the merged Sankey (the run checks this: `group_flow_check` in the provenance).
   `--group-headers` adds a bracket with the group name beside each group's nodes.
+- **For print** (the look only): `--total-width-mm` (the whole figure with its labels), `--align top`,
+  `--node-gap-mm`, `--label-collide down`, `--no-label-box`, `--band-alpha`, `--node-outline-color`; `plot
+  dotplot --block-title-align right`, `--theme-headings level`, `--theme-valign bottom`, `--theme-wrap none`; `plot composition --legend-pos below|none`, `--legend-title`, `--no-coverage`, `--xlabel`, `--segment-order share`, `--bar-labels COLUMN[:sum]`. Skill `display-items`, reference `item-conventions.md`, says what each does.
 - **Label modes with member ids** (`--label-mode` of `sankey`, `plot crosstab`, `plot composition`, `plot
   marker-shares`, `plot ceiling`, `plot dotplot`): `K`, `name`, `K:name`, and for label groups `members:name`
   ('10, 37 Macrophage', the K each group holds first) or `name (members)` ('Macrophage (10, 37)'). Background

@@ -35,7 +35,7 @@ marked not reproducible, or overwrite it.
 
 Before any repair the agent copies the `notebooks/`, `scripts/` and `results/` folders of the units of work
 being repaired to a dated backup (the snapshot). `cache/` is not copied, because a re-run refills it. (Decided
-2026-11-15.)
+2026-11-15; where the cache is kept since 2026-11-27: [0021](0021-one-cache-directory-per-runbook.md).)
 
 - **By default** the agent may fix the needs / makes list and plain breakage (a renamed file, a path, a column
   name), and shows a diff of every cell it touched. Anything that changes what the analysis does (a threshold, a

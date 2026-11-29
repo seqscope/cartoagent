@@ -10,6 +10,8 @@ gone disappear; `set_failure` keeps the old run file and notes what failed.
     save(notebook, obj, partial=False)   written whole to a temporary file, then renamed into place
     empty(notebook_rel)                  a run file with no steps
     path_of(notebook, partial=False)     where the run file of a notebook is
+    rel_path(path, root)                 a path as every run file writes it: relative to the Runbook, a cache
+                                         file at its real place (cache/<unit path>/...)
     file_entry(path, root)               {path, sha256, size}; path relative to the Runbook, the whole file hashed
     dataset_entry(root, alias)           {alias, sha256[, catalog_sha256]}
     put_steps(obj, cell_sha256, entries) replaces every entry of that cell
@@ -26,6 +28,7 @@ from pathlib import Path
 
 from cartoagent import notebook as NBK
 from cartoagent import tools
+from cartoagent.notebook import layout
 
 
 def path_of(notebook, partial=False):
@@ -63,15 +66,10 @@ def save(notebook, obj, partial=False):
 
 def rel_path(path, root):
     """`path` relative to the Runbook folder `root`, with forward slashes; a file outside the Runbook keeps its
-    absolute path."""
-    root = Path(root).resolve()
-    p = Path(os.path.abspath(str(path)))
-    for cand in (p, p.resolve()):
-        try:
-            return cand.relative_to(root).as_posix()
-        except ValueError:
-            continue
-    return str(p.resolve())
+    absolute path. A file of a unit's cache is written at its real place, cache/<unit path>/..., whether the
+    path came through the unit's link or not (`layout.runbook_rel`, the one spelling of a recorded path). A
+    path that is not absolute is taken from the current folder."""
+    return layout.runbook_rel(root, os.path.abspath(str(path)))
 
 
 def file_entry(path, root):

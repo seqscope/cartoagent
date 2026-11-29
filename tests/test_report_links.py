@@ -346,7 +346,8 @@ def test_an_export_names_the_step_of_every_figure_and_table_and_links_only_pages
     assert third["is_draft"] is False
 
     def steady(text):
-        return re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", "TIME", text)
+        text = re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", "TIME", text)
+        return re.sub(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}", "TIME", text)   # the plain time of render.plain_time
     assert steady(report.read_text(encoding="utf-8")) == steady(page)
 
 

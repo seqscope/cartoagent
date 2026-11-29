@@ -22,7 +22,10 @@ map", "pan and zoom".
 
 Every `draw` image of one frame (same `-r`/`--bbox`, `--pad`, `--scale`) has the same size and bounds, so maps of
 different layers and tools overlay pixel for pixel. Each writes `<out>[.<roi>].<what>.png`, a `<png>.json`
-sidecar (µm → pixel), `<out>.<what>.legend.tsv` and provenance. Colours, orientation, rasters and panels in
+sidecar (µm → pixel), `<out>.<what>.legend.tsv` and provenance. A `--bbox` whose edges are not multiples of
+`--scale` is widened outward to them, so that maps of other boxes share one pixel grid: the log then gives the
+frame drawn, and the sidecar keeps the box as given (`bbox_given`). A box with edges on multiples of `--scale` is
+drawn exactly. Colours, orientation, rasters and panels in
 detail: [reference/maps.md](reference/maps.md).
 
 ## What to draw
@@ -60,6 +63,9 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 - **For print, choose the scale from the size on the page.** A map shown W mm wide at D dpi has W / 25.4 x D
   pixels across; with a field F µm wide it needs F / (W / 25.4 x D) µm/px or finer (a 2 mm field at 85 mm and
   600 dpi: about 1 µm/px; a 500 µm field: 0.25 µm/px). A coarser map is enlarged on the page and shows its pixels.
+- **Scale-bar label in print:** `--scalebar UM` alone sizes its label from the image (shorter side / 22 pixels),
+  which is under 5 pt on a map printed 35 mm wide. For a figure give the size on the page:
+  `--scalebar UM --scalebar-pt 7 --print-width-mm <width of this image on the page>`.
 - **Turning by an odd angle** (`--rotate-deg` that is not a multiple of 90) gives stair-stepped edges between
   colours; add `--rotate-smooth 2` (or 3) for a figure. Each pixel then blends its neighbours, so do not read
   labels from such an image.
@@ -69,6 +75,8 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 - **Cost.** A per-pixel map of a whole Sample streams every molecule once (tens of seconds to minutes from a
   remote Catalog; cached afterwards, and shared with every later command on the same frame). For whole sections
   prefer `draw hex` or `draw raster`, which read pre-built tiles; draw fields per pixel. `--refresh` re-extracts.
+  A model raster (`draw raster --raster <model>`) is a finished picture in the Catalog's own colours: it takes
+  seconds, but it has no `--colors`, so a whole-Sample map in a figure's colour table is still `draw factors`.
 - Maps are drawn y down (row 0 = ymin); CartoScope shows y up. Use `--orient yup` to match CartoScope, the same
   `--orient` for every image of a figure, and ask the user which view their figure uses.
 - **Expansion assays** (`info` shows `expansion Ex`): `--bbox`, `--pad`, `--scale` and ROIs stay in Catalog
@@ -79,8 +87,28 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
 
 ## Highlight and colour (decisions to agree with the user)
 
-- **A few labels:** `--channels K,K --colors "#hex,#hex" --others "#404040"` (black then means no label only);
-  add `--top-only` for hard labels, else say "posterior-blended" in the caption.
+- **How a pixel gets its colour** (`draw factors --pixel-mode`): by default, and also with `--top-only`, each
+  molecule is coloured and the colours of a pixel are averaged, so a pixel with molecules of two labels shows a
+  blend that belongs to neither (`--top-only` is not the majority label of the pixel). `--pixel-mode majority`
+  gives every pixel its most frequent top label (ties: the higher summed probability) in exactly that label's
+  colour; `--island-smooth N` does the same count and then removes isolated pixels. Say which rule a map uses in
+  the caption ("posterior-blended", "top label, averaged", "majority label per pixel").
+- **A few labels:** `--channels K,K --colors "#hex,#hex" --others "#404040"` (black then means no label only).
+  With `--channels` alone the other labels are dropped first, so a highlighted label is drawn wherever it has a
+  molecule. For a panel that shows only the pixels the label owns in the full map, add `--others-as-background`
+  (every label competes, the losers stay black) or `--pixel-mode majority --others "#404040"` (the losers muted),
+  and draw the full map with `--pixel-mode majority` too.
+- **Rare labels on a whole-section map** (`draw factors --pixel-mode majority --grow K,K:UM`): at a coarse scale a
+  rare label seldom wins a pixel, so it vanishes. `--grow` turns every pixel holding at least `--grow-min N`
+  (default 1) of its molecules, whoever wins the pixel, into a round dot UM tissue µm larger on every side, painted
+  on top in the label's colour, rarest last (`--grow-order K,K` to choose). The dots are NOT to scale: the Record,
+  the image's `.json` file, the legend table and the log say so, and the caption must say "enlarged by UM µm for
+  visibility". A dot is about 2 × UM across: for dots about 0.3 mm across on paper, UM ≈ 0.15 × (µm of tissue
+  per mm of the printed map); look at the map at its printed size before choosing. Use it for overviews only,
+  never for a figure that compares sizes or areas.
+- **Only one region** (`--mask-roi <roi>.geojson`, any `draw` kind): everything outside the polygon is
+  background; no `extract -r` first. Give several masked panels the same `--bbox` and they share one frame; the
+  mask follows `--orient` / `--rotate-deg`. Without `--bbox` and `-r` the frame is the polygon's box + `--pad`.
 - **Same biology, same colour across layers:** whole-Sample `crosstab --a <model> --b <cm>-cell --no-pvalue`,
   then `colors match <ct>.crosstab.tsv -d <ds> -s <sample> -o <colors/x>`, then
   `draw factors ... --colors <cm>-cell:<colors/x>.colors.tsv`. Check the `how` column (matched / shade / new):
@@ -170,11 +198,18 @@ viewer.show_map(desc)                      # the map; prints one line and makes 
 - **Looking around, then fixing the view.** While exploring, `m = viewer.show_map(desc)` and `m.print_view()`
   prints the current view as `--bbox ...` in µm; copy it into the description. In a notebook that must run
   clean, `viewer.show_map(desc)` stands alone on its line: its value is `None` there.
-- **A page to open without JupyterLab:** `viewer.to_html(desc, "cache/<name>.map.html", image="<static
+- **A page to open without JupyterLab:** `viewer.to_html(desc, "results/<name>.map.html", image="<static
   image>.png")` writes one local HTML file with the map and the static image side by side, for a Dataset in a
   public bucket (a layer read from a local file is refused). It is a local file; never upload it.
 - **Install:** `pip install 'cartoagent[map]'` and JupyterLab 4.4 or newer (`pip install jupyterlab`) in the
   same environment; running notebooks from the command line needs `'cartoagent[notebook]'`.
+
+## Brightening blended colours
+
+`draw factors` (blend mode) and `draw hex --soft` take `--stretch quantile` (with `--stretch-quantile`,
+`--stretch-target`, `--gamma`): it only brightens the picture, keeps each hue and leaves black black. It is
+refused on maps drawn in exact label colours. The Record and the sidecar say it was used; say so in the figure
+legend ("brightness stretched; display only").
 
 ## Look before reporting
 

@@ -24,6 +24,7 @@ and OUT.
 | Composition | [`composition`](../cli.md#cartoagent-composition), [`crosstab`](../cli.md#cartoagent-crosstab), [`sankey`](../cli.md#cartoagent-sankey), [`groups`](../cli.md#cartoagent-groups), [`pseudobulk`](../cli.md#cartoagent-pseudobulk), [`marker-ceiling`](../cli.md#cartoagent-marker-ceiling) | which Factors make up an ROI (`--top-factors` for a one-line summary, `--seg-metrics` for what segmentation misses); how two or more Layers relate (`crosstab --samples --pool-samples` pools jointly fitted Samples); gene × Factor counts (`pseudobulk --hard --long`: the CartoScope Conditional grid); `--genes` restricts any of them to a gene set; which label each Layer gives to known marker genes (`composition --gene-sets`, drawn by `plot marker-shares`), and the best share any one-label-per-cell or per-bin annotation could reach (`marker-ceiling`, `plot ceiling`) |
 | Profiles | [`profile axis`](../cli.md#cartoagent-profile-axis), [`profile axis-options`](../cli.md#cartoagent-profile-axis-options), [`profile axis-pick`](../cli.md#cartoagent-profile-axis-pick), [`profile distance`](../cli.md#cartoagent-profile-distance), [`profile meta`](../cli.md#cartoagent-profile-meta), [`profile band`](../cli.md#cartoagent-profile-band) | how label mass, label fraction (with coverage) and gene density change along an Axis drawn through the tissue (`--depth-bin` for s x d, `-g` for gene curves); Zones along the Axis as ROIs for punkst tests; drawn by `plot profile`. Candidate Axes through a Factor mask to choose from (`axis-options`, then `axis-pick`); gene trends with the distance to a Structure, with a shuffled null, combined across donors by `profile meta`; depth and arc position along a curved band (`profile band`) |
 | Genes and hosts | [`hosts`](../cli.md#cartoagent-hosts), [`genes count`](../cli.md#cartoagent-genes-count), [`genes score`](../cli.md#cartoagent-genes-score), [`genes enrich`](../cli.md#cartoagent-genes-enrich), [`genesets ora`](../cli.md#cartoagent-genesets-ora), [`genesets fetch`](../cli.md#cartoagent-genesets-fetch) | which Factors carry a Factor's signal, with enrichment over each host's base rate, and its mean posterior in named compartments (`hosts -k K --group NAME=K,K`); which Factors carry a gene in each Sample (`hosts --genes`); how many molecules each gene has across Datasets or a Collection (`genes count`) and how localized it is (`genes score`); which genes mark a structure in an ROI or, through a whole-transcriptome reference, a targeted panel's surrogate markers (`genes enrich`); gene-set over-representation of a ranked gene table with the user's own gene-set files or MSigDB collections downloaded by `genesets fetch msigdb` (`genesets ora`). Hosts are co-location within hexagons, not the same cell |
+| Co-localization | [`coloc`](../cli.md#cartoagent-coloc), [`coloc calls`](../cli.md#cartoagent-coloc-calls), [`plot coloc`](../cli.md#cartoagent-plot-coloc), [`plot neighbours`](../cli.md#cartoagent-plot-neighbours) | whether two labels sit next to each other more often than chance, region by region (co-localization here: two labels in different pixels within a distance; the same pixel is never counted, so this is not the one-pixel overlap the word often means in microscopy): pairs of labels in different 2 µm pixels within each radius and in the rings between radii, against a null fitted inside 250 µm windows over the full table of labels (`-k all`; a shorter list is another null), with a 95% interval from resampling the windows (`coloc`, run `--soft` and `--hard`; formerly `coexp`, a name that still works and writes `OUT.coexp.*` as before); how much a label sits next to itself, against random labelling of the window's occupied pixels (`coloc --self`: a clumping index, never compared with the fold of two labels); calls for one focus label and how many regions repeat them (`coloc calls`); the grid of partners by regions (`plot coloc`); the co-localization matrix, every label against every label at once (`coloc --contacts-table` writes `OUT.contacts.tsv`, one row per ordered pair of labels with the share of a label's neighbours that the other label is; `plot neighbours` draws it as one plain dot plot for a disk, or with `--band ring:15-30` for a ring: dot size = that share, which is a share of the row and so differs both ways, dot colour = log2 fold over chance, which is the same both ways; the diagonal is a label next to itself, coloured by its own fold, which `--contacts-table` writes against another null; the caption beside the figure says what the picture leaves out, such as how many cells have too few pairs for a reliable fold, and `--mark unsupported` draws those as empty rings with a slash). Soft labels share probability, so a disk signal can partly be decoder mixing: the ring and the hard run answer that. Choose the regions by a rule that does not use the partner |
 | Cells | [`sc mex`](../cli.md#cartoagent-sc-mex) | segmented cells (or square pseudo-cells) as single-cell data: a Cell matrix and cells table per Sample, with per-cell factor counts |
 | Statistics | [`markers`](../cli.md#cartoagent-markers), [`de region`](../cli.md#cartoagent-de-region), [`de samples`](../cli.md#cartoagent-de-samples), [`de genes`](../cli.md#cartoagent-de-genes), [`de cells`](../cli.md#cartoagent-de-cells), [`da samples`](../cli.md#cartoagent-da-samples) | marker genes of each Factor; what differs within each Factor between ROIs or Samples (punkst; `de samples --method pois\|nb` runs punkst's Poisson / negative-binomial conditional DE on hexagon units with the model matrix); which genes differ between two regions of one Sample without labels (`de genes`: a spatial block test, since punkst has no label-free region test yet); cell-type DE between two groups of Samples on a `sc mex` Cell matrix (`de cells`: Wilcoxon on cells, optional edgeR / limma pseudobulk with R); how much of each Factor the Samples of each group hold (`da samples`: one Sample = one observation, 1 vs 1 refused unless `--blocks` or `--descriptive`) and whether a Factor's variation follows the donor (`--replicates-by`). `de genes`, `de cells`, `da samples` and `profile distance` use the Python tests of `cartoagent/stats.py`, not punkst. Which punkst test each command runs, its defaults and when to use it: `skills/compare-conditions/reference/punkst-de.md` |
 | Models | [`compare-models`](../cli.md#cartoagent-compare-models), [`models qc`](../cli.md#cartoagent-models-qc), [`fit prep`](../cli.md#cartoagent-fit-prep), [`fit lda`](../cli.md#cartoagent-fit-lda), [`fit transform`](../cli.md#cartoagent-fit-transform), [`fit sbatch`](../cli.md#cartoagent-fit-sbatch) | which Factor of one Model corresponds to which Factor of another; which published K to use (`models qc`: coherence, noise layers, near-duplicate factor pairs, xk and best r per Model; a region rule and a programs rule; with `--cells`, whether each step to a larger K splits Factors into separate cells or only divides the same cells; an accepted K with its reasons, or None; seed stability only with `--seed-groups`); new punkst topic-model fits from Catalog Extracts, run locally or written as a SLURM sbatch file (see [Fit sweeps](fit-sweeps.md)) |
@@ -93,6 +94,43 @@ The boxes, Factor ids and Layers above only show the shape of a chain. Read the 
 the user choose the Model, the Factors and the regions: those are scientific decisions. Complete chains, with
 the reasons for each choice and their Reports, are in the Public Runbooks (see *Runbooks* on this site).
 
+## Change how a figure looks
+
+Every command that draws a figure (`plot`, `sankey`, `draw`, `figures compose`) accepts a **figure spec**: a small
+YAML file of option values, and of new wording for text drawn on the figure. You never need a different command
+to change a size, a colour title or a label.
+
+```yaml
+cartoagent-spec: 1
+all:                    # every figure command that has the option
+  font-size: 7
+  dpi: 600
+plot coloc:             # one command, as you type it
+  color-title: "log2 fold"
+  texts:
+    - {match: "R1", text: "R1 (masseter)"}
+```
+
+```bash
+cartoagent spec keys "plot coloc" --grep title      # the options a spec may set for this command
+cartoagent plot coloc OUT.calls.tsv --spec look.yaml -o OUT
+cartoagent plot coloc OUT.calls.tsv --set font-size=7 --text 'R1=Region 1' -o OUT
+cartoagent plot coloc OUT.calls.tsv --list-texts -o OUT   # draws, and lists every text on the figure
+cartoagent plot coloc OUT.calls.tsv --spec look.yaml --dump-spec -   # shows the options, draws nothing
+cartoagent spec check look.yaml --for "plot coloc"
+```
+
+A key is the name of an option without the dashes, so `--help` of the command is the list of keys. If two
+sources give one option, the later wins in this order: the default, the spec files in the order given, `--set`, and
+an option typed on the command line. A spec cannot set the input files, `--out`, the Dataset or Sample, an option
+the command cannot run without, or the global options. Rewording changes drawn text only; it must match a text on
+the figure, cannot be empty, and where the layout is worked out before drawing it is not made again (a warning
+says so), so look at the figure afterwards. Where an option sets the text (`--title`, `--color-title`), use the
+option. A row or column name takes a new text only, not a size or colour. Maps and page letters drawn pixel by pixel
+have no text to reword. In a notebook step, give `spec="look.yaml"`, `set={"font-size": 7}` or
+`text={"R1": "Region 1"}`. What a spec changed is written into the figure's record (`params.spec`), and, for
+`plot coloc` and `plot neighbours`, into a paragraph at the end of the caption file.
+
 ## Habits that keep a chain cheap and honest
 
 - **Start small.** An ROI or `--bbox` reads only the tiles it needs. On a remote Catalog the whole Sample streams
@@ -102,6 +140,9 @@ the reasons for each choice and their Reports, are in the Public Runbooks (see *
   ([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
 - **Reuse ROIs.** Extracts are cached by Dataset and ROI shape. A second command on the same ROI does not read the
   Catalog again, even from another Runbook.
+- **See and clear the cache.** `cartoagent workspace cache` lists the cached extracts of each Dataset with their
+  sizes; `-d DATASET` goes region by region, and `--clear DATASET` removes them (`--dry-run` shows what would go).
+  `extract --extra-columns A,B` keeps further columns of the platform's molecule table.
 - **Plan with `--dry-run`.** It prints the tool commands without running them, which is useful for showing the
   user a plan.
 - **Parse with `--json`.** It prints one JSON object. Exit code 3 means "ask the user" and comes with `choices`

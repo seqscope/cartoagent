@@ -69,7 +69,8 @@ def register(sub):
     gx = src.add_mutually_exclusive_group()
     gx.add_argument("--genes", metavar="'THEME:G1,G2;THEME2:G3'",
                     help="genes in display order, grouped into themes ('THEME:' optional: no bracket). Write \\n "
-                         "inside a theme name for a line break in its heading ('Proximal\\ntubule:LRP2,CUBN')")
+                         "inside a theme name for a line break in its heading ('Proximal\\ntubule:LRP2,CUBN'); "
+                         "a heading with its own line break keeps those lines and stays level with the others")
     gx.add_argument("--genes-tsv", metavar="GENES.tsv",
                     help="a TSV with a `gene` column and an optional `theme` column, in display order")
     src.add_argument("--groups", metavar="GROUPS.tsv",
@@ -100,9 +101,40 @@ def register(sub):
     look.add_argument("--colors", action="append", default=[], metavar="LAYER:TSV",
                       help="colour table for a layer (K and hex columns, a cartloader -rgb.tsv or an `R G B "
                            "Color_hex Name` cmap). Repeatable. Default: the -d Dataset's colours, else generated")
-    look.add_argument("--title", help="small italic title at the top left (default: none)")
+    look.add_argument("--block-title-align", choices=D.TITLE_ALIGNS, default="left",
+                      help="where the bold block titles sit: left (default) = from the figure's left edge; right = "
+                           "ending at the right edge of the row names, in line with them")
+    look.add_argument("--theme-headings", choices=D.HEADING_MODES, default="raise",
+                      help="the theme headings above the plot: raise (default) = a heading that runs into its "
+                           "neighbour is first wrapped once and made smaller, then moved up above the others "
+                           "with a thin line down to its bracket; level = every heading stays on one base line "
+                           "in the same font size, and a heading wider than its columns wraps onto more lines "
+                           "(at spaces or after '/'), growing upward; a one-word heading wider than its columns "
+                           "reaches over its neighbours' columns, and they wrap to leave it room. With level, a "
+                           "heading for which no wrapping makes room first moves a little sideways over a "
+                           "neighbour that has room on one side; one that still does not fit is named in a warning "
+                           "(only that one is then moved up, never made smaller by itself: see --theme-font-pt)")
+    look.add_argument("--theme-font-pt", type=float, default=None, metavar="PT",
+                      help="font size in points of the theme headings alone (default: --font-size minus 0.5, i.e. "
+                           "6 pt). A smaller size keeps one-word headings over narrow themes level (e.g. 5 with "
+                           "--theme-headings level and --cell-mm 2.7); the rest of the plot keeps --font-size. "
+                           "With raise, a heading that does not fit is still made smaller, down to 4.6 pt or PT, "
+                           "whichever is smaller")
+    look.add_argument("--theme-valign", choices=D.HEADING_VALIGNS, default="edge",
+                      help="how theme headings of one line and of several lines line up: edge (default) = the "
+                           "lowest edge of each heading's letters on one line, so a heading with letters that reach "
+                           "below the line (g, y, p, /) stands a little higher than one without; bottom = the last "
+                           "lines of all headings on one base line; top = the first lines of all headings on one base "
+                           "line, a heading of more lines reaching down toward its bracket")
+    look.add_argument("--theme-wrap", choices=D.HEADING_WRAPS, default="auto",
+                      help="auto (default) = a theme heading wider than its columns is wrapped onto more lines (see "
+                           "--theme-headings); none = never wrapped by the command, only at a line break written in "
+                           "the theme name (\\n): one that does not fit is then made smaller and raised (raise), or "
+                           "moved sideways and, if that is not enough, raised (level)")
+    look.add_argument("--title", help="small italic title at the top left (default: none; a blank title is none)")
     look.add_argument("--font-size", type=float, default=6.5, help="base font size in pt (default 6.5)")
     look.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
+    PL.T.add_options(look)
     p.add_argument("--out", "-o",
                    help="output prefix (local): writes <out>.dotplot.{pdf,png,svg,tsv} and "
                         "<out>.dotplot.plot.provenance.json. Required with --block; with --tidy the default is the "
@@ -374,14 +406,23 @@ def run(args):
         gene_blocks = D.parse_genes(args.genes) if args.genes else D.read_genes_tsv(args.genes_tsv)
         tab, info, pal = build_table(args, gene_blocks)
     fig, finfo = D.plot_dotplot(tab, title=args.title or "", vlim=args.vlim, cell_mm=args.cell_mm,
-                                size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size)
+                                size_scale=args.size_scale, share_ref=share_ref, font_size=args.font_size,
+                                block_title_align=args.block_title_align, theme_headings=args.theme_headings,
+                                theme_font_pt=getattr(args, "theme_font_pt", None),
+                                theme_valign=getattr(args, "theme_valign", "edge"),
+                                theme_wrap=getattr(args, "theme_wrap", "auto"))
     prefix = _prefix(args)
     params = {"blocks": [{k: b[k] for k in ("title", "layer", "pseudobulk", "markers", "rows")} for b in info],
               "tidy": args.tidy, "genes": finfo["genes"], "themes": finfo["themes"], "vlim": args.vlim,
               "cell_mm": args.cell_mm, "size_scale": args.size_scale, "size_ref": share_ref,
               "label_mode": args.label_mode, "groups": args.groups, "pseudocount": D.PSEUDO,
+              "block_title_align": args.block_title_align, "theme_headings": args.theme_headings,
+              "theme_font_pt": finfo.get("theme_font_pt"), "raised_themes": finfo.get("raised_themes", []),
               "size": "share_within_method = c_gk / c_g over all labels of the method",
               "colour": "log2 punkst de-chisq fold change where reported, else the pseudobulk rate ratio"}
+    for key, default in (("theme_valign", "edge"), ("theme_wrap", "auto")):    # recorded only when changed
+        if getattr(args, key, default) != default:
+            params[key] = getattr(args, key)
     notes = {"enrichment_cells": {b["title"]: {"punkst": b["punkst_cells"], "ratio": b["ratio_cells"]}
                                   for b in info},
              "absent_genes": {b["title"]: b["absent_genes"] for b in info if b["absent_genes"]},
@@ -395,7 +436,12 @@ def run(args):
         plt.close(fig)
         log.info("dry-run: would write %s.{pdf,png,svg,tsv,plot.provenance.json}", prefix)
     else:
-        written = P.save_figure(fig, prefix, dpi=args.dpi, formats=("pdf", "png", "svg"))
+        trim = PL.T.from_args(args)          # --trim: no blank border (cartoagent.trim)
+        written = P.save_figure(fig, prefix, dpi=args.dpi, formats=("pdf", "png", "svg"), trim=trim)
+        if trim:                             # the size written replaces the laid-out size
+            params["trim"] = dict(trim.report)
+            finfo["width_mm"], finfo["height_mm"] = notes["size_mm"] = trim.report["size_mm"]
+            log.info("%s: trimmed to %g x %g mm", Path(str(prefix)).name, *trim.report["size_mm"])
         if not args.tidy:
             table_path = f"{prefix}.tsv"
             write_tsv(D.breaks_as_text(tab), table_path)
@@ -406,7 +452,8 @@ def run(args):
         for p in written + ([table_path] if table_path else []) + ([str(prov)] if prov else []):
             echo(p)
         args._written.append({"prefix": str(prefix), "pdf": written[0], "png": written[1],
-                              "provenance": str(prov) if prov else None})
+                              "provenance": str(prov) if prov else None,
+                              **({"trim": dict(trim.report), "size_mm": trim.report["size_mm"]} if trim else {})})
     out = PL._result(args, KIND, svg=written[2] if written else None, table=table_path,
                      blocks=[{"title": b["title"], "layer": b["layer"], "rows": [r["label"] for r in b["rows"]],
                               "punkst_cells": b["punkst_cells"], "ratio_cells": b["ratio_cells"],

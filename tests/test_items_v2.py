@@ -8,6 +8,7 @@ converted to notebooks).
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -26,7 +27,7 @@ REPO = Path(__file__).resolve().parents[1]
 EARLIER = REPO / "tests" / "data" / "items-earlier-layout"
 TILES = "common/01-tiles/notebooks/01-tiles.ipynb"
 PANEL = "items/01-panel/notebooks/01-panel.ipynb"
-REBUILT_PNG = "items/01-panel/cache/rebuilt/panel.panel.png"
+REBUILT_PNG = "cache/items/01-panel/rebuilt/panel.panel.png"     # as recorded: the real place (ADR 0021)
 STOP_SCRIPT = ('"""Stop the way a cartoagent command does when it needs a decision."""\n'
                "import json\nimport sys\n\n"
                'print(json.dumps({"ok": False, "command": "info", "exit_code": 3, "error": "AmbiguousError",\n'
@@ -216,7 +217,7 @@ def test_add_with_an_image_in_results_keeps_it_only_when_reproduced(fx, run_json
     code, out = run_json("figures", "add", "--item", "panel", "--runbook", root)       # the name without its number
     assert code == 4 and "does not reproduce" in out["message"], out
     side = fx.root / out["result"]["side_by_side"]
-    assert side == fx.panel / "cache" / "01-panel.differences.png" and side.is_file()
+    assert side == fx.root / "review" / "01-panel.differences.png" and side.is_file()
     assert not (fx.panel / "item.json").exists() and not (fx.root / "figures.yaml").exists()
     assert (fx.root / NB.PANEL_PNG).read_bytes() == wrong
     # now the image the notebook makes
@@ -267,7 +268,7 @@ def test_differs_then_accept_and_a_stale_common_result(fx, run_json):
     assert code == 4 and "not verified" in out["message"], out
     got = out["result"]["items"][0]
     assert got["result"] == "differs" and got["pixels_differ"] > 0
-    assert got["side_by_side"] == "cache/01-panel.differences.png" and (fx.panel / got["side_by_side"]).is_file()
+    assert got["side_by_side"] == "review/01-panel.differences.png" and (fx.root / got["side_by_side"]).is_file()
     assert (fx.root / NB.PANEL_PNG).read_bytes() == kept
     assert got["out_of_date"] is True and "edited" in got["out_of_date_reason"]
     item = item_json(fx)
@@ -283,7 +284,7 @@ def test_differs_then_accept_and_a_stale_common_result(fx, run_json):
     assert (fx.root / NB.PANEL_PNG).read_bytes() != kept
     item = item_json(fx)
     assert item["status"] == "verified" and len(item["accepted"]) == 2
-    assert not (fx.panel / "cache" / "01-panel.differences.png").exists()
+    assert not (fx.root / "review" / "01-panel.differences.png").exists()
     assert panel_row(fx.root)["out_of_date"] is False
     code, out = run_json("figures", "verify", "01-panel", "--runbook", root)
     assert code == 0 and out["result"]["items"][0]["pixels_differ"] == 0
@@ -378,6 +379,13 @@ def test_rename_refresh_collect_remove(fx, run_json, tmp_path):
     assert item["status"] == "verified" and item["renamed"][0]["from"] == "01-panel"
     assert item["image"]["file"] == "results/panel.panel.png"         # result files keep their names
     assert "notebooks/01-tiles-panel.ipynb" in (new / "rebuild.sh").read_text()
+    # its cache folder got the new name too, the item's link leads there, and the run file names it there
+    assert not (fx.root / "cache" / "items" / "01-panel").exists()
+    assert (fx.root / "cache" / "items" / "01-tiles-panel" / "rebuilt" / "panel.panel.png").is_file()
+    assert os.readlink(new / "cache") == "../../cache/items/01-tiles-panel"
+    writes = [w["path"] for s in NB.read_runfile(new / "notebooks" / "01-tiles-panel.ipynb")["steps"]
+              for w in s["writes"]]
+    assert "cache/items/01-tiles-panel/rebuilt/panel.panel.png" in writes
     assert yaml.safe_load((fx.root / "figures.yaml").read_text())["items"] == [
         {"name": "01-tiles-panel", "image": "items/01-tiles-panel/results/panel.panel.png"}]
     # it stays verified and up to date without a run, and verifies again
@@ -421,6 +429,7 @@ def test_rename_refresh_collect_remove(fx, run_json, tmp_path):
     # remove deletes the folder, notebook included, and the manifest entry
     code, out = run_json("figures", "remove", "01-tiles-panel", "--runbook", root)
     assert code == 0 and not new.exists()
+    assert not (fx.root / "cache" / "items" / "01-tiles-panel").exists()       # its cache folder went with it
     assert yaml.safe_load((fx.root / "figures.yaml").read_text())["items"] == []
     code, out = run_json("figures", "accept", "01-tiles-panel", "--runbook", root)
     assert code == 4

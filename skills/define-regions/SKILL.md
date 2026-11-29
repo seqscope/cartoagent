@@ -88,6 +88,25 @@ cartoagent roi detect -d <ds> -s all -m <model> -g <G1,G2> --target genes --shap
   fullest window's tissue) are skipped, so a field does not sit off the section.
 - `--sample all` picks windows on every Sample (`<out>.<sample>.*`, ids `<sample>_<name>_NN`).
 
+**A window inside a region, chosen on molecules** (e.g. one zoom field per region for a figure):
+
+```bash
+cartoagent roi detect -d <ds> -s <sample> -m <model> -k <K> --shape window --size 200,200 \
+    --roi <region>.geojson [--erode 25] [--min-inside 0.99] --score molecules [--grid 4 --step-um 8] \
+    [--report-factors <K,K>] --top 5 --name <prefix> -o .../roi/<prefix>
+```
+- The window is chosen by a rule on the focus label only (`-k`), inside the region: score = the soft mass of
+  the `-k` labels among the window's molecules / its molecules, counted on a `--grid` µm grid (default 4) and slid
+  by `--step-um` (default two grid cells). Pass only the focus label to `-k`; a partner label goes in
+  `--report-factors`, whose share is written but never used to choose, so the choice is not circular.
+- `--roi` is the search area (every ROI of the file gets its own `--top` windows, ids `<roi>_<name>_NN`);
+  `--erode UM` shrinks it first; a window counts only when `--min-inside` (default 0.99) of its grid cells lie
+  inside. Without `--score molecules`, `--roi` keeps the hexagon score and only adds the region test.
+- Every molecule of a window counts, also the few that lie outside the region when `--min-inside` is below 1
+  (the molecules are read for the region's box, widened by what a window may reach). `--size` must be a whole
+  number of `--grid` cells. The table gains `region`, `inside`, `molecules` and `share_<K>` per `-k` and
+  `--report-factors` label; the Record holds the options and the rule.
+
 ## Make, import, copy
 
 ```bash

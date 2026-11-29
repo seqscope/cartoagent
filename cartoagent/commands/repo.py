@@ -43,7 +43,7 @@ def ensure_gitignore(repo):
     if gi.is_symlink():
         raise UserFixableError(f"{gi} is a symbolic link; cartoagent will not write through it. Make it a plain "
                                "file with the lines of cartoagent's group .gitignore (runbooks/*/results/, "
-                               "runbooks/*/cache/, ...)")
+                               "runbooks/*/cache, ...)")
     have = gi.read_text().splitlines() if gi.is_file() else []
     add = [ln for ln in want if ln not in have]
     if add:

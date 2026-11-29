@@ -25,7 +25,7 @@ import pkgutil
 import shlex
 import sys
 
-from cartoagent import __version__, tools
+from cartoagent import __version__, figspec, tools
 from cartoagent.errors import AmbiguousError, CartoagentError
 
 log = logging.getLogger("cartoagent")
@@ -171,6 +171,7 @@ def build_parser():
                              "CARTOAGENT_PAGES=off in the environment")
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
     _discover(subparsers)
+    figspec.add_options(parser)     # --spec, --set, --text, --dump-spec, --list-texts on every figure command
     return parser
 
 
@@ -249,7 +250,7 @@ def _log_command(argv):
 # The commands that change what the pages of a Runbook list (index.html, prompt.html and the first cell of the
 # Report notebook). When one of them ends, the pages are brought up to date (`pages.write.refresh_after`), under
 # these rules: only for the outermost command of this process and never for a command that a notebook step runs;
-# never with --dry-run; only after exit 0, or after a failed `notebook run`; only when the
+# never with --dry-run; only after exit 0, or after a failed `notebook run`, `figures add` or `figures verify`; only when the
 # Runbook already has its Front page; never with CARTOAGENT_PAGES=off. A failure is one warning line and changes
 # neither the exit code nor the result; a page of an earlier version that is taken away gets one log line.
 # `runbook new | share | commit | promote` and `report export` write the
@@ -260,8 +261,10 @@ PAGE_COMMANDS = frozenset({
     "report recheck", "report convert",
     "annotate apply", "names approve", "roi review merge",
 })
-# (a `notebook run` that stops at a cell has still run the cells before it, so what the pages show may have changed)
-PAGE_COMMANDS_AFTER_FAILURE = frozenset({"notebook run"})
+# (a `notebook run` that stops at a cell has still run the cells before it, so what the pages show may have changed;
+# `figures add` that asks (exit 3) and `figures verify` that finds a difference (exit 4) have written item.json, and
+# the Front page says while a display item waits to be accepted)
+PAGE_COMMANDS_AFTER_FAILURE = frozenset({"notebook run", "figures add", "figures verify"})
 _STEP_ENV = ("CARTOAGENT_STEP", "CARTOAGENT_NOTEBOOK")    # set for what a notebook session runs (notebook/__init__)
 _DEPTH = {"n": 0}                                         # calls of invoke() that have not ended yet
 
@@ -419,7 +422,7 @@ def _invoke(argv=None):
             return 2, {"ok": False, "command": None, "exit_code": 2, "error": "UsageError",
                        "message": "no command given"}
         try:
-            result = args.func(args)
+            result = figspec.run(parser, args, argv)    # args.func(args), with the figure spec options if given
         except _UsageExit:
             return 2, {"ok": False, "command": command, "exit_code": 2, "error": "UsageError",
                        "message": f"'{command}' needs a subcommand"}

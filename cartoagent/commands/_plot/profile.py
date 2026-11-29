@@ -403,7 +403,7 @@ def _heatmap(args, df, inp, grouped=False):
     ax.axhline(0, color=P.MUTED, lw=0.4, ls=(0, (2, 2)))
     ax.set_xlabel(args.xlabel)
     ax.set_ylabel("d (µm; > 0 left of axis)")
-    ax.set_title(args.title or f"{layer} {name}", loc="left")
+    ax.set_title(PL.title_of(args, f"{layer} {name}"), loc="left")
     for b in ([float(x) for x in PL._csv(args.breaks)] if args.breaks else []):
         ax.axvline(b, color=P.INK, lw=0.5, ls=(0, (3, 2)))
     cax = P.add_axes_mm(fig, 14 + width + 3, 9, 2.5, min(h, 20))

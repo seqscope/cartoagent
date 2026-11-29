@@ -16,7 +16,7 @@ from helpers import notebooks as NB
 TILES = "common/01-tiles/notebooks/01-tiles.ipynb"
 LOOSE = "common/02-loose/notebooks/02-loose.ipynb"
 PANEL = "items/01-panel/notebooks/01-panel.ipynb"
-REBUILT_PNG = "items/01-panel/cache/rebuilt/panel.panel.png"
+REBUILT_PNG = "cache/items/01-panel/rebuilt/panel.panel.png"
 NEW_SEED = 7
 
 
@@ -164,7 +164,7 @@ def test_the_walk_from_a_first_run_to_an_accepted_change(fx, run_json):
     assert code == 4, out
     got = out["result"]["items"][0]
     assert got["result"] == "differs" and got["pixels_differ"] > 0 and got["common"] == "on disk"
-    assert (fx.panel / got["side_by_side"]).is_file()
+    assert got["side_by_side"] == "review/01-panel.differences.png" and (fx.root / got["side_by_side"]).is_file()
     assert (fx.root / NB.PANEL_PNG).read_bytes() == image_1
     assert item_json(fx)["status"] == "differs"
 
@@ -192,3 +192,53 @@ def test_the_walk_from_a_first_run_to_an_accepted_change(fx, run_json):
     assert (fx.root / NB.PANEL_PNG).read_bytes() == image_2
     # the exploration notebook ran once (step 4) and nothing was written at the top of the Runbook
     assert (fx.root / NB.LOOSE_TABLE).exists() and not (fx.root / "results").exists()
+
+
+# ---------------------------------------------------------------- a new unit, in the one cache folder (ADR 0021)
+
+def test_a_new_units_first_run_writes_through_the_link_into_the_one_cache_folder(fx, run_json):
+    """`notebook new`, then one real run of a step that writes an image to cache/: the file is in
+    <runbook>/cache/<unit>/, the unit holds only the link, the saved output shows the small preview, and the run
+    file names every cache file in one way."""
+    root = str(fx.root)
+    code, out = run_json("notebook", "new", "--common", "fresh", "--runbook", root)
+    assert code == 0, out
+    rel = out["result"]["unit"]
+    assert rel == "common/03-fresh"
+    unit = fx.root / rel
+    (unit / "scripts" / "tiles.py").write_text(NB.TILES_SCRIPT)
+    notebook = NB.write_nb(fx.root / out["result"]["notebook"], [
+        'from cartoagent.nb import notebook\n\nnb = notebook(needs=[], makes=["results/fresh.*"])',
+        'nb.script("scripts/tiles.py", seed=3, size=8, out="cache/maps/try")',
+        'nb.script("scripts/tiles.py", seed=3, size=8, out="results/fresh")',
+    ])
+    code, out = run_json("notebook", "run", "03-fresh", "--runbook", root)
+    assert code == 0 and out["result"]["failed"] == [], out
+
+    # the files are at the real place, and the unit holds a link, not a folder
+    real = fx.root / "cache" / rel
+    assert (unit / "cache").is_symlink() and (unit / "cache").resolve() == real.resolve()
+    assert sorted(p.name for p in (real / "maps").iterdir()) == [
+        "try.a.png", "try.b.png", "try.provenance.json", "try.tsv"]
+    assert (real / "logs").is_dir() and (unit / "cache" / "maps" / "try.a.png").is_file()
+
+    # one preview per image, and the saved output links it (nothing links into the cache)
+    previews = unit / "previews" / "03-fresh"
+    assert sorted(p.name for p in previews.iterdir()) == ["maps--try.a.png", "maps--try.b.png"]
+    saved = notebook.read_text()
+    assert "](../previews/03-fresh/maps--try.a.png)" in saved
+    assert "](../cache/" not in saved and "cache/common/03-fresh/maps/try.a.png)" not in saved
+
+    # one spelling in the run file: no path names the cache through the unit
+    doc = NB.read_runfile(notebook)
+    text = json.dumps(doc)
+    assert f'"cache/{rel}/maps/try.a.png"' in text and f'"cache/{rel}/maps/try.provenance.json"' in text
+    assert f"{rel}/cache/" not in text and "previews" not in text
+
+    # judged up to date, and still so on a copy that came without the cache
+    assert rows(fx.root)[out["result"]["ran"][0]["notebook"]]["primary"] == "up-to-date"
+    import shutil
+    (unit / "cache").unlink()
+    shutil.rmtree(real)
+    row = rows(fx.root)[f"{rel}/notebooks/03-fresh.ipynb"]
+    assert row["primary"] == "up-to-date", row

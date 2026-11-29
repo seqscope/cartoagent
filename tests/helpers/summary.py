@@ -407,8 +407,10 @@ def _base(tmp_path, name):
         "outputs": [NAMES], "params": {}, "record_version": 2,
         "notes": "stand-in written by tests/helpers/summary.py"}, indent=2) + "\n")
     summary = root / "summary"
-    for sub in ("notebooks", "scripts", "results", "cache"):
+    for sub in ("notebooks", "scripts", "results"):
         (summary / sub).mkdir(parents=True)
+    from cartoagent.notebook import layout
+    layout.cache_dir(summary)
     fx = SummaryFixture(root=root, base=base, flow=flow, flow_nb=flow_nb, summary=summary,
                         notebook=summary / "notebooks" / "summary.ipynb")
     fx.notebooks = [base.tiles_nb, base.loose_nb, flow_nb, base.panel_nb, fx.notebook]

@@ -12,9 +12,17 @@ Record is the same as from the command line.
     nb.step("draw factors", dataset="kidney-sc", top_only=True, pad=25, out="cache/maps/glom")
                                    one cartoagent command. key=value becomes --key value ('_' becomes '-', a
                                    one-letter key becomes -k value, True gives the flag alone, False and None
-                                   are left out, a list repeats the option, lambda_= gives --lambda);
-                                   out= is written last as --out. text=True (not passed to the command) also
-                                   shows what the command printed when it made no file (`info` and the like)
+                                   are left out, a list repeats the option (layer=["a", "b"] gives
+                                   --layer a --layer b), a tuple gives one option with several values
+                                   (rect=(0, 0, 10, 10) gives --rect 0 0 10 10; a list of tuples repeats it),
+                                   a dict repeats the option as NAME=VALUE (the figure spec options:
+                                   spec="house.yaml", set={"font-size": 7, "trim": True} gives
+                                   --set font-size=7 --set trim=true, text={"old": "new"} gives
+                                   --text old=new),
+                                   lambda_= gives --lambda);
+                                   out= is written last as --out. show_text=True (not passed to the command;
+                                   text=True is the same) also shows what the command printed when it made no
+                                   file (`info` and the like); text= with a mapping, a list or a text is --text
     nb.script("scripts/tiles.py", seed=1, out="results/tiles")
                                    one saved script under the unit's scripts/ (it must end with
                                    cartoagent.record.write)
@@ -36,9 +44,13 @@ What a step leaves behind:
     Records and from the notebook's needs list) and wrote. The entry is written only when the text of the running
     cell is a code cell of the saved notebook file; otherwise the step runs and the cell says
     "not recorded: save the notebook, then run the cell again".
-  - everything the step printed, in `cache/logs/<step key>.log`. It is never stored in the notebook.
+  - everything the step printed, in `cache/logs/<step key>.log` (`cache` in the unit is a link to the unit's
+    folder in <runbook>/cache/). It is never stored in the notebook.
   - a short text in the cell: the command, its warnings, the images it made, the files it made by link, then
-    its notes. A line said several times is shown once with its count; when the cell asked for draft names,
+    its notes. An image the step made in cache/ is shown through its preview, a small copy in
+    `previews/<notebook>/` (cartoagent.notebook.previews), so the stored text shows a picture on a copy of the
+    Runbook that came without its cache; an image an Item notebook made for results/ is shown by the link to
+    results/, where it is once accepted. A line said several times is shown once with its count; when the cell asked for draft names,
     the lines that say so are one note, not warnings (StepResult.warnings keeps every line). No time, no date,
     no machine path, so running the cell again does not change the notebook file.
 
@@ -283,12 +295,13 @@ class StepResult:
     """
 
     def __init__(self, command, argv, exit_code, payload, records, outputs, log, key, recorded, links=None,
-                 note=None, printed=None, plain=None):
+                 note=None, printed=None, plain=None, images=None):
         self.command, self.argv, self.exit_code, self.payload = command, list(argv), exit_code, payload
         self.records, self.outputs, self.log = list(records), list(outputs), log
         self.key, self.recorded = key, recorded
         self._links = dict(links or {})       # output -> link relative to the notebook file
         self._plain = dict(plain or {})       # output -> why it gets no link (a file the Runbook does not keep)
+        self._images = dict(images or {})     # image output -> the link that shows it (its preview, or results/)
         self._notes = [note] if isinstance(note, str) else list(note or [])
         self._printed = printed               # with text=True and no file made: the lines the command printed
         self._shown = False
@@ -326,7 +339,7 @@ class StepResult:
         if warned:
             blocks.append(warned)
         for o in [o for o in self.outputs if o.lower().endswith(".png")][:MAX_IMAGES]:
-            blocks.append([f"![{Path(o).name}]({self._links.get(o, o)})"])
+            blocks.append([f"![{Path(o).name}]({self._images.get(o) or self._links.get(o, o)})"])
 
         def link(o):
             if o in self._plain:
@@ -436,10 +449,14 @@ def notebook(needs=(), makes=(), embed_images=False, name=None):
     path = _find_notebook(name)
     root, unit = _place(path)
     os.chdir(unit)
+    from cartoagent.notebook import layout
+    layout.cache_dir(unit)          # <runbook>/cache/<unit> and the link <unit>/cache to it, before any cell writes
     nb = Notebook(root, unit, path, list(needs), list(makes), bool(embed_images))
     print(f"working folder: {nb.unit_rel}")
     nb._show_opening()
     if nb.clean_run:
+        from cartoagent.notebook import previews
+        previews.clear(path)        # a run from the top: no preview stays of an image the notebook no longer makes
         runfile.save(path, runfile.empty(nb.rel), partial=True)
     return nb
 
@@ -456,12 +473,28 @@ def _option_args(options):
             continue
         if value is True:
             out.append(flag)
-        elif isinstance(value, (list, tuple)):
+        elif isinstance(value, tuple):        # one option with several values: rect=(0, 0, 10, 10)
+            out += [flag, *(str(v) for v in value)]
+        elif isinstance(value, dict):         # the option repeated as NAME=VALUE: set={"font-size": 7}
+            for k, v in value.items():
+                out += [flag, f"{k}={_pair_value(v)}"]
+        elif isinstance(value, list):         # the option repeated, once for each value (a tuple: several values)
             for v in value:
-                out += [flag, str(v)]
+                out += [flag, *(str(x) for x in v)] if isinstance(v, tuple) else [flag, str(v)]
         else:
             out += [flag, str(value)]
     return out
+
+
+def _pair_value(v):
+    """A value of a dict option as the text after `NAME=`: true / false, null, a list or mapping as JSON."""
+    if v is True or v is False:
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    if isinstance(v, (list, tuple, dict)):
+        return json.dumps(v)
+    return str(v)
 
 
 def _is_file(path):
@@ -584,17 +617,58 @@ class Notebook:
                 return None
         return q
 
+    def _read_path(self, path):
+        """The file a cell means when the helper reads `path` (nb.table, the reads of run_args): the same rule
+        as _out_path. In a notebook of an Item folder the steps write `results/x` as `cache/rebuilt/x`, so a
+        path under results/ is read from cache/rebuilt/ when that file is there and is not older than the kept
+        one in results/ (a file that plain cell code wrote into results/ just now is newer, and is read).
+        Anywhere else, and for any other path, the path itself."""
+        p = self._abs(path)
+        rel = self._unit_path(p)
+        new = str(self._out_path(rel))
+        if new == rel:
+            return p
+        q = self._abs(new)
+        if q.is_file() and (not p.is_file() or q.stat().st_mtime_ns >= p.stat().st_mtime_ns):
+            return q
+        return p
+
     def _abs(self, path):
         p = Path(os.path.expanduser(str(path)))
         return p if p.is_absolute() else self.unit / p
 
     def _unit_path(self, path):
-        """A path as a cell would type it: relative to the unit folder."""
-        return Path(os.path.relpath(self._abs(path), self.unit)).as_posix()
+        """A path as a cell would type it: relative to the unit folder. A file of the unit's cache is named
+        through the unit's link, `cache/...`, also when the path names its real place in <runbook>/cache/."""
+        from cartoagent.notebook import layout
+        p = Path(os.path.abspath(self._abs(path)))
+        real = layout.cache_dir(self.unit, make=False)
+        for cache in (real, real.resolve()):
+            if p == cache or cache in p.parents:
+                return Path(NBK.CACHE, p.relative_to(cache)).as_posix()
+        return Path(os.path.relpath(p, self.unit)).as_posix()
 
     def _link(self, path):
         """A path as a link from the notebook file."""
         return Path(os.path.relpath(self._abs(path), self.path.parent)).as_posix()
+
+    def _image_link(self, path):
+        """The link a stored text shows an image by. An image an Item notebook wrote to cache/rebuilt/ in place
+        of results/ gets the link to results/, where it is once it is accepted. Any other image in the unit's
+        cache gets the link to its preview, which is written (again) here; the cache is not copied with the
+        Runbook and the previews are. Anything else, and a cache image no preview could be made of, gets the
+        link to the file itself."""
+        rel = self._unit_path(path)
+        if rel.startswith(_REBUILT_PREFIX):
+            kept = "results/" + rel[len(_REBUILT_PREFIX):]
+            if str(self._out_path(kept)) == rel:
+                return self._link(kept)
+        if rel.startswith(NBK.CACHE + "/"):
+            from cartoagent.notebook import previews
+            made = previews.write(self.path, self._abs(rel))
+            if made is not None:
+                return self._link(made)
+        return self._link(path)
 
     def _root_path(self, path):
         """A path as people read it: from the Runbook folder. None for a file outside the Runbook."""
@@ -695,14 +769,24 @@ class Notebook:
 
     # ------------------------------------------------------------ steps
 
-    def step(self, command, *args, out=None, text=False, **options):
+    def step(self, command, *args, out=None, show_text=False, **options):
         """Run one cartoagent command as a step, e.g. nb.step("plot panel", "a.png", "b.png", out="results/p").
-        text=True: when the command makes no file (`info`), the cell also shows what it printed, without the
-        log lines and with no path of this machine, cut at MAX_TEXT_LINES lines."""
+        show_text=True: when the command makes no file (`info`), the cell also shows what it printed, without the
+        log lines and with no path of this machine, cut at MAX_TEXT_LINES lines. text=True / False is the same
+        switch (the older name); any other text= is the figure option --text: a mapping {"old": "new"}, a list
+        ["old=new", ...] or one "old=new"."""
+        text = options.pop("text", None)
+        if isinstance(text, bool):
+            show_text = show_text or text
+        elif text is not None:
+            if isinstance(text, (list, tuple)):
+                text = list(text)          # a tuple would give one --text with several values
+            options["text"] = text
         argv = [*str(command).split(), *[str(a) for a in args], *_option_args(options)]
         if out is not None:
             argv += ["--out", str(self._out_path(out))]
-        return self._run_step("cartoagent " + " ".join(str(command).split()), argv, script=None, text=bool(text))
+        return self._run_step("cartoagent " + " ".join(str(command).split()), argv, script=None,
+                              text=bool(show_text))
 
     def script(self, script, *args, out=None, **options):
         """Run one saved script of the unit's scripts/ folder as a step. The script must end with
@@ -831,13 +915,15 @@ class Notebook:
     def _run_step(self, command, argv, script=None, reads=(), text=False):
         run, n, row = self._call()
         key = hashing.step_key(run["cell_sha256"], n)
-        logs = self.unit / "cache" / "logs"
+        from cartoagent.notebook import layout
+        layout.cache_dir(self.unit)                     # makes or repairs the unit's link <unit>/cache
+        logs = self.unit / NBK.CACHE / "logs"           # through the link, so the log is named as a cell types it
         logs.mkdir(parents=True, exist_ok=True)
         log_path = logs / hashing.log_name(key)
         log_rel = self._unit_path(log_path)
         step_log = logs / (hashing.log_name(key) + ".records")
         step_log.unlink(missing_ok=True)
-        extra = [self._abs(r) for r in reads]
+        extra = [self._read_path(r) for r in reads]
         step = {"notebook": self.rel, "key": key, "cell_sha256": run["cell_sha256"],
                 "reads": [runfile.rel_path(p, self.root) for p in extra]}
         if row is None:
@@ -889,9 +975,13 @@ class Notebook:
                for o in outs if o.startswith(_REBUILT_PREFIX)):
             notes.append(WAITS_IN_CACHE)
         plain = {o: why for o, why in ((o, self._no_link(self._root_path(o))) for o in outs) if why}
+        # every image the step made in cache/ gets its preview, also one the short text does not show
+        from cartoagent.notebook import previews
+        images = {o: self._image_link(o) for o in outs
+                  if Path(o).suffix.lower() in previews.IMAGE_SUFFIXES and o.startswith(NBK.CACHE + "/")}
         result = StepResult(command, shown, 0, payload, [self._unit_path(r) for r in record_paths], outs, log_rel,
                             key, recorded, links={o: self._link(o) for o in outs}, plain=plain,
-                            note=notes,
+                            images=images, note=notes,
                             printed=self._printed(log_path, log_rel) if text and not outs else None)
         result._shown = True
         live.finish(result._bundle())
@@ -923,7 +1013,7 @@ class Notebook:
             if sp:
                 reads.append(str(record_index._abs(sp, self.root)))
         reads += [str(p) for p in extra_reads]
-        outputs = [o for o in outputs if Path(o).is_file()]
+        outputs = [o for o in outputs if _is_file(o)]
         # The Records of the step are files it wrote too. They are listed after its outputs, so that a notebook
         # that reads a Record (the Summary page shows how each result was made) can name it in its needs list,
         # and the notebook that writes it in its makes list. A Record never has to be declared.
@@ -997,14 +1087,15 @@ class Notebook:
 
     def show(self, *images, caption=True, width=None):
         """Show images by link: the notebook file stores the link, not the image, so it stays small and does
-        not change when the image is made again. caption=True adds the text of `<image without its ending>
+        not change when the image is made again. An image in cache/ is shown through its preview (a small copy
+        in previews/, see _image_link), since the cache is not copied with the Runbook. caption=True adds the text of `<image without its ending>
         .caption.md` when there is one. With embed_images=True in notebook(...) the image itself is stored.
         In a notebook of an Item folder, an image of results/ whose new version waits in cache/rebuilt/ and is
         another picture is followed by that new one, labelled "new (not accepted)"; that part is shown only
         while the notebook is open and is never stored (so the stored text does not depend on cache/)."""
         for image in images:
             p = self._abs(image)
-            name, link = p.name, self._link(p)
+            name, link = p.name, self._image_link(p) if p.is_file() else self._link(p)
             new = self._waiting(p)
             if new is not None and not p.is_file():
                 # nothing kept yet: the stored text is the link to the place the image has once it is accepted
@@ -1044,12 +1135,19 @@ class Notebook:
 
     def table(self, path, rows=20, columns=None):
         """Show the first `rows` rows of a table (.tsv, or .csv with commas) as text. columns: the columns to
-        show, by their header names."""
-        p = self._abs(path)
+        show, by their header names. In a notebook of an Item folder `results/x.tsv` is read where the steps of
+        the notebook wrote it (cache/rebuilt/x.tsv, see _read_path). When that table is not the kept one, a line
+        under it says "new (not accepted)" and names the file; like the new image of nb.show, that line is
+        shown only while the notebook is open and is never stored (it stops being true at `figures accept`)."""
+        kept = self._abs(path)
+        p = self._read_path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"{self._unit_path(path)}: this table is not there yet")
+        new = p != kept and not (kept.is_file() and tools.sha256_file(kept) == tools.sha256_file(p))
         with open(p, newline="", encoding="utf-8") as fh:
             data = list(csv.reader(fh, delimiter="," if p.suffix.lower() == ".csv" else "\t"))
         if not data:
-            _display({"text/plain": f"{self._unit_path(p)}: the table is empty"})
+            _display({"text/plain": f"{self._unit_path(path)}: the table is empty"})
             return
         header, body = data[0], data[1:]
         if columns:
@@ -1068,6 +1166,9 @@ class Notebook:
         if len(body) > len(shown) - 1:
             lines.append(f"({len(shown) - 1} of {len(body)} rows)")
         _display({"text/plain": "\n".join(lines)})
+        if new:
+            text = f"{NEW_NOT_ACCEPTED}: this table was read from {self._unit_path(p)}"
+            _display({"text/plain": text}, metadata=dict(TRANSIENT))
 
 
     # ------------------------------------------------------------ the cell forms of the Report notebook

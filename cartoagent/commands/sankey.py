@@ -26,6 +26,11 @@ molecule carries its full `count` through every column):
   --hard the merged view takes the group of the largest summed posterior, so the two views may differ there.
 - Node labels: --label-mode K | name | K:name | members:name | 'name (members)' (a group node lists the
   layer's K it holds: '10, 37 Macrophage'), --max-members, --name-genes (plotting.label_text).
+- Print look (the figure only; tables unchanged): --total-width-mm (the whole page, labels included, saved uncropped),
+  --align top, --node-gap-mm MM[,SMALL], --label-collide down, --no-label-box, --band-alpha, --node-outline-color.
+  Their defaults draw the figure exactly as before. With --total-width-mm the side margins are measured from the
+  labels, and a width too narrow for them exits 4 with the least width that fits; with --label-collide down the
+  figure grows at the bottom by what the labels need below the diagram (the footers move below them).
 
 Outputs (several ROIs: one figure set per ROI, <out>.<roi>.sankey.*; --pool NAME merges them):
   <out>.sankey.tsv        roi layer_from K_from label_from layer_to K_to label_to mass frac_of_from
@@ -46,6 +51,7 @@ import base64
 import html
 import json
 import logging
+import math
 import time
 from pathlib import Path
 
@@ -55,6 +61,7 @@ import pandas as pd
 from cartoagent import colors as colmod, groups as G, layers as laymod, molecules as M, plotting as P, \
     summaries as S, tools
 from cartoagent import figure_commands as FC
+from cartoagent import trim as T
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import write_tsv
@@ -64,6 +71,12 @@ log = logging.getLogger("cartoagent")
 PLOTLY_URL = "https://cdn.plot.ly/plotly-2.35.2.min.js"
 UNLABELED_K, OTHER_K = -1, -2
 UNLABELED, OTHER = "Unlabeled", "Other labels"
+WIDTH_MM = 110.0           # diagram width without the node labels
+NODE_GAP_MM = 1.6          # space between the nodes of a column
+SMALL_GAP_SHARE = 0.35     # that space next to a node too small to be labelled, as a share of NODE_GAP_MM
+BAND_ALPHA = 0.45          # opacity of the bands
+NODE_OUTLINE = "#333333"   # node outline colour of --node-outline
+MIN_DIAGRAM_MM = 20.0      # the least diagram width --total-width-mm may leave
 
 
 def register(subparsers):
@@ -104,7 +117,8 @@ def register(subparsers):
                                                   "several (overlapping or nested) ROIs is counted once")
     g = p.add_argument_group("figure")
     g.add_argument("--titles", help="comma list of column titles (default: layer ids)")
-    g.add_argument("--title", help="figure title (default: the ROI name)")
+    g.add_argument("--title", help="figure title (default: the ROI name). A blank title (--title '' or --title "
+                                   "' ') is --no-title: no title, no subtitle and no empty line for them")
     g.add_argument("--label-mode", choices=P.LABEL_MODES, default="name",
                    help="node labels: name (default), K, K:name, members:name ('10, 37 Macrophage') or 'name "
                         "(members)'. With --groups (merge) a node is a group: K and K:name show the group name, the "
@@ -128,12 +142,37 @@ def register(subparsers):
                         "mass), mass = largest first, barycenter = first column by mass, then each node at the "
                         "mean position of its sources (fewer crossings). auto: groups with --groups, else "
                         "barycenter")
-    g.add_argument("--width", type=float, default=110.0, help="diagram width in mm without labels (default 110)")
+    g.add_argument("--width", type=float, default=None,
+                   help=f"diagram width in mm without the node labels (default {WIDTH_MM:g}); see --total-width-mm")
+    g.add_argument("--total-width-mm", type=float, default=None, metavar="MM",
+                   help="width of the whole figure in mm, node labels included: the labels are measured, the "
+                        "diagram takes what they leave, and the PDF and PNG are exactly this wide (not cropped to "
+                        "their content). Too narrow for the labels: exit 4 with the least width that fits. Not "
+                        "with --width")
     g.add_argument("--height", type=float, default=60.0, help="diagram height in mm (default 60)")
     g.add_argument("--font-size", type=float, default=P.FONT_SIZE, help="base font size in pt (default 6.5)")
     g.add_argument("--node-outline", type=float, default=None, metavar="PT",
                    help="outline every node in dark grey with this line width in pt (e.g. 0.6), so white or pale "
                         "nodes stay visible; default: a thin grey edge on near-white nodes only")
+    g.add_argument("--node-outline-color", metavar="COLOR",
+                   help="colour of the node outline (a name or #hex): with --node-outline, of every node's outline; "
+                        "alone, every node gets a thin outline (0.3 pt) in this colour (default: dark grey with "
+                        "--node-outline)")
+    g.add_argument("--band-alpha", type=float, default=BAND_ALPHA, metavar="A",
+                   help=f"opacity of the bands, 0 (invisible) to 1 (solid) (default {BAND_ALPHA:g})")
+    g.add_argument("--align", choices=("center", "top"), default="center",
+                   help="vertical place of a column shorter than the tallest one: center (default) or top (every "
+                        "column starts at the top)")
+    g.add_argument("--node-gap-mm", metavar="MM[,SMALL]",
+                   help=f"space between the nodes of a column in mm (default {NODE_GAP_MM:g}); next to a node too "
+                        f"small to be labelled it is SMALL (default {SMALL_GAP_SHARE:g} x MM: "
+                        f"{NODE_GAP_MM * SMALL_GAP_SHARE:g} mm with the default space)")
+    g.add_argument("--label-collide", choices=("spread", "down"), default="spread",
+                   help="node labels that would overlap: spread (default) moves them apart both ways, with a thin "
+                        "line from a moved label to its node; down moves each one down below the label above it, "
+                        "with no lines (the figure grows at the bottom when labels end below the diagram)")
+    g.add_argument("--no-label-box", action="store_true",
+                   help="no pale box behind the labels of the middle columns (they keep their white outline)")
     g.add_argument("--bold-labels", action="store_true", help="node labels in bold")
     g.add_argument("--column-title-size", type=float, default=None, metavar="PT",
                    help="font size of the column titles in pt (default: base font + 0.5)")
@@ -142,6 +181,7 @@ def register(subparsers):
     g.add_argument("--footer-size", type=float, default=None, metavar="PT",
                    help="font size of the per-column coverage footers in pt (default: base font - 0.5)")
     g.add_argument("--dpi", type=int, default=300, help="PNG resolution (default 300)")
+    T.add_options(g)
     g.add_argument("--no-html", action="store_true", help="skip the interactive HTML")
     p.set_defaults(func=run)
 
@@ -430,45 +470,168 @@ def draft_names_used(ds, lays):
     return False
 
 
+def node_gaps(spec):
+    """--node-gap-mm 'MM[,SMALL]' -> (gap, small gap) in mm; None -> the defaults (1.6, 0.56)."""
+    if spec is None or not str(spec).strip():
+        return NODE_GAP_MM, NODE_GAP_MM * SMALL_GAP_SHARE
+    parts = [x.strip() for x in str(spec).split(",")]
+    try:
+        vals = [float(x) for x in parts]
+    except ValueError:
+        vals = []
+    if len(vals) not in (1, 2) or any(not np.isfinite(v) or v < 0 for v in vals):
+        raise UserFixableError(f"--node-gap-mm takes one or two numbers of mm, 0 or more (MM or MM,SMALL), got "
+                               f"'{spec}'")
+    return vals[0], (vals[1] if len(vals) == 2 else vals[0] * SMALL_GAP_SHARE)
+
+
+def node_edge(args):
+    """(colour, width in pt) of every node's outline, or None for the default (near-white nodes only)."""
+    color, width = getattr(args, "node_outline_color", None), getattr(args, "node_outline", None)
+    if not color and not width:
+        return None
+    return (color or NODE_OUTLINE, width or 0.3)
+
+
+def _text_mm(texts, fs, weight="normal"):
+    """The width in mm of the widest of `texts` at font size fs (pt), measured on a probe figure."""
+    fig = P.plt.figure(figsize=(2, 1))
+    try:
+        r = fig.canvas.get_renderer()
+        out = 0.0
+        for s in texts:
+            t = fig.text(0, 0, s, fontsize=fs, fontweight=weight)
+            out = max(out, t.get_window_extent(renderer=r).width / fig.dpi * 25.4)
+            t.remove()
+        return out
+    finally:
+        P.plt.close(fig)
+
+
+def check_look(args):
+    """The figure options that cannot be checked by argparse alone."""
+    from matplotlib.colors import is_color_like
+    if args.width is not None and args.total_width_mm is not None:
+        raise UserFixableError("give --width (the diagram without its labels) or --total-width-mm (the whole "
+                               "figure), not both")
+    for opt, v in (("--width", args.width), ("--total-width-mm", args.total_width_mm)):
+        if v is not None and not v > 0:
+            raise UserFixableError(f"{opt} must be a positive number of mm, got {v:g}")
+    if not 0 <= args.band_alpha <= 1:
+        raise UserFixableError(f"--band-alpha is an opacity from 0 to 1, got {args.band_alpha:g}")
+    if args.node_outline_color and not is_color_like(args.node_outline_color):
+        raise UserFixableError(f"--node-outline-color: '{args.node_outline_color}' is not a colour (give a name "
+                               "such as black, or a hex code such as #333333)")
+    node_gaps(args.node_gap_mm)
+
+
 def figure(nodes, flows, titles, title, args, drop_unlabeled, all_cov, total, brackets=None, draft_names=False):
     """Static alluvial figure. Returns (fig, geometry). brackets: group_brackets(nodes) (--group-headers).
-    draft_names: the subtitle ends with 'draft names' (labels that are DRAFT rows of a Names table)."""
+    draft_names: the subtitle ends with 'draft names' (labels that are DRAFT rows of a Names table).
+
+    --total-width-mm: the page is exactly that wide. The margins are then measured, not estimated (the widest
+    node label that is drawn, the group names of --group-headers, half a column title or footer), the diagram
+    takes the rest, and a title line wider than the page is set smaller, so nothing is cut at the page edge.
+    --label-collide down: labels pushed below the diagram get that much more room at the bottom."""
     P.style(args.font_size)
     cols, fl = _columns(nodes, flows, titles)
     fs = args.font_size
+    exact = getattr(args, "total_width_mm", None)
+    weight = "bold" if args.bold_labels else "normal"
+    tfs = args.column_title_size or fs + 0.5
+    footers = _footers(nodes)
     char = (0.58 if args.bold_labels else 0.52) * fs * P.PT_TO_MM
     left_w = max([len(f"{n['label']} 100%") for n in cols[0]["nodes"]] + [6]) * char + 3
     right_w = max([len(f"{n['label']} 100%") for n in cols[-1]["nodes"]] + [6]) * char + 3
+    if exact:   # the page width is fixed: measure what is drawn beside the diagram, so none of it is cut
+        node_w = 2.6
+
+        def side(ci, labelled):
+            drawn = [f"{n['label']} {100 * n['pct']:.0f}%" for n in cols[ci]["nodes"]
+                     if n.get("pct") is not None and n["pct"] >= args.min_label] if labelled else []
+            w = _text_mm(drawn, fs, weight) + 2.0 if drawn else 1.0   # 1 mm label gap + 1 mm page margin
+            over = [_text_mm([cols[ci].get("title") or ""], tfs, "bold")]
+            if footers and footers[ci]:
+                over.append(_text_mm([footers[ci]], args.footer_size or fs - 0.5))
+            return max(w, max(over) / 2 - node_w / 2 + 1.0)   # a title or footer is centred on the nodes
+        left_w, right_w = side(0, len(cols) > 1), side(len(cols) - 1, True)
     if brackets:   # bracket + bold group name beyond the labels of the first and last columns
-        extra = lambda bs: (max([len(b["label"]) for b in bs] + [0]) * 0.6 * fs * P.PT_TO_MM   # noqa: E731
-                            + P.BRACKET_GAP + 2 * P.BRACKET_TICK + 1.0) if bs else 0.0
+        name_mm = lambda bs: (_text_mm([b["label"] for b in bs], fs, "bold") if exact else   # noqa: E731
+                              max([len(b["label"]) for b in bs] + [0]) * 0.6 * fs * P.PT_TO_MM)
+        extra = lambda bs: (name_mm(bs) + P.BRACKET_GAP + 2 * P.BRACKET_TICK + 1.0) if bs else 0.0   # noqa: E731
         left_w += extra(brackets[0])
         right_w += extra(brackets[-1])
-    W = left_w + args.width + right_w
+    if exact:   # the whole figure: the diagram takes what the labels leave
+        W = float(exact)
+        dw = W - left_w - right_w
+        # between two columns there must be room for the labels of a middle column, and for the titles and footers
+        step = 0.0
+        for ci in range(len(cols) - 1):
+            pair = [(_text_mm([cols[i].get("title") or ""], tfs, "bold"),
+                     _text_mm([footers[i]], args.footer_size or fs - 0.5) if footers and footers[i] else 0.0)
+                    for i in (ci, ci + 1)]
+            step = max(step, (pair[0][0] + pair[1][0]) / 2 + 1.5, (pair[0][1] + pair[1][1]) / 2 + 1.5)
+            if ci > 0:
+                drawn = [f"{n['label']} {100 * n['pct']:.0f}%" for n in cols[ci]["nodes"]
+                         if n.get("pct") is not None and n["pct"] >= args.min_label]
+                if drawn:
+                    step = max(step, node_w + _text_mm(drawn, fs, weight) + 2.5)
+        need = max(MIN_DIAGRAM_MM, step * (len(cols) - 1) + node_w)
+        if dw < need:
+            raise UserFixableError(
+                f"--total-width-mm {W:g} leaves {max(dw, 0):.1f} mm for the diagram after the node labels at its sides "
+                f"({left_w + right_w:.1f} mm), and the diagram needs {need:.1f} mm so that its column titles, "
+                f"footers and middle-column labels do not run into each other; give at least "
+                f"{math.ceil(left_w + right_w + need)} mm, or shorten the labels (--label-mode, --name-genes, "
+                "--min-label, --font-size)")
+    else:
+        dw = WIDTH_MM if args.width is None else args.width
+        W = left_w + dw + right_w
     line = fs * P.PT_TO_MM * 1.25
     foot = (args.footer_size or fs) * P.PT_TO_MM * 1.25
-    bottom = max(7.0, 3.0 + foot)
-    tline = (args.column_title_size or fs + 0.5) * P.PT_TO_MM * 1.25
+    tline = tfs * P.PT_TO_MM * 1.25
     # [title, subtitle, gap,] column titles
     top = (2.5 + tline) if args.no_title else (2.5 + line + 1.2 * line + 1.5 + tline)
-    H = bottom + args.height + top
-    fig = P.figure(W, H)
-    _, geom = P.alluvial(fig, cols, fl, left_w, bottom, args.width, args.height, band_color=args.band_color,
-                         min_label=args.min_label, footers=_footers(nodes),
-                         node_edge=("#333333", args.node_outline) if args.node_outline else None,
-                         footer_fontsize=args.footer_size,
-                         label_weight="bold" if args.bold_labels else "normal",
-                         # explicit sizes: P.figure() re-applies the default style, so --font-size is passed on
-                         label_fontsize=fs, title_fontsize=args.column_title_size or fs + 0.5,
-                         brackets=brackets)
+    gap, small_gap = node_gaps(getattr(args, "node_gap_mm", None))
     sub = (f"{total:,.0f} molecules; labeled in all layers {100 * all_cov:.0f}%"
            + ("; unlabeled molecules dropped" if drop_unlabeled else "")
            + ("; hard labels (K1)" if args.hard else "; posterior-weighted")
            + ("; draft names" if draft_names else ""))
-    if not args.no_title:
-        fig.text(2 / W, (H - 0.5) / H, title, ha="left", va="top", fontweight="bold",
-                 fontsize=P.plt.rcParams["axes.titlesize"] + 0.5)
-        fig.text(2 / W, (H - 0.5 - 1.2 * line) / H, sub, ha="left", va="top", fontsize=fs - 0.5, color=P.MUTED)
+
+    def build(below):
+        """The figure with `below` mm more at the bottom (labels pushed under the diagram)."""
+        bottom = max(7.0, 3.0 + foot) + below
+        H = bottom + args.height + top
+        fig = P.figure(W, H)
+        _, geom = P.alluvial(fig, cols, fl, left_w, bottom, dw, args.height, band_color=args.band_color,
+                             min_label=args.min_label, footers=footers, node_edge=node_edge(args),
+                             gap=gap, small_gap=small_gap, band_alpha=getattr(args, "band_alpha", BAND_ALPHA),
+                             align=getattr(args, "align", "center"),
+                             label_collide=getattr(args, "label_collide", "spread"),
+                             label_box=not getattr(args, "no_label_box", False),
+                             footer_fontsize=args.footer_size, label_weight=weight,
+                             # explicit sizes for the node labels and the title (the title has its own option)
+                             label_fontsize=fs, title_fontsize=tfs, brackets=brackets)
+        if not args.no_title:
+            heads = [fig.text(2 / W, (H - 0.5) / H, title, ha="left", va="top", fontweight="bold",
+                              fontsize=P.plt.rcParams["axes.titlesize"] + 0.5),
+                     fig.text(2 / W, (H - 0.5 - 1.2 * line) / H, sub, ha="left", va="top", fontsize=fs - 0.5,
+                              color=P.MUTED)]
+            if exact:   # a title line wider than the page is set smaller, never cut
+                r = P.renderer(fig)
+                for t in heads:
+                    for _ in range(4):   # text width is not exactly proportional to its size
+                        w = t.get_window_extent(r).width / fig.dpi * 25.4
+                        if w <= W - 3.0:
+                            break
+                        t.set_fontsize(t.get_fontsize() * (W - 3.5) / w)
+        return fig, geom
+
+    fig, geom = build(0.0)
+    below = geom["label_bottom"] - args.height
+    if below > 0.01:
+        P.plt.close(fig)
+        fig, geom = build(below)
     return fig, geom
 
 
@@ -671,6 +834,10 @@ def run(args):
     titles = [t.strip() for t in args.titles.split(",")] if args.titles else None
     if titles and len(titles) != len(spec):
         raise UserFixableError(f"--titles has {len(titles)} items for {len(spec)} layers")
+    check_look(args)
+    if isinstance(args.title, str) and not args.title.strip():   # a blank --title: no title, as --no-title
+        args.title, args.no_title = None, True
+    trims = {}                               # --trim: the size written, per ROI
     if args.order == "groups" and not args.groups:
         raise UserFixableError("--order groups needs --groups")
     if args.colors and args.groups:
@@ -739,16 +906,28 @@ def run(args):
                          lumped["members"].iloc[0])
         pre = f"{out}.sankey" if len(rois) == 1 else f"{out}.{M.safe_name(roi)}.sankey"
         title = args.title or str(roi)
-        fig, geom = figure(nodes, flows, titles, title, args, args.drop_unlabeled, res["all_coverage"], res["total"],
-                           brackets=group_brackets(nodes) if args.group_headers else None,
-                           draft_names=drafts and not grouped)
-        paths = [str(p) for p in P.save_figure(fig, pre, dpi=args.dpi)]
+        def build(a, nodes=nodes, flows=flows, title=title, res=res):
+            return figure(nodes, flows, titles, title, a, args.drop_unlabeled, res["all_coverage"], res["total"],
+                          brackets=group_brackets(nodes) if args.group_headers else None,
+                          draft_names=drafts and not grouped)
+        trim = T.from_args(args)             # --trim: no blank border (cartoagent.trim)
+        # with --trim and --total-width-mm: laid out again, wider, until what is drawn fills the page width
+        fig, geom = T.relayout(args, build, option="total_width_mm")
+        if args.total_width_mm:   # the page width is the point: saved as it is, not cropped to its content
+            from cartoagent import figures as F
+            paths = [str(p) for p in F.save_exact(fig, pre, dpi=args.dpi, formats=("pdf", "png"), trim=trim)]
+        else:
+            paths = [str(p) for p in P.save_figure(fig, pre, dpi=args.dpi, trim=trim)]
+        if trim:
+            trims[str(roi)] = dict(trim.report)
+            log.info("%s: trimmed to %g x %g mm", Path(pre).name, *trim.report["size_mm"])
         outputs += paths
         sub = (f"{res['total']:,.0f} molecules; coverage {cov}; labeled in all layers "
                f"{100 * res['all_coverage']:.1f}%" + ("; unlabeled molecules dropped" if args.drop_unlabeled else "")
                + ("; hard labels (K1)" if args.hard else "; posterior-weighted (count*P)")
                + ("; draft names" if drafts and not grouped else ""))
-        pfig = plotly_figure(nodes, flows, titles, geom, args.band_color, min_label=args.min_label)
+        pfig = plotly_figure(nodes, flows, titles, geom, args.band_color, alpha=args.band_alpha,
+                             min_label=args.min_label)
         note = ("Flows: molecules' mass between labels of consecutive columns "
                 + ("(K1 labels, weight count). " if args.hard else
                    "(sum of count * P_from * P_to over the top-k slots; posteriors renormalised per molecule). ")
@@ -780,7 +959,8 @@ def run(args):
         summary.append({"roi": str(roi), "n_molecules": int(len(g)), "total": res["total"],
                         "coverage": js["coverage"], "all_layers_coverage": res["all_coverage"],
                         "column_total": res["column_total"], "layers": _layer_summary(lays, res, nodes),
-                        "files": dict(files, json=f"{pre}.json")})
+                        "files": dict(files, json=f"{pre}.json"),
+                        **({"trim": trims[str(roi)], "size_mm": trims[str(roi)]["size_mm"]} if trim else {})})
     ft = write_tsv(pd.concat(all_flows, ignore_index=True), f"{out}.sankey.tsv")
     nt = write_tsv(pd.concat(all_nodes, ignore_index=True), f"{out}.sankey.nodes.tsv")
     outputs = [str(ft), str(nt)] + outputs
@@ -791,8 +971,14 @@ def run(args):
               "colors": args.colors, "group_mode": args.group_mode if args.groups else None,
               "group_headers": args.group_headers, "max_members": args.max_members, "name_genes": args.name_genes,
               "names_note": "draft names" if drafts and not grouped else None,
+              "look": {"width_mm": args.width, "total_width_mm": args.total_width_mm, "align": args.align,
+                       "node_gap_mm": list(node_gaps(args.node_gap_mm)), "label_collide": args.label_collide,
+                       "label_box": not args.no_label_box, "band_alpha": args.band_alpha,
+                       "node_outline": args.node_outline, "node_outline_color": args.node_outline_color},
               "weights": "count" if args.hard else "count * P_from * P_to (P renormalised over top-k per molecule)",
               "elapsed_s": round(time.time() - t0, 2)}
+    if trims:                                # only with --trim: the Record of other calls is as before
+        params["trim"] = trims
     prov = tools.write_provenance(f"{out}.sankey", inputs=inputs, outputs=outputs, params=params,
                                   notes={"joins": df.attrs.get("joins"), "group_map": maps or color_groups,
                                          "group_flow_check": checks or None,

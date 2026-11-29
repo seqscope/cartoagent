@@ -69,3 +69,48 @@ def test_alluvial_png(tmp_path):
     P.categorical_legend(P.add_axes_mm(fig, 88, 30, 5, 5), colmod.generated_table(3), title="K")
     out = P.save_figure(fig, tmp_path / "flow", formats=("png",))
     _png_ok(out[0])
+
+
+def test_figure_keeps_the_font_size_of_the_last_style_call():
+    """P.figure() once put the default sizes back, so a command's --font-size was lost for every text made after
+    its first figure (`plot crosstab --style dot --font-size 9` drew its names at 6 pt)."""
+    import matplotlib.pyplot as plt
+    try:
+        P.style(9)
+        fig = P.figure(40, 30)
+        ax = fig.add_axes([0.2, 0.2, 0.6, 0.6])
+        ax.set_xlabel("x")
+        ax.set_xticks([0, 1], ["a", "b"])
+        assert plt.rcParams["font.size"] == 9 and plt.rcParams["xtick.labelsize"] == 8.5
+        assert ax.xaxis.label.get_fontsize() == 9 and ax.get_xticklabels()[0].get_fontsize() == 8.5
+        plt.close(fig)
+        fig = P.figure(40, 30)                       # a second figure: still 9
+        assert fig.text(0.5, 0.5, "t").get_fontsize() == 9
+        plt.close(fig)
+        P.style()                                    # the default again, for whatever is drawn next
+        fig = P.figure(40, 30)
+        assert fig.text(0.5, 0.5, "t").get_fontsize() == P.FONT_SIZE
+        plt.close(fig)
+    finally:
+        P.style()
+
+
+def test_font_size_reaches_every_text_of_a_dot_crosstab(tmp_path, run_json, monkeypatch):
+    from matplotlib.text import Text
+    from cartoagent.commands import plot as C
+    from test_legend_pos import square_table
+    table = tmp_path / "t.crosstab.tsv"
+    square_table(n=6, short=True).to_csv(table, sep="\t", index=False)
+    sizes = []
+    finish = C._finish
+
+    def spy(fig, *a, **k):
+        sizes.append(sorted({round(t.get_fontsize(), 2) for t in fig.findobj(Text) if t.get_text().strip()}))
+        return finish(fig, *a, **k)
+    monkeypatch.setattr(C, "_finish", spy)
+    for opts in ((), ("--font-size", "9"), ("--font-size", "9", "--print-width-mm", "120")):
+        code, res = run_json("plot", "crosstab", str(table), "--style", "dot", "-o", str(tmp_path / "x"), *opts)
+        assert code == 0, res
+    assert sizes[0] == [6.0, 6.5, 7.0]               # the default picture: as before
+    assert sizes[1] == sizes[2] == [8.5, 9.0, 9.5]   # --font-size 9: every text follows, also at a set width
+    P.style()

@@ -459,6 +459,7 @@ def _page(width_mm, height_mm=900.0):
     """A tall page laid out top-down; save_figure's tight box crops the unused bottom. Laid out at 72 dpi (text sizes
     in mm do not depend on it); saved at 300 dpi."""
     from cartoagent import plotting as P
+    P.style()                 # the default font size, whatever a command run before in this process set
     return P.figure(width_mm, height_mm, dpi=72, facecolor="white"), height_mm
 
 

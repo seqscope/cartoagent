@@ -184,7 +184,7 @@ def draw_screen(counts, enrich_min, args):
     ax.set_xlabel("factor x bed pairs")
     sup = counts["program supported"]
     sub = (f"{sup} of {n} ({100 * sup / n:.0f}%) program supported" if n else "no pair reaches the baseline")
-    ax.set_title(args.title or f"{n} pairs at enrichment >= {enrich_min:g}\n{sub}", fontsize=fs + 0.5, loc="left")
+    ax.set_title(PL.title_of(args, f"{n} pairs at enrichment >= {enrich_min:g}\n{sub}"), fontsize=fs + 0.5, loc="left")
     return fig, sub
 
 
@@ -315,5 +315,6 @@ def register(sub):
     p.add_argument("--title", help="screen title (default: the count and the baseline)")
     p.add_argument("--font-size", type=float, default=P.FONT_SIZE, help=f"base font size in pt [{P.FONT_SIZE}]")
     p.add_argument("--dpi", type=int, default=300, help="PNG resolution [300]")
+    PL.T.add_options(p)
     params.add_params_arg(p)
     p.set_defaults(func=run)

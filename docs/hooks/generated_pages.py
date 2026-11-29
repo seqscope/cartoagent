@@ -5,8 +5,8 @@
 - skills/<name>/SKILL.md               -> skills/<name>.md            (+ skills/index.md)
 - a Runbook's pages for the web browser, which cartoagent writes: index.html (the Front page), prompt.html (the
   Prompt page) and summary/results/report.html (the Report) -> the same places under runbooks/<name>/, with the
-  files they link to or show (up to 2 MB each; never a notebook, a cache/ or backups/ file, the words file of the
-  Report or its facts file). On the copy, a link or picture whose file is not on the site becomes its plain path,
+  files they link to or show (up to 2 MB each; never a notebook, a cache/ or backups/ file, a file of review/ or
+  of a unit's previews/, the words file of the Report or its facts file). On the copy, a link or picture whose file is not on the site becomes its plain path,
   the top bar of the Front page and the Prompt page gets a link back to the list of Runbooks, and the guide is
   linked as a page of the site instead of being named by its path. No README.md is read.
 - runbooks/index.md lists the Runbooks by the title and summary of their runbook.yaml, each linked to its Front
@@ -257,7 +257,10 @@ def _cli_reference() -> str:
         for a in p._actions:
             if isinstance(a, argparse._SubParsersAction):
                 helps = {c.dest: c.help for c in a._choices_actions}
-                return [(n, sp, helps.get(n)) for n, sp in a.choices.items()]
+                first = {}                   # a subcommand with an alias is listed once, under its own name
+                for n, sp in a.choices.items():
+                    first.setdefault(id(sp), n)
+                return [(n, sp, helps.get(n)) for n, sp in a.choices.items() if first[id(sp)] == n]
         return []
 
     root = build_parser()
@@ -299,6 +302,18 @@ _REPORT_WORKING_FILES = ("claims.yaml", "claims.checked.json", "results/report.d
 _SOURCES_FILE = "sources.json"
 _LINKED_RESULT_MAX_BYTES = 2_000_000
 _NOT_COPIED_DIRS = {"cache", "backups", ".ipynb_checkpoints"}
+# copied with a Runbook but never tracked in git (cartoagent.runbook.viewing_only): the review page with its images
+# at the top, and the small pictures of steps in each unit
+_REVIEW_DIR, _PREVIEWS_DIR = "review", "previews"
+
+
+def _viewing_only(parts: list[str]) -> bool:
+    """Whether a path of a Runbook (its parts) is in review/ at the top or in the previews/ of a unit."""
+    if parts[0] == _REVIEW_DIR:
+        return True
+    if parts[0] == "summary":
+        return len(parts) > 1 and parts[1] == _PREVIEWS_DIR
+    return parts[0] in ("common", "items") and len(parts) > 2 and parts[2] == _PREVIEWS_DIR
 
 
 def _summary_working_file(rel: Path) -> bool:
@@ -355,9 +370,11 @@ def _outside_scripts(text: str, fn) -> str:
 def _copyable(rel: str, folder: Path) -> bool:
     """Whether a file a page links to is copied to the site: a file of the Runbook of at most 2 MB that is not a
     notebook, not a page that earlier versions wrote (guide.html, a page beside a notebook), not a README.md of
-    an earlier layout, in no cache/ or backups/ folder, and not a working file of summary/."""
+    an earlier layout, in no cache/ or backups/ folder, not in review/ or a unit's previews/ (never tracked), and
+    not a working file of summary/."""
     parts = rel.split("/")
-    if not rel or posixpath.normpath(rel) != rel or ".." in parts or _NOT_COPIED_DIRS & set(parts[:-1]):
+    if not rel or posixpath.normpath(rel) != rel or ".." in parts or _NOT_COPIED_DIRS & set(parts[:-1]) \
+            or _viewing_only(parts):
         return False
     low = rel.lower()
     if low.endswith(".ipynb") or (low.endswith((".html", ".htm")) and "notebooks" in parts[:-1]):

@@ -16,11 +16,12 @@ material for people is in `docs/guides/notebooks.md` and `docs/reference/noteboo
       notebooks/<name>.run.json    what the last runs read and wrote (written by cartoagent; tracked)
       scripts/                     saved scripts the notebooks run
       results/                     what the group makes for others
-      cache/                       working files and logs; never tracked
+      cache                        a link to <runbook>/cache/common/<NN>-<what>/ (working files and logs; never tracked)
+      previews/                    small copies of the pictures its steps made, linked from the saved notebook
   items/<NN>-<name>/         a display item
       item.json  rebuild.sh        written by cartoagent
       notebooks/<NN>-<name>.ipynb  exactly one notebook
-      scripts/  results/  cache/   results/ = the kept image, its PDF, caption and table
+      scripts/  results/  cache    results/ = the kept image, its PDF, caption and table; cache = link, as above
   summary/                   the Report
       notebooks/summary.ipynb      the Report notebook: where each number and figure comes from; its first
                                    cell (the prompt in brief and the steps) is written by cartoagent
@@ -28,6 +29,9 @@ material for people is in `docs/guides/notebooks.md` and `docs/reference/noteboo
       claims.checked.json          the record of re-checks (written by `cartoagent report recheck`)
       sources.json                 what made each figure, flow, table and number (written by `report export`; tracked)
       results/report.html          the Report; report.draft.html while it is a Draft
+  cache/                     the working files of every unit: cache/common/<NN>-<what>/, cache/items/<name>/,
+                             cache/summary/ (never tracked; a copy to another computer leaves it out)
+  review/                    the review page, its image copies and the difference images (copied, never tracked)
   backups/<date and time>[-label]/   copies made before a repair; never tracked
 ```
 
@@ -39,7 +43,7 @@ material for people is in `docs/guides/notebooks.md` and `docs/reference/noteboo
   is `../../names/<alias>.<model>.tsv`.
 - A common group may read an earlier common group. An item may read common groups, never another item. The
   Report notebook may read both. `cartoagent notebook graph` lists every broken rule.
-- `cache/` and `backups/` are never tracked. `results/` of a common group is left out of tracking, with one line
+- `cache/` (the folder and each unit's link), `review/`, `previews/` and `backups/` are never tracked. `results/` of a common group is left out of tracking, with one line
   saying so, when it holds a file over 10 MB or more than 50 MB in total; `untracked:` and `tracked:` in
   `runbook.yaml` (lists of patterns) change what is kept.
 
@@ -107,7 +111,7 @@ entry.
 
 | Call | What it does |
 |---|---|
-| `nb.step("<command>", ..., out="...")` | one cartoagent command. `key=value` becomes `--key value` (`_` becomes `-`, a one-letter key becomes `-k value`, `True` gives the flag alone, a list repeats the option); `out=` is `--out`. `text=True` also shows what a command printed when it made no file (`info`) |
+| `nb.step("<command>", ..., out="...")` | one cartoagent command. `key=value` becomes `--key value` (`_` becomes `-`, a one-letter key becomes `-k value`, `True` gives the flag alone, a list repeats the option: `layer=["a", "b"]` gives `--layer a --layer b`; a tuple gives one option with several values: `rect=(0, 0, 10, 10)` gives `--rect 0 0 10 10`, and a list of tuples repeats it); `out=` is `--out`. `show_text=True` also shows what a command printed when it made no file (`info`); `text=` (a mapping, list or text) is passed as `--text` |
 | `nb.script("scripts/<file>.py", ..., out="...")` | one saved script of the unit. A notebook runs only the scripts of its own folder: for a script of another unit, copy it into this unit's `scripts/`, or run the step in a notebook of the unit that owns it |
 | `nb.run_args([...], reads=[...])` | one ready argument list, everything after `cartoagent`. This is how a command found in a Record is copied into a notebook |
 | `nb.draw(description, out="...")` | every draw command of a view description (the map, section 6) |
@@ -140,7 +144,10 @@ What a cell shows, and stores in the notebook:
   export`; the link itself stays right.
 
 In an item notebook a step told to write to `results/` writes to `cache/rebuilt/` instead: the kept files change
-only through `figures accept`.
+only through `figures accept`. The cell still names `results/`: `nb.show("results/x.png")` shows the kept image
+and the new one beside it, and `nb.table("results/x.tsv")` shows the new table that waits in `cache/rebuilt/`, or
+the kept one when there is no newer one. A new image or table that differs from the kept one is marked "new (not
+accepted)" while the notebook is open; the mark is never stored in the notebook file.
 
 The Report notebook has more calls, which run inside the notebook session and define what the Report shows:
 `nb.number`, `nb.figure`, `nb.sankey`, `nb.data_table`, `nb.judgement`, `nb.claim` and `nb.lead`. Each is a
@@ -155,7 +162,12 @@ cartoagent notebook run <notebook> --cells 3,5 --runbook <name>   # only these c
 cartoagent notebook run --out-of-date --runbook <name>            # runs nothing: lists what is out of date (exit 3)
 cartoagent notebook run --out-of-date --all --runbook <name>      # runs those, and every notebook without the outputs of a run
 cartoagent notebook run --all --runbook <name>                    # redoes the whole Runbook
+cartoagent notebook run <notebook> --threads 2 --runbook <name>   # every step's tools use 2 threads
 ```
+
+- **Threads.** Each step is a process of its own. `notebook run --threads N` (or `cartoagent -t N notebook run`)
+  sets `CARTOAGENT_THREADS=N` for every step of the run; without it the steps use `CARTOAGENT_THREADS`, else 8.
+  The thread count is not part of a step's hash or its cell, so the notebook text stays the same.
 
 - **A clean run** is the one that counts: another notebook or a display item trusts a result only when the step
   that wrote it last ran inside a clean run, with the code and inputs that are there now.
@@ -250,7 +262,7 @@ viewer.show_map(desc)                      # the same view, live, in JupyterLab 
   in µm to copy into a cell; take those lines out before the clean run.
 - The line it prints when there is no map says why (not in JupyterLab, the extra `cartoagent[map]` is missing,
   the Dataset has no tiles, the network is switched off). The static image is still made.
-- `viewer.to_html(desc, "cache/<name>.map.html", image="<static image>.png")` writes the map as one local HTML
+- `viewer.to_html(desc, "results/<name>.map.html", image="<static image>.png")` writes the map as one local HTML
   page for a Dataset in a public bucket. It is never uploaded.
 - Not built yet: maps coloured by label (factors, hexagons) and molecules or genes on the map. Draw those as
   static images.
@@ -295,7 +307,7 @@ what is out of date.
 2. None for that unit: say that there is no copy to put back, and ask which value to restore. Do not guess one
    from memory of the conversation without showing the lines before and after.
 3. `cartoagent notebook backup <unit> --restore <stamp> --runbook <name>` copies the present state first, then
-   puts back `notebooks/`, `scripts/` and `results/` of that unit as they were; `cache/` is left as it is.
+   puts back `notebooks/`, `scripts/` and `results/` of that unit as they were; the cache and `previews/` are left as they are.
    Other units are not touched, so the notebooks that read its results are now out of date.
 4. `cartoagent notebook run --out-of-date --all --runbook <name>`, then `figures verify`, `report export`, and
    the re-check of each claim a Draft marks, as after any change. Report what was put back (the lines before
@@ -391,3 +403,24 @@ warnings of `report export`; it never makes a Draft. Propose a full sentence to 
 - Maps coloured by label and molecules on the interactive map.
 
 The Report notebook and its export are built (`cartoagent report export`, skill `session-report`).
+
+## Copy a Runbook to another computer
+
+Copy the folder with `rsync`, never with `zip` or `scp -r`: those follow the `cache` links and copy the
+cache again under every unit. First let cartoagent write the list of what to leave out:
+
+```bash
+cartoagent runbook copy-rules <name> --out leave-out.txt --to laptop:Runbooks/
+```
+
+It prints what is left out (the cache, `backups/`, the large `results/` of common groups) with sizes, and the
+`rsync` line to run. The line uses `--exclude-from=leave-out.txt`; `results/` of items and of `summary/`,
+`review/` and the `previews/` folders are copied. On the copy, notebooks show their pictures and the review
+page shows its images, but nothing that needs the cache can run: `notebook run`, `figures review`, `figures
+accept` and `report recheck` say "the cache was not copied" and do nothing. Run those on the computer that ran
+the notebooks.
+
+## An older Runbook: move its cache
+
+`runbook check` says "in the old cache layout" when a unit still keeps its working files in its own `cache/` folder. Run `cartoagent runbook move-cache <name> --dry-run` to see what would change, then `cartoagent runbook move-cache <name>`. It copies the files it rewrites to `backups/` first, moves each cache under `<runbook>/cache/`, leaves a link in each unit, moves the review page to `review/` and rewrites the path text in run files. Run `cartoagent figures review` afterwards to write the review page again. Running it twice does nothing.
+

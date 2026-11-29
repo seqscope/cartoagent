@@ -1,6 +1,10 @@
 """Display items in the notebook layout (ADR 0011, 0013): an Item folder whose image is made by its own notebook.
 
-    items/<NN>-<name>/   item.json  rebuild.sh  notebooks/<NN>-<name>.ipynb  scripts/  results/  cache/
+    items/<NN>-<name>/   item.json  rebuild.sh  notebooks/<NN>-<name>.ipynb  scripts/  results/  cache -> link
+
+`cache` is a link to the item's cache folder, <runbook>/cache/items/<NN>-<name>/ (ADR 0021,
+`notebook.layout.cache_dir`). A cell and this text name a cache file as it is typed in the item, `cache/...`;
+a run file names it at its real place, `cache/items/<NN>-<name>/...` (`layout.runbook_rel`).
 
 `results/` holds the kept image (the one the user designated) and is changed only by `figures accept`. A clean
 run of the item notebook that cartoagent starts (`figures add --item`, `figures verify`, `notebook run`,
@@ -33,7 +37,8 @@ folder of the earlier layout (format 1: `<name>.reproduce.md`, `inputs/`) stays 
                               its notebook from the Records behind the image (one cell for each recorded step,
                               only the paths changed), then goes on as add_item; the folder is kept only when the
                               clean run makes the same image
-    verify(root, name)        a clean run, then the kept image against cache/rebuilt/, pixel by pixel
+    verify(root, name)        a clean run, then the kept image against cache/rebuilt/, pixel by pixel; when
+                              they differ, the difference image is <runbook>/review/<name>.differences.png
     accept(root, name)        cache/rebuilt/ becomes the kept image (only on the user's word)
     rename, remove, refresh   as their `figures` subcommands
     collect(root, out)        copies of every item's results/ in one folder
@@ -48,6 +53,7 @@ import os
 import shutil
 from pathlib import Path
 
+from cartoagent import notebook as NBK
 from cartoagent import tools
 from cartoagent.errors import AmbiguousError, CartoagentError, ToolFailure, UserFixableError
 from cartoagent.notebook import hashing, layout, parse, runfile
@@ -58,7 +64,7 @@ FORMAT_VERSION = 2
 ITEM_JSON = "item.json"
 REBUILD_SH = "rebuild.sh"
 RESULTS = "results"
-REBUILT = "cache/rebuilt"
+REBUILT = "cache/rebuilt"              # as typed in the item (through its link); the folder: layout.rebuilt_dir
 KEPT_COPY = ".kept-before-run"         # in cache/rebuilt/ while a clean run goes: the files of results/ as they were
 MAX_CHECKS = 10
 RECORD_SUFFIX = ".provenance.json"
@@ -94,6 +100,26 @@ def out_path(nb, out):
             (text == RESULTS or text.startswith(RESULTS + "/")):
         return REBUILT + text[len(RESULTS):]
     return out
+
+
+def difference_path(name, side):
+    """The difference image a check names (`side_by_side` of item.json), relative to the Runbook. It is written
+    to review/<name>.differences.png and item.json names it that way; an item.json written before the cache
+    was moved names it relative to the Item folder (cache/<name>.differences.png)."""
+    side = str(side)
+    return side if side.startswith(NBK.REVIEW + "/") else f"{ITEMS_DIR}/{name}/{side}"
+
+
+def _remove_folder(root, folder, missing_ok=False, keep_differences=False):
+    """Delete an Item folder with what belongs to it outside the folder: its cache folder
+    (<runbook>/cache/items/<name>) and its files in review/. keep_differences: the difference image stays."""
+    folder = Path(folder)
+    cache = layout.cache_dir(folder, make=False)
+    shutil.rmtree(folder, ignore_errors=missing_ok)
+    shutil.rmtree(cache, ignore_errors=True)              # no longer there when it was a folder inside the item
+    shutil.rmtree(layout.review_image(root, folder.name, "x").parent, ignore_errors=True)
+    if not keep_differences:
+        layout.review_differences(root, folder.name).unlink(missing_ok=True)
 
 
 def is_v2(folder):
@@ -238,7 +264,7 @@ def _files_under(folder):
 def _run_going_on(unit):
     """The process number of a clean run of this item that is still going in another process, else None."""
     try:
-        pid = int((Path(unit) / REBUILT / KEPT_COPY / "pid").read_text().strip())
+        pid = int((layout.rebuilt_dir(unit) / KEPT_COPY / "pid").read_text().strip())
     except (OSError, ValueError):
         return None
     if pid == os.getpid():
@@ -257,7 +283,7 @@ def _recover(unit):
     copy: put the kept files back. Called before anything reads or writes results/ (`run_item`, `verify`,
     `accept`, `refresh`, `collect`). Refuses (exit 4) while that run is still going in another process."""
     unit = Path(unit)
-    copy = unit / REBUILT / KEPT_COPY
+    copy = layout.rebuilt_dir(unit) / KEPT_COPY
     listed = copy / "files.json"
     if not copy.is_dir():
         return
@@ -279,7 +305,7 @@ def _recover(unit):
 def _keep_copy(unit):
     """Copy results/ aside before a run. Returns {path inside results/: [sha256, time of its last change]} of
     what was there (the time only tells a file the run wrote again with the same content)."""
-    copy = unit / REBUILT / KEPT_COPY
+    copy = layout.rebuilt_dir(unit, make=True) / KEPT_COPY      # also makes the item's link to its cache
     if copy.exists():
         shutil.rmtree(copy)
     copy.mkdir(parents=True)
@@ -297,7 +323,8 @@ def _put_back(unit, before, written):
     """After a run: every file of results/ that the run wrote (`written`, paths inside results/) or that is new
     or has other content than before goes to cache/rebuilt/; then results/ gets the files it had before.
     Returns the paths (inside results/) that went to cache/rebuilt/."""
-    results, rebuilt, copy = unit / RESULTS, unit / REBUILT, unit / REBUILT / KEPT_COPY
+    results, rebuilt = unit / RESULTS, layout.rebuilt_dir(unit, make=True)
+    copy = rebuilt / KEPT_COPY
     moved = []
     for rel, p in _files_under(results).items():
         if rel in written or rel not in before or p.stat().st_mtime_ns != before[rel][1] \
@@ -318,12 +345,13 @@ def _put_back(unit, before, written):
 
 def _repoint(root, notebook, unit_rel):
     """Name the files of the run under the place they are now: every path under <unit>/results/ that a step of
-    this run wrote is written as <unit>/cache/rebuilt/... in the run file (its writes, its Record and the reads
+    this run wrote is written as cache/<unit>/rebuilt/... in the run file (its writes, its Record and the reads
     of later steps), which is the form `notebook status` expects for an item."""
     obj = runfile.load(notebook)
     if not obj:
         return
-    pre, new = f"{unit_rel}/{RESULTS}/", f"{unit_rel}/{REBUILT}/"
+    pre = f"{unit_rel}/{RESULTS}/"
+    new = layout.runbook_rel(root, layout.rebuilt_dir(Path(root) / unit_rel)) + "/"
     wrote = {w["path"] for s in obj.get("steps") or [] for w in s.get("writes") or [] if isinstance(w, dict)
              and str(w.get("path", "")).startswith(pre)}
     recs = {s["record"] for s in obj.get("steps") or [] if str(s.get("record") or "").startswith(pre)}
@@ -343,7 +371,8 @@ def run_item(root, notebook, timeout=None, save=True, progress=None):
     """A clean run of an item notebook that leaves the item's results/ exactly as it was. What the run wrote
     under results/ is in cache/rebuilt/ afterwards (same file names), and the run file names it there. Returns
     the entry `runner.run_clean` gives, with `rebuilt`: the files the steps of this run left in cache/rebuilt/,
-    relative to the item folder (for a run that failed: only the files that were moved there from results/)."""
+    as they are named from the item folder, 'cache/rebuilt/x' (for a run that failed: only the files that were
+    moved there from results/)."""
     from cartoagent.notebook import runner
     runner.require_extra()
     notebook = Path(notebook).resolve()
@@ -365,10 +394,10 @@ def run_item(root, notebook, timeout=None, save=True, progress=None):
         moved = _put_back(unit.path, before, written)
     if res.get("ok"):
         _repoint(root, notebook, unit.rel)
-        pre = f"{unit.rel}/{REBUILT}/"
-        made = [w["path"][len(unit.rel) + 1:] for s in (runfile.load(notebook) or {}).get("steps") or []
-                for w in s.get("writes") or [] if isinstance(w, dict) and str(w.get("path", "")).startswith(pre)]
-        res["rebuilt"] = sorted(set(made))
+        made = [layout.rebuilt_name(unit.rel, str(w.get("path", "")))
+                for s in (runfile.load(notebook) or {}).get("steps") or []
+                for w in s.get("writes") or [] if isinstance(w, dict)]
+        res["rebuilt"] = sorted({f"{REBUILT}/{m}" for m in made if m is not None})
     else:
         res["rebuilt"] = sorted(f"{REBUILT}/{m}" for m in moved)
     return res
@@ -403,16 +432,17 @@ class _Rebuild:
                 if not mine or not all(s.get("clean") for s in mine):
                     self.problem = f"cell {row['index']} was not run in a clean run of the notebook as it is now"
                     break
-        pre, results = f"{self.unit.rel}/{REBUILT}/", f"{self.unit.rel}/{RESULTS}/"
+        results = f"{self.unit.rel}/{RESULTS}/"
         self.writes, own = {}, set()            # {name under results/, relative to the item: (path now, sha256)}
         for s in self.steps:
             for w in s.get("writes") or []:
                 if not isinstance(w, dict) or not isinstance(w.get("path"), str):
                     continue
                 own.add(w["path"])
-                if w["path"].startswith(pre):
-                    own.add(results + w["path"][len(pre):])
-                    self.writes[f"{RESULTS}/{w['path'][len(pre):]}"] = (w["path"], w.get("sha256"), s)
+                below = layout.rebuilt_name(self.unit.rel, w["path"])
+                if below is not None:
+                    own.add(results + below)
+                    self.writes[f"{RESULTS}/{below}"] = (w["path"], w.get("sha256"), s)
         self.reads, self.needs, self.datasets = [], [], []
         seen, aliases = set(), set()
         for s in self.steps:
@@ -463,10 +493,13 @@ def _copy_record(rb, folder, image):
     if not rec:
         return None
     src = rb.root / rec
-    pre = f"{rb.unit.rel}/{REBUILT}/"
-    if not src.is_file() or not rec.startswith(pre):
+    below = layout.rebuilt_name(rb.unit.rel, rec)
+    if not src.is_file() or below is None:
         return None
-    rel = f"{RESULTS}/{rec[len(pre):]}"
+    rel = f"{RESULTS}/{below}"
+    # the two ways the Record may name the rebuilt folder relative to the Runbook (the real place, and through
+    # the item's link)
+    pres = (f"{NBK.CACHE}/{rb.unit.rel}/{NBK.REBUILT}/", f"{rb.unit.rel}/{REBUILT}/")
     (Path(folder) / rel).parent.mkdir(parents=True, exist_ok=True)
     try:
         obj = json.loads(src.read_text(encoding="utf-8"))
@@ -479,7 +512,8 @@ def _copy_record(rb, folder, image):
 
     def fix(v):
         if isinstance(v, str):
-            v = v.replace(pre, kept)
+            for pre in pres:
+                v = v.replace(pre, kept)
             return RESULTS + v[len(REBUILT):] if v.startswith(REBUILT + "/") else v
         if isinstance(v, list):
             return [fix(x) for x in v]
@@ -557,12 +591,13 @@ def _step_warnings(res):
 
 def _compare(folder, name, kept, rebuilt):
     """Compare the kept image with the rebuilt one. Returns the comparison (identical, pixels_differ,
-    pixels_total, ...) with `side_by_side`: the path of the difference image relative to the item (written only
-    when they differ), and `message` when the sizes differ."""
+    pixels_total, ...) with `side_by_side`: the path of the difference image relative to the Runbook,
+    review/<name>.differences.png (written only when they differ), and `message` when the sizes differ."""
     I = _items()
     cmp = I.compare_images(kept, rebuilt)
     mask = cmp.pop("mask")
-    diff = Path(folder) / "cache" / f"{name}.differences.png"
+    root = Path(folder).resolve().parent.parent
+    diff = layout.review_differences(root, name)
     cmp["side_by_side"] = None
     if cmp["identical"]:
         diff.unlink(missing_ok=True)
@@ -572,8 +607,9 @@ def _compare(folder, name, kept, rebuilt):
         else:
             cmp["message"] = (f"size {cmp['size_rebuilt'][0]}x{cmp['size_rebuilt'][1]} instead of "
                               f"{cmp['size_original'][0]}x{cmp['size_original'][1]}")
+        layout.review_dir(root, make=True)
         I.side_by_side(kept, rebuilt, mask, diff)
-        cmp["side_by_side"] = diff.relative_to(folder).as_posix()
+        cmp["side_by_side"] = diff.relative_to(root).as_posix()
     return cmp
 
 
@@ -633,7 +669,7 @@ def add_item(root, name, figure=None, timeout=None):
     item = {"format": FORMAT, "format_version": FORMAT_VERSION, "name": name, "title": None, "figure": figure,
             "added": I.now(), "notebook": notebook.relative_to(folder).as_posix()}
     out = {"name": name, "folder": str(folder), "notebook": nb_rel, "image": f"{ITEMS_DIR}/{name}/{image}",
-           "rebuilt": f"{ITEMS_DIR}/{name}/{REBUILT}/{image[len(RESULTS) + 1:]}", "steps": res.get("steps") or [],
+           "rebuilt": layout.runbook_rel(root, rebuilt), "steps": res.get("steps") or [],
            "warnings": _step_warnings(res)}
     kept = folder / image
     if not kept.is_file():
@@ -645,7 +681,7 @@ def add_item(root, name, figure=None, timeout=None):
     if not cmp["identical"]:
         how = (f"{cmp['pixels_differ']} of {cmp['pixels_total']} pixels differ" if cmp["pixels_differ"] is not None
                else cmp.get("message"))
-        side = f"{ITEMS_DIR}/{name}/{cmp['side_by_side']}"
+        side = cmp["side_by_side"]
         err = UserFixableError(f"{name} was not made a display item: its notebook does not reproduce the image in "
                                f"{ITEMS_DIR}/{name}/{image} ({how}). Look at {side} (kept | rebuilt | difference); "
                                "then change the notebook, or put the image you mean into results/")
@@ -668,17 +704,21 @@ def add_item(root, name, figure=None, timeout=None):
 # takes: they are left out of the argument list written into the notebook
 _HELPER_WORDS = {"--json": 0, "--refresh": 0, "-v": 0, "-vv": 0, "--verbose": 0, "--runbook": 1}
 _NO_RECORDS_IN = ("backups", "transcripts", "node_modules")       # folders whose Records are never read
-_UNIT_FOLDERS_MADE = (RESULTS, "cache")                           # what is in them is made by a step
+_UNIT_FOLDERS_MADE = (RESULTS, NBK.CACHE)                         # what is in them is made by a step
 
 
 def _record_index(root):
     """{absolute path of a file: the newest Record that lists it as an output}, over the Records of the Runbook
-    outside items/ (an item's files are its own)."""
+    outside items/ and outside the cache folders of items (an item's files are its own)."""
     from cartoagent import record_index
     root = Path(root).resolve()
     found = {}
-    for here, folders, files in os.walk(root):
-        top = Path(here) == root
+    cache = layout.cache_root(root)
+    # the walk does not go through a link: the cache folders are reached at <runbook>/cache, which is walked
+    # by itself when it is a link to another disk
+    walks = [os.walk(root)] + ([os.walk(cache.resolve())] if cache.is_symlink() else [])
+    for here, folders, files in (step for walk in walks for step in walk):
+        top = Path(here) in (root, cache, cache.resolve())
         folders[:] = sorted(d for d in folders if d not in _NO_RECORDS_IN and d != record_index.REBUILT_DIR
                             and not d.startswith(".") and not (top and d == ITEMS_DIR))
         for fn in sorted(files):
@@ -800,7 +840,7 @@ class _ImageTrace:
         self._step(made, final=True)
 
     def rel(self, path):
-        return layout.rel_to_root(self.root, path)
+        return layout.runbook_rel(self.root, path)
 
     def _step(self, record_path, final=False):
         if record_path in self._records:
@@ -830,8 +870,8 @@ class _ImageTrace:
                 self.problems.append(f"{rel}: the script {self.rel(st.script)} changed after it ran; run it again "
                                      "so that its Record fits")
                 return
-        alias = ((rec.get("inputs") or {}).get("dataset") or {}).get("alias") \
-            if isinstance((rec.get("inputs") or {}).get("dataset"), dict) else None
+        ds_rec = self.record_index.record_inputs(rec).get("dataset")
+        alias = ds_rec.get("alias") if isinstance(ds_rec, dict) else None
         known = self.state.meta.get("datasets") if isinstance(self.state.meta.get("datasets"), dict) else {}
         for a in [alias] + _option_values(st.words, self.record_index._DATASET_OPTS):
             if isinstance(a, str) and a in known and a not in self.datasets:
@@ -851,7 +891,7 @@ class _ImageTrace:
             self.problems.append(f"{rel}{by}: it is outside the Runbook; copy it into the Runbook and make the "
                                  "image again")
             return
-        parts = rel.split("/")
+        parts = layout.unit_spelling(rel).split("/")       # a cache file counts as a file of its unit
         maker = self.state.maker(rel)
         if maker is not None and maker.kind != "common":
             what = "another display item" if maker.kind == "items" else "the summary"
@@ -1079,23 +1119,23 @@ def _image_notebook_cells(trace, name, image, image_new, place, folder):
     return cells, scripts, needs, makes
 
 
-def _keep_difference_image(root, image, name, side, ending="differences.png"):
-    """Copy the difference image (or, with another `ending`, the text of a failed step) out of an Item folder
-    that is about to be removed: into cache/ of the unit the image is in, else beside the image, as
-    <name>.<ending>. Returns its path relative to the Runbook (None when there is none)."""
-    src = Path(root) / side if side else None
+def _keep_failed_log(root, image, name, log, ending="failed-step.log"):
+    """Copy the text of a failed step out of the cache of an Item folder that is about to be removed: into the
+    cache folder of the unit the image is in, else beside the image, as <name>.<ending>. Returns its path
+    relative to the Runbook (None when there is none)."""
+    src = Path(root) / log if log else None
     if src is None or not src.is_file():
         return None
-    parts = layout.rel_to_root(root, image).split("/")
+    parts = layout.unit_spelling(layout.runbook_rel(root, image)).split("/")
     if parts[0] == "common" and len(parts) > 2:
-        dest = Path(root) / "common" / parts[1] / "cache" / f"{name}.{ending}"
-    elif parts[0] == "summary" and len(parts) > 1:
-        dest = Path(root) / "summary" / "cache" / f"{name}.{ending}"
+        dest = layout.cache_dir(Path(root) / "common" / parts[1]) / f"{name}.{ending}"
+    elif parts[0] == "summary" and len(parts) > 1 and (Path(root) / "summary" / "notebooks").is_dir():
+        dest = layout.cache_dir(Path(root) / "summary") / f"{name}.{ending}"
     else:
         dest = Path(image).with_name(f"{name}.{ending}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
-    return layout.rel_to_root(root, dest)
+    return layout.runbook_rel(root, dest)
 
 
 def add_image(root, image, name=None, figure=None, timeout=None, dry_run=False):
@@ -1113,7 +1153,8 @@ def add_image(root, image, name=None, figure=None, timeout=None, dry_run=False):
     makes. When the clean run fails or does not reproduce the image, the new folder is removed again and the
     command exits 4 (with `result.side_by_side`, the difference image, when the pixels differ; with
     `result.failed`, whose `log` is a copy of the failed step's text kept outside the folder, and
-    `result.missing`, when a step failed): an image that cannot be made again is not a Display item. dry_run: say what would be written, write nothing."""
+    `result.missing`, when a step failed). The cache folder of the removed item is removed with it; the
+    difference image stays in review/: an image that cannot be made again is not a Display item. dry_run: say what would be written, write nothing."""
     I, S = _items(), _status()
     root = Path(root).resolve()
     image = Path(image).resolve()
@@ -1124,8 +1165,8 @@ def add_image(root, image, name=None, figure=None, timeout=None, dry_run=False):
         image = png
     if not image.is_file():
         raise UserFixableError(f"no such image: {image}")
-    image_rel = layout.rel_to_root(root, image)
-    if image_rel.split("/")[0] == ITEMS_DIR:
+    image_rel = layout.runbook_rel(root, image)
+    if layout.unit_spelling(image_rel).split("/")[0] == ITEMS_DIR:
         raise UserFixableError(f"{image_rel} is inside an Item folder. To make that folder a display item: "
                                "cartoagent figures add --item NAME")
     name = _item_name(root, image, name)
@@ -1144,13 +1185,13 @@ def add_image(root, image, name=None, figure=None, timeout=None, dry_run=False):
             "needs": needs, "makes": makes, "source": image_rel}
     if dry_run:
         return dict(plan, dry_run=True, inputs=needs)
-    from cartoagent import notebook as NBK
     from cartoagent.notebook import runner, write as W
     runner.require_extra()                     # before anything is written: the clean run needs it
     folder.mkdir(parents=True)
     try:
-        for sub in NBK.UNIT_FOLDERS:
+        for sub in NBK.UNIT_KEPT_FOLDERS:
             (folder / sub).mkdir(exist_ok=True)
+        layout.cache_dir(folder)                   # the item's cache folder and the link to it
         W.write(folder / "notebooks" / f"{name}.ipynb", cells)
         for src, dest in scripts:
             shutil.copyfile(src, folder / dest)
@@ -1169,11 +1210,10 @@ def add_image(root, image, name=None, figure=None, timeout=None, dry_run=False):
     except BaseException as e:
         result = getattr(e, "result", None)
         side = result.get("side_by_side") if isinstance(result, dict) else None
-        kept = _keep_difference_image(root, image, name, side)
+        kept = side if side and (root / side).is_file() else None       # in review/, outside the folder
         failed = result.get("failed") if isinstance(result, dict) else None
-        log = _keep_difference_image(root, image, name, failed.get("log"), ending="failed-step.log") \
-            if isinstance(failed, dict) else None
-        shutil.rmtree(folder, ignore_errors=True)
+        log = _keep_failed_log(root, image, name, failed.get("log")) if isinstance(failed, dict) else None
+        _remove_folder(root, folder, missing_ok=True, keep_differences=bool(kept))
         if isinstance(failed, dict):           # the clean run stopped in a step
             where = f"cell {failed['cell_index']} of " if failed.get("cell_index") is not None else ""
             msg = (f"{image_rel} was not made a display item: {where}the notebook written from its Records did "
@@ -1228,7 +1268,7 @@ def kept_changed(folder, item):
     except (OSError, ValueError):
         pass
     where = f"{ITEMS_DIR}/{name}/{rel}"
-    if (Path(folder) / REBUILT / KEPT_COPY).is_dir():
+    if (layout.rebuilt_dir(folder) / KEPT_COPY).is_dir():
         return (f"{where} is not the kept image: a run of the item's notebook is going on or was stopped half "
                 f"way. `cartoagent figures verify {name}` puts the kept files back")
     return (f"{where} is not the image item.json records as kept: it was replaced without `figures accept`. Put "
@@ -1354,7 +1394,7 @@ def verify(root, name, from_source=False, recompute=False, keep=None, timeout=No
         return done("failed", message=f"the notebook did not make {image}")
     if not kept.is_file():
         return done("unchecked", message=f"there is no kept image {image} yet; the rebuilt one is "
-                                         f"{rebuilt.relative_to(folder).as_posix()}. On the user's word: "
+                                         f"{REBUILT}/{image[len(RESULTS) + 1:]}. On the user's word: "
                                          f"cartoagent figures accept {name}")
     changed = kept_changed(folder, item)
     if changed:               # never compared with an image nobody accepted; `made_from` stays as it was
@@ -1406,7 +1446,9 @@ def accept(root, name):
                                             "pixel_sha256": item["image"]["pixel_sha256"], **_versions()})
     item["status"] = "verified"
     write_item(folder, item)
-    (folder / "cache" / f"{name}.differences.png").unlink(missing_ok=True)
+    layout.review_differences(root, name).unlink(missing_ok=True)
+    shutil.rmtree(layout.review_image(root, name, "x").parent, ignore_errors=True)   # the copy the review page showed
+    (folder / NBK.CACHE / f"{name}.differences.png").unlink(missing_ok=True)      # where it was before review/
     return {"name": name, "folder": str(folder), "status": "verified", "image": f"{ITEMS_DIR}/{name}/{image}",
             "copied": copied, "record": item["record"], "pixel_sha256": item["image"]["pixel_sha256"],
             "replaced": before, "changed": before != item["image"]["pixel_sha256"]}
@@ -1427,9 +1469,10 @@ def _swap(value, old, new):
 
 
 def rename(root, old, new):
-    """Rename a notebook item: its folder, its notebook and run file (when they are named after the item), `name`
-    in item.json and rebuild.sh. Result files keep their names, so no cell changes and the item stays as it
-    was checked."""
+    """Rename a notebook item: its folder, its cache folder (<runbook>/cache/items/<name>, with the link to
+    it), its notebook and run file (when they are named after the item), its files in review/, `name` in
+    item.json and rebuild.sh. Result files keep their names, so no cell changes and the item stays as it was
+    checked."""
     I = _items()
     I.check_name(new)
     root = Path(root).resolve()
@@ -1438,7 +1481,15 @@ def rename(root, old, new):
     dest = root / ITEMS_DIR / new
     if dest.exists():
         raise UserFixableError(f"display item '{new}' exists")
+    link = layout.unit_cache_link(folder)
+    cache_old = layout.cache_dir(folder, make=False) if link.is_symlink() or not link.exists() else None
     folder.rename(dest)
+    if cache_old is not None:                  # the cache folder is outside the item: it gets the new name too
+        cache_new = cache_old.with_name(new)
+        if cache_old.is_dir():
+            shutil.rmtree(cache_new, ignore_errors=True)      # what an item of that name left behind earlier
+            cache_old.rename(cache_new)
+        layout.cache_dir(dest)                 # the link now leads to the folder of the new name
     nb_old = dest / item["notebook"]
     nb_new = nb_old
     if nb_old.stem == old:
@@ -1452,28 +1503,32 @@ def rename(root, old, new):
         obj = _swap(obj, old, new)
         obj["notebook"] = layout.rel_to_root(root, nb_new)
         runfile.save(nb_new, obj)
-    diff = dest / "cache" / f"{old}.differences.png"
-    if diff.is_file():
-        diff.rename(diff.with_name(f"{new}.differences.png"))
+    for diff in (layout.review_differences(root, old), dest / NBK.CACHE / f"{old}.differences.png"):
+        if diff.is_file():
+            diff.rename(diff.with_name(f"{new}.differences.png"))
+    waiting = layout.review_image(root, old, "x").parent
+    if waiting.is_dir() and not waiting.with_name(new).exists():
+        waiting.rename(waiting.with_name(new))
     item = _swap({k: v for k, v in item.items() if k != "folder"}, old, new)
     item["name"] = new
     item["notebook"] = nb_new.relative_to(dest).as_posix()
     for c in item.get("checks") or []:
-        if isinstance(c, dict) and c.get("side_by_side") == f"cache/{old}.differences.png":
-            c["side_by_side"] = f"cache/{new}.differences.png"
+        for where in (NBK.REVIEW, NBK.CACHE):
+            if isinstance(c, dict) and c.get("side_by_side") == f"{where}/{old}.differences.png":
+                c["side_by_side"] = f"{where}/{new}.differences.png"
     item.setdefault("renamed", []).append({"from": old, "date": I.now()})
     write_item(dest, item)
     return dict(item, folder=str(dest))
 
 
 def remove(root, name):
-    """Delete the Item folder, its notebook included."""
+    """Delete the Item folder, its notebook included, with its cache folder and its files in review/."""
     folder = Path(root).resolve() / ITEMS_DIR / name
     try:
         item = read_item(folder)
     except UserFixableError:
         item = {}
-    shutil.rmtree(folder)
+    _remove_folder(Path(root).resolve(), folder)
     return {"name": name, "removed": str(folder), "image_kept": None, "notebook_removed": item.get("notebook")}
 
 

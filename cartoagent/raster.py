@@ -16,6 +16,9 @@ Output orientation: row 0 = ymin (same as punkst draw-* images). Pixel size = 2*
     raster_resample(ref, bounds, size, out_png) exact resample onto a W x H grid (`draw raster`)
     register_offsets(density, image, ...)       registration check of a raster against the transcripts
                                                 (`raster register`): per-window image offsets + a linear fit
+    polygon_mask(geom, to_px, width, height)    pixels whose centre lies inside a polygon (`draw --mask-roi`)
+    MajorityRaster(xmin, ymin, scale, W, H)     most frequent label per pixel, counted in chunks
+                                                (`draw factors --pixel-mode majority`)
 
 Header: go-pmtiles >= 1.2x `show --header-json`; older builds (e.g. 1.20) lack it, so the
 plain `show` text ("tile type: Raster PNG", "min zoom: 10", "bounds: (long: .., lat: ..) (..)") is
@@ -591,3 +594,187 @@ def register_fit(rows, warn_um=REGISTER_WARN_UM):
         out["warning"] = (f"median |offset| {med:.2f} um exceeds {warn_um:g} um: the raster does not sit on the "
                           "transcripts; do not read factor maps against it without correcting the offset")
     return out
+
+
+# ---------------------------------------------------------------- polygon masks (`draw --mask-roi`)
+
+def polygon_mask(geom, to_px, width, height):
+    """Boolean (height, width) mask of the pixels whose CENTRE lies inside a shapely Polygon / MultiPolygon.
+    to_px(x, y) maps the polygon's coordinates (µm) to continuous pixel coordinates (u right, v down; pixel
+    (c, r) covers [c, c+1) x [r, r+1), centre (c+0.5, r+0.5)): a draw Frame for a raw image, an orient.Placement
+    for an oriented one (flip, rotation), so the same polygon masks every orientation of one map.
+    Scan lines with the even-odd rule (holes are honoured): every polygon edge that passes a row of pixel centres
+    toggles the pixels to its right; one pass over the edges, then one running parity per row. Parts of a
+    MultiPolygon must not overlap (take their union first)."""
+    W, H = int(width), int(height)
+    toggles = np.zeros((H, W + 1), dtype=np.uint8)
+    polys = [geom] if geom.geom_type == "Polygon" else list(getattr(geom, "geoms", []))
+    for poly in polys:
+        if poly.geom_type != "Polygon" or poly.is_empty:
+            continue
+        for ring in [poly.exterior, *poly.interiors]:
+            xy = np.asarray(ring.coords, dtype=float)
+            u, v = to_px(xy[:, 0], xy[:, 1])
+            u, v = np.asarray(u, dtype=float), np.asarray(v, dtype=float)
+            u0, v0, u1, v1 = u[:-1], v[:-1], u[1:], v[1:]
+            # rows r whose centre r + 0.5 lies in [min(v0, v1), max(v0, v1)): half open, so a vertex on a row of
+            # centres is counted for one of its two edges only
+            r0 = np.clip(np.ceil(np.minimum(v0, v1) - 0.5), 0, H).astype(np.int64)
+            r1 = np.clip(np.ceil(np.maximum(v0, v1) - 0.5), 0, H).astype(np.int64)
+            n = np.maximum(r1 - r0, 0)
+            if not n.sum():
+                continue
+            e = np.repeat(np.arange(len(n)), n)
+            r = r0[e] + (np.arange(int(n.sum())) - np.repeat(np.cumsum(n) - n, n))
+            x = u0[e] + (r + 0.5 - v0[e]) * (u1[e] - u0[e]) / (v1[e] - v0[e])
+            c = np.clip(np.ceil(x - 0.5), 0, W).astype(np.int64)      # first column whose centre is at or past x
+            np.add.at(toggles, (r, c), 1)
+    return (np.cumsum(toggles[:, :W], axis=1, dtype=np.uint8) & 1).astype(bool)
+
+
+GROW_BAND_PIXELS = 1 << 22      # pixels measured at a time by grow_disks (about 150 MB of working memory)
+
+
+def grow_disks(seed, radius_px):
+    """Boolean mask of the pixels whose centre lies within radius_px + 0.5 pixels (Euclidean, centre to centre) of
+    a True pixel of `seed` (`draw factors --grow`): every seed pixel, a square of one pixel, grows by radius_px
+    on every side into a round disk of diameter 2 radius_px + 1 pixels (the half pixel is the seed's own half
+    width; without it a whole-pixel radius leaves a one-pixel spike on each axis). radius 0 = the seed itself.
+    Exact (scipy's Euclidean distance transform), whatever the radius. The distances are measured in bands of
+    rows of about GROW_BAND_PIXELS pixels (each with the rows within reach above and below it), and only in the
+    columns within reach of a seed, so the memory stays small on a map of hundreds of megapixels."""
+    from scipy import ndimage
+    seed = np.asarray(seed, dtype=bool)
+    if not seed.any() or radius_px <= 0:
+        return seed.copy()
+    r = int(math.ceil(radius_px)) + 2                 # no seed further than this reaches a pixel
+    H, W = seed.shape
+    has = seed.any(axis=1)
+    cols = np.flatnonzero(seed.any(axis=0))
+    c0, c1 = max(cols[0] - r, 0), min(cols[-1] + r + 1, W)
+    out = np.zeros_like(seed)
+    step = max(GROW_BAND_PIXELS // max(c1 - c0, 1), 2 * r, 1)
+    for a in range(0, H, step):
+        b = min(a + step, H)
+        lo, hi = max(a - r, 0), min(b + r, H)
+        if not has[lo:hi].any():
+            continue
+        near = ndimage.distance_transform_edt(~seed[lo:hi, c0:c1]) <= float(radius_px) + 0.5 + 1e-9
+        out[a:b, c0:c1] = near[a - lo:b - lo]
+    return out
+
+
+# ---------------------------------------------------------------- per-pixel majority label
+# (`draw factors --pixel-mode majority`). punkst draw-pixel-factors has no such mode without smoothing: with
+# --top-only it colours each molecule by its own top label and averages the colours of a pixel, and its exact
+# per-pixel count exists only together with --island-smooth (docs/upstream/punkst-pixel-majority.md is the
+# request to add it there). Until then the count is done here.
+
+MAJORITY_CHUNK = 4_000_000      # molecules per chunk: bounds the temporaries, whatever the size of the table
+LABEL_SPAN = 1 << 16            # labels are 0 .. 65535 in the (pixel, label) key
+P_UNIT = 1_000_000              # probabilities are summed as whole millionths: an exact sum, whatever the order
+
+
+class MajorityRaster:
+    """Counts, per pixel of a W x H grid and per label, the molecules and their summed probability, fed in chunks
+    (`add`), so that a whole Sample (10^8 molecules and more) is never held at once: the memory is one chunk plus
+    about 20 bytes per (pixel, label) pair seen (a few times that while new pairs are merged in). `labels()` then
+    gives each pixel the most frequent label; ties go to the label with the higher summed probability, then to
+    the smaller label. Each probability is rounded to 6 decimals and summed as an integer, so the result does not
+    depend on the order of the molecules or on the chunks (a floating-point sum would: 0.1 + 0.2 + 0.3 differs
+    from 0.3 + 0.2 + 0.1 in its last bit, which would decide a tie). Pixel of a molecule: column floor((x - xmin) / scale), row floor((y - ymin) / scale)
+    (row 0 = ymin, as punkst). Molecules without a label (k < 0) and molecules outside the grid are not counted."""
+
+    def __init__(self, xmin, ymin, scale, width, height):
+        self.xmin, self.ymin, self.scale = float(xmin), float(ymin), float(scale)
+        self.width, self.height = int(width), int(height)
+        # the (pixel, label) pairs seen so far: sorted unique keys pixel * LABEL_SPAN + label, molecules, summed P
+        self._key = np.zeros(0, dtype=np.int64)
+        self._n = np.zeros(0, dtype=np.int32)
+        self._p = np.zeros(0, dtype=np.int64)         # summed probability, in 1 / P_UNIT
+        self._new = []              # pairs not yet in _key: [(key, n, p)], merged in when they pile up
+        self.n_seen = 0             # molecules given to add()
+        self.n_counted = 0          # labelled molecules inside the grid
+
+    @staticmethod
+    def _reduce(key, n, p):
+        """Sorted unique keys with their summed n and p."""
+        if not len(key):
+            return key.astype(np.int64), n.astype(np.int32), p.astype(np.int64)
+        order = np.argsort(key, kind="stable")
+        ks = key[order]
+        start = np.r_[0, np.flatnonzero(ks[1:] != ks[:-1]) + 1]
+        return ks[start], np.add.reduceat(n[order], start).astype(np.int32), np.add.reduceat(p[order], start)
+
+    def _merge(self):
+        if not self._new:
+            return
+        key, n, p = self._reduce(*(np.concatenate([q[i] for q in self._new]) for i in range(3)))
+        self._new = []
+        pos = np.searchsorted(self._key, key)       # none of these keys is in _key: insert, keeping the order
+        self._key, self._n, self._p = (np.insert(self._key, pos, key), np.insert(self._n, pos, n),
+                                       np.insert(self._p, pos, p))
+
+    def add(self, x, y, k, p=None):
+        """One chunk of molecules: positions (µm), top label and its probability (None = 0 for all)."""
+        x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+        k = np.asarray(k)
+        if k.dtype.kind == "f":
+            k = np.where(np.isfinite(k), k, -1)
+        k = k.astype(np.int64)
+        self.n_seen += len(k)
+        if len(k) and int(k.max()) >= LABEL_SPAN:
+            raise UserFixableError(f"label {int(k.max())} is too large for the per-pixel majority count "
+                                   f"(labels must be below {LABEL_SPAN})")
+        c = np.floor((x - self.xmin) / self.scale)
+        r = np.floor((y - self.ymin) / self.scale)
+        ok = (k >= 0) & (c >= 0) & (c < self.width) & (r >= 0) & (r < self.height)
+        if not ok.any():
+            return
+        key = (r[ok].astype(np.int64) * self.width + c[ok].astype(np.int64)) * LABEL_SPAN + k[ok]
+        pp = (np.zeros(len(key), dtype=np.int64) if p is None else
+              np.rint(np.clip(np.nan_to_num(np.asarray(p, dtype=np.float64)[ok], posinf=0.0, neginf=0.0), 0, 1e6)
+                      * P_UNIT).astype(np.int64))
+        self.n_counted += len(key)
+        key, n, pp = self._reduce(key, np.ones(len(key), dtype=np.int32), pp)
+        if len(self._key):                          # pairs seen before: add in place
+            at = np.minimum(np.searchsorted(self._key, key), len(self._key) - 1)
+            hit = self._key[at] == key
+            self._n[at[hit]] += n[hit]
+            self._p[at[hit]] += pp[hit]
+            key, n, pp = key[~hit], n[~hit], pp[~hit]
+        if len(key):
+            self._new.append((key, n, pp))
+        if sum(len(q[0]) for q in self._new) > max(len(self._key) // 4, MAJORITY_CHUNK):
+            self._merge()
+
+    def counts(self, k):
+        """(height, width) int32: the molecules of label k in each pixel, whichever label wins the pixel."""
+        self._merge()
+        out = np.zeros(self.width * self.height, dtype=np.int32)
+        sel = (self._key % LABEL_SPAN) == int(k)
+        out[self._key[sel] // LABEL_SPAN] = self._n[sel]
+        return out.reshape(self.height, self.width)
+
+    def labels(self):
+        """(label, stats): label = (height, width) int32, -1 where no labelled molecule fell; stats = counts of
+        the pixels with a label, with more than one label, and with a tie in the molecule count (decided by the
+        summed probability, then by the smaller label)."""
+        self._merge()
+        out = np.full(self.width * self.height, -1, dtype=np.int32)
+        stats = {"n_pixels_labeled": 0, "n_pixels_mixed": 0, "n_pixels_tied": 0}
+        if not len(self._key):
+            return out.reshape(self.height, self.width), stats
+        pix = self._key // LABEL_SPAN
+        seg = np.r_[0, np.flatnonzero(pix[1:] != pix[:-1]) + 1]     # one run per pixel, labels ascending
+        size = np.diff(np.r_[seg, len(pix)])
+        sid = np.repeat(np.arange(len(seg)), size)
+        most = self._n == np.maximum.reduceat(self._n, seg)[sid]    # the labels with the most molecules
+        ptie = np.where(most, self._p, -1)
+        best = most & (ptie == np.maximum.reduceat(ptie, seg)[sid])   # among them, the highest summed P
+        cand = np.flatnonzero(best)
+        first = cand[np.r_[True, sid[cand[1:]] != sid[cand[:-1]]]]    # among those, the smallest label
+        out[pix[first]] = (self._key[first] % LABEL_SPAN).astype(np.int32)
+        stats = {"n_pixels_labeled": int(len(seg)), "n_pixels_mixed": int((size > 1).sum()),
+                 "n_pixels_tied": int((np.add.reduceat(most.astype(np.int32), seg) > 1).sum())}
+        return out.reshape(self.height, self.width), stats

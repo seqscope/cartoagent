@@ -14,6 +14,7 @@ from cartoagent import paths
 
 ITEMS_DIR = "items"
 REBUILT_DIR = "rebuilt"
+CACHE_DIR = "cache"                    # <runbook>/cache/<unit path>/: the cache folder of every unit (ADR 0021)
 # commands whose outputs are choices (ROI outlines, colour tables, label groups): kept in inputs/ and replayed;
 # `figures verify --recompute` reruns them and compares
 CHOICE_COMMANDS = (("roi",), ("sections",), ("domains",), ("tissue-domains",), ("colors", "match"),
@@ -22,6 +23,9 @@ CHOICE_COMMANDS = (("roi",), ("sections",), ("domains",), ("tissue-domains",), (
 SAVED_COMMANDS = (("annotate",), ("names",))
 _DATASET_OPTS = ("-d", "--dataset")
 _OUT_OPTS = ("-o", "--out")
+# options whose value is text, never a file: --set OPTION=VALUE, --text MATCH=NEW and --hide-text MATCH of a figure
+# spec (a file that an option set this way names is listed in the Record under inputs.spec, cartoagent.figspec)
+_TEXT_OPTS = ("--set", "--text", "--hide-text")
 
 
 # ================================================================ small helpers
@@ -35,11 +39,19 @@ def _load_json(p):
 
 def _abs(token, cwd):
     """The canonical absolute path of a recorded path (relative ones against the step's cwd; symbolic links of
-    existing folders resolved, e.g. /var -> /private/var on macOS), so that every lookup agrees."""
-    p = Path(token).expanduser()
+    existing folders resolved, e.g. /var -> /private/var on macOS), so that every lookup agrees. A text that
+    cannot be a path (a NUL, a part longer than the file system allows) is only made absolute."""
+    try:
+        p = Path(token).expanduser()
+    except (OSError, ValueError, RuntimeError):
+        p = Path(token)
     if not p.is_absolute():
         p = Path(cwd or ".") / p
-    return Path(os.path.normpath(str(p.absolute()))).resolve()
+    p = Path(os.path.normpath(str(p.absolute())))
+    try:
+        return p.resolve()
+    except (OSError, ValueError, RuntimeError):
+        return p
 
 
 def _is_url(t):
@@ -53,6 +65,23 @@ def _is_file(p, exists=False):
         return Path(p).exists() if exists else Path(p).is_file()
     except (OSError, ValueError):
         return False
+
+
+def _is_dir(p):
+    try:
+        return Path(p).is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+def record_inputs(rec):
+    """The `inputs` of a Record as a dict. Every command writes a dict (its input files under `files`); an earlier
+    `coexp calls` and `figures compose` wrote a list of {file} instead, which is read as {"files": that list}.
+    Any other value names no input: {}."""
+    ins = rec.get("inputs") if isinstance(rec, dict) else None
+    if isinstance(ins, list):
+        return {"files": ins}
+    return ins if isinstance(ins, dict) else {}
 
 
 def _cmd_key(argv):
@@ -81,8 +110,9 @@ def _is_saved(key):
 # ================================================================ the records of a Runbook
 
 class Records:
-    """Every `*.provenance.json` under the Runbook (outside items/), indexed by the files they list as outputs; the
-    newest record wins when several list the same file."""
+    """Every `*.provenance.json` under the Runbook (outside items/ and the cache folders of items,
+    cache/items/), indexed by the files they list as outputs; the newest record wins when several list the same
+    file."""
 
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -97,7 +127,8 @@ class Records:
         it = folder.rglob("*.provenance.json") if recursive else folder.glob("*.provenance.json")
         for p in it:
             rel = p.relative_to(folder).parts
-            if (folder == self.root and rel and rel[0] == ITEMS_DIR) or REBUILT_DIR in rel[:-1]:
+            of_item = folder == self.root and (rel[:1] == (ITEMS_DIR,) or rel[:2] == (CACHE_DIR, ITEMS_DIR))
+            if of_item or REBUILT_DIR in rel[:-1]:
                 continue
             rec = _load_json(p)
             if not isinstance(rec, dict):
@@ -125,6 +156,8 @@ class Records:
 class Step:
     def __init__(self, record_path, rec):
         self.record = Path(record_path)
+        if not isinstance(rec.get("inputs"), (dict, type(None))):    # an earlier Record's list: read as files
+            rec = dict(rec, inputs=record_inputs(rec))
         self.rec = rec
         self.argv = [str(a) for a in rec.get("argv") or []]
         cwd = rec.get("cwd")
@@ -164,7 +197,8 @@ def _out_value(argv):
 def file_refs(step, split_equals=True):
     """(existing files, missing path-like tokens) that a step names as inputs: argv values (also inside
     'A:path:B' tokens), inputs.*.file, inputs.images, Names tables, the script. Files in the cartoagent cache are
-    left out.
+    left out. `inputs` is a dict in every Record (input files under inputs.files); a list, as an earlier `coexp
+    calls` and `figures compose` wrote it, is read as that list of files.
 
     With `split_equals` a value written as `name=path` (for example `-r glom=rois/glom.geojson`) also gives its
     path; without it only the whole value is tried, as cartoagent.items always did.
@@ -188,8 +222,8 @@ def file_refs(step, split_equals=True):
             if str(p) not in outs:
                 refs.append(str(p))
             return True
-        if (os.sep in tok or "/" in tok) and p.parent.is_dir() and p.suffix and str(p) not in outs \
-                and not p.is_dir() and tok != out_val:
+        if (os.sep in tok or "/" in tok) and _is_dir(p.parent) and p.suffix and str(p) not in outs \
+                and not _is_dir(p) and tok != out_val:
             missing.append(str(p))
             return True
         return False
@@ -209,8 +243,10 @@ def file_refs(step, split_equals=True):
         if skip_next:
             skip_next = False
             continue
-        if t in _DATASET_OPTS or t == "--runbook" or t in _OUT_OPTS:
+        if t in _DATASET_OPTS or t == "--runbook" or t in _OUT_OPTS or t in _TEXT_OPTS:
             skip_next = True
+            continue
+        if t.startswith(tuple(o + "=" for o in _TEXT_OPTS)):
             continue
         if t.startswith("-") and "=" not in t:
             continue
@@ -222,7 +258,7 @@ def file_refs(step, split_equals=True):
                 consider(part)
         else:
             consider(val)
-    ins = step.rec.get("inputs") or {}
+    ins = record_inputs(step.rec)
 
     def walk(o):
         if isinstance(o, dict):

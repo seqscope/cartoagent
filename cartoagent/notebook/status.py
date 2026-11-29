@@ -21,7 +21,7 @@ Words used below, all over the entries of a run file whose cell is still in the 
 
     current entry    hashing.is_current: the cell is in the file and its context hash is the stored one
     made file        a file a live entry wrote under the unit's results/. In an item, a file written to
-                     cache/rebuilt/x counts as the made file results/x
+                     rebuilt/x in the item's cache counts as the made file results/x
     external read    a `reads` or `needs` path of an entry that no step of the same notebook wrote
 
 The rules that are decisions of this module (the plan left them open):
@@ -41,6 +41,13 @@ The rules that are decisions of this module (the plan left them open):
       the notebook itself is `input-changed` (detail `intermediate-changed`), so it is on the out-of-date
       list. Content that the same step or a later step of the notebook left there (a file updated in place) is
       not a change. An intermediate whose writing cell was edited or removed makes the made file `step-edited`.
+    - A result of a large common group whose results/ is not on this computer at all (left out of a copy or a
+      fresh clone, as `layout.left_out_groups` leaves it out of git) is passed over in the same way for the
+      notebooks that read it and for what they made: they stay up to date, and their kept files good to read.
+      The group is told large by the sizes its run files recorded, since the files are gone (`State.
+      left_out_here`). The group itself says "not made yet on this machine", and `evidence` still lists the
+      file (with `left_out: True`), so that a run of a reader is told to make it first. Once any of those files
+      is back, a gone one is missing as usual.
     - When every made file of a notebook is gone the detail is "not made yet on this machine". This is also
       what a notebook with one made file says after that file was deleted by hand: the disk cannot tell the two
       apart (the owner has not confirmed this wording for a hand deletion). Either way the notebook is out of
@@ -140,7 +147,6 @@ from . import hashing, layout, parse, runfile
 NOTE_SUFFIXES = (".caption.md", ".message.md")              # the same as items.NOTE_SUFFIXES
 RECORD_SUFFIX = ".provenance.json"
 JUDGEMENT_COMMANDS = tuple(_record_index.SAVED_COMMANDS) + (("roi", "review"),)
-REBUILT = "cache/rebuilt"
 EVIDENCE_REASONS = NBK.FILE_REASONS + ("maker-fails", "no-notebook")
 NOT_MADE_HERE = "not made yet on this machine"
 REBUILT_DIFFERS = "rebuilt image differs, not accepted"
@@ -232,10 +238,12 @@ class _Nb:
             else None
 
     def made_name(self, path):
-        """The name a written file counts under: in an item, cache/rebuilt/x stands for results/x."""
-        pre = f"{self.unit.rel}/{REBUILT}/"
-        if self.kind == "items" and path.startswith(pre):
-            return f"{self.unit.rel}/results/{path[len(pre):]}"
+        """The name a written file counts under: in an item, rebuilt/x in the item's cache stands for
+        results/x (the run file names it cache/items/<name>/rebuilt/x; a run file written before the cache
+        was moved names it items/<name>/cache/rebuilt/x, which counts the same)."""
+        below = layout.rebuilt_name(self.unit.rel, path) if self.kind == "items" else None
+        if below is not None:
+            return f"{self.unit.rel}/results/{below}"
         return path
 
     def _item(self):
@@ -325,6 +333,7 @@ class State:
         self._sha, self._ds, self._good, self._judgement, self._evidence = {}, {}, {}, {}, {}
         self._cause = {}                # made file -> {cause, cell, above}, for a file that waits for its cell
         self._graph = None
+        self._away = None               # large common groups whose results/ is not on this computer
 
     # paths
     def to_runbook(self, unit_rel, entry):
@@ -385,6 +394,32 @@ class State:
     def maker(self, path):
         """The notebook whose makes list names this file, or None."""
         return next((n for n in self.nbs if n.makes(path)), None)
+
+    def left_out_here(self, rel):
+        """Whether a file is gone because it is a result of a large common group whose results/ is not on this
+        computer at all: a copy or a fresh clone leaves such a group out (layout.left_out_groups). The group is
+        large by the sizes its run files recorded for what they wrote under results/ (over LARGE_FILE_BYTES in
+        one file or LARGE_GROUP_BYTES in total), it is not named under `tracked:`, and none of those files is
+        on disk now. Such a file is not a changed input of the notebooks that read it."""
+        if self._away is None:
+            self._away = set()
+            tracked = _texts(self.meta.get("tracked"))
+            for unit in {n.unit.rel for n in self.nbs if n.kind == "common"}:
+                if layout.tracked_names_group(tracked, unit):
+                    continue
+                pre = unit + "/results/"
+                made = {name: w.get("size") for n in self.nbs if n.unit.rel == unit
+                        for name, (_, w, to) in n.writers.items() if name.startswith(pre) and to == name}
+                sizes = [s for s in made.values() if isinstance(s, int)]
+                large = bool(sizes) and (max(sizes) > NBK.LARGE_FILE_BYTES or sum(sizes) > NBK.LARGE_GROUP_BYTES)
+                if large and all(self.sha(name) is None for name in made):
+                    self._away.add(unit)
+        return self.sha(rel) is None and any(rel.startswith(u + "/results/") for u in self._away)
+
+    def input_changed(self, f):
+        """Whether a file a step read ({path, sha256}) is on disk with other content, or is gone. A result of a
+        large group that is not on this computer (`left_out_here`) is not a change."""
+        return self.sha(f["path"]) != f.get("sha256") and not self.left_out_here(f["path"])
 
     def dataset_changed(self, d):
         alias = d.get("alias")
@@ -572,7 +607,7 @@ def _entry_reason(st, n, entry):
             if f["path"] in n.own_writes:
                 if _own_changed(st, n, e, f):
                     return "input-changed"
-            elif st.sha(f["path"]) != f.get("sha256"):
+            elif st.input_changed(f):
                 return "input-changed"
         if any(st.dataset_changed(d) for d in e.get("datasets") or [] if isinstance(d, dict)):
             return "input-changed"
@@ -609,7 +644,7 @@ def _made_from_reason(st, n):
     mf = n.made_from
     if mf.get("code_sha256") != n.code:
         return "step-edited"
-    if any(st.sha(f["path"]) != f.get("sha256") for f in _read_files(mf)) or \
+    if any(st.input_changed(f) for f in _read_files(mf)) or \
             any(st.dataset_changed(d) for d in mf.get("datasets") or [] if isinstance(d, dict)):
         return "input-changed"
     return None
@@ -710,6 +745,8 @@ def _find_evidence(st, n):
                         "command": f"cartoagent notebook run {m.rel}"})
             if reason == "step-edited" and f in st._cause:
                 out[-1].update(st._cause[f])
+            if reason == "missing" and st.left_out_here(f):
+                out[-1]["left_out"] = True                  # a run must make it first; a status does not hold it
         # go on with what the file was made from; the maker's own intermediates are judged with the file itself
         # and are never walked as files of their own (a gone one is an emptied cache, not a missing input)
         if m.made_from and f in dict(m.kept()):
@@ -732,7 +769,9 @@ def evidence(root, notebook, state=None):
     read), 'maker-fails' (the notebook that makes it fails to run) or 'no-notebook' (a file under a unit's
     results/ that no notebook makes and that is not a Judgement file). An entry with the reason `step-edited`
     whose cell was not edited itself also has `cause: "cell-above-changed"`, `cell`, `above` and `changed` (the
-    module text has the rule): the file waits for its cell to be run again. An empty list means: use the results on
+    module text has the rule): the file waits for its cell to be run again. An entry `missing` for a result of a
+    large common group that is not on this computer also has `left_out: True`: a run of the notebook must make
+    it first, but the notebook is not out of date for it. An empty list means: use the results on
     disk as they are. A new or edited cell of a needed notebook that wrote no file in the walk is not evidence."""
     st = state or load(root)
     return [dict(e) for e in _find_evidence(st, st.find(notebook))]
@@ -783,7 +822,7 @@ def _input_changed(st, n):
             return
         seen.add(p)
         now = st.sha(p)
-        if now != f.get("sha256"):
+        if st.input_changed(f):
             out.append({"category": "input-changed", "path": p, "detail": "missing" if now is None else "changed"})
 
     def dataset(d):
@@ -808,7 +847,7 @@ def _input_changed(st, n):
 
 def _made_targets(n):
     """{made file: sha256 it should have} for the files compared under result-changed: what the live entries
-    wrote under the unit's results/ (not the files an item wrote to cache/rebuilt/), and the kept files an
+    wrote under the unit's results/ (not the files an item wrote to rebuilt/ in its cache), and the kept files an
     item.json names."""
     pre = n.unit.rel + "/results/"
     out = {name: w.get("sha256") for name, (_, w, to) in n.writers.items() if name.startswith(pre) and to == name}
@@ -817,7 +856,7 @@ def _made_targets(n):
 
 
 def _rebuilt_differs(st, n):
-    """The kept images of an item whose newest rebuild in cache/rebuilt/ has other pixels."""
+    """The kept images of an item whose newest rebuild (rebuilt/ in the item's cache) has other pixels."""
     if n.kind != "items":
         return []
     image = (n.item or {}).get("image")
@@ -830,7 +869,7 @@ def _rebuilt_differs(st, n):
     for name in names:
         if not name.startswith(pre):
             continue
-        kept, rebuilt = st.abs(name), st.abs(f"{n.unit.rel}/{REBUILT}/{name[len(pre):]}")
+        kept, rebuilt = st.abs(name), layout.rebuilt_dir(n.unit) / name[len(pre):]
         if not (kept.is_file() and rebuilt.is_file()) or st.sha(name) == tools.sha256_file(rebuilt):
             continue
         try:
@@ -878,7 +917,7 @@ def _undeclared(st, n, rules):
             if not any(layout.matches(rb, p) for _, rb in n.needs_rb):
                 out.append({"category": "undeclared", "path": p, "detail": "read-not-declared"})
     for name, (_, _, written_to) in n.writers.items():
-        if not written_to.startswith(unit):
+        if not layout.in_unit(n.unit.rel, written_to):
             out.append({"category": "undeclared", "path": written_to, "detail": "write-outside-unit"})
         elif name.startswith(unit + "results/") and not n.makes(name) \
                 and not name.endswith(RECORD_SUFFIX) and not name.endswith(NOTE_SUFFIXES):
@@ -940,7 +979,8 @@ def _judge_notebook(st, n, g, notes):
                 cells.append(r["index"])
         if cells:
             why.append({"detail": "not-run-clean", "cells": cells})
-    behind = [] if n.problem else [e for e in _find_evidence(st, n) if e["reason"] in NBK.FILE_REASONS]
+    behind = [] if n.problem else [e for e in _find_evidence(st, n)
+                                   if e["reason"] in NBK.FILE_REASONS and not e.get("left_out")]
     for e in behind:
         why.append({"detail": "needs-not-ready", "path": e["path"], "reason": e["reason"], "notebook": e["notebook"]})
         why[-1].update({k: e[k] for k in ("cause", "cell", "above", "changed") if k in e})

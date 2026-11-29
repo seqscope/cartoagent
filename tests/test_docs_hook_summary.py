@@ -64,6 +64,21 @@ def test_which_files_of_summary_are_working_files(gp, rel, working):
     assert gp._summary_working_file(Path(rel)) is working
 
 
+@pytest.mark.parametrize("rel, copied", [
+    ("common/01-a/results/plot.png", True),
+    ("review/index.html", False),                           # the review page: copied with a Runbook, not tracked
+    ("review/images/01-x/panel.png", False),
+    ("items/01-x/previews/01-x/maps--a.png", False),        # a small picture of a step
+    ("summary/previews/summary/a.png", False),
+    ("items/01-x/cache/maps/a.png", False),
+    ("items/01-x/results/previews/a.png", True),            # a results/ folder of that name holds results
+])
+def test_review_and_previews_are_not_copied_to_the_site(gp, tmp_path, rel, copied):
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_bytes(b"png")
+    assert gp._copyable(rel, tmp_path) is copied
+
+
 FRONT = """<!doctype html><html><body>
 <h1>Kidney</h1>
 <a href="prompt.html">The full prompt</a>

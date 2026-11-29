@@ -10,7 +10,8 @@ Files, all under `<runbook>/summary/` (`files(root)` gives their paths):
 
     claims.yaml                      the words: CLAIMS_KEYS, checked by `claims_problems`
     claims.checked.json              the record of re-checks: `checked_problems`
-    cache/summary.collected.json     what the cells of the Report notebook found: `collected_problems`
+    cache/summary.collected.json     (cache is the link to <runbook>/cache/summary; `files(root)` gives the real place)
+                                     what the cells of the Report notebook found: `collected_problems`
     cache/report.pending.json        the findings of the last export and their keys: `pending_problems`
     results/report.html              the Report
     results/report.draft.html        the Draft report
@@ -176,6 +177,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from cartoagent.notebook import layout
 from cartoagent.report.spec import ID_RE, STATUSES, normalize_status
 
 SUMMARY_DIR = "summary"
@@ -183,8 +185,11 @@ CLAIMS_FILE = "claims.yaml"
 CHECKED_FILE = "claims.checked.json"
 OLD_SPEC_FILE = "report.yaml"
 NOTEBOOK_FILE = "notebooks/summary.ipynb"
-COLLECTED_FILE = "cache/summary.collected.json"
-PENDING_FILE = "cache/report.pending.json"
+COLLECTED_NAME = "summary.collected.json"      # in the cache folder of summary/
+PENDING_NAME = "report.pending.json"
+EMBEDDED_DIR = "embedded"
+COLLECTED_FILE = "cache/" + COLLECTED_NAME     # as the cells and messages name it, from summary/
+PENDING_FILE = "cache/" + PENDING_NAME
 REPORT_HTML = "results/report.html"
 DRAFT_HTML = "results/report.draft.html"
 RECORD_FILE = "results/report.report.provenance.json"
@@ -241,8 +246,9 @@ CHECKED_FIGURE_KEYS = ("path", "data_sha256", "image_sha256")
 def files(root):
     """The paths of this route's files in the Runbook `root`, by short name."""
     s = Path(root) / SUMMARY_DIR
-    return {"summary": s, "claims": s / CLAIMS_FILE, "checked": s / CHECKED_FILE, "old_spec": s / OLD_SPEC_FILE,
-            "notebook": s / NOTEBOOK_FILE, "collected": s / COLLECTED_FILE, "pending": s / PENDING_FILE,
+    cache = layout.cache_dir(s, make=False)       # the real place of summary/cache; nothing is made here
+    return {"summary": s, "cache": cache, "embedded": cache / EMBEDDED_DIR, "claims": s / CLAIMS_FILE, "checked": s / CHECKED_FILE, "old_spec": s / OLD_SPEC_FILE,
+            "notebook": s / NOTEBOOK_FILE, "collected": cache / COLLECTED_NAME, "pending": cache / PENDING_NAME,
             "html": s / REPORT_HTML, "draft": s / DRAFT_HTML, "record": s / RECORD_FILE,
             "draft_record": s / DRAFT_RECORD_FILE, "history": s / HISTORY_DIR, "sources": s / SOURCES_FILE}
 

@@ -10,8 +10,8 @@
 
 A clean run starts a fresh session with this Python, runs every cell from top to bottom and stops at the first
 error. When it goes through, the notebook file gets its outputs and the run file beside it is written; when it
-fails, both stay as they were and the run file notes the failure. The full text of each step is in the unit's
-cache/logs/.
+fails, both stay as they were and the run file notes the failure. The full text of each step is in logs/ of
+the unit's cache folder, <runbook>/cache/<unit>/ (the unit's `cache` is a link to it).
 
 What is printed while it runs (stderr): in a terminal one line for each notebook, which changes as the cells
 go by; elsewhere (a pipe, a log file) one line when each cell ends. When everything is done, an empty line and
@@ -27,8 +27,8 @@ Before anything runs, the files the chosen notebooks need are judged. When one o
 by a notebook that was not chosen, nothing runs (exit 4): the message and `result.rerun` name the notebooks and
 the exact command. With nothing of that kind the results on disk are used as they are.
 
---all empties the cache/ folder of each unit just before its first notebook runs, and of no other unit (an
-item's cache/rebuilt/ is kept). A clean run of an item notebook leaves the item's results/ (the kept image)
+--all empties the cache folder of each unit (<runbook>/cache/<unit>/) just before its first notebook runs,
+and of no other unit (an item's cache/rebuilt/ is kept; the link `cache` in the unit stays). A clean run of an item notebook leaves the item's results/ (the kept image)
 exactly as it was: what the run wrote there is in the item's cache/rebuilt/ afterwards, to compare with
 `cartoagent figures verify` and to take with `cartoagent figures accept`
 (cartoagent.item_notebook.run_item). Chosen cells (--cells) of an item notebook still write straight into its
@@ -41,6 +41,17 @@ not and also when it is otherwise up to date, because no notebook of a Runbook m
 `--out-of-date --all` is the one command that clears that list. The same holds for a notebook whose run record
 names another Runbook (`cartoagent.runbook.run_elsewhere`): it was copied here with its outputs and results,
 and running it here is what makes them this Runbook's own.
+
+On a copy of the Runbook that came without its cache (`layout.copy_has_no_cache`), nothing runs (exit 4) when a
+chosen notebook reads cache files that the run would not make itself (`cache_needed`, from its run file: with
+--cells, the files the steps of the chosen cells read, since the steps above them are not run). The message
+says that the cache was not copied and to do this on the computer that ran the notebooks. A run that stops at a
+missing cache file that the run file could not show (code that is not a cartoagent command) gets the same
+answer.
+
+--threads N (or the global `cartoagent -t N notebook run`) sets CARTOAGENT_THREADS=N for the session and so for
+every step, each of which is a process of its own; without it the steps read CARTOAGENT_THREADS as it is, else 8.
+The thread count is not part of a step's hash.
 
 --cells runs, in a fresh session, the needs / makes cell, the cells above the last chosen cell that set values,
 and the chosen cells. Their entries in the run file are marked as not from a clean run, so for what they wrote
@@ -56,13 +67,17 @@ come out the same (`cartoagent.notebook.runner`, "The session"). When that way c
 run: exit code 5 with the `error` key `NoLocalConnection`, and a message that says what to tell the user.
 """
 
+import contextlib
+import os
 import re
 import shutil
 import sys
 
 from cartoagent import cli, errors, item_notebook, tools
+from cartoagent import notebook as NBK
 from cartoagent.cli import echo
-from cartoagent.notebook import runner, status as S
+from cartoagent.figure_commands import ExampleHelp
+from cartoagent.notebook import layout, runner, status as S
 
 from . import _common as C
 
@@ -75,7 +90,13 @@ def register(sub):
         description="Run notebooks of a Runbook in a fresh session: by name, the out-of-date ones "
                     "(--out-of-date with --all or names; alone it only lists them and exits 3), or all of them "
                     "(--all). Makers run before their readers. --cells runs chosen cells of one notebook, which "
-                    "is not a clean run. Needs the extra: pip install 'cartoagent[notebook]'.")
+                    "is not a clean run. Needs the extra: pip install 'cartoagent[notebook]'.",
+        epilog="example:\n"
+               "  cartoagent notebook run 01-regions --runbook NAME\n"
+               "  cartoagent notebook run --out-of-date --all --threads 2 --runbook NAME\n\n"
+               "The first line runs one notebook by its name. The second runs every notebook that is out of date, "
+               "and the tools of every step use 2 threads.",
+        formatter_class=ExampleHelp)
     p.add_argument("notebooks", nargs="*", metavar="NOTEBOOK", help=C.NOTEBOOK_HELP)
     C.add_runbook_arg(p)
     p.add_argument("--out-of-date", action="store_true",
@@ -86,7 +107,7 @@ def register(sub):
     p.add_argument("--all", action="store_true",
                    help="every required notebook (not the exploration ones, except with --out-of-date one "
                         "that holds no outputs of a run). Without --out-of-date this redoes the whole Runbook "
-                        "and empties the cache/ of each unit it runs")
+                        "and empties the cache folder of each unit it runs (<runbook>/cache/<unit>/)")
     p.add_argument("--cells", metavar="I,J",
                    help="run only these cells of one notebook (numbers as `notebook show` prints them); not a "
                         "clean run")
@@ -94,6 +115,10 @@ def register(sub):
                    help="longest time for one cell (default: no limit)")
     p.add_argument("--keep-going", action="store_true",
                    help="after a failure go on with the notebooks that do not need the one that failed")
+    p.add_argument("--threads", dest="step_threads", type=int, default=None, metavar="N",
+                   help="threads for the tools of every step (sets CARTOAGENT_THREADS for the steps; each step is "
+                        "a process of its own). The same as `cartoagent -t N notebook run`. Default: "
+                        "CARTOAGENT_THREADS, else 8. The count is not part of a step's hash")
     p.add_argument("--no-save", action="store_true",
                    help="do not write the outputs back into the notebook file. The run file is still written and "
                         "says that the outputs were not stored, so the notebook is not ready to hand over until "
@@ -289,13 +314,74 @@ def _check_needs(root, state, todo, cells=False):
 def _still_needed(st, path):
     """Whether the needs list of a notebook of the Runbook, as it stands now, names the file `path` (relative
     to the Runbook). `st`: the Runbook as `status.load` read it."""
-    from cartoagent.notebook import layout
     return any(layout.matches(rb, path) for n in st.nbs for _, rb in n.needs_rb)
 
 
+def cache_needed(notebook, cells=None):
+    """The cache files a run of this notebook would read without writing them first, from its run file (paths
+    relative to the Runbook, at their real place). A clean run: what its steps read from a cache that no step
+    of the notebook writes (another unit's cache, a file put there by hand). Chosen cells: what the steps of
+    those cells read from the cache and do not write themselves, since the steps above them are not run; when
+    a chosen step cell has no entry in the run file (new or edited), the reads of every step count. Reads of
+    code that is not a cartoagent command are not recorded and cannot be told."""
+    from cartoagent.notebook import hashing, parse, runfile
+
+    def cached(step, key):
+        return {layout.cache_spelling(f["path"]) for f in step.get(key) or []
+                if isinstance(f, dict) and isinstance(f.get("path"), str) and layout.is_cache_path(f["path"])}
+
+    steps = [s for s in (runfile.load(notebook) or {}).get("steps") or [] if isinstance(s, dict)]
+    chosen = steps
+    if cells:
+        try:
+            rows = [r for r in hashing.cells(parse.read(notebook)) if r.get("index") in cells]
+        except ValueError:
+            rows = []
+        step_rows = [r for r in rows if r.get("kind") == "step"]
+        mine = [s for s in steps if s.get("cell_sha256") in {r.get("cell_sha256") for r in step_rows}]
+        if all(any(s.get("cell_sha256") == r.get("cell_sha256") for s in mine) for r in step_rows):
+            chosen = mine
+    reads = set().union(*(cached(s, "reads") for s in chosen)) if chosen else set()
+    made = set().union(*(cached(s, "writes") for s in chosen)) if chosen else set()
+    return sorted(reads - made)
+
+
+def _refuse_without_cache(root, todo, cells, args):
+    """On a copy that came without its cache (`layout.copy_has_no_cache`): nothing runs when a chosen notebook
+    reads cache files that the run does not make (`cache_needed`). Called before anything is written."""
+    need = {n: cache_needed(root / n, cells) for n in todo}
+    need = {n: files for n, files in need.items() if files}
+    if not need:
+        return
+    short = _short(root)
+    n, files = next(iter(need.items()))
+    shown = ", ".join(files[:3]) + (f" and {len(files) - 3} more" if len(files) > 3 else "")
+    doing = "notebook run " + (f"{short(n)} --cells {args.cells}" if cells else " ".join(short(x) for x in todo))
+    err = layout.cache_not_copied(
+        root, doing,
+        why=(f"{short(n)} reads files from it that " + ("the chosen cells do not make" if cells else
+                                                         "the run does not make") + f": {shown}"))
+    err.result.update(needs={k: v for k, v in need.items()})
+    raise err
+
+
+def _cache_failure(root, res, cells):
+    """The "not copied" answer for a run that failed on a copy without its cache, when its message names a file
+    in the cache (a read of code that is not a cartoagent command, which the run file cannot show). None when
+    the failure is of another kind."""
+    msg = str(res.get("message") or "")
+    if res.get("ok") or f"{NBK.CACHE}/" not in msg or not \
+            any(t in msg for t in ("No such file", "not found", "does not exist", "FileNotFoundError")):
+        return None
+    where = f"{res.get('notebook')}" + (f" cell {res['cell_index']}" if res.get("cell_index") is not None else "")
+    return layout.cache_not_copied(root, f"notebook run {where}" + (" (chosen cells)" if cells else ""),
+                                   why=f"the run stopped at a file it reads from it ({msg})")
+
+
 def empty_cache(unit_folder, kind):
-    """Delete what is in a unit's cache/ (an item's cache/rebuilt/ is kept). Returns how many entries went."""
-    cache = unit_folder / "cache"
+    """Delete what is in a unit's cache folder, <runbook>/cache/<unit>/ (an item's rebuilt/ is kept). The
+    folder itself and the unit's link to it stay. Returns how many entries went."""
+    cache = layout.cache_dir(unit_folder, make=False)
     if not cache.is_dir():
         return 0
     gone = 0
@@ -308,6 +394,12 @@ def empty_cache(unit_folder, kind):
             p.unlink()
         gone += 1
     return gone
+
+
+def _cache_shown(root, unit):
+    """The cache folder of a unit (its path relative to the Runbook) as the result names it:
+    'cache/common/01-tiles/' ('common/01-tiles/cache/' for a unit still in the old layout)."""
+    return layout.runbook_rel(root, layout.cache_dir(root / unit, make=False)) + "/"
 
 
 # ------------------------------------------------------------------------------------------------ the result
@@ -348,7 +440,41 @@ def _say(res):
              + f": {res.get('message')}")
 
 
+def step_threads(args):
+    """The thread count the steps get: `notebook run --threads N`, else the global `cartoagent -t N`; None when
+    neither was given (the steps then read CARTOAGENT_THREADS as it is, else 8)."""
+    n = getattr(args, "step_threads", None)
+    if n is None:
+        n = getattr(args, "threads", None)
+    if n is not None and n < 1:
+        raise errors.UsageError(f"--threads takes a number of threads of 1 or more, got {n}")
+    return n
+
+
+@contextlib.contextmanager
+def threads_for_steps(n):
+    """CARTOAGENT_THREADS=n in this process's environment while the notebooks run: the session and every step
+    process start from it (cartoagent.notebook.runner and cartoagent.nb copy os.environ). Put back afterwards."""
+    if n is None:
+        yield
+        return
+    old = os.environ.get("CARTOAGENT_THREADS")
+    os.environ["CARTOAGENT_THREADS"] = str(int(n))
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop("CARTOAGENT_THREADS", None)
+        else:
+            os.environ["CARTOAGENT_THREADS"] = old
+
+
 def run(args):
+    with threads_for_steps(step_threads(args)):
+        return _run(args)
+
+
+def _run(args):
     root = C.need_layout(C.runbook_root(args, near=args.notebooks))
     if args.cells and (args.all or args.out_of_date or len(args.notebooks) != 1):
         raise errors.UsageError("--cells takes exactly one NOTEBOOK and neither --all nor --out-of-date")
@@ -369,13 +495,16 @@ def run(args):
         echo("nothing to run")
         return result
     _check_rules(state, todo)
-    not_ready = _check_needs(root, state, todo, cells=bool(args.cells))
     cells = C.cell_numbers(args.cells) if args.cells else None
+    no_cache = layout.copy_has_no_cache(root)      # asked before a run writes its logs into the cache
+    if no_cache:
+        _refuse_without_cache(root, todo, cells, args)
+    not_ready = _check_needs(root, state, todo, cells=bool(args.cells))
     if tools.is_dry_run():
         for n in todo:
             echo(f"would run {n}" + (f" cells {', '.join(map(str, cells))}" if cells else ""))
         return dict(result, would_run=todo,
-                    would_empty=sorted({rows[n]["unit"] + "/cache/" for n in todo}) if whole else [])
+                    would_empty=sorted({_cache_shown(root, rows[n]["unit"]) for n in todo}) if whole else [])
     runner.require_extra()
     for e in not_ready:
         result["warnings"].append(f"{e['needed_by']} reads {e['path']}, which is not ready "
@@ -437,7 +566,7 @@ def run(args):
         for res in done:
             _say(res)
     if whole:
-        result["emptied"] = [u + "/cache/" for u in emptied]
+        result["emptied"] = [_cache_shown(root, u) for u in emptied]
     after = S.judge(root)
     result["out_of_date"] = after["out_of_date"]
     # an item that ran and drew other pixels than its kept image stays out of date until someone looks: running
@@ -449,7 +578,8 @@ def run(args):
     if differs:
         echo("the new image differs from the kept one: " + ", ".join(differs) + ". Running it again changes "
              f"nothing. Look at the difference (cartoagent figures verify{_option(root)}), then change the "
-             "notebook, or keep the new image on the user's word (cartoagent figures accept)")
+             "notebook, or keep the new image on the user's word (cartoagent figures accept). The new and the kept "
+             f"image side by side on one local page: cartoagent figures review{_option(root)}")
     if again:
         echo("still out of date: " + ", ".join(again)
              + ("" if result["failed"] else
@@ -461,5 +591,9 @@ def run(args):
             echo("the outputs were not stored (--no-save): " + ", ".join(result["no_outputs"])
                  + f". To store them: cartoagent notebook run --out-of-date --all{_option(root)}")
     if result["failed"]:
+        gone = _cache_failure(root, result["failed"][0], cells) if no_cache else None
+        if gone is not None:
+            gone.result.update(result)
+            raise gone
         raise _failure_error(result["failed"][0], result)
     return result

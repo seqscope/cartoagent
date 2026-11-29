@@ -6,9 +6,18 @@ One rule for paths: every path these functions return has its links followed (`P
 Runbook was named through a link or not, so two answers about the same notebook are equal as paths.
 `run_file` only renames the path it is given.
 
-    common/<NN>-<what>/   notebooks/*.ipynb (+ <stem>.run.json)  scripts/  results/  cache/
-    items/<NN>-<name>/    notebooks/<NN>-<name>.ipynb             scripts/  results/  cache/
-    summary/              notebooks/summary.ipynb                 scripts/  results/  cache/
+    common/<NN>-<what>/   notebooks/*.ipynb (+ <stem>.run.json)  scripts/  results/  previews/  cache -> link
+    items/<NN>-<name>/    notebooks/<NN>-<name>.ipynb             scripts/  results/  previews/  cache -> link
+    summary/              notebooks/summary.ipynb                 scripts/  results/  previews/  cache -> link
+    review/               the review page and the images it shows (not in git, copied with the Runbook)
+    cache/<unit path>/    the working files of every unit (not in git, not copied): the one cache directory
+
+The cache (ADR 0021). The working files of a unit are kept at <runbook>/cache/<unit path>/, and the unit has a
+link named `cache` that leads there, so `cache/...` typed in a cell still works. This module is the one place
+that knows this: `cache_dir` (the folder, made with its link), `runbook_rel` (how a path is written relative to
+the Runbook: a cache file always at its real place), `old_cache_units` (a Runbook still in the layout before
+the move), `copy_has_no_cache` with `cache_not_copied` (the answer of a command on such a copy), `previews_dir` / `preview_path` and `review_dir`. No other code builds these
+paths by hand.
 
 A unit is one folder common/<group>, items/<name> or summary. A folder under items/ is a unit only when it has
 notebooks/ (an Item folder of the old layout has none), and summary/ likewise (an old Runbook keeps its HTML
@@ -20,6 +29,7 @@ none) and `?` (one character) are wildcards inside one part and never cross a `/
 never from the files on disk, so the answer is the same after a deletion and on a fresh clone.
 """
 
+import json
 import os
 import posixpath
 import re
@@ -194,6 +204,332 @@ def next_number(root, kind):
     return max(used, default=0) + 1
 
 
+# ------------------------------------------------------------------------------------------------ cache
+
+def _as_unit(unit):
+    """A Unit from a Unit or from the folder of one (common/<group>, items/<name> or summary of a Runbook)."""
+    if isinstance(unit, Unit):
+        return unit
+    path = Path(unit).resolve()
+    kind = path.parent.name
+    if kind in ("common", "items"):
+        return Unit(kind, path.name, path, f"{kind}/{path.name}")
+    if path.name == "summary":
+        return Unit("summary", "summary", path, "summary")
+    raise ValueError(f"{unit}: not the folder of a unit (common/<group>, items/<name> or summary)")
+
+
+def cache_root(root):
+    """The one cache directory of a Runbook, <runbook>/cache. Nothing is made. (The cache of the Workspace,
+    `paths.cache_dir()`, is another thing and is outside every Runbook.)"""
+    return Path(root).resolve() / NBK.CACHE
+
+
+def unit_cache_link(unit):
+    """Where the link of a unit is: <unit>/cache. Nothing is made; use `cache_dir` to get the folder."""
+    return _as_unit(unit).path / NBK.CACHE
+
+
+def _link_text(unit):
+    """What the link <unit>/cache holds: the way from the unit to its cache folder, relative, so the Runbook
+    can be moved or renamed. 'items/01-panel' -> '../../cache/items/01-panel'."""
+    return "../" * (unit.rel.count("/") + 1) + f"{NBK.CACHE}/{unit.rel}"
+
+
+def _is_old_cache(link):
+    """Whether <unit>/cache is a real folder (the layout before the move), not a link."""
+    return link.is_dir() and not link.is_symlink()
+
+
+def _holds_something(folder):
+    try:
+        return any(True for _ in os.scandir(folder))
+    except OSError:
+        return False
+
+
+def cache_dir(unit, make=True):
+    """The cache folder of a unit (a Unit or its folder): <runbook>/cache/<unit path>/, for example
+    <runbook>/cache/items/01-panel. This is the real place; <unit>/cache is a link to it.
+
+    With make (the default) the folder is made, and the link is made or repaired: it is a relative link
+    ('../../cache/items/01-panel'); a link that leads nowhere or to another place is replaced (what it led to
+    is not touched); an empty real folder <unit>/cache is replaced by the link. With make=False nothing on disk
+    is changed and the answer is where the folder is or would be.
+
+    A Runbook in the old layout: when <unit>/cache is a real folder that holds something, it is left as it
+    is and it is the answer, with or without make, because that is where the cells of this unit read and
+    write until the Runbook is moved to the new layout (`old_cache_units` reports it)."""
+    u = _as_unit(unit)
+    link = u.path / NBK.CACHE
+    target = unit_root(u) / NBK.CACHE / u.rel
+    if _is_old_cache(link) and (not make or _holds_something(link)):
+        return link if _holds_something(link) else target
+    if not make:
+        return target
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise errors.UserFixableError(
+            f"The cache folder {target} could not be made ({e.strerror or e}). If {unit_root(u) / NBK.CACHE} is "
+            "a link to another disk, make the folder it leads to, or delete the link and run this again.") from e
+    text = _link_text(u)
+    for _ in range(3):                                   # another process may make the same link at the same time
+        if link.is_symlink():
+            if os.readlink(link) == text:
+                return target
+            link.unlink(missing_ok=True)
+        elif link.is_dir():
+            try:
+                link.rmdir()                             # empty (see above); not empty by now: someone wrote
+            except OSError:
+                return link
+        elif link.exists():
+            raise errors.UserFixableError(
+                f"{link} is a file, and it has to be the link to the cache folder of this unit. Move or delete "
+                "the file and run this again.")
+        try:
+            u.path.mkdir(parents=True, exist_ok=True)
+            os.symlink(text, link, target_is_directory=True)
+            return target
+        except FileExistsError:
+            continue
+        except OSError as e:
+            raise errors.UserFixableError(
+                f"The link {link} to the cache folder {target} could not be made ({e.strerror or e}). cartoagent "
+                "needs a file system that allows links (on Windows: work inside WSL).") from e
+    return target
+
+
+def old_cache_units(root):
+    """The units of a Runbook that are still in the old layout: <unit>/cache is a real folder that holds
+    something, not a link into <runbook>/cache. Their names relative to the Runbook ('items/01-panel'), in the
+    order of `units`; an empty list means the Runbook is in the new layout. Nothing is changed."""
+    return [u.rel for u in units(root) if _is_old_cache(u.path / NBK.CACHE) and _holds_something(u.path / NBK.CACHE)]
+
+
+def is_old_cache_layout(root):
+    """Whether this Runbook is in the old layout: some unit keeps its working files in a real folder
+    <unit>/cache (`old_cache_units`)."""
+    return bool(old_cache_units(root))
+
+
+def cache_spelling(rel):
+    """A path relative to the Runbook, as text, with a file of a unit's cache written at its real place:
+    'items/01-panel/cache/maps/a.png' -> 'cache/items/01-panel/maps/a.png'. Every other path is returned as it
+    is (normalised, with `/`). Decided from the text alone; no file is looked at."""
+    text = str(rel).replace(os.sep, "/")
+    if text.startswith("/") or is_dataset(text):
+        return text
+    parts = posixpath.normpath(text).split("/")
+    n = 1 if parts[0] == "summary" else 2 if parts[0] in ("common", "items") else 0
+    if n and len(parts) > n and parts[n] == NBK.CACHE:
+        return "/".join([NBK.CACHE, *parts[:n], *parts[n + 1:]])
+    return "/".join(parts)
+
+
+def is_cache_path(rel):
+    """Whether a path relative to the Runbook is in the cache, in either spelling ('cache/items/x/a.png' or
+    'items/x/cache/a.png'). From the text alone."""
+    return cache_spelling(rel).split("/")[0] == NBK.CACHE
+
+
+def unit_spelling(rel):
+    """The other way round from `cache_spelling`: a path relative to the Runbook, as text, with a cache file
+    written the way it is reached through its unit's link: 'cache/items/01-panel/maps/a.png' ->
+    'items/01-panel/cache/maps/a.png'. It tells which unit a cache file belongs to. Every other path is
+    returned as `cache_spelling` returns it. From the text alone."""
+    parts = cache_spelling(rel).split("/")
+    if parts[0] != NBK.CACHE or len(parts) < 2:
+        return "/".join(parts)
+    n = 2 if parts[1] == "summary" else 3 if parts[1] in ("common", "items") else 0
+    if not n or len(parts) < n:
+        return "/".join(parts)
+    return "/".join([*parts[1:n], NBK.CACHE, *parts[n:]])
+
+
+def in_unit(unit_rel, rel):
+    """Whether a path relative to the Runbook is a file of this unit ('items/01-panel'): in the unit's folder,
+    or in the unit's cache in either spelling. From the text alone."""
+    text = cache_spelling(rel)
+    return text.startswith((f"{unit_rel}/", f"{NBK.CACHE}/{unit_rel}/"))
+
+
+def rebuilt_dir(unit, make=False):
+    """Where a clean run of an Item notebook leaves the new version of the item's results:
+    <runbook>/cache/items/<name>/rebuilt (in a unit of the old layout: <unit>/cache/rebuilt). `make` as in
+    `cache_dir`; the folder rebuilt/ itself is not made."""
+    return cache_dir(unit, make=make) / NBK.REBUILT
+
+
+def rebuilt_name(unit_rel, rel):
+    """For a path relative to the Runbook that is in the rebuilt/ folder of this unit's cache, in either
+    spelling ('cache/items/01-panel/rebuilt/x.png' or 'items/01-panel/cache/rebuilt/x.png'): the part below
+    rebuilt/ ('x.png'). None for any other path. From the text alone."""
+    pre = f"{NBK.CACHE}/{unit_rel}/{NBK.REBUILT}/"
+    text = cache_spelling(rel)
+    return text[len(pre):] if text.startswith(pre) else None
+
+
+def runbook_rel(root, path):
+    """A path as text relative to the Runbook, with `/`, the way it is written into run files, Records and
+    pages. One file has one spelling: a file of a unit's cache is written at its real place,
+    'cache/items/01-panel/maps/a.png', whether the path came through the unit's link or not, and whether the
+    file is there or not. A file outside the Runbook keeps its absolute path. `path` may be absolute, or text
+    relative to the Runbook.
+
+    A unit still in the old layout (`old_cache_units`) keeps the spelling of the place its files are in,
+    'items/01-panel/cache/maps/a.png'."""
+    root = Path(root).resolve()
+    raw = Path(path)
+    p = Path(os.path.abspath(raw if raw.is_absolute() else root / raw))
+    real_cache = (root / NBK.CACHE).resolve()             # <runbook>/cache may itself be a link to another disk
+    rel = None
+    for cand in (p, p.resolve()):
+        try:
+            rel = cand.relative_to(root).as_posix()
+            break
+        except ValueError:
+            pass
+        try:
+            rel = (NBK.CACHE / cand.relative_to(real_cache)).as_posix()
+            break
+        except ValueError:
+            pass
+    if rel is None:
+        return p.resolve().as_posix()
+    new = cache_spelling(rel)
+    if new != rel:
+        unit = root.joinpath(*new.split("/")[1:(2 if new.split("/")[1] == "summary" else 3)])
+        if _is_old_cache(unit / NBK.CACHE) and _holds_something(unit / NBK.CACHE):
+            return rel
+    return new
+
+
+def _names_cache_writes(root):
+    """Whether a run file of the Runbook says that a step wrote a file into a cache."""
+    for nb in notebooks(root):
+        for partial in (False, True):
+            try:
+                obj = json.loads(run_file(nb, partial).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            steps = obj.get("steps") if isinstance(obj, dict) else None
+            for step in steps if isinstance(steps, list) else []:
+                writes = step.get("writes") if isinstance(step, dict) else None
+                for w in writes if isinstance(writes, list) else []:
+                    if isinstance(w, dict) and isinstance(w.get("path"), str) and is_cache_path(w["path"]):
+                        return True
+    return False
+
+
+def _holds_a_file(folder):
+    """Whether there is any file below a folder (folders alone do not count; a link to a folder is followed
+    at the top only)."""
+    for _base, _dirs, files in os.walk(folder):
+        if files:
+            return True
+    return False
+
+
+def copy_has_no_cache(root):
+    """Whether this is a copy of a Runbook that came without its cache: the run files say that steps wrote
+    cache files, and there is no cache file at all (<runbook>/cache is not there or holds no file, and no unit
+    has a cache folder of the old layout with something in it). A command that needs a cache file then says
+    "the cache was not copied; do this on the computer that ran the notebooks".
+
+    False for a Runbook whose notebooks never wrote into a cache, and for one that has any cache file. Call
+    it before the command writes anything into the cache (a log, for example), or the answer turns False."""
+    root = Path(root).resolve()
+    if _holds_a_file(root / NBK.CACHE) or old_cache_units(root):
+        return False
+    return _names_cache_writes(root)
+
+
+def cache_not_copied(root, doing, why=None, more=None):
+    """The one answer of a command that needs files from the cache on a copy that came without it
+    (`copy_has_no_cache`): an errors.UserFixableError (exit 4) for the caller to raise. `doing`: what was asked,
+    as the start of the sentence ("figures accept 01-panel"); `why`: what of the cache it needs (default: "it
+    needs files from it"); `more`: one more sentence (what the copy can still show). The message never offers
+    a re-run here: the cache is made by the notebooks on the computer that ran them, with the Dataset.
+    `result`: {"cache_not_copied": True, "cache": "<runbook>/cache"}."""
+    root = Path(root).resolve()
+    msg = (f"{doing}: not done on this copy. The cache of this Runbook ({root.name}/{NBK.CACHE}/) was not "
+           f"copied with it, and {why or 'this needs files from it'}. Do this on the computer that ran the "
+           "notebooks.")
+    if more:
+        msg += " " + more
+    err = errors.UserFixableError(msg)
+    err.result = {"cache_not_copied": True, "cache": str(root / NBK.CACHE)}
+    return err
+
+
+# ------------------------------------------------------------------------------------------------ previews, review
+
+def previews_dir(unit, notebook=None, make=False):
+    """The previews folder of a unit (a Unit or its folder), <unit>/previews, or with `notebook` (a path or a
+    stem) the folder of that notebook's previews, <unit>/previews/<notebook stem>. Previews are small copies
+    (PNG, at most NBK.PREVIEW_MAX_PX on the long side) of the images steps make in the cache, so that a copy of
+    the Runbook without its cache still shows them. They are copied with the Runbook, never tracked in git,
+    never read by a step and never hashed. make=True makes the folder."""
+    folder = _as_unit(unit).path / NBK.PREVIEWS
+    if notebook is not None:
+        folder = folder / Path(str(notebook)).name.removesuffix(".ipynb")
+    if make:
+        folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def preview_name(below_cache):
+    """The file name of the preview of a cache image, from its path below the unit's cache folder:
+    'maps/a.png' -> 'maps--a.png'. An image that is not a PNG gets '.png' added ('plot/b.jpg' ->
+    'plot--b.jpg.png'), since every preview is a PNG."""
+    name = NBK.PREVIEW_SEP.join(p for p in str(below_cache).replace(os.sep, "/").split("/") if p not in ("", "."))
+    return name if name.lower().endswith(".png") else name + ".png"
+
+
+def preview_path(notebook, image):
+    """Where the preview of an image goes: <unit>/previews/<notebook stem>/<preview_name>. `notebook` is the
+    notebook file whose step made the image; `image` is the image in the cache of that notebook's unit, as an
+    absolute path (through the unit's link or at the real place) or as typed in a cell, relative to the unit
+    ('cache/maps/a.png'). None when the image is not in that unit's cache: only cache images get a preview.
+    Nothing is made."""
+    unit = unit_of(notebook)
+    root = unit_root(unit)
+    raw = Path(image)
+    rel = runbook_rel(root, raw if raw.is_absolute() else unit.path / raw)
+    for prefix in (f"{NBK.CACHE}/{unit.rel}/", f"{unit.rel}/{NBK.CACHE}/"):       # new layout, old layout
+        if rel.startswith(prefix):
+            return previews_dir(unit, notebook) / preview_name(rel[len(prefix):])
+    return None
+
+
+def review_dir(root, make=False):
+    """The review folder of a Runbook, <runbook>/review: the review page (`review_page`), the copies of
+    reference images (reference/), the new image of an item that waits to be accepted (`review_image`) and the
+    difference images (`review_differences`). Not tracked in git, but copied with the Runbook. make=True makes
+    the folder."""
+    folder = Path(root).resolve() / NBK.REVIEW
+    if make:
+        folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def review_page(root):
+    """The review page: <runbook>/review/index.html."""
+    return review_dir(root) / "index.html"
+
+
+def review_image(root, item, name):
+    """The new image of an item that waits to be accepted: <runbook>/review/images/<item>/<file name>."""
+    return review_dir(root) / "images" / str(item) / Path(str(name)).name
+
+
+def review_differences(root, item):
+    """The difference image of an item: <runbook>/review/<item>.differences.png."""
+    return review_dir(root) / f"{item}.differences.png"
+
+
 # ------------------------------------------------------------------------------------------------ entries
 
 def is_dataset(entry):
@@ -254,12 +590,16 @@ def _parts_overlap(a, b):
 
 
 def _parts(entry):
-    return posixpath.normpath(entry).split("/")
+    # a file of a unit's cache in one spelling, so that a declared `cache/...` entry (made relative to the
+    # Runbook: 'items/x/cache/a.tsv') fits the recorded path ('cache/items/x/a.tsv'), and a run file written
+    # before the cache was moved still fits too
+    return posixpath.normpath(cache_spelling(entry)).split("/")
 
 
 def matches(pattern, path):
     """Whether a concrete path fits a pattern: the same number of path parts, each part fitting (`*` and `?`
-    never cross a `/`). `path` is taken as written: a `*` in it is an ordinary character."""
+    never cross a `/`). `path` is taken as written: a `*` in it is an ordinary character. A cache file fits in
+    either spelling (`cache_spelling`)."""
     pa, pb = _parts(pattern), _parts(path)
     return len(pa) == len(pb) and all(_part_matches(x, y) for x, y in zip(pa, pb))
 

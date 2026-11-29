@@ -9,6 +9,7 @@ import yaml
 
 from cartoagent import runbook
 from cartoagent.errors import UserFixableError
+from cartoagent.notebook import layout as nblayout
 from helpers import earlier_layout as EARLIER
 from helpers import notebooks as NB
 
@@ -744,7 +745,8 @@ def test_never_tracked_folders_at_any_depth(workspace):
         _sized(fx.root / rel, 101 * 1024 ** 2)                     # over the hard limit, were it tracked
     rep = runbook.check(fx.root)
     # no size finding; the folder JupyterLab left is named, to be deleted
-    assert [(i.level, i.path) for i in rep.issues] == [("warning", "common/01-tiles/notebooks/.ipynb_checkpoints/")]
+    assert [(i.level, i.path) for i in rep.issues] == [
+        ("warning", "common/01-tiles/notebooks/.ipynb_checkpoints/")]
     tracked = {rel.as_posix() for _, rel in runbook._tracked_files(fx.root)}
     assert not [t for t in tracked if "cache" in t or "backups" in t or "checkpoint" in t or t.startswith("results")]
 
@@ -944,6 +946,66 @@ def test_commit_skips_large_groups_and_untracked(checkout, group_clone, capsys):
     left = _git("-C", str(group_clone), "status", "--porcelain").split()
     assert left == []
     assert runbook.commit("toy")["commit"] is None
+
+
+@pytest.mark.parametrize("rel, never, viewing", [
+    ("items/01-x/cache", True, False),                      # the link of a unit to its cache folder
+    ("summary/cache", True, False),
+    ("common/01-a/cache/maps/a.png", True, False),
+    ("cache", True, False),
+    ("cache/items/01-x/maps/a.png", True, False),
+    ("review", True, True),
+    ("review/index.html", True, True),
+    ("review/images/01-x/panel.png", True, True),
+    ("items/01-x/previews", True, True),
+    ("items/01-x/previews/01-x/maps--a.png", True, True),
+    ("common/01-a/previews/01-a/plot--b.png", True, True),
+    ("summary/previews/summary/a.png", True, True),
+    ("items/01-x/results/previews/a.png", False, False),    # a results/ subfolder of that name is a result
+    ("items/previews", False, False),
+    ("common/01-a/results/cache.tsv", False, False),
+    ("items/01-x/results/panel.png", False, False),
+])
+def test_never_tracked_covers_the_cache_link_review_and_previews(rel, never, viewing):
+    assert runbook._never_tracked(rel) is never
+    assert runbook.viewing_only(rel) is viewing
+
+
+def _moved_cache(fx):
+    """The toy Runbook in the layout of ADR 0021: each unit's cache is a link into <runbook>/cache, with a file;
+    review/ and a unit's previews/ hold pictures."""
+    import shutil
+    from cartoagent.notebook import layout as nblayout
+    for unit in (fx.tiles, fx.loose, fx.panel, fx.root / "summary"):
+        if (unit / "cache").is_dir() and not (unit / "cache").is_symlink():
+            shutil.rmtree(unit / "cache")
+        if unit.is_dir():
+            (nblayout.cache_dir(unit) / "work.tsv").write_text("x\n")
+            assert (unit / "cache").is_symlink()
+    (fx.root / "review" / "images" / "01-panel").mkdir(parents=True)
+    (fx.root / "review" / "index.html").write_text("<html></html>")
+    (fx.root / "review" / "images" / "01-panel" / "panel.panel.png").write_bytes(b"png")
+    (fx.panel / "previews" / "01-panel").mkdir(parents=True)
+    (fx.panel / "previews" / "01-panel" / "maps--a.png").write_bytes(b"png")
+
+
+def test_commit_leaves_out_the_cache_links_review_and_previews(checkout, group_clone):
+    fx = _toy(group_clone / "runbooks")
+    _moved_cache(fx)
+    assert not {rel.as_posix() for _, rel in runbook._tracked_files(fx.root)
+                if rel.parts[0] in ("cache", "review") or "previews" in rel.parts or rel.name == "cache"}
+    dry = runbook.commit("toy", dry_run=True)
+    assert not [c for c in dry["changes"] if "cache" in c or "review" in c or "previews" in c], dry["changes"]
+    assert runbook.commit("toy", message="toy: first")["commit"]
+    files = _git("-C", str(group_clone), "ls-files").split()
+    assert "runbooks/toy/items/01-panel/notebooks/01-panel.ipynb" in files
+    assert not [f for f in files if "cache" in f.split("/") or "/review/" in f or "/previews/" in f], files
+    # the group's .gitignore keeps them out: git lists nothing left to add
+    assert _git("-C", str(group_clone), "status", "--porcelain").split() == []
+    for rel in ("items/01-panel/cache", "cache/items/01-panel/work.tsv", "review/index.html",
+                "items/01-panel/previews/01-panel/maps--a.png"):
+        r = subprocess.run(["git", "-C", str(group_clone), "check-ignore", "-q", f"runbooks/toy/{rel}"])
+        assert r.returncode == 0, rel
 
 
 def test_committed_group_that_grew_is_reported_with_the_command(checkout, group_clone):
@@ -1429,8 +1491,10 @@ def test_links_to_cache_files_of_a_copy_without_cache_are_one_note(workspace, pu
     NB.write_nb(fx.loose_nb, shows("a.png", "b.png") + [
         {"cell_type": "markdown", "source": "[lost](../results/lost.tsv)"}])
     NB.write_nb(fx.tiles_nb, [*NB.TILES_CELLS, {"cell_type": "markdown", "source": "[c](../cache/maps/c.png)"}])
+    # what a copy leaves out (ADR 0021): the one cache folder and the link of each unit
     for unit in ("common/01-tiles", "common/02-loose", "items/01-panel"):
-        shutil.rmtree(fx.root / unit / "cache", ignore_errors=True)
+        (fx.root / unit / "cache").unlink()
+    shutil.rmtree(fx.root / "cache")
     rep = runbook.check(fx.root, public=public)
     about = [i for i in rep.issues if "cache" in i.message and "link" in i.message]
     assert [i.level for i in about] == ["note"]
@@ -1444,13 +1508,36 @@ def test_links_to_cache_files_of_a_copy_without_cache_are_one_note(workspace, pu
     assert len(warn) == 1 and warn[0].startswith("1 link in this notebook") and "cache/" not in warn[0]
     assert "common/02-loose/results/lost.tsv" in warn[0]
     # a cache folder that is there, with the file gone: the note says how the file is made again
-    (fx.root / "common/02-loose/cache/maps").mkdir(parents=True)
+    (nblayout.cache_dir(fx.loose) / "maps").mkdir(parents=True)
     (fx.root / "common/02-loose/cache/maps/a.png").write_bytes(b"x")
     note = [str(i) for i in runbook.check(fx.root, public=public).issues if i.level == "note" and "cache" in str(i)]
     assert note == ["note: 2 links inside 2 notebooks lead to cache files that are not there. Cache folders hold "
                     "working files that are never tracked or copied; the results and the pages are complete. The "
                     "files are made again when the notebooks run: cartoagent notebook run 01-tiles 02-loose "
                     "--runbook toy"]
+
+
+def test_a_copy_without_the_one_cache_folder_and_a_clone_without_previews_are_notes(workspace):
+    """ADR 0021: a unit's cache is a link into <runbook>/cache. A copy without that folder keeps links that lead
+    nowhere; links into them are the one "came without its cache folders" note. A picture in previews/ that is
+    not there (a fresh clone: previews are not tracked in git) is a note of its own, never a warning."""
+    import shutil
+    fx = _toy(workspace / "personal")
+    _moved_cache(fx)
+    NB.write_nb(fx.loose_nb, [DECL_CELL, {"cell_type": "code", "source": "print('x')", "outputs": [
+        _shown({"text/markdown": "[map](../cache/maps/a.png) ![a](../previews/02-loose/maps--a.png)"})]}])
+    shutil.rmtree(fx.root / "cache")                        # the copy line leaves out cache/
+    rep = runbook.check(fx.root)
+    assert not [i for i in rep.warnings if "not there" in i.message], [str(i) for i in rep.warnings]
+    notes = [str(i) for i in rep.notes if "link" in str(i)]
+    assert notes == [
+        "note: this copy came without its cache folders (1 link inside a notebook leads to a cache file). That is "
+        "normal for a copy that was sent to you: the results and the pages are complete, and cache files are made "
+        "again when the notebooks run. Nothing has to be done.",
+        "note: 1 link inside a notebook leads to a picture in previews/ that is not there. previews/ holds small "
+        "copies of the images the steps made; they are copied with the Runbook but never tracked in git, so a "
+        "fresh clone has none. The results and the pages are complete. The pictures are made again when the "
+        "notebook runs: cartoagent notebook run 02-loose --runbook toy"]
 
 
 def test_old_layout_runbook_is_checked_as_before(checkout, workspace, run_json):
@@ -1965,6 +2052,20 @@ def test_report_ids_built_by_code_are_taken_from_what_the_notebook_wrote_down(tm
     write("0" * 64)                                # written by a run of other code: not current, not used
     assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})
     collected.write_text("not json")
+    assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})
+    # a copy without its cache has no such file: the ids of the last export (summary/sources.json, tracked)
+    # are used, as long as the notebook's code is the code of its last run from the top (its run file, tracked)
+    from cartoagent.notebook import runfile
+    collected.unlink()
+    (root / "summary" / "sources.json").write_text(json.dumps({"version": 1, "entries": [
+        {"id": "n_glom_1", "kind": "number", "claims": ["c_two"]}, {"id": "fig_a", "kind": "figure"}, "odd"]}))
+    assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})          # never run: not used
+    obj = runfile.empty(runbook.REPORT_NOTEBOOK)
+    obj["clean"] = {"ok": True, "code_sha256": hashing.code_sha256(path)}
+    runfile.save(path, obj)
+    assert runbook._report_cells(root) == ({"c_one"}, {"n_all", "n_glom_1", "fig_a"})
+    obj["clean"]["code_sha256"] = "0" * 64                                # edited since that run: not used
+    runfile.save(path, obj)
     assert runbook._report_cells(root) == ({"c_one"}, {"n_all"})
 
 

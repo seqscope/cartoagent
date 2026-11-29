@@ -142,9 +142,10 @@ def real_commands():
 
 def test_the_list_is_the_one_of_the_plan_and_names_real_commands():
     assert set(cli.PAGE_COMMANDS) == LISTED
-    # after a failed notebook run too (the cells before the one that failed have run). A failed `figures verify`
-    # changes only the status of a Display item, which no page shows any more
-    assert set(cli.PAGE_COMMANDS_AFTER_FAILURE) == {"notebook run"}
+    # after a failed notebook run too (the cells before the one that failed have run), and after a `figures add`
+    # that asks or a `figures verify` that finds a difference: both wrote item.json, and the Front page says
+    # while a Display item waits to be accepted (tests/test_figures_review.py)
+    assert set(cli.PAGE_COMMANDS_AFTER_FAILURE) == {"notebook run", "figures add", "figures verify"}
     real = real_commands()
     assert LISTED <= real, sorted(LISTED - real)
     # these write the pages inside their own work, so the end-of-command writing does not name them
@@ -297,11 +298,12 @@ def test_only_the_outermost_command_writes(paged, run_json, monkeypatch):
 def test_a_failed_command_writes_nothing_except_a_failed_notebook_run(paged, run_json, monkeypatch):
     failed = errors.UserFixableError("cell 3 failed")
     failed.result = {"failed": [{"notebook": "common/01-tiles/notebooks/01-tiles.ipynb"}]}
-    stand_ins(monkeypatch, {"figures add": changing(paged, error=errors.UserFixableError("no such image")),
+    # (`figures add` and `figures verify` also write after a failure: tests/test_figures_review.py)
+    stand_ins(monkeypatch, {"figures rename": changing(paged, error=errors.UserFixableError("no such item")),
                             "report recheck": changing(paged, error=errors.AmbiguousError("which claim?")),
                             "notebook new": changing(paged, error=ValueError("a bug")),
                             "notebook run": changing(paged, error=failed)})
-    for command, exit_code in (("figures add", 4), ("report recheck", 3), ("notebook new", 1)):
+    for command, exit_code in (("figures rename", 4), ("report recheck", 3), ("notebook new", 1)):
         code, out = run_json(*command.split(), "--runbook", NAME)
         assert code == exit_code and about_pages(out) == []
         assert P.FRONT_PAGE in behind(paged), command
@@ -309,16 +311,17 @@ def test_a_failed_command_writes_nothing_except_a_failed_notebook_run(paged, run
     assert code == 4 and out["message"] == "cell 3 failed" and out["result"] == failed.result
     assert about_pages(out) == []
     assert behind(paged) == []
-    # a check of the Display items that finds an image that differs (exit 4) writes no page: no page shows the
-    # status of a Display item
+    # a check of the Display items that finds an image that differs (exit 4) writes the pages: it wrote the
+    # item's state, and the Front page says while a Display item waits to be accepted. `figures refresh` that
+    # fails writes none
     differs = errors.UserFixableError("1 display item(s) not verified: 02-zoom (kept-changed)")
-    for command in ("figures verify", "figures refresh"):
+    for command, written in (("figures verify", True), ("figures refresh", False)):
         stand_ins(monkeypatch, {command: changing(paged, error=differs)})
         retitle(paged, f"Before {command}")
         pages_write.write_all(paged)
         code, out = run_json(*command.split(), "--runbook", NAME)
         assert code == 4 and about_pages(out) == [], command
-        assert P.FRONT_PAGE in behind(paged), command
+        assert (P.FRONT_PAGE not in behind(paged)) is written, command
 
 
 def test_a_usage_error_of_notebook_run_writes_nothing(paged, run_json, monkeypatch):
@@ -335,7 +338,8 @@ def test_no_pages_appear_in_a_runbook_without_a_front_page(toy, run_json, monkey
     kept_names = set(tree(toy))
     code, out = run_json("figures", "add", "--runbook", NAME)
     assert code == 0 and out["warnings"] == []
-    assert set(tree(toy)) == kept_names and not list(toy.rglob("*.html")) and not (toy / "cache").exists()
+    # nothing new anywhere, the one cache folder included (it is made with the units, ADR 0021), and no review page
+    assert set(tree(toy)) == kept_names and not list(toy.rglob("*.html")) and not (toy / "review").exists()
     # a Runbook of the earlier layout: the same
     monkeypatch.setattr(cli, "build_parser", REAL_PARSER)
     monkeypatch.setenv(pages_write.ENV_SWITCH, "off")

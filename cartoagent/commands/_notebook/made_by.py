@@ -226,14 +226,28 @@ def _item_unit(path):
     return "/".join(parts[:2]) if parts[0] == "items" and len(parts) > 2 else None
 
 
-def _waiting(file):
+def _waiting(root, file):
     """For a file in the results/ of an Item folder: where a run of the Item notebook writes its new version
-    (items/<name>/cache/rebuilt/...), which is the path the run file names. None for any other file."""
+    (cache/items/<name>/rebuilt/...), which is the path the run file names. None for any other file."""
     unit = _item_unit(file)
     pre = f"{unit}/{item_notebook.RESULTS}/"
     if unit is None or not file.startswith(pre):
         return None
-    return f"{unit}/{item_notebook.REBUILT}/{file[len(pre):]}"
+    return layout.runbook_rel(root, layout.rebuilt_dir(Path(root) / unit) / file[len(pre):])
+
+
+def _waiting_place(root, file):
+    """The place of the step that wrote the new version of a file of an Item folder's results/, or None. A
+    run file written before the cache was moved names that file through the item's link
+    (items/<name>/cache/rebuilt/...), so both spellings are asked."""
+    new = _waiting(root, file)
+    if new is None:
+        return None
+    for path in dict.fromkeys((new, layout.cache_spelling(new), layout.unit_spelling(new))):
+        place = where.of_file(root, path)
+        if place is not None:
+            return place
+    return None
 
 
 def _item(root, notebook, file):
@@ -252,7 +266,7 @@ def _item(root, notebook, file):
         image = obj.get("image") if isinstance(obj.get("image"), dict) else {}
         names = [image.get("file")] + [f.get("path") for f in obj.get("files") or [] if isinstance(f, dict)]
         kept = {posixpath.normpath(f"{unit}/{n}") for n in names if isinstance(n, str) and n}
-    return {"name": unit.split("/")[1], "kept": file in kept, "new_version": _waiting(file)}
+    return {"name": unit.split("/")[1], "kept": file in kept, "new_version": _waiting(root, file)}
 
 
 def answer(root, file, st=None, sources=None, asked=None):
@@ -263,9 +277,9 @@ def answer(root, file, st=None, sources=None, asked=None):
     from cartoagent import runbook as rbmod
     name = rbmod.reach(root)      # how a command names this Runbook from the current folder
     place = where.of_file(root, file)
-    if place is None and _waiting(file):
+    if place is None:
         # a run of an Item notebook never writes into results/: the run file names the new version in cache/
-        place = where.of_file(root, _waiting(file))
+        place = _waiting_place(root, file)
     out = {"file": file, "exists": (root / file).is_file(), "report": _report_lines(sources, file, asked),
            "rests_on": _rests_on(sources, file, asked), "made": "no notebook", "notebook": None, "command": None, "cell": None, "heading": None,
            "edited_since": False, "context_changed": False, "values": [], "reads": [], "reads_outside": 0,

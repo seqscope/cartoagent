@@ -11,16 +11,18 @@ The files, lists and fields behind the notebooks of a Runbook. For how to work w
   common/<NN>-<what>/
       notebooks/<name>.ipynb         one or more
       notebooks/<name>.run.json      the run file, one per notebook
-      scripts/  results/  cache/
+      scripts/  results/  cache (link)
   items/<NN>-<name>/
       item.json  rebuild.sh
       notebooks/<NN>-<name>.ipynb    exactly one
       notebooks/<NN>-<name>.run.json
-      scripts/  results/  cache/
+      scripts/  results/  cache (link)
   summary/
       notebooks/summary.ipynb        the Report notebook
       claims.yaml  claims.checked.json
-      scripts/  results/  cache/
+      scripts/  results/  cache (link)
+  cache/                             every unit's working files: cache/common/<NN>-<what>/, cache/items/<name>/, cache/summary/
+  review/                            the review page and the difference images
   backups/<date and time>[-label]/
 ```
 
@@ -39,7 +41,8 @@ The files, lists and fields behind the notebooks of a Runbook. For how to work w
 
 | Path | Tracked |
 |---|---|
-| `cache/`, `backups/`, `.ipynb_checkpoints/`, at any depth | never |
+| `cache/` (the folder, and the `cache` link in each unit), `backups/`, `.ipynb_checkpoints/`, at any depth | never |
+| `review/`, and `previews/` in a unit | never (they are copied with the Runbook) |
 | `notebooks/` (with the run files), `scripts/`, `item.json`, `rebuild.sh` | yes |
 | `items/*/results/`, `summary/` | yes |
 | `common/*/results/` | yes, unless the folder holds a file over 10 MB or more than 50 MB in total: then it is left out, and `runbook check`, `commit` and `promote` each print `left out (large): common/<group>/results/ <size>` |
@@ -99,7 +102,7 @@ Layout rules, reported by `notebook graph` and `runbook check`:
 
 | Call | What it does |
 |---|---|
-| `nb.step(command, *args, out=None, text=False, **options)` | runs one cartoagent command. `key=value` becomes `--key value`; `_` becomes `-`; a one-letter key becomes `-k value`; `True` gives the flag alone; `False` and `None` are left out; a list repeats the option; `lambda_=` gives `--lambda`. `out=` is written last as `--out`. `text=True` also shows what the command printed when it made no file |
+| `nb.step(command, *args, out=None, show_show_text=False, **options)` | runs one cartoagent command. `key=value` becomes `--key value`; `_` becomes `-`; a one-letter key becomes `-k value`; `True` gives the flag alone; `False` and `None` are left out; a list repeats the option; `lambda_=` gives `--lambda`. `out=` is written last as `--out`. `show_text=True` also shows what the command printed when it made no file |
 | `nb.script(script, *args, out=None, **options)` | runs one saved script under the unit's `scripts/`. The script must end with `cartoagent.record.write(...)`. A script of another folder is refused: "nb.script: ../01-tiles/scripts/tiles.py is not a saved script in common/02-loose/scripts/ (a notebook runs only the scripts of its own folder: copy the script into common/02-loose/scripts/, or run the step in a notebook of the folder that owns the script)" |
 | `nb.run_args(argv, reads=())` | runs one ready argument list: everything after `cartoagent` |
 | `nb.draw(description, out)` | runs every draw command of a view description ([The interactive map](../guides/interactive-map.md)) |

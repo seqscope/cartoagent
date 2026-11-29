@@ -65,9 +65,14 @@ def pick_font(candidates=FONTS):
     return "DejaVu Sans"
 
 
+_STYLED = [FONT_SIZE]        # the font size of the last style() call: figure() keeps it
+
+
 def style(font_size=FONT_SIZE):
-    """Apply the figure rcParams (idempotent). Returns the chosen font family."""
+    """Apply the figure rcParams (idempotent). Returns the chosen font family. The font size given is the one
+    every figure() made afterwards has, until the next call (a command calls style once, with its --font-size)."""
     fam = pick_font()
+    _STYLED[0] = font_size
     small = max(font_size - 0.5, 5)
     plt.rcParams.update({
         "font.family": "sans-serif", "font.sans-serif": [fam, "DejaVu Sans"],
@@ -91,15 +96,24 @@ def style(font_size=FONT_SIZE):
 
 
 def figure(width_mm, height_mm, **kw):
-    """New styled figure of the given size in mm."""
-    style()
+    """New styled figure of the given size in mm, in the font size of the last style() call (the default size
+    when style was not called): a command's --font-size holds for every figure it makes."""
+    style(_STYLED[0])
     return plt.figure(figsize=mm(width_mm, height_mm), **kw)
 
 
-def save_figure(fig, out_prefix, dpi=300, formats=("pdf", "png"), close=True, native_pdf_images=False):
+def save_figure(fig, out_prefix, dpi=300, formats=("pdf", "png"), close=True, native_pdf_images=False, trim=None):
     """Save <out_prefix>.pdf (vector, TrueType fonts) and .png (dpi). Returns the paths.
     native_pdf_images: the PDF embeds every image at its own pixel size (interpolation 'none'; vector
-    backends then skip resampling to dpi), the PNG keeps each image's interpolation."""
+    backends then skip resampling to dpi), the PNG keeps each image's interpolation.
+    trim: a cartoagent.trim.Trim (--trim): every file is cut to the box of what is drawn plus its margin,
+    instead of the tight box with a 0.02 in margin; trim.report then holds the size written."""
+    from cartoagent import figspec, trim as T
+    trim = trim or T.active()
+    figspec.apply(fig, final=True, prefix=out_prefix)      # --text / texts: of a figure spec (nothing without)
+    cut = dict(bbox_inches="tight", pad_inches=0.02)
+    if trim:
+        T.box(fig, dpi, trim)
     paths = []
     Path(out_prefix).parent.mkdir(parents=True, exist_ok=True)
     images = [im for ax in fig.axes for im in ax.get_images()] if native_pdf_images else []
@@ -112,8 +126,10 @@ def save_figure(fig, out_prefix, dpi=300, formats=("pdf", "png"), close=True, na
         # With SOURCE_DATE_EPOCH set (a notebook step sets it) the SVG gets fixed element ids, so two runs give
         # the same bytes; matplotlib makes new ids at every run otherwise.
         salt = {"svg.hashsalt": "cartoagent"} if fmt == "svg" and os.environ.get("SOURCE_DATE_EPOCH") else {}
+        if trim:                 # the PDF and SVG have a box of their own: no letter of theirs is cut (trim.box)
+            cut = dict(bbox_inches=T.page(trim, fmt), pad_inches=0)
         with plt.rc_context(salt):
-            fig.savefig(p, dpi=dpi, bbox_inches="tight", pad_inches=0.02, facecolor="white",
+            fig.savefig(p, dpi=dpi, facecolor="white", **cut,
                         metadata={"Creator": "cartoagent"} if fmt == "pdf" else None)
         for im, ip in zip(images, keep):
             im.set_interpolation(ip)
@@ -350,7 +366,10 @@ def cluster_order(mat, metric="euclidean"):
         return np.arange(n)
     from scipy.cluster import hierarchy
     from scipy.spatial.distance import pdist
-    d = pdist(np.nan_to_num(mat), metric=metric)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        d = pdist(np.nan_to_num(mat), metric=metric)
+    if metric == "correlation":      # a constant row has no correlation: as far as two unrelated rows
+        d = np.where(np.isfinite(d), d, 1.0)
     if not np.isfinite(d).all() or d.max() == 0:
         return np.arange(n)
     z = hierarchy.optimal_leaf_ordering(hierarchy.linkage(d, "average"), d)
@@ -369,22 +388,115 @@ def diagonal_order(mat, row_order=None):
     return rows, cols
 
 
+ORDERS = ("diagonal", "cluster", "mass", "K")
+CLUSTER_ON = ("share", "log2oe")
+CLUSTER_METRICS = ("euclidean", "correlation")
+
+
+def matrix_order(joint, how="diagonal", log2oe=None, cluster_on="share", metric="euclidean", same_order=False,
+                 vlim=4.0):
+    """(row labels, column labels) in display order for a table of two layers' labels (`plot crosstab` and any
+    plot of a label x label table). joint: DataFrame of the joint mass, rows x columns (labels as index and
+    columns); log2oe: DataFrame of log2 observed/expected on any superset of those labels (needed for
+    cluster_on 'log2oe'; NaN counts as 0).
+    how: 'K' (labels sorted), 'mass' (heaviest first), 'cluster' (rows and columns clustered) or 'diagonal'
+    (rows clustered, each column after the row holding most of its mass). Clustering is average linkage with
+    optimal leaf ordering on each row's profile: cluster_on 'share' = the row's share of its mass in each column
+    (columns: the column's share in each row), 'log2oe' = the log2oe row (column) clipped at +-vlim; metric
+    'euclidean' or 'correlation'.
+    same_order: one order for rows and columns (the two must hold the same labels, else ValueError); each label is
+    clustered on its row and its column profile together, and 'diagonal' gives the clustered order too."""
+    if how not in ORDERS or cluster_on not in CLUSTER_ON or metric not in CLUSTER_METRICS:
+        raise ValueError(f"matrix_order: how {how!r}, cluster_on {cluster_on!r} or metric {metric!r} unknown")
+    rows, cols = list(joint.index), list(joint.columns)
+    if same_order:
+        if set(rows) != set(cols):
+            raise ValueError("one order for rows and columns needs the same labels on both: rows only "
+                             f"{sorted(set(rows) - set(cols))}, columns only {sorted(set(cols) - set(rows))}")
+        joint = joint.reindex(columns=rows)
+        cols = rows
+    if how == "K":
+        return (sorted(rows),) * 2 if same_order else (sorted(rows), sorted(cols))
+    rs, cs = joint.sum(axis=1), joint.sum(axis=0)
+    if how == "mass":
+        if same_order:
+            o = list((rs + cs.reindex(rs.index)).sort_values(ascending=False).index)
+            return o, list(o)
+        return list(rs.sort_values(ascending=False).index), list(cs.sort_values(ascending=False).index)
+    fb = joint.div(cs.replace(0, 1), axis=1).to_numpy()
+    if cluster_on == "log2oe":
+        if log2oe is None:
+            raise ValueError("matrix_order: cluster_on 'log2oe' needs the log2oe table")
+        lo = log2oe.reindex(index=rows, columns=cols).to_numpy(dtype=float)
+        rf = np.clip(np.nan_to_num(lo), -vlim, vlim)
+        cf = rf.T
+    else:
+        rf, cf = joint.div(rs.replace(0, 1), axis=0).to_numpy(), fb.T
+    if same_order:
+        o = cluster_order(np.hstack([rf, cf]), metric)
+        return [rows[i] for i in o], [rows[i] for i in o]
+    r = cluster_order(rf, metric)
+    if how == "cluster":
+        c = cluster_order(cf, metric)
+    else:
+        _, c = diagonal_order(fb, r)
+    return [rows[i] for i in r], [cols[i] for i in c]
+
+
 # ---------------------------------------------------------------- dot matrix
 
 SIZE_SCALES = ("sqrt", "linear")
+DOT_SIZE_SCALES = SIZE_SCALES + ("log1p",)    # log1p: `plot crosstab --size-scale log1p`
+SIZE_STEPS = (0.1, 0.5, 1, 5, 20, 50, 100)    # round percentages a size legend picks from (1, 5, 20, 50 ...)
+
+
+def size_steps(shares_pct, steps=SIZE_STEPS, most=5):
+    """Round percentages for a dot-size legend that span the drawn shares (in %, NaN and 0 left out): the steps
+    from the smallest to the largest share (e.g. 0.8-63% -> 1, 5, 20, 50), with the step just outside each end
+    added while fewer than two fall inside, and at most `most` (the largest ones). None when nothing is drawn."""
+    v = np.asarray(shares_pct, dtype=float).ravel()
+    v = v[np.isfinite(v) & (v > 0)]
+    if not v.size:
+        return None
+    lo, hi = float(v.min()), float(v.max())
+    inside = [s for s in steps if lo <= s <= hi]
+    if len(inside) < 2:
+        below = [s for s in steps if s < lo][-1:]
+        above = [s for s in steps if s > hi][:1]
+        inside = below + inside + above
+    return [float(s) for s in inside[-most:]]
+
+
+def dot_area_fraction(f, scale="sqrt", s0=0.01):
+    """Dot area as a fraction of the largest dot, for a size f in [0, 1] (f = 1 fills the cell): 'sqrt' (area ~
+    sqrt f), 'linear' (area ~ f) or 'log1p' (area ~ log(1 + f / s0), s0 a share, e.g. 0.01 for 1%: a log scale,
+    so a big share is drawn much less than proportionally larger than a small one)."""
+    f = np.asarray(f, dtype=float)
+    if scale == "sqrt":
+        return np.sqrt(f)
+    if scale == "linear":
+        return f
+    if scale == "log1p":
+        if not s0 > 0:
+            raise ValueError(f"dot size scale log1p needs s0 above 0, got {s0!r}")
+        return np.log1p(f / s0) / np.log1p(1.0 / s0)
+    raise ValueError(f"unknown dot size scale {scale!r} ({', '.join(DOT_SIZE_SCALES)})")
 
 
 def dot_matrix(ax, color, size, vmax=None, smax=1.0, cell_mm=3.0, cmap_name=DIV_CMAP, grid=True, vmin=None,
-               edge=INK, edge_lw=0.2, scale="sqrt"):
+               edge=INK, edge_lw=0.2, scale="sqrt", s0=0.01):
     """Dot plot of two rows x cols matrices on `ax` (row i at y = i + 0.5, top to bottom): dot colour =
     `color` (log2 enrichment; diverging map centred at 0, +-vmax, default the 98th percentile of |color|
     and at least 1; values beyond take the end colours; vmin: a sequential range vmin..vmax instead). Dot
     area grows with `size` / smax (share in [0, 1] by default; a dot of `smax` fills a `cell_mm` cell):
-    scale "sqrt" (default, the manuscript convention: area ~ sqrt(share), so small shares stay visible) or
-    "linear" (area ~ share). NaN cells are left empty. Returns (scatter, to_s, vmax): to_s maps a size value
-    to the scatter `s` (points^2), for `size_legend` / `size_handles`."""
-    if scale not in SIZE_SCALES:
-        raise ValueError(f"unknown dot size scale {scale!r} ({', '.join(SIZE_SCALES)})")
+    scale "sqrt" (default, the manuscript convention: area ~ sqrt(share), so small shares stay visible),
+    "linear" (area ~ share) or "log1p" (area ~ log(1 + share / s0), see dot_area_fraction). NaN cells are left
+    empty. Returns (scatter, to_s, vmax): to_s maps a size value to the scatter `s` (points^2), for
+    `size_legend` / `size_handles`."""
+    if scale not in DOT_SIZE_SCALES:
+        raise ValueError(f"unknown dot size scale {scale!r} ({', '.join(DOT_SIZE_SCALES)})")
+    if scale == "log1p":
+        dot_area_fraction(0.0, scale, s0)        # checks s0
     c, s = np.asarray(color, dtype=float), np.asarray(size, dtype=float)
     nr, nc = c.shape
     finite = c[np.isfinite(c)]
@@ -394,6 +506,8 @@ def dot_matrix(ax, color, size, vmax=None, smax=1.0, cell_mm=3.0, cmap_name=DIV_
 
     def to_s(v):
         f = np.clip(np.nan_to_num(v) / smax, 0, 1)
+        if scale == "log1p":
+            return dmax * dot_area_fraction(f, scale, s0)
         return dmax * (np.sqrt(f) if scale == "sqrt" else f)
 
     yy, xx = np.mgrid[0:nr, 0:nc]
@@ -467,7 +581,9 @@ def table_entries(table, ks=None, mode="K:name", members=None, max_members=None,
 
 def fig_title(fig, text, axes, gap=1.5, x=None):
     """Bold title placed `gap` mm above the union of the axes' tight bboxes (labels included),
-    left-aligned at `x` mm (default: their left edge)."""
+    left-aligned at `x` mm (default: their left edge). A blank text draws nothing (returns None)."""
+    if not str(text or "").strip():
+        return None
     r = renderer(fig)
     s = 25.4 / fig.dpi
     bbs = [a.get_tightbbox(r) for a in axes]
@@ -516,14 +632,15 @@ def _band(x0, x1, y0t, y0b, y1t, y1b, curvature=0.5):
     return MPath(verts, codes)
 
 
-def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None):
+def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None, align="center"):
     """Node and band geometry (mm, y down) for `alluvial`.
 
     columns: [{'nodes': [{'key', 'mass', ...}] in top-to-bottom order}]; flows: [(col, key_from,
     key_to, mass)] between column col and col+1. Node heights are proportional to mass on one
     scale for all columns (the tallest column fills `height` minus its gaps; `small(col, node)` True
     -> a narrower `small_gap` after that node, so tiny nodes do not spread a column). Bands leave a node in
-    the order of their targets and enter in the order of their sources. Returns (nodes
+    the order of their targets and enter in the order of their sources. align: 'center' (a shorter column sits
+    in the middle of `height`) or 'top' (every column starts at the top). Returns (nodes
     {(col, key): (y0, y1)}, bands [(col, key_from, key_to, mass, y0t, y0b, y1t, y1b)])."""
     small_gap = gap if small_gap is None else small_gap
 
@@ -537,7 +654,7 @@ def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None):
     nodes, order = {}, {}
     for ci, c in enumerate(columns):
         used = tot[ci] * scale + sum(gp[ci])
-        y = (height - used) / 2
+        y = 0.0 if align == "top" else (height - used) / 2
         for i, n in enumerate(c["nodes"]):
             h = n["mass"] * scale
             nodes[(ci, n["key"])] = (y, y + h)
@@ -565,11 +682,18 @@ def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None):
 def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band_alpha=0.45,
              band_color="source", min_label=0.01, label_fontsize=None, title_fontsize=None,
              footers=None, label_gap=1.0, node_edge=None, footer_fontsize=None, label_weight="normal",
-             brackets=None):
+             brackets=None, align="center", small_gap=None, label_collide="spread", label_box=True):
     """node_edge: (colour, width in pt) outline of every node (default: a thin grey edge on near-white nodes only).
     brackets: per column a list of {'first', 'last' (node keys), 'label', 'color'}: a bracket beyond the node
     labels spanning the nodes first..last, with its label outside it (label groups, `sankey --group-headers`);
     drawn on the first and last columns only (inner columns would cross the bands).
+    align: 'center' (default) or 'top' columns (alluvial_layout). gap: mm between nodes; small_gap: mm next to a
+    node below min_label (default 0.35 x gap). label_collide: 'spread' (default: labels that would overlap move
+    apart both ways, a leader line joins a moved label to its node) or 'down' (each label that would overlap the
+    one above moves down only, no leader lines; labels may then end below the diagram: the footers move below
+    the lowest label, and the geometry's 'label_bottom' says how far down, in mm, the labels reach, so the caller
+    can leave that room under the axes). label_box False: middle-column labels keep their white halo
+    but lose the pale box behind them.
     Draw an alluvial (Sankey) diagram into a new axes at (x, y) mm of size width x height mm.
 
     columns: [{'title': str, 'nodes': [{'key', 'label', 'color', 'mass', 'pct'}]}] (nodes in
@@ -590,7 +714,7 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
     xs = [0.0] if nc == 1 else [i * (width - node_w) / (nc - 1) for i in range(nc)]
     nodes, bands = alluvial_layout(columns, flows, height, gap,
                                    small=lambda ci, n: n.get("pct") is None or n["pct"] < min_label,
-                                   small_gap=0.35 * gap)
+                                   small_gap=0.35 * gap if small_gap is None else small_gap, align=align)
     colors = {(ci, n["key"]): n["color"] for ci, c in enumerate(columns) for n in c["nodes"]}
     for ci, a, b, m, y0t, y0b, y1t, y1b in bands:
         c = colors[(ci, a)] if band_color == "source" else colors[(ci + 1, b)] if band_color == "target" \
@@ -601,6 +725,7 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
     halo = [patheffects.withStroke(linewidth=1.6, foreground="white")]
     line_h = fs * PT_TO_MM * 1.15
     texts = {}
+    label_bottom = height   # the lowest label edge (mm, y down); below `height` only with label_collide 'down'
     for ci, c in enumerate(columns):
         labs = []
         for n in c["nodes"]:
@@ -615,12 +740,18 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
         if not labs:
             continue
         want = [yc for yc, _ in labs]
-        got = spread_positions(want, line_h, lo=line_h / 2 - 1.0, hi=height - line_h / 2 + 0.6)
+        if label_collide == "down":   # each label at its node, or just below the one above it
+            got = []
+            for yc in want:
+                got.append(yc if not got else max(yc, got[-1] + line_h))
+            label_bottom = max(label_bottom, got[-1] + line_h / 2)
+        else:
+            got = spread_positions(want, line_h, lo=line_h / 2 - 1.0, hi=height - line_h / 2 + 0.6)
         left = ci == 0 and nc > 1
         xt = xs[ci] - label_gap if left else xs[ci] + node_w + label_gap
         inner = not (left or ci == nc - 1)   # a middle column: its labels lie over the bands leaving it
         for (yc, txt), yl in zip(labs, got):
-            if abs(yl - yc) > 0.3:
+            if abs(yl - yc) > 0.3 and label_collide != "down":
                 xa = xs[ci] if left else xs[ci] + node_w
                 xm = xt + (0.6 if left else -0.6) * label_gap
                 ax.plot([xa, xm], [yc, yl], color=MUTED, lw=0.3, zorder=4)
@@ -628,8 +759,8 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
                 ax.text(xt, yl, txt, ha="right" if left else "left", va="center", fontsize=fs, color=INK,
                         fontweight=label_weight, zorder=5, path_effects=halo if inner else None,
                         # a pale backing, so the text reads on a dark or busy band (the band still shows through)
-                        bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.5} if inner
-                        else None))
+                        bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.5}
+                        if inner and label_box else None))
     if brackets:
         _alluvial_brackets(fig, ax, brackets, texts, nodes, xs, node_w, label_gap, fs)
     tfs = title_fontsize or plt.rcParams["axes.titlesize"]
@@ -638,10 +769,11 @@ def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band
         if c.get("title"):
             ax.text(xa, -2.0, c["title"], ha="center", va="bottom", fontsize=tfs, fontweight="bold", clip_on=False)
         if footers and footers[ci]:
-            ax.text(xa, height + 2.2, footers[ci], ha="center", va="top",
+            ax.text(xa, label_bottom + 2.2, footers[ci], ha="center", va="top",
                     fontsize=footer_fontsize if footer_fontsize else fs - 0.5, color=MUTED,
                     clip_on=False)
-    return ax, {"nodes": geom, "x": xs, "node_w": node_w, "width": width, "height": height}
+    return ax, {"nodes": geom, "x": xs, "node_w": node_w, "width": width, "height": height,
+                "label_bottom": label_bottom}
 
 
 BRACKET_TICK = 0.8   # mm: the bracket's end ticks, pointing back at the nodes

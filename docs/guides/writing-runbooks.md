@@ -40,7 +40,7 @@ summary/         the Report (results/report.html), its notebook (notebooks/summa
 ```
 
 `common/` and `items/` are filled with `cartoagent notebook new`: each group of work and each display item is a
-folder with its notebook, its saved scripts, its `results/` and a `cache/` for working files
+folder with its notebook, its saved scripts, its `results/` and a `cache` link to its working files in `<runbook>/cache/`
 ([Working with notebooks](notebooks.md)). `figures.yaml`, the figures manifest with its list of display items,
 appears with the first display item ([Reproducible display items](reproducible-display-items.md)).
 
