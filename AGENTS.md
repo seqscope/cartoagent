@@ -18,6 +18,9 @@ Workspace), write them with the checkout's path in front.
   read that file yourself. Read `skills/cartoagent/SKILL.md` first, for any cartoagent request.
 - `cartoagent agents skills` prints every Skill with one line and its path; `cartoagent agents check` says what
   the folder you are in gives each coding agent.
+- A Skill that cartoagent-lite also has is kept in `lite/skills/<name>/` (`scripts/shared-skills.txt` lists them).
+  In `skills/<name>/` edit only `reference/cartoagent.md`; the other files are copies: edit them in `lite/` and run
+  `make skills`. `scripts/check-skills.py` fails on a copy that differs.
 
 ## Rules
 
@@ -170,6 +173,8 @@ Workspace), write them with the checkout's path in front.
 - The CartoScope browser modules (`cartoagent/js/`) are tested with node 18+ (`node --test`, no npm packages);
   `tests/test_js.py` skips them when node is absent, so CI should install node.
 - Code ported from carto-ops, carto-ops-custom, miniagent or cartloader gets a row in `PROVENANCE.tsv`.
+- `lite/` is the cartoagent-lite submodule. Code both packages need is kept there once and imported through
+  `cartoagent/lite.py` (`docs/adr/0022-cartoagent-lite-is-the-base.md`); so far: `cartoagent/sections.py`.
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
   only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding

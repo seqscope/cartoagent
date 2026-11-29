@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup of a cartoagent checkout (laptop or server):
-#   1. fetch the C++ tool submodules (extern/punkst, pmpoint, spatula) if they are not checked out
+#   1. fetch the C++ tool submodules (extern/punkst, pmpoint, spatula) and lite/ (cartoagent-lite, the package
+#      cartoagent is built on) if they are not checked out
 #   2. build the tools that are missing (scripts/build-tools.sh); skip with SKIP_BUILD=1
 #   3. download the go-pmtiles binary (extern/pmtiles/install.sh)
 #   4. create .venv with uv and install cartoagent editable with the dev, docs, notebook and lab extras
@@ -19,6 +20,10 @@ for t in punkst pmpoint spatula; do
     git submodule update --init --recursive "extern/$t" || say "could not fetch extern/$t"
   fi
 done
+# cartoagent-lite (lite/): the same rule, fetched only when the folder is empty.
+if [[ -z "$(ls -A lite 2>/dev/null)" ]]; then
+  git submodule update --init lite || say "could not fetch lite/ (cartoagent needs it)"
+fi
 
 if [[ "${SKIP_BUILD:-0}" != 1 ]]; then
   for t in punkst pmpoint spatula; do

@@ -46,7 +46,7 @@ y = R * ln(tan(pi / 4 + lat * pi / 360))        (computed as R * asinh(tan(lat *
 lng = x / R * 180 / pi,   lat = atan(sinh(y / R)) * 180 / pi
 ```
 
-It needs no calibration and has no drift that grows with distance. (carto-ops fitted a linear transform per
+It needs no calibration and has no drift that grows with distance. (cartoagent-lite fitted a linear transform per
 session and corrected its drift afterwards; that model is kept only as an override, `opts.cal = {scale, offX,
 offY}`, and no constants ship for it.)
 

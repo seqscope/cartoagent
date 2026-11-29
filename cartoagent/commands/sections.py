@@ -50,7 +50,7 @@ MOD = sc.MOD
 FIELDS = {f.name: f.type for f in fields(sc.DetectParams)}
 REVIEW_CHOICES = ["accept", "pin a grouping", "stop"]
 BIN_DEFAULT = 25.0
-BIN_PROVENANCE = ("CONVENTION: the bin the carto-ops detection values were fitted at (pixel values such as "
+BIN_PROVENANCE = ("CONVENTION: the bin the cartoagent-lite detection values were fitted at (pixel values such as "
                   "open_px are in bins of it)")
 
 
@@ -97,7 +97,7 @@ def register(subparsers):
                     "sections. Exits 3 when the point path raises review flags (unless --accept-flags).",
         epilog="Every detection value is a dataset value: give it as a flag or in a Parameter file (module "
                "'sections', keys detect_<name>, split_*, flag_*, lattice_share, count_valley_*); a missing one "
-               "exits 4. carto-ops fitted its values on hand-reviewed Stereo-seq chips; treat inherited values as "
+               "exits 4. cartoagent-lite fitted its values on hand-reviewed Stereo-seq chips; treat inherited values as "
                "starting values and pin the reviewed grouping.")
     add_dataset_args(d, roi=False, positional=True, required=False)
     add_output_args(d)

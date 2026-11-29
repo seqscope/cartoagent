@@ -1,9 +1,9 @@
 # Section identification: procedure and failure modes
 
-Condensed from the carto-ops section-identification runbook. The procedure was built on two platforms (a point
+Condensed from the cartoagent-lite section-identification runbook. The procedure was built on two platforms (a point
 cloud matched to a hand-numbered mounting image, and a regular bin grid whose merge rule was fitted to a human review
-of every chip) and converged on the same shape. Code: `cartoagent/sections.py` (library), `cartoagent/sections_io.py`
-(Catalog inputs, ROIs), `cartoagent sections` (command).
+of every chip) and converged on the same shape. The command for each step is in the commands page (`cartoagent.md`
+or `lite.md`, next to this file).
 
 ## Two id tiers
 
@@ -12,22 +12,24 @@ of every chip) and converged on the same shape. Code: `cartoagent/sections.py` (
    the same ids; adding one section shifts every later id. The review figure draws with row 0 at the bottom, so
    `S01` is the leftmost section of the lowest band. Bands chain on consecutive gaps, so a diagonal run of sections
    with small y steps forms one band.
-2. **Reference ids** are curated once against the mounting record (`sections catalog`). Every row carries its
+2. **Reference ids** are curated once against the mounting record (the catalog step). Every row carries its
    centroid and bbox so ids can be re-matched after a re-detection.
 
-## Completion criteria (write them before running)
+## Completion criteria
+
+Write them down before running.
 
 - Every slide segmented, with a review figure the user has graded.
 - The merge reproduces the user's grouping on **every pair of components** of every reviewed slide.
-- The fixture (`<out>.sections.npz`) and the groups file are kept in the Runbook, and `sections pin` is in its script.
+- The fixture (`sections.npz`) and the groups file are kept with the analysis, and the pin step is among its checks.
 - Every detection has exactly one mapping row (a reference id, `debris` or `unlabeled`), and the catalog is built
   from that mapping.
-- The coordinate frame is named: Catalog µm, and the transform to the reference image's orientation, with its
-  direction.
+- The coordinate frame is named (the commands page says which it is), with the transform to the reference image's
+  orientation and its direction.
 
 ## Steps
 
-| Step | What | Library function |
+| Step | What | Function (`sections` module of either package) |
 |---|---|---|
 | 1 mask | threshold, opening (speckle), closing (pinholes), hole fill | `tissue_mask` |
 | 2 split | 4-connected components; optional erode/regrow seeds; or extent split by comparable cores | `label_components`, `label_by_extent` |
@@ -37,26 +39,29 @@ of every chip) and converged on the same shape. Code: `cartoagent/sections.py` (
 | 6 pin | the reviewed grouping as ground truth, scored over all component pairs | `pin` |
 | 7 catalog | detection ids -> reference ids, over-splits merged into one row | `build_catalog` |
 
-One place merges: detection and `pin` call the same merge function, and every consumer (figures, metrics, crops,
-ROIs) reads the detect outputs. Never re-segment downstream: a figure that merged while a table did not once
-showed one section count beside tables built on another.
+One place merges: detection and the pin step call the same merge function, and every later step (figures,
+metrics, crops, ROIs) reads the detection outputs. Never find the sections again downstream: a figure that merged
+while a table did not once showed one section count beside tables built on another.
 
-## Mask failure modes: pick the input by how it fails
+## Mask failure modes
+
+Pick the input by how it fails.
 
 | Input | Fails when | Seen as |
 |---|---|---|
 | transcript density | the tissue cut is permissive and a diffuse low-level lawn bridges the sections | one slide-sized component at any floor |
 | rasterised cell centroids | opening on sparse support shreds thin appendages off sections | too many sections; small satellites just off a much larger parent |
 | extent + cores (`--cores`) | none seen so far | outline from the image mask, separation from nuclei; split only at cores of comparable size (`detect_core_ratio`) |
-| hexagon centres (hex) | cell centroids or a wrong pitch given as a lattice | refused: not a regular lattice |
+| hexagon centres | cell centroids or a wrong pitch given as a lattice | refused: not a regular lattice |
 
-Check that a mask does not simply discard tissue: `signal_in_sections` is the share of the raster's signal inside a
-section. Components are 4-connected: diagonal-only contact is a sampling artefact. Erode/regrow seeding
-(`detect_erode_px`) separates touching sections but also deletes small ones, so it is usually off.
-`detect_min_area_um2` drops components **before** the merge: a real fragment below it is dropped, not attached;
-lower it if the review shows lost satellites.
+Components are 4-connected: diagonal-only contact is a sampling artefact. Erode/regrow seeding (`detect_erode_px`)
+separates touching sections but also deletes small ones, so it is usually off. `detect_min_area_um2` drops
+components **before** the merge: a real fragment below it is dropped, not attached; lower it if the review shows
+lost satellites.
 
-## The count floor: read the histogram first
+## The count floor
+
+Read the histogram first.
 
 | Histogram of non-empty bins | Means | Do |
 |---|---|---|
@@ -66,10 +71,11 @@ lower it if the review shows lost satellites.
 
 `--min-count-auto` reads that valley (a kernel density in log space) and refuses, rather than guess, when no second
 group qualifies, when the dip is too shallow, or when a small high-count group sits above a larger one (a small
-section above the lawn and a cluster of hot bins above real tissue give the same histogram). Known limits: tissue of
-two densities gets its floor under the dense one, and a hot cluster large enough to qualify is read as tissue. Both
-look like "tissue above background", so check `<out>.mask.png`: it shows the source with the mask outline, and a
-floor can trim genuinely low-count tissue at an edge. Prefer the two-signal path when an image exists.
+section above the lawn and a cluster of hot bins above real tissue give the same histogram). Without it, give the
+floor with `--min-count`. Known limits: tissue of two densities gets its floor under the dense one, and a hot
+cluster large enough to qualify is read as tissue. Both look like "tissue above background", so look at the source
+raster with the mask outline drawn on it (the commands page says how): a floor can trim genuinely low-count tissue
+at an edge. Prefer the two-signal path when an image exists.
 
 ## Merge: rejoin the pieces of one section
 
@@ -97,7 +103,7 @@ Fit the values on at least two reviewed slides, since each slide brackets a valu
 window that works, not one value: a value mid-window is robust, one at an edge is a knife. A rule that fixed one
 slide has broken another before; test every candidate on every reviewed slide.
 
-## Point-lattice path (hex source)
+## Point-lattice path
 
 Hexagon centres run through the same steps on a point-count raster (any hexagon is tissue), every hexagon is then
 given its section, and touching serial sections are split on the lattice itself:
@@ -111,9 +117,9 @@ given its section, and touching serial sections are split on the lattice itself:
   section: pin those.
 
 The input is refused unless at least `lattice_share` of the points sit on a hexagonal or square lattice at the
-measured pitch (cell centroids fail on purpose: rasterise them, `--source cells`).
+measured pitch (cell centroids fail on purpose: make a count raster of them).
 
-Review flags (`<out>.sections_review.tsv`; nothing is changed):
+Review flags (`sections_review.tsv`; nothing is changed):
 
 - `possible_fragment`: at most `flag_frag_frac` of the nearest neighbour's points within `flag_reach_um` (serial
   sections vary smoothly in size; the same geometry was a real fragment on one slide and a real small section on
@@ -130,9 +136,10 @@ To act on a fragment: pin the grouping, or rerun with `--merge-frag-reach-um` an
 The review figure shows the merge **decision**: final labels alone cannot be checked (a section can be seen to be
 large, not that it swallowed three components). The user groups the numbers printed on the figure; the fixture is
 keyed on those numbers. A fixture keyed on raw label order gives the right count with the wrong identities, which
-is why `pin` scores every pair of components and one wrong merge fails the slide. Ground truth that is not kept in
-the Runbook cannot fail a check: once a fitted rule silently stopped being applied, and the grouping existed only in
-a chat. `pin` replays the merge from gaps and areas, so the real areas travel with the fixture.
+is why the pin step scores every pair of components and one wrong merge fails the slide. Ground truth that is not
+kept with the analysis cannot fail a check: once a fitted rule silently stopped being applied, and the grouping
+existed only in a chat. The pin step replays the merge from gaps and areas, so the real areas travel with the
+fixture.
 
 ## Vision drafts of a mapping
 
@@ -153,8 +160,8 @@ For many sections a vision model can draft `mapping.tsv` for the user to check:
 
 ## Frames and what the catalog does not establish
 
-- Bboxes, centroids and ROIs are in the Catalog's µm frame. An npz source without `origin_um` is in the raster's own
-  frame; say so. Record any transform to the reference image's orientation with its direction.
+- Name the frame of the centroids, boxes and outlines (the commands page says which it is), and any transform to
+  the reference image's orientation with its direction.
 - A reference id identifies a section; it is not a physical z coordinate. Consecutive cuts, thickness and skipped
   cuts need their own evidence. A slide-wide orientation transform does not register neighbouring sections to each
-  other (`align search` does that for a pair).
+  other.

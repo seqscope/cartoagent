@@ -3,7 +3,7 @@ PY       ?= .venv/bin/python
 IMAGE    ?= cartoagent:dev
 PLATFORM ?= linux/$(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
 
-.PHONY: setup tools pmtiles test lint-skills docs docs-serve docs-private docker docker-multiarch docker-test lambda-test clean-docs
+.PHONY: setup tools pmtiles test skills lint-skills docs docs-serve docs-private docker docker-multiarch docker-test lambda-test clean-docs
 
 setup:            ## venv, tools, go-pmtiles, skill links for every coding agent (scripts/setup.sh)
 	scripts/setup.sh
@@ -16,6 +16,10 @@ pmtiles:          ## download go-pmtiles into extern/pmtiles/bin
 
 test:             ## unit tests
 	$(PY) -m pytest -q
+
+skills:           ## copy the skills kept in lite/ into skills/ (scripts/shared-skills.txt), then check them
+	$(PY) scripts/build-skills.py
+	$(PY) scripts/check-skills.py
 
 lint-skills:      ## skills name only real commands and options, and stay generic (also run by the tests)
 	$(PY) scripts/check-skills.py

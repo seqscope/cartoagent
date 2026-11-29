@@ -16,16 +16,24 @@ Checks every text file under SKILLS_DIR (default: skills/ of this repository) fo
                  ~/.config are conventional locations and pass)
   command        `cartoagent <command> ...` in a code span or code block whose command, subcommand or option the CLI
                  does not have
+  shared-copy    a skill kept in cartoagent-lite (scripts/shared-skills.txt) whose copy in skills/<name>/ differs
+                 from lite/skills/<name>/, is missing a file, holds a file lite does not have (cartoagent owns only
+                 reference/cartoagent.md and reference/cartoagent/), lacks reference/cartoagent.md, or whose
+                 SKILL.md does not say which commands page to follow. Fix it in lite/, then run `make skills`
+                 (scripts/build-skills.py). On by default for this repository's skills/; for another folder only
+                 with both --lite-skills and --shared
 
-A line may opt out of a rule (command too) with an HTML comment naming it, e.g.
+A line may opt out of a rule (command too, not shared-copy) with an HTML comment naming it, e.g.
 `<!-- check-skills: allow factor-id (a worked example) -->`; say why inside the comment. Placeholders
-(t<w>-f<K>, K, <K>, `cartoagent <command>`) are never flagged.
+(t<w>-f<K>, K, <K>, `cartoagent <command>`) are never flagged. Every rule applies to the copied files as to any
+other: a finding in a copy is fixed in lite/ and copied again.
 
 Exit 0 when clean, 1 with findings (one `path:line: rule: text` line each, or one JSON object with --json), 2 on a
 usage error. Run it after editing a skill; tests/test_skill_lint.py runs it on skills/.
 """
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -207,6 +215,52 @@ def lint_commands(text, top):
     return out
 
 
+# ---------------------------------------------------------------- skills kept in cartoagent-lite
+
+FOLLOW_LINE = "If `reference/cartoagent.md` is in this folder, follow it. Otherwise follow `reference/lite.md`."
+
+
+def _build_skills():
+    spec = importlib.util.spec_from_file_location("build_skills", REPO / "scripts" / "build-skills.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def lint_shared(root, lite_skills, list_file):
+    """[{file, line, rule: shared-copy, text}] for the shared skills of list_file: copies in root that differ from
+    lite_skills, strays, missing commands pages, and a SKILL.md that does not name the commands page to follow.
+    No allow comment switches this rule off."""
+    bs = _build_skills()
+    root = Path(root)
+    base = root.parent
+    if bs.lite_is_empty(lite_skills):
+        return [{"file": str(Path(lite_skills)), "line": 1, "rule": "shared-copy", "text": bs.EMPTY_LITE}]
+    names = bs.shared_names(list_file)
+    out = []
+    for action, name, rel, why in bs.plan(root, lite_skills, names):
+        f = (root / name / rel).relative_to(base).as_posix()
+        if action == "copy":
+            text = (f"{'missing copy of' if why == 'missing' else 'differs from'} lite/skills/{name}/{rel}: "
+                    "edit the file in lite/, then run make skills")
+        elif action == "remove":
+            text = (f"not in lite/skills/{name}/ and not cartoagent's own ({bs.OWN_FILE}): "
+                    "move it to lite/ or delete it")
+        else:
+            if "must not be in lite" in why:
+                p = (Path(lite_skills) / name / rel).resolve()
+                f = (p.relative_to(base.resolve()) if base.resolve() in p.parents else p).as_posix()
+            text = why
+        out.append({"file": f, "line": 1, "rule": "shared-copy", "text": text})
+    for name in names:
+        skill_md = root / name / "SKILL.md"
+        if skill_md.is_file() and not any(FOLLOW_LINE in line
+                                          for line in skill_md.read_text(encoding="utf-8").splitlines()):
+            out.append({"file": skill_md.relative_to(base).as_posix(), "line": 1, "rule": "shared-copy",
+                        "text": "a shared SKILL.md must say which commands page to follow"})
+    return out
+
+
 # ---------------------------------------------------------------- driver
 
 def skill_files(root):
@@ -245,11 +299,23 @@ def main(argv=None):
     ap.add_argument("--index", metavar="DATASETS.parquet",
                     help="a local CartoStore datasets.parquet: also flag its exact Dataset and Collection ids")
     ap.add_argument("--no-commands", action="store_true", help="skip the `cartoagent <command>` check")
+    ap.add_argument("--lite-skills", metavar="DIR",
+                    help="lite's skills folder for the shared-copy rule (default for this repository's skills/: "
+                         "lite/skills/)")
+    ap.add_argument("--shared", metavar="FILE",
+                    help="the list of shared skills (default for this repository's skills/: "
+                         "scripts/shared-skills.txt)")
     args = ap.parse_args(argv)
     if not Path(args.root).is_dir():
         ap.error(f"{args.root}: not a folder")
     ids = index_ids(args.index) if args.index else None
     findings = lint(args.root, ids=ids, check_commands=not args.no_commands)
+    lite_skills, shared = args.lite_skills, args.shared
+    if Path(args.root).resolve() == (REPO / "skills").resolve():
+        lite_skills = lite_skills or str(REPO / "lite" / "skills")
+        shared = shared or str(REPO / "scripts" / "shared-skills.txt")
+    if lite_skills and shared:
+        findings += lint_shared(args.root, lite_skills, shared)
     if args.json:
         print(json.dumps({"ok": not findings, "n": len(findings), "findings": findings}, indent=1))
     else:

@@ -39,7 +39,8 @@ cartoagent/                       Python package
   compare.py                      correspondence between two Models (compare-models; descriptive)
   modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
-  sections.py                     Tissue sections: mask, components, gap merge, row-major ids, review figure, pin, catalog; point-lattice and hexagon paths
+  sections.py                     Tissue sections: the code of cartoagent-lite (lite/cartoagent_lite/sections.py) with exit-4 errors and cartoagent's review figure style
+  lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
   stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
   samplestats.py                  Sample-level analyses (one Sample = one observation): Factor shares, abundance shift between

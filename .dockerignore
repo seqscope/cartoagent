@@ -9,6 +9,7 @@ runbooks/*/results/
 *.egg-info/
 .pytest_cache/
 .git/
+lite/.git
 .claude/
 .agents/
 .github/

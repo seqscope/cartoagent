@@ -258,6 +258,8 @@ bash scripts/setup.sh          # rebuilds a tool only if it is missing; reinstal
 cartoagent doctor
 ```
 
+If a command says the folder `lite/` is empty, run `git submodule update --init lite` in the checkout.
+
 If you work in a Workspace, run `cartoagent workspace init` there again when `cartoagent doctor` (run in that
 folder) says its skills are out of date, then start a new session of your agent. When a submodule moves to a new commit, rebuild that
 tool with `scripts/build-tools.sh <tool>`; `cartoagent doctor` shows each tool's version.

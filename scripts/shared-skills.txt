@@ -1,0 +1,3 @@
+# Skills kept in cartoagent-lite (lite/skills/<name>/) and copied into skills/<name>/ by scripts/build-skills.py.
+# One name per line. In skills/<name>/ cartoagent owns only reference/cartoagent.md (and reference/cartoagent/).
+section-identification

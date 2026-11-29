@@ -384,6 +384,11 @@ is the file `skills/<name>/SKILL.md` of the checkout, linked into the folders wh
 an Agent that does not find it there reads the file itself.
 _Avoid_: workflow, recipe
 
+**cartoagent-lite**:
+The package cartoagent is built on: a plugin that needs no install, with the code and the Skills both packages
+share. In a checkout it is the folder `lite/` (a git submodule).
+_Avoid_: carto-ops (its former name)
+
 **Runbook**:
 One worked analysis of named Catalogs: the prompt that started it, saved word for word, the notebooks that are
 the analysis and reproduce it, and the Report with its findings. A person reads it from its Front page and its
