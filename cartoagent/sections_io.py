@@ -142,7 +142,7 @@ def resolve(ds, kind, arg, model=None, cell_model=None):
             mid = hexes[0]
         mid = ds.entry(mid)["id"]
         if ds.hex_pmtiles(mid) is None:
-            raise UserFixableError(f"{ds.name}/{ds.sample}: model {mid} has no hexagon PMTiles")
+            raise UserFixableError(ds.hex_stop(mid) or f"{ds.name}/{ds.sample}: model {mid} has no hexagon PMTiles")
         return kind, mid
     if kind == "raster":
         name = arg or _pick_raster(ds)

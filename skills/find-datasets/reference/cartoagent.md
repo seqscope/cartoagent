@@ -46,7 +46,7 @@ Tell the user the mode and the route you will use before the first analysis.
 cartoagent datasets search <words> [--tissue T] [--platform P] [--organism O] [--disease D] [--limit 0]
 cartoagent datasets search --collection <collection-or-multisample-id|NAME|LINK>   # its members
 cartoagent datasets collections [--multisample | --no-multisample]
-cartoagent datasets show <id|LINK>                                         # index row + resolved Catalog URL
+cartoagent datasets show <id|LINK>             # index row, resolved Catalog URL, each model's hexagon file
 ```
 - Filters are case-insensitive substrings; every word must match. `datasets search --multisample` keeps only
   Samples of Multi-sample datasets; `datasets collections --multisample` keeps only the Multi-sample datasets
@@ -55,6 +55,10 @@ cartoagent datasets show <id|LINK>                                         # ind
   Datasets with no shared models; opening a Collection id exits 3 with its members as `choices`.
 - **Ask the user** when several Datasets fit (dates, versions, same tissue from different labs). Show id,
   platform, disease and the `name`/`about` from `datasets show`, recommend one, and wait.
+- **Hexagon file.** Every command that reads a model's hexagons reads the file the Catalog lists as `hex`, else
+  the one listed as `hex_coarse` (older Catalogs; hexagons that do not overlap), and then says so once in its log.
+  A model with only a `hex_fine` file (hexagons that overlap) stops with one sentence. `datasets show` names each
+  model's file with its key.
 
 ## 2. Links from CartoScope, and back
 

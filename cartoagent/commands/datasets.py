@@ -34,9 +34,11 @@ def register(subparsers):
     _refresh_arg(p)
     p.set_defaults(func=run_search)
 
-    p = sub.add_parser("show", help="one index row and its resolved Catalog URL",
+    p = sub.add_parser("show", help="one index row, its resolved Catalog URL and each model's hexagon file",
                        description="Show the index row of a Dataset, Multi-sample dataset or Collection id and "
-                                   "the Catalog it resolves to.")
+                                   "the Catalog it resolves to; for a Dataset also each model's hexagon file with "
+                                   "its Catalog key: 'hex', else 'hex_coarse' (older Catalogs: hexagons that do "
+                                   "not overlap). A 'hex_fine' file (hexagons that overlap) is never used.")
     p.add_argument("id", type=stripped, help="CartoStore id, or a CartoScope dataset link (?uri=) or collection "
                                              "link (?collections=)")
     _refresh_arg(p)
@@ -161,7 +163,33 @@ def run_show(args):
     if row.get("description"):
         echo(f"about     {row['description']}")
     echo(f"catalog   {out['catalog'] or '- (a Collection has no Catalog; open one of its members)'}")
+    if kind == "dataset" and out["catalog"]:
+        out["models"] = _hexagon_files(out["catalog"])
     return out
+
+
+def _hexagon_files(url):
+    """[{id, hexagons, hexagons_not_used}] of a Dataset's Catalog, printed as a table: each model's hexagon file with
+    its Catalog key ('hex', else 'hex_coarse'; never 'hex_fine': cartoagent-lite's rule, ADR 0022). A Catalog that
+    cannot be read gives one line and None."""
+    from cartoagent import lite
+    from cartoagent.dataset import _factor_list, canonical_model_id, load_yaml
+    L = lite.load("datasets", needs=("hexagon_info", "hexagon_cell"))
+    try:
+        cat = load_yaml(url)
+    except (UserFixableError, OSError) as e:
+        echo(f"models    - (the Catalog could not be read: {e})")
+        return None
+    rows, seen = [], set()
+    for f in _factor_list(cat if isinstance(cat, dict) else {}):
+        mid = canonical_model_id(f.get("id") or f.get("model_id"))
+        if mid and mid not in seen:
+            seen.add(mid)
+            rows.append({"id": mid, **L.hexagon_info(f, mid)})
+    if rows:
+        echo("")
+        _table([{"model": r["id"], "hexagons": L.hexagon_cell(r)} for r in rows], ("model", "hexagons"))
+    return rows
 
 
 def run_collections(args):

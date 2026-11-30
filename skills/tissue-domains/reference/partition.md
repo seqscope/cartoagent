@@ -1,7 +1,7 @@
 # The quick route: a Domain partition
 
-`cartoagent domains partition` cuts one Sample into contiguous domains from a Catalog Model's hexagon PMTiles, with no
-new fit, and groups the domains into classes. It is an interactive loop with the user, not a batch job: every value is
+`cartoagent domains partition` cuts one Sample into contiguous domains from a Catalog Model's hexagon PMTiles (the file
+listed as `hex`, else as `hex_coarse`), with no new fit, and groups the domains into classes. It is an interactive loop with the user, not a batch job: every value is
 chosen per iteration, and the user decides from the maps.
 
 ```text

@@ -1843,7 +1843,9 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
     the order of first appearance in the file (read_hexagons). The table read is cached as <model>-hexagons.tsv.
     A hexagon file without stored centres (no lon / lat attribute) is read the old way, with pmpoint
     export-polygon and a warning: the commands that worked on such a file go on working, but a hexagon on a tile
-    edge may then be misplaced or merged with a neighbour. attrs: model, route, source (the file read), reader
+    edge may then be misplaced or merged with a neighbour. The hexagon PMTiles is the Catalog's pmtiles.hex, else
+    pmtiles.hex_coarse (said once in the log); pmtiles.hex_fine (hexagons that overlap) is never read
+    (Dataset.hex_pmtiles). attrs: model, route, source (the file read), reader
     ('lite' | 'pmpoint'). Ported from miniagent molecules.py load_hexes; one row per hexagon since 2026-11-30."""
     mid = ds.entry(model)["id"]
     n = ds.n_factors(mid)
@@ -1863,7 +1865,8 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
         return out
     ref = ds.hex_pmtiles(mid)
     if ref is None:
-        raise UserFixableError(f"no hexagon PMTiles for {mid} in {ds.name}/{ds.sample}")
+        raise UserFixableError(ds.hex_stop(mid) or f"no hexagon PMTiles for {mid} in {ds.name}/{ds.sample}")
+    ds.say_hex_key(mid)              # an older Catalog's hex_coarse file is said once
     if tools.is_dry_run():           # nothing is read in a dry run: say what would be
         tools.plan(f"read the hexagons of {https_src(ref)} (cartoagent-lite pmtiles_read.hexagons, no outside program)")
         out = _hex_columns(pd.DataFrame(columns=["x", "y", "topK", "topP"]), n)
