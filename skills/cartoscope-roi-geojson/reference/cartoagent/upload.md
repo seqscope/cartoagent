@@ -28,7 +28,10 @@ with "Mismatch dataset id"). `cartoagent cartoscope stage` and `cartoagent roi r
 - Coordinates are the Catalog's µm, the frame every cartoagent ROI uses. Only exterior rings are written (holes
   are dropped with a warning). Rings are closed (CartoScope logs "First
   and last Position of a LinearRing must be the same" for open rings).
-- Titles must be unique ([bookmarks.md](bookmarks.md), Title collisions).
+- Titles must be unique. A restored Bookmark gives every ROI the id `roi-bookmark-<title>`, so two ROIs with one
+  title share one key and the layer list repeats their rows on every redraw (the saved data is not damaged, but
+  the session becomes unreadable). `cartoscope stage` and `roi review build` refuse duplicate titles, and
+  `uploadRois` refuses a session where `_cartoRoiIo.duplicateTitles()` is not `{}`.
 
 ## The Upload control
 

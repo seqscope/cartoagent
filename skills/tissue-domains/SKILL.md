@@ -108,7 +108,7 @@ References:
    (exit 4 when the cut does not reproduce every class: report it), then `cartoagent domains compose
    <dir>/partition/<prefix> --tree <dir>/partition/tree/tree.json --expand <groups> -o <frontier>.geojson`. The user
    opens `tree.html`; you read `tree.json`.
-5. **CartoScope (only when asked).** Uploads and Bookmark saves go through the `cartoscope-browser` skill only:
+5. **CartoScope (only when asked).** Uploads go through the `cartoscope-roi-geojson` skill and Bookmarks through `cartoscope-bookmark` only:
    stage the ROI file with `cartoagent cartoscope stage`, confirm the upload batch once (list the titles), and get a
    separate approval for each Bookmark save, always Unlisted.
 

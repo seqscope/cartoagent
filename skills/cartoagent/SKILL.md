@@ -80,8 +80,9 @@ region".
 | find Datasets (also from CartoScope dataset or gallery links); open a local Run directory; describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue, Sample sheet and `local:`/`public:` Aliases in runbook.yaml | `find-datasets` |
 | ROIs: make from coordinates, detect structures or fields, copy, buffer, rings, choose, review, export; the ROIs of a saved Bookmark; one ROI per Tissue section (route), domain ROI sets (`domains compose`), staging ROIs for CartoScope (`cartoscope stage`) | `define-regions` |
 | a Bookmark file: write one from a settings file (no browser), check one against the analysis ("is this bookmark reproducible"), read a downloaded one back into ROI files, open or download one in CartoScope with no account | `cartoscope-bookmark` |
-| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark when asked for a link; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
-| cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `review-in-cartoscope` |
+| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, factor names (aliases); the rules for the user's browser; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-roi-geojson` |
+| many ROIs drawn by hand in CartoScope (burst draw), and checking their positions | `cartoscope-burst-draw` |
+| cells or regions checked by eye in CartoScope: review set, review Bookmark file, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `define-regions` (`reference/cartoagent/per-cell-review.md`) |
 | Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
 | tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |
 | maps of Factors, genes, cells, hexagons, rasters, molecules; locators; is DAPI / H&E on the transcripts (`raster register`) | `spatial-maps` |
@@ -162,7 +163,9 @@ cartoagent runbook list      # existing Runbooks: tier and folder
   shell, so no Runbook can be finished here. Tell the user what the line says before any analysis.
 
 - **A tool is missing:** point the user to `<checkout>/scripts/setup.sh` or
-  `<checkout>/scripts/build-tools.sh <tool>`.
+  `<checkout>/scripts/build-tools.sh <tool>`. cartoagent never downloads a tool. The order in which a tool is
+  looked for (`CARTOAGENT_<TOOL>`, the checkout, `PATH`) is in `docs/guides/building-tools.md`. **`doctor` says
+  "this punkst is too old":** the commands that need the sub-command it names will fail; same fix.
 - **`cartoagent: command not found`:** `<checkout>/scripts/setup.sh` links the command into `~/.local/bin`; that
   directory must be on the user's PATH. **`doctor` says the Workspace is out of date:** ask the user to run
   `cartoagent workspace init` in it and start a new session of their agent.
@@ -193,11 +196,11 @@ cartoagent --json info -d <ds> [-s <sample>]   # result.access (Access mode) and
   `--source pmtiles` reproduces the numbers of the public Catalog; say which route a result used (its provenance
   records it). Never mix routes in one comparison: fic coordinates are raw, PMTiles ones quantized.
 - **Browser.** `capabilities.browser` false: no CartoScope for this Dataset; use the headless commands
-  (skill `cartoscope-browser`, Headless first). `public_copy`: the page shows the public copy, so Layers in
+  (skill `cartoscope-roi-geojson`, `reference/cartoagent.md`, Headless first). `public_copy`: the page shows the public copy, so Layers in
   `capabilities.local_only_layers` cannot be shown there.
 - **Exit 4 when opening a Run directory** names what is missing: a FICTURE2 output nested one level deeper (pass
   the folder the message names), or a Run directory without a `cartl/` Catalog and no public copy (give an Alias
-  `public:`, skill `find-datasets`). Details: `skills/find-datasets/reference/local-runs.md`.
+  `public:`, skill `find-datasets`). Details: `skills/find-datasets/reference/cartoagent/local-runs.md`.
 
 ## Vocabulary (CONTEXT.md)
 
@@ -342,7 +345,7 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | the Runbook's names for a Model's Factors: show, approve or reject one row (on the user's word), check, export | `names show / approve / reject / check / export / merge / release` |
 | tuned gate values for a Dataset: print them, or start a Parameter file from another | `params show`, `params init` |
 | show it on the tissue | `draw factors / genes / cells / hex / raster / molecules`; `colors` for colour tables; `raster register` before overlaying on DAPI / H&E |
-| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); a Bookmark file first: `bookmark write | check | read | script` (no account, no approval; `cartoscope-bookmark` skill); saving an online Bookmark: `cartoscope script save-bookmark`, only when the user asks for a link and approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
+| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); a Bookmark file first: `bookmark write | check | read | script` (no account, no approval; `cartoscope-bookmark` skill); saving an online Bookmark: `cartoscope script save-bookmark`, only when the user asks for a link and approves that Bookmark; always Unlisted (`cartoscope-bookmark` skill; browser rules in `cartoscope-roi-geojson`) |
 | a figure or a table of a kind people ask for by name (dot plot, crosstab, Sankey, bars, heatmap, volcano, map) | the table *Which command makes which figure or table*, above |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
 | keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add IMAGE` or `figures add --item NAME` (then `figures verify`, `--from-source`), `figures accept` (only on the user's word), `figures items / collect / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |

@@ -25,7 +25,7 @@ cartoagent annotate view serve <view dir> [--port 8765]
   Sample) and `cartoagent draw factors ... --channels <K>` (a region). Look at every map before building the page.
 - **CartoScope link:** `cartoagent cartoscope url -d <ds> [-s <sample>]` gives the launch URL. The user solos a factor in CartoScope's
   factor panel; no Bookmark is needed to review. Saving a Bookmark is a separate step, approved by the user for
-  that Bookmark (`cartoscope-browser` skill).
+  that Bookmark (`cartoscope-bookmark` skill).
 - **Notes and decisions.** The page's "Download decisions" button (or the served page's own save) gives
   `notes.json` and `review_state.tsv`. Merge the notes with `cartoagent names merge <store> --labels <view
   dir>/notes.json --pass N`. A note is a pass in the Labels store, not an approval.

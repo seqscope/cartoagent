@@ -121,7 +121,7 @@ model, DE or info table (those come from the public copy, the factor labels from
 `capabilities.browser` says `public_copy` when it was accepted and false otherwise; `access.public_copy_problem` says
 why not. `cartoagent cartoscope url` then prints the public copy's Launch URL with a warning; the page shows the public
 copy, and Layers only the run holds are refused. Without a public copy, use the headless commands (skill
-`cartoscope-browser`).
+`cartoscope-roi-geojson`).
 
 ## In a Runbook
 

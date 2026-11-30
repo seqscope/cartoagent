@@ -85,5 +85,5 @@ Rejected rows never apply. A row applied from a Names table keeps its status, so
   `--names <layer>:<names>` to one command.
 - `cartoagent names export <names> --format cartoscope-alias -o <file>` writes the approved names as a local alias
   file for CartoScope (`cartloader-alias` for cartloader's layout; `--draft` adds draft rows, which must then be
-  called draft names). It uploads nothing; an upload goes through the `cartoscope-browser` skill and the user's
+  called draft names). It uploads nothing; an upload goes through the `cartoscope-roi-geojson` skill and the user's
   confirmation.

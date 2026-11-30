@@ -177,7 +177,7 @@ factor layer, the ROI file, `view: fit: rois`) and run `cartoagent bookmark writ
 
 ## CartoScope round trip
 
-- **In (reads, free).** ROIs the user drew: they download them, or the `cartoscope-browser` skill reads them out of
+- **In (reads, free).** ROIs the user drew: they download them, or the `cartoscope-roi-geojson` skill reads them out of
   the live session (`downloadRoisGeojson`); the download file, or a Playwright result spilled to a file, goes
   straight into `roi make --from <file> --from-name '<title>' --name <name> -o <prefix>` (titles kept, µm
   unchanged). Any wrapper, list of wrappers, Feature, FeatureCollection or bare Polygon/MultiPolygon in µm loads;
@@ -199,7 +199,7 @@ factor layer, the ROI file, `view: fit: rois`) and run `cartoagent bookmark writ
   `cartoagent cartoscope stage -d <ds> -s <sample> -r <rois>.geojson [--group <token>] [--playwright <name>]`
   writes `per_roi/NN_<title>.geojson` with the Sample's catalogId, refuses duplicate titles and flags files over
   400 KB (many ROIs: `roi pack` first; domain sets: `domains compose --max-kb 300`). Upload only through the
-  `cartoscope-browser` skill, in the user's own signed-in browser, after the user confirms the batch (host,
+  `cartoscope-roi-geojson` skill, in the user's own signed-in browser, after the user confirms the batch (host,
   Dataset and Sample, count, the list of titles); a changed batch is a new confirmation. Otherwise hand the user
   the staged folder and say how to upload it (ROI drawer, Upload, pick the `per_roi/` files). Titles must be unique
   in the session: CartoScope keys restored ROIs by title, so never upload onto a session or Bookmark that already

@@ -66,5 +66,30 @@ The older `--host` of `cartoscope url` and `cartoscope script` is a separate set
 
 ## Signed-in: online Bookmarks
 
-An online Bookmark (a link) is saved only when the user asks for a link: skill `cartoscope-browser`, section
-Bookmarks, with its approval rule (one approval per save, always Unlisted, recorded in the Runbook).
+An online Bookmark (a link) is saved only when the user asks for a link, in the user's own browser, after the user
+approved that one Bookmark: its title, its description (what it shows: layers, ROIs and their group token, the first
+ROI; "draft names" when draft names were uploaded) and **Unlisted**. Never Public; never sign in for the user. The
+browser rules are those of skill `cartoscope-roi-geojson`.
+
+- **Save, once per approval.** Playwright MCP: render the script and run it once in the tab that holds the session:
+  ```bash
+  cartoagent cartoscope script save-bookmark --title '<title>' --description '<what it shows>' \
+      --rois .playwright-mcp/<name> -o .playwright-mcp/<name>/save.js
+  ```
+  `browser_run_code_unsafe({ filename: '.playwright-mcp/<name>/save.js' })` returns `{url, restoreOk, before,
+  restore}`. It refuses a guest session (the Save button is greyed out: the user signs in there, themselves),
+  types the title and description, selects and checks Unlisted, reads the link from the clipboard and compares a
+  fresh restore with the saved session. `--public` is refused. In Claude in Chrome the user presses Save and picks
+  Unlisted, or you do it after the approval. If no link came back, look at the page before anything else: a second
+  save makes a second Bookmark.
+- **Record** every link in the Runbook, in the note above the step whose result it belongs to: the full URL (a
+  Bookmark without its URL is lost), title, date, site, Dataset and Sample, and what it shows. A newer Bookmark of
+  the same view supersedes the older one: mark the old one superseded and keep it.
+- **Title collisions.** A restore keys ROIs by title (`roi-bookmark-<title>`): before uploading onto a restored
+  Bookmark, `_cartoRoiIo.duplicateTitles()` must be `{}`; otherwise start from the launch link, or rename one of
+  each pair (a batch: confirm it) and save a new Bookmark (approved on its own).
+- **Size.** One online save stores the whole session as one item of at most 400 KB (a file may be up to 50 MB):
+  `cartoscope stage` flags ROI files over 400 KB, and `cartoagent roi pack` simplifies a large set to fit.
+- **Read** a saved link with no browser: `cartoagent roi from-bookmark <id or link> -o <prefix>` (opt-in; skill
+  `define-regions`).
+- **Factor names** in an online Bookmark: [cartoagent/alias-upload.md](cartoagent/alias-upload.md).

@@ -7,7 +7,7 @@ chosen per iteration, and the user decides from the maps.
 ```text
 choose the Model and values -> partition -> read the map and metrics -> adjust and rerun
   -> subfloor (always) -> label the classes with the user -> rerun with --labels
-  -> tree / compose when asked -> CartoScope only through the cartoscope-browser skill
+  -> tree / compose when asked -> CartoScope only through the cartoscope-roi-geojson skill
 ```
 
 ## What the partition does
@@ -81,7 +81,7 @@ are the question, the full route's Small program domains are the tool.
 
 ## CartoScope round trip
 
-Nothing here uploads. Only when the user asks, and only through the `cartoscope-browser` skill:
+Nothing here uploads. Only when the user asks, and only through the `cartoscope-roi-geojson` skill (Bookmarks: `cartoscope-bookmark`):
 
 - Make an upload-size file first: `domains compose ... --expand-all --max-kb 300` simplifies the polygons until the
   payload fits (a Bookmark is one database item of at most 400 KB; leave headroom).

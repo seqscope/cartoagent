@@ -165,7 +165,9 @@ cartoagent annotate view serve <dir>/view            # http://127.0.0.1:8765/ann
 
 The page's **queue for CartoScope** button (served pages only), or `cartoagent annotate view handoff <dir>/view
 --layer <layer> --region <id>`, writes `<dir>/view/handoff/<layer>.<id>.geojson` (the region's outline in Catalog
-coordinates, CartoScope ROI format) and a queue entry. **Nothing is uploaded.** Then follow `cartoscope-browser`:
+coordinates, CartoScope ROI format) and a queue entry. **Nothing is uploaded.** Then follow
+[reference/cartoscope-handoff.md](reference/cartoscope-handoff.md): a Bookmark file of the queued regions first
+(skill `cartoscope-bookmark`); a live upload only when asked (skill `cartoscope-roi-geojson`):
 `cartoagent cartoscope stage --dataset <ds> --roi <file>` prepares the upload; uploads are confirmed once per batch
 (list the titles); every Bookmark save is approved on its own, always Unlisted. Record a saved Bookmark with
 `cartoagent annotate view handoff-done <dir>/view --id <layer>.<id> --bookmark <url>` and in the note above the step it belongs to.

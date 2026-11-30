@@ -68,7 +68,7 @@ Measured on `test.cartoscope.app` from 2026-08-10 to 2026-09-14 (carto-ops sessi
 | flows.js | `selectRoi` / `createRoiFromPolygon` / `extractRoiViews` / `roiCentroid` / `batchFactorViews` / `prepareSession` | single-ROI selection and views, create from a drawn polygon, session checklist | test: pending; main: pending |
 | flows.js | `preloadRoiSge` / `enterConditional` / `extractConditionalByFactor` | Compare > Conditional | stale on the 2026-09-05 build (see Build facts); use the headless commands |
 | burst.js | `install` / `uninstall` / `status` | the burst-draw listener | test: pending; main: pending (node unit tests only) |
-| burst.js | `makeLnglatToSpatial` / `transformDrawGeom` | the exact Web-Mercator transform | test: pending; main: pending (node unit tests only; check with 3 reference ROIs, [burst-draw.md](burst-draw.md)) |
+| burst.js | `makeLnglatToSpatial` / `transformDrawGeom` | the exact Web-Mercator transform | test: pending; main: pending (node unit tests only; check with 3 reference ROIs, [burst draw](../../../cartoscope-burst-draw/reference/cartoagent.md)) |
 | burst.js | `measureReferenceDrift` / `fitDriftAffine` | reference drift and its affine fit | test: pending; main: pending |
 | Playwright | `setInputFiles` on the Upload input | many ROI files in one call | validated on test.cartoscope.app 2026-09-04 (37 files, 37 ROIs, 20.2 s); main: pending |
 | playwright/review_session.js | the review session script | launch, layers, upload, opacity, gene groups, solo set, framing | the carto-ops script it was split from validated on test.cartoscope.app 2026-09-04 and 2026-09-05 (it also saved); this split version: test: pending; main: pending |
