@@ -44,7 +44,8 @@ from (zoom=18 or 19): keys of a zoom-19 genes_all export and of a zoom-18 gene-b
 
 Extracts are cached under <cache>/extracts/<dataset key>/<sample>/<key>/ (cache = paths.cache_dir(); dataset
 key = Sample id + hash of its catalog location (dataset_key); key = roi_hash, or 'all' for the whole sample): genes_all.tsv/.index and genes_bin<N>.*, <cell>-cells.*,
-<model>-hex.tsv, <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson; on the fic
+<model>-hexagons.tsv (one row per hexagon; <model>-hex.tsv is the older pmpoint table of pieces, no
+longer read), <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson; on the fic
 route fic.tiled.*, fic.bin.<decode id>.* and fic.<decode ids>[.res0.01].* (fic_cache_name).
 Delete a directory (or call clear_cache; `cartoagent workspace cache` lists and clears them) to re-extract;
 `refresh=True` re-runs the tools. Runs building one cache file at once are safe (_cached_run, _publish): each
@@ -1700,8 +1701,11 @@ def _hex_columns(df, n):
 
 
 def dedup_hex_fragments(df):
-    """pmpoint export-polygon rows are tile-clipped fragments. Fragments of one hexagon share
-    every attribute value; union them and use the union centroid as the centre."""
+    """Only for the fallback of load_hexes (a hexagon file without stored centres, read with pmpoint): pmpoint
+    export-polygon rows are the pieces a hexagon is cut into at tile edges. Pieces with the same attribute values
+    are united and the centre is the centroid of the union. This is not exact: touching hexagons with the same
+    values (one factor at posterior 1) come back as one row between them, and a hexagon cut by the edge of an ROI
+    comes back with the centre of the part that was exported."""
     import shapely
     from shapely.geometry import Polygon
 
@@ -1718,6 +1722,87 @@ def dedup_hex_fragments(df):
             r.update(x=c.x, y=c.y, area=part.area)
             rows.append(r)
     return pd.DataFrame(rows, columns=attrs + ["x", "y", "area"])   # columns kept when no fragment came back
+
+
+HEX_CACHE = "hexagons"        # <model>-hexagons.tsv: one row per hexagon (read_hexagons)
+HEX_CACHE_PMPOINT = "hex"     # <model>-hex.tsv: the pmpoint table of pieces (the fallback, and caches made before)
+HEX_DECIMALS = 6              # posteriors are kept with six decimals, as the pmpoint table held them
+
+
+def _tiles():
+    """cartoagent-lite's reader of polygon PMTiles (Python; no outside program)."""
+    return _lite.load("pmtiles_read", needs=("hexagons", "open_archive", "TilesError"))
+
+
+def hexagons_have_centres(ref):
+    """Whether a hexagon PMTiles stores the centre of every hexagon (the attributes lon and lat) and its top factor,
+    which the one-row-per-hexagon reader needs. A failed read is a ToolFailure (exit 5)."""
+    t = _tiles()
+    try:
+        return {"lon", "lat", "topK"} <= set(t.open_archive(https_src(ref)).fields())
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
+
+
+def read_hexagons(ref, box=None):
+    """One row per hexagon of a hexagon PMTiles, read with cartoagent-lite's `pmtiles_read.hexagons`: id (the
+    feature id; -1 when the file has none), x y (the stored centre of the whole hexagon, µm), topK, topP and one
+    column per factor the file lists ('0', '1', ..; 0 where a hexagon stores no value). box (xmin, ymin, xmax,
+    ymax): the hexagons with a piece that meets it (a superset of those with their centre inside).
+
+    A hexagon that crosses a tile edge is stored as several pieces with one id; it is one row here. Rows follow the
+    tiles from west to east and, in a column of tiles, from south to north, each hexagon at its first piece: the
+    order of first appearance in the table `pmpoint export-polygon` writes. Posteriors and topP are rounded to
+    HEX_DECIMALS decimals, the values the pmpoint table gave."""
+    t = _tiles()
+    try:
+        h = t.hexagons(https_src(ref), box=None if box is None else tuple(float(v) for v in box))
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
+    df = pd.DataFrame({"id": h["id"].astype(np.int64), "x": h["x"].astype(np.float64),
+                       "y": h["y"].astype(np.float64), "topK": h["topK"].astype(np.int64),
+                       "topP": np.round(h["topP"].astype(np.float64), HEX_DECIMALS)})
+    post = np.round(h["P"].astype(np.float64), HEX_DECIMALS)
+    return pd.concat([df, pd.DataFrame(post, columns=[str(f) for f in h["factors"]])], axis=1)
+
+
+def _cached_table(make, prefix, refresh=False):
+    """<prefix>.tsv written from the DataFrame make() returns unless it exists (the Python twin of _cached_run:
+    a per-writer temporary file, then _publish). Returns False in dry-run, where nothing is read or written."""
+    if not refresh and _have(prefix, (".tsv",)):
+        log.debug("cache hit: %s", prefix)
+        return True
+    if tools.is_dry_run():
+        return False
+    tmp = tmp_prefix(prefix)
+    try:
+        make().to_csv(f"{tmp}.tsv", sep="\t", index=False)
+        _publish(tmp, prefix, (".tsv",), replace=refresh)
+    finally:
+        _drop_tmp(tmp)
+    return True
+
+
+def _hexes_pmpoint(ds, reg, mid, ref, refresh):
+    """The fallback of load_hexes for a hexagon file without stored centres: `pmpoint export-polygon`, pieces united
+    (dedup_hex_fragments). Returns the frame with x y and the attribute columns, or None in dry-run."""
+    prefix = reg.dir(ds) / f"{mid}-{HEX_CACHE_PMPOINT}"
+    geo = reg.geojson(ds)
+
+    def cmd(out, geo=geo):
+        require_online(ref)
+        c = ["pmpoint", "export-polygon", "--in", https_src(ref), "--write-vertices", "--out-tsv", f"{out}.tsv"]
+        return c + (["--polygon", geo] if geo is not None else [])
+
+    if not _cached_run(cmd, prefix, exts=(".tsv",), refresh=refresh):
+        return None
+    if Path(f"{prefix}.tsv").stat().st_size == 0:   # export-polygon: 0 bytes when no hexagon meets the ROI
+        raw = pd.DataFrame(columns=["X", "Y", "Vertices", "topK", "topP"])
+    else:
+        raw = read_tsv(f"{prefix}.tsv", dtype={"Vertices": str})
+    df = dedup_hex_fragments(raw)
+    log.info("%s hexagons [%s]: %d pieces -> %d rows (pmpoint)", mid, reg.name, len(raw), len(df))
+    return df
 
 
 @functools.lru_cache(maxsize=4)
@@ -1750,11 +1835,16 @@ def _hex_route(ds, mid, source):
 
 
 def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto"):
-    """Hexagon results of a model with centre inside each ROI: roi x y topK topP 0..K-1.
+    """Hexagon results of a model with centre inside each ROI: roi x y topK topP 0..K-1, one row per hexagon.
     fic route (source auto | fic, Run directory): `<s>.<m>.results.tsv.gz` read by column name (exact theta, one
-    row per hexagon, its centre), filtered by centre. pmtiles route: pmpoint export-polygon on the Catalog's hex
-    PMTiles, fragments merged (dedup_hex_fragments), then filtered by centre. attrs: model, route, source (the
-    file read). Ported from miniagent molecules.py load_hexes."""
+    row per hexagon, its centre), filtered by centre. pmtiles route: the Catalog's hexagon PMTiles read with
+    cartoagent-lite's reader (read_hexagons; no outside program): every hexagon once, at the centre the file stores
+    for it, also when it crosses a tile edge and is stored as several pieces; then filtered by centre. Rows are in
+    the order of first appearance in the file (read_hexagons). The table read is cached as <model>-hexagons.tsv.
+    A hexagon file without stored centres (no lon / lat attribute) is read the old way, with pmpoint
+    export-polygon and a warning: the commands that worked on such a file go on working, but a hexagon on a tile
+    edge may then be misplaced or merged with a neighbour. attrs: model, route, source (the file read), reader
+    ('lite' | 'pmpoint'). Ported from miniagent molecules.py load_hexes; one row per hexagon since 2026-11-30."""
     mid = ds.entry(model)["id"]
     n = ds.n_factors(mid)
     route, local = _hex_route(ds, mid, source)
@@ -1774,36 +1864,36 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
     ref = ds.hex_pmtiles(mid)
     if ref is None:
         raise UserFixableError(f"no hexagon PMTiles for {mid} in {ds.name}/{ds.sample}")
+    if tools.is_dry_run():           # nothing is read in a dry run: say what would be
+        tools.plan(f"read the hexagons of {https_src(ref)} (cartoagent-lite pmtiles_read.hexagons, no outside program)")
+        out = _hex_columns(pd.DataFrame(columns=["x", "y", "topK", "topP"]), n)
+        out.insert(0, "roi", pd.Series(dtype="object"))
+        out.attrs.update(model=mid, route="pmtiles", source=str(ref), reader="lite")
+        return out
+    regs = regions(rois, bbox)
+    cached = all(_have(r.dir(ds) / f"{mid}-{HEX_CACHE}", (".tsv",)) for r in regs) and not refresh
+    reader = "lite"
+    if not cached:
+        require_online(ref)
+        if not hexagons_have_centres(ref):
+            reader = "pmpoint"
+            log.warning("%s stores no centre for its hexagons (no lon / lat attribute), so it is read with pmpoint: "
+                        "a hexagon on a tile edge may count twice, be misplaced or be merged with a neighbour", ref)
     frames = []
-    for reg in regions(rois, bbox):
-        prefix = reg.dir(ds) / f"{mid}-hex"
-        geo = reg.geojson(ds)
-        if geo is None:
-            log.warning("whole-sample hexagon export from %s (slow for remote archives)", ref)
-
-        def cmd(out, geo=geo):
-            require_online(ref)
-            c = ["pmpoint", "export-polygon", "--in", https_src(ref), "--write-vertices", "--out-tsv", f"{out}.tsv"]
-            return c + (["--polygon", geo] if geo is not None else [])
-
-        if not _cached_run(cmd, prefix, exts=(".tsv",), refresh=refresh):
-            frames.append(_empty(["roi", "x", "y", "topK", "topP"]))
-            continue
-        if Path(f"{prefix}.tsv").stat().st_size == 0:   # export-polygon: 0 bytes when no hexagon meets the ROI
-            raw = pd.DataFrame(columns=["X", "Y", "Vertices", "topK", "topP"])
+    for reg in regs:
+        if reader == "pmpoint":
+            df = _hexes_pmpoint(ds, reg, mid, ref, refresh)
         else:
-            raw = read_tsv(f"{prefix}.tsv", dtype={"Vertices": str})
-        df = dedup_hex_fragments(raw)
-        log.info("%s hexagons [%s]: %d fragments -> %d hexagons", mid, reg.name, len(raw), len(df))
-        df = df[reg.contains(df["x"].values, df["y"].values)]
+            prefix = reg.dir(ds) / f"{mid}-{HEX_CACHE}"
+            _cached_table(lambda reg=reg: read_hexagons(ref, reg.bounds()), prefix, refresh=refresh)
+            df = read_tsv(f"{prefix}.tsv")
+            log.info("%s hexagons [%s]: %d read", mid, reg.name, len(df))
+        df = df[reg.contains(df["x"].to_numpy(float), df["y"].to_numpy(float))]
         df = _hex_columns(df.reset_index(drop=True), n)
         df.insert(0, "roi", reg.name)
-        df.attrs["source"] = str(ref)
         frames.append(df)
     out = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
-    out.attrs.update(model=mid, route="pmtiles")
-    if "source" not in out.attrs:
-        out.attrs["source"] = str(ref)
+    out.attrs.update(model=mid, route="pmtiles", source=str(ref), reader=reader)
     return out
 
 

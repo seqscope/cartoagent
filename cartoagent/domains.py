@@ -3,8 +3,8 @@ CartoScope ROI GeoJSON; the UPGMA tree over the domains (`tree`), mixed-granular
 (`compose`), and the domains the size floor dropped (`subfloor`). Library behind
 `cartoagent domains partition|tree|compose|subfloor`.
 
-Input: the hexagons of one model, from the Catalog's hexagon PMTiles through `molecules.load_hexes` (pmpoint
-export-polygon, tile fragments merged, so every row is one hexagon): x y in µm, topK, topP and one posterior column
+Input: the hexagons of one model, from the Catalog's hexagon PMTiles through `molecules.load_hexes` (read with
+cartoagent-lite's reader: every row is one hexagon at its stored centre): x y in µm, topK, topP and one posterior column
 per factor. No local fit is needed.
 
 Partition pipeline (`partition`):
@@ -138,8 +138,8 @@ def knn(xy, k=KNN_K):
 
 
 def median_pitch(xy, tree=None):
-    """Median 1-NN distance over the rows: the lattice pitch, inferred, not assumed (load_hexes merges tile fragments,
-    so a row is one hexagon)."""
+    """Median 1-NN distance over the rows: the lattice pitch, inferred, not assumed (a load_hexes row is one hexagon, also
+    when the file stores it as several pieces)."""
     from scipy.spatial import cKDTree
     tree = tree or cKDTree(xy)
     d, _ = tree.query(xy, k=2, workers=-1)

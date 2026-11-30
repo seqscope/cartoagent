@@ -2,7 +2,7 @@
 
 cartoagent drives four external tools: punkst, pmpoint and spatula (git submodules under `extern/`) and go-pmtiles
 (a release binary downloaded per machine). When more than one can do a job the priority is punkst > spatula > pmpoint.
-pmpoint stays because punkst cannot yet replace `export-polygon` for cell boundaries and hexagons (see below); spatula stays for
+pmpoint stays because punkst cannot yet replace `export-polygon` for cell boundaries (see below; hexagons are read in Python since 2026-11-30, ADR 0022, and with pmpoint only when a hexagon file stores no centres); spatula stays for
 steps such as `pseudobulk-from-decode` that run on files downloaded first; go-pmtiles stays because punkst does not
 read raster PMTiles (DAPI, H&E basemaps).
 

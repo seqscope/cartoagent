@@ -226,5 +226,5 @@ def test_hosts_dry_run_lists_commands_and_writes_nothing(toy, env, run_json):
     assert code == 0, js
     r = js["result"]
     assert r["dry_run"] and r["factors"] == [2]
-    assert any("export-polygon" in c for c in r["commands"])
+    assert any(c.startswith("# read the hexagons of ") for c in r["commands"])   # read in Python, no program
     assert not (env / "res").exists()

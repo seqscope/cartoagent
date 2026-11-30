@@ -134,6 +134,16 @@ def run(cmd, stdout=None, check=True, capture=False, cwd=None):
     return res
 
 
+def plan(step):
+    """Dry run only: list a step that runs no outside program (a read made in Python) among the planned commands,
+    as a line starting with '# ', and print it. Outside a dry run nothing is listed: `external_commands` of a
+    Record holds programs that ran."""
+    if _STATE["dry_run"]:
+        line = "# " + str(step)
+        _STATE["commands"].append(line)
+        print(line, file=sys.stderr)
+
+
 def commands_run():
     return list(_STATE["commands"])
 

@@ -559,8 +559,8 @@ def test_routes_agree_on_a_run_directory(tmp_path, monkeypatch):
         h2 = M.load_hexes(ds, model=mid, bbox=box, source="pmtiles")
         d, i = cKDTree(h2[["x", "y"]].to_numpy(float)).query(h1[["x", "y"]].to_numpy(float))
         ok = d < 1.0
-        # hexagons on the box edge come back clipped from the hex PMTiles, and a few elsewhere come back as shifted
-        # fragment unions (dedup_hex_fragments): their centroid moves. The results table has the exact centres.
+        # the hexagon PMTiles gives every hexagon once at its stored centre (since 2026-11-30; before, a hexagon
+        # could come back at the centroid of its pieces). The results table has the exact centres.
         mid_box = (h1["x"].between(box[0] + 20, box[2] - 20) & h1["y"].between(box[1] + 20, box[3] - 20)).to_numpy()
         assert mid_box.any() and ok[mid_box].mean() >= 0.9
         ks = [c for c in h1.columns if isinstance(c, int)]

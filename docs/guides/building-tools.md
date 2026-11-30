@@ -6,7 +6,7 @@ statistical tests come from punkst:
 | Tool | Source | Used for |
 |---|---|---|
 | punkst | submodule `extern/punkst` ([docs](https://yichen-si.github.io/punkst/)) | extracting regions from PMTiles (`export-pmtiles`), DE and conditional DE, pixel maps, tile operations |
-| pmpoint | submodule `extern/pmpoint` | polygon PMTiles (cell boundaries, hexagons): `export-polygon` |
+| pmpoint | submodule `extern/pmpoint` | polygon PMTiles (cell boundaries): `export-polygon`; hexagons only when a hexagon file stores no centres (cartoagent reads hexagons in Python otherwise) |
 | spatula | submodule `extern/spatula` | steps on downloaded files, e.g. `pseudobulk-from-decode` |
 | go-pmtiles | release binary, `extern/pmtiles/install.sh` | raster PMTiles (DAPI, H&E basemaps), which punkst does not read |
 

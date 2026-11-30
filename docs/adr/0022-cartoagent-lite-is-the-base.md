@@ -113,6 +113,23 @@ Two packages serve two ways of working, and one is a subset of the other.
   or Windows files needs no code change; a download writes `<work>/punkst/RELEASE.txt`. Not part of this change:
   a Record field for the punkst binary (path, sha256, release), and a script that fetches a release build into
   `extern/punkst/bin`.
+- **cartoagent counts each hexagon once** (done 2026-11-30). `molecules.load_hexes` on the pmtiles Route reads the
+  hexagon PMTiles with lite's `pmtiles_read.hexagons` (through `cartoagent/lite.py`): one row per hexagon, at the
+  centre the file stores for it (the attributes `lon` and `lat`), in the order of first appearance in the file,
+  with the posteriors at six decimals. No outside program runs; a dry run lists the read as a line that starts
+  with `# `. The table is kept in the cache as `<model>-hexagons.tsv`; the older `<model>-hex.tsv` (pmpoint's
+  table of pieces) is no longer read.
+  Why: a hexagon that crosses a tile edge is stored as several pieces. The old route (`pmpoint export-polygon`)
+  united pieces that had the same attribute values and took the centroid of the union as the centre. Touching
+  hexagons with the same values (one factor at posterior 1) then came back as one row between them. On the public
+  IgAN kidney Dataset, model t12-f48, 32,386 stored pieces are 25,726 hexagons; the old route gave 25,704 rows: 37
+  hexagons had been united into 15 rows, 14 of them up to 6 µm (half a pitch) off the lattice, which is why
+  `roi from-hex` refused the whole Sample and a 2 mm box ("not one hexagon lattice"). Every other centre moved by
+  at most 0.018 µm (it had been computed from the drawn outline, which is snapped to the 0.037 µm tile grid).
+  A hexagon file without `lon` and `lat` is still read with pmpoint, with a warning, so that commands that worked on
+  such a file go on working. The fic Route (a Run directory's results table) did not change. Results made from
+  hexagons before this date can differ slightly; `docs/guides/analysis-commands.md` (*Results from hexagons made
+  before 2026-11-30*) says how.
 
 ## Steps
 
@@ -183,13 +200,14 @@ Two packages serve two ways of working, and one is a subset of the other.
   Sample. `xr_boundaries.py` and `domains.py` read through it and no longer call pmpoint (2026-11-30; their ROI
   files and partition are byte for byte what they were). `pmpoint.py` is renamed `roi_annotate.py`; it and
   `conditional.py` read the molecules with punkst (2026-11-30), or with `pmtiles_read.molecule_table` where punkst
-  gives no labels (above, under *Reading data*). Checked against pmpoint on five ROIs each of the public mouse pup
+  gives no labels (above, under *Reading data*).
+  cartoagent reads hexagons with the same reader since 2026-11-30 (below, *cartoagent counts each hexagon once*). Checked against pmpoint on five ROIs each of the public mouse pup
   (read in Python) and of the public IgAN kidney Dataset (read with punkst), one ROI over a tile corner and one
   with a side on a tile edge: every count that differs is a molecule within 0.01 µm of the ROI outline (at most 17
   of 162,473 molecules of an ROI; pmpoint wrote every y 0.0093 µm too far south), and the largest change of a
   factor's share is 0.03 %. `lite/scripts/compare_roi_annotation.py` repeats the comparison where a pmpoint is
   given. `CARTOAGENT_LITE_PMPOINT` and the pmpoint finder are gone; `--pmpoint-bin` is accepted and ignored with a
-  note. Not done yet: image tiles are not read. cartoagent keeps pmpoint.
+  note. Not done yet: image tiles are not read. cartoagent keeps pmpoint for cell outlines.
 - punkst's empty label columns are a punkst issue to report to its authors: with a fix, lite reads those Datasets
   with punkst again (several times faster than the Python reader, which reads about 25,000 molecules a second)
   with no change of the code beyond the test of

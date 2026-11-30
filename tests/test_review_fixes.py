@@ -96,11 +96,11 @@ def test_no_layers_with_several_models_asks(cells_cat):
         L.parse_layer_list(None, None)
 
 
-@pytest.mark.parametrize("content", ["", "X\tY\tVertices\ttopK\ttopP\t0\t1\t2\t3\n"])
-def test_load_hexes_empty_roi(cells_cat, content):
-    """export-polygon writes 0 bytes (or a header only) when no hexagon meets the ROI: an empty table, no KeyError."""
+def test_load_hexes_empty_roi(cells_cat):
+    """No hexagon meets the ROI: the cached table (<model>-hexagons.tsv, one row per hexagon) holds a header only,
+    and load_hexes gives an empty table, no KeyError. The reader itself is tested in test_hexagons_once.py."""
     ds, rdir = cells_cat
-    (rdir / "t12-f4-hex.tsv").write_text(content)
+    (rdir / "t12-f4-hexagons.tsv").write_text("id\tx\ty\ttopK\ttopP\t0\t1\t2\t3\n")
     h = M.load_hexes(ds, model="t12-f4", bbox=BOX)
     assert len(h) == 0 and list(h.columns) == ["roi", "x", "y", "topK", "topP", 0, 1, 2, 3]
 

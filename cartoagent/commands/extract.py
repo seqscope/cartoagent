@@ -2,7 +2,8 @@
 
 On the pmtiles Route every table comes from the Catalog's PMTiles (cartoagent.molecules): the molecule table from
 punkst export-pmtiles of genes_all (or the genes_bin<N> files for a few genes on the whole Sample), '-cell' layers
-joined from the cells PMTiles, hexagons and cell boundaries from pmpoint export-polygon, rasters from go-pmtiles.
+joined from the cells PMTiles, hexagons from the hexagon PMTiles (read in Python, one row per hexagon), cell
+boundaries from pmpoint export-polygon, rasters from go-pmtiles.
 On the fic Route (a local Run directory, docs/adr/0010; --source auto picks it when the files are there) the
 molecule table comes from its FICTURE2 output (punkst tile-op on <s>.tiled and the decode .bin files; raw
 coordinates, coord_mode 'raw'), hexagons from <s>.<model>.results.tsv.gz, cell centroids from the leiden.xy table;

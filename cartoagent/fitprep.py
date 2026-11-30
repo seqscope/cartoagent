@@ -66,7 +66,8 @@ log = logging.getLogger("cartoagent")
 
 #: Measured median centre spacing of the hexagon PMTiles vs the model's t<w> pitch. PHYSICAL: the nearest-neighbour
 #: distance of a hexagon lattice is its pitch; 5 % covers PMTiles coordinate quantization (0.04 um at zoom 18) and
-#: the centroid error of hexagons merged from tile-clipped fragments, and still tells t10 from t12 (17 % apart).
+#: the centroid error of hexagons read with pmpoint (a file without stored centres), and still tells t10 from t12
+#: (17 % apart).
 LATTICE_TOL = 0.05
 #: Molecules read per chunk of a genes_all export (memory, not a result).
 CHUNK = 5_000_000
@@ -114,7 +115,7 @@ def check_lattice(x, y, pitch, tol=LATTICE_TOL):
 
 def dedupe_centres(x, y, pitch):
     """Mask of hexagon centres to keep: a centre within pitch / 4 of an earlier one is a second copy of the same
-    hexagon (fragments the merge did not join) and is dropped. pitch / 4 is far below the lattice spacing, so two
+    hexagon (pieces the pmpoint route did not join; none on the route that reads every hexagon once) and is dropped. pitch / 4 is far below the lattice spacing, so two
     real hexagons are never merged."""
     from scipy.spatial import cKDTree
     xy = np.column_stack([np.asarray(x, float), np.asarray(y, float)])

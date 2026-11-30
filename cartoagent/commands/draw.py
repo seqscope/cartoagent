@@ -23,7 +23,7 @@ fic Route is unavailable. Routes (punkst > spatula > pmpoint):
   cells    pmpoint export-polygon (molecules.load_boundaries: cells merged by cell_id, squares deduplicated by
            barcode) -> NDJSON -> spatula draw-polygons (--scale = µm per pixel); polygons without a cluster
            (topK NA) grey (--unlabeled none hides them)
-  hex      molecules.load_hexes (pmpoint export-polygon of the hex PMTiles; fic Route: the run's
+  hex      molecules.load_hexes (the hex PMTiles read in Python, one row per hexagon; fic Route: the run's
            `<s>.<m>.results.tsv.gz`) -> '#x y topK topP 0..K-1' TSV ->
            punkst draw-lowres-factors (--offset 4, --radius = hex side)
            --heat K: numpy, the nearest hexagon centre within --radius of each pixel centre, coloured by its
@@ -1244,8 +1244,7 @@ def draw_hex(ds, frame, out_png, model=None, top_only=True, radius=None, refresh
     out_png.parent.mkdir(parents=True, exist_ok=True)
     hroute = hx.attrs.get("route") or "pmtiles"
     info = {"path": str(out_png), "kind": "hex", "layer": mid, "molecule_route": hroute,
-            "route": ("fic results.tsv.gz" if hroute == "fic" else "pmpoint export-polygon") + " + punkst "
-            "draw-lowres-factors", "input": hx.attrs.get("source") or str(ds.hex_pmtiles(mid)),
+            "route": _hex_read(hx) + " + punkst draw-lowres-factors", "input": hx.attrs.get("source") or str(ds.hex_pmtiles(mid)),
             "radius": radius, "n_hexagons": int(len(hx)),
             "legend": _legend(out_png, f"{mid}-hex", ctab["K"].tolist(), ctab["name"].tolist(), ctab["hex"].tolist())}
     with tempfile.TemporaryDirectory(prefix="cartoagent-draw-") as td:
@@ -1303,6 +1302,14 @@ def _hex_radius(mid, radius=None):
     return radius
 
 
+def _hex_read(hx):
+    """How a load_hexes table was read, for the image's `route`: the Run directory's results table, the hexagon
+    PMTiles read in Python (one row per hexagon), or pmpoint for a hexagon file without stored centres."""
+    if hx.attrs.get("route") == "fic":
+        return "fic results.tsv.gz"
+    return "pmpoint export-polygon" if hx.attrs.get("reader") == "pmpoint" else "hexagon PMTiles (one row per hexagon)"
+
+
 def _hexes_in(ds, mid, frame, radius, refresh=False, source="auto"):
     """load_hexes over the frame plus a radius margin (the whole Sample for a whole frame)."""
     b = frame.bounds
@@ -1343,8 +1350,7 @@ def draw_hex_heat(ds, frame, out_png, k, vmax, model=None, radius=None, refresh=
     hroute = hx.attrs.get("route") or "pmtiles"
     info = {"path": str(out_png), "kind": "hex-heat", "layer": mid, "factor": k, "factor_name": name,
             "molecule_route": hroute,
-            "route": ("fic results.tsv.gz" if hroute == "fic" else "pmpoint export-polygon")
-            + " + numpy (nearest hexagon centre within --radius)",
+            "route": _hex_read(hx) + " + numpy (nearest hexagon centre within --radius)",
             "input": hx.attrs.get("source") or str(ds.hex_pmtiles(mid)), "radius": radius,
             "n_hexagons": int(len(hx)), "vmax": float(vmax),
             "ramp": [[round(t * float(vmax), 5), c] for t, c in HEAT_STOPS],

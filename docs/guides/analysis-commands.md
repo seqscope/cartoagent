@@ -153,6 +153,29 @@ have no text to reword. In a notebook step, give `spec="look.yaml"`, `set={"font
   cell ([Working with notebooks](notebooks.md)).
 - **Look before you report.** Open every PNG you produce, and check every number against its TSV.
 
+## Results from hexagons made before 2026-11-30
+
+Commands that read a model's hexagons from the Catalog (`roi from-hex`, `draw hex`, `domains partition`, `hosts`,
+`sections detect` with the hex source, `models qc`, `extract --hex`, `fit prep`, `roi detect --shape window`,
+`roi make --ring --within-layer`, `profile axis-options`, `align search --source hex`, `da samples --blocks`,
+`annotate ... --vet`) now count every hexagon once, at the centre the file stores for it. Results made before
+2026-11-30 can differ slightly from a new run, for two reasons:
+
+- **A few hexagons were missing or misplaced.** A hexagon that crosses a tile edge is stored as several pieces.
+  The earlier reading joined pieces with the same values, and so also joined touching hexagons that had the same
+  values (one factor at posterior 1) into one row between them. On the public IgAN kidney Dataset this was 22 of
+  25,726 hexagons at K = 48 and 73 of 8,287 in a 2 mm box at K = 24. Counts, shares and areas move by that much.
+  `roi from-hex` refused such a region ("not one hexagon lattice") and `sections detect` fell back to a coarser
+  outline; both now work on the hexagons.
+- **Every centre moved by up to 0.02 µm.** The earlier centre was computed from the drawn outline. Most numbers do
+  not change. Steps that depend on which side of a line a centre falls can: a few pixels at hexagon edges in
+  `draw hex`, a few molecules between two hexagons in `fit prep`, the hexagons of a window in `roi detect`, and in
+  `domains partition` the neighbours of hexagons at the edge of the tissue or of the ROI, which can move domain
+  borders there.
+
+The fic Route (a local Run directory) did not change. To make an old result again, run its command again: the
+cache keeps the new table under a new name and never reuses the old one.
+
 ## Which skill drives which family
 
 With an agent, the skills chain these commands and stop where a decision is yours. The core skill
