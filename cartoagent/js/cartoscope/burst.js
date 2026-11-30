@@ -7,7 +7,7 @@
  * Public namespace: window._cartoBurst.
  *
  * Status: not yet checked live (node unit tests only). Look up the functions in
- * skills/cartoscope-browser/reference/compat.md and record the first live use
+ * skills/cartoscope-roi-geojson/reference/cartoagent/compat.md and record the first live use
  * there.
  *
  * TRANSFORM. Mapbox Draw returns lng/lat; CartoScope stores ROIs in spatial µm.

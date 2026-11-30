@@ -4,8 +4,8 @@ Most cartoagent work needs no browser: it reads the Catalogs CartoScope reads. A
 uploading ROIs into a session for you to look at, renaming or deleting ROIs, drawing many ROIs quickly, putting
 factor names into a session, and saving the session as a Bookmark. For those, the agent drives a browser on your
 machine, in a browser profile that you signed into yourself. This page sets that up once and says what the agent
-will ask before it acts. The agent's own instructions are the `cartoscope-browser` and `review-in-cartoscope`
-skills.
+will ask before it acts. The agent's own instructions are the `cartoscope-roi-geojson`, `cartoscope-burst-draw` and
+`cartoscope-bookmark` skills.
 
 ## Choose a driver
 
@@ -113,5 +113,5 @@ of the repository and out of Runbooks.
 ## When something breaks
 
 CartoScope's page is not an API, and a new CartoScope release can break a browser step. The agent's error then
-names the step and points to the compatibility notes of the `cartoscope-browser` skill, which record what was
+names the step and points to the compatibility notes of the `cartoscope-roi-geojson` skill (`reference/cartoagent/compat.md`), which record what was
 checked on which host and date. Reads and analyses without the browser keep working.

@@ -1,6 +1,6 @@
 # cartoagent-lite is the base; cartoagent is built on it
 
-Decided 2026-11-28. Status: steps 1 to 4 and 7 are done, step 6 is under way, step 5 is dropped (2026-11-29:
+Decided 2026-11-28, amended 2026-11-30 (below). Status: steps 1 to 4 and 7 are done, step 6 is under way, step 5 is dropped (2026-11-29:
 claude.ai chat is no longer a target; Claude Code on the web is the hosted target).
 
 Two packages serve two ways of working, and one is a subset of the other.
@@ -21,13 +21,33 @@ Two packages serve two ways of working, and one is a subset of the other.
   it holds (seed fits, the fit harness, SLURM templates, the tissue-domain pipeline) stays there, and each
   skill says in one line where it can run: anywhere, or only with a server and local data. Skills of the
   second kind cannot run in a hosted session.
-- **Authorship.** ChangHee Lee stays the primary author of cartoagent-lite, under the MIT licence. Code
-  taken into lite from cartoagent gets a row in lite's `PROVENANCE.tsv` naming where it came from.
+- **Authorship and licence.** ChangHee Lee stays the primary author of cartoagent-lite. Both packages are under
+  the MIT licence (decided 2026-11-30; cartoagent was Apache-2.0 until then, and its owners relicensed it, which
+  covers the code lite took from it earlier). Code moved between the two packages keeps its licence and needs no note beyond a
+  row in the `PROVENANCE.tsv` of the package it moved into, naming where it came from.
+- **One outside program: punkst** (decided 2026-11-30). punkst is the only program outside Python that
+  cartoagent-lite may need; everything else is done in Python. Molecules and pixels are read with punkst. A Python
+  reader of polygon and image PMTiles (cells, hexagons, image rasters) will replace pmpoint and the `pmtiles`
+  program in lite.
 - **Reading data.** Both packages read PMTiles with punkst. Where no punkst is installed, lite downloads the
   punkst release for the machine (Linux x86_64), checks it against the release's checksums and runs it; where no
-  binary can be had, it stops with one sentence that says what to do. A plain Python PMTiles reader is the later
+  binary can be had, it stops with one sentence that says what to do. A plain Python reader of molecule PMTiles is the later
   fallback, built only when a real user sits where no punkst runs. cartoagent never downloads punkst: it stops
   with an error when punkst is missing.
+- **Where punkst is found** (decided 2026-11-30). One variable name for both packages, `CARTOAGENT_PUNKST`, so
+  that setting it gives both the same program. Two ordered rules, each stated in one place for users:
+  - **lite** (`lite/README.md`, section *punkst*; the commands pages of the skills that need punkst): the option
+    `--punkst PATH`; `CARTOAGENT_PUNKST`, then the older name `CARTOAGENT_LITE_PUNKST` (still read, no longer
+    advertised); `<work>/punkst/bin/punkst` from an earlier download; `punkst` on `PATH`; a download of the release
+    build for this machine into `<work>/punkst/`; a stop with one sentence when the release lists no build for it.
+    `PATH` comes before a download.
+  - **cartoagent** (`docs/guides/building-tools.md`): `CARTOAGENT_PUNKST`; `<checkout>/extern/punkst/bin/punkst`;
+    `punkst` on `PATH`; a stop with one sentence. It never downloads, also when a cartoagent command calls a lite
+    function (`cartoagent/lite.py` sets `cartoagent_lite.punkst_run.ALLOW_DOWNLOAD` to false on import), never
+    looks in a lite working folder, and does not read lite's older name.
+  punkst has no version option. A lite script asks the punkst it found for the sub-commands it needs
+  (`punkst_run.require`), and `cartoagent doctor` prints one line per sub-command cartoagent runs that the punkst
+  it found lacks.
 - **One skill name, one task.** A skill both packages have has one `SKILL.md`, kept in cartoagent-lite. The
   commands are in `reference/`: `reference/lite.md` (the lite scripts) and, in cartoagent's copy only,
   `reference/cartoagent.md` (the `cartoagent` commands). `SKILL.md` says: if `reference/cartoagent.md` is in
@@ -49,6 +69,47 @@ Two packages serve two ways of working, and one is a subset of the other.
   lite: the chat session is the account of how it was made. The cartoagent command that calls a lite
   function writes the Record.
 
+## Changes of 2026-11-30
+
+- **Two cartoagent skills retired.** `cartoscope-browser` and `review-in-cartoscope` are gone. Lite's
+  `cartoscope-roi-geojson` (ROIs out and in, rename, delete, and the rules for the user's browser) and
+  `cartoscope-burst-draw` are shared skills now, beside `cartoscope-bookmark`. cartoagent's own pages moved into
+  their `reference/cartoagent.md` and `reference/cartoagent/`; the per-cell review is a page of skill
+  `define-regions`, the alias upload a page of skill `cartoscope-bookmark`, and the hand-off from the local
+  annotation page a page of skill `annotate-regions` (a Bookmark file first). Lite's `cartoscope-annotate-roi` and
+  `cartoscope-xr-segmentation` stay lite-only: cartoagent's headless commands do their work.
+- **punkst is the only outside program** of lite (above, under *What is decided*).
+- **Next shared skills:** `find-datasets` and `spatial-maps` move to lite as shared skills (`spatial-maps`: stage 1
+  done, below). `find-datasets` is done
+  (2026-11-30): the search and lookup rules of the CartoStore index are in `cartoagent_lite.cartostore`, read with
+  `cartoagent_lite.parquet_read`, a small reader of the two Parquet index files that needs no pyarrow (CartoStore
+  publishes no JSON copy of its index); the script is `cartoagent_lite/datasets.py`; the lite scripts that take a
+  Dataset address also take a CartoStore id. Lite keeps no copy of the index between runs. `cartoagent/cartostore.py`
+  keeps the cache, the offline switch and the exit codes and calls lite for the rest; what `cartoagent datasets`
+  prints stayed byte for byte the same (`scripts/compare-datasets-output.sh`).
+- **Licence:** both packages MIT (above). lite's licence did not change.
+- **`spatial-maps` is a shared skill, stage 1** (done 2026-11-30). `cartoagent_lite/maps.py` draws the factor map
+  of one model, or up to 4 genes, for an ROI or a box of a deployed Dataset, with the ROI outline, a scale bar, a
+  legend table, a sidecar and the map with its legend as one figure. The pixel grid (`Frame`, the scale rules,
+  `fit_image`), the outline and scale-bar drawing, the legend rows and the two punkst argument lists moved from
+  `cartoagent/commands/draw.py` to lite; `cartoagent/maps.py` hands them back with cartoagent's errors and log
+  lines, and `draw factors` / `draw genes` build their punkst commands from lite's lists and still run them through
+  `tools.run`, so dry runs and Records are unchanged. Checked on the public IgAN kidney Dataset: images, sidecars
+  and legends of `draw factors` and `draw genes` are byte for byte what they were (an ROI, a box, with and without
+  an outline, chosen factors, `--top-only`, majority mode, `--orient yup`, two and three genes), and the lite
+  script gives the same image, sidecar and legend bytes as cartoagent for the same box and scale. Stays in
+  cartoagent: Records, orientation, `--rigid`, `--mask-roi`, `--fill-empty`, `--grow`, majority mode, colour and
+  Names tables, the fic Route, cells, hexagons, rasters, molecules, `plot panel`, notebooks and the interactive
+  map. Later stages, in this order: whole-Sample factor maps, majority mode and `--mask-roi`; orientation;
+  molecule maps; image rasters; `plot panel`; hexagons and cells. A molecule table read for one box is kept in
+  the working folder and shared by the lite scripts (`regions.read_molecules`).
+- **One rule for where punkst is found** (above, under *What is decided*). The release download no longer tests
+  for Linux: it reads the release's `SHA256SUMS` and takes the build listed for this machine
+  (`punkst-<version>-<linux|macos|windows>-<cpu>[-glibc<min>].tar.gz` or `.zip`), so a release that gains macOS
+  or Windows files needs no code change; a download writes `<work>/punkst/RELEASE.txt`. Not part of this change:
+  a Record field for the punkst binary (path, sha256, release), and a script that fetches a release build into
+  `extern/punkst/bin`.
+
 ## Steps
 
 1. Rename carto-ops to cartoagent-lite (`cartoops` to `cartoagent_lite`, `CARTOOPS_*` to
@@ -59,7 +120,8 @@ Two packages serve two ways of working, and one is a subset of the other.
 4. Lite reading from PMTiles: fetch and run the punkst release, and the plain Python reader for where no
    binary can be had. Results folder and the zip of it. Done as built (2026-11-29), with skill `define-regions`
    as its worked example:
-   - `cartoagent_lite.punkst_run` finds punkst (`--punkst`, `CARTOAGENT_LITE_PUNKST`, an earlier download, `PATH`)
+   - `cartoagent_lite.punkst_run` finds punkst (`--punkst`, `CARTOAGENT_LITE_PUNKST`, since 2026-11-30
+     `CARTOAGENT_PUNKST` first, an earlier download, `PATH`)
      or, on Linux x86_64, downloads the v0.1.3 release for the CPU, uses it only when it matches the release's
      `SHA256SUMS`, and runs `export-pmtiles` and `de-chisq`. Elsewhere it stops with one sentence. The plain
      Python reader is not built (see *Reading data*).
@@ -109,9 +171,13 @@ Two packages serve two ways of working, and one is a subset of the other.
 
 ## Open
 
-- cartoagent is under Apache-2.0 and lite under MIT. Code moved from cartoagent into lite changes licence;
-  the owners have to agree to that.
+- The Python reader of polygon and image PMTiles is not built yet; until then lite still calls pmpoint and the
+  `pmtiles` program where it reads cells, hexagons or images.
 - The punkst v0.1.3 release has Linux x86_64 builds only, so on a Mac lite uses a punkst the user already
-  has.
+  has. The file names of future macOS and Windows builds (`punkst-<version>-macos-arm64.tar.gz`,
+  `punkst-<version>-windows-x86_64.zip`) are lite's assumption and have to be agreed with the punkst authors.
+- A Record does not say which punkst ran beyond its path in `external_commands` and the git description of
+  `extern/punkst`. A field for it (path, sha256, release) and a `runbook check` warning when one Runbook used two
+  are a later job, since they change every Record.
 - A hosted session (Claude Code on the web) reaches only the web hosts it allows; the release download from
   github.com and CartoStore (`*.amazonaws.com`) have to be among them.

@@ -441,16 +441,10 @@ def normalize_kind(kind):
 def model_family(mid, cat_entry=None, is_cell=False):
     """'lda' (t{w}-f{n}: pixel-level LDA programs), 'cell' (Leiden clusters of segmented cells: an entry
     with cells_id or kind 'cell'), 'square' (clusters of fixed-size square bins, e.g. SpaceRanger
-    sq016/sq008: an entry with square_id or kind 'square') or 'external' (anything else: scres*, ...)."""
-    e = cat_entry or {}
-    if e.get("square_id") or e.get("kind") == "square":
-        return "square"
-    if is_cell or e.get("cells_id") or e.get("kind") == "cell":
-        return "cell"
-    mid = canonical_model_id(mid) or ""
-    if mid.endswith("-cell"):
-        return "cell"
-    return "lda" if LDA_ID_RE.match(mid) else "external"
+    sq016/sq008: an entry with square_id or kind 'square') or 'external' (anything else: scres*, ...).
+    The rule is cartoagent-lite's (cartoagent_lite.datasets.model_family, ADR 0022)."""
+    from cartoagent import lite
+    return lite.load("datasets", needs=("model_family",)).model_family(mid, cat_entry, is_cell)
 
 
 # ---------------------------------------------------------------- Expansion factor

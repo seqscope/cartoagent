@@ -91,9 +91,9 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
 - Browser:
   - browser modules `cartoagent/js/cartoscope/` (fiber, ui, roi_io, flows, burst; burst draw on the exact
     Web-Mercator transform) and `cartoagent cartoscope url / stage / script / serve` (landed; not yet checked live)
-  - skills `cartoscope-browser` and `review-in-cartoscope` (ROI GeoJSON, annotate-ROI, bookmark, burst draw, XR
-    segmentation) and `cartoscope script alias-upload` (landed); live re-validation on main.cartoscope.app still
-    open (`skills/cartoscope-browser/reference/compat.md` lists every row as `main: pending`)
+  - skills `cartoscope-roi-geojson` and `cartoscope-burst-draw`, shared with cartoagent-lite since 2026-11-30 (the
+    earlier `cartoscope-browser` and `review-in-cartoscope` were retired) and `cartoscope script alias-upload` (landed); live re-validation on main.cartoscope.app still
+    open (`skills/cartoscope-roi-geojson/reference/cartoagent/compat.md` lists every row as `main: pending`)
   - AppSync bookmark read (landed, opt-in: `roi from-bookmark`)
   - browser Compare > Conditional is not ported: use `de region`
 - Runbook: section identification
@@ -156,7 +156,7 @@ Tiers 2 and 3 are complete apart from these items:
 Known gaps in what landed:
 
 - The CartoScope browser modules have not been checked live on main.cartoscope.app
-  (`skills/cartoscope-browser/reference/compat.md` lists every row as `main: pending`).
+  (`skills/cartoscope-roi-geojson/reference/cartoagent/compat.md` lists every row as `main: pending`).
 
 ## The local FICTURE2 route (landed)
 

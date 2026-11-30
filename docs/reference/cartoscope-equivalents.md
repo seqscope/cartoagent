@@ -5,7 +5,7 @@ no API for them. cartoagent recomputes what it can from the Catalog, without a b
 cite. This page lists each CartoScope view or operation, the cartoagent command that replaces it, and how close the
 two are: measured parity, a different test, or **browser-only** when there is no headless copy.
 
-How to drive the browser for the browser-only rows: `skills/cartoscope-browser/SKILL.md` and
+How to drive the browser for the browser-only rows: `skills/cartoscope-roi-geojson/SKILL.md` and
 [Driving CartoScope in the browser](../guides/cartoscope-browser.md).
 
 ## The table

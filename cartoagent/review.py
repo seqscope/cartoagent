@@ -8,7 +8,7 @@ The loop (skills/define-regions/reference/cartoagent/per-cell-review.md):
  2. `build` writes one CartoScope ROI file per selected cell (per_roi/NN_<title>.geojson, the cell's largest
     fragment), all of them in rois_native.json, optionally a browser staging file (stage_rois.js), and a
     verification sheet (verification_sheet.tsv) with an empty `verdict` and `note` per cell;
- 3. the user uploads per_roi/ in CartoScope (the cartoscope-browser skill), looks at each ROI and fills the sheet;
+ 3. the user uploads per_roi/ in CartoScope (the cartoscope-roi-geojson skill), looks at each ROI and fills the sheet;
  4. `merge` joins the verdicts onto the analysis table by cell id; a verdict outside VERDICTS is refused.
 
 Titles encode the call (the reviewer sees the claim before the cell); the title's prefix before the first '_'

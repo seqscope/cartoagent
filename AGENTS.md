@@ -32,8 +32,8 @@ Workspace), write them with the checkout's path in front.
   `annotate verify --annotator api`) sends the
   annotation request to the Claude API with the user's ANTHROPIC_API_KEY; use it only when the user asked for API
   mode (`docs/adr/0004-annotation-agent-first-api-optional.md`). Never ask for the key or print it.
-- **CartoScope in the browser** (`skills/cartoscope-browser/SKILL.md`, ADR 0007): only in the user's own signed-in
-  browser profile; never sign in for the user, type or read credentials. When your browser tool keeps a profile
+- **CartoScope in the browser** (`skills/cartoscope-roi-geojson/SKILL.md`, *Rules for the user's browser*;
+  ADR 0007): only in the user's own signed-in browser profile; never sign in for the user, type or read credentials. When your browser tool keeps a profile
   of its own, the user signs in to CartoScope there once, themselves. Reads are free; ROI upload, rename or
   delete, burst draw and alias upload are confirmed once per batch (list the titles); every Bookmark save is approved
   on its own (title, description), always Unlisted, never Public, one save per approval; record each Bookmark URL in
@@ -131,7 +131,7 @@ Workspace), write them with the checkout's path in front.
   ask the user to open it), and never accept a difference silently: change
   an item by editing its notebook, and run `cartoagent figures accept` only on the user's word. (In a Runbook of
   the earlier layout, one with `run.sh`: edit only `item.json`, then `figures refresh`.)
-- **The interactive map** (`skills/spatial-maps/SKILL.md`) is for looking, in JupyterLab only. The static image
+- **The interactive map** (`skills/spatial-maps/reference/cartoagent.md`) is for looking, in JupyterLab only. The static image
   is the result that is checked; never compute from the map, and never upload a page written by
   `viewer.to_html`.
 - **Report honestly.** Say when something is a hypothesis, a draft or unverified. Check numbers against the source
@@ -180,7 +180,9 @@ Workspace), write them with the checkout's path in front.
   `cartoagent/bookmark_file.py`, `cartoagent/dotplot.py`, the figure style and table reader behind
   `cartoagent/plotting.py` and `cartoagent/tsv.py`, and region detection with the ROI writers, the review
   figure and the counts inside regions behind `cartoagent/roi.py`, `commands/roi.py`, `molecules.py` and
-  `summaries.py`.
+  `summaries.py`, the search and lookup rules of the CartoStore index behind `cartoagent/cartostore.py`, and the
+  pixel grid, outline, scale bar and punkst arguments of `draw factors | genes` behind `cartoagent/maps.py`.
+  cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
   only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding

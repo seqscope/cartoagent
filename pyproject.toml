@@ -3,7 +3,7 @@ name = "cartoagent"
 version = "0.1.0"
 description = "CLI and agent skills (Claude Code, Codex, Antigravity, Copilot) for analysing spatial-omics Datasets deployed in the CartoScope ecosystem (punkst > spatula > pmpoint)"
 readme = "README.md"
-license = "Apache-2.0"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",

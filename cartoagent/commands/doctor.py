@@ -113,6 +113,8 @@ def cmd_doctor(args):
         rep["tools"][t] = {"path": b, "version": tools.tool_version(t) if b else None}
         if not b:
             missing.append(t)
+    # punkst has no --version: ask it for each sub-command cartoagent runs (one line per sub-command it lacks)
+    rep["tools"]["punkst"]["lacks"] = tools.punkst_lacks(rep["tools"]["punkst"]["path"])
     if not args.offline:
         ok, msg = _probe(CARTOSTORE_PROBE)
         rep["network"] = {"cartostore": ok, "detail": msg}
@@ -156,6 +158,9 @@ def cmd_doctor(args):
     for t, v in rep["tools"].items():
         cli.echo(f"{t:<8} {v['path'] or 'MISSING: ' + tools.INSTALL_HINT[t]}"
                  + (f"  [{v['version']}]" if v.get("version") else ""))
+        for sub in v.get("lacks") or []:
+            cli.echo(f"  this punkst is too old: it has no `{sub}`. Run scripts/build-tools.sh punkst, or set "
+                     "CARTOAGENT_PUNKST to a newer punkst.")
     br = rep["bookmark_read"]
     if br["configured"]:
         src = "+".join(sorted({v for v in br["source"].values() if v}))

@@ -3,6 +3,9 @@
 Code both packages need is kept once, in cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md); a cartoagent
 module gets it with `load(name)`. There is no second install: the folder that holds `cartoagent_lite/` is put first
 on `sys.path` (a plain path entry, so worker processes can unpickle lite objects too).
+
+cartoagent never downloads punkst (ADR 0022): every `load(...)` switches lite's download off (NO_DOWNLOAD), so a
+lite function called from a cartoagent command stops with one sentence where a lite script would fetch the release.
 """
 import importlib
 import sys
@@ -13,6 +16,7 @@ from cartoagent.errors import UserFixableError
 
 FETCH = "Run this in the checkout: git submodule update --init lite"
 CLONE = "git clone --recurse-submodules https://github.com/seqscope/cartoagent.git"
+NO_DOWNLOAD = {"punkst_run": "ALLOW_DOWNLOAD"}     # lite module -> its switch that cartoagent turns off on import
 
 
 class LiteMissing(UserFixableError):
@@ -67,4 +71,17 @@ def load(name, needs=()):
             where = str(Path(where).parent.parent) if where else "lite/"
             raise LiteMissing(f"the cartoagent-lite code in {where} is older than this cartoagent needs "
                               f"(cartoagent_lite.{name} has no {symbol}). {FETCH}")
+    _switch_downloads_off()
     return mod
+
+
+def _switch_downloads_off():
+    """Turn off every switch of NO_DOWNLOAD, whichever lite module was asked for: lite functions import punkst_run
+    late, inside the function, so the switch is set as soon as cartoagent loads anything from lite."""
+    for other, switch in NO_DOWNLOAD.items():
+        try:
+            m = importlib.import_module("cartoagent_lite." + other)
+        except ModuleNotFoundError:
+            continue                    # an older lite without that module has no download to switch off
+        if hasattr(m, switch):
+            setattr(m, switch, False)

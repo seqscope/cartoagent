@@ -6,7 +6,7 @@
  *
  * Status: checked live per FUNCTION; this header makes no claim about any one of
  * them. Look up the flow you are about to call in
- * skills/cartoscope-browser/reference/compat.md.
+ * skills/cartoscope-roi-geojson/reference/cartoagent/compat.md.
  *
  * STALE on build 2026-09-05; use cartoagent de region: preloadRoiSge,
  * enterConditional and extractConditionalByFactor drive Compare > Conditional,

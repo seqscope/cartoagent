@@ -41,7 +41,8 @@ cartoagent/                       Python package
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
   sections.py                     Tissue sections: the code of cartoagent-lite (lite/cartoagent_lite/sections.py) with exit-4 errors and cartoagent's review figure style
   bookmark_file.py                Bookmark files: the code of cartoagent-lite (lite/cartoagent_lite/bookmark_file.py) with exit-4 / exit-5 errors and a fetcher over cartoagent's cache
-  lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty
+  lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty; switches lite's punkst download off
+  maps.py                         the pixel grid (Frame), outline, scale bar, legend rows and punkst arguments of `draw factors|genes`: cartoagent-lite's (lite/cartoagent_lite/maps.py) with exit-4 errors and notes on cartoagent's logger
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
   stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
   samplestats.py                  Sample-level analyses (one Sample = one observation): Factor shares, abundance shift between
@@ -180,7 +181,8 @@ cartoagent/                       Python package
 skills/<name>/SKILL.md            skills for the agent (+ reference/, scripts/); linked into .claude/skills/,
                                   .agents/skills/ and .github/skills/ (scripts/link-skills.sh); the skills listed in
                                   scripts/shared-skills.txt (section-identification, cartoscope-bookmark, marker-dotplot,
-                                  define-regions) are copies of lite/skills/<name>/ (scripts/build-skills.py) plus
+                                  define-regions, find-datasets, spatial-maps and others) are copies of lite/skills/<name>/
+                                  (scripts/build-skills.py) plus
                                   cartoagent's own reference/cartoagent.md
 runbooks/<name>/                  Public Runbooks: common/<group>/ = the notebooks that are the analysis and their
                                   results; items/<name>/ = one display item each, with its notebook
@@ -221,4 +223,4 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 ## Where ported code came from
 
 `PROVENANCE.tsv` lists each file ported from carto-ops, carto-ops-custom, miniagent or cartloader, with the source
-path and commit and how it was changed. Everything here is Apache-2.0.
+path and commit and how it was changed. Everything here is under the MIT licence.

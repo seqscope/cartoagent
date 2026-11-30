@@ -4,3 +4,7 @@ section-identification
 cartoscope-bookmark
 marker-dotplot
 define-regions
+cartoscope-roi-geojson
+cartoscope-burst-draw
+find-datasets
+spatial-maps

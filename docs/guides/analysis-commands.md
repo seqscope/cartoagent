@@ -162,12 +162,12 @@ With an agent, the skills chain these commands and stop where a decision is your
 |---|---|
 | find a Dataset; pick a Sample, Model or Layer | `skills/find-datasets/SKILL.md` |
 | make, detect or choose ROIs | `skills/define-regions/SKILL.md` |
-| maps of Factors, genes, cells, rasters | `skills/spatial-maps/SKILL.md` |
+| maps of Factors, genes, cells, rasters | `skills/spatial-maps/SKILL.md` (commands: `reference/cartoagent.md`) |
 | what a Factor is; which Factor carries a biology | `skills/characterize-programs/SKILL.md` |
 | Layers compared in the same ROIs | `skills/compare-annotations/SKILL.md` |
 | ROI vs ROI, Sample vs Sample, DE | `skills/compare-conditions/SKILL.md` |
 | Factors matched across Models, Datasets or platforms | `skills/compare-models/SKILL.md` |
 | the local HTML Summary | `skills/session-report/SKILL.md` |
 | print figures, panel letters, figure legends; display items rebuilt without an agent | `skills/display-items/SKILL.md` |
-| CartoScope itself in the user's browser | `skills/cartoscope-browser/SKILL.md` |
-| cells or regions checked by eye in CartoScope | `skills/review-in-cartoscope/SKILL.md` |
+| CartoScope itself in the user's browser | `skills/cartoscope-roi-geojson/SKILL.md`, `skills/cartoscope-burst-draw/SKILL.md` |
+| cells or regions checked by eye in CartoScope | `skills/define-regions/SKILL.md` (per-cell review) |

@@ -99,9 +99,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from cartoagent import colors as colmod, fic as ficmod, groups as grpmod, layers as laymod, molecules as M
+from cartoagent import maps as mapsmod
 from cartoagent import orient as orientmod, points as ptsmod, raster as rastmod, roi as roimod, tools
 from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
@@ -113,11 +114,11 @@ from cartoagent.tsv import read_header, write_tsv
 
 log = logging.getLogger("cartoagent")
 
-DEFAULT_SCALE = 0.5
-MIN_MOL_PER_PX = 0.2        # density_scale target: mean molecules per pixel
-MAX_DENSITY_SCALE = 2.0     # density_scale never goes coarser than this
-AUTO_SCALES = (0.5, 1, 2, 4, 5, 10, 20, 50, 100)
-MAX_PIXELS = 16_000_000
+DEFAULT_SCALE = mapsmod.DEFAULT_SCALE            # 0.5
+MIN_MOL_PER_PX = mapsmod.MIN_MOL_PER_PX          # density_scale target: mean molecules per pixel (0.2)
+MAX_DENSITY_SCALE = mapsmod.MAX_DENSITY_SCALE    # density_scale never goes coarser than this (2.0)
+AUTO_SCALES = mapsmod.AUTO_SCALES                # (0.5, 1, 2, 4, 5, 10, 20, 50, 100)
+MAX_PIXELS = mapsmod.MAX_PIXELS                  # 16,000,000
 UNLABELED = "#4d4d4d"
 FACTOR_SOURCES = M.SOURCES + ("table",)   # draw factors --source: the Routes plus the molecule-table input
 SOURCE_HELP = ("where to read the molecules from: auto (default: a local Run directory's FICTURE2 output when it "
@@ -127,60 +128,19 @@ SOURCE_HELP = ("where to read the molecules from: auto (default: a local Run dir
 
 # ---------------------------------------------------------------- frame
 
-class Frame:
-    """Pixel grid shared by all images of a run. whole=True: the whole Sample (cache key 'all')."""
-
-    def __init__(self, xmin, ymin, xmax, ymax, scale, whole=False):
-        self.scale = float(scale)
-        self.xmin, self.ymin = float(xmin), float(ymin)
-        self.width = int(round((float(xmax) - self.xmin) / self.scale))
-        self.height = int(round((float(ymax) - self.ymin) / self.scale))
-        if self.width < 2 or self.height < 2:
-            raise UserFixableError(f"image would be {self.width}x{self.height} px; check --bbox/--scale")
-        self.xmax = self.xmin + self.width * self.scale
-        self.ymax = self.ymin + self.height * self.scale
-        self.whole = whole
-        self.given = None       # the box as given (--bbox + --pad) when snapping to the grid changed it
-
-    def __repr__(self):
-        return f"Frame({self.bounds}, scale={self.scale:g}, size={self.size})"
-
-    @property
-    def bounds(self):
-        return (self.xmin, self.ymin, self.xmax, self.ymax)
-
-    @property
-    def size(self):
-        return (self.width, self.height)
-
-    def punkst_args(self, shift=0.0):
-        """--xmin .. --ymax (+ --scale). shift moves the box by `shift` µm (pixel-centre sampling)."""
-        f = lambda v: f"{v + shift:.6f}"   # noqa: E731
-        return ["--xmin", f(self.xmin), "--xmax", f(self.xmax), "--ymin", f(self.ymin),
-                "--ymax", f(self.ymax), "--scale", f"{self.scale:g}"]
-
-    def to_px(self, x, y):
-        """µm -> continuous pixel coordinates (row 0 = ymin)."""
-        return ((np.asarray(x, dtype=float) - self.xmin) / self.scale,
-                (np.asarray(y, dtype=float) - self.ymin) / self.scale)
+class Frame(mapsmod.Frame):
+    """Pixel grid shared by all images of a run (cartoagent_lite.maps.Frame through cartoagent/maps.py: bounds,
+    size, punkst_args, to_px, describe). whole=True: the whole Sample (cache key 'all')."""
 
     def region(self):
         """molecules.Region for extracts covering the frame (cached per box, or 'all')."""
         return M.Region("all") if self.whole else M.regions(bbox=self.bounds)[0]
 
-    def describe(self):
-        d = {"bounds": [round(v, 4) for v in self.bounds], "scale": self.scale, "size": list(self.size)}
-        if self.given is not None:
-            d["bbox_given"] = [round(v, 4) for v in self.given]
-            d["bbox_snapped"] = True
-        return d
-
 
 def density_scale(ds, min_per_px=None):
     """Default µm/px: the smallest AUTO_SCALES step >= DEFAULT_SCALE at which the Sample's mean molecule density
-    (`ds.molecule_density()`) gives at least `min_per_px` (MIN_MOL_PER_PX) molecules per pixel. Returns
-    (scale, density); DEFAULT_SCALE when the density is unknown."""
-    min_per_px = MIN_MOL_PER_PX if min_per_px is None else float(min_per_px)
+    (`ds.molecule_density()`) gives at least `min_per_px` (MIN_MOL_PER_PX) molecules per pixel (the rule is
+    cartoagent_lite.maps.density_scale). Returns (scale, density); DEFAULT_SCALE when the density is unknown."""
     try:
         dens = ds.molecule_density()
     except Exception as e:     # noqa: BLE001 - the default scale must never fail a draw
@@ -188,37 +148,17 @@ def density_scale(ds, min_per_px=None):
         dens = None
     if not dens:
         return DEFAULT_SCALE, None
-    for s in AUTO_SCALES:
-        if s >= DEFAULT_SCALE and dens * s * s >= min_per_px:
-            return float(min(s, MAX_DENSITY_SCALE)), dens
-    return float(MAX_DENSITY_SCALE), dens
+    return mapsmod.density_scale(dens, min_per_px), dens
 
 
 def auto_scale(bounds, scale=None, max_pixels=MAX_PIXELS, base=DEFAULT_SCALE):
     """`scale` if given; else `base`, or the smallest AUTO_SCALES step >= base with <= max_pixels."""
-    if scale is not None:
-        if scale <= 0:
-            raise UserFixableError("--scale must be > 0")
-        return float(scale)
-    w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    for s in (base,) + tuple(v for v in AUTO_SCALES if v > base):
-        if (w / s) * (h / s) <= max_pixels:
-            if s != base:
-                log.info("frame %.0fx%.0f um: --scale %g um/px (auto, <= %d Mpx)", w, h, s, max_pixels // 10**6)
-            return float(s)
-    return float(AUTO_SCALES[-1])
+    return mapsmod.auto_scale(bounds, scale, max_pixels, base)
 
 
 def make_frame(bounds, scale=None, pad=0.0, whole=False, max_pixels=MAX_PIXELS, base=DEFAULT_SCALE):
     """Frame for (xmin, ymin, xmax, ymax) + pad, snapped outward to the scale grid."""
-    xmin, ymin, xmax, ymax = (float(v) for v in bounds)
-    xmin, ymin, xmax, ymax = xmin - pad, ymin - pad, xmax + pad, ymax + pad
-    if xmin >= xmax or ymin >= ymax:
-        raise UserFixableError(f"empty box {bounds}")
-    s = auto_scale((xmin, ymin, xmax, ymax), scale, max_pixels, base)
-    x0, y0 = math.floor(xmin / s + 1e-9) * s, math.floor(ymin / s + 1e-9) * s
-    x1, y1 = math.ceil(xmax / s - 1e-9) * s, math.ceil(ymax / s - 1e-9) * s
-    return Frame(x0, y0, x1, y1, s, whole=whole)
+    return mapsmod.make_frame(bounds, scale, pad, whole, max_pixels, base, frame=Frame)
 
 
 def box_frame(bbox, scale=None, pad=0.0, base=DEFAULT_SCALE):
@@ -226,15 +166,7 @@ def box_frame(bbox, scale=None, pad=0.0, base=DEFAULT_SCALE):
     --scale grid the frame is widened outward to it, so that maps of other boxes at the same scale share one
     pixel grid; the log then says so with the frame actually drawn, and the frame keeps the box as given (its
     describe() adds bbox_given, which goes into the sidecar and the Record)."""
-    fr = make_frame(bbox, scale, pad, base=base)
-    given = tuple(float(v) + d for v, d in zip(bbox, (-pad, -pad, pad, pad)))
-    if any(abs(a - b) > 1e-6 for a, b in zip(given, fr.bounds)):
-        fr.given = given
-        log.info("the box %s was widened to the --scale %g grid (the frame of every map at this scale starts on "
-                 "a multiple of %g um): the image covers x %g..%g, y %g..%g, %d x %d px. A box whose edges are "
-                 "multiples of %g is drawn exactly", " ".join(f"{v:g}" for v in given), fr.scale, fr.scale,
-                 fr.xmin, fr.xmax, fr.ymin, fr.ymax, fr.width, fr.height, fr.scale)
-    return fr
+    return mapsmod.box_frame(bbox, scale, pad, base=base, frame=Frame)
 
 
 def frames_for(ds, rois=None, bbox=None, pad=0.0, scale=None, base=None):
@@ -261,14 +193,7 @@ def frames_for(ds, rois=None, bbox=None, pad=0.0, scale=None, base=None):
 def fit_image(png, frame):
     """Crop or pad (black, at the far edges) a tool's PNG to exactly frame.size; returns the size the tool
     wrote. Origins agree, so this keeps alignment."""
-    im = Image.open(png)
-    got = im.size
-    if got != frame.size:
-        canvas = Image.new(im.mode, frame.size, 0)
-        canvas.paste(im.crop((0, 0, min(got[0], frame.width), min(got[1], frame.height))), (0, 0))
-        canvas.save(png)
-        log.debug("%s: %dx%d -> %dx%d", Path(png).name, *got, *frame.size)
-    return got
+    return mapsmod.fit_image(png, frame)
 
 
 # ---------------------------------------------------------------- overlays
@@ -280,15 +205,7 @@ def _rgb(color):
 def add_outline(png, rois, frame, color="#ffffff", width=2):
     """Draw ROI outer boundaries on a frame image. color 'roi' = each ROI's own colour. `frame` is anything
     with to_px(x, y) -> pixel coords: a Frame (raw image) or an orient.Placement."""
-    im = Image.open(png).convert("RGB")
-    d = ImageDraw.Draw(im)
-    for r in rois:
-        c = _rgb(r.color if color == "roi" else color)
-        for poly in getattr(r.geom, "geoms", [r.geom]):
-            x, y = frame.to_px(*np.asarray(poly.exterior.coords).T)
-            pts = list(zip(x.tolist(), y.tolist()))
-            d.line(pts + pts[:1], fill=c, width=int(width), joint="curve")
-    im.save(png)
+    mapsmod.add_outline(png, rois, frame, color, width, _rgb)
 
 
 MASK_RULE = ("a pixel is kept when its centre lies inside the polygon (inside any polygon of the file); every other "
@@ -610,33 +527,11 @@ def _apply_grow(png, info, grow, frame, mask=None, expansion=1.0, applied="after
     return info["grow"]
 
 
-def _font(px):
-    """(font, has_micro): DejaVu Sans from matplotlib when available (has 'µ'), else PIL's default."""
-    try:
-        from matplotlib import font_manager
-        path = font_manager.findfont("DejaVu Sans")
-        try:
-            return ImageFont.truetype(path, px), True
-        except TypeError:     # a Pillow that takes whole pixel sizes only
-            return ImageFont.truetype(path, int(round(px))), True
-    except Exception:     # noqa: BLE001 - any font problem: fall back to the bitmap font
-        px = int(round(px))
-        try:
-            return ImageFont.load_default(size=px), False
-        except TypeError:     # Pillow < 10.1
-            return ImageFont.load_default(), False
+_font = mapsmod.font       # (font, has_micro): DejaVu Sans from matplotlib when available, else PIL's default
 
 
-def expansion_note(expansion):
-    """'expansion-corrected (3x)' for an Expansion factor other than 1, else ''."""
-    e = float(expansion or 1.0)
-    return f"expansion-corrected ({e:g}x)" if e != 1 else ""
-
-
-def scalebar_units(um, expansion=1.0):
-    """Length in Catalog coordinate units of a scale bar of `um` tissue µm: um x the Expansion factor (an expansion
-    assay's coordinates are tissue µm times the factor)."""
-    return float(um) * float(expansion or 1.0)
+expansion_note = mapsmod.expansion_note     # 'expansion-corrected (3x)' for an Expansion factor other than 1, else ''
+scalebar_units = mapsmod.scalebar_units     # a bar of UM tissue µm in Catalog units: UM x the Expansion factor
 
 
 def tissue_um_per_px(frame, expansion=1.0):
@@ -644,30 +539,12 @@ def tissue_um_per_px(frame, expansion=1.0):
     return frame.scale / float(expansion or 1.0)
 
 
-PT_MM = 25.4 / 72           # one typographic point in mm
-SCALEBAR_LABEL_DIV = 22     # default label height: the shorter image side / 22 pixels (at least 10)
-
-
-def scalebar_label_px(size, label_pt=None, print_width_mm=None):
-    """Font size in pixels of the scale-bar label of an image of `size` (W, H) pixels. Default (no label_pt):
-    max(10, shorter side / 22), a size relative to the image, so its size in print depends on how wide the image
-    is printed. With label_pt and print_width_mm (the width the image has on the page): label_pt points in
-    print, i.e. label_pt x (25.4 / 72) mm x (W / print_width_mm) pixels per mm (a fraction of a pixel is kept:
-    the font is scaled to it)."""
-    W, H = int(size[0]), int(size[1])
-    if label_pt is None and print_width_mm is None:
-        return max(10, round(min(W, H) / SCALEBAR_LABEL_DIV))
-    if label_pt is None or print_width_mm is None:
-        raise UserFixableError("the scale-bar label size in print needs both --scalebar-pt (points) and "
-                               "--print-width-mm (the width at which the image is printed)")
-    if not (label_pt > 0 and print_width_mm > 0):
-        raise UserFixableError("--scalebar-pt and --print-width-mm must be > 0")
-    return max(1.0, round(float(label_pt) * PT_MM * W / float(print_width_mm), 2))
-
-
-def scalebar_label_pt(label_px, width_px, print_width_mm):
-    """Points in print of a label of `label_px` pixels on an image `width_px` wide printed `print_width_mm` wide."""
-    return float(label_px) * float(print_width_mm) / float(width_px) / PT_MM
+PT_MM = mapsmod.PT_MM                             # one typographic point in mm
+SCALEBAR_LABEL_DIV = mapsmod.SCALEBAR_LABEL_DIV   # default label height: the shorter image side / 22 pixels (>= 10)
+# Font size in pixels of the scale-bar label: max(10, shorter side / 22), or with --scalebar-pt and
+# --print-width-mm that many points on the page (exit 4 when only one of the two is given, or one is not > 0).
+scalebar_label_px = mapsmod.scalebar_label_px
+scalebar_label_pt = mapsmod.scalebar_label_pt     # points in print of a label of that many pixels
 
 
 def add_scalebar(png, frame, um, color="#ffffff", label=True, expansion=1.0, label_px=None):
@@ -675,33 +552,7 @@ def add_scalebar(png, frame, um, color="#ffffff", label=True, expansion=1.0, lab
     Expansion factor E the bar spans um x E Catalog units and its label adds 'expansion-corrected (Ex)'.
     label_px: font size of the label in pixels (default: scalebar_label_px of the image, shorter side / 22).
     Returns the bar length in pixels."""
-    im = Image.open(png).convert("RGB")
-    d = ImageDraw.Draw(im)
-    W, H = im.size
-    L = scalebar_units(um, expansion) / frame.scale
-    if L > 0.9 * W:
-        log.warning("scale bar of %g um (%d px) is wider than the image (%d px)", um, L, W)
-    side = min(W, H)
-    t = max(2, round(side / 80))
-    m = max(4, round(side * 0.04))
-    x1, y1 = W - m, H - m
-    # pixels x1 - L .. x1 - 1: exactly L pixels wide (PIL rectangles include both corners)
-    d.rectangle([x1 - L, y1 - t, x1 - 1, y1], fill=_rgb(color))
-    if label:
-        f, micro = _font(label_px if label_px else scalebar_label_px((W, H)))
-        lines = [f"{um:g} {'µ' if micro else 'u'}m"]
-        if expansion_note(expansion):
-            lines.insert(0, expansion_note(expansion))
-        gap = 3 if not label_px else max(3, round(label_px * 0.25))
-        y = y1 - t - gap
-        for text in reversed(lines):   # bottom line (the length) just above the bar, the note above it
-            bb = d.textbbox((0, 0), text, font=f)
-            tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = min(x1 - L / 2 - tw / 2, W - 2 - tw)   # centred over the bar, kept inside the image
-            d.text((max(2, tx) - bb[0], y - th - bb[1]), text, fill=_rgb(color), font=f)
-            y -= th + gap
-    im.save(png)
-    return L
+    return mapsmod.add_scalebar(png, frame, um, color, label, expansion, label_px, _rgb)
 
 
 # ---------------------------------------------------------------- helpers
@@ -736,9 +587,7 @@ def _check_overrides(tables, lays):
         raise UserFixableError(f"--colors given for layer(s) {bad} that are not drawn ({[ly.id for ly in lays]})")
 
 
-def _legend(image, layer, ks, names, hexes):
-    return [{"image": Path(image).name, "layer": layer, "K": int(k), "name": n, "color": c}
-            for k, n, c in zip(ks, names, hexes)]
+_legend = mapsmod.legend_rows     # the rows of <out>.<what>.legend.tsv for one image: image, layer, K, name, color
 
 
 def _int_list(s):
@@ -1087,32 +936,30 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
         info["others_as_background"] = True
         info["sidecar"]["others_as_background"] = True
     with tempfile.TemporaryDirectory(prefix="cartoagent-draw-") as td:
-        cmd = ["punkst", "draw-pixel-factors"]
+        src = {}        # the input and colour arguments of cartoagent_lite.maps.draw_factors_args
         if route == "saved-export":
             tsv, _ = M.saved_files(saved)
             pre = str(tsv)[:-4]
-            cmd += ["--in", pre, "--filter", "--result-set", _result_set(pre, lay.decode_id),
-                    "--suppress-kp-warnings"]
+            src.update(prefix=pre, result_set=_result_set(pre, lay.decode_id))
             info["input"] = str(tsv)
         elif route == "fic":
             pre = ds.pixel_decode(lay.model)      # recorded for provenance_record
             idx = ficmod.index_info(pre)
             if idx["three_d"]:
                 raise UserFixableError(f"{pre}.bin is a 3D decode; draw factors reads 2D decodes only")
-            cmd += ["--in", pre, "--binary", "--filter"]
+            src.update(prefix=pre, binary=True)
             info["input"] = f"{pre}.bin"
             info["decode_records"] = "molecules" if idx["single_molecule"] else "pixels"
         elif route == "pmtiles":
             pre = _genes_export(ds, frame, refresh=refresh, decode_ids=[lay.decode_id])
             if pre is None:
                 return None
-            cmd += ["--in", pre, "--filter", "--result-set", _result_set(pre, lay.decode_id),
-                    "--suppress-kp-warnings"]
+            src.update(prefix=pre, result_set=_result_set(pre, lay.decode_id))
             info["input"] = f"{pre}.tsv"
         else:
             tsv = Path(td) / f"{M.safe_name(lay.id)}.kp.tsv"
             info["n_labeled"] = _write_kp_table(ds, lay, frame, tsv, refresh, route=mroute, saved=saved)
-            cmd += ["--in-data", tsv, "--suppress-kp-warnings"]
+            src.update(in_data=tsv)
             info["input"] = str(M.saved_files(saved)[0]) if saved is not None else f"molecule table ({mroute} Route)"
         info["legend"] = legend
         if ks is not None:
@@ -1121,24 +968,18 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
                 sel = dict(zip(ks, hexes))
                 full = colmod.make_table(ctab["K"].astype(int).tolist(),
                                          [sel.get(int(k), oth) for k in ctab["K"]], ctab["name"].tolist())
-                cmd += ["--in-color", colmod.write_punkst_color_table(full, Path(td) / "colors.tsv")]
+                src.update(in_color=colmod.write_punkst_color_table(full, Path(td) / "colors.tsv"))
                 if not others_as_background:
                     info["others"] = oth
             else:
-                cmd += ["--channel-list"] + ks + ["--color-list"] + [h.lstrip("#") for h in hexes]
+                src.update(channels=(ks, hexes))
         else:
-            cpath = colmod.write_punkst_color_table(ctab, Path(td) / "colors.tsv")
-            cmd += ["--in-color", cpath]
+            src.update(in_color=colmod.write_punkst_color_table(ctab, Path(td) / "colors.tsv"))
         if island_smooth and not top_only:
             log.info("--island-smooth implies --top-only")
-        if mode in ("top", "island-smooth"):
-            cmd.append("--top-only")
-        if island_smooth:
-            cmd += ["--island-smooth", int(island_smooth)] + (["--fill-empty-islands"] if fill_empty_islands else [])
-        if min_prob is not None:
-            cmd += ["--min-prob", min_prob]
-        cmd += frame.punkst_args() + ["--out", out_png]
-        tools.run(cmd)
+        tools.run(["punkst", *mapsmod.draw_factors_args(
+            frame, out_png, top_only=mode in ("top", "island-smooth"), island_smooth=island_smooth,
+            fill_empty_islands=fill_empty_islands, min_prob=min_prob, **src)])
     if tools.is_dry_run():
         return info
     info["tool_size"] = list(fit_image(out_png, frame))
@@ -1213,17 +1054,9 @@ def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False,
             log.info("%s has no x/y/gene/count header: columns 0-3 (punkst tiled order)", tsv)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["punkst", "draw-pixel-features", "--in-tsv", tsv, "--in-index", idx, "--icol-x", ix, "--icol-y", iy,
-           "--icol-feature", ig, "--icol-val", ic, "--feature-list"] + genes + \
-          ["--color-list"] + [h.lstrip("#") for h in hexes]
-    if density_background:
-        cmd.append("--density-background")
-        if background_max is not None:
-            cmd += ["--background-max", background_max]
-        if density_quantile is not None:
-            cmd += ["--density-adjust-quantile", density_quantile]
-    cmd += frame.punkst_args() + ["--threads", tools.threads(), "--out", out_png]
-    tools.run(cmd)
+    tools.run(["punkst", *mapsmod.draw_genes_args(
+        frame, out_png, tsv, idx, (ix, iy, ig, ic), genes, hexes, threads=tools.threads(),
+        density_background=density_background, background_max=background_max, density_quantile=density_quantile)])
     info = {"path": str(out_png), "kind": "genes", "genes": genes, "route": route, "molecule_route": route,
             "input": tsv,
             "legend": _legend(out_png, "genes", list(range(len(genes))), genes, hexes)}

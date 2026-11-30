@@ -132,7 +132,7 @@ def run_build(args):
         echo(f"{row['list_order']:>3}  {row['title']:<28} cell {row['cell']:<14} {r['color']}  {row['reason']}")
     echo(f"{len(rois)} ROI(s) for {ds.name}/{ds.sample} -> {out}/per_roi/ ({len(rois)} files for one upload), "
          f"rois_native.json, verification_sheet.tsv" + (", stage_rois.js" if args.stage_js else ""))
-    echo("next: upload per_roi/ in CartoScope (cartoscope-browser skill), fill verdict and note in the sheet, "
+    echo("next: upload per_roi/ in CartoScope (cartoscope-roi-geojson skill), fill verdict and note in the sheet, "
          "then `cartoagent roi review merge`")
     return {"dataset": ds.name, "dataset_id": ds.id, "sample": ds.sample, "catalog_id": cat_id, "zoom": zoom,
             "n_rois": len(rois), "titles": [r["title"] for r in rois], "sheet_columns": R.sheet_columns(sheet_cols),

@@ -75,7 +75,7 @@ def normalize_host(host=None):
     return f"{u.scheme.lower()}://{u.netloc}"
 
 
-#: What a person can do without the browser (skills/cartoscope-browser "Headless first"), named in the exit-4
+#: What a person can do without the browser (skills/cartoscope-roi-geojson reference/cartoagent.md "Headless first"), named in the exit-4
 #: message of a local Dataset that has no verified public copy.
 HEADLESS = (
     ("factor composition of an ROI (ROI Stats > Factor)", ("cartoagent composition -r ROI.geojson",)),

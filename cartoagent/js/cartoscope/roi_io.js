@@ -8,7 +8,7 @@
  *
  * Status: checked live per FUNCTION; uploadRois only for a single-ROI call. This
  * header makes no claim about any one function: look it up in
- * skills/cartoscope-browser/reference/compat.md before calling it.
+ * skills/cartoscope-roi-geojson/reference/cartoagent/compat.md before calling it.
  *
  * CartoScope's Manage panel drives delete and rename. Delete used to write React
  * state directly and reported {deleted: 2} while deleting nothing, because the
@@ -554,7 +554,7 @@
    * name and '.geojson' is appended when missing.
    * padTo > 0 (without saveAs) appends a `_pad` filler property so the serialized
    * result exceeds padTo characters, for agent harnesses that spill large results
-   * to a file; the cartoscope-browser skill documents why and how to read it back.
+   * to a file; the cartoscope-roi-geojson skill documents why and how to read it back.
    */
   function downloadRoisGeojson(opts) {
     return new Promise(function (resolve, reject) {

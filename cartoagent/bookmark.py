@@ -12,7 +12,7 @@ they identify CartoScope's own cloud stack, so they never ship in this repositor
     CARTOAGENT_COGNITO_IDENTITY_POOL <region>:<uuid>
 
 or in ~/.config/cartoagent/cartoscope.json as {"appsync_endpoint": ..., "cognito_identity_pool": ...}. Without
-them every read exits 4 and says so; the fallback is the browser route (the cartoscope-browser skill: open the
+them every read exits 4 and says so; the fallback is the browser route (the cartoscope-roi-geojson skill: open the
 Bookmark link and export its ROIs).
 
 Authentication (measured in carto-ops, docs/appsync_findings.md there): reads go through the Cognito identity
@@ -128,7 +128,7 @@ def not_configured_message(missing, path=None):
             f".amazonaws.com/graphql) and {ENV_POOL} (its Cognito identity pool id, '<region>:<uuid>'), or write "
             f'them to {path} as {{"appsync_endpoint": "...", "cognito_identity_pool": "..."}}. Both values '
             "appear in any CartoScope page's network log; keep them out of every repository. Without them, use "
-            "the browser route instead (cartoscope-browser skill): open the Bookmark link in CartoScope, export "
+            "the browser route instead (cartoscope-roi-geojson skill): open the Bookmark link in CartoScope, export "
             "its ROIs, and pass the exported file to the roi commands")
 
 
@@ -230,7 +230,7 @@ def _post_json(url, body, headers, timeout=TIMEOUT):
                           + (f": {detail}" if detail else "")) from e
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ToolFailure(f"CartoScope API not reachable ({getattr(e, 'reason', e)}); the browser route "
-                          "(cartoscope-browser skill) is the fallback") from e
+                          "(cartoscope-roi-geojson skill) is the fallback") from e
 
 
 def guest_credentials(identity_pool_id, region=None):

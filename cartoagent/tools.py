@@ -1,6 +1,9 @@
 """Locate and run the external tools (punkst > spatula > pmpoint, plus go-pmtiles) and record provenance.
 
-Binary lookup order for tool X: $CARTOAGENT_<X>, extern/<x>/bin/<x> in the checkout, then PATH.
+Binary lookup order for tool X: $CARTOAGENT_<X>, extern/<x>/bin/<x> in the checkout, then PATH. A tool that is
+not found is an error that says what to run: cartoagent never downloads one, and never looks in the working folder
+of a cartoagent-lite script (docs/adr/0022-cartoagent-lite-is-the-base.md; lite's own order, which ends in a
+download, is in cartoagent_lite/punkst_run.py). $CARTOAGENT_PUNKST is the one name both packages read.
 Every external command goes through `run()`, which logs it, honours --dry-run, and is appended to the
 provenance record written by `write_provenance()`.
 """
@@ -74,6 +77,23 @@ def find_binary(tool):
         if local.exists():
             return str(local)
     return shutil.which(tool)
+
+
+# The punkst sub-commands cartoagent runs. punkst has no --version, so `cartoagent doctor` asks an installed punkst
+# for each of them (`punkst <sub-command> --help`) and names the ones it lacks.
+PUNKST_SUBCOMMANDS = ("export-pmtiles", "draw-pixel-factors", "draw-pixel-features", "draw-lowres-factors",
+                      "de-chisq", "multi-conditional-de-pixel", "conditional-de-region-pixel", "tile-op",
+                      "pts2tiles", "tiles2hex", "topic-model", "lda-transform")
+
+
+def punkst_lacks(path=None, subcommands=PUNKST_SUBCOMMANDS):
+    """The sub-commands of `subcommands` that the punkst at `path` (default: the one found) does not have, by
+    cartoagent_lite.punkst_run.missing_subcommands; [] when there is no punkst or the path is not a program."""
+    path = path or find_binary("punkst")
+    if not path or not (os.path.isfile(path) and os.access(path, os.X_OK)):
+        return []
+    from cartoagent import lite
+    return lite.load("punkst_run", needs=("missing_subcommands",)).missing_subcommands(path, subcommands)
 
 
 def binary(tool):

@@ -83,9 +83,22 @@ The Docker image uses exactly these flags on amd64 and `-DENABLE_PORTABLE_BUILD=
 
 ## Using tools installed elsewhere
 
-cartoagent looks for tool X in this order: `$CARTOAGENT_<X>`, then `extern/<x>/bin/<x>`, then `PATH`.
+cartoagent looks for tool X (punkst, pmpoint, spatula, pmtiles) in this order:
+
+1. the variable `CARTOAGENT_<X>`, for example `CARTOAGENT_PUNKST`;
+2. the checkout: `extern/<x>/bin/<x>`, where `scripts/build-tools.sh` puts it;
+3. `<x>` on `PATH`;
+4. when there is none it stops with one sentence that says what to run (`cannot find 'punkst': run
+   scripts/build-tools.sh punkst or set CARTOAGENT_PUNKST`).
+
+cartoagent never downloads a tool, also when one of its commands calls a function of cartoagent-lite, and it never
+looks in the working folder of a lite script. The lite scripts have their own order, which ends in a download of the
+punkst release (`lite/README.md`, section *punkst*). Both read the one name `CARTOAGENT_PUNKST`, so setting it gives
+both packages the same punkst. cartoagent does not read lite's older name `CARTOAGENT_LITE_PUNKST`.
+
 `cartoagent doctor` shows which binary each tool resolves to, and its version: the submodule's `git describe`,
-or `pmtiles version`.
+or `pmtiles version`. punkst has no version option, so `doctor` also asks the punkst it found for each sub-command
+cartoagent runs and prints one line per sub-command that punkst lacks ("this punkst is too old: it has no ...").
 
 ## Updating a tool
 

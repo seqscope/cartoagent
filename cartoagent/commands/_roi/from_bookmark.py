@@ -1,7 +1,7 @@
 """`cartoagent roi from-bookmark`: the ROIs, layer colours and record of a saved CartoScope Bookmark, read headless.
 
 Opt-in (cartoagent.bookmark): it needs CARTOAGENT_APPSYNC_ENDPOINT and CARTOAGENT_COGNITO_IDENTITY_POOL (or
-~/.config/cartoagent/cartoscope.json); without them it exits 4 and names the browser route (cartoscope-browser
+~/.config/cartoagent/cartoscope.json); without them it exits 4 and names the browser route (cartoscope-roi-geojson
 skill) as the fallback. Read only: it never saves, changes or deletes a Bookmark.
 
 Outputs (-o PREFIX):
@@ -41,7 +41,7 @@ def register(sub):
                     "without personal fields (<out>.bookmark.json) and the colours of each factor layer "
                     "(<out>.<layer>.colors.tsv). Opt-in: needs CARTOAGENT_APPSYNC_ENDPOINT and "
                     "CARTOAGENT_COGNITO_IDENTITY_POOL (or ~/.config/cartoagent/cartoscope.json); without them it "
-                    "exits 4, and the browser route (cartoscope-browser skill) is the fallback. ROI assets without "
+                    "exits 4, and the browser route (cartoscope-roi-geojson skill) is the fallback. ROI assets without "
                     "geometry exit 5 and nothing is written. Bookmarks are never changed. For a Bookmark file use "
                     "`cartoagent bookmark read`.")
     p.add_argument("bookmark", metavar="BOOKMARK_ID|URL", type=stripped,
@@ -120,7 +120,7 @@ def run(args):
         lost = ", ".join(str(t) for t in rep["lost_titles"][:10])
         raise ToolFailure(f"Bookmark {bid}: kept {rep['kept']}/{rep['roi_assets']} ROI asset(s); {rep['lost']} had no "
                           f"geometry ({lost}). The stored asset schema may have changed; nothing written. Use the "
-                          "browser route (cartoscope-browser skill) for this Bookmark")
+                          "browser route (cartoscope-roi-geojson skill) for this Bookmark")
     if not fc["features"]:
         raise UserFixableError(f"Bookmark {bid} holds no ROIs; nothing written")
     feats = _select(fc["features"], args.titles, args.title_prefix)
