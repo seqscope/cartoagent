@@ -17,7 +17,8 @@ Tests, sources and callers ("planned" = a command still being ported will call i
                           (commands/de.py), de cells (commands/_de/cells.py).
   Count tails
     hypergeom_tail        exact P(X >= h), X ~ hypergeometric, from integer binomials; -log10 p stays finite far
-                          below 1e-300. carto-ops catalog.py hyper_tail. Callers: genesets ora (genestats.ora);
+                          below 1e-300. carto-ops catalog.py hyper_tail, kept in cartoagent-lite
+                          (cartoagent_lite.catalog). Callers: genesets ora (genestats.ora);
                           annotate packets (annotate/markerref.overlap: Marker reference overlap per label and region).
     poisson_tail          P(X >= n), X ~ Poisson(mu), via the regularized incomplete gamma (relative accuracy kept
                           in the tail). carto-ops home_check.py poisson_upper. Callers: tissue home check
@@ -75,6 +76,7 @@ from scipy import sparse
 from scipy.special import gammainc, log_ndtr, ndtr
 from scipy.stats import rankdata
 
+from cartoagent import lite as _lite
 from cartoagent.errors import UserFixableError
 
 SCALE_FACTOR = 1e4
@@ -142,18 +144,10 @@ def hypergeom_tail(h, N, K, n):
 
     Exact: a ratio of integer binomial sums (math.comb), so a tail far below 1e-300 keeps a finite -log10 p
     (p itself then reads 0.0). h <= 0 gives (1.0, 0.0); h above min(K, n) gives (0.0, inf). Raises ValueError unless
-    0 <= K <= N and 0 <= n <= N. Source: carto-ops cartoops/catalog.py hyper_tail (unchanged).
-    Upstream: candidate (gene-set over-representation)."""
-    if not (0 <= K <= N and 0 <= n <= N):
-        raise ValueError(f"hypergeometric N={N} K={K} n={n}: need 0 <= K, n <= N")
-    if h <= 0:
-        return 1.0, 0.0
-    hi = min(K, n)
-    if h > hi:
-        return 0.0, math.inf
-    num = sum(math.comb(K, i) * math.comb(N - K, n - i) for i in range(h, hi + 1))
-    den = math.comb(N, n)
-    return num / den, max(math.log10(den) - math.log10(num), 0.0)
+    0 <= K <= N and 0 <= n <= N. Source: carto-ops cartoops/catalog.py hyper_tail (unchanged); the code is kept in
+    cartoagent-lite (cartoagent_lite.catalog.hyper_tail) and called here. Upstream: candidate (gene-set
+    over-representation)."""
+    return _lite.load("catalog", needs=("hyper_tail",)).hyper_tail(h, N, K, n)
 
 
 def poisson_tail(n, mu):

@@ -26,14 +26,18 @@ Two packages serve two ways of working, and one is a subset of the other.
   covers the code lite took from it earlier). Code moved between the two packages keeps its licence and needs no note beyond a
   row in the `PROVENANCE.tsv` of the package it moved into, naming where it came from.
 - **One outside program: punkst** (decided 2026-11-30). punkst is the only program outside Python that
-  cartoagent-lite may need; everything else is done in Python. Molecules and pixels are read with punkst. A Python
-  reader of polygon and image PMTiles (cells, hexagons, image rasters) will replace pmpoint and the `pmtiles`
-  program in lite.
+  cartoagent-lite may need; everything else is done in Python. Molecules and pixels are read with punkst. Cell
+  outlines and hexagons are read in Python (`cartoagent_lite/pmtiles_read.py`), and lite calls no pmpoint any more
+  (2026-11-30; `lite/tests/test_only_punkst.py` fails when a lite script or skill starts another program). The
+  reader of image PMTiles is still to come.
 - **Reading data.** Both packages read PMTiles with punkst. Where no punkst is installed, lite downloads the
   punkst release for the machine (Linux x86_64), checks it against the release's checksums and runs it; where no
-  binary can be had, it stops with one sentence that says what to do. A plain Python reader of molecule PMTiles is the later
-  fallback, built only when a real user sits where no punkst runs. cartoagent never downloads punkst: it stops
-  with an error when punkst is missing.
+  binary can be had, it stops with one sentence that says what to do. A plain Python reader of molecule PMTiles
+  (`pmtiles_read.molecule_table`) was built on 2026-11-30, earlier than planned, for one case that was found then:
+  punkst writes a label column empty when the file stores that label as numbers and text, and the public Xenium
+  Prime mouse pup Datasets are such files. `roi_annotate.py` and `conditional.py` use it there, when punkst's table
+  comes back with few labels, and when no punkst can be had; the other lite scripts still stop without punkst.
+  cartoagent never downloads punkst: it stops with an error when punkst is missing.
 - **Where punkst is found** (decided 2026-11-30). One variable name for both packages, `CARTOAGENT_PUNKST`, so
   that setting it gives both the same program. Two ordered rules, each stated in one place for users:
   - **lite** (`lite/README.md`, section *punkst*; the commands pages of the skills that need punkst): the option
@@ -135,7 +139,8 @@ Two packages serve two ways of working, and one is a subset of the other.
      pseudobulk, markers, dot plots, `roi make`, `roi show`, `composition`). Lite's numpy outline finds the same
      regions; its blob outlines differ from cartoagent's by a few per cent of the area. The ROI writers, the
      review figure, the table reader, the label check and the hard pseudobulk counts are lite's too.
-   - Not yet run: the v0.1.3 Linux build itself (tested with a made-up release and on macOS with a local punkst).
+   - Run in a hosted session (Claude Code on the web) by the owner on 2026-11-30, with the interim punkst release:
+     region detection, the dot plot and a Bookmark file, then Dataset search and the factor and gene maps.
 5. Dropped (2026-11-29): packing each lite skill as one folder for claude.ai chat. claude.ai chat is no longer a
    target; Claude Code on the web is the hosted target, and it runs the plugin as it is.
 6. Replace cartoagent's remaining copies of lite code skill by skill.
@@ -171,8 +176,24 @@ Two packages serve two ways of working, and one is a subset of the other.
 
 ## Open
 
-- The Python reader of polygon and image PMTiles is not built yet; until then lite still calls pmpoint and the
-  `pmtiles` program where it reads cells, hexagons or images.
+- The Python reader of polygon PMTiles is built (2026-11-30): `cartoagent_lite/pmtiles_read.py`, standard library
+  and numpy, read over https with urllib. Its `polygon_table` writes the table `pmpoint export-polygon` writes, byte
+  for byte (it keeps pmpoint's y values, which lie 0.0093 µm south of the true ones; `polygons`, `cells` and
+  `hexagons` give the true ones), checked on the public IgAN kidney Dataset and on the whole Xenium Prime mouse pup
+  Sample. `xr_boundaries.py` and `domains.py` read through it and no longer call pmpoint (2026-11-30; their ROI
+  files and partition are byte for byte what they were). `pmpoint.py` is renamed `roi_annotate.py`; it and
+  `conditional.py` read the molecules with punkst (2026-11-30), or with `pmtiles_read.molecule_table` where punkst
+  gives no labels (above, under *Reading data*). Checked against pmpoint on five ROIs each of the public mouse pup
+  (read in Python) and of the public IgAN kidney Dataset (read with punkst), one ROI over a tile corner and one
+  with a side on a tile edge: every count that differs is a molecule within 0.01 µm of the ROI outline (at most 17
+  of 162,473 molecules of an ROI; pmpoint wrote every y 0.0093 µm too far south), and the largest change of a
+  factor's share is 0.03 %. `lite/scripts/compare_roi_annotation.py` repeats the comparison where a pmpoint is
+  given. `CARTOAGENT_LITE_PMPOINT` and the pmpoint finder are gone; `--pmpoint-bin` is accepted and ignored with a
+  note. Not done yet: image tiles are not read. cartoagent keeps pmpoint.
+- punkst's empty label columns are a punkst issue to report to its authors: with a fix, lite reads those Datasets
+  with punkst again (several times faster than the Python reader, which reads about 25,000 molecules a second)
+  with no change of the code beyond the test of
+  the file's own description in `roi_annotate.export_molecules`.
 - The punkst v0.1.3 release has Linux x86_64 builds only, so on a Mac lite uses a punkst the user already
   has. The file names of future macOS and Windows builds (`punkst-<version>-macos-arm64.tar.gz`,
   `punkst-<version>-windows-x86_64.zip`) are lite's assumption and have to be agreed with the punkst authors.
