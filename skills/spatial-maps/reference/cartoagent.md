@@ -50,7 +50,8 @@ detail: [cartoagent/maps.md](cartoagent/maps.md).
 | is the DAPI / H&E on the transcripts? | `raster register <ds> --raster dapi -r <roi>` | `<out>.register.tsv/.json`, `.overlay.png` |
 | the moving Sample in a fixed Sample's frame | `draw <kind> ... --rigid <align>.rigid.json --bbox <fixed box>` | as the kind |
 | whole section above the zoom panels (locator) | `plot panel <zoom>.png .. --overview <whole>.png` | `<out>.panel.png` |
-| several layers in one picture (DAPI, H&E, factors, genes, cells, ROI) | `draw overlay --layer <bottom> --layer ...` (below) | `<out>.overlay.figure.png` + `.caption.md` |
+| several layers in one picture (DAPI, H&E, factors, hexagons, genes, cells, ROI) | `draw overlay --layer <bottom> --layer ...` (below) | `<out>.overlay.figure.png` + `.caption.md` |
+| the view of a Bookmark as a picture | `draw overlay --from <settings>.yaml` or `--from <file>.json` (below) | as above, y up |
 
 ```bash
 cartoagent draw factors -d <ds> -s <sample> -m <model> --cell-model <cm> -r <roi>.geojson --pad 40 --outline \
@@ -81,7 +82,23 @@ cartoagent draw overlay -d <ds> -r <roi>.geojson --layer dapi --layer cells --la
 ```
 
 A few factors in focus: `--layer factors:<model>,only=<K>+<K>`. H&E goes first: `--layer hne --layer cells`.
-`--auto off` keeps the colours as given and only writes a clash into the caption file.
+`--auto off` keeps the colours as given and only writes a clash into the caption file. The model's hexagons, each
+in the colour of its top factor: `--layer hexagons:<model>` (no punkst; the Catalog's `hex` file, else
+`hex_coarse`). Cells filled by cluster: `--layer cells,fill=cluster` (`only=`, `outline=on`).
+
+**The view of a Bookmark.** `--from <settings>.yaml` or `--from <file>.json` draws what CartoScope shows for it: its
+Dataset, its layers in order with their colours, names and hidden factors, its ROIs on top, and the area its view
+shows in a window of `--width` by `--height` screen pixels (default 1600 by 1000; a Bookmark does not hold the window size). The
+picture has y up, as in CartoScope. Leave out `-d`: the Dataset is the Bookmark's, and a `-d` that names another
+Dataset exits 4. ROI files of a settings file are read relative to the settings file. `--layer` adds layers on top,
+`--bbox` draws another area. A wide view (more than 2 µm per screen pixel) leaves gene layers out; a smaller `--bbox`
+or `--layer genes:<gene>` draws them. The caption file lists what the picture does not show as the Bookmark has it; the
+Record names the file and its sha256.
+
+```bash
+cartoagent draw overlay --from <runbook>/common/<NN>-<what>/<name>.bookmark.yaml -o <prefix>
+cartoagent draw overlay --from <file>.bookmark.json --width 1920 --height 1080 --layer cells -o <prefix>
+```
 
 - **Files:** `<prefix>[.<roi>].overlay.figure.png` (the picture, its legend and a scale bar; no caption text),
   `.overlay.caption.md` (the caption: read it and give it with the figure), `.overlay.png` (the stack alone) with

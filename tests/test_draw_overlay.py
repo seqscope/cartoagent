@@ -2,7 +2,9 @@
 Catalog folder with lite's stand-in for punkst (lite/tests/regions_toy.py) and image and cell tiles written with
 lite/tests/pmtiles_toy.py. The command writes lite's five files and a Record that names the layers and the chosen
 values, the stacked picture is byte for byte the lite script's for the same stack, punkst runs through tools.run
-(listed in the Record, and by a dry run), and lite's stops come out as cartoagent's exit codes. Offline."""
+(listed in the Record, and by a dry run), and lite's stops come out as cartoagent's exit codes. Hexagons and cells
+filled by cluster are read with no punkst; --from draws a Bookmark settings file or Bookmark file with its Dataset
+(or the same Dataset as -d), and the Record names the file and its sha256. Offline."""
 
 import io
 import json
@@ -59,11 +61,19 @@ def _catalog(folder):
     solid = np.full((256, 256, 3), (230, 120, 180), np.uint8)
     tiles.write_archive(str(d / "hne.pmtiles"), {(Z, TX, TY): _png(solid)}, tile_type=2, metadata={})
     cells = tiles.vector_tile([{"name": "cells", "features": [
-        {"id": i, "attrs": {"cell_id": f"c{i}", "topK": "1"},
+        {"id": i, "attrs": {"cell_id": f"c{i}", "topK": k},
          "rings": [[(u, v), (u + 600, v), (u + 600, v + 600), (u, v + 600)]]}
-        for i, (u, v) in enumerate([(700, 1000), (1500, 1000), (700, 1800)])]}])
+        for i, (u, v, k) in enumerate([(700, 1000, "1"), (1500, 1000, "1"), (700, 1800, "3")])]}])
     tiles.write_archive(str(d / "toy-boundaries.pmtiles"), {(Z, TX, TY): cells},
                         metadata={"vector_layers": [{"id": "cells", "fields": {"cell_id": "String", "topK": "String"}}]})
+    # two hexagons (squares here): top factor 1 in the west, top factor 2 in the east, stored as two pieces
+    hexes = tiles.vector_tile([{"name": "hex", "features": [
+        {"id": i, "attrs": {"lon": 30.0 + i, "lat": 100.0, "topK": k, "topP": 0.9, str(k): 0.9},
+         "rings": [[(u, 1000), (u + w, 1000), (u + w, 1600), (u, 1600)]]}
+        for i, u, w, k in [(1, 700, 600, 1), (2, 1500, 300, 2), (2, 1800, 300, 2)]]}])
+    tiles.write_archive(str(d / "toyR.pmtiles"), {(Z, TX, TY): hexes},
+                        metadata={"vector_layers": [{"id": "hex", "fields": {k: "Number" for k in
+                                                                              ("lon", "lat", "topK", "topP", "1", "2")}}]})
     return d
 
 
@@ -78,6 +88,31 @@ def toycat(env, monkeypatch):  # noqa: F811
     monkeypatch.setenv("FAKE_PUNKST_SOURCE", mol)
     monkeypatch.setenv("FAKE_PUNKST_LOG", str(log))
     return {"cat": cat, "punkst": punkst, "mol": mol, "log": log, "tmp": env}
+
+
+def _lite(toycat, out, name, *argv):
+    """lite's script on the same Catalog folder; returns its stacked PNG."""
+    r = subprocess.run([sys.executable, str(LITE / "cartoagent_lite" / "overlay.py"), "--catalog-dir",
+                        str(toycat["cat"]), "--name", name, "--out-dir", str(out), "--work",
+                        str(toycat["tmp"] / "lite-work"), "--punkst", toycat["punkst"], *argv],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return out / f"{name}.overlay.png"
+
+
+def _settings(toycat):
+    """A Bookmark settings file beside its ROI file (a relative path), naming the toy Catalog folder."""
+    d = toycat["tmp"] / "unit"
+    d.mkdir(exist_ok=True)
+    (d / "roi.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"title": "patch", "color": "#00ff00"},
+         "geometry": {"type": "Polygon", "coordinates": [[[40, 40], [100, 40], [100, 100], [40, 100], [40, 40]]]}}]}))
+    s = d / "toy.bookmark.yaml"
+    s.write_text(f"title: toy view\ndataset: {toycat['cat']}\nlayers:\n  - kind: background\n    id: dapi\n"
+                 "  - kind: factor\n    id: toyR\n    mode: hex\n"
+                 "rois:\n  - file: roi.geojson\n    color: \"#FF0000\"\n"
+                 "view:\n  box: [20, 20, 120, 120]\n  canvas: [400, 400]\n  margin: 0\n")
+    return s
 
 
 def _draw(argv):
@@ -190,3 +225,73 @@ def test_punkst_is_never_downloaded(toycat, monkeypatch):
     code, res = _draw(["-d", str(toycat["cat"]), *BOX, "--layer", "factors:toyR", "-o", str(out)])
     assert code == 4 and "cannot find 'punkst'" in res["message"], res
     assert not (toycat["tmp"] / "work").exists()
+
+
+def test_hexagons_and_cells_by_cluster_need_no_punkst_and_match_lite(toycat, monkeypatch):
+    monkeypatch.setenv("CARTOAGENT_PUNKST", str(toycat["tmp"] / "no-such-punkst"))
+    out = toycat["tmp"] / "maps" / "hc"
+    layers = ["dapi", "hexagons:toyR,only=1,edge=on", "cells,fill=cluster,only=3,outline=white"]
+    code, res = _draw(["-d", str(toycat["cat"]), *BOX, *[a for x in layers for a in ("--layer", x)], "-o", str(out)])
+    assert code == 0, res
+    rec = json.loads(_files(out)["provenance.json"].read_text())
+    assert rec["external_commands"] == [] and "bookmark" not in rec["inputs"]
+    lay = rec["notes"]["stacks"][0]["layers"]
+    assert lay[1]["hexagons"] == 2 and lay[1]["file"] == "toyR.pmtiles" and lay[2]["fill"] == "cluster", lay
+    monkeypatch.setenv("CARTOAGENT_PUNKST", toycat["punkst"])
+    png = _lite(toycat, toycat["tmp"] / "lite-hc", "hc", "--dataset", toy.ADDR, "--box", "20,20,120,120",
+                *[a for x in layers for a in ("--layer", x)])
+    assert png.read_bytes() == _files(out)["png"].read_bytes()
+
+
+def test_from_a_settings_file_takes_its_dataset_layers_rois_and_view(toycat, monkeypatch):
+    monkeypatch.setenv("CARTOAGENT_PUNKST", str(toycat["tmp"] / "no-such-punkst"))
+    s = _settings(toycat)
+    out = toycat["tmp"] / "maps" / "s"
+    code, res = _draw(["--from", str(s), "-o", str(out)])
+    assert code == 0, res
+    f = _files(out)
+    side = json.loads(f["png.json"].read_text())
+    assert side["stack"] == ["dapi,opacity=0.8", "hexagons:toyR,opacity=0.8", "roi"], side["stack"]
+    assert side["orient"]["flip_y"] is True and side["bookmark"]["form"] == "Bookmark settings file"
+    rec = json.loads(f["provenance.json"].read_text())
+    bm = rec["inputs"]["bookmark"]
+    assert bm["file"] == str(s.resolve()) and bm["sha256"] == tools.sha256_file(s) and bm["rois"] == ["patch"], bm
+    assert rec["notes"]["bookmark"]["window_px"] == [400, 400] and res["result"]["bookmark"]["title"] == "toy view"
+    assert "# toy view (the view of a Bookmark)" in f["caption.md"].read_text(encoding="utf-8")
+    assert "patch\t#ff0000" in f["legend.tsv"].read_text().lower(), "the ROI file read beside the settings file"
+    monkeypatch.setenv("CARTOAGENT_PUNKST", toycat["punkst"])
+    png = _lite(toycat, toycat["tmp"] / "lite-s", "s", "--dataset", toy.ADDR, "--from", str(s))
+    assert png.read_bytes() == f["png"].read_bytes()
+    code, res = _draw(["--from", str(s), "--width", "200", "--height", "200", "--layer", "cells", "-o", str(out) + "w"])
+    assert code == 0, res
+    side = json.loads(Path(f"{out}w.overlay.png.json").read_text())
+    assert side["stack"] == ["dapi,opacity=0.8", "hexagons:toyR,opacity=0.8", "roi", "cells"] and side["bookmark"]["window_px"] == [200, 200]
+
+
+def test_from_a_bookmark_file_and_the_same_dataset_as_d(toycat, monkeypatch):
+    monkeypatch.setenv("CARTOAGENT_PUNKST", str(toycat["tmp"] / "no-such-punkst"))
+    s = _settings(toycat)
+    bf = OV._bf
+    book = toycat["tmp"] / "unit" / "toy.bookmark.json"
+    bf.write(str(s), str(book), fetcher=bf.folder_fetcher(str(toycat["cat"]), bf.parse_address(toy.ADDR).https_folder),
+             dataset=toy.ADDR)
+    bm = json.loads(book.read_text())
+    bm["dataset"]["uri"], bm["dataset"]["yaml"] = str(toycat["cat"]), "catalog.yaml"     # the Catalog folder here
+    book.write_text(json.dumps(bm))
+    out = toycat["tmp"] / "maps" / "j"
+    code, res = _draw(["--from", str(book), "--width", "400", "--height", "400", "-o", str(out)])
+    assert code == 0, res
+    rec = json.loads(_files(out)["provenance.json"].read_text())
+    assert rec["inputs"]["bookmark"]["form"] == "Bookmark file"
+    assert rec["inputs"]["bookmark"]["sha256"] == tools.sha256_file(book)
+    code, res = _draw(["-d", str(toycat["cat"]), "--from", str(book), "-o", str(out) + "d"])
+    assert code == 0, res
+    other = toycat["tmp"] / "other"
+    shutil.copytree(toycat["cat"], other)
+    code, res = _draw(["-d", str(other), "--from", str(book), "-o", str(out) + "x"])
+    assert code == 4 and "The Bookmark is of the Dataset" in res["message"] and "\n" not in res["message"], res
+    assert not Path(f"{out}x.overlay.png").exists()
+    code, res = _draw(["--from", str(toycat["tmp"] / "none.json"), "-o", str(out) + "n"])
+    assert code == 4 and "was not found" in res["message"], res
+    code, res = _draw(["-d", str(toycat["cat"]), *BOX, "--layer", "dapi", "--width", "400", "--height", "400", "-o", str(out) + "n"])
+    assert code == 4 and "--width and --height go with --from" in res["message"], res

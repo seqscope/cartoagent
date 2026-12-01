@@ -9,6 +9,11 @@ module gives it to cartoagent:
   place), punkst found by cartoagent's rule (`tools.binary`, never downloaded), every punkst run through `tools.run`
   (so `--dry-run` lists it and the Record's `external_commands` holds it), the molecule table of a box kept in
   cartoagent's extract cache.
+- The hexagon files and image tiles of a remote Catalog are read with lite's reader at the https address cartoagent
+  gives them (`dataset.to_https`, as `molecules.read_hexagons` does); the hexagon file is `hex`, else
+  `hex_coarse` (lite's `datasets.hexagon_file`).
+- `--from`: lite reads the Bookmark file or settings file (`read_bookmark`) with the Catalog opened here, and
+  `apply_view`, `view_scale` and `as_view` place its layers, area and y direction, as lite's script does.
 - lite's errors come out as cartoagent's: a read that failed is ToolFailure (exit 5), anything else UserFixableError
   (exit 4), with lite's sentence.
 
@@ -21,11 +26,12 @@ from pathlib import Path
 from cartoagent import bookmark_file as cbf, dataset as D, lite as _lite, molecules as M, tools
 from cartoagent.errors import ToolFailure, UserFixableError
 
-_ov = _lite.load("overlay", needs=("parse_layer", "Source", "draw", "write", "plan", "OverlayError"))
+_ov = _lite.load("overlay", needs=("parse_layer", "Source", "draw", "write", "plan", "OverlayError", "read_bookmark",
+                                   "bookmark_dataset", "apply_view", "view_scale", "as_view", "window_of"))
 _lm = _lite.load("maps", needs=("MapsError", "nice_scalebar", "MAX_PIXELS"))
 _lr = _lite.load("regions", needs=("RegionsError", "rings_of", "molecules_prefix"))
 _lp = _lite.load("punkst_run", needs=("PunkstError", "export_pmtiles_args", "too_old_sentence"))
-_lt = _lite.load("pmtiles_read", needs=("TilesError",))
+_lt = _lite.load("pmtiles_read", needs=("TilesError", "open_archive"))
 _bf = _lite.load("bookmark_file", needs=("load_catalog", "parse_address", "folder_fetcher", "BookmarkFileError",
                                          "FetchError"))
 log = logging.getLogger("cartoagent")
@@ -56,6 +62,12 @@ draw = _plain(_ov.draw)
 write = _plain(_ov.write)
 plan = _plain(_ov.plan)
 nice_scalebar = _lm.nice_scalebar
+read_bookmark = _plain(_ov.read_bookmark)
+bookmark_dataset = _plain(_ov.bookmark_dataset)
+apply_view = _plain(_ov.apply_view)
+view_scale = _ov.view_scale
+as_view = _ov.as_view
+window_of = _plain(_ov.window_of)
 
 
 def regions_of(rois):
@@ -104,6 +116,13 @@ class Source(_ov.Source):
     def run(self, args):
         self.binary()
         tools.run(["punkst", *args])
+
+    def archive(self, value):
+        """A PMTiles file the Catalog names: from the Catalog folder on this machine, else at cartoagent's https
+        address of it."""
+        if self.catalog_dir:
+            return super().archive(value)
+        return _lt.open_archive(D.to_https(D.to_s3(self.catalog.link(value))))
 
     def molecules(self, frame):
         """`punkst export-pmtiles` of the frame's box of genes_all.pmtiles, kept in the extract cache."""

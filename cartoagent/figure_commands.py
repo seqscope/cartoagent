@@ -150,7 +150,8 @@ ROWS = [
      "skill": "spatial-maps",
      "example": "cartoagent draw hex -d DS -m MODEL --scale 5 -o OUT"},
     {"id": "map-overlay",
-     "ask": "several layers in one picture: DAPI or H&E under factors, genes or cell boundaries",
+     "ask": "several layers in one picture: DAPI or H&E under factors, hexagons, genes or cells; the view of a "
+            "Bookmark",
      "steps": ["draw overlay"],
      "skill": "spatial-maps",
      "example": "cartoagent draw overlay -d DS -r ROI.geojson --layer dapi --layer factors:MODEL -o OUT"},
@@ -345,9 +346,11 @@ EXAMPLES = {
     "draw overlay": {
         "lines": ["cartoagent draw overlay -d DS -r ROI.geojson --layer dapi --layer factors:MODEL -o OUT",
                   "cartoagent draw overlay -d DS --bbox X0 Y0 X1 Y1 --layer dapi --layer cells "
-                  "--layer genes:GENE1+GENE2 -o OUT"],
+                  "--layer genes:GENE1+GENE2 -o OUT",
+                  "cartoagent draw overlay --from SETTINGS.bookmark.yaml -o OUT"],
         "note": "Layers are listed bottom to top. The first line draws DAPI under the factors of MODEL, the second "
-                "DAPI, cell boundaries and two genes. Read OUT.overlay.caption.md with the figure. " + DS_NOTE},
+                "DAPI, cell boundaries and two genes, the third what a Bookmark settings file or Bookmark file "
+                "shows in CartoScope. Read OUT.overlay.caption.md with the figure. " + DS_NOTE},
     "draw molecules": {
         "lines": ["cartoagent draw molecules -d DS -r ROI.geojson -l LAYER -o OUT",
                   "cartoagent draw molecules -d DS --density --scale 5 -o OUT"],

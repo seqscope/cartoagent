@@ -54,6 +54,12 @@ source the writer used. With draft names, the title or description of the Bookma
 - The settings file and the ROI files it names live in the Runbook, beside each other, in the unit that makes the
   regions (`<runbook>/common/<NN>-<what>/`, or `<runbook>/rois/` for hand-made ROI files); paths in the settings
   are relative to the settings file. There is no implied ROI folder: name every ROI file.
+
+**A picture of the view.** `cartoagent draw overlay --from <settings>.yaml -o <prefix>` (or `--from <file>.json`)
+draws what the Bookmark shows in CartoScope, y up: its layers, colours, ROIs and view, in a window of `--width` by `--height`
+screen pixels (default 1600 by 1000). The Dataset is the Bookmark's; a `-d` that names another one exits 4. ROI files
+are read relative to the settings file, as `bookmark write` reads them. The caption file lists what was not drawn;
+the Record names the file and its sha256. Skill `spatial-maps`, `reference/cartoagent.md`, has the rest.
 - The Bookmark file goes to the unit's `results/`. `bookmark write` and `bookmark check --report` are steps of a
   notebook, with a note above them saying what the Bookmark shows; the check's table sits beside the file.
 - A file that came back from CartoScope (downloaded by the user or by `script download`) is kept as it came, under

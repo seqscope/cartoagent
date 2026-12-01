@@ -131,7 +131,9 @@ Two packages serve two ways of working, and one is a subset of the other.
   hexagons before this date can differ slightly; `docs/guides/analysis-commands.md` (*Results from hexagons made
   before 2026-11-30*) says how.
 - **Several layers in one picture** (2026-11-30): `cartoagent draw overlay` runs lite's `overlay.py` code (`cartoagent/overlay.py`) with cartoagent's Dataset arguments, cache, punkst rule, exit codes and a Record; on the
-  public IgAN kidney Dataset its pictures are byte for byte the lite script's.
+  public IgAN kidney Dataset its pictures are byte for byte the lite script's. Since 2026-12-01 it also draws
+  hexagons and cells filled by cluster, and the view of a Bookmark (`--from`, lite's `read_bookmark`; the Dataset
+  is the Bookmark's, the Record names the file and its sha256).
 - **The hexagon file of a model** (2026-11-30): the Catalog's `hex`, else `hex_coarse` (older Catalogs; hexagons that
   do not overlap), never `hex_fine` (they overlap); one rule, lite's `datasets.hexagon_file`, used by both packages.
 

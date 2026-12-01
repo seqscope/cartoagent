@@ -128,7 +128,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | map of cell outlines coloured by cluster | `draw cells` | `spatial-maps` |
 | map of single molecules as points | `draw molecules` | `spatial-maps` |
 | hexagon map of a whole Sample, or one factor as a heat map | `draw hex` | `spatial-maps` |
-| several layers in one picture: DAPI or H&E under factors, genes or cell boundaries | `draw overlay` | `spatial-maps` |
+| several layers in one picture: DAPI or H&E under factors, hexagons, genes or cells; the view of a Bookmark | `draw overlay` | `spatial-maps` |
 | several images side by side at one scale, with titles, a scale bar and legends | `plot panel` | `display-items` |
 | one page from finished panels: rows, stacked panels, letters, a height limit, PNG / TIFF / PDF | `figures compose` | `display-items` |
 | review map of regions (ROIs) on the tissue | `roi show` | `define-regions` |
