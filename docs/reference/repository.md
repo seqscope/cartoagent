@@ -43,6 +43,7 @@ cartoagent/                       Python package
   bookmark_file.py                Bookmark files: the code of cartoagent-lite (lite/cartoagent_lite/bookmark_file.py) with exit-4 / exit-5 errors and a fetcher over cartoagent's cache
   lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty; switches lite's punkst download off
   maps.py                         the pixel grid (Frame), outline, scale bar, legend rows and punkst arguments of `draw factors|genes`: cartoagent-lite's (lite/cartoagent_lite/maps.py) with exit-4 errors and notes on cartoagent's logger
+  overlay.py                      `draw overlay`: cartoagent-lite's layered picture (lite/cartoagent_lite/overlay.py) read through cartoagent's cache and punkst, with exit-4 / exit-5 errors
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
   stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
   samplestats.py                  Sample-level analyses (one Sample = one observation): Factor shares, abundance shift between
@@ -141,6 +142,7 @@ cartoagent/                       Python package
     raster.py                     `raster show|crop|register`: raster PMTiles of a Sample (basemaps, model rasters); registration check
     qc.py                         `qc nuclear|artefact`: does a gene pile up on nuclei; is a gene ambient / chip-lawn RNA (unassessable without off-tissue molecules)
     draw.py                       `draw factors|genes|cells|hex|raster|molecules`: pixel-aligned PNG maps
+                                  (plugin in _draw/: overlay, several layers in one picture over cartoagent/overlay.py)
     composition.py                `composition`: label mass, fraction and coverage per ROI and Layer
     crosstab.py                   `crosstab`: two Layers per ROI, log2(obs/exp) and punkst p-values
     pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs

@@ -50,6 +50,7 @@ detail: [cartoagent/maps.md](cartoagent/maps.md).
 | is the DAPI / H&E on the transcripts? | `raster register <ds> --raster dapi -r <roi>` | `<out>.register.tsv/.json`, `.overlay.png` |
 | the moving Sample in a fixed Sample's frame | `draw <kind> ... --rigid <align>.rigid.json --bbox <fixed box>` | as the kind |
 | whole section above the zoom panels (locator) | `plot panel <zoom>.png .. --overview <whole>.png` | `<out>.panel.png` |
+| several layers in one picture (DAPI, H&E, factors, genes, cells, ROI) | `draw overlay --layer <bottom> --layer ...` (below) | `<out>.overlay.figure.png` + `.caption.md` |
 
 ```bash
 cartoagent draw factors -d <ds> -s <sample> -m <model> --cell-model <cm> -r <roi>.geojson --pad 40 --outline \
@@ -58,6 +59,37 @@ cartoagent draw genes  -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 2 -
 cartoagent raster show -d <ds> -s <sample>                       # rasters, kind, zooms, µm/px, bounds
 cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.25 --raster dapi -o ...
 ```
+
+## Several layers in one picture
+
+`cartoagent draw overlay` draws the stacks of `SKILL.md` section 6 with lite's code: the same Dataset, box, scale and
+layers give the same picture as the lite script. It adds the usual cartoagent parts: `-d` takes an Alias, a
+CartoStore id or an address, `-s` picks the Sample, punkst is found as for every other command (never downloaded),
+the molecules are cached, and a Record (`<out>.overlay.provenance.json`) names the layers and every chosen value.
+
+`--layer` is given once per layer, bottom first; the settings of a layer follow it after commas (`reference/lite.md`,
+section 4, has the table). The region is `-r <roi>.geojson` (one picture per ROI, `--pad` 40 by default, the outline
+on top) or `--bbox X0 Y0 X1 Y1` (one picture). The six usual stacks:
+
+```bash
+cartoagent draw overlay -d <ds> -r <roi>.geojson --layer dapi --layer factors:<model> -o <prefix>
+cartoagent draw overlay -d <ds> -r <roi>.geojson --layer dapi --layer genes:<GENE1>+<GENE2> -o <prefix>
+cartoagent draw overlay -d <ds> -r <roi>.geojson --layer dapi --layer cells -o <prefix>
+cartoagent draw overlay -d <ds> -r <roi>.geojson --layer factors:<model> --layer cells -o <prefix>
+cartoagent draw overlay -d <ds> -r <roi>.geojson --layer cells --layer genes:<GENE1>+<GENE2> -o <prefix>
+cartoagent draw overlay -d <ds> -r <roi>.geojson --layer dapi --layer cells --layer genes:<GENE1>+<GENE2> -o <prefix>
+```
+
+A few factors in focus: `--layer factors:<model>,only=<K>+<K>`. H&E goes first: `--layer hne --layer cells`.
+`--auto off` keeps the colours as given and only writes a clash into the caption file.
+
+- **Files:** `<prefix>[.<roi>].overlay.figure.png` (the picture, its legend and a scale bar; no caption text),
+  `.overlay.caption.md` (the caption: read it and give it with the figure), `.overlay.png` (the stack alone) with
+  its `.json`, `.overlay.legend.tsv`, and the Record `<prefix>.overlay.provenance.json`.
+- **In a Runbook** the files go where the other maps go: `-o <runbook>/common/<NN>-<what>/cache/maps/<name>` while
+  exploring, and the `results/` of that unit when a notebook step makes it.
+- Factor names are the Catalog's (`--names` and the Runbook's Names tables are not applied here); the caption file
+  says when they are draft names. The Catalog address of a Dataset in another bucket than S3 is not read.
 
 ## Frame and scale
 
@@ -141,7 +173,8 @@ cartoagent draw raster -d <ds> -s <sample> -r <roi>.geojson --pad 40 --scale 0.2
   the user; never use the all-factor colours for a locator. Too bright a context colour outshines the story; one as
   dark as the background cannot be told apart from it: look at both before choosing.
 - **Under the view, the image:** when the Catalog has DAPI (or H&E), draw the same field with `draw raster` in the
-  same frame (same `-r`/`--bbox`, `--pad`, `--orient`) and place it under or beside the factor view.
+  same frame (same `-r`/`--bbox`, `--pad`, `--orient`) and place it beside the factor view, or stack both in one
+  picture with `draw overlay`.
 - **A density basemap is not a stain.** The `sge` basemap and `draw molecules --density` show transcript density:
   they outline tissue, lumens and crypts but are not DAPI or H&E. Say so in the caption. When the Catalog has no
   H&E, say so instead of implying one.

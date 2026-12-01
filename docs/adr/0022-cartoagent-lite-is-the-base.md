@@ -130,6 +130,8 @@ Two packages serve two ways of working, and one is a subset of the other.
   such a file go on working. The fic Route (a Run directory's results table) did not change. Results made from
   hexagons before this date can differ slightly; `docs/guides/analysis-commands.md` (*Results from hexagons made
   before 2026-11-30*) says how.
+- **Several layers in one picture** (2026-11-30): `cartoagent draw overlay` runs lite's `overlay.py` code (`cartoagent/overlay.py`) with cartoagent's Dataset arguments, cache, punkst rule, exit codes and a Record; on the
+  public IgAN kidney Dataset its pictures are byte for byte the lite script's.
 - **The hexagon file of a model** (2026-11-30): the Catalog's `hex`, else `hex_coarse` (older Catalogs; hexagons that
   do not overlap), never `hex_fine` (they overlap); one rule, lite's `datasets.hexagon_file`, used by both packages.
 
@@ -145,7 +147,7 @@ Two packages serve two ways of working, and one is a subset of the other.
    as its worked example:
    - `cartoagent_lite.punkst_run` finds punkst (`--punkst`, `CARTOAGENT_LITE_PUNKST`, since 2026-11-30
      `CARTOAGENT_PUNKST` first, an earlier download, `PATH`)
-     or, on Linux x86_64, downloads the v0.1.3 release for the CPU, uses it only when it matches the release's
+     or downloads the release build for the machine (v0.1.4 since 2026-11-30: Linux x86_64 and macOS), uses it only when it matches the release's
      `SHA256SUMS`, and runs `export-pmtiles` and `de-chisq`. Elsewhere it stops with one sentence. The plain
      Python reader is not built (see *Reading data*).
    - `cartoagent_lite.regions` finds regions where chosen factors dominate with numpy alone (no scipy, no
@@ -214,9 +216,9 @@ Two packages serve two ways of working, and one is a subset of the other.
   with punkst again (several times faster than the Python reader, which reads about 25,000 molecules a second)
   with no change of the code beyond the test of
   the file's own description in `roi_annotate.export_molecules`.
-- The punkst v0.1.3 release has Linux x86_64 builds only, so on a Mac lite uses a punkst the user already
-  has. The file names of future macOS and Windows builds (`punkst-<version>-macos-arm64.tar.gz`,
-  `punkst-<version>-windows-x86_64.zip`) are lite's assumption and have to be agreed with the punkst authors.
+- punkst v0.1.4 (2026-11-30) has builds for Linux x86_64 and macOS and holds the https fix; lite downloads from it.
+  It has no Windows build, so on Windows lite uses a punkst the user already has. The file name of a future
+  Windows build (`punkst-<version>-windows-x86_64.zip`) is lite's assumption.
 - A Record does not say which punkst ran beyond its path in `external_commands` and the git description of
   `extern/punkst`. A field for it (path, sha256, release) and a `runbook check` warning when one Runbook used two
   are a later job, since they change every Record.

@@ -677,6 +677,11 @@ BASELINE_OPTIONS = {
         '--sample --scale --scale-bar --scale-bar-pt --scalebar --scalebar-pt --seed --set --source '
         '--spec --text --unlabeled'
     ),
+    'draw overlay': (
+        '--auto --bbox --caption-file --caption-hide --caption-text --dataset --dump-spec --hide-text '
+        '--layer --list-caption --list-caption-fields --list-texts --no-scalebar --out --pad --roi '
+        '--runbook --sample --scale --scale-bar --scalebar --set --spec --text'
+    ),
     'draw raster': (
         '--background --bbox --caption-file --caption-hide --caption-text --dataset --draft-names '
         '--dump-spec --hide-text --list-caption --list-caption-fields --list-texts --mask-roi --names '
