@@ -138,6 +138,33 @@ Two packages serve two ways of working, and one is a subset of the other.
 - **`compare-conditions` is a shared skill, composition first** (2026-12-01): `cartoagent_lite/composition.py` holds the weights of a molecule (weighted over its three most probable factors, the default, or hard), the composition table, its summary and the choice of the bar segments, and reads the molecules inside ROIs or boxes with the labels of several pixel models (one punkst export per region); `cartoagent composition` and `plot composition` call it, and their files on the public IgAN kidney Dataset are byte for byte what they were. Gene sets, label groups, whole Samples, the fic Route and every test stay in cartoagent (cell clusters followed the same day, with the crosstab).
 - **`compare-annotations` is a shared skill, the crosstab first** (2026-12-01): `cartoagent_lite/crosstab.py` holds the joint mass of two layers, the crosstab table, the agreement of the two layers (NMI and ARI of the joint table, a description and not a test), the choice of the rows and columns a figure shows, and a plain heatmap; `composition.py` gained the join of a cell model's clusters to the molecules (`<cell model>-cell`: the molecule's `cell_id` against the cells file's `topK`, both read with punkst). `cartoagent crosstab`, `plot crosstab`, the cell-label join and `compare-models --spatial` call them, and their files on the public IgAN kidney Dataset are byte for byte what they were. Lite's table also has rows for the molecules in no cell and in a cell without a cluster. punkst's p-values, `--pool`, label groups, whole Samples, the dot style, marker shares, the ceiling, the Sankey and the fic Route stay in cartoagent. Found on the way: punkst writes `topK` empty for every cell of a tile in which one cell's value is text, so both packages lose those cells' clusters (in one region of the IgAN Dataset, 209 of 1,137 cells and 35 % of the molecules); lite prints a note and can fill them with its Python reader (`--fill-cell-labels`), cartoagent does not yet.
 - **Genes that differ between two regions are in lite** (2026-12-01): `cartoagent_lite/region_de.py` runs punkst's `conditional-de-region-pixel` for two regions (one ROI or a set of ROIs each) and one factor model, writes the table per factor and gene, the abundance table, a plain volcano figure with a caption file and a settings file with every threshold, and with `--screen` the quick screen (punkst `de-chisq` with two count tables). The argument lists are in `punkst_run` (`conditional_de_region_args`, `pixel_source_args`, `de_chisq_pair_args`). `cartoagent de region`, `plot de` and `markers --compare` call them: the tidy tables (`tidy_pixel`, `tidy_da`, `tidy_compare`), which rows a volcano colours, which genes it names, the top of its axis and where the names go are lite's; cartoagent passes its own false discovery rate (`stats.bh_from_log10p`; lite has a numpy one that gives the same values) and keeps the drawing of `plot de`, Records, the fic Route, one ROI against the whole Sample, `--perm`, `--rest`, Samples (`de samples`, `da samples`), `de genes` and cell types. On the public IgAN kidney Dataset cartoagent's files are byte for byte what they were, and lite's tables are byte for byte cartoagent's. No Python test moved.
+- **Label groups, marker shares and Sankey flows are in lite** (2026-12-01): `cartoagent_lite/groups.py` holds the
+  groups table (reading, checking, the rules), the remapping of a molecule table's label slots and the group columns of
+  the composition and crosstab tables, and `composition.py`, `crosstab.py` and `marker_shares.py` take `--groups`;
+  `cartoagent_lite/marker_shares.py` holds the gene sets, their matching labels and the shares table (`composition
+  --gene-sets`), with a plain bar figure; `cartoagent_lite/sankey.py` holds the alluvial drawing, the lumping and the
+  order of the nodes, and draws a crosstab table as flows between two layers. `cartoagent groups show`, `composition
+  --groups | --gene-sets`, `crosstab --groups`, `plot marker-shares --match` and `sankey` call them; on the public IgAN
+  kidney Dataset their files are byte for byte what they were (128 files), except two crashes that are now fixed
+  (`groups draft` when no label matches a rule; `plot marker-shares --match` on a table whose match column is empty).
+  `groups draft`, the colour tables of `draw --groups`, the grouping of finished tables by `plot`, the marker ceiling,
+  gene sets from outside sources, three-layer Sankeys, `--group-mode color` and the Sankey's molecule sums stay in
+  cartoagent (its Sankey shares each molecule's probabilities so that they add up to 1 and keeps `Unlabeled` nodes; a
+  lite Sankey of a crosstab differs by well under 1 % of the molecules).
+- **The Samples of a Multi-sample dataset are in lite** (2026-12-02): `cartoagent_lite/samples.py` opens a
+  Multi-sample dataset and its Samples (`datasets.sample_addresses`; `bookmark_file.load_catalog` takes one Sample's
+  Catalog when asked), reads a Sample sheet file, and holds every Sample-level table that was in
+  `cartoagent/samplestats.py` (shares, contrasts, the test between groups, patterns, pairs, replicates, the Sample
+  profiles) and the strip figure of `plot da`; its script writes a first Sample sheet, the abundance tables with the
+  figure, and the profile. `cartoagent_lite/sample_de.py` runs punkst's `multi-conditional-de-pixel` for two groups
+  of Samples with one region per Sample, on `region_de.py`'s tables and volcano; the contrast file and the argument
+  list (`punkst_run.multi_conditional_de_args`) moved from `commands/de.py`. The tests written in Python that both
+  packages need are in one lite file, `cartoagent_lite/stat_tests.py` (ADR 0002, amended the same day);
+  `region_de.fdr_from_log10p` and the home check's `bh` call it. `cartoagent da samples`, `samples profile`,
+  `plot da` and `de samples` call lite; on two public Multi-sample datasets their files are byte for byte what they
+  were (97 files), and lite's abundance and profile tables are byte for byte cartoagent's. Whole Samples, pois / nb,
+  `--blocks`, `--composition`, the Sample sheet in `runbook.yaml` and cell types stay in cartoagent. The lite
+  scripts for one Sample still refuse a Sample of a Multi-sample dataset.
 - **The hexagon file of a model** (2026-11-30): the Catalog's `hex`, else `hex_coarse` (older Catalogs; hexagons that
   do not overlap), never `hex_fine` (they overlap); one rule, lite's `datasets.hexagon_file`, used by both packages.
 
@@ -200,6 +227,19 @@ Two packages serve two ways of working, and one is a subset of the other.
    layer, ROIs (titles, colours, a hole) and given factor names and colours; a file downloaded from each restored
    session checked clean against its settings. What the site showed and what is still untested is in the limits
    section of skill `cartoscope-bookmark`.
+- **One set of K rules, in lite** (2026-12-02): ChangHee Lee's `cartoagent_lite/ksuggest.py` (K_low and K_fine from
+  repeated local fits) also judges one published model per K: `suggest` and `rule_text` take no stability column,
+  `k_rules` applies both rules to a table of models, `twin_pairs` gives the near-duplicate pairs of one model, and
+  the 6 nearest hexagons are found in numpy (`cartoagent_lite/nearest.py`). `cartoagent/modelqc.py` had an adapted
+  copy of these rules; it now calls them, and its `align_hexes` is `k_report.common_hexagons`.
+  `cartoagent_lite/k_report.py` is the script for the published models of a Dataset: near-empty factors first
+  (the owner's rule of thumb: the fits saturate, so prefer the larger K and check its near-empty factors), then
+  coherence, near-duplicate pairs and the two rules, with a table, a plain figure and a settings file; it reads the
+  model tables and the hexagon files, no punkst. On the public IgAN kidney Dataset `models qc` gives the counts,
+  flags and verdicts it gave; only the 6-NN coherence moves, by at most 0.002 per Model, because a third of the
+  hexagons have two hexagons equally far in sixth place and numpy takes them in the order of their coordinates where scipy's
+  tree took either. Seed groups, artefact genes, the block maps, the screen, the step rule on cells, Parameter files and
+  Records stay in cartoagent.
 
 ## Open
 

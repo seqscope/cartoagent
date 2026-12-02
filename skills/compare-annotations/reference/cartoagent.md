@@ -10,11 +10,17 @@ same regions, layers and weights the columns `roi` to `both_coverage` of the cro
 cartoagent adds `sample` and `dataset`. Differences: lite's table also has rows for the molecules in no cell and in a
 cell without a cluster (here that is `composition --seg-metrics`); lite can fill the clusters of cells that punkst
 returned without one (cartoagent does not: watch the log line "... in cells without a label"); and cartoagent alone
-has punkst's p-values (`log10p`), `--pool`, `--groups`, whole Samples, Multi-sample pooling, the dot style, marker
-shares, the ceiling and the Sankey. `plot crosstab` chooses the rows and columns it shows (`--min-share`,
-`--top-rows`, `--rows`) with lite's rule and draws them itself. In `SKILL.md`, "the crosstab" is `crosstab` and `plot
-crosstab`, "molecules in no cell" is `composition --seg-metrics`, and "composition" is `composition` and `plot
-composition`.
+has punkst's p-values (`log10p`), `--pool`, whole Samples, Multi-sample pooling, the dot style and the ceiling.
+`plot crosstab` chooses the rows and columns it shows (`--min-share`, `--top-rows`, `--rows`) with lite's rule and
+draws them itself. Label groups are lite's code too: the groups table, its rules, the remapping and the group
+columns of `composition --groups` and `crosstab --groups` (lite: `groups.py` and `--groups`; `groups draft`, `draw
+--groups` and the grouping of finished tables by `plot` are cartoagent's). So are marker shares (`composition
+--gene-sets` gives the numbers of lite's `marker_shares.py`; `plot marker-shares` draws them its own way) and the
+drawing of the Sankey (`sankey` reads the molecules itself, shares each molecule's probabilities so that they add up
+to 1 and has `Unlabeled` nodes; lite's `sankey.py` draws a crosstab table). In `SKILL.md`, "the crosstab" is
+`crosstab` and `plot crosstab`, "molecules in no cell" is `composition --seg-metrics`, "composition" is `composition`
+and `plot composition`, "label groups" is `groups draft|show` and `--groups` (section 2), "marker shares" is
+`composition --gene-sets` and `plot marker-shares` (section 1b), and "Sankey flows" is `sankey` (section 2).
 
 **Scope in full.** Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level
 programs vs segmented-cell clusters vs the same cluster profiles decoded per pixel vs external labels. Covers one

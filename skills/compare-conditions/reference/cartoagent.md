@@ -8,15 +8,25 @@ would leave results with no Record. Use them only when the user asks for that.
 the same regions, pixel layers and weights the columns `roi` to `labeled_mass` hold the same numbers, and cartoagent
 adds `sample` and `dataset`. `plot composition` chooses its bar segments (`--top`, `--min-fraction`, `--keep`) with
 lite's rule and draws them itself, with keys, coverage, Figure specs and label groups. Cell-cluster layers
-(`<cell model>-cell`) are joined with the same code as in lite. Composition of gene sets (`--gene-sets`), of label
-groups (`--groups`), of a whole Sample and on a local Run directory are cartoagent's alone.
+(`<cell model>-cell`) are joined with the same code as in lite. Label groups (`--groups`) and marker shares of gene
+sets (`--gene-sets`) are lite's code too (lite: `--groups`, `marker_shares.py`; skill `compare-annotations`); the
+composition of a whole Sample and on a local Run directory are cartoagent's alone.
 
 `de region` and `markers --compare` build punkst's arguments and their tidy tables with the same code as the lite
 script `region_de.py` (the test and `--screen`): for the same regions, model and thresholds the tables hold the
 same text. `plot de` takes from lite which rows are significant, which genes are named, the top of the axis and
 where the names go, and draws the figure itself (facet counts, Figure specs, the dot style). cartoagent's false
-discovery rate is `stats.bh_from_log10p`. One ROI against the whole Sample, `--perm`, `--rest`, the fic Route,
-Samples (`de samples`, `da samples`), `de genes` and cell types are cartoagent's alone. In `SKILL.md`,
+discovery rate is `stats.bh_from_log10p` (lite's `stat_tests.py`). `da samples`, `samples profile` and
+`plot da` compute their tables, tests and figure with the same code as the lite script `samples.py`
+(`abundance`, `profile`): for the same Samples, model and Sample sheet the numbers are the same. `de samples`
+builds punkst's arguments and its contrast file with the code of the lite script `sample_de.py`, which takes two
+groups from a Sample sheet and one region per Sample; `de samples --contrast` on that script's
+`.contrast.tsv` gives the same table. One ROI against the whole Sample, `--perm`, `--rest`, the fic Route,
+whole Samples (`de samples` with no ROI, `--method pois|nb`), every pair of Samples in one run, `da samples
+--blocks` and `--composition`, the Sample sheet in `runbook.yaml`, `de genes` and cell types are cartoagent's
+alone. In `SKILL.md`, "a first Sample sheet" has no command here (write the sheet with the user; `samples
+profile` gives evidence for it), "the profile of every Sample" is `samples profile`, "one region per Sample" is
+`de samples` with `-r SAMPLE=roi.geojson` or `--contrast`,
 "composition of regions" is `composition` and `plot composition`, "genes that differ within each factor" is
 `de region` (two regions) / `de samples`, "the volcano figure" is `plot de`, "a quick screen" is
 `markers --compare`, "with no model" is `de genes`, "abundance across Samples" is `da samples`, and "one cell type
@@ -33,7 +43,7 @@ conclude. Use for "what differs between X and Y", "disease vs control", "which g
 in disease", "donor effect", "replicates", "gene-set enrichment", "gradient around a structure".
 
 All within-Factor gene tests come from punkst (its conditional DE models unit-to-unit variation and corrects for
-inflation). The Python tests are the few in `cartoagent/stats.py` that punkst lacks: the Sample-level abundance test
+inflation). The Python tests are the few reached through `cartoagent/stats.py` that punkst lacks: the Sample-level abundance test
 of `da samples`, the cell-level Wilcoxon of `de cells`, the label-free block test of `de genes`, the distance trend
 tests of `profile distance` and the hypergeometric test of `genesets ora`. Never compute
 other p-values in Python. Which punkst test each command runs, its assumptions and defaults, and which test answers

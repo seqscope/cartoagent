@@ -20,7 +20,7 @@ cartoagent/                       Python package
   fitprep.py                      punkst-format fit inputs from Catalog data: fit prep, hexagon units, punkst fit calls
   molecules.py                    ROI Extracts (molecules, hexagons, cells, boundaries) and the Extract cache; the table reader, label shares and the punkst export arguments are cartoagent-lite's (lite/cartoagent_lite/region_counts.py, punkst_run.py)
   layers.py                       per-molecule Layer labels (top-k K, P pairs)
-  groups.py                       label groups that make the labels of different Layers comparable
+  groups.py                       label groups that make the labels of different Layers comparable (the table, rules and remapping are cartoagent-lite's groups.py)
   names.py                        Names tables: read, check, approve/reject single rows, export; factor-name precedence
   labels.py                       Labels store: naming passes, independent checks, notes, build keys
   params.py                       Parameter files: tuned gate values with class and source; flag > file > default
@@ -28,7 +28,7 @@ cartoagent/                       Python package
   profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
   profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
   axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString
-  markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share
+  markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share (cartoagent-lite's marker_shares.py)
   ceiling.py                      marker ceiling: per-unit majority oracle on cells or square bins vs a Layer's actual share
   hosts.py                        where a Factor's signal sits in one Layer: whole-signal hosts, compartment means, gene hosts
   coloc.py                        co-localization, labels next to each other: pixel tokens, pair counts within radii and rings, the quasi-independence null, self pairs against random labelling, windows and bootstrap, the directed label x label table (contacts), calls and replication
@@ -37,7 +37,7 @@ cartoagent/                       Python package
   genesets_fetch.py               MSigDB gene-set downloads (`genesets fetch msigdb`): release and collection names, HTTPS download, sha256 manifest and cache, licence note
   singlecell.py                   cells as single-cell data: 10x MEX I/O, per-cell accumulation, DE sample groups
   compare.py                      correspondence between two Models (compare-models; descriptive)
-  modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
+  modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors and the region and programs K rules (cartoagent-lite's ksuggest.py, called here), best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), step rule
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
   sections.py                     Tissue sections: the code of cartoagent-lite (lite/cartoagent_lite/sections.py) with exit-4 errors and cartoagent's review figure style
   bookmark_file.py                Bookmark files: the code of cartoagent-lite (lite/cartoagent_lite/bookmark_file.py) with exit-4 / exit-5 errors and a fetcher over cartoagent's cache
@@ -45,8 +45,8 @@ cartoagent/                       Python package
   maps.py                         the pixel grid (Frame), outline, scale bar, legend rows and punkst arguments of `draw factors|genes`: cartoagent-lite's (lite/cartoagent_lite/maps.py) with exit-4 errors and notes on cartoagent's logger
   overlay.py                      `draw overlay`: cartoagent-lite's layered picture (lite/cartoagent_lite/overlay.py) read through cartoagent's cache and punkst, with exit-4 / exit-5 errors
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
-  stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
-  samplestats.py                  Sample-level analyses (one Sample = one observation): Factor shares, abundance shift between
+  stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient); BH, the rank-sum permutation test and the ICC are cartoagent-lite's (lite/cartoagent_lite/stat_tests.py)
+  samplestats.py                  Sample-level analyses (one Sample = one observation; the functions are cartoagent-lite's samples.py): Factor shares, abundance shift between
                                   groups, blocks, pairs, replicate ICC classes; whole-Sample profiles and sex check
   raster.py                       raster PMTiles crops (DAPI, TopACT, pixel-factor rasters) as PNG
   qc.py                           descriptive quality checks: nuclear pile-up of genes on a stain crop (Otsu nuclei, anchor registration shift), lawn artefact genes (lawn ratio, share correlations with a reference set)
@@ -147,7 +147,7 @@ cartoagent/                       Python package
     crosstab.py                   `crosstab`: two Layers per ROI, log2(obs/exp) and punkst p-values
     pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs
     sc.py                         `sc mex`: cells x genes counts (10x MEX) and a cells table per Sample, from the molecules
-    sankey.py                     `sankey`: label flows across several Layers within ROIs
+    sankey.py                     `sankey`: label flows across several Layers within ROIs (the drawing is cartoagent-lite's sankey.py)
     spec.py                       `spec check|keys`: check a figure spec; list the options of a figure command that a spec may set
     figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml;
                                   `figures add|remove|rename|verify|refresh|items`: display items

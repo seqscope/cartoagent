@@ -31,7 +31,8 @@ logging.getLogger("fontTools").setLevel(logging.WARNING)   # subsetting chatter 
 
 # The figure style and the drawing helpers several plots share are cartoagent-lite's (`cartoagent_lite.figstyle`;
 # docs/adr/0022-cartoagent-lite-is-the-base.md): the names below are lite's own objects, kept once.
-_fs = _lite.load("figstyle", needs=("style", "dot_matrix", "label_text", "size_handles", "save_figure"))
+_fs = _lite.load("figstyle", needs=("style", "dot_matrix", "label_text", "size_handles", "save_figure",
+                                   "add_axes_mm", "swatch_edge"))
 MM = _fs.MM
 FONT_SIZE = _fs.FONT_SIZE
 FONTS = _fs.FONTS
@@ -162,13 +163,7 @@ def legend_handles(entries, marker="s"):
                    markeredgecolor=_swatch_edge(c), markeredgewidth=0.4, label=lab) for lab, c in entries]
 
 
-def _swatch_edge(c):
-    """A thin grey edge for near-white swatches (e.g. #FFFFFF), which vanish on a white legend."""
-    try:
-        r, g, b = matplotlib.colors.to_rgb(c)
-    except ValueError:
-        return "none"
-    return "#999999" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.92 else "none"
+_swatch_edge = _fs.swatch_edge   # a thin grey edge for near-white swatches (cartoagent-lite's figstyle)
 
 
 def categorical_legend(ax, table, ks=None, mode="K:name", title=None, ncol=None, loc="upper left",
@@ -361,15 +356,8 @@ def size_steps(shares_pct, steps=SIZE_STEPS, most=5):
 
 # ---------------------------------------------------------------- layout in mm
 
-def add_axes_mm(fig, x, y, w, h, **kw):
-    """Axes at (x, y) mm from the figure's lower-left corner, size w x h mm."""
-    W, H = (v / MM for v in fig.get_size_inches())
-    return fig.add_axes([x / W, y / H, w / W, h / H], **kw)
-
-
-def renderer(fig):
-    fig.canvas.draw()
-    return fig.canvas.get_renderer()
+add_axes_mm = _fs.add_axes_mm   # axes at (x, y) mm, size w x h mm (cartoagent-lite's figstyle)
+renderer = _fs.renderer
 
 
 def extent_mm(artist, fig):
@@ -433,213 +421,14 @@ def fig_title(fig, text, axes, gap=1.5, x=None):
 
 # ---------------------------------------------------------------- alluvial (Sankey) diagram
 
-UNLABELED_COLOR = "#d9d9d9"   # 'Unlabeled' nodes of a Sankey (missing in that layer)
-PT_TO_MM = 25.4 / 72
-
-
-def spread_positions(ys, min_gap, lo=None, hi=None):
-    """Move sorted label centres `ys` apart so neighbours are >= min_gap (least movement: a
-    forward then a backward pass, clamped to [lo, hi] when given). Returns a new list."""
-    ys = [float(y) for y in ys]
-    n = len(ys)
-    if n == 0:
-        return ys
-    out = list(ys)
-    for i in range(1, n):
-        out[i] = max(out[i], out[i - 1] + min_gap)
-    if hi is not None and out[-1] > hi:
-        out[-1] = hi
-    for i in range(n - 2, -1, -1):
-        out[i] = min(out[i], out[i + 1] - min_gap)
-    if lo is not None and out[0] < lo:
-        out[0] = lo
-        for i in range(1, n):
-            out[i] = max(out[i], out[i - 1] + min_gap)
-    return out
-
-
-def _band(x0, x1, y0t, y0b, y1t, y1b, curvature=0.5):
-    """Closed path of a smooth band from [y0t, y0b] at x0 to [y1t, y1b] at x1 (cubic Beziers)."""
-    from matplotlib.path import Path as MPath
-    c = curvature * (x1 - x0)
-    verts = [(x0, y0t), (x0 + c, y0t), (x1 - c, y1t), (x1, y1t), (x1, y1b),
-             (x1 - c, y1b), (x0 + c, y0b), (x0, y0b), (x0, y0t)]
-    codes = [MPath.MOVETO, MPath.CURVE4, MPath.CURVE4, MPath.CURVE4, MPath.LINETO,
-             MPath.CURVE4, MPath.CURVE4, MPath.CURVE4, MPath.CLOSEPOLY]
-    return MPath(verts, codes)
-
-
-def alluvial_layout(columns, flows, height, gap, small=None, small_gap=None, align="center"):
-    """Node and band geometry (mm, y down) for `alluvial`.
-
-    columns: [{'nodes': [{'key', 'mass', ...}] in top-to-bottom order}]; flows: [(col, key_from,
-    key_to, mass)] between column col and col+1. Node heights are proportional to mass on one
-    scale for all columns (the tallest column fills `height` minus its gaps; `small(col, node)` True
-    -> a narrower `small_gap` after that node, so tiny nodes do not spread a column). Bands leave a node in
-    the order of their targets and enter in the order of their sources. align: 'center' (a shorter column sits
-    in the middle of `height`) or 'top' (every column starts at the top). Returns (nodes
-    {(col, key): (y0, y1)}, bands [(col, key_from, key_to, mass, y0t, y0b, y1t, y1b)])."""
-    small_gap = gap if small_gap is None else small_gap
-
-    def gaps(ci, c):   # gap after each node but the last
-        ns = c["nodes"]
-        return [small_gap if (small and (small(ci, ns[i]) or small(ci, ns[i + 1]))) else gap
-                for i in range(len(ns) - 1)] + [0.0]
-    tot = [sum(n["mass"] for n in c["nodes"]) for c in columns]
-    gp = [gaps(ci, c) for ci, c in enumerate(columns)]
-    scale = min((height - sum(g)) / t for t, g in zip(tot, gp) if t > 0) if any(tot) else 1.0
-    nodes, order = {}, {}
-    for ci, c in enumerate(columns):
-        used = tot[ci] * scale + sum(gp[ci])
-        y = 0.0 if align == "top" else (height - used) / 2
-        for i, n in enumerate(c["nodes"]):
-            h = n["mass"] * scale
-            nodes[(ci, n["key"])] = (y, y + h)
-            order[(ci, n["key"])] = i
-            y += h + gp[ci][i]
-    out_off = {k: v[0] for k, v in nodes.items()}
-    in_off = dict(out_off)
-    fl = [f for f in flows if f[3] > 0 and (f[0], f[1]) in nodes and (f[0] + 1, f[2]) in nodes]
-    bands = {}
-    for f in sorted(fl, key=lambda f: (f[0], order[(f[0], f[1])], order[(f[0] + 1, f[2])])):
-        ci, a, b, m = f
-        h = m * scale
-        y0 = out_off[(ci, a)]
-        out_off[(ci, a)] += h
-        bands[(ci, a, b)] = [y0, y0 + h]
-    for f in sorted(fl, key=lambda f: (f[0], order[(f[0] + 1, f[2])], order[(f[0], f[1])])):
-        ci, a, b, m = f
-        h = m * scale
-        y1 = in_off[(ci + 1, b)]
-        in_off[(ci + 1, b)] += h
-        bands[(ci, a, b)] += [y1, y1 + h]
-    return nodes, [(ci, a, b, m, *bands[(ci, a, b)]) for ci, a, b, m in fl]
-
-
-def alluvial(fig, columns, flows, x, y, width, height, node_w=2.6, gap=1.6, band_alpha=0.45,
-             band_color="source", min_label=0.01, label_fontsize=None, title_fontsize=None,
-             footers=None, label_gap=1.0, node_edge=None, footer_fontsize=None, label_weight="normal",
-             brackets=None, align="center", small_gap=None, label_collide="spread", label_box=True):
-    """node_edge: (colour, width in pt) outline of every node (default: a thin grey edge on near-white nodes only).
-    brackets: per column a list of {'first', 'last' (node keys), 'label', 'color'}: a bracket beyond the node
-    labels spanning the nodes first..last, with its label outside it (label groups, `sankey --group-headers`);
-    drawn on the first and last columns only (inner columns would cross the bands).
-    align: 'center' (default) or 'top' columns (alluvial_layout). gap: mm between nodes; small_gap: mm next to a
-    node below min_label (default 0.35 x gap). label_collide: 'spread' (default: labels that would overlap move
-    apart both ways, a leader line joins a moved label to its node) or 'down' (each label that would overlap the
-    one above moves down only, no leader lines; labels may then end below the diagram: the footers move below
-    the lowest label, and the geometry's 'label_bottom' says how far down, in mm, the labels reach, so the caller
-    can leave that room under the axes). label_box False: middle-column labels keep their white halo
-    but lose the pale box behind them.
-    Draw an alluvial (Sankey) diagram into a new axes at (x, y) mm of size width x height mm.
-
-    columns: [{'title': str, 'nodes': [{'key', 'label', 'color', 'mass', 'pct'}]}] (nodes in
-    top-to-bottom order; 'pct' in [0, 1] is appended to the label, e.g. 'B cell 41%').
-    flows: [(col, key_from, key_to, mass)]. Labels: left of the first column, right of the others
-    (with a white halo over bands), spread apart so they never overlap (a thin leader line joins a
-    moved label to its node); nodes below `min_label` of their column are not labelled.
-    footers: per-column small text under the column (e.g. coverage). Returns (ax, geometry dict
-    with node boxes {(col, key): (x0, x1, y0, y1)} in mm, y down)."""
-    from matplotlib import patheffects
-    from matplotlib.patches import PathPatch
-    fs = label_fontsize or plt.rcParams["font.size"]
-    ax = add_axes_mm(fig, x, y, width, height)
-    ax.set_xlim(0, width)
-    ax.set_ylim(height, 0)
-    ax.set_axis_off()
-    nc = len(columns)
-    xs = [0.0] if nc == 1 else [i * (width - node_w) / (nc - 1) for i in range(nc)]
-    nodes, bands = alluvial_layout(columns, flows, height, gap,
-                                   small=lambda ci, n: n.get("pct") is None or n["pct"] < min_label,
-                                   small_gap=0.35 * gap if small_gap is None else small_gap, align=align)
-    colors = {(ci, n["key"]): n["color"] for ci, c in enumerate(columns) for n in c["nodes"]}
-    for ci, a, b, m, y0t, y0b, y1t, y1b in bands:
-        c = colors[(ci, a)] if band_color == "source" else colors[(ci + 1, b)] if band_color == "target" \
-            else "#9e9e9e"
-        ax.add_patch(PathPatch(_band(xs[ci] + node_w, xs[ci + 1], y0t, y0b, y1t, y1b), facecolor=c,
-                               edgecolor="none", alpha=band_alpha, lw=0, zorder=1))
-    geom = {}
-    halo = [patheffects.withStroke(linewidth=1.6, foreground="white")]
-    line_h = fs * PT_TO_MM * 1.15
-    texts = {}
-    label_bottom = height   # the lowest label edge (mm, y down); below `height` only with label_collide 'down'
-    for ci, c in enumerate(columns):
-        labs = []
-        for n in c["nodes"]:
-            y0, y1 = nodes[(ci, n["key"])]
-            ec, elw = (node_edge if node_edge else
-                       (_swatch_edge(n["color"]) if n["color"] else "none", 0.3))
-            ax.add_patch(Rectangle((xs[ci], y0), node_w, max(y1 - y0, 0.05), facecolor=n["color"],
-                                   edgecolor=ec, lw=elw, zorder=3))
-            geom[(ci, n["key"])] = (xs[ci], xs[ci] + node_w, y0, y1)
-            if n.get("pct") is not None and n["pct"] >= min_label:
-                labs.append(((y0 + y1) / 2, f"{n['label']} {100 * n['pct']:.0f}%"))
-        if not labs:
-            continue
-        want = [yc for yc, _ in labs]
-        if label_collide == "down":   # each label at its node, or just below the one above it
-            got = []
-            for yc in want:
-                got.append(yc if not got else max(yc, got[-1] + line_h))
-            label_bottom = max(label_bottom, got[-1] + line_h / 2)
-        else:
-            got = spread_positions(want, line_h, lo=line_h / 2 - 1.0, hi=height - line_h / 2 + 0.6)
-        left = ci == 0 and nc > 1
-        xt = xs[ci] - label_gap if left else xs[ci] + node_w + label_gap
-        inner = not (left or ci == nc - 1)   # a middle column: its labels lie over the bands leaving it
-        for (yc, txt), yl in zip(labs, got):
-            if abs(yl - yc) > 0.3 and label_collide != "down":
-                xa = xs[ci] if left else xs[ci] + node_w
-                xm = xt + (0.6 if left else -0.6) * label_gap
-                ax.plot([xa, xm], [yc, yl], color=MUTED, lw=0.3, zorder=4)
-            texts.setdefault(ci, []).append(
-                ax.text(xt, yl, txt, ha="right" if left else "left", va="center", fontsize=fs, color=INK,
-                        fontweight=label_weight, zorder=5, path_effects=halo if inner else None,
-                        # a pale backing, so the text reads on a dark or busy band (the band still shows through)
-                        bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.5}
-                        if inner and label_box else None))
-    if brackets:
-        _alluvial_brackets(fig, ax, brackets, texts, nodes, xs, node_w, label_gap, fs)
-    tfs = title_fontsize or plt.rcParams["axes.titlesize"]
-    for ci, c in enumerate(columns):
-        xa = xs[ci] + node_w / 2
-        if c.get("title"):
-            ax.text(xa, -2.0, c["title"], ha="center", va="bottom", fontsize=tfs, fontweight="bold", clip_on=False)
-        if footers and footers[ci]:
-            ax.text(xa, label_bottom + 2.2, footers[ci], ha="center", va="top",
-                    fontsize=footer_fontsize if footer_fontsize else fs - 0.5, color=MUTED,
-                    clip_on=False)
-    return ax, {"nodes": geom, "x": xs, "node_w": node_w, "width": width, "height": height,
-                "label_bottom": label_bottom}
-
-
-BRACKET_TICK = 0.8   # mm: the bracket's end ticks, pointing back at the nodes
-BRACKET_GAP = 1.2    # mm between the node labels and the bracket
-
-
-def _alluvial_brackets(fig, ax, brackets, texts, nodes, xs, node_w, label_gap, fs):
-    """Group brackets of `alluvial` on the first and last columns: a vertical line beyond the labels from the
-    top of the first node to the bottom of the last, end ticks toward the nodes, the label outside."""
-    nc = len(xs)
-    r = renderer(fig)
-    inv = ax.transData.inverted()
-    for ci in sorted({0, nc - 1}):
-        items = brackets[ci] if ci < len(brackets) else None
-        if not items:
-            continue
-        left = ci == 0 and nc > 1
-        ext = [inv.transform(t.get_window_extent(r)) for t in texts.get(ci, [])]
-        if left:
-            edge = min([e[:, 0].min() for e in ext] + [xs[ci] - label_gap]) - BRACKET_GAP
-        else:
-            edge = max([e[:, 0].max() for e in ext] + [xs[ci] + node_w + label_gap]) + BRACKET_GAP
-        tick = BRACKET_TICK if left else -BRACKET_TICK
-        for b in items:
-            if (ci, b["first"]) not in nodes or (ci, b["last"]) not in nodes:
-                continue
-            y0, y1 = nodes[(ci, b["first"])][0], nodes[(ci, b["last"])][1]
-            ax.plot([edge + tick, edge, edge, edge + tick], [y0, y0, y1, y1], color=b.get("color") or MUTED,
-                    lw=0.6, solid_capstyle="butt", clip_on=False, zorder=4)
-            if b.get("label"):
-                ax.text(edge - tick, (y0 + y1) / 2, b["label"], ha="right" if left else "left", va="center",
-                        fontsize=fs, fontweight="bold", color=INK, clip_on=False, zorder=5)
+# The alluvial drawing is cartoagent-lite's (cartoagent_lite.sankey; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_sk = _lite.load("sankey", needs=("alluvial", "alluvial_layout", "spread_positions", "band_path"))
+UNLABELED_COLOR = _sk.UNLABELED_COLOR   # 'Unlabeled' nodes of a Sankey (missing in that layer)
+PT_TO_MM = _sk.PT_TO_MM
+BRACKET_TICK = _sk.BRACKET_TICK         # mm: the bracket's end ticks, pointing back at the nodes
+BRACKET_GAP = _sk.BRACKET_GAP           # mm between the node labels and the bracket
+spread_positions = _sk.spread_positions
+_band = _sk.band_path
+alluvial_layout = _sk.alluvial_layout
+alluvial = _sk.alluvial
+_alluvial_brackets = _sk._alluvial_brackets

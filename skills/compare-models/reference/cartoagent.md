@@ -88,6 +88,14 @@ matched colours (`draw factors --colors <B>:<out>.colors/B_by_A.colors.tsv`, ski
 
 ## Which K (`models qc`)
 
+Say the rule of thumb first (`SKILL.md`, *Which K*): prefer the larger K and check its near-empty Factors. In
+`<out>.kqc.models.tsv` they are the column `tiny` (per Factor: `tiny` in `<out>.kqc.factors.tsv`); `incoherent` is
+"scattered", `twins` the near-duplicate pairs, and `noise` counts the Factors that are tiny, incoherent or, with
+`--artefact`, artefact-dominated. The 6-NN coherence, the noise layers, the near-duplicate pairs and the two K rules
+are the ones the lite script `k_report.py` reports (cartoagent-lite's `ksuggest.py`; one implementation): the same
+numbers for the same Models and values. `models qc` adds seed stability (`--seed-groups`), artefact genes, block
+maps, the screen, the step rule on cells, the Parameter file and the Record.
+
 `models qc` reads every factor Model of one hexagon width (exit 3 lists the widths when there are several). Per
 Model it reports coherence (block and 6-NN), noise layers, near-duplicate factor pairs, xk (best sqrt gene-profile cosine to the
 neighbouring K: a cross-K stability proxy, not refit recovery) and best r against the neighbouring K on the same

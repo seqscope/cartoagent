@@ -26,7 +26,9 @@ Outputs (all tidy TSV, plus <out>.da.provenance.json):
 A pair of groups with one Sample each always gives p = 1, so such a design is refused unless --blocks tests over
 spatial blocks of the sections ('within-section': consistent across the tissue, not replicated) or --descriptive
 reports fold changes only. Ported from carto-ops-custom ms_condition_shift.py and ms_replicates.py, and miniagent
-compare-conditions/scripts/composition_shift.py (--descriptive); see cartoagent/samplestats.py.
+compare-conditions/scripts/composition_shift.py (--descriptive). The tables (shares, contrasts, tests, patterns,
+pairs, replicates, the long shares table and the summary) are cartoagent-lite's (cartoagent_lite/samples.py, behind
+cartoagent/samplestats.py); this command opens the Catalogs, reads the Sample sheet and writes the Record.
 """
 
 import logging
@@ -424,7 +426,10 @@ def run_samples(args):
             tab["replicate_pattern"] = tab["K"].map(dict(zip(rep_tab["K"], rep_tab["replicate_pattern"])))
 
     # ---- write
-    shares = shares_long(W, used, gmap, order, names, totals, coverage, meta, args)
+    shares = SS.shares_long(
+        W, used, gmap, order, names, totals, coverage,
+        units={k: meta.get(k, {}).get(args.replicates_by, "") for k in used} if args.replicates_by else None,
+        pairs={k: meta.get(k, {}).get(args.pair_by) for k in used} if args.pair_by else None)
     if tab is not None:
         outputs.append(write_tsv(tab, f"{out}.da.tsv"))
     outputs.append(write_tsv(shares, f"{out}.da.shares.tsv"))
@@ -432,7 +437,7 @@ def run_samples(args):
         outputs.append(write_tsv(pair_tab, f"{out}.da.pairs.tsv"))
     if rep_tab is not None:
         outputs.append(write_tsv(rep_tab, f"{out}.da.replicates.tsv"))
-    summary = summarize(tab, rep_tab, order, n, gt)
+    summary = SS.summarize(tab, rep_tab, order, n, gt["q_max"], gt["min_log2fc"])
     names_note = _names_note(ds0, ly.id)
     pr = {"group_by": args.group_by, "order": order, "pair_by": args.pair_by, "blocks_um": args.blocks,
           "replicates_by": args.replicates_by, "covariate": args.covariate, "descriptive": args.descriptive,
@@ -461,45 +466,6 @@ def _load_hexes(ds, model, source="auto"):
     if tools.is_dry_run():
         return None
     return hx
-
-
-def shares_long(W, used, gmap, order, names, totals, coverage, meta, args):
-    rows = []
-    for k in used:
-        for f in W.columns:
-            r = {"sample": k, "group": gmap[k], "group_rank": order.index(gmap[k]) if gmap[k] in order else -1,
-                 "K": int(f), "name": names.get(int(f), str(f)), "share_pct": 100 * float(W.loc[k, f]),
-                 "total": float(totals.get(k, np.nan))}
-            if coverage is not None:
-                r["coverage"] = float(coverage.get(k, np.nan))
-            if args.replicates_by:
-                r["unit"] = str(meta.get(k, {}).get(args.replicates_by, ""))
-            if args.pair_by:
-                v = meta.get(k, {}).get(args.pair_by)
-                r["pair"] = "" if v is None else str(v)
-            rows.append(r)
-    return pd.DataFrame(rows)
-
-
-def summarize(tab, rep_tab, order, n, gt):
-    s = {"n_per_group": {g: int(n[g]) for g in order}}
-    if tab is not None:
-        per = {}
-        for c, g in tab.groupby("contrast", sort=False):
-            r = {"group_a": g["group_a"].iloc[0], "group_b": g["group_b"].iloc[0], "n_a": int(g["n_a"].iloc[0]),
-                 "n_b": int(g["n_b"].iloc[0])}
-            if "flagged" in g:
-                r["flagged"] = int(g["flagged"].sum())
-            else:
-                hit = (g["q"] < gt["q_max"]) & (g["log2fc"].abs() >= gt["min_log2fc"])
-                r.update(n_q_below=int((g["q"] < gt["q_max"]).sum()), up=int((hit & (g["log2fc"] > 0)).sum()),
-                         down=int((hit & (g["log2fc"] < 0)).sum()), min_p_design=float(g["min_p_design"].max()))
-            per[c] = r
-        s["contrasts"] = per
-        s["patterns"] = dict(Counter(tab.drop_duplicates("K")["pattern"]))
-    if rep_tab is not None:
-        s["replicate_patterns"] = dict(Counter(rep_tab["replicate_pattern"]))
-    return s
 
 
 def _names_note(ds, layer):

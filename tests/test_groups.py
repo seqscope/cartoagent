@@ -98,7 +98,7 @@ def test_unmatched_is_ungrouped(tmp_path, caplog):
 def test_bad_files(tmp_path):
     p = tmp_path / "g.tsv"
     p.write_text("group\tcolor\nA\t#000000\n")
-    with pytest.raises(UserFixableError, match="no mapping rows"):
+    with pytest.raises(UserFixableError, match="has no map"):
         G.load_groups(p)
     with pytest.raises(UserFixableError):
         G.load_groups(tmp_path / "missing.tsv")

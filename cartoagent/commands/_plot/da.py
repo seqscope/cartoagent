@@ -13,15 +13,11 @@ the two Samples of each pair (the --pair-by field) with a grey line. Writes <pre
 
 import json
 import logging
-import math
 import re
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-
 from cartoagent import figure_commands as FC
-from cartoagent import plotting as P
+from cartoagent import samplestats as SS
 from cartoagent.cli import echo
 from cartoagent.commands import plot as PL
 from cartoagent.errors import UserFixableError
@@ -30,10 +26,15 @@ from cartoagent.tsv import read_tsv
 log = logging.getLogger("cartoagent")
 
 KIND = "da"
-# categorical slots in fixed order (dataviz reference palette, light mode); groups are also labelled on the axis
-GROUP_COLORS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300")
-PANEL_W_PER_GROUP = 9.0   # mm
-PANEL_H = 30.0            # mm
+# What the figure shows and its drawing are cartoagent-lite's (cartoagent_lite/samples.py: group_order,
+# pick_contrast, pick_factors, stat_text, draw_strips, strip_caption; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_S = SS._S
+GROUP_COLORS = _S.GROUP_COLORS
+PANEL_W_PER_GROUP = _S.PANEL_W_PER_GROUP   # mm
+PANEL_H = _S.PANEL_H                       # mm
+group_order = _S.group_order
+stat_text = _S.stat_text
+_jitter = _S._jitter
 
 
 def register(sub):
@@ -84,44 +85,24 @@ def read_inputs(path):
     return tab, shares, stem
 
 
-def group_order(shares):
-    g = shares.drop_duplicates("group").sort_values("group_rank")
-    return [str(x) for x in g["group"] if int(g.loc[g["group"] == x, "group_rank"].iloc[0]) >= 0]
-
-
 def pick_contrast(tab, order, want=None):
-    if tab is None:
-        return None
-    names = list(dict.fromkeys(tab["contrast"]))
-    if want:
-        if want not in names:
-            raise UserFixableError(f"--contrast {want} not in the table (contrasts: {', '.join(names)})")
-        return want
-    end = f"{order[0]}_vs_{order[-1]}"
-    return end if end in names else (names[0] if names else None)
+    try:
+        return _S.pick_contrast(tab, order, want)
+    except ValueError as e:
+        raise UserFixableError(f"--{e}") from None
 
 
 def pick_factors(tab, shares, contrast, factors=None, top=12):
-    have = list(dict.fromkeys(int(k) for k in shares["K"]))
+    want = None
     if factors:
         try:
             want = [int(x) for x in factors.split(",") if x.strip()]
         except ValueError:
             raise UserFixableError(f"--factors takes Factor ids K,K, got '{factors}'") from None
-        bad = [k for k in want if k not in have]
+        bad = [k for k in want if k not in {int(k) for k in shares["K"]}]
         if bad:
             raise UserFixableError(f"--factors {bad} not in the table")
-        return want
-    if tab is None or contrast is None:
-        return have[:top]
-    t = tab[tab["contrast"] == contrast].copy()
-    t["_a"] = -t["log2fc"].abs()
-    if "flagged" in t.columns:
-        t["_f"] = ~t["flagged"].astype(str).str.lower().isin(("true", "1"))
-        t = t.sort_values(["_f", "_a", "K"])
-    else:
-        t = t.sort_values(["q", "_a", "K"], na_position="last")
-    return [int(k) for k in t["K"].head(top)]
+    return _S.pick_factors(tab, shares, contrast, want, top)
 
 
 def _read_prov(stem):
@@ -134,100 +115,14 @@ def _read_prov(stem):
 
 # ---------------------------------------------------------------- figure
 
-def _jitter(n, width=0.18):
-    """Deterministic offsets spreading n dots across a group slot."""
-    if n <= 1:
-        return np.zeros(n)
-    return np.linspace(-width, width, n)
-
-
 def draw(shares, factors, order, stats_by_k, args, labels):
-    import matplotlib.pyplot as plt
-    ncol = max(1, min(args.ncol, len(factors)))
-    nrow = math.ceil(len(factors) / ncol)
-    pw = (args.width or PANEL_W_PER_GROUP * len(order) + 6.0)
-    gap_x, gap_y, left, top_m, bottom = 12.0, 16.0, 12.0, 6.0, 12.0
-    W = left + ncol * pw + (ncol - 1) * gap_x + 4.0
-    H = top_m + nrow * PANEL_H + (nrow - 1) * gap_y + bottom
-    fig = plt.figure(figsize=P.mm(W, H))
-    gcol = {g: GROUP_COLORS[i] if i < len(GROUP_COLORS) else P.OTHER_COLOR for i, g in enumerate(order)}
-    n_per = shares.drop_duplicates("sample").groupby("group")["sample"].count().to_dict()
-    for i, k in enumerate(factors):
-        r, c = divmod(i, ncol)
-        x0 = left + c * (pw + gap_x)
-        y0 = bottom + (nrow - 1 - r) * (PANEL_H + gap_y)
-        ax = P.add_axes_mm(fig, x0, y0, pw, PANEL_H)
-        d = shares[shares["K"] == k]
-        for gi, g in enumerate(order):
-            v = d[d["group"] == g].sort_values("share_pct")
-            if not len(v):
-                continue
-            xs = gi + _jitter(len(v))
-            ax.scatter(xs, v["share_pct"], s=9, color=gcol[g], edgecolors="white", linewidths=0.4, zorder=3)
-            med = float(np.median(v["share_pct"]))
-            ax.plot([gi - 0.3, gi + 0.3], [med, med], color=P.INK, lw=0.9, zorder=2.5, solid_capstyle="butt")
-        if args.pairs and "pair" in d.columns:
-            pos = {}
-            for gi, g in enumerate(order):
-                v = d[d["group"] == g].sort_values("share_pct")
-                for xo, (_, row) in zip(_jitter(len(v)), v.iterrows()):
-                    pos[row["sample"]] = (gi + xo, row["share_pct"])
-            for _, pg in d[d["pair"].fillna("").astype(str) != ""].groupby("pair"):
-                pts = [pos[s] for s in pg["sample"] if s in pos]
-                if len(pts) == 2:
-                    ax.plot([pts[0][0], pts[1][0]], [pts[0][1], pts[1][1]], color=P.OTHER_COLOR, lw=0.5, zorder=2)
-        ax.set_xlim(-0.6, len(order) - 0.4)
-        ax.set_xticks(range(len(order)), [f"{g}\n(n={n_per.get(g, 0)})" for g in order])
-        if args.log_y:
-            ax.set_yscale("log")
-        else:
-            ax.set_ylim(bottom=0)
-        ax.set_ylabel("% of Sample" if c == 0 else "")
-        st = stats_by_k.get(k)
-        ax.set_title(labels[k], loc="left", fontsize=args.font_size, pad=9 if st else 3)
-        if st:
-            ax.text(0, 1.03, st, transform=ax.transAxes, ha="left", va="bottom", fontsize=max(args.font_size - 1, 5),
-                    color=P.MUTED)
-    if args.title:
-        fig.suptitle(args.title, x=left / W, ha="left", y=1 - 0.5 / H, fontsize=args.font_size + 0.5)
-    return fig
-
-
-def stat_text(tab, contrast, k):
-    if tab is None or contrast is None:
-        return None
-    r = tab[(tab["contrast"] == contrast) & (tab["K"] == k)]
-    if not len(r):
-        return None
-    r = r.iloc[0]
-    lfc = f"log2FC {r['log2fc']:+.2f}"
-    if pd.isna(r.get("q")):
-        flag = str(r.get("flagged", "")).lower() in ("true", "1")
-        return f"{lfc}{' (flagged)' if flag else ''}, no test"
-    q = r["q"]
-    return f"{lfc}, q {q:.2g}" if q >= 1e-3 else f"{lfc}, q {q:.1e}"
+    return _S.draw_strips(shares, factors, order, labels, stats_by_k, pairs=args.pairs, ncol=args.ncol,
+                          log_y=args.log_y, width=args.width, font_size=args.font_size, title=args.title)
 
 
 def caption(order, contrast, tab, shares, prov, factors, test, names_note):
-    n = shares.drop_duplicates("sample").groupby("group")["sample"].count().to_dict()
     group_by = ((prov.get("params") or {}).get("group_by")) or "group"
-    parts = [f"Share of each Factor in each Sample (% of the Sample's mass; one dot per Sample), by {group_by}: "
-             + ", ".join(f"{g} (n = {n.get(g, 0)})" for g in order) + ". Bars: group medians."]
-    if contrast and tab is not None:
-        a, b = contrast.split("_vs_", 1) if "_vs_" in contrast else (contrast, "")
-        if test and test.startswith("descriptive"):
-            parts.append(f"Text: log2 fold of the medians, {b} over {a} (> 0 = higher in {b}); descriptive, no test.")
-        else:
-            parts.append(f"Text: log2 fold of the medians, {b} over {a} (> 0 = higher in {b}), and the Benjamini-"
-                         f"Hochberg q of a two-sided rank-sum permutation test ({test}) over all Factors of the "
-                         "contrast.")
-            if test and test.startswith("within-section"):
-                parts.append("The test is over spatial blocks of the same sections: a difference consistent across "
-                             "the tissue, not replicated across Samples.")
-    parts.append(f"Factors shown: {', '.join(str(k) for k in factors)}.")
-    if names_note:
-        parts.append(f"Factor names are {names_note}.")
-    return " ".join(parts) + "\n"
+    return _S.strip_caption(order, contrast, tab, shares, factors, test, group_by, names_note)
 
 
 def run(args):

@@ -102,7 +102,9 @@ from cartoagent.tsv import read_header, read_tsv, write_tsv
 log = logging.getLogger("cartoagent")
 
 _rde = _lite.load("region_de", needs=("tidy_pixel", "tidy_da", "filter_max_pval", "summarize", "TIDY_COLS"))
-_pr = _lite.load("punkst_run", needs=("conditional_de_region_args", "pixel_source_args"))
+_pr = _lite.load("punkst_run", needs=("conditional_de_region_args", "pixel_source_args",
+                                       "multi_conditional_de_args"))
+_sde = _lite.load("sample_de", needs=("contrast_text", "pair_signs", "read_contrast_file", "group_label"))
 
 TIDY_COLS = _rde.TIDY_COLS
 POIS_COLS = TIDY_COLS + ["dist2bd", "n_units", "low_n"]
@@ -258,7 +260,7 @@ def tidy_pixel(prefix, label_a, label_b, names, min_units=10, contrast=None, dat
     of several rows lists all of them). cartoagent-lite's region_de.tidy_pixel with stats.bh_from_log10p."""
     try:
         return _rde.tidy_pixel(prefix, label_a, label_b, names, min_units, contrast=contrast, data_a=data_a,
-                               data_b=data_b, fdr=ST.bh_from_log10p)
+                               data_b=data_b)
     except _rde.RegionDeError as e:
         raise UserFixableError(str(e)) from None
 
@@ -448,15 +450,14 @@ def _pixel_min_count(args):
     return args.min_count if args.min_count is not None else PIXEL_MIN_COUNT
 
 
-def _common_flags(args, min_gene_total):
-    c = ["--grid-size", _grid_size(args), "--min-count", _pixel_min_count(args),
-         "--min-count-per-feature", min_gene_total, "--threads", tools.threads()]
-    if args.min_prob is not None:
-        c += ["--min-prob", args.min_prob]
-    # never --max-pval: punkst would drop rows before our BH FDR (smaller denominator); see filter_max_pval
-    if args.perm:
-        c += ["--perm", args.perm, "--seed", args.seed]
-    return c
+def _multi_args(args, inputs, source_flags, min_gene_total, out):
+    """The arguments of punkst multi-conditional-de-pixel: cartoagent-lite's list (punkst_run.
+    multi_conditional_de_args) with this command's thresholds. Never --max-pval: punkst would drop rows before
+    our BH FDR (smaller denominator); see filter_max_pval."""
+    return _pr.multi_conditional_de_args(inputs, source_flags, out, grid_size=_grid_size(args),
+                                         min_count=_pixel_min_count(args), min_gene_total=min_gene_total,
+                                         threads=tools.threads(), min_prob=args.min_prob, perm=args.perm,
+                                         seed=args.seed)
 
 
 def _params(args, mgt, direction, route=None):
@@ -696,23 +697,22 @@ def run_samples(args):
     outputs = [str(feats)]
     has_pts = any(i["pts"] is not None for i in inps)
     if rois:
+        # the contrast file is cartoagent-lite's (sample_de.contrast_text): one row per Sample, every pair a column
         cf = Path(f"{out}.contrast.tsv")
-        cols = ["pmtiles"] if route == "pmtiles" else ["anno", "pts"]
-        lines = ["\t".join(cols + ["region", "label"] + [f"{a}_vs_{b}" for a, b in contrasts])]
-        for idx, (s, inp) in enumerate(zip(keys, inps)):
-            signs = [str(-1 if i == idx else 1 if j == idx else 0) for i, j in pairs]
-            src = [str(inp["ref"])] if route == "pmtiles" else [str(inp["ref"]), str(inp["pts"] or "")]
-            lines.append("\t".join(src + [str(roimod.tool_geojson(rois[s])), labels[idx]] + signs))
+        text = _sde.contrast_text(
+            [(inp["ref"],) if route == "pmtiles" else (inp["ref"], inp["pts"] or "") for inp in inps],
+            [roimod.tool_geojson(rois[s]) for s in keys], labels, [f"{a}_vs_{b}" for a, b in contrasts],
+            _sde.pair_signs(len(keys), pairs), columns=("pmtiles",) if route == "pmtiles" else ("anno", "pts"))
         if not tools.is_dry_run():
-            cf.write_text("\n".join(lines) + "\n")
-        cmd = ["punkst", "multi-conditional-de-pixel", "--contrast", cf]
+            cf.write_text(text)
+        src = ["--contrast", cf]
         outputs.append(str(cf))
     elif route == "pmtiles":
-        cmd = ["punkst", "multi-conditional-de-pixel", "--pmtiles", *refs, "--labels", *labels]
+        src = ["--pmtiles", *refs, "--labels", *labels]
     else:
-        cmd = ["punkst", "multi-conditional-de-pixel", "--anno", *refs]
-        cmd += (["--pts", *[i["pts"] for i in inps]] if has_pts else []) + ["--labels", *labels]
-    tools.run(cmd + inps[0]["flags"] + _pts_flags(inps) + _common_flags(args, mgt) + ["--out", out])
+        src = ["--anno", *refs]
+        src += (["--pts", *[i["pts"] for i in inps]] if has_pts else []) + ["--labels", *labels]
+    tools.run(["punkst", *_multi_args(args, src, inps[0]["flags"] + _pts_flags(inps), mgt, out)])
     if tools.is_dry_run():
         return _dry({"dataset": dss[0].name, "samples": keys, "layer": lys[0].id, "route": route})
     summary = _write_outputs(out, contrasts, lys[0].names, args.min_units, outputs, args.max_pval)
@@ -926,69 +926,20 @@ def run_pois(args, out, t0):
             "route": route}
 
 
-CONTRAST_META ={"anno", "anno_prefix", "pts", "pts_prefix", "pmtiles", "region", "label", "confusion"}
+CONTRAST_META = _sde.CONTRAST_META
 
 
 def read_contrast_file(path):
-    """Parse a punkst contrast file as punkst does (multi_cde_pixel readContrastDesignFile): tab-separated
-    when the header has `region` or an empty cell, else tabs or spaces; '#' and empty rows skipped; a row's
-    label is its `label` cell or, empty, its row index. Returns {"has_region", "labels", "inputs" (per row:
-    'pmtiles' when its pmtiles cell is set, else 'anno'), "contrasts": {name: (labels of the -1 rows (A), labels of
-    the +1 rows (B))}}."""
-    p = Path(path)
-    if not p.is_file():
-        raise UserFixableError(f"--contrast {path}: no such file")
-    lines = p.read_text().splitlines()
-    if not lines:
-        raise UserFixableError(f"--contrast {path}: the file is empty")
-    hdr = lines[0].split("\t")
-    ws = "region" not in hdr and "" not in hdr
-
-    def split(line):
-        return [x for x in line.replace(" ", "\t").split("\t") if x] if ws else line.split("\t")
-
-    hdr = split(lines[0])
-    col = {h: i for i, h in reversed(list(enumerate(hdr)))}   # first column of each name, as punkst
-    meta = {col[h] for h in CONTRAST_META if h in col}
-    ccols = [i for i in range(len(hdr)) if i not in meta]
-    if not ccols:
-        raise UserFixableError(f"--contrast {path}: no contrast column (values -1/0/1) next to "
-                               f"{', '.join(sorted(CONTRAST_META & set(hdr)))}")
-    names = [hdr[i] or str(n) for n, i in enumerate(ccols)]
-    has_region = "region" in col
-    labels, signs, kinds = [], [], []
-    for line in lines[1:]:
-        if not line or line.startswith("#"):
-            continue
-        tok = split(line)
-        if len(tok) != len(hdr):
-            raise UserFixableError(f"--contrast {path}: a row has {len(tok)} columns, the header {len(hdr)}: "
-                                   f"{line}")
-        lab = tok[col["label"]] if "label" in col else ""
-        labels.append(lab or str(len(labels)))
-        kinds.append("pmtiles" if "pmtiles" in col and tok[col["pmtiles"]] else "anno")
-        try:
-            signs.append([int(tok[i]) for i in ccols])
-        except ValueError:
-            raise UserFixableError(f"--contrast {path}: contrast values must be -1, 0 or 1: {line}") from None
-    if not labels:
-        raise UserFixableError(f"--contrast {path}: a header but no rows")
-    contrasts, excluded = {}, {}
-    for j, name in enumerate(names):
-        a = [lab for lab, s in zip(labels, signs) if s[j] == -1]
-        b = [lab for lab, s in zip(labels, signs) if s[j] == 1]
-        if not a or not b:
-            raise UserFixableError(f"--contrast {path}: contrast {name} needs at least one -1 row (A) and one "
-                                   "+1 row (B)")
-        contrasts[name] = (a, b)
-        excluded[name] = [lab for lab, s in zip(labels, signs) if s[j] == 0]
-    return {"has_region": has_region, "labels": labels, "inputs": kinds, "contrasts": contrasts,
-            "excluded": excluded}
+    """Parse a punkst contrast file as punkst does: cartoagent-lite's sample_de.read_contrast_file, with its stop
+    as a UserFixableError. Returns {"has_region", "labels", "inputs", "contrasts": {name: (A rows, B rows)},
+    "excluded"}."""
+    try:
+        return _sde.read_contrast_file(path)
+    except _sde.SampleDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
-def _group_label(rows):
-    """Name of a contrast-file group in `direction`/`absent_in`: its row label, or 'l1+l2' for several rows."""
-    return "+".join(dict.fromkeys(rows))
+_group_label = _sde.group_label
 
 
 def _run_contrast(args, out, t0):
@@ -1014,8 +965,7 @@ def _run_contrast(args, out, t0):
     flags = (pmtiles_flags(ly, feats) if route == "pmtiles"
              else ["--binary", "--K", int(ly.n_labels), "--features", feats, "--icol-x", 0, "--icol-y", 1,
                    "--icol-feature", 2, "--icol-val", 3])
-    tools.run(["punkst", "multi-conditional-de-pixel", "--contrast", args.contrast, *flags,
-               *_common_flags(args, mgt), "--out", out])
+    tools.run(["punkst", *_multi_args(args, ["--contrast", args.contrast], flags, mgt, out)])
     names = list(design["contrasts"])
     if tools.is_dry_run():
         return _dry({"dataset": ds.name, "layer": ly.id, "contrast_names": names})

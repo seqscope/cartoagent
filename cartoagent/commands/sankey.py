@@ -231,12 +231,7 @@ def node_masses(cnt, K, W):
     return {int(k): float(v) for k, v in t.items()}
 
 
-def lump_small(masses, min_node, keep=(UNLABELED_K,)):
-    """{K: K or OTHER_K}: labels below min_node of the column total go to OTHER_K."""
-    tot = sum(masses.values())
-    if not min_node or tot <= 0:
-        return {k: k for k in masses}
-    return {k: (k if (k in keep or m / tot >= min_node) else OTHER_K) for k, m in masses.items()}
+lump_small = P._sk.lump_small     # {K: K or OTHER_K}: labels below min_node of the column (cartoagent-lite)
 
 
 def compute(df, lays, hard=False, drop_unlabeled=False, min_node=0.0):
@@ -300,30 +295,7 @@ def merge_by_group(res, group_k):
     return {"nodes": nodes, "flows": flows}
 
 
-def order_nodes(res, how, group_k=None):
-    """Per column, the node K list top to bottom. Unlabeled last, Other labels just above it. group_k (per
-    column {K: group K}, --group-mode color): 'groups' orders by group, then mass."""
-    tail = lambda ks: [k for k in (OTHER_K, UNLABELED_K) if k in ks]   # noqa: E731
-    cols = []
-    for ci, mass in enumerate(res["nodes"]):
-        ks = [k for k in mass if k >= 0]
-        if how == "groups" and group_k is not None:
-            body = sorted(ks, key=lambda k: (group_k[ci].get(k, 1 << 30), -mass[k], k))
-        elif how == "groups":
-            body = sorted(ks)
-        elif how == "mass" or ci == 0:
-            body = sorted(ks, key=lambda k: -mass[k])
-        else:
-            prev = {k: i for i, k in enumerate(cols[-1])}
-            f = res["flows"][ci - 1]
-
-            def bary(k):
-                w = [(prev[a], v) for (a, b), v in f.items() if b == k and a in prev]
-                tw = sum(v for _, v in w)
-                return (sum(p * v for p, v in w) / tw if tw else len(prev), -mass[k])
-            body = sorted(ks, key=bary)
-        cols.append(body + tail(mass))
-    return cols
+order_nodes = P._sk.order_nodes   # per column the node K list top to bottom (cartoagent-lite's sankey)
 
 
 # ---------------------------------------------------------------- tables

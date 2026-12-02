@@ -167,7 +167,9 @@ Workspace), write them with the checkout's path in front.
 - A threshold tuned on one dataset has no code default (`docs/adr/0006-parameter-files.md`): it comes from a flag
   whose help says where such values came from, or from a Parameter file (`--params`), read through
   `cartoagent.params`; when neither gives it the command exits 4. No dataset values ship in the package.
-- Statistical tests written in Python live in `cartoagent/stats.py` only (`docs/adr/0002-four-tools-punkst-first.md`).
+- A statistical test comes from punkst when punkst has it. A test written in Python lives in one file: lite's
+  (`lite/cartoagent_lite/stat_tests.py`) when both packages need it, else `cartoagent/stats.py`
+  (`docs/adr/0002-four-tools-punkst-first.md`).
 - Tests that call the Anthropic API carry the `llm` marker and run only with `ANTHROPIC_API_KEY` and
   `CARTOAGENT_LLM_TESTS=1`; tests that drive a browser carry the `browser` marker and are opt-in.
 - A test with the `network` marker is stopped and fails after 300 s; `CARTOAGENT_TEST_NETWORK_TIMEOUT` sets
@@ -184,7 +186,12 @@ Workspace), write them with the checkout's path in front.
   pixel grid, outline, scale bar and punkst arguments of `draw factors | genes` behind `cartoagent/maps.py`, and
   the layered picture of `draw overlay` behind `cartoagent/overlay.py`, and the composition and crosstab sums
   and the cell-label join behind `summaries.py`, `molecules.py`, `compare.py` and `plot composition | crosstab`, and
-  the tables of `de region` and `markers --compare` and what `plot de` shows (`region_de.py`).
+  the tables of `de region` and `markers --compare` and what `plot de` shows (`region_de.py`), and label groups,
+  marker shares and the Sankey drawing behind `groups.py`, `markershares.py` and `sankey` (`groups.py`,
+  `marker_shares.py`, `sankey.py`), and the Sample-level tables, tests and strip figure of `da samples`,
+  `samples profile` and `plot da` and the contrast file of `de samples` (`samples.py`, `stat_tests.py`,
+  `sample_de.py`), and the K rules, the 6-NN coherence and the near-duplicate pairs of `models qc`
+  (`ksuggest.py`, `k_report.py`, `nearest.py`).
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds

@@ -302,8 +302,6 @@ def run_pooled(args, out, t0):
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
-        ct["background_a"] = ct["name_a"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
-        ct["background_b"] = ct["name_b"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
     per_sample = [{"sample": str(k), "total": num(g["total"].iloc[0]), "both_coverage": num(g["both_coverage"].iloc[0])}
@@ -382,8 +380,6 @@ def run(args):
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
-        ct["background_a"] = ct["name_a"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
-        ct["background_b"] = ct["name_b"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
     names_warning = None if groups is not None else warn_stored_names(ds, [a, b])

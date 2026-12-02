@@ -87,11 +87,9 @@ def summary(resolved):
 
 
 def resolve_table(groups, names):
-    """Resolved table layer K name group group_K color background, sorted by group then layer order then K."""
-    t = pd.concat([groups.layer_table(lid, nm) for lid, nm in names.items()], ignore_index=True)
-    order = list(names)
-    return t.sort_values(["group_K", "layer", "K"], key=lambda s: s.map(order.index) if s.name == "layer" else s,
-                         kind="stable").reset_index(drop=True)
+    """Resolved table layer K name group group_K color background, sorted by group then layer order then K
+    (cartoagent-lite's groups.resolve_table)."""
+    return G._lg.resolve_table(groups, names)
 
 
 def parse_colors(specs):

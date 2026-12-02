@@ -8,16 +8,26 @@ read raster PMTiles (DAPI, H&E basemaps).
 
 Statistical tests come from punkst whenever punkst can do them: it is faster and often more accurate than a Python
 re-implementation (its conditional DE, for example, corrects for inflation). A test punkst lacks may be implemented in
-cartoagent's Python, kept in one place (`cartoagent/stats.py`; its module docstring lists every test, its callers
-and its upstream status, and `tests/test_stats.py` tests each one), and, when it has good use cases, proposed to the punkst developers so it can
+Python, kept in one place, and, when it has good use cases, proposed to the punkst developers so it can
 move upstream; the exact hypergeometric gene-set tail and the Poisson count tail ported from carto-ops are the first
 such tests.
+
+**Where a test written in Python lives** (amended 2026-12-02). A statistical test comes from punkst when punkst has
+it. A test written in Python lives in one file: cartoagent-lite's (`lite/cartoagent_lite/stat_tests.py`) when both
+packages need it, else `cartoagent/stats.py`. Until then every Python test was in `cartoagent/stats.py`; the
+lite scripts that compare the Samples of a Multi-sample dataset need the same tests as `da samples`, and lite
+cannot import cartoagent (ADR 0022). `stat_tests.py` needs numpy only (lite's new code uses no scipy) and holds
+`bh`, `bh_from_log10p`, `perm_ranksum` and `icc_oneway`; `cartoagent/stats.py` hands them on under the same
+names, so results are the same to the last digit, and keeps the tests that only cartoagent runs (the ones that
+need scipy among them). The module docstring of `cartoagent/stats.py` lists every test, its callers and its
+upstream status; `tests/test_stats.py` and `lite/tests/test_stat_tests.py` test each one.
 
 ## Consequences
 
 - The Docker image builds three C++ tools and downloads one binary.
 - A pmpoint or spatula use, or a Python test, is a candidate for removal once punkst gains the equivalent.
-- The Python tests in `cartoagent/stats.py` are: Benjamini-Hochberg (`bh`, `bh_from_log10p`), the hypergeometric
+- The Python tests reached through `cartoagent/stats.py` are: Benjamini-Hochberg (`bh`, `bh_from_log10p`; in
+  cartoagent-lite's `stat_tests.py`, as are `perm_ranksum` and `icc_oneway` below), the hypergeometric
   and Poisson count tails (`hypergeom_tail`, `poisson_tail`), the single-cell Wilcoxon rank-sum test with Seurat
   parity (`wilcox_sparse`), the region tests (`pooled_binomial`, `quasi_poisson_block`), the Sample-level tests
   (`perm_ranksum`, `icc_oneway`), the gradient test (`poisson_trend_score`, with `quasi_poisson_scale`) and the
@@ -25,7 +35,9 @@ such tests.
   (`empirical_p`). Candidates for punkst: `hypergeom_tail`, `poisson_tail`, `wilcox_sparse`, `pooled_binomial`,
   `quasi_poisson_block`, `quasi_poisson_scale` and `poisson_trend_score`. One exception: the home check's Monte Carlo
   random-core null (`tissue/home.py` `v1_null`, `small_core_chance`) draws from arrays only the home check builds and
-  stays beside them (named in the stats.py docstring). No other module implements a statistical test.
+  stays beside them (named in the stats.py docstring). No other module of either package implements a statistical
+  test (cartoagent-lite's home check calls `stat_tests.bh`; its exact hypergeometric tail is `catalog.hyper_tail`,
+  which `stats.hypergeom_tail` calls).
 - For the punkst developers (found while porting `de genes` and `de samples --method pois|nb`, punkst 0294f8d):
   `conditional-de-region-pixel` / `multi-conditional-de-pixel` accumulate a union-of-factors statistic over grid
   units (`statUnion`) but never write it; written as one row per gene it would be a label-free region test with
