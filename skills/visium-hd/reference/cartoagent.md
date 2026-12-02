@@ -7,9 +7,8 @@ would leave results with no Record. Use them only when the user asks for that.
 The clusters of square bins and SpaceRanger cells reach the records by position with the same code as the lite
 scripts (cartoagent-lite's `position_labels.py`: the point-in-square and point-in-polygon tests and the one look-up
 per position): for the same regions and layers, `composition`, `crosstab`, `sankey` and `draw molecules` give the
-same numbers as lite's `composition.py` and `crosstab.py`, except where the outlines differ by their reading
-(cartoagent reads them with pmpoint, lite in Python: about one position in 20,000 can fall on the other side of a
-cell outline). Differences: cartoagent alone draws jittered molecule maps (`draw molecules`), crops and draws the H&E
+same numbers as lite's `composition.py` and `crosstab.py`; both read the outlines with lite's `pmtiles_read.py`
+(since 2026-12-02; pmpoint, used before, left out the cells stored as two pieces). Differences: cartoagent alone draws jittered molecule maps (`draw molecules`), crops and draws the H&E
 at native resolution (`raster crop`, `draw raster`) and checks its registration (`raster register`), checks the
 molecule file (`info --check-genes-all`), reads a Run directory's second decode (the fic route), writes square
 pseudo-cells (`sc mex`), runs on whole Samples and writes a Record. In `SKILL.md`, "the check that the molecule file
@@ -161,8 +160,8 @@ their coverage shows the truly unlabelled share.
 ## genes_all completeness
 
 Commands that read every record use the Catalog's `genes_all.pmtiles`. On dense Visium HD Catalogs it can keep
-fewer records than the per-gene `genes_bin<N>.pmtiles`, or lose a decode column for whole tiles. Check once per
-Dataset, before trusting counts:
+fewer records than the per-gene `genes_bin<N>.pmtiles`. Check once per
+Dataset, before trusting counts (punkst v0.1.5 or newer is needed; `cartoagent doctor` says when it is older):
 ```bash
 cartoagent info -d <ds> -s <sample> --check-genes-all
 ```

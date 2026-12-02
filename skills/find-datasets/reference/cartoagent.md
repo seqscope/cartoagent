@@ -115,14 +115,13 @@ expansion platform cartoagent does not know, ask the user for the factor and rec
 ### Is genes_all complete?
 
 Run `info --check-genes-all` once per Dataset before whole-Sample counts on the Catalog route (cached; `--refresh`
-measures again). On a `local-run` or `local-fic` Dataset the fic route reads the FICTURE2 output, which has neither
-problem below: use `--source fic` (the default `auto` already does where the files exist) and keep the check for
+measures again). On a `local-run` or `local-fic` Dataset the fic route reads the FICTURE2 output, which keeps every
+molecule: use `--source fic` (the default `auto` already does where the files exist) and keep the check for
 `--source pmtiles` runs.
 - Exit 4 "genes_all.pmtiles keeps only": molecule counts read from genes_all are partial. Restrict to a few
   genes (`--genes` / `-g`), which read the gene bins.
-- Exit 4 "have no decode label": punkst dropped the labels on export for the tiles of that region, so there is no
-  complete source. Set `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` only if the user accepts partial labels, and say
-  so in the report.
+- Exit 4 "have no decode label": punkst v0.1.5 or newer is needed (`cartoagent doctor` says when the punkst is
+  older). Tell the user to update punkst.
 
 ## 4. Choose the Sample, the model and the Layer
 

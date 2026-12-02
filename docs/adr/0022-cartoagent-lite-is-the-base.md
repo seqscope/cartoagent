@@ -32,11 +32,9 @@ Two packages serve two ways of working, and one is a subset of the other.
   reader of image PMTiles is still to come.
 - **Reading data.** Both packages read PMTiles with punkst. Where no punkst is installed, lite downloads the
   punkst release for the machine (Linux x86_64), checks it against the release's checksums and runs it; where no
-  binary can be had, it stops with one sentence that says what to do. A plain Python reader of molecule PMTiles
-  (`pmtiles_read.molecule_table`) was built on 2026-11-30, earlier than planned, for one case that was found then:
-  punkst writes a label column empty when the file stores that label as numbers and text, and the public Xenium
-  Prime mouse pup Datasets are such files. `roi_annotate.py` and `conditional.py` use it there, when punkst's table
-  comes back with few labels, and when no punkst can be had; the other lite scripts still stop without punkst.
+  binary can be had, it stops with one sentence that says what to do. punkst v0.1.5 or newer is needed
+  (2026-12-02): a lite script stops with one sentence when the punkst it found is older, and `cartoagent doctor`
+  says so. There is no Python reader of molecule PMTiles.
   cartoagent never downloads punkst: it stops with an error when punkst is missing.
 - **Where punkst is found** (decided 2026-11-30). One variable name for both packages, `CARTOAGENT_PUNKST`, so
   that setting it gives both the same program. Two ordered rules, each stated in one place for users:
@@ -51,7 +49,9 @@ Two packages serve two ways of working, and one is a subset of the other.
     looks in a lite working folder, and does not read lite's older name.
   punkst has no version option. A lite script asks the punkst it found for the sub-commands it needs
   (`punkst_run.require`), and `cartoagent doctor` prints one line per sub-command cartoagent runs that the punkst
-  it found lacks.
+  it found lacks. Both also tell a punkst older than v0.1.5 by what it writes for a three-molecule file kept in
+  `punkst_run` (`keeps_labels`, about 0.03 s, no network): the label of the first molecule comes back empty. lite
+  passes over a download of another release left in a working folder and downloads again.
 - **One skill name, one task.** A skill both packages have has one `SKILL.md`, kept in cartoagent-lite. The
   commands are in `reference/`: `reference/lite.md` (the lite scripts) and, in cartoagent's copy only,
   `reference/cartoagent.md` (the `cartoagent` commands). `SKILL.md` says: if `reference/cartoagent.md` is in
@@ -136,7 +136,7 @@ Two packages serve two ways of working, and one is a subset of the other.
   is the Bookmark's, the Record names the file and its sha256).
 - **`compare-models` is a shared skill** (2026-12-01): `cartoagent_lite/compare_models.py` (the gene-profile comparison, a numpy one-to-one matching and row order, the heatmap) and `match_colors.py` (model B coloured like model A); `cartoagent compare-models`, `plot similarity` and `colors match` call them with scipy's matching and order, and their files on the public IgAN kidney Dataset are byte for byte what they were; `models qc`, `align` and the crosstab form of `colors match` stay in cartoagent; `--spatial` followed the same day (lite reads one molecule table with both models' labels; cartoagent keeps the join of two Datasets and the p-values).
 - **`compare-conditions` is a shared skill, composition first** (2026-12-01): `cartoagent_lite/composition.py` holds the weights of a molecule (weighted over its three most probable factors, the default, or hard), the composition table, its summary and the choice of the bar segments, and reads the molecules inside ROIs or boxes with the labels of several pixel models (one punkst export per region); `cartoagent composition` and `plot composition` call it, and their files on the public IgAN kidney Dataset are byte for byte what they were. Gene sets, label groups, whole Samples, the fic Route and every test stay in cartoagent (cell clusters followed the same day, with the crosstab).
-- **`compare-annotations` is a shared skill, the crosstab first** (2026-12-01): `cartoagent_lite/crosstab.py` holds the joint mass of two layers, the crosstab table, the agreement of the two layers (NMI and ARI of the joint table, a description and not a test), the choice of the rows and columns a figure shows, and a plain heatmap; `composition.py` gained the join of a cell model's clusters to the molecules (`<cell model>-cell`: the molecule's `cell_id` against the cells file's `topK`, both read with punkst). `cartoagent crosstab`, `plot crosstab`, the cell-label join and `compare-models --spatial` call them, and their files on the public IgAN kidney Dataset are byte for byte what they were. Lite's table also has rows for the molecules in no cell and in a cell without a cluster. punkst's p-values, `--pool`, label groups, whole Samples, the dot style, marker shares, the ceiling, the Sankey and the fic Route stay in cartoagent. Found on the way: punkst writes `topK` empty for every cell of a tile in which one cell's value is text, so both packages lose those cells' clusters (in one region of the IgAN Dataset, 209 of 1,137 cells and 35 % of the molecules); lite prints a note and can fill them with its Python reader (`--fill-cell-labels`), cartoagent does not yet.
+- **`compare-annotations` is a shared skill, the crosstab first** (2026-12-01): `cartoagent_lite/crosstab.py` holds the joint mass of two layers, the crosstab table, the agreement of the two layers (NMI and ARI of the joint table, a description and not a test), the choice of the rows and columns a figure shows, and a plain heatmap; `composition.py` gained the join of a cell model's clusters to the molecules (`<cell model>-cell`: the molecule's `cell_id` against the cells file's `topK`, both read with punkst). `cartoagent crosstab`, `plot crosstab`, the cell-label join and `compare-models --spatial` call them, and their files on the public IgAN kidney Dataset are byte for byte what they were. Lite's table also has rows for the molecules in no cell and in a cell without a cluster. punkst's p-values, `--pool`, label groups, whole Samples, the dot style, marker shares, the ceiling, the Sankey and the fic Route stay in cartoagent.
 - **Genes that differ between two regions are in lite** (2026-12-01): `cartoagent_lite/region_de.py` runs punkst's `conditional-de-region-pixel` for two regions (one ROI or a set of ROIs each) and one factor model, writes the table per factor and gene, the abundance table, a plain volcano figure with a caption file and a settings file with every threshold, and with `--screen` the quick screen (punkst `de-chisq` with two count tables). The argument lists are in `punkst_run` (`conditional_de_region_args`, `pixel_source_args`, `de_chisq_pair_args`). `cartoagent de region`, `plot de` and `markers --compare` call them: the tidy tables (`tidy_pixel`, `tidy_da`, `tidy_compare`), which rows a volcano colours, which genes it names, the top of its axis and where the names go are lite's; cartoagent passes its own false discovery rate (`stats.bh_from_log10p`; lite has a numpy one that gives the same values) and keeps the drawing of `plot de`, Records, the fic Route, one ROI against the whole Sample, `--perm`, `--rest`, Samples (`de samples`, `da samples`), `de genes` and cell types. On the public IgAN kidney Dataset cartoagent's files are byte for byte what they were, and lite's tables are byte for byte cartoagent's. No Python test moved.
 - **Label groups, marker shares and Sankey flows are in lite** (2026-12-01): `cartoagent_lite/groups.py` holds the
   groups table (reading, checking, the rules), the remapping of a molecule table's label slots and the group columns of
@@ -180,9 +180,9 @@ Two packages serve two ways of working, and one is a subset of the other.
    as its worked example:
    - `cartoagent_lite.punkst_run` finds punkst (`--punkst`, `CARTOAGENT_LITE_PUNKST`, since 2026-11-30
      `CARTOAGENT_PUNKST` first, an earlier download, `PATH`)
-     or downloads the release build for the machine (v0.1.4 since 2026-11-30: Linux x86_64 and macOS), uses it only when it matches the release's
-     `SHA256SUMS`, and runs `export-pmtiles` and `de-chisq`. Elsewhere it stops with one sentence. The plain
-     Python reader is not built (see *Reading data*).
+     or downloads the release build for the machine (v0.1.4 since 2026-11-30, v0.1.5 since 2026-12-02: Linux x86_64 and macOS), uses it only when it matches the release's
+     `SHA256SUMS`, and runs `export-pmtiles` and `de-chisq`. Elsewhere it stops with one sentence. There is no
+     plain Python reader of molecules (see *Reading data*).
    - `cartoagent_lite.regions` finds regions where chosen factors dominate with numpy alone (no scipy, no
      shapely) and writes the ROI files, the table, the review figure and the settings of a Bookmark file into one
      results folder; working files (punkst, the molecule table, the count grid) go into a separate folder.
@@ -255,20 +255,25 @@ Two packages serve two ways of working, and one is a subset of the other.
   `hexagons` give the true ones), checked on the public IgAN kidney Dataset and on the whole Xenium Prime mouse pup
   Sample. `xr_boundaries.py` and `domains.py` read through it and no longer call pmpoint (2026-11-30; their ROI
   files and partition are byte for byte what they were). `pmpoint.py` is renamed `roi_annotate.py`; it and
-  `conditional.py` read the molecules with punkst (2026-11-30), or with `pmtiles_read.molecule_table` where punkst
-  gives no labels (above, under *Reading data*).
+  `conditional.py` read the molecules with punkst (2026-11-30).
   cartoagent reads hexagons with the same reader since 2026-11-30 (below, *cartoagent counts each hexagon once*). Checked against pmpoint on five ROIs each of the public mouse pup
-  (read in Python) and of the public IgAN kidney Dataset (read with punkst), one ROI over a tile corner and one
+  and of the public IgAN kidney Dataset, one ROI over a tile corner and one
   with a side on a tile edge: every count that differs is a molecule within 0.01 µm of the ROI outline (at most 17
   of 162,473 molecules of an ROI; pmpoint wrote every y 0.0093 µm too far south), and the largest change of a
   factor's share is 0.03 %. `lite/scripts/compare_roi_annotation.py` repeats the comparison where a pmpoint is
   given. `CARTOAGENT_LITE_PMPOINT` and the pmpoint finder are gone; `--pmpoint-bin` is accepted and ignored with a
-  note. Not done yet: image tiles are not read. cartoagent keeps pmpoint for cell outlines.
-- punkst's empty label columns are a punkst issue to report to its authors: with a fix, lite reads those Datasets
-  with punkst again (several times faster than the Python reader, which reads about 25,000 molecules a second)
-  with no change of the code beyond the test of
-  the file's own description in `roi_annotate.export_molecules`.
-- punkst v0.1.4 (2026-11-30) has builds for Linux x86_64 and macOS and holds the https fix; lite downloads from it.
+  note. Not done yet: image tiles are not read. Since 2026-12-02 cartoagent reads cell outlines with the same reader
+  (`molecules.read_cell_outlines`; cached as `<model>-outlines.tsv`, so the tables pmpoint wrote are not read). pmpoint
+  left out every cell stored as pieces that do not touch (17 of 1,958 SpaceRanger cells in a 400 µm box of the
+  public Visium HD mouse kidney Dataset: a cell with a lone 2 µm bin); the reader keeps each piece. cartoagent keeps
+  pmpoint only for hexagon files without stored centres.
+- punkst v0.1.5 or newer is needed (2026-12-02). The three ways around an older punkst were taken out the same
+  day: lite's Python reader of molecules (`pmtiles_read.molecule_table`, used by `roi_annotate.py` and
+  `conditional.py`), the option `--fill-cell-labels`, and the automatic use of the Catalog's ready-made factor
+  picture by `overlay.py` (`source=ready` stays as a choice). The stop "Most molecules read from ... have no label
+  of the model" stays.
+- punkst v0.1.4 (2026-11-30) has builds for Linux x86_64 and macOS and holds the https fix. Since 2026-12-02 lite
+  downloads v0.1.5.
   It has no Windows build, so on Windows lite uses a punkst the user already has. The file name of a future
   Windows build (`punkst-<version>-windows-x86_64.zip`) is lite's assumption.
 - A Record does not say which punkst ran beyond its path in `external_commands` and the git description of

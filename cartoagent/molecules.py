@@ -120,7 +120,7 @@ INDEX_HEADER_BYTES = 56         # punkst IndexHeader (src/tile_io.hpp), the fixe
 INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x i32, padded to 8 bytes
 SQUARE_TOL = _pl.SQUARE_TOL   # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
 NO_CELL = _comp.NO_CELL     # cell_id values meaning "not in a cell": UNASSIGNED, '', nan, NA, -1
-POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
+POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # outline-table columns that are not the polygon id
 RENAME = _rc.RENAME   # tool header -> table column
 
 
@@ -451,7 +451,7 @@ CHECK_RETRIES = 2           # extra attempts of a failed tile export (remote rea
 LABEL_MIN_UNLABELLED = _rc.LABEL_MIN_UNLABELLED   # fewer unlabelled molecules than this: never flagged (10)
 PMTILES_MAGIC = b"PMTiles"
 _UNCHECKED_WARN = ("offline", "empty", "tool_failed")   # reasons a check could not run that deserve a warning
-PUNKST_DROP = _rc.PUNKST_DROP   # why a label column can come back empty (a punkst issue)
+PUNKST_DROP = _rc.PUNKST_DROP   # why a label column can come back empty (a punkst older than v0.1.5)
 
 
 def z18_tile_box(x, y):
@@ -550,7 +550,7 @@ def export_label_shares(prefix, decode_ids):
 def check_export_labels(ds, source, shares, enforce=True):
     """Act on the decode-label shares of one export that is read for decode Layers (label_shares /
     export_label_shares: {decode id: (labelled, molecules)}). Raw PMTiles tiles are labelled on about 99.9% of
-    their molecules, so a low share means punkst dropped the column for some tiles (PUNKST_DROP). Below
+    their molecules, so a low share means a punkst older than v0.1.5 read them (PUNKST_DROP). Below
     GENES_ALL_WARN: a warning; with enforce, below GENES_ALL_FAIL: UserFixableError (exit 4) unless
     CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1. Exports with fewer than LABEL_MIN_UNLABELLED unlabelled molecules
     are never flagged. Returns {decode id: labelled share (None for an empty export)}."""
@@ -563,10 +563,9 @@ def check_export_labels(ds, source, shares, enforce=True):
     if enforce and bad and not allow:
         raise UserFixableError(
             f"{name}: most molecules read from {Path(str(source)).name} have no decode label (labelled: {lst}; "
-            f"{source}). Molecule counts are complete; the labels are lost on export: {PUNKST_DROP}. The "
-            f"genes_bin<N>.pmtiles are affected the same way, so cartoagent has no complete source for these "
-            f"labels here and will not read them as 'unlabelled'. Try a region on other tiles, or set "
-            f"{ALLOW_INCOMPLETE_ENV}=1 to read them anyway and say in the report that the labels are partial.")
+            f"{source}). Molecule counts are complete; the labels are lost on export: {PUNKST_DROP} "
+            f"(scripts/build-tools.sh punkst, or CARTOAGENT_PUNKST). To read them anyway, set "
+            f"{ALLOW_INCOMPLETE_ENV}=1 and say in the report that the labels are partial.")
     log.warning("%s: only %s of the molecules in %s carry a decode label (expected about 99.9%%; %s)%s", name, lst,
                 source, PUNKST_DROP, f"; used anyway ({ALLOW_INCOMPLETE_ENV}=1)" if allow and bad else "")
     return out
@@ -630,7 +629,8 @@ def genes_all_completeness(ds, box=None, refresh=False):
     Catalogs (the gene bins stop at 18), so its zoom-18 tiles are thinned (Salus centre tile: 1.9%); the max-zoom
     export that cartoagent reads keeps every molecule (kept 1.000 on every Catalog checked).
     Decode labels: the genes_all tiles carry them (Salus zoom-19 tile 262221,262067: t18-f12-p18-a6_K1 is an
-    integer on 152,853 of 152,856 features, the string 'NA' on 3). But `punkst export-pmtiles` writes a decode
+    integer on 152,853 of 152,856 features, the string 'NA' on 3). But `punkst export-pmtiles` older than v0.1.5
+    (the numbers below are from such a punkst) writes a decode
     column empty for every molecule of a tile when that tile mixes integer and 'NA' values in it (PUNKST_DROP;
     raw tiles were decoded with `pmtiles tile` and a protobuf reader). So the punkst export of that tile (152,829
     rows) has no label at all, and of the four zoom-19 sub-tiles of the Xenium Prime check tile only the one
@@ -761,9 +761,8 @@ def check_genes_all(ds, decode_ids=None, enforce=True, refresh=False, warn=True)
         raise UserFixableError(
             f"{name}: in the check tile ({where}; `cartoagent info --check-genes-all`) most genes_all molecules have "
             f"no decode label ({lst} labelled). Molecule counts are complete; the labels are lost on export: "
-            f"{PUNKST_DROP}. The genes_bin<N>.pmtiles are affected the same way, so cartoagent has no complete "
-            f"source for these labels. To use them anyway, set {ALLOW_INCOMPLETE_ENV}=1 and say in the report that "
-            f"the labels are partial.")
+            f"{PUNKST_DROP} (scripts/build-tools.sh punkst, or CARTOAGENT_PUNKST). To use them anyway, set "
+            f"{ALLOW_INCOMPLETE_ENV}=1 and say in the report that the labels are partial.")
     msgs = []
     if kept < GENES_ALL_WARN and "kept" not in warned:
         msgs.append(f"genes_all.pmtiles keeps only {kept:.1%} of the gene-bin molecules (genes_all_kept={kept:.4f})")
@@ -1190,24 +1189,64 @@ def cell_attach(ds, model, has_cell_ids=True):
     return "polygon"
 
 
+OUTLINE_CACHE = "outlines"   # <model>-outlines.tsv: the outlines read with cartoagent-lite (read_cell_outlines);
+                              # the <model>-boundaries.tsv tables pmpoint wrote before 2026-12-02 are not read
+
+
+def read_cell_outlines(ref, box=None, roi=None):
+    """The cell (or square) outlines of a boundaries PMTiles, read with cartoagent-lite's `pmtiles_read.cells` (no
+    outside program), in the form of the table `pmpoint export-polygon --write-vertices` wrote: X Y (the mean of the
+    vertices), Vertices (JSON [[x, y], ..], not closed, three decimals), the id column (`cell_id`, or `barcode` for
+    SpaceRanger squares), topK ('' where a cell has no cluster). One row per outer ring: a cell stored as pieces
+    that do not touch (a SpaceRanger cell with a lone 2 µm bin) gives one row per piece, largest first, with the
+    same id; pmpoint left such cells out. Each cell is read once (the first copy of the tiles it is stored in).
+    box: the cells whose bounding box meets it; roi (a shapely geometry): then only the cells with a piece that
+    meets it. A failed read is a ToolFailure (exit 5)."""
+    import shapely
+    t = _lite.load("pmtiles_read", needs=("cells", "open_archive", "TilesError", "CELL_ID_FIELDS"))
+    try:
+        arc = t.open_archive(https_src(ref))
+        field = next((f for f in t.CELL_ID_FIELDS if f in arc.fields()), t.CELL_ID_FIELDS[0])
+        found = list(t.cells(arc, box=None if box is None else tuple(float(v) for v in box)))
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the cell outlines failed: {e}") from None
+    if roi is not None:
+        shapely.prepare(roi)
+    rows = []
+    for c in found:
+        parts = [np.round(np.asarray(r, dtype=float)[:-1], 3) for r in c["parts"]]
+        if roi is not None and not any(roi.intersects(shapely.Polygon(r)) for r in parts if len(r) >= 3):
+            continue
+        k = c["attrs"].get("topK")
+        for r in parts:
+            rows.append({"X": round(float(r[:, 0].mean()), 3), "Y": round(float(r[:, 1].mean()), 3),
+                         "Vertices": json.dumps(r.tolist(), separators=(",", ":")), field: str(c["id"]),
+                         "topK": "" if k is None else k})
+    return pd.DataFrame(rows, columns=["X", "Y", "Vertices", field, "topK"])
+
+
 def _export_boundaries(ds, region, cid, refresh=False):
-    """`pmpoint export-polygon --write-vertices` of a model's boundaries PMTiles: the polygons
-    intersecting the ROI (whole sample without one) -> cached <dir>/<cid>-boundaries.tsv, or None
-    (dry-run). Rows: X Y Vertices <id> topK; one polygon can come back once per tile it touches."""
+    """The outlines of a model's boundaries PMTiles that meet the region (the whole Sample without an ROI), read with
+    cartoagent-lite (read_cell_outlines) -> cached <dir>/<cid>-outlines.tsv; its prefix, or None in a dry run."""
     ref = ds.boundaries_pmtiles(cid)
     if ref is None:
         raise UserFixableError(f"no boundaries PMTiles for {cid} in {ds.name}/{ds.sample}")
-    prefix = region.dir(ds) / f"{cid}-boundaries"
-    geo = region.geojson(ds)
-    if geo is None:
-        log.info("%s: whole-sample polygon export (once, then cached)", cid)
+    prefix = region.dir(ds) / f"{cid}-{OUTLINE_CACHE}"
+    if tools.is_dry_run():
+        tools.plan(f"read the cell outlines of {https_src(ref)} (cartoagent-lite pmtiles_read.cells, no outside "
+                   "program)")
+        return None
+    if region.roi is None:
+        log.info("%s: whole-sample outline read (once, then cached)", cid)
 
-    def cmd(out):
+    def make():
         require_online(ref)
-        c = ["pmpoint", "export-polygon", "--in", https_src(ref), "--write-vertices", "--out-tsv", f"{out}.tsv"]
-        return c + (["--polygon", geo] if geo is not None else [])
+        if region.roi is None:
+            return read_cell_outlines(ref)
+        return read_cell_outlines(ref, box=region.bounds(), roi=region.roi.geom)
 
-    return prefix if _cached_run(cmd, prefix, exts=(".tsv",), refresh=refresh) else None
+    _cached_table(make, prefix, refresh=refresh)
+    return prefix
 
 
 def polygon_id_col(columns):
@@ -1224,8 +1263,8 @@ def polygon_id_col(columns):
 
 
 def read_polygons(path):
-    """export-polygon TSV -> DataFrame with the id column renamed `id`, K (topK; NA -> -1), X, Y,
-    Vertices (str)."""
+    """An outlines table (read_cell_outlines, or an export-polygon TSV) -> DataFrame with the id column renamed `id`,
+    K (topK; NA or empty -> -1), X, Y, Vertices (str)."""
     hdr = read_header(path) if Path(path).stat().st_size else []
     if not [c for c in hdr if c]:   # export-polygon writes a 0-byte file when no polygon intersects the region
         return pd.DataFrame({"id": pd.Series(dtype=str), "K": pd.Series(dtype=int), "X": pd.Series(dtype=float),
@@ -1923,11 +1962,10 @@ def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False, source=
 
 
 def load_boundaries(ds, rois=None, cell_model=None, bbox=None, refresh=False):
-    """Cell (or square) polygons intersecting each ROI (pmpoint export-polygon): roi cell_id K name x y
-    (centroid) area vertices (JSON [[x, y], ..], exterior ring). cell_id is the polygon id (`cell_id`, or
-    `barcode` for SpaceRanger squares). Copies of one polygon exported from several tiles are merged:
-    squares by dropping duplicate ids, cells by a union of the pieces (largest piece kept). K = -1 for a
-    polygon without a cluster (topK NA)."""
+    """Cell (or square) polygons intersecting each ROI (read with cartoagent-lite, _export_boundaries): roi cell_id K
+    name x y (centroid) area vertices (JSON [[x, y], ..], exterior ring). cell_id is the polygon id (`cell_id`, or
+    `barcode` for SpaceRanger squares). One row per cell: a cell in pieces that do not touch keeps its largest
+    piece. K = -1 for a polygon without a cluster (topK NA)."""
     import shapely
     from shapely.geometry import Polygon
 

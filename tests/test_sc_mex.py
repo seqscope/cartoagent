@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from cartoagent import roi as R, singlecell as SC, tools
+from cartoagent import molecules as M, roi as R, singlecell as SC, tools
 from cartoagent.commands import sc as SCM
 from cartoagent.errors import UserFixableError
 
@@ -125,17 +125,20 @@ def toy(tmp_path, monkeypatch):
             body = t.to_csv(sep="\t", index=False, na_rep="NA")
             Path(f"{out}.tsv").write_text("#" + body)
             Path(f"{out}.index").write_bytes(b"")
-        elif cmd[:2] == ["pmpoint", "export-polygon"]:
-            t = cat["sq"] if name.startswith("sq") else cat["bnd"]
-            geo = _opt(cmd, "--polygon")
-            if geo:   # polygons intersecting the region: centre within region + half side
-                (roi,) = R.load_rois(geo)
-                big = R.Roi("b", roi.geom.buffer(10))
-                t = t[R.contains_xy(big, t["X"].to_numpy(float), t["Y"].to_numpy(float))]
-            t.to_csv(_opt(cmd, "--out-tsv"), sep="\t", index=False, na_rep="NA")
         return None
 
+    def outlines(ref, box=None, roi=None):
+        """molecules.read_cell_outlines served from the toy tables: polygons meeting the region (centre within the
+        region + half side)."""
+        state["calls"].append(["read cell outlines", str(ref)])
+        t = state["cat"]["sq"] if Path(str(ref)).name.startswith("sq") else state["cat"]["bnd"]
+        if roi is not None:
+            big = R.Roi("b", roi.buffer(10))
+            t = t[R.contains_xy(big, t["X"].to_numpy(float), t["Y"].to_numpy(float))]
+        return t
+
     monkeypatch.setattr(tools, "run", run)
+    monkeypatch.setattr(M, "read_cell_outlines", outlines)
 
     def make(name="toy", **kw):
         state["cat"] = make_catalog(tmp_path / name, **kw)
@@ -215,7 +218,7 @@ def test_labels_from_boundaries_when_cells_topk_empty(toy, tmp_path, run_json):
     assert cells["barcode"].tolist() == ["c1", "c2", "c3", "c4", "c5"]
     assert cells["label"].astype("float").fillna(-1).tolist() == [0, 1, 2, 0, -1]   # c5 has no cluster
     assert res["result"]["n_labelled"] == 4 and res["result"]["frac_labelled"] == 0.8
-    assert any("export-polygon" in c for c in cat["calls"])
+    assert any("read cell outlines" in c for c in cat["calls"])
     assert any("boundaries" in w for w in res["warnings"])
 
 

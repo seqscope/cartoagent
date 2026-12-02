@@ -33,6 +33,15 @@ release.
 - *The number of passes before the gate recommends a revisit* is `--persist` here (a stated default of 2) and a key
   of the dataset profile in lite.
 
+**The short route of `SKILL.md` ("From a deployed Dataset, no fit").** With the installed command this is not a
+separate route: `domains partition` writes the Domain partition and the loop of this page runs on it (`--regions
+<layer>=<part>`, section 0 below), with a Labels store, the Names table and Records. The lite script
+`region_names.py` exists for a session with no installed command; it reads the same partition files and writes an
+annotation view folder, which the commands here do not read. Its region genes come by default from the factors'
+published gene tables weighted by the region's factor make-up; here a partition's region genes are its genes property
+or the packets'. Do not mix the two in one Runbook: names made with the lite script are in no Labels store, so
+`annotate status`, `names approve` and `names release` do not see them.
+
 **Scope in full.** Run the naming loop over the regions of one Sample and the factors behind them with cartoagent:
 round 0 names the factors from their genes (`annotate packets --round 0`, the agent's proposals, `annotate packets
 merge`); each round then tags the regions and fine domains of a Domain partition or a tissue-domains run, runs the

@@ -1,7 +1,7 @@
 """`cartoagent roi from-cells`: one CartoScope ROI per segmented cell (or square) of a Sample, inside a parent region,
 optionally leaving out cells that already have an ROI.
 
-Boundaries: pmpoint export-polygon of the Catalog's boundaries PMTiles (molecules.load_boundaries), or a table given
+Boundaries: the Catalog's boundaries PMTiles read in Python (molecules.load_boundaries), or a table given
 with --boundaries (an `extract --cells` <out>.boundaries.tsv, or a raw `pmpoint export-polygon --write-vertices`
 TSV). Rings are closed, rings with fewer than 3 distinct vertices skipped, and the largest fragment kept per id
 (cartoagent.roi_build).
@@ -30,7 +30,7 @@ def register(sub):
         description="Write one CartoScope ROI per cell (or square) of a cell model whose centroid lies inside a "
                     "parent region (-r, holes excluded) or a --bbox, optionally leaving out cells within "
                     "--exclude-distance µm of the centroid of an ROI already drawn (--exclude). Boundaries come "
-                    "from the Catalog's boundaries PMTiles (pmpoint export-polygon), or from --boundaries. Outputs: "
+                    "from the Catalog's boundaries PMTiles (read in Python), or from --boundaries. Outputs: "
                     "<out>.<prefix><cell_id>.geojson per cell, <out>.rois.geojson (all cells; an empty "
                     "FeatureCollection when none is kept), <out>.cells.tsv.")
     add_dataset_args(p, roi=True, positional=True)

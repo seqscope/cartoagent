@@ -53,7 +53,7 @@ def cells_cat(env):
     unlabelled = "#x\ty\tcell_id\ttopK\n910\t4010\tc1\t\n950\t4050\tc2\tNA\n"
     (rdir / "cl-cells.box60.tsv").write_text(unlabelled)
     (rdir / "cl-cells.tsv").write_text(unlabelled)
-    (rdir / "cl-boundaries.tsv").write_text(
+    (rdir / "cl-outlines.tsv").write_text(
         "X\tY\tVertices\tcell_id\ttopK\n910\t4010\t[[905,4005],[915,4005],[915,4015],[905,4015]]\tc1\t2\n"
         "950\t4050\t[[945,4045],[955,4045],[955,4055],[945,4055]]\tc2\tNA\n")
     for name in ("genes_all", "cl-cells.box60", "cl-cells"):

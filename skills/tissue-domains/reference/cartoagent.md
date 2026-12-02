@@ -7,8 +7,9 @@ would leave results with no Record. Use them only when the user asks for that.
 `cartoagent domains partition` and `domains subfloor` compute with the same code as the lite script `partition.py`
 (`cartoagent_lite/domains.py`, `partition.py`): for the same model and values the assignments table holds the same
 rows and numbers. Differences: cartoagent has no default for the tuned values (they come from flags or the Parameter
-file; a missing one exits 4), draws its outlines with shapely (holes dropped, colours, `catalogId`), measures a
-class's area from its outline where lite multiplies hexagons by the area of one, draws its own map (`--orient`),
+file; a missing one exits 4), draws its outlines with shapely (holes dropped, colours, `catalogId`), adds the area
+of a class's drawn outline as `outline_area_um2` beside `area_um2` (hexagons times the area of one, as in lite),
+draws its own map (`--orient`),
 adds `domains tree` and `domains compose`, and writes a Record. The full route is `cartoagent tissue-domains`
 (`cartoagent/tissue/`): it shares the parts that are the same code with lite's pipeline (smoothing, components,
 cosines and classes of the kit; the peel's stability and merge steps; the tree; the presence rule's scores; stage

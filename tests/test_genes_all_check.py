@@ -195,7 +195,7 @@ def test_decode_labels_missing_in_genes_all(toy, caplog, monkeypatch):
     rec = M.genes_all_completeness(ds)
     assert rec["kept"] == 1.0 and rec["decode_kept"][DEC] == pytest.approx(0.1)
     assert rec["decode_labelled"][DEC] == pytest.approx(0.1) and rec["decode_labelled_gene_bins"][DEC] == 1.0
-    with pytest.raises(UserFixableError, match="no decode label.*punkst export-pmtiles.*integer and string") as e:
+    with pytest.raises(UserFixableError, match="no decode label.*older than v0.1.5.*update punkst") as e:
         M.load_molecules(ds, layers=["t12-f3"], bbox=(0, 0, 100, 50))
     assert e.value.exit_code == 4
     with caplog.at_level(logging.WARNING, logger="cartoagent"):
@@ -379,16 +379,14 @@ def online(tmp_path, monkeypatch):
 
 
 @pytest.mark.network
-def test_xenium_prime_decode_labels_lost_on_export(online):
-    """Measured 2026-11-04: on this Catalog the genes_all export keeps every molecule (max zoom 19), but punkst
-    export-pmtiles writes the t12 decode column empty for the zoom-19 sub-tiles of the check tile whose column mixes
-    integers with an 'NA' string (3 of 4), so only about a quarter of the exported molecules carry a label. A decode
-    read of that box measures its own export and exits 4."""
+def test_xenium_prime_decode_labels_kept(online):
+    """On this Catalog three of the four zoom-19 sub-tiles of the check tile hold an 'NA' string among the integers
+    of the t12 decode column. A punkst older than v0.1.5 wrote the column empty for those tiles (measured
+    2026-11-04: a quarter of the molecules labelled); punkst v0.1.5 or newer keeps the labels."""
     ds = open_dataset(XPRIME)
     rec = M.genes_all_completeness(ds)
     assert rec["kept"] > 0.99 and rec["gene_bins_count"] > 1000 and rec["n_gene_bins"] > 10
     dec = ds.entry("t12-f24")["decode_id"]
-    assert dec in rec["decode_in_gene_bins"] and rec["decode_labelled"][dec] < M.GENES_ALL_FAIL
+    assert dec in rec["decode_in_gene_bins"] and rec["decode_labelled"][dec] > 0.99
     x0, x1, y0, y1 = rec["box"]
-    with pytest.raises(UserFixableError, match="no decode label"):
-        M.export_genes_all(ds, bbox=(x0, y0, x1, y1), decode_ids=[dec])
+    M.export_genes_all(ds, bbox=(x0, y0, x1, y1), decode_ids=[dec])

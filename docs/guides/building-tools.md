@@ -6,7 +6,7 @@ statistical tests come from punkst:
 | Tool | Source | Used for |
 |---|---|---|
 | punkst | submodule `extern/punkst` ([docs](https://yichen-si.github.io/punkst/)) | extracting regions from PMTiles (`export-pmtiles`), DE and conditional DE, pixel maps, tile operations |
-| pmpoint | submodule `extern/pmpoint` | polygon PMTiles (cell boundaries): `export-polygon`; hexagons only when a hexagon file stores no centres (cartoagent reads hexagons in Python otherwise) |
+| pmpoint | submodule `extern/pmpoint` | hexagons only when a hexagon file stores no centres (cartoagent reads hexagons and, since 2026-12-02, cell outlines in Python) |
 | spatula | submodule `extern/spatula` | steps on downloaded files, e.g. `pseudobulk-from-decode` |
 | go-pmtiles | release binary, `extern/pmtiles/install.sh` | raster PMTiles (DAPI, H&E basemaps), which punkst does not read |
 
@@ -99,6 +99,8 @@ both packages the same punkst. cartoagent does not read lite's older name `CARTO
 `cartoagent doctor` shows which binary each tool resolves to, and its version: the submodule's `git describe`,
 or `pmtiles version`. punkst has no version option, so `doctor` also asks the punkst it found for each sub-command
 cartoagent runs and prints one line per sub-command that punkst lacks ("this punkst is too old: it has no ...").
+punkst v0.1.5 or newer is needed: `doctor` prints "this punkst is older than v0.1.5 ..." when the punkst it found
+writes the label of a three-molecule test file empty (an older punkst loses the labels of whole tiles).
 
 ## Updating a tool
 

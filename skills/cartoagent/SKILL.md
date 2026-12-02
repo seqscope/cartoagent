@@ -193,7 +193,7 @@ cartoagent --json info -d <ds> [-s <sample>]   # result.access (Access mode) and
 | `local-fic` | a Run directory with `fic/` and no `cartl/` Catalog, paired with its public copy | `fic`, `pmtiles` (the public copy's) | `public_copy` |
 
 - **Route.** Molecule commands take `--source auto|pmtiles|fic`. `auto` takes the fic route wherever the FICTURE2
-  output has the files (faster; every decode of the run; no labels lost on export), else the Catalog's PMTiles.
+  output has the files (faster; every decode of the run), else the Catalog's PMTiles.
   `--source pmtiles` reproduces the numbers of the public Catalog; say which route a result used (its provenance
   records it). Never mix routes in one comparison: fic coordinates are raw, PMTiles ones quantized.
 - **Browser.** `capabilities.browser` false: no CartoScope for this Dataset; use the headless commands
@@ -260,7 +260,7 @@ Multi-sample dataset.
   |---|---|---|
   | 2 | usage error | fix the call |
   | 3 | ambiguous | ask the user, showing `choices` |
-  | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles or decode labels lost on export: on a `local-run` or `local-fic` Dataset rerun with `--source fic` (the FICTURE2 output has neither problem); otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads them anyway, only if the user accepts partial counts or labels, and the report must say so. Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
+  | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles: on a `local-run` or `local-fic` Dataset rerun with `--source fic`; otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads it anyway, only if the user accepts partial counts, and the report must say so. "Have no decode label": punkst v0.1.5 or newer is needed (`cartoagent doctor`). Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
   | 5 | a tool failed | read the tool's stderr tail in the message. When it is a failed read of a public bucket, run the command once more before changing anything. `NoNetwork` ("no command can read the data from here"), `doctor` saying "CartoStore: NOT reachable", or "operation not permitted" when you start cartoagent: your tool runs commands in a sandbox. Stop and tell the user which setting of the tool allows it; do not work around it, and never copy a cache or results from another folder. `NoLocalConnection` ("nothing was run: this shell may not open a local connection"): no notebook session can start in this shell. Stop. Tell the user to allow local network access for commands in their tool, or to run the command the message gives in their own terminal. Never write the Report or the notebooks another way |
 
 - `--dry-run` prints the tool commands without running them, which is useful to show the user a plan.

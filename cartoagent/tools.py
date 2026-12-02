@@ -80,7 +80,8 @@ def find_binary(tool):
 
 
 # The punkst sub-commands cartoagent runs. punkst has no --version, so `cartoagent doctor` asks an installed punkst
-# for each of them (`punkst <sub-command> --help`) and names the ones it lacks.
+# for each of them (`punkst <sub-command> --help`) and names the ones it lacks, and says when the punkst is older
+# than v0.1.5 (`punkst_old`).
 PUNKST_SUBCOMMANDS = ("export-pmtiles", "draw-pixel-factors", "draw-pixel-features", "draw-lowres-factors",
                       "de-chisq", "multi-conditional-de-pixel", "conditional-de-region-pixel", "tile-op",
                       "pts2tiles", "tiles2hex", "topic-model", "lda-transform")
@@ -94,6 +95,17 @@ def punkst_lacks(path=None, subcommands=PUNKST_SUBCOMMANDS):
         return []
     from cartoagent import lite
     return lite.load("punkst_run", needs=("missing_subcommands",)).missing_subcommands(path, subcommands)
+
+
+def punkst_old(path=None):
+    """True when the punkst at `path` (default: the one found) is older than v0.1.5, which writes label columns
+    empty for whole tiles (cartoagent_lite.punkst_run.keeps_labels: it exports a three-molecule file of lite's);
+    False when there is no punkst or the path is not a program."""
+    path = path or find_binary("punkst")
+    if not path or not (os.path.isfile(path) and os.access(path, os.X_OK)):
+        return False
+    from cartoagent import lite
+    return not lite.load("punkst_run", needs=("keeps_labels",)).keeps_labels(path)
 
 
 def binary(tool):

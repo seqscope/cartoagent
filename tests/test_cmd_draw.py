@@ -275,7 +275,7 @@ def synth(tmp_path, cache):
     (rdir / "xr-cells.box60.index").write_bytes(b"")
     sq = "".join(f"{x}\t{y}\t[[{x-20},{y-20}],[{x+20},{y-20}],[{x+20},{y+20}],[{x-20},{y+20}]]\ts{x}_{y}\t{k}\n"
                  for x, y, k in ((920, 4020, 1), (960, 4060, 0)))
-    (rdir / "sq-boundaries.tsv").write_text("X\tY\tVertices\tbarcode\ttopK\n" + sq)
+    (rdir / "sq-outlines.tsv").write_text("X\tY\tVertices\tbarcode\ttopK\n" + sq)
     return d
 
 

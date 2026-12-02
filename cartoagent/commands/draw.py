@@ -20,8 +20,8 @@ fic Route is unavailable. Routes (punkst > spatula > pmpoint):
   genes    punkst draw-pixel-features on the genes PMTiles export of the frame, or (fic Route) on the run's tiled
            molecules `<s>.tiled.tsv` + .index, the genes checked against `<s>.tiled.features.tsv` instead of the
            Catalog's gene bins (ported from miniagent commands/draw.py draw_genes, route 'tiled')
-  cells    pmpoint export-polygon (molecules.load_boundaries: cells merged by cell_id, squares deduplicated by
-           barcode) -> NDJSON -> spatula draw-polygons (--scale = µm per pixel); polygons without a cluster
+  cells    the boundaries PMTiles read in Python (molecules.load_boundaries, cartoagent-lite's reader: one row per
+           cell or square, a cell in pieces keeps its largest) -> NDJSON -> spatula draw-polygons (--scale = µm per pixel); polygons without a cluster
            (topK NA) grey (--unlabeled none hides them)
   hex      molecules.load_hexes (the hex PMTiles read in Python, one row per hexagon; fic Route: the run's
            `<s>.<m>.results.tsv.gz`) -> '#x y topK topP 0..K-1' TSV ->
@@ -1159,7 +1159,7 @@ def group_legend_extra(groups, lay, legend_rows):
 def draw_cells(ds, frame, out_png, cell_model=None, opacity=1.0, edges=None, unlabeled=UNLABELED, refresh=False,
                color_table=None, groups=None, group_background=grpmod.DRAW_BACKGROUND_HEX, edge_width_um=None,
                grow_um=0.0):
-    """Cell boundaries coloured by cluster: load_boundaries (pmpoint export-polygon, merged by cell_id) ->
+    """Cell boundaries coloured by cluster: load_boundaries (read in Python, one row per cell) ->
     spatula draw-polygons. edges: outline colour or None; edge_width_um: outline width in µm (rounded to whole
     pixels, at least 1; default 1 pixel). groups: a groups.Groups; each cluster takes its group's colour, the
     legend lists groups. grow_um: grow each polygon by this many µm before drawing (display only; closes

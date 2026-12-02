@@ -27,7 +27,7 @@ def sparse_cat(cells_cat):
     (rdir / "genes_all.tsv").write_text(GENES)
     (rdir / "cl-cells.box60.tsv").write_text(SPARSE)
     (rdir / "cl-cells.tsv").write_text(SPARSE)
-    (rdir / "cl-boundaries.tsv").write_text(BOUNDARIES)
+    (rdir / "cl-outlines.tsv").write_text(BOUNDARIES)
     return ds, rdir
 
 

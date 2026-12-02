@@ -198,7 +198,8 @@ Workspace), write them with the checkout's path in front.
   `annotate_review.py`, `annotate_labels.py`), and the lights, marker overlap, gate verdicts and stop rule of
   the naming loop (`catalog.py`, `anatomy_gate.py`, `factor_catalog.py`), and the steps of `domains partition |
   subfloor` and the parts of `cartoagent/tissue/` that are the same code (`domains.py`, `partition.py`, `kit.py`, `peel.py`,
-  `tree_regions.py`), and the clusters of squares and cells placed on Visium HD records by position (`position_labels.py`).
+  `tree_regions.py`), and the clusters of squares and cells placed on Visium HD records by position (`position_labels.py`),
+  and the reading of hexagons and cell outlines (`pmtiles_read.py`).
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds

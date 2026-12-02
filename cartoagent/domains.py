@@ -91,6 +91,7 @@ upgma_classes = _LD.upgma_classes
 union_cohesion = _LD.union_cohesion
 class_tokens = _LD.class_tokens
 min_hex_from_area = _LP.min_hex_from_area
+hex_area_um2 = _LP.hex_area_um2
 cohesion_at = _LP.cohesion_at
 top_factors = _LP.top_factors
 write_assignments = _LP.write_assignments

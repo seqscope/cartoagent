@@ -225,7 +225,7 @@ def run_partition(args):
     cls_label = np.array([final[int(cls_of[d])] if d >= 0 else "-" for d in dom], dtype=object)
     n_mol = df[ccol].to_numpy() if ccol else None
     D.write_assignments(fp["assignments"], xy, fids[lab0], fids[lab], dom, comp, cls_label, Pm, fids, n_mol)
-    class_rows = []
+    class_rows, hex_area = [], D.hex_area_um2(pitch)
     for r in rois:
         if r.props.get("level") != "class":
             continue
@@ -234,12 +234,13 @@ def run_partition(args):
         rows = np.isin(dom, member_idx)
         class_rows.append({"class": tokn, "raw_tokens": r.props["raw_tokens"], "label_status": r.props["label_status"],
                            "n_domains": r.props["n_domains"], "n_hex": r.props["n_hex"],
-                           "area_um2": round(float(r.geom.area), 1),
+                           "area_um2": round(r.props["n_hex"] * hex_area, 1),
+                           "outline_area_um2": round(float(r.geom.area), 1),
                            "cohesion": D.union_cohesion(n_domains, merges, member_idx),
                            "member_domains": r.props["member_domains"],
                            "top_factors": D.top_factors(Pm, rows, fids, names)})
-    cols = ["class", "raw_tokens", "label_status", "n_domains", "n_hex", "area_um2", "cohesion", "member_domains",
-            "top_factors"]
+    cols = ["class", "raw_tokens", "label_status", "n_domains", "n_hex", "area_um2", "outline_area_um2", "cohesion",
+            "member_domains", "top_factors"]
     write_tsv(pd.DataFrame(class_rows, columns=cols), fp["classes"])
     map_png = D.render_partition(xy, dom, cls_of, fp["map"], labels=labels, orient=orient, pitch=pitch,
                                  title=f"{ds.name} {mid}: {len(class_rows)} classes, {n_domains} domains",

@@ -30,7 +30,8 @@ _ov = _lite.load("overlay", needs=("parse_layer", "Source", "draw", "write", "pl
                                    "bookmark_dataset", "apply_view", "view_scale", "as_view", "window_of"))
 _lm = _lite.load("maps", needs=("MapsError", "nice_scalebar", "MAX_PIXELS"))
 _lr = _lite.load("regions", needs=("RegionsError", "rings_of", "molecules_prefix"))
-_lp = _lite.load("punkst_run", needs=("PunkstError", "export_pmtiles_args", "too_old_sentence"))
+_lp = _lite.load("punkst_run", needs=("PunkstError", "export_pmtiles_args", "too_old_sentence",
+                                      "old_labels_sentence"))
 _lt = _lite.load("pmtiles_read", needs=("TilesError", "open_archive"))
 _bf = _lite.load("bookmark_file", needs=("load_catalog", "parse_address", "folder_fetcher", "BookmarkFileError",
                                          "FetchError"))
@@ -110,6 +111,8 @@ class Source(_ov.Source):
             lacks = tools.punkst_lacks(path, PUNKST_NEEDS)
             if lacks:
                 raise UserFixableError(_lp.too_old_sentence(path, lacks[0]))
+            if tools.punkst_old(path):
+                raise UserFixableError(_lp.old_labels_sentence(path))
             self._binary = path
         return self._binary
 
