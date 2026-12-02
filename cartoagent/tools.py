@@ -84,6 +84,27 @@ def binary(tool):
                            f"or set CARTOAGENT_{tool.upper()}")
 
 
+_PUNKST_OPTIONS = {}
+
+
+def punkst_supports(command, *options):
+    """Check option availability on the executable selected for this run."""
+    try:
+        executable = binary("punkst")
+    except UserFixableError:
+        return False
+    key = (str(executable), command)
+    if key not in _PUNKST_OPTIONS:
+        try:
+            result = subprocess.run([str(executable), command, "--help"],
+                                    capture_output=True, text=True, timeout=10)
+            lines = (result.stdout + result.stderr).splitlines()
+            _PUNKST_OPTIONS[key] = {line.split()[0] for line in lines if line.lstrip().startswith("--")}
+        except (OSError, subprocess.SubprocessError):
+            _PUNKST_OPTIONS[key] = set()
+    return all(option in _PUNKST_OPTIONS[key] for option in options)
+
+
 def run(cmd, stdout=None, check=True, capture=False, cwd=None):
     """Run an external command given as a list. cmd[0] may be a tool name from KNOWN_TOOLS.
 

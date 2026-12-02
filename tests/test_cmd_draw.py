@@ -293,6 +293,7 @@ def fake_tools(monkeypatch):
         calls.append(rec)
         Image.new("RGB", (25, 19), (255, 0, 0)).save(cmd[cmd.index("--out") + 1])
     monkeypatch.setattr(D.tools, "run", run)
+    monkeypatch.setattr(D.tools, "punkst_supports", lambda *_: False)
     return calls
 
 
@@ -447,7 +448,8 @@ def test_cli_molecules_synthetic(synth, tmp_path, run_json):
     assert code == 4 and "NOPE" in res["message"]
 
 
-def test_cli_dry_run_and_errors(synth, tmp_path, run_json):
+def test_cli_dry_run_and_errors(synth, tmp_path, run_json, monkeypatch):
+    monkeypatch.setattr(D.tools, "punkst_supports", lambda *_: False)
     code, res = run_json("--dry-run", "draw", "factors", "-d", str(synth), "--bbox", "0", "0", "100", "100",
                          "--scale", "5", "-l", "t12-f4", "-o", str(tmp_path / "d"))
     assert code == 0 and res["result"]["dry_run"]
@@ -457,6 +459,20 @@ def test_cli_dry_run_and_errors(synth, tmp_path, run_json):
     assert code == 4 and "no raster 'dapi'" in res["message"]
     code, res = run_json("draw", "factors", "-d", str(synth), "--bbox", "1", "2", "3", "-o", str(tmp_path / "b"))
     assert code == 4 and "--bbox" in res["message"]
+
+
+def test_cli_pmtiles_draw(synth, fake_tools, tmp_path, run_json, monkeypatch):
+    monkeypatch.setattr(D.tools, "punkst_supports", lambda *_: True)
+    for kind, options in (("factors", ["-l", "t12-f4"]), ("genes", ["-g", "A,B"])):
+        code, res = run_json("draw", kind, "-d", str(synth), *_box(), *options, "-o", str(tmp_path / kind))
+        assert code == 0, res.get("message")
+        command = fake_tools[-1]["cmd"]
+        assert command[command.index("--pmtiles") + 1].endswith("genes_all.pmtiles")
+        assert "--in-tsv" not in command and "--result-set" not in command
+        if kind == "factors":
+            assert command[command.index("--pmtiles-factor-prefix") + 1] == "t12-f4-pixel"
+        else:
+            assert "--threads" in command
 
 
 # ---------------------------------------------------------------- real data (network)

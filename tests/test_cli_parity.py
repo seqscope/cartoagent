@@ -515,6 +515,7 @@ BASELINE_OPTIONS = {
     'annotate view handoff': '--layer --region',
     'annotate view handoff-done': '--bookmark --id',
     'annotate view serve': '--host --port',
+    'cache-roi': '--bbox --dataset --layers --model --refresh --roi --runbook --sample',
     'cartoscope': '',
     'cartoscope script': '',
     'cartoscope script alias-upload': (

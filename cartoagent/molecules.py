@@ -108,7 +108,7 @@ INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x
 SQUARE_TOL = 0.01           # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
 NO_CELL = ("UNASSIGNED", "", "nan", "NA", "-1")   # cell_id values meaning "not in a cell"
 POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
-RENAME = {"X": "x", "Y": "y", "feature": "gene", "Feature": "gene"}   # tool header -> table column
+RENAME = {"X": "x", "Y": "y", "feature": "gene", "Feature": "gene", "ct": "count"}   # tool header -> table column
 
 
 # ---------------------------------------------------------------- cache / regions / tool inputs
@@ -594,13 +594,14 @@ def export_label_shares(prefix, decode_ids):
     return {i: tuple(have[i]) for i in decode_ids if i in have}
 
 
-def check_export_labels(ds, source, shares, enforce=True):
+def check_export_labels(ds, source, shares, enforce=True, *, decoded=False):
     """Act on the decode-label shares of one export that is read for decode Layers (label_shares /
     export_label_shares: {decode id: (labelled, molecules)}). Raw PMTiles tiles are labelled on about 99.9% of
     their molecules, so a low share means punkst dropped the column for some tiles (PUNKST_DROP). Below
     GENES_ALL_WARN: a warning; with enforce, below GENES_ALL_FAIL: UserFixableError (exit 4) unless
     CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1. Exports with fewer than LABEL_MIN_UNLABELLED unlabelled molecules
-    are never flagged. Returns {decode id: labelled share (None for an empty export)}."""
+    are never flagged. With decoded=True, report the measured coverage of decoded records without
+    attributing low coverage to a TSV export issue. Returns {decode id: labelled share}."""
     out, low = {}, {}
     for i, (lab, tot) in shares.items():
         out[i] = round(lab / tot, 6) if tot > 0 else None
@@ -612,6 +613,14 @@ def check_export_labels(ds, source, shares, enforce=True):
     lst = ", ".join(f"{i} {f:.1%}" for i, f in low.items())
     allow = _allow_incomplete()
     bad = {i: f for i, f in low.items() if f < GENES_ALL_FAIL}
+    if decoded:
+        message = f"{name}: only {lst} of the molecules in {source} carry a top-rank decode label."
+        if enforce and bad and not allow:
+            raise UserFixableError(
+                f"{message} Check the selected model and region, or set {ALLOW_INCOMPLETE_ENV}=1 to use "
+                "the partial labels and report their coverage.")
+        log.warning("%s%s", message, f" Used anyway ({ALLOW_INCOMPLETE_ENV}=1)." if allow and bad else "")
+        return out
     if enforce and bad and not allow:
         raise UserFixableError(
             f"{name}: most molecules read from {Path(str(source)).name} have no decode label (labelled: {lst}; "
@@ -766,7 +775,7 @@ def _set(obj, name, value):
         pass
 
 
-def check_genes_all(ds, decode_ids=None, enforce=True, refresh=False, warn=True):
+def check_genes_all(ds, decode_ids=None, enforce=True, refresh=False, warn=True, *, warn_export_labels=True):
     """Run the cached genes_all check (genes_all_completeness, default box) once per Dataset object and act on it.
     Molecules (kept) below GENES_ALL_WARN, and the check tile's labelled share of any decode id (decode_labelled)
     below it: a warning, once per Dataset object; the record goes to session_genes_all_kept() (provenance, --json
@@ -776,7 +785,9 @@ def check_genes_all(ds, decode_ids=None, enforce=True, refresh=False, warn=True)
     the check tile says nothing about other tiles, and a caller that has the export runs check_export_labels on it.
     A check that cannot run because a tool export keeps failing is recorded as unchecked ('tool_failed') with a
     warning instead of failing the caller (`info --check-genes-all` reports the failure itself).
-    warn=False: only measure (a caller deciding between genes_all and the gene bins). Returns the record (kept
+    warn=False: only measure (a caller deciding between genes_all and the gene bins).
+    warn_export_labels=False: callers that measure the decoded ROI report its own label coverage.
+    Returns the record (kept
     None when it could not be measured)."""
     from cartoagent.errors import ToolFailure
     rec = getattr(ds, "_genes_all_check", None)
@@ -821,6 +832,8 @@ def check_genes_all(ds, decode_ids=None, enforce=True, refresh=False, warn=True)
         msgs.append(f"genes_all.pmtiles keeps only {kept:.1%} of the gene-bin molecules (genes_all_kept={kept:.4f})")
         warned = warned | {"kept"}
     low = {i: f for i, f in dl.items() if f is not None and f < GENES_ALL_WARN and i not in warned}
+    if not warn_export_labels:
+        low = {}
     if low:
         msgs.append("exported decode labels cover only " + ", ".join(f"{i} {f:.1%}" for i, f in low.items())
                     + f" of its molecules ({PUNKST_DROP}; every decode read is measured itself)")

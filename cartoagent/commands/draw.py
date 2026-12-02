@@ -1102,6 +1102,13 @@ def draw_factors(ds, layer, frame, out_png, top_only=False, channels=None, color
             cmd += ["--in", pre, "--binary", "--filter"]
             info["input"] = f"{pre}.bin"
             info["decode_records"] = "molecules" if idx["single_molecule"] else "pixels"
+        elif route == "pmtiles" and lay.n_labels and tools.punkst_supports("draw-pixel-factors", "--pmtiles"):
+            ref = ds.genes_pmtiles()
+            if not ref:
+                raise UserFixableError(f"{ds.name}/{ds.sample}: no genes_all.pmtiles")
+            cmd += ["--pmtiles", M.punkst_src(ref), "--pmtiles-factor-prefix", lay.decode_id,
+                    "--K", int(lay.n_labels), "--pmtiles-unit-count"]
+            info["input"] = str(ref)
         elif route == "pmtiles":
             pre = _genes_export(ds, frame, refresh=refresh, decode_ids=[lay.decode_id])
             if pre is None:
@@ -1194,27 +1201,37 @@ def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False,
         route = M.choose_source(ds, [], source)
         check_genes(ds, genes, route)          # unknown gene -> UserFixableError with suggestions
     hexes = _color_list(colors, len(genes), colmod.palette(len(genes)))
-    if saved is not None:
-        pre = str(stsv)[:-4]
-    elif route == "fic":
-        pre = ds.tiled_prefix()            # recorded for provenance_record
+    if route == "pmtiles" and tools.punkst_supports("draw-pixel-features", "--pmtiles"):
+        # A gene bin can cover all requested genes but only genes_all can supply the full density.
+        bins = ds.genes_pmtiles(genes) if frame.whole and not density_background else None
+        ref = next(iter(bins)) if bins and len(bins) == 1 else ds.genes_pmtiles()
+        if not ref:
+            raise UserFixableError(f"{ds.name}/{ds.sample}: no genes_all.pmtiles")
+        input_args = ["--pmtiles", M.punkst_src(ref)]
+        tsv, idx = str(ref), None
     else:
-        pre = _genes_export(ds, frame, genes=genes, refresh=refresh)
-        if pre is None:
-            return None
-    tsv, idx = f"{pre}.tsv", f"{pre}.index"
-    ix, iy, ig, ic = 0, 1, 2, 3            # dry-run; punkst's tiled column order (x y feature count)
-    if Path(tsv).exists():
-        try:
-            ix, iy, ig, ic = _cols(tsv, ["x", "y", "gene", "count"])
-        except UserFixableError:
-            if route not in ("fic", M.SAVED_ROUTE):
-                raise
-            log.info("%s has no x/y/gene/count header: columns 0-3 (punkst tiled order)", tsv)
+        if saved is not None:
+            pre = str(stsv)[:-4]
+        elif route == "fic":
+            pre = ds.tiled_prefix()            # recorded for provenance_record
+        else:
+            pre = _genes_export(ds, frame, genes=genes, refresh=refresh)
+            if pre is None:
+                return None
+        tsv, idx = f"{pre}.tsv", f"{pre}.index"
+        ix, iy, ig, ic = 0, 1, 2, 3            # dry-run; punkst's tiled column order (x y feature count)
+        if Path(tsv).exists():
+            try:
+                ix, iy, ig, ic = _cols(tsv, ["x", "y", "gene", "count"])
+            except UserFixableError:
+                if route not in ("fic", M.SAVED_ROUTE):
+                    raise
+                log.info("%s has no x/y/gene/count header: columns 0-3 (punkst tiled order)", tsv)
+        input_args = ["--in-tsv", tsv, "--in-index", idx, "--icol-x", ix, "--icol-y", iy,
+                      "--icol-feature", ig, "--icol-val", ic]
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["punkst", "draw-pixel-features", "--in-tsv", tsv, "--in-index", idx, "--icol-x", ix, "--icol-y", iy,
-           "--icol-feature", ig, "--icol-val", ic, "--feature-list"] + genes + \
+    cmd = ["punkst", "draw-pixel-features", *input_args, "--feature-list"] + genes + \
           ["--color-list"] + [h.lstrip("#") for h in hexes]
     if density_background:
         cmd.append("--density-background")

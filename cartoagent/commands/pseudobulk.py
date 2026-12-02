@@ -92,20 +92,46 @@ def run(args):
     if args.factors and not args.long:
         raise UserFixableError("--factors applies to the long table: add --long")
     S.parse_factors(args.factors)   # syntax first; the range is checked against the layer below
-    ds, df, inputs = S.load_for(args, args.layer)
-    if df is None:   # --dry-run
-        return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
-    require_molecules(ds, df, inputs)
-    lid = df.attrs["layers"][0]
-    hard_layer = laymod.resolve(ds, lid).hard
-    pbs = S.pseudobulk(ds, df, lid, hard=args.hard)
-    miss = missing_rois(inputs, pbs)
-    check = S.verify_pseudobulk(ds, df, lid, pbs, hard=args.hard, workdir=out.parent) if args.verify else None
+    aggregated = None
+    if (not (args.long or args.verify or args.genes or tools.is_dry_run()) and (args.roi or args.bbox)
+            and tools.punkst_supports("tiles2rois", "--roi-top-rank", "--roi-max-rank")
+            and (not args.pool or tools.punkst_supports("tiles2rois", "--roi-pool-id"))):
+        from cartoagent.dataset import open_from_args
+        ds = open_from_args(args)
+        ly = laymod.resolve(ds, args.layer or ds.model)
+        if ly.kind == "decode" and ly.n_labels and M.choose_source(ds, [ly], args.source) == "pmtiles":
+            archive = ds.genes_pmtiles()
+            if archive:
+                regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+                aggregated = S.pmtiles_roi_pseudobulks(archive, ly, regs, out.parent, hard=args.hard, ds=ds,
+                                                      pool="pooled" if args.pool and len(regs) > 1 else None)
+    if aggregated is not None:
+        inputs = S.dataset_inputs(ds, "pmtiles", regs)
+        inputs["archive"] = str(archive)
+        lid, hard_layer = ly.id, ly.hard
+        pbs = {name: item[0] for name, item in aggregated.items()}
+        miss = [] if args.pool and pbs else missing_rois(inputs, pbs)
+        inputs["weighted_rois"] = {name: pb.attrs["weighted_roi"] for name, pb in pbs.items()
+                                   if pb.attrs.get("weighted_roi")}
+        require_molecules(ds, pbs, inputs)
+        check, df = None, None
+    else:
+        ds, df, inputs = S.load_for(args, args.layer)
+        if df is None:   # --dry-run
+            return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
+        require_molecules(ds, df, inputs)
+        lid = df.attrs["layers"][0]
+        hard_layer = laymod.resolve(ds, lid).hard
+        pbs = S.pseudobulk(ds, df, lid, hard=args.hard)
+        miss = missing_rois(inputs, pbs)
+        check = S.verify_pseudobulk(ds, df, lid, pbs, hard=args.hard, workdir=out.parent) if args.verify else None
     for roi, c in (check or {}).items():
         if c["max_rel_diff"] > VERIFY_TOL:
             log.warning("%s: spatula pseudobulk-from-decode differs from the Python pseudobulk (max rel diff %.2e)",
                         roi, c["max_rel_diff"])
-    pool_dups, table = 0, df
+    # The Punkst union counts each record once without reporting the number of overlaps.
+    pool_dups = None if aggregated is not None and args.pool and len(regs) > 1 else 0
+    table = df
     if args.pool and len(pbs) > 1:
         # re-sum from the molecules so that one in several (overlapping) ROIs counts once
         from cartoagent.commands.sankey import pool_rois
@@ -151,7 +177,8 @@ def run(args):
               "pool": args.pool, "pool_duplicates_dropped": pool_dups, "bbox": args.bbox,
               "elapsed_s": round(time.time() - t0, 2)}
     prov = tools.write_provenance(out, kind="pseudobulk", inputs=inputs, outputs=outputs, params=params,
-                                  notes={"joins": df.attrs.get("joins"), "spatula_check": check, "empty_rois": miss})
+                                  notes={"joins": df.attrs.get("joins") if df is not None else None,
+                                         "spatula_check": check, "empty_rois": miss})
     for o in outputs:
         echo(str(o))
     return {"dataset": ds.name, "sample": ds.sample, "layer": lid, "route": inputs.get("route"), "hard": args.hard,

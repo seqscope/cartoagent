@@ -358,30 +358,51 @@ def run(args):
             raise UserFixableError("--pool merges the ROIs of one Sample; with --samples the ROIs of the pooled "
                                    "Samples are already merged into one table: drop --pool")
         return run_pooled(args, out, t0)
-    ds, df, inputs = S.load_for(args, [args.a, args.b])
-    if df is None:   # --dry-run
-        return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
-    if len(df.attrs["layers"]) != 2:
-        raise UserFixableError("--a and --b must be different layers")
-    require_molecules(ds, df, inputs)
-    a, b = df.attrs["layers"]
-    miss = missing_rois(inputs, df["roi"].unique())
+    native = None
+    if (not args.hard and not args.groups and not tools.is_dry_run() and not args.pool and not args.genes
+            and tools.punkst_supports("tile-op", "--prob-dot-paired")):
+        from cartoagent import molecules as M
+        from cartoagent.dataset import open_from_args
+        ds = open_from_args(args)
+        la, lb = laymod.resolve(ds, args.a), laymod.resolve(ds, args.b)
+        if (la.id != lb.id and all(ly.kind == "decode" and ly.decode_id and ly.n_labels for ly in (la, lb))
+                and la.decode_id != lb.decode_id and M.choose_source(ds, [la, lb], args.source) == "pmtiles"):
+            archive = ds.genes_pmtiles()
+            if archive:
+                regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+                native = S.pmtiles_crosstab(ds, archive, regs, la, lb, out.parent, pvalues=not args.no_pvalue)
+    maps, groups, check = None, None, None
     pooled, pool_dups = None, 0
-    if args.pool:
-        pooled = [str(r) for r in dict.fromkeys(df["roi"].astype(str))]
-        df, pool_dups = pool_rois(df, args.pool)
-        if pool_dups:
-            log.warning("--pool: %d molecules lie in more than one ROI; each is counted once", pool_dups)
-    maps, groups = None, None
-    if args.groups:
-        groups = G.load_groups(args.groups)
-        df, (la, lb), maps = G.remap_table(df, laymod.resolve_many(ds, [a, b]), groups)
+    if native is not None:
+        ct, present = native
+        a, b = la.id, lb.id
+        inputs = S.dataset_inputs(ds, "pmtiles", regs)
+        inputs["archive"] = str(archive)
+        inputs["weighted_rois"] = ct.attrs.get("weighted_rois", {})
+        require_molecules(ds, present, inputs)
+        miss = missing_rois(inputs, present)
     else:
-        la, lb = laymod.resolve_many(ds, [a, b])
-    ct = S.crosstab(ds, df, la, lb, hard=args.hard)
-    check = None
-    if not args.no_pvalue:
-        check = S.add_log10p(ct, df, ds, la, lb, hard=args.hard, workdir=out.parent)
+        ds, df, inputs = S.load_for(args, [args.a, args.b])
+        if df is None:   # --dry-run
+            return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
+        if len(df.attrs["layers"]) != 2:
+            raise UserFixableError("--a and --b must be different layers")
+        require_molecules(ds, df, inputs)
+        a, b = df.attrs["layers"]
+        miss = missing_rois(inputs, df["roi"].unique())
+        if args.pool:
+            pooled = [str(r) for r in dict.fromkeys(df["roi"].astype(str))]
+            df, pool_dups = pool_rois(df, args.pool)
+            if pool_dups:
+                log.warning("--pool: %d molecules lie in more than one ROI; each is counted once", pool_dups)
+        if args.groups:
+            groups = G.load_groups(args.groups)
+            df, (la, lb), maps = G.remap_table(df, laymod.resolve_many(ds, [a, b]), groups)
+        else:
+            la, lb = laymod.resolve_many(ds, [a, b])
+        ct = S.crosstab(ds, df, la, lb, hard=args.hard)
+        if not args.no_pvalue:
+            check = S.add_log10p(ct, df, ds, la, lb, hard=args.hard, workdir=out.parent)
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
@@ -401,10 +422,11 @@ def run(args):
               "genes": inputs.get("genes"), "pool": args.pool, "pooled_rois": pooled,
               "pool_duplicates_dropped": pool_dups,
               "pseudocount_log2oe": S.PSEUDO,
-              "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot on merged indexed TSV",
+              "log10p": "none" if args.no_pvalue else ("punkst tile-op --prob-dot --prob-dot-paired" if native is not None
+                         else "punkst tile-op --prob-dot on merged indexed TSV"),
               "elapsed_s": round(time.time() - t0, 2)}
     prov = tools.write_provenance(out, kind="crosstab", inputs=inputs, outputs=[path], params=params,
-                                  notes={"joins": df.attrs.get("joins"), "probdot_check": check,
+                                  notes={"joins": df.attrs.get("joins") if native is None else None, "probdot_check": check,
                                          "group_map": maps, "empty_rois": miss})
     echo(str(path))
     return {"dataset": ds.name, "sample": ds.sample, "route": inputs.get("route"), "a": a, "b": b, "hard": args.hard,

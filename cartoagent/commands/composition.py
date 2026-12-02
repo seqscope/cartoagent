@@ -1,4 +1,4 @@
-"""`cartoagent composition`: label mass, fraction and coverage per ROI and layer, from the molecule table.
+"""`cartoagent composition`: label mass, fraction and coverage per ROI and layer.
 
 Output: <out>.composition.tsv with columns
   roi layer K name color mass n_molecules fraction coverage  (+ total_count labeled_mass sample dataset)
@@ -284,15 +284,13 @@ def run_marker_shares(args, t0, out):
 
 
 PROBDOT = "punkst tile-op --prob-dot marginals"
+ROI_COUNTS = "punkst tiles2rois"
 MOLECULES = "molecule table"
 
 
-def _punkst_composition(args):
-    """(ds, comp, inputs, method) of the fic Route through summaries.composition_punkst, or (ds, None, None, method)
-    when the molecule table is summed instead (method['punkst_skipped'] says why; ds None when no Dataset was
-    opened). Off with --groups, --hard, --genes, --seg-metrics, --from-molecules and in a dry run. Ported from
-    miniagent commands/composition.py _run_punkst."""
-    off = [o for o, on in (("--groups", args.groups), ("--hard", args.hard), ("--genes", args.genes),
+def _punkst_composition(args, workdir):
+    """Summarize the chosen source with Punkst when individual molecule rows are unnecessary."""
+    off = [o for o, on in (("--groups", args.groups), ("--genes", args.genes),
                            ("--seg-metrics", args.seg_metrics), ("--from-molecules", args.from_molecules),
                            ("--dry-run", tools.is_dry_run())) if on]
     if off:
@@ -302,9 +300,18 @@ def _punkst_composition(args):
     ds = open_from_args(args)
     lays = laymod.resolve_many(ds, args.layers)
     route = M.choose_source(ds, lays, args.source)   # exit 4 when --source fic cannot be met
-    if route != "fic":
-        return ds, None, None, {"method": MOLECULES, "punkst_skipped": "pmtiles Route"}
     regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+    if route != "fic":
+        archive = ds.genes_pmtiles() if (
+            all(reg.roi is not None for reg in regs)
+            and all(ly.kind == "decode" and ly.decode_id and ly.n_labels for ly in lays)
+            and len({ly.decode_id for ly in lays}) == len(lays)
+            and tools.punkst_supports("tiles2rois", "--roi-top-rank", "--roi-max-rank")) else None
+        if not archive:
+            return ds, None, None, {"method": MOLECULES, "punkst_skipped": "no eligible bounded PMTiles summary"}
+        return _pmtiles_composition(ds, archive, lays, regs, args.hard, workdir)
+    if args.hard:
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": "--hard given"}
     why = S.punkst_composition_unavailable(ds, lays, regs)
     if why:
         log.info("composition from the molecule table: %s", why)
@@ -321,6 +328,38 @@ def _punkst_composition(args):
     return ds, comp, inputs, {"method": PROBDOT}
 
 
+def _pmtiles_composition(ds, archive, layers, regs, hard, workdir):
+    from cartoagent import molecules as M
+    from cartoagent.roi_summaries import dataset_summary, model_summary
+
+    source = M.punkst_src(archive)
+    M.check_genes_all(ds, warn_export_labels=False)
+    factors, genes, _, hit = dataset_summary(ds, source, layers, regs, workdir)
+    rows = []
+    for reg in regs:
+        shares = {}
+        for layer in layers:
+            k = int(layer.n_labels)
+            mass, records, total, assigned, _ = model_summary(factors, reg.name, layer.decode_id, k, hard)
+            if not total:
+                continue
+            shares[layer.decode_id] = assigned, total
+            names, colors = S._names_colors(layer, k)
+            lab = mass.sum()
+            rows.append(pd.DataFrame({
+                "roi": reg.name, "layer": layer.id, "K": range(k), "name": names, "color": colors,
+                "mass": mass, "n_molecules": records, "fraction": mass / lab if lab else float("nan"),
+                "coverage": lab / total, "total_count": float(total), "labeled_mass": lab, **S._identity(ds)}))
+        if shares:
+            M.check_export_labels(ds, hit or source, shares, decoded=True)
+    inputs = S.dataset_inputs(ds, "pmtiles", regs)
+    inputs.update(archive=source, weighted_roi=str(hit) if hit else None)
+    S.require_molecules(ds, rows, inputs)
+    comp = pd.concat(rows, ignore_index=True)
+    comp.attrs.update(layers=[ly.id for ly in layers], n_genes={name: len(items) for name, items in genes.items()})
+    return ds, comp, inputs, {"method": ROI_COUNTS}
+
+
 def run(args):
     t0 = time.time()
     out = tools.ensure_parent(args.out)
@@ -335,7 +374,7 @@ def run(args):
         raise UserFixableError("--top-factors must be at least 1")
     if args.with_genes is not None and args.groups:
         raise UserFixableError("--with-genes names the marker genes of labels, not of label groups; drop one")
-    ds, comp, inputs, method = _punkst_composition(args)
+    ds, comp, inputs, method = _punkst_composition(args, out.parent)
     df, maps = None, None
     if comp is not None:   # the fic Route through punkst prob-dot (no molecule table)
         layer_ids = list(comp.attrs["layers"])

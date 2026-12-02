@@ -407,10 +407,11 @@ CROSSTAB_COLS = ["roi", "layer_a", "K_a", "name_a", "layer_b", "K_b", "name_b", 
 def joint_matrix(df, la, lb, na, nb, hard=False):
     """(na x nb) joint mass matrix (module doc)."""
     J = np.zeros(na * nb)
+    paired = (df[f"{la.id}_K1"].to_numpy() >= 0) & (df[f"{lb.id}_K1"].to_numpy() >= 0)
     sb = slots(df, lb.id, hard)
     for ka, wa in slots(df, la.id, hard):
         for kb, wb in sb:
-            ok = (ka >= 0) & (kb >= 0)
+            ok = paired & (ka >= 0) & (kb >= 0)
             if not ok.any():
                 continue
             # w_a * w_b / count = count * P_a * P_b (hard: count)
@@ -449,9 +450,79 @@ def crosstab(ds, df, a, b, hard=False):
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=CROSSTAB_COLS)
 
 
+def pmtiles_crosstab(ds, source, regs, la, lb, workdir, pvalues=True):
+    """Compute the existing crosstab columns for two models stored on the same molecule records."""
+    from cartoagent import molecules as M
+    from cartoagent.tsv import read_tsv
+    from cartoagent.roi_cache import cached_roi, catalog_fields, pmtiles_fields
+
+    M.check_genes_all(ds, warn_export_labels=False)
+    source = M.punkst_src(source)
+    fields = catalog_fields(la.config or {})
+    if fields != catalog_fields(lb.config or {}):
+        raise UserFixableError("The selected models specify different PMTiles fields")
+    na, nb = int(la.n_labels), int(lb.n_labels)
+    names_a, _ = _names_colors(la, na)
+    names_b, _ = _names_colors(lb, nb)
+    tables, present, cached = [], [], {}
+    with tempfile.TemporaryDirectory(prefix="pmtiles-crosstab.", dir=workdir) as tmp:
+        for i, reg in enumerate(regs):
+            pre = Path(tmp) / str(i)
+            geo = reg.geojson(ds) if reg.roi is not None else None
+            hit = cached_roi(source, geo, [la, lb])
+            if hit:
+                cached[reg.name] = str(hit)
+            else:
+                M.require_online(source)
+            input_args = (["--in", hit, "--binary"] if hit else
+                          ["--pmtiles", source, "--pmtiles-factor-prefix", la.decode_id, lb.decode_id,
+                           "--K", na, nb, *pmtiles_fields(fields)])
+            cmd = ["punkst", "tile-op", *input_args,
+                   "--prob-dot", "--prob-dot-paired", "--k2keep", 3, 3,
+                   "--prob-digits", 12, "--threads", tools.threads(), "--out", pre]
+            if geo is not None and not hit:
+                cmd += ["--pmtiles-roi", geo]
+            tools.run(cmd)
+            coverage = read_tsv(f"{pre}.coverage.tsv").iloc[0]
+            if coverage.total_count:
+                present.append(reg.name)
+            if (reg.roi is not None and coverage.total_count > 0
+                    and coverage.both_count < M.GENES_ALL_WARN * coverage.total_count
+                    and tools.punkst_supports("tiles2rois", "--roi-top-rank", "--roi-max-rank")):
+                from cartoagent.roi_summaries import dataset_summary, model_summary
+                factor_rows, _, _, checked_hit = dataset_summary(ds, source, [la, lb], [reg], tmp)
+                shares = {}
+                for layer in (la, lb):
+                    _, _, total, assigned, _ = model_summary(
+                        factor_rows, reg.name, layer.decode_id, int(layer.n_labels))
+                    shares[layer.decode_id] = assigned, total
+                M.check_export_labels(ds, checked_hit or source, shares, decoded=True)
+            cross = read_tsv(f"{pre}.0v1.cross.tsv")
+            J, lp = np.zeros((na, nb)), np.full((na, nb), np.nan)
+            a, b = cross["K1"].astype(int).to_numpy(), cross["K2"].astype(int).to_numpy()
+            J[a, b] = cross["Joint"]
+            if pvalues:
+                lp[a, b] = cross["log10pval"]
+            rs, cs, tot = J.sum(1), J.sum(0), J.sum()
+            ia, ib = np.nonzero(rs > 0)[0], np.nonzero(cs > 0)[0]
+            KA, KB = np.repeat(ia, len(ib)), np.tile(ib, len(ia))
+            joint = J[KA, KB]
+            exp = rs[KA] * cs[KB] / tot if tot > 0 else np.zeros(len(KA))
+            tables.append(pd.DataFrame({
+                "roi": reg.name, "layer_a": la.id, "K_a": KA, "name_a": [names_a[k] for k in KA],
+                "layer_b": lb.id, "K_b": KB, "name_b": [names_b[k] for k in KB], "joint": joint,
+                "expected": exp, "log2oe": np.log2((joint + PSEUDO) / (exp + PSEUDO)),
+                "frac_of_a": joint / rs[KA], "frac_of_b": joint / cs[KB], "log10p": lp[KA, KB],
+                "total": tot, "both_coverage": coverage.both_count / coverage.total_count
+                if coverage.total_count else np.nan, **_identity(ds)}))
+    result = pd.concat(tables, ignore_index=True)
+    result.attrs["weighted_rois"] = cached
+    return result, present
+
+
 # ---------------------------------------------------------------- punkst prob-dot on a merged file
 
-def write_indexed_tsv(prefix, x, y, sets):
+def write_indexed_tsv(prefix, x, y, sets, counts=None):
     """Write <prefix>.tsv + .index readable by `punkst tile-op --in <prefix>` (TSV, float coords,
     regular 500 um tiles) with one result set per entry of `sets` = [(name, K (n, k), P (n, k))].
     The index layout follows extern/punkst/src/tile_io.hpp (IndexHeader 56 B, IndexEntryF 48 B)."""
@@ -459,6 +530,8 @@ def write_indexed_tsv(prefix, x, y, sets):
     row, col = np.floor(y / TILE).astype(np.int64), np.floor(x / TILE).astype(np.int64)
     order = np.lexsort((col, row))
     cols = {"#x": np.char.mod("%.3f", x), "y": np.char.mod("%.3f", y)}
+    if counts is not None:
+        cols["count"] = np.asarray(counts, dtype=np.int64)
     for name, K, P in sets:
         for i in range(K.shape[1]):
             cols[f"{name}_K{i + 1}"] = K[:, i].astype(np.int64)
@@ -520,13 +593,16 @@ def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
     cnt = g["count"].to_numpy().astype(float)
     Ka, Pa = _kp(g, la, hard)
     Kb, Pb = _kp(g, lb, hard)
-    Pa = Pa * cnt[:, None]          # count weight on layer A only: Joint = sum count * P_a * P_b
+    count_flag = tools.punkst_supports("tile-op", "--icol-count", "--prob-dot-paired")
+    if not count_flag:
+        Pa = Pa * cnt[:, None]      # compatibility for older cross-table-only Punkst
     tmp = Path(tempfile.mkdtemp(prefix="probdot.", dir=workdir))
     try:
         pre = write_indexed_tsv(tmp / "merged", g["x"].to_numpy(), g["y"].to_numpy(),
-                                [("a", Ka, Pa), ("b", Kb, Pb)])
+                                [("a", Ka, Pa), ("b", Kb, Pb)], counts=cnt if count_flag else None)
+        weight_args = ["--icol-count", 2, "--prob-dot-paired"] if count_flag else []
         tools.run(["punkst", "tile-op", "--prob-dot", "--in", pre, "--out", tmp / "pd",
-                   "--prob-digits", 8, "--threads", tools.threads()])
+                   "--prob-digits", 8, "--threads", tools.threads(), *weight_args])
         if tools.is_dry_run():
             return None
         f = tmp / "pd.0v1.cross.tsv"
@@ -617,6 +693,29 @@ def _p1_slot(g, lid):
     k = g[f"{lid}_K1"].to_numpy().astype(np.int64)
     w = np.where(k >= 0, g["count"].to_numpy(dtype=float) * g[f"{lid}_P1"].to_numpy(dtype=float), 0.0)
     return [(np.where(k >= 0, k, -1), w)]
+
+
+def pmtiles_roi_pseudobulks(archive, layer, regs, workdir, hard=False, *, ds=None, pool=None):
+    """Return {roi: (wide table, posterior coverage, record count)} from one PMTiles scan."""
+    from cartoagent import molecules as M
+    from cartoagent.roi_summaries import dataset_summary, gene_summary, model_summary
+
+    k = int(layer.n_labels)
+    if ds is not None:
+        M.check_genes_all(ds, warn_export_labels=False)
+    source = M.punkst_src(archive)
+    factors, genes, counts, hit = dataset_summary(ds, source, [layer], regs, workdir, pool=pool, need_genes=True)
+    out = {}
+    for name in ([pool] if pool else [reg.name for reg in regs]):
+        soft, _, total, assigned, records = model_summary(factors, name, layer.decode_id, k)
+        if not total:
+            continue
+        if ds is not None:
+            M.check_export_labels(ds, hit or source, {layer.decode_id: (assigned, total)}, decoded=True)
+        pb = gene_summary(counts, name, layer.decode_id, genes[name], k, hard)
+        pb.attrs["weighted_roi"] = str(hit) if hit else None
+        out[name] = (pb, float(soft.sum() / total), records)
+    return out
 
 
 def pseudobulk(ds, df, layer, hard=False, p1=False):

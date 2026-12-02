@@ -415,8 +415,10 @@ def write_features(dss, path):
 
 
 def pmtiles_flags(ly, features):
-    return ["--pmtiles-feature-field", "gene", "--pmtiles-count-field", "count",
-            "--pmtiles-factor-prefix", ly.decode_id, "--K", int(ly.n_labels), "--features", features]
+    from cartoagent.roi_cache import catalog_fields, pmtiles_fields
+
+    return [*pmtiles_fields(catalog_fields(ly.config or {})), "--pmtiles-factor-prefix", ly.decode_id,
+            "--K", int(ly.n_labels), "--features", features]
 
 
 #: Column names of a Run directory's tiled molecules (`<s>.tiled.tsv`, header `#X Y gene count ...`) that punkst
@@ -649,6 +651,14 @@ def run_region(args):
     geos = [roimod.tool_geojson(r) for r in rs]
     mgt = _min_gene_total(args, 30)
     src = ["--pmtiles", inp["ref"]] if route == "pmtiles" else ["--anno", inp["ref"]]
+    hit = None
+    if len(args.roi) == 2 and route == "pmtiles":
+        from cartoagent.roi_cache import conditional_cache
+
+        hit = conditional_cache(str(inp["ref"]), [M.Region(r.name, r) for r in rs], ly)
+        if hit:
+            src = ["--anno", hit, "--binary", "--factor-model", ly.decode_id]
+            inp["flags"] = ["--K", int(ly.n_labels), "--features", feats]
     if inp["pts"] is not None:
         src += ["--pts", inp["pts"], *pts_columns(inp["pts"])]
     cmd = ["punkst", "conditional-de-region-pixel", *src, *inp["flags"],
@@ -662,6 +672,7 @@ def run_region(args):
     summary = _write_outputs(out, [(labels[0], labels[1])], ly.names, args.min_units, outputs, args.max_pval)
     inputs = {"dataset": ds.provenance_record(route=route), "layer": ly.id, "decode_id": ly.decode_id,
               "route": route, "input": str(inp["ref"]), "pts": str(inp["pts"]) if inp["pts"] else None,
+              "weighted_roi": str(hit) if hit else None,
               "n_genes": n_genes,
               "regions": {lab: (str(r.source) if r.source else "Sample bbox") for lab, r in zip(labels, rs)}}
     res = _finish(out, t0, inputs, outputs, _params(args, mgt, f"beta > 0 means higher in {labels[1]}", route),
@@ -762,6 +773,12 @@ def run_samples(args):
     if len(ks) != 1:
         raise UserFixableError(f"the Samples disagree on K for {lys[0].id}: {sorted(ks)}")
     route = choose_route(dss, lys, getattr(args, "source", "auto"))
+    if route == "pmtiles":
+        from cartoagent.roi_cache import catalog_fields
+
+        fields = [catalog_fields(ly.config or {}) for ly in lys]
+        if any(item != fields[0] for item in fields[1:]):
+            raise UserFixableError("The Samples specify different molecule PMTiles fields")
     feats, n_genes = write_features(dss, f"{out}.features.txt")
     inps = [pixel_input(d, ly, route, feats) for d, ly in zip(dss, lys)]
     refs = [i["ref"] for i in inps]

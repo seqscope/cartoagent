@@ -168,9 +168,16 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     route = M.choose_source(ds, [ly], source)
     n = int(ly.n_labels)
     reg = M.regions([roi] if roi is not None else None)[0]
-    path = None if tools.is_dry_run() else reg.dir(ds) / f"pseudobulk.{M.safe_name(ly.id)}.{route}.tsv"
+    use_counts = (route == "pmtiles" and roi is not None and ly.kind == "decode" and n > 0 and
+                  tools.punkst_supports("tiles2rois", "--roi-top-rank", "--roi-max-rank") and not tools.is_dry_run())
+    archive = ds.genes_pmtiles() if use_counts else None
+    # Keep aggregate outputs separate from previously cached molecule-table summaries.
+    cache_route = "pmtiles-roi-v1" if archive else route
+    path = None if tools.is_dry_run() else reg.dir(ds) / f"pseudobulk.{M.safe_name(ly.id)}.{cache_route}.tsv"
     meta_path = None if path is None else path.with_suffix(".json")
-    stamp = M.run_stamp(_run_sources(ds, ly)) if route == "fic" else None
+    stamp = (M.run_stamp(_run_sources(ds, ly)) if route == "fic" else
+             {"archive": str(archive), "model": ly.decode_id, "k": n, "hard": ly.hard}
+             if archive else None)
     meta = json.loads(meta_path.read_text()) if path is not None and path.exists() and meta_path.exists() else None
     # a cache written from a .bin dump (rows 'decoded', before 2026-11-09) left unlabelled molecules out: rebuild
     if (meta is not None and not refresh and meta.get("run_stamp") == stamp
@@ -182,25 +189,35 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
         pb.attrs.update(meta, source=route, route=route, cache=str(path))
         log.info("pseudobulk %s %s (%s): cached %s", ly.id, reg.name, route, path)
         return pb
-    rois = [roi] if roi is not None else None
-    if ly.kind == "decode":
-        df = M.load_decode(ds, ly, rois=rois, refresh=refresh, source=route)
+    if archive:
+        result = S.pmtiles_roi_pseudobulks(archive, ly, [reg], path.parent, hard=ly.hard, ds=ds).get(reg.name)
+        if result is None:
+            return _empty_pb(n, route)
+        pb, coverage, records = result
+        pb = pb.set_index("gene")
+        pb.columns = [int(c) for c in pb.columns]
+        meta = {"coverage": coverage, "n_molecules": records, "rows": "molecules", "archive": str(archive),
+                "weighted_roi": pb.attrs.get("weighted_roi")}
     else:
-        df = M.load_molecules(ds, rois=rois, layers=[ly], refresh=refresh, source=route)
-    if tools.is_dry_run() or len(df) == 0:
-        if not tools.is_dry_run():
-            log.warning("%s: no molecules in %s", ds.name, roi.name if roi is not None else "the Sample")
-        return _empty_pb(n, route)
-    (t,) = S.pseudobulk(ds, df, ly, hard=ly.hard).values()
-    pb = t.set_index("gene")
-    pb.columns = [int(c) for c in pb.columns]
-    pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0).astype(float)
-    cov = M.coverage(df, [ly])
-    c = float(cov["coverage"].iloc[0]) if len(cov) else float("nan")
-    rows = df.attrs.get("rows", "molecules")
-    log.info("pseudobulk %s %s (%s, %s rows): %d molecules, mass %.1f, coverage %.3f", ly.id,
-             reg.name, route, rows, len(df), float(pb.to_numpy().sum()), c)
-    meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows}
+        rois = [roi] if roi is not None else None
+        if ly.kind == "decode":
+            df = M.load_decode(ds, ly, rois=rois, refresh=refresh, source=route)
+        else:
+            df = M.load_molecules(ds, rois=rois, layers=[ly], refresh=refresh, source=route)
+        if tools.is_dry_run() or len(df) == 0:
+            if not tools.is_dry_run():
+                log.warning("%s: no molecules in %s", ds.name, roi.name if roi is not None else "the Sample")
+            return _empty_pb(n, route)
+        (t,) = S.pseudobulk(ds, df, ly, hard=ly.hard).values()
+        pb = t.set_index("gene")
+        pb.columns = [int(c) for c in pb.columns]
+        pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0).astype(float)
+        cov = M.coverage(df, [ly])
+        c = float(cov["coverage"].iloc[0]) if len(cov) else float("nan")
+        rows = df.attrs.get("rows", "molecules")
+        log.info("pseudobulk %s %s (%s, %s rows): %d molecules, mass %.1f, coverage %.3f", ly.id,
+                 reg.name, route, rows, len(df), float(pb.to_numpy().sum()), c)
+        meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows}
     write_pseudobulk(pb, path)
     meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
     # the values as the cache file holds them (4 decimals), so the first run gives the same numbers as a later

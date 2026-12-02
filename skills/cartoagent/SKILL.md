@@ -6,7 +6,33 @@ description: >
   rules, environment check, vocabulary, exit codes, and which skill fits the request. Use for "cartoagent",
   "CartoStore", "CartoScope dataset", "catalog.yaml", "run directory", "analyse this dataset".
 ---
+## Choose the input for a Punkst analysis
 
+Use published Catalog summaries for whole-sample questions when available.
+With `--source auto`, use a usable local FICTURE2 analysis when available.
+For a one-off molecule ROI without local analysis files, run the existing map,
+contingency table, pseudobulk, marker, or region DE command. Supported operations
+read the highest-zoom vector PMTiles using the stored decode prefix and full factor count.
+
+When planning several supported scans on the same ROI with the same models in
+the same order, prepare a weighted cache up front. Use three expected scans as
+a starting point when you have no measured break-even. A user can also ask to
+save the ROI explicitly.
+
+```bash
+cartoagent cache-roi -d <DS> -s <S> -r <ROI.geojson> --layers <MODEL>
+```
+
+Repeat `-r` to save the union of two bounded regions for conditional DE. Run the
+analysis with the same regions and model selection to find the cache
+automatically. Keep the exported `.bin` and `.index` together. `--refresh`
+exports a new copy. Reuse checks the archive version, geometry, model order and
+factor counts, zoom, field settings, and Punkst build. Use `CARTOAGENT_PUNKST`
+to select a build with weighted ROI analysis support.
+
+Use the indexed TSV route for workflows that need individual molecule rows, or
+`punkst export-pmtiles --generic` for embedding points and polygon geometry.
+Check that any ROI uses the archive's coordinate frame.
 # cartoagent (core)
 
 **Scope in full.** Core skill for cartoagent: answering scientific questions about spatial-omics Datasets deployed
@@ -51,7 +77,7 @@ region".
 7. **Use the command that makes the figure.** A figure or table that a cartoagent command makes is made with that
    command; a script of your own is only for work no command does. Before you write any plotting code, look at the
    table *Which command makes which figure or table* below (`cartoagent agents figures` prints it). Never
-   draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code; when the command cannot do
+   draw a dot plot, contingency table, Sankey, composition chart or map with your own plotting code; when the command cannot do
    what is asked, say so to the user. To change how a figure looks or reads, try a Figure spec (`--spec`, `--set`,
    `--text`; `cartoagent spec keys "<command>"`, `--list-texts`) before asking for a new option (`display-items` skill).
    A step no command does is a saved script that calls `cartoagent.record.write`, never `python -c`: only a
@@ -87,7 +113,7 @@ region".
 | "what is factor K", "which factor is X", name a Factor | `characterize-programs` |
 | "name all factors", "name the clusters", "vet the names", "are these names right" (a whole Layer), "re-annotate the AI names"; naming rounds, the stop rule, a Label release | `annotate-factors` |
 | name the tissue regions / label the regions / name the domains; the annotation loop over regions and factors (round 0, evidence packets, the anatomy gate, the review page with regions, the stop rule); release the labels | `annotate-regions` |
-| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; dot plots of marker genes by label, crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
+| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; dot plots of marker genes by label, contingency tables, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
 | ROI vs ROI, Sample vs Sample, condition vs condition; DE | `compare-conditions` |
 | how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
@@ -97,7 +123,7 @@ region".
 
 ## Which command makes which figure or table
 
-How do I draw a dot plot, a crosstab, a Sankey, a bar chart, a heatmap, a volcano, a map? Find the request in
+How do I draw a dot plot, a contingency table, a Sankey, a bar chart, a heatmap, a volcano, a map? Find the request in
 the left column, run the commands in the middle one, and read the recipe in the skill on the right.
 
 <!-- figure-commands:begin (written by `cartoagent agents figures --markdown`; do not edit by hand) -->
@@ -105,8 +131,8 @@ the left column, run the commands in the middle one, and read the recipe in the 
 |---|---|---|
 | dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `compare-annotations` |
 | top marker genes of one layer, picked by rank (dot plot or heatmap); to choose the genes yourself or to show several models, use the row above | `markers`, then `plot markers` | `characterize-programs` |
-| crosstab: a table of how the labels of two layers overlap, per region or for several regions together, with two agreement numbers (NMI, ARI) | `crosstab` | `compare-annotations` |
-| crosstab figure: heatmap, or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
+| Contingency table showing how the labels of two layers overlap, per region or for several regions together, with two agreement numbers (NMI, ARI) | `crosstab` | `compare-annotations` |
+| Contingency table figure as a heatmap or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
 | flows between the labels of two or three layers (Sankey): one figure per region, or one for several regions together | `sankey` | `compare-annotations` |
 | composition: the share of each label in a region, with the coverage | `composition` | `compare-annotations` |
 | stacked bars of composition, per region and layer | `composition`, then `plot composition` | `compare-annotations` |
@@ -341,7 +367,7 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | tuned gate values for a Dataset: print them, or start a Parameter file from another | `params show`, `params init` |
 | show it on the tissue | `draw factors / genes / cells / hex / raster / molecules`; `colors` for colour tables; `raster register` before overlaying on DAPI / H&E |
 | open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
-| a figure or a table of a kind people ask for by name (dot plot, crosstab, Sankey, bars, heatmap, volcano, map) | the table *Which command makes which figure or table*, above |
+| a figure or a table of a kind people ask for by name (dot plot, contingency table, Sankey, bars, heatmap, volcano, map) | the table *Which command makes which figure or table*, above |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
 | keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add IMAGE` or `figures add --item NAME` (then `figures verify`, `--from-source`), `figures accept` (only on the user's word), `figures items / collect / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |
 | the notebooks of a Runbook: what is up to date, run them, read one, the order of a run, a copy before a repair | `notebook status / run / show / graph / new / backup` (`runbooks` skill) |
@@ -366,3 +392,20 @@ ROI Extracts are cached per route, so later commands on the same ROI are fast. O
 - When you write names or verdicts, record them under your own name: pass `--annotator "<tool> agent"` to
   `annotate apply` (`--author` to `annotate candidates`, the `verifier` field of a review file).
 - If you start helper agents, give them these rules.
+
+## Choose the input for a punkst analysis
+
+Use the existing map, contingency table, and marker commands. They can analyze PMTiles input when the selected punkst supports it.
+Use published catalog summary tables when they answer the whole-sample question.
+For a one-off ROI calculation, prefer a punkst command that accepts the vector PMTiles
+and the ROI. Use the archive's highest zoom and the catalog's model prefix and full factor
+count for molecular analyses. Set the worker count on operations that support it.
+
+For repeated probability summaries, confusion matrices, or pixel conditional DE on the
+same molecule ROI, use `punkst export-pmtiles --binary` when the expected reuse
+justifies the export. Pass the ROI with `--extract-region-geojson`. Keep the
+binary and its index together. Reuse only when the archive, ROI, zoom, model
+prefixes and counts, count property, and export build match.
+
+Use `punkst export-pmtiles --generic` for embedding points or polygon geometry.
+Verify that a tissue ROI and its input archive use the same coordinate frame.
