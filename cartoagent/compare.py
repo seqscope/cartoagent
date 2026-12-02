@@ -22,6 +22,12 @@ same or different Datasets, Samples or platforms. Steps:
     linear_sum_assignment) maximizing the summed similarity; min(K_a, K_b) pairs, the remaining
     factors of the larger model are listed as unmatched with their best partner.
 
+Steps 1 to 5 and the heatmap order are cartoagent-lite's (`cartoagent_lite.compare_models`, in the `lite/` folder of
+the checkout; docs/adr/0022-cartoagent-lite-is-the-base.md). This module passes it the Catalog's gene panel, scipy's
+one-to-one matching (`hungarian`) and `plotting.cluster_order`, so its tables and heatmaps are what they were; lite's
+own numpy matching and order are used by its script. Model loading (Aliases, Multi-sample datasets), the spatial
+co-occurrence and the cache stay here.
+
 Defaults (--metric cosine --transform none) were chosen in miniagent against spatial co-occurrence on
 kidney data (two fits of the same tissue): the most similar B factor agreed with the spatially most
 co-occurring one more often than with the other transforms.
@@ -35,22 +41,24 @@ joint(k, l) = sum count * P_a(k) * P_b(l) over the top-3 slots is the same quant
 (summaries.joint_matrix), written in the crosstab table format.
 """
 
+import functools
 import logging
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from cartoagent import lite as _lite
 from cartoagent import summaries as S
 from cartoagent.errors import AmbiguousError, UserFixableError
 
+_cm = _lite.load("compare_models", needs=("compare", "select_genes", "heatmap_order", "one_to_one", "CompareError"))
 log = logging.getLogger("cartoagent")
 
-TRANSFORMS = ("none", "sqrt", "log", "clr", "enrich")
-METRICS = ("cosine", "pearson", "spearman")
-GENE_SETS = ("shared", "panel")
+TRANSFORMS = _cm.TRANSFORMS
+METRICS = _cm.METRICS
+GENE_SETS = _cm.GENE_SETS
 
 
 # ---------------------------------------------------------------- model references
@@ -95,6 +103,18 @@ class ModelRef:
     def ks(self):
         return [int(k) for k in self.matrix.columns]
 
+    @property
+    def dataset(self):          # lite's compare writes dataset_*, sample_*, layer_* from these
+        return self.ds.name
+
+    @property
+    def sample(self):
+        return self.ds.sample
+
+    @property
+    def layer(self):
+        return self.model
+
 
 FIT_LEVEL_KEYS = ("shared_post", "shared_info", "shared_de")   # catalog keys of a Multi-sample fit's own tables
 
@@ -138,20 +158,31 @@ def load_model(dataset, sample, model, need_sample=False, runbook=None, out=None
     return ModelRef(ds, mid, mat, names, colors, fit_level=fit_level)
 
 
-# ---------------------------------------------------------------- genes, normalization, similarity
+# ---------------------------------------------------------------- genes, normalization, similarity, tables
+# The calculation is cartoagent-lite's (cartoagent_lite.compare_models); this module passes it cartoagent's gene
+# panel, scipy's one-to-one matching and plotting.cluster_order, so that the tables and heatmaps stay as they were.
 
-def read_gene_file(path):
-    p = Path(path)
-    if not p.exists():
-        raise UserFixableError(f"gene list not found: {path}")
-    genes = []
-    for line in p.read_text().splitlines():
-        tok = line.strip().split("\t")[0].split(",")[0].strip()
-        if tok and not tok.startswith("#"):
-            genes.append(tok)
-    if genes and genes[0].lower() in ("gene", "genes", "feature"):
-        genes = genes[1:]
-    return genes
+def _plain(fn):
+    """fn with lite's CompareError turned into UserFixableError (same sentence)."""
+    @functools.wraps(fn)
+    def call(*a, **k):
+        try:
+            return fn(*a, **k)
+        except _cm.CompareError as e:
+            raise UserFixableError(str(e)) from None
+    return call
+
+
+read_gene_file = _plain(_cm.read_gene_file)
+distributions = _cm.distributions
+transform = _plain(_cm.transform)
+similarity = _plain(_cm.similarity)
+ranks = _cm.ranks
+top_genes = _cm.top_genes
+
+
+def _warn(fmt, *args):
+    log.warning(fmt, *args)
 
 
 def _panel(ref):
@@ -164,222 +195,42 @@ def _panel(ref):
 
 def select_genes(a, b, how="shared"):
     """Sorted gene list used for the comparison (module doc, step 1). Returns (genes, notes)."""
-    ga, gb = set(a.matrix.index), set(b.matrix.index)
-    shared = ga & gb
-    notes = {"genes_a": len(ga), "genes_b": len(gb), "shared": len(shared)}
-    if how == "shared":
-        genes = shared
-    elif how == "panel":
-        genes = shared & _panel(a) & _panel(b)
-        notes["panel"] = len(genes)
-    else:
-        want = read_gene_file(how)
-        genes = shared & set(want)
-        notes["file"] = str(how)
-        notes["file_genes"] = len(want)
-        miss = [g for g in want if g not in shared]
-        if miss:
-            log.warning("%d of %d genes in %s are not in both models (e.g. %s)", len(miss), len(want), how,
-                        ", ".join(miss[:5]))
-    genes = sorted(genes)
-    if genes:
-        ta = a.matrix.loc[genes].sum(axis=1)
-        tb = b.matrix.loc[genes].sum(axis=1)
-        zero = [g for g in genes if ta[g] <= 0 or tb[g] <= 0]
-        if zero:
-            notes["dropped_zero"] = len(zero)
-            genes = [g for g in genes if g not in set(zero)]
-    if len(genes) < 10:
-        raise UserFixableError(f"only {len(genes)} genes to compare {a.label} and {b.label} ({notes}); "
-                               "check --genes")
-    notes["used"] = len(genes)
-    return genes, notes
-
-
-def distributions(mat, genes):
-    """genes x K matrix of per-factor gene distributions p_k(g) over `genes`. Factors with no mass
-    over these genes are kept as all-zero columns (similarity NaN)."""
-    m = mat.loc[genes].to_numpy(dtype=float)
-    tot = m.sum(axis=0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(tot > 0, m / np.where(tot > 0, tot, 1.0), 0.0)
-
-
-def transform(p, how="none"):
-    """Transform a genes x K distribution matrix (module doc, step 3)."""
-    if how not in TRANSFORMS:
-        raise UserFixableError(f"unknown transform '{how}' ({', '.join(TRANSFORMS)})")
-    eps = 0.1 / max(p.shape[0], 1)
-    if how == "none":
-        return p
-    if how == "sqrt":
-        return np.sqrt(p)
-    lp = np.log(p + eps)
-    if how == "log":
-        return lp
-    if how == "clr":
-        return lp - lp.mean(axis=0, keepdims=True)
-    return lp - np.log(p.mean(axis=1, keepdims=True) + eps)     # enrich
-
-
-def _rank_cols(x):
-    """Column-wise average ranks (for spearman)."""
-    return pd.DataFrame(x).rank(axis=0).to_numpy()
-
-
-def similarity(xa, xb, metric="cosine"):
-    """K_a x K_b similarity between the columns of two genes x K matrices."""
-    if metric not in METRICS:
-        raise UserFixableError(f"unknown metric '{metric}' ({', '.join(METRICS)})")
-    a, b = np.asarray(xa, dtype=float), np.asarray(xb, dtype=float)
-    if metric == "spearman":
-        a, b = _rank_cols(a), _rank_cols(b)
-    if metric in ("pearson", "spearman"):
-        a = a - a.mean(axis=0, keepdims=True)
-        b = b - b.mean(axis=0, keepdims=True)
-    na, nb = np.linalg.norm(a, axis=0), np.linalg.norm(b, axis=0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        s = (a.T @ b) / np.outer(na, nb)
-    s[~np.isfinite(s)] = np.nan
-    return s
-
-
-def ranks(sim):
-    """(rank_in_a, rank_in_b): rank of each cell within its row / its column (1 = most similar)."""
-    s = pd.DataFrame(np.nan_to_num(sim, nan=-np.inf))
-    ra = s.rank(axis=1, ascending=False, method="min").to_numpy().astype(int)
-    rb = s.rank(axis=0, ascending=False, method="min").to_numpy().astype(int)
-    return ra, rb
+    return _plain(_cm.select_genes)(a, b, how, panel=_panel, warn=_warn)
 
 
 def hungarian(sim):
-    """[(i, j)] maximizing the summed similarity (min(K_a, K_b) pairs)."""
+    """[(i, j)] maximizing the summed similarity (min(K_a, K_b) pairs; scipy linear_sum_assignment)."""
     from scipy.optimize import linear_sum_assignment
     s = np.nan_to_num(sim, nan=-1.0)
     r, c = linear_sum_assignment(-s)
     return list(zip(r.tolist(), c.tolist()))
 
 
-def heatmap_order(sim, pairs):
-    """(row order, column order) putting matched pairs on the diagonal. Rows: average-linkage order of
-    the similarity profiles; columns: each row's partner in row order, unmatched columns placed right
-    after the column of their most similar row."""
+def _cluster_order(mat):
     from cartoagent.plotting import cluster_order
-    s = np.nan_to_num(sim, nan=0.0)
-    rows = list(cluster_order(s))
-    pos = {r: i for i, r in enumerate(rows)}
-    partner = {j: i for i, j in pairs}
-    keys = []
-    for j in range(s.shape[1]):
-        if j in partner:
-            keys.append((pos[partner[j]], 0, 0.0, j))
-        else:
-            best = int(np.argmax(s[:, j]))
-            keys.append((pos[best], 1, -s[best, j], j))
-    cols = [k[-1] for k in sorted(keys)]
-    return rows, cols
+    return cluster_order(mat)
 
 
-def top_genes(p, genes, n=5):
-    """{column index: [genes]}: top genes per factor by p_k(g) * log2(p_k(g) / mean_k p(g)) (weight x
-    specificity), from the untransformed distributions."""
-    eps = 0.1 / max(p.shape[0], 1)
-    score = p * np.log2((p + eps) / (p.mean(axis=1, keepdims=True) + eps))
-    out = {}
-    for j in range(p.shape[1]):
-        idx = np.argsort(-score[:, j])[:n]
-        out[j] = [genes[i] for i in idx if score[i, j] > 0]
-    return out
+def heatmap_order(sim, pairs):
+    """(row order, column order) putting matched pairs on the diagonal: lite's heatmap_order with the rows in
+    plotting.cluster_order (average linkage, scipy's optimal leaf ordering)."""
+    return _cm.heatmap_order(sim, pairs, order=_cluster_order)
 
 
-# ---------------------------------------------------------------- tables
-
-PAIR_COLS = ["K_a", "name_a", "K_b", "name_b", "similarity", "rank_in_a", "rank_in_b", "mutual_best"]
-MATCH_COLS = ["status", "K_a", "name_a", "K_b", "name_b", "similarity", "mutual_best", "rank_in_a", "rank_in_b",
-              "second_b", "second_sim", "margin", "top_genes_a", "top_genes_b", "shared_top_genes"]
-
-
-DEFAULT_METRIC, DEFAULT_TRANSFORM = "cosine", "none"
-
-
-DEFAULT_MIN_SIMILARITY = 0.5
+PAIR_COLS = _cm.PAIR_COLS
+MATCH_COLS = _cm.MATCH_COLS
+DEFAULT_METRIC, DEFAULT_TRANSFORM = _cm.DEFAULT_METRIC, _cm.DEFAULT_TRANSFORM
+DEFAULT_MIN_SIMILARITY = _cm.DEFAULT_MIN_SIMILARITY
 
 
 def compare(a, b, genes="shared", metric=DEFAULT_METRIC, how=DEFAULT_TRANSFORM, n_top=8,
             min_similarity=DEFAULT_MIN_SIMILARITY):
-    """Similarity of every factor pair. Returns (pairs DataFrame, matched DataFrame, info dict).
-    Matched-table status: matched (Hungarian pair), weak (Hungarian pair with similarity below
-    `min_similarity`: forced by the one-to-one assignment, not a correspondence), unmatched_a /
-    unmatched_b (left over from the larger model; listed with their most similar partner)."""
-    gl, gnotes = select_genes(a, b, genes)
-    pa, pb = distributions(a.matrix, gl), distributions(b.matrix, gl)
-    sim = similarity(transform(pa, how), transform(pb, how), metric)
-    ra, rb = ranks(sim)
-    ka, kb = a.ks, b.ks
-    I, J = np.meshgrid(np.arange(len(ka)), np.arange(len(kb)), indexing="ij")
-    I, J = I.ravel(), J.ravel()
-    pairs = pd.DataFrame({
-        "K_a": [ka[i] for i in I], "name_a": [a.names.get(ka[i], str(ka[i])) for i in I],
-        "K_b": [kb[j] for j in J], "name_b": [b.names.get(kb[j], str(kb[j])) for j in J],
-        "similarity": sim[I, J], "rank_in_a": ra[I, J], "rank_in_b": rb[I, J]})
-    pairs["mutual_best"] = (pairs.rank_in_a == 1) & (pairs.rank_in_b == 1)
-    pairs["color_a"] = [a.colors.get(ka[i], "#808080") for i in I]
-    pairs["color_b"] = [b.colors.get(kb[j], "#808080") for j in J]
-    pairs["model_a"], pairs["model_b"] = a.label, b.label
-    pairs["dataset_a"], pairs["sample_a"], pairs["layer_a"] = a.ds.name, a.ds.sample, a.model
-    pairs["dataset_b"], pairs["sample_b"], pairs["layer_b"] = b.ds.name, b.ds.sample, b.model
-    pairs["metric"], pairs["transform"], pairs["n_genes"] = metric, how, len(gl)
-    pairs = pairs.sort_values(["K_a", "rank_in_a", "K_b"]).reset_index(drop=True)
-
-    tga, tgb = top_genes(pa, gl, n_top), top_genes(pb, gl, n_top)
-    matched = hungarian(sim)
-    rows = []
-    s = np.nan_to_num(sim, nan=-np.inf)
-
-    def second(i, j):
-        order = [jj for jj in np.argsort(-s[i]) if jj != j]
-        return (kb[order[0]], float(sim[i, order[0]])) if order else (None, np.nan)
-
-    for i, j in matched:
-        sb, ss = second(i, j)
-        rows.append({"status": "matched", "K_a": ka[i], "K_b": kb[j], "similarity": float(sim[i, j]),
-                     "rank_in_a": int(ra[i, j]), "rank_in_b": int(rb[i, j]), "second_b": sb, "second_sim": ss,
-                     "margin": float(sim[i, j]) - ss if np.isfinite(ss) else np.nan, "i": i, "j": j})
-    mi, mj = {i for i, _ in matched}, {j for _, j in matched}
-    for i in range(len(ka)):
-        if i not in mi:
-            j = int(np.argmax(s[i]))
-            sb, ss = second(i, j)
-            rows.append({"status": "unmatched_a", "K_a": ka[i], "K_b": kb[j], "similarity": float(sim[i, j]),
-                         "rank_in_a": int(ra[i, j]), "rank_in_b": int(rb[i, j]), "second_b": sb,
-                         "second_sim": ss, "margin": float(sim[i, j]) - ss if np.isfinite(ss) else np.nan,
-                         "i": i, "j": j})
-    for j in range(len(kb)):
-        if j not in mj:
-            i = int(np.argmax(s[:, j]))
-            rows.append({"status": "unmatched_b", "K_a": ka[i], "K_b": kb[j], "similarity": float(sim[i, j]),
-                         "rank_in_a": int(ra[i, j]), "rank_in_b": int(rb[i, j]), "second_b": None,
-                         "second_sim": np.nan, "margin": np.nan, "i": i, "j": j})
-    m = pd.DataFrame(rows)
-    m.loc[(m.status == "matched") & ~(m.similarity >= min_similarity), "status"] = "weak"
-    m["name_a"] = [a.names.get(k, str(k)) for k in m.K_a]
-    m["name_b"] = [b.names.get(k, str(k)) for k in m.K_b]
-    m["mutual_best"] = (m.rank_in_a == 1) & (m.rank_in_b == 1)
-    m["top_genes_a"] = [",".join(tga[i]) for i in m.i]
-    m["top_genes_b"] = [",".join(tgb[j]) for j in m.j]
-    m["shared_top_genes"] = [",".join(g for g in tga[i] if g in set(tgb[j])) for i, j in zip(m.i, m.j)]
-    m["model_a"], m["model_b"] = a.label, b.label
-    m = m.drop(columns=["i", "j"])
-    m["_o"] = m.status.map({"matched": 0, "weak": 1, "unmatched_a": 2, "unmatched_b": 3})
-    m = m.sort_values(["_o", "similarity"], ascending=[True, False]).drop(columns="_o")
-    m = m[MATCH_COLS + ["model_a", "model_b"]].reset_index(drop=True)
-    rows_o, cols_o = heatmap_order(sim, matched)
-    info = {"genes": gnotes, "metric": metric, "transform": how, "n_a": len(ka), "n_b": len(kb),
-            "n_matched": int((m.status == "matched").sum()), "n_weak": int((m.status == "weak").sum()),
-            "min_similarity": min_similarity, "n_mutual_best": int(pairs.mutual_best.sum()),
-            "order_a": [ka[i] for i in rows_o], "order_b": [kb[j] for j in cols_o],
-            "genes_used": gl}
-    return pairs, m, info
+    """Similarity of every factor pair (lite's compare, with scipy's matching and cartoagent's row order). Returns
+    (pairs DataFrame, matched DataFrame, info dict). Matched-table status: matched (Hungarian pair), weak (Hungarian
+    pair with similarity below `min_similarity`: forced by the one-to-one assignment, not a correspondence),
+    unmatched_a / unmatched_b (left over from the larger model; listed with their most similar partner)."""
+    return _plain(_cm.compare)(a, b, genes, metric, how, n_top, min_similarity, match=hungarian,
+                               order=_cluster_order, panel=_panel, warn=_warn)
 
 
 # ---------------------------------------------------------------- spatial co-occurrence

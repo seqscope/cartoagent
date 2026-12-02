@@ -21,6 +21,11 @@ label whose best score is >= --min-score takes a lighter/darker shade of its bes
 label's colour ("shade"); the rest get a palette colour far from those in use and from every
 colour of the reference palette ("new").
 
+The assignment, the shades, the reading of a compare-models table and the colour table are cartoagent-lite's
+(`cartoagent_lite.match_colors`, whose script colours one model like another from a compare-models table; ADR
+0022); this command passes scipy's one-to-one matching, so its tables are what they were. Reading a crosstab table
+(the score from the joint mass of a whole-Sample or ROI crosstab) stays here.
+
 Output: <out>.colors.tsv with columns `layer K name hex ref_layer ref_K ref_name score how`
 (+ the reference layer's own rows with --include-ref, how = reference), and <out>.colors.provenance.json.
 """
@@ -32,13 +37,15 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import colors as colmod, tools
+from cartoagent import compare as C
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo, stripped
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.tsv import read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
 
-TABLE_COLS = ["layer", "K", "name", "hex", "ref_layer", "ref_K", "ref_name", "score", "how"]
+_mc = colmod._mc                # cartoagent_lite.match_colors
+TABLE_COLS = _mc.TABLE_COLS
 
 
 def _doc_block(title):
@@ -122,16 +129,12 @@ def score_matrix(df, kind, score="auto", rois=(), layer_a=None, layer_b=None):
         S.attrs["joint"] = J
         cola = {}
     else:
-        la, lb = str(df.layer_a.iloc[0]), str(df.layer_b.iloc[0])
-        col = {"auto": "similarity", "similarity": "similarity", "spatial_frac": "spatial_frac_of_b"}.get(score)
-        if col is None:
+        if score == "frac":
             raise UserFixableError("--score frac needs a crosstab table; use similarity or spatial_frac")
-        if col not in df.columns:
-            raise UserFixableError(f"no column {col} (run `cartoagent compare-models --spatial`)")
-        S = df.pivot_table(index="K_a", columns="K_b", values=col, aggfunc="first")
-        if col == "spatial_frac_of_b":
-            S.attrs["joint"] = df.pivot_table(index="K_a", columns="K_b", values="spatial_joint", aggfunc="first")
-        cola = dict(zip(df.K_a.astype(int), df.color_a)) if "color_a" in df.columns else {}
+        try:
+            return _mc.compare_scores(df, "similarity" if score == "auto" else score)
+        except _mc.MatchColorsError as e:
+            raise UserFixableError(str(e)) from None
     S.index, S.columns = S.index.astype(int), S.columns.astype(int)
     na = dict(zip(df.K_a.astype(int), df.name_a.astype(str)))
     nb = dict(zip(df.K_b.astype(int), df.name_b.astype(str)))
@@ -139,41 +142,9 @@ def score_matrix(df, kind, score="auto", rois=(), layer_a=None, layer_b=None):
 
 
 def assign(S, ref_hex, min_score=0.3):
-    """S: ref-K x target-K scores. Returns rows {K, hex, ref_K, score, how} per target K (module doc)."""
-    from scipy.optimize import linear_sum_assignment
-    m = np.nan_to_num(S.to_numpy(dtype=float), nan=0.0)
-    r, c = linear_sum_assignment(-m)
-    pick = {int(S.columns[j]): int(S.index[i]) for i, j in zip(r, c) if m[i, j] >= min_score}
-    used = {ref_hex.get(k, colmod.MISSING_HEX) for k in pick.values()}
-    # shades and new colours keep away from the whole reference palette, not only from the matched
-    # colours: a reference label that matched nothing is still drawn in its colour next to this layer
-    ref_all = set(ref_hex.values())
-    nshade = {}
-    rows = []
-    for j, kb in enumerate(S.columns.astype(int)):
-        i = int(np.argmax(m[:, j]))
-        best, sc = int(S.index[i]), float(m[i, j])
-        if kb in pick:
-            ka = pick[kb]
-            rows.append({"K": kb, "hex": ref_hex.get(ka, colmod.MISSING_HEX), "ref_K": ka,
-                         "score": float(m[list(S.index).index(ka), j]), "how": "matched"})
-        elif sc >= min_score:
-            nshade[best] = nshade.get(best, 0) + 1
-            base = ref_hex.get(best, colmod.MISSING_HEX)
-            h = colmod.shade(base, nshade[best], avoid=used | (ref_all - {base}))
-            used.add(h)
-            rows.append({"K": kb, "hex": h, "ref_K": best, "score": sc, "how": "shade"})
-        else:
-            rows.append({"K": kb, "hex": None, "ref_K": best, "score": sc, "how": "new"})
-    pal = colmod.palette(120)
-    for row in rows:
-        if row["hex"] is None:
-            avoid = used | ref_all
-            cand = max(pal, key=lambda h: min([colmod.distance(h, u) for u in avoid] or [999]))
-            row["hex"] = cand
-            used.add(cand)
-            pal.remove(cand)
-    return rows
+    """S: ref-K x target-K scores. Returns rows {K, hex, ref_K, score, how} per target K (module doc): lite's
+    assign with scipy's one-to-one matching."""
+    return _mc.assign(S, ref_hex, min_score, match=C.hungarian)
 
 
 def _ref_colors(args, layer, cola):
@@ -213,27 +184,13 @@ def run_match(args):
     df, kind = read_score_table(args.table)
     S, na, nb, la, lb, cola = score_matrix(df, kind, args.score, args.roi, args.layer_a, args.layer_b)
     if args.reverse:
-        joint = S.attrs.get("joint")
-        if joint is not None:     # share of the A label's mass in each B label
-            S = (joint.div(joint.sum(axis=1).replace(0, np.nan), axis=0)).T
-        else:
-            S = S.T
+        S = _mc.reverse_scores(S)  # with a joint mass: the share of the A label's mass in each B label
         na, nb, la, lb = nb, na, lb, la
         cola = dict(zip(df.K_b.astype(int), df.color_b)) if "color_b" in df.columns else {}
     S.index, S.columns = S.index.astype(int), S.columns.astype(int)
     ref_hex, src = _ref_colors(args, la, cola)
     rows = assign(S, ref_hex, args.min_score)
-    out = pd.DataFrame([{"layer": lb, "K": r["K"], "name": nb.get(r["K"], str(r["K"])), "hex": r["hex"],
-                         "ref_layer": la, "ref_K": r["ref_K"], "ref_name": na.get(r["ref_K"], str(r["ref_K"])),
-                         "score": r["score"], "how": r["how"]} for r in rows], columns=TABLE_COLS).sort_values("K")
-    if args.include_ref:
-        if la == lb:
-            log.warning("both layers are called '%s': --include-ref skipped (rows would collide)", la)
-        else:
-            ref = pd.DataFrame([{"layer": la, "K": k, "name": na.get(k, str(k)), "hex": h, "ref_layer": la,
-                                 "ref_K": k, "ref_name": na.get(k, str(k)), "score": 1.0, "how": "reference"}
-                                for k, h in sorted(ref_hex.items()) if k in set(S.index)], columns=TABLE_COLS)
-            out = pd.concat([ref, out], ignore_index=True)
+    out = _mc.colour_table(rows, na, nb, la, lb, ref_hex, args.include_ref, ref_ks=S.index, warn=log.warning)
     counts = {str(k): int(v) for k, v in out[out.layer == lb].how.value_counts().items()}
     echo(f"{lb} coloured by {la} ({src}): " + ", ".join(f"{v} {k}" for k, v in counts.items()))
     result = {"kind": kind, "layer": lb, "ref_layer": la, "ref_colors": src, "how": counts,

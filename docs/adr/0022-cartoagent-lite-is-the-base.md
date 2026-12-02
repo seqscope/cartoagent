@@ -134,6 +134,8 @@ Two packages serve two ways of working, and one is a subset of the other.
   public IgAN kidney Dataset its pictures are byte for byte the lite script's. Since 2026-12-01 it also draws
   hexagons and cells filled by cluster, and the view of a Bookmark (`--from`, lite's `read_bookmark`; the Dataset
   is the Bookmark's, the Record names the file and its sha256).
+- **`compare-models` is a shared skill** (2026-12-01): `cartoagent_lite/compare_models.py` (the gene-profile comparison, a numpy one-to-one matching and row order, the heatmap) and `match_colors.py` (model B coloured like model A); `cartoagent compare-models`, `plot similarity` and `colors match` call them with scipy's matching and order, and their files on the public IgAN kidney Dataset are byte for byte what they were; `--spatial`, `models qc`, `align` and the crosstab form of `colors match` stay in cartoagent.
+- **`compare-conditions` is a shared skill, composition first** (2026-12-01): `cartoagent_lite/composition.py` holds the weights of a molecule (weighted over its three most probable factors, the default, or hard), the composition table, its summary and the choice of the bar segments, and reads the molecules inside ROIs or boxes with the labels of several pixel models (one punkst export per region); `cartoagent composition` and `plot composition` call it, and their files on the public IgAN kidney Dataset are byte for byte what they were. Cell clusters, gene sets, label groups, whole Samples, the fic Route and every test stay in cartoagent.
 - **The hexagon file of a model** (2026-11-30): the Catalog's `hex`, else `hex_coarse` (older Catalogs; hexagons that
   do not overlap), never `hex_fine` (they overlap); one rule, lite's `datasets.hexagon_file`, used by both packages.
 

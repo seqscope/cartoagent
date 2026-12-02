@@ -81,7 +81,7 @@ Which browser numbers cartoagent computes from the Catalog, and how close they a
 
 | Browser number | cartoagent | Evidence | Status |
 |---|---|---|---|
-| Comparison > Conditional `roi1Count` (molecules of a gene in ROI 1 whose top factor is F) | `pseudobulk --hard --long` | 2086 of 2090 browser rows equal (99.8%) over 24 ROIs and 151 (ROI, factor) groups of one Dataset; the 4 others are single molecules within 0.0063 µm of an ROI edge; the posterior-weighted rule was refuted (21.1%) | validated (carto-ops, 2026-08-10); `skills/compare-conditions/reference/cartoscope-conditional.md` |
+| Comparison > Conditional `roi1Count` (molecules of a gene in ROI 1 whose top factor is F) | `pseudobulk --hard --long` | 2086 of 2090 browser rows equal (99.8%) over 24 ROIs and 151 (ROI, factor) groups of one Dataset; the 4 others are single molecules within 0.0063 µm of an ROI edge; the posterior-weighted rule was refuted (21.1%) | validated (carto-ops, 2026-08-10); `skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md` |
 | Conditional `roi2Count` | the same rule on ROI 2 | no browser values were captured | untested |
 | Conditional fold enrichment and p-value | `de region`, `markers --compare` | other tests (punkst): same direction expected, not the same numbers | browser only for the exact values |
 | ROI Stats Gene and Factor fold change and p-value | `genes enrich`, `markers --rest`, `composition` | other tests and quantities | browser only for the exact values |

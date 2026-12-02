@@ -75,7 +75,7 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
     `roi concordance`)
   - Conditional = `pseudobulk --hard --long` (roi1Count / roi2Count, argmax rule measured 2086/2090) plus
     `de region` or `markers --compare` for fold and p-value (landed;
-    skills/compare-conditions/reference/cartoscope-conditional.md)
+    skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md)
   - crosstab pooling across Samples (`crosstab --samples --pool-samples`), segmentation metrics (`composition
     --seg-metrics`), class evidence (`composition --top-factors N --with-genes`) and the `--genes` molecule filter
     (landed)

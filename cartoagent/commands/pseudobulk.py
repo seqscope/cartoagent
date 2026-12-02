@@ -16,7 +16,7 @@ Compare > Conditional grid. Each ROI counts its own molecules (overlapping ROIs 
 `pseudobulk --hard --long` reproduces the grid's roi1Count (count of molecules whose top label K1 is the
 factor); p1_sum (sum of count * P1 over the same molecules) is the posterior-weighted variant, which does
 not. --factors K,.. keeps only those labels, and a requested label without molecules in an ROI stays as one
-explicit row (gene '', count 0). See skills/compare-conditions/reference/cartoscope-conditional.md.
+explicit row (gene '', count 0). See skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md.
 --genes keeps only the listed genes (summaries.add_molecule_args).
 --source auto|pmtiles|fic picks the molecule Route (docs/adr/0010): on a local Run directory 'auto' reads its
 FICTURE2 output when the files are there; 'pmtiles' reproduces the public numbers. On the fic Route --verify reads

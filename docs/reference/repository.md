@@ -24,7 +24,7 @@ cartoagent/                       Python package
   names.py                        Names tables: read, check, approve/reject single rows, export; factor-name precedence
   labels.py                       Labels store: naming passes, independent checks, notes, build keys
   params.py                       Parameter files: tuned gate values with class and source; flag > file > default
-  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks); hard pseudobulk counts are cartoagent-lite's (lite/cartoagent_lite/region_counts.py)
+  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks); the composition sums are cartoagent-lite's (lite/cartoagent_lite/composition.py); hard pseudobulk counts are cartoagent-lite's (lite/cartoagent_lite/region_counts.py)
   profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
   profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
   axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString

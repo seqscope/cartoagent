@@ -59,6 +59,10 @@ cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson -a <cm>-cel
 cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson -a <cm>-cell -b <model> --hard --pool <region> --draft-names -o <out>.xt.<region>
 cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-share 0.01 --row-share --titles '<Name A>,<Name B>' --colors <cm>-cell:<colors.tsv> -o <out>.xt
 ```
+`composition` adds up pixel layers with the code of cartoagent-lite, whose own script does the same with no install
+(skill `compare-conditions`, `reference/lite.md`). Cell-cluster layers (`<cm>-cell`), gene sets, label groups and
+whole Samples are read by `cartoagent composition` only.
+
 The crosstab in a notebook cell (the one-letter keywords `a` and `b` become `-a` and `-b`):
 ```python
 nb.step("crosstab", dataset=D, roi=ROI, a="<cm>-cell", b="<model>", hard=True, pool="<region>", draft_names=True,

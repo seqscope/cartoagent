@@ -136,3 +136,40 @@ def test_joint_route(run_ds):
     with pytest.raises(UserFixableError, match="remote Catalog"):
         C.joint_route(a, f3, remote, f3, "fic")
     assert ds.fic_files_used() == []                                     # route checks are not reads
+
+
+# ---------------------------------------------------------------- the calculation is cartoagent-lite's (ADR 0022)
+
+def test_compare_is_lite_with_scipy(models, monkeypatch):
+    """compare() runs lite's compare_models.compare with scipy's matching, plotting.cluster_order and the Catalog's
+    panel; lite's own numpy matching gives the same pairs and the same tables."""
+    from cartoagent import lite
+    cm = lite.load("compare_models")
+    seen = {}
+    real = cm.compare
+
+    def spy(*a, **k):
+        seen.update(k)
+        return real(*a, **k)
+    monkeypatch.setattr(cm, "compare", spy)
+    a, b = models
+    pairs, matched, info = C.compare(a, b)
+    assert seen["match"] is C.hungarian and seen["panel"] is C._panel and seen["order"] is C._cluster_order
+    monkeypatch.setattr(cm, "compare", real)
+    lp, lm, linfo = cm.compare(a, b)                 # numpy matching and numpy order
+    pd.testing.assert_frame_equal(pairs, lp)
+    pd.testing.assert_frame_equal(matched, lm)
+    assert sorted(info["order_b"]) == sorted(linfo["order_b"])
+    assert set(pairs.dataset_a) == {"dsA"} and set(pairs.layer_a) == {"m"}
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        s = rng.random(tuple(int(x) for x in rng.integers(1, 9, 2)))
+        assert sorted(C.hungarian(s)) == sorted(cm.one_to_one(s))
+
+
+def test_lite_errors_are_user_fixable(models):
+    a, b = models
+    with pytest.raises(UserFixableError, match="unknown metric"):
+        C.compare(a, b, metric="bad")
+    with pytest.raises(UserFixableError, match="was not found"):
+        C.read_gene_file("/nonexistent/genes.txt")

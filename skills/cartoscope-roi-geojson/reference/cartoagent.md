@@ -39,7 +39,7 @@ Open a browser only for what needs one. These read the same Catalog with no brow
 | factor composition of an ROI (ROI Stats > Factor) | `cartoagent composition -d <ds> -s <sample> -r <roi>.geojson -o <out>` |
 | genes enriched in an ROI (ROI Stats > Gene) | `cartoagent genes enrich -d <ds> -s <sample> -r <roi>.geojson [--background <bg>.geojson] -o <out>` (default background: the ROI's bounding box), or within each factor `cartoagent markers -r <roi>.geojson --rest -o <out>` |
 | two ROIs compared (Comparison) | `cartoagent markers --compare -r <a> -r <b>` (quick chi-square), `cartoagent de region -r <a> -r <b>` (punkst conditional DE) |
-| Comparison > Conditional counts | `cartoagent pseudobulk --hard --long -r <a> -r <b>` (matched 99.8% of browser rows; `skills/compare-conditions/reference/cartoscope-conditional.md`) |
+| Comparison > Conditional counts | `cartoagent pseudobulk --hard --long -r <a> -r <b>` (matched 99.8% of browser rows; `skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md`) |
 | a Bookmark of the analysis (layers, ROIs, view) | `cartoagent bookmark write <settings>.yaml` (a Bookmark file, no browser; skill `cartoscope-bookmark`) |
 | the ROIs of a Bookmark file | `cartoagent bookmark read <file>.json -o <prefix>` |
 | the ROIs of a saved online Bookmark | `cartoagent roi from-bookmark <id or link> -o <prefix>` (opt-in; exit 4 "not configured" sends you to the browser) |

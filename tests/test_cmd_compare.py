@@ -365,3 +365,19 @@ def test_compare_models_bull_vs_multi(online, tmp_path, run_json):
     r = js["result"]
     assert r["n_a"] == 10 and r["n_b"] == 10 and r["genes_used"] > 100
     assert r["median_matched_similarity"] > 0.5
+
+
+def test_colors_from_lite():
+    """The palette, shades, distance and the assignment are cartoagent-lite's match_colors; cartoagent passes scipy's
+    one-to-one matching and gets the same rows as lite's numpy matching."""
+    mc = colmod._mc
+    assert colmod.palette is mc.palette and colmod._extend is mc.extend
+    assert colmod.palette(40) == mc.palette(40)
+    assert colmod.shade("#ff0000", 2, avoid=["#00ff00"]) == mc.shade("#ff0000", 2, avoid=["#00ff00"])
+    from cartoagent.errors import UserFixableError
+    with pytest.raises(UserFixableError):
+        colmod.shade("nothex", 1)
+    rng = np.random.default_rng(2)
+    S = pd.DataFrame(rng.random((5, 7)), index=range(5), columns=range(10, 17))
+    ref = dict(enumerate(colmod.palette(5)))
+    assert CC.assign(S, ref, min_score=0.3) == mc.assign(S, ref, min_score=0.3)

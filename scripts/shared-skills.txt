@@ -8,3 +8,5 @@ cartoscope-roi-geojson
 cartoscope-burst-draw
 find-datasets
 spatial-maps
+compare-models
+compare-conditions

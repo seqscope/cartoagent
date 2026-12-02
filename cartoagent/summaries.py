@@ -25,7 +25,7 @@ Weights per molecule and label slot i (i = 1..3, or 1 only with hard=True):
 - pseudobulk_long: the same counts as rows roi K gene count, sorted by roi, K, count descending, gene
   (CartoScope Compare > Conditional order); with hard=True also p1_sum = sum count * P1 over the same
   molecules (the posterior-weighted variant, which does NOT reproduce CartoScope's roi1Count; see
-  skills/compare-conditions/reference/cartoscope-conditional.md). Requested factors without molecules
+  skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md). Requested factors without molecules
   stay as one explicit row (gene '', count 0).
 - pool_crosstab: crosstab tables of several Samples pooled: joints summed per (roi, K_a, K_b), then
   expected, log2oe (pseudocount 0.5), frac_of_a/b recomputed on the pooled joint (= a crosstab of the
@@ -50,7 +50,8 @@ FICTURE2 output. load_for takes --source (add_molecule_args) and records the con
 (dataset_inputs: Dataset.provenance_record under inputs.dataset).
 
 The hard counts of pseudobulk (each molecule counted once, for its top label) are `cartoagent_lite.region_counts.
-counts`, kept once in cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md).
+counts`, and the weights (slots), the composition table and its summary are `cartoagent_lite.composition`, kept
+once in cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md).
 """
 
 import logging
@@ -66,6 +67,7 @@ from cartoagent import lite as _lite, tools
 from cartoagent.errors import UserFixableError
 
 _rc = _lite.load("region_counts", needs=("counts",))
+_comp = _lite.load("composition", needs=("slots", "composition", "summary"))
 
 log = logging.getLogger("cartoagent")
 
@@ -77,23 +79,35 @@ TILE = 500
 # ---------------------------------------------------------------- weights
 
 def slots(df, lid, hard=False):
-    """[(K int array, w float array)] per label slot of a layer (see module doc); w = 0 where missing."""
-    cnt = df["count"].to_numpy(dtype=float)
-    if f"{lid}_K1" not in df.columns:
-        raise UserFixableError(f"molecule table has no columns for layer '{lid}'")
-    out = []
-    for i in ((1,) if hard else (1, 2, 3)):
-        kc, pc = f"{lid}_K{i}", f"{lid}_P{i}"
-        if kc not in df.columns:
-            break
-        k = df[kc].to_numpy().astype(np.int64)
-        if hard:
-            w = np.where(k >= 0, cnt, 0.0)
-        else:
-            p = df[pc].to_numpy(dtype=float)
-            w = np.where((k >= 0) & (p > 0), cnt * p, 0.0)
-        out.append((np.where(w > 0, k, -1), w))
-    return out
+    """[(K int array, w float array)] per label slot of a layer (see module doc); w = 0 where missing. The sum is
+    cartoagent-lite's (composition.slots)."""
+    try:
+        return _comp.slots(df, lid, hard)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
+
+
+class _LiteLayer:
+    """A Layer as cartoagent-lite's composition reads it: id, n_labels, names {K: name}, colors {K: hex}; each
+    is looked up only when lite asks for it."""
+
+    def __init__(self, lay):
+        self._lay, self.id = lay, lay.id
+
+    @property
+    def n_labels(self):
+        return self._lay.n_labels
+
+    @property
+    def names(self):
+        return self._lay.names
+
+    @property
+    def colors(self):
+        try:
+            return dict(zip(self._lay.colors["K"].astype(int), self._lay.colors["hex"]))
+        except Exception:   # noqa: BLE001  colors are cosmetic; never fail a table on them
+            return {}
 
 
 def _n_labels(lay, ks):
@@ -141,31 +155,17 @@ COMPOSITION_COLS = ["roi", "layer", "K", "name", "color", "mass", "n_molecules",
 
 def composition(ds, df, layers=None, hard=False):
     """Long table roi layer K name color mass n_molecules fraction coverage (+ total_count labeled_mass).
-    One row per K in 0..n_labels-1 (zero mass included, so ROIs align); n_molecules = rows with K1 == K."""
-    rows = []
+    One row per K in 0..n_labels-1 (zero mass included, so ROIs align); n_molecules = rows with K1 == K.
+    The sums are cartoagent-lite's (composition.composition), for every kind of Layer."""
     lays = _layers(ds, df, layers)
-    for roi_name, g in df.groupby("roi", sort=False, observed=True):
-        total = float(g["count"].sum())
-        for ly in lays:
-            sl = slots(g, ly.id, hard)
-            n = _n_labels(ly, [k for k, _ in sl])
-            mass = np.zeros(n)
-            for k, w in sl:
-                ok = k >= 0
-                mass += np.bincount(k[ok], weights=w[ok], minlength=n)
-            k1 = g[f"{ly.id}_K1"].to_numpy().astype(np.int64)
-            nmol = np.bincount(k1[k1 >= 0], minlength=n)
-            lab = mass.sum()
-            names, colors = _names_colors(ly, n)
-            rows.append(pd.DataFrame({
-                "roi": roi_name, "layer": ly.id, "K": np.arange(n), "name": names, "color": colors,
-                "mass": mass, "n_molecules": nmol, "fraction": mass / lab if lab > 0 else np.nan,
-                "coverage": lab / total if total > 0 else np.nan, "total_count": total, "labeled_mass": lab,
-                **_identity(ds)}))
-    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=COMPOSITION_COLS)
+    try:
+        return _comp.composition(df, [_LiteLayer(ly) for ly in lays], hard=hard, identity=_identity(ds),
+                                 note=log.warning)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
 
 
-SUMMARY_COLS = ["roi", "layer", "top_factors", "classified_pct", "unassigned_pct", "total_count", "n_genes"]
+SUMMARY_COLS = _comp.SUMMARY_COLS
 
 
 def composition_summary(comp, df=None, top=3, genes=None, n_genes=5, roi_genes=None):
@@ -175,25 +175,8 @@ def composition_summary(comp, df=None, top=3, genes=None, n_genes=5, roi_genes=N
     total count; UNASSIGNED = molecules the layer does not label), total_count, n_genes (distinct genes of
     the ROI in df, when given; else roi_genes {roi: n}, e.g. composition_punkst's attrs['n_genes']).
     genes: {layer: {K: [genes]}} (Dataset.top_genes) adds top_genes = 'K: g1,g2 | K: ..' for the same labels,
-    n_genes genes each."""
-    ngen = ({str(r): int(g["gene"].nunique()) for r, g in df.groupby("roi", sort=False, observed=True)}
-            if df is not None and len(df) else {str(k): v for k, v in (roi_genes or {}).items()})
-    rows = []
-    for (roi, lid), g in comp.groupby(["roi", "layer"], sort=False):
-        t = g[g["mass"] > 0].sort_values(["mass", "K"], ascending=[False, True]).head(top)
-        cov = float(g["coverage"].iloc[0]) if len(g) else float("nan")
-        row = {"roi": roi, "layer": lid,
-               "top_factors": " | ".join(f"{int(r.K)}:{r.name}={100 * r.fraction:.1f}%" for r in t.itertuples()),
-               "classified_pct": 100 * cov, "unassigned_pct": 100 - 100 * cov,
-               "total_count": float(g["total_count"].iloc[0]) if "total_count" in g else np.nan,
-               "n_genes": ngen.get(str(roi), np.nan)}
-        if genes is not None:
-            gl = genes.get(lid) or {}
-            row["top_genes"] = " | ".join(f"{int(r.K)}: {','.join(gl.get(int(r.K), [])[:n_genes])}"
-                                          for r in t.itertuples())
-        rows.append(row)
-    cols = SUMMARY_COLS + (["top_genes"] if genes is not None else [])
-    return pd.DataFrame(rows, columns=cols)
+    n_genes genes each. cartoagent-lite's composition.summary."""
+    return _comp.summary(comp, df, top=top, genes=genes, n_genes=n_genes, roi_genes=roi_genes)
 
 
 # ---------------------------------------------------------------- composition on the fic Route (punkst prob-dot)

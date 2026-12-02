@@ -1087,46 +1087,11 @@ def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, so
     'missing', width)])], kept = {layer: [K by total fraction]}, lumped = {layer: {K: max fraction}}.
     keep = {layer or '*': [K]}: labels always kept (added to the --top / --min-fraction selection).
     order (--segment-order): None = by total fraction (by K with sort_k); 'given' = the order of the labels in
-    `df`; 'share' = by total fraction with the K of last = {layer: {K}} (background groups) at the end."""
-    kept, lumped = {}, {}
-    keep = keep or {}
-    for lay in layers:
-        d = df[df.layer == lay]
-        mx = d.groupby("K")["fraction"].max()
-        tot = d.groupby("K")["fraction"].sum().sort_values(ascending=False)
-        auto = [k for k in tot.index if mx[k] >= min_fraction][:top] if top else \
-            [k for k in tot.index if mx[k] >= min_fraction]
-        forced = [k for k in keep.get(lay, []) + keep.get("*", []) if k in tot.index]
-        absent = [k for k in keep.get(lay, []) if k not in tot.index]
-        if absent:
-            log.warning("%s: --keep label(s) %s not in the table", lay, absent)
-        keep_set = set(auto) | set(forced)
-        keep_l = [k for k in tot.index if k in keep_set]
-        if order == "given":
-            kept[lay] = [int(k) for k in dict.fromkeys(d["K"]) if k in keep_set]
-        elif order == "share":
-            back = (last or {}).get(lay, set())
-            kept[lay] = [int(k) for k in keep_l if int(k) not in back] + [int(k) for k in keep_l if int(k) in back]
-        else:
-            kept[lay] = sorted(int(k) for k in keep_l) if sort_k else [int(k) for k in keep_l]
-        lumped[lay] = {int(k): float(mx[k]) for k in tot.index if k not in keep_set and mx[k] > 0}
-    bars = []
-    for roi in rois:
-        for lay in layers:
-            d = df[(df.roi == roi) & (df.layer == lay)]
-            if d.empty:
-                continue
-            cov = float(d["coverage"].iloc[0])
-            scale = cov if missing else 1.0
-            frac = d.groupby("K")["fraction"].sum()
-            segs = [(k, float(frac.get(k, 0.0)) * scale) for k in kept[lay]]
-            other = float(frac[[k for k in frac.index if int(k) in lumped[lay]]].sum()) * scale
-            if other > 0:
-                segs.append(("other", other))
-            if missing and cov < 1:
-                segs.append(("missing", 1 - cov))
-            bars.append((roi, lay, cov, segs))
-    return bars, kept, lumped
+    `df`; 'share' = by total fraction with the K of last = {layer: {K}} (background groups) at the end.
+    The choice is cartoagent-lite's (composition.bars), which its own bar figure uses too."""
+    from cartoagent import lite as _lite
+    return _lite.load("composition", needs=("bars",)).bars(df, layers, rois, top, min_fraction, missing, keep,
+                                                           sort_k=sort_k, order=order, last=last, note=log.warning)
 
 
 def run_composition(args):
