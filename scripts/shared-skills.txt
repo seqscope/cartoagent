@@ -11,3 +11,9 @@ spatial-maps
 compare-models
 compare-conditions
 compare-annotations
+characterize-programs
+gradient-profiles
+annotate-factors
+spatial-annotation
+tissue-domains
+visium-hd

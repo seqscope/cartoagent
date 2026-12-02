@@ -27,7 +27,8 @@ quarter of the lattice pitch, a formula on the lattice).
 Source: carto-ops cartoops/axis_options.py (chains, _raw_pieces, densify, arc, section_ids, _plot); the profile
 lookup became explicit arguments, the npz axis output became a GeoJSON LineString (axis_linestring) readable by
 `cartoagent profile axis --axis-file`. chains, _raw_pieces, densify, arc and section_ids are kept in cartoagent-lite
-(`cartoagent_lite.axis_options`) and called here; options, pick, axis_linestring and the figures are cartoagent's.
+(`cartoagent_lite.axis_options`) and called here; options, pick, axis_linestring and the figures are kept in
+cartoagent-lite too (`cartoagent_lite.axis_trace`, moved 2026-12-02) and called with cartoagent's `chains`.
 """
 
 import logging
@@ -64,6 +65,8 @@ class MissingValue(AxisOptionsError):
 _lao = _lite.load("axis_options", needs=("chains", "_raw_pieces", "densify", "arc", "section_ids"))
 _lsec = _lite.load("sections", needs=("MissingParam", "NoFloor", "SectionsError"))
 _lprof = _lite.load("profiles", needs=("ProfileRequired",))
+_lat = _lite.load("axis_trace", needs=("options", "pick", "axis_linestring", "draw", "options_figure", "pick_figure",
+                                       "AxisTraceError"))
 
 _raw_pieces = _lao._raw_pieces    # single-linkage pieces of the raw points at a link, and the raw edges used
 densify = _lao.densify            # points every `step` along a polyline
@@ -125,134 +128,32 @@ def section_ids(xy, bg, sections, um_per_unit=1.0, lattice_um=None, gap_um=None,
                         gap_um=gap_um, min_mm2=min_mm2, small_slide_share=small_slide_share)
 
 
+# The options table, the pick, the line through the chosen chains and the two figures are cartoagent-lite's
+# (cartoagent_lite.axis_trace), kept once; cartoagent passes its own `chains` (MissingValue, its errors).
+
+def _trace(fn):
+    def wrapped(*a, **k):
+        try:
+            return fn(*a, **k)
+        except _lat.AxisTraceError as e:
+            raise AxisOptionsError(str(e)) from None
+    wrapped.__doc__ = fn.__doc__
+    return wrapped
+
+
 def options(xy, sec, links, min_points, um_per_unit=1.0, step_um=STEP_UM, log=None):
     """Every chain at every link distance in every section: (rows with FIELDS, {(section, link): [chain, ..]})."""
-    rows, by = [], {}
-    for s_ in sorted(set(np.asarray(sec).tolist())) or [0]:
-        m = np.asarray(sec) == s_
-        for L in links:
-            cs = chains(xy[m], L, min_points=min_points, um_per_unit=um_per_unit, step_um=step_um, log=log)
-            by[(s_, float(L))] = cs
-            for i, c in enumerate(cs, 1):
-                P = c["path"]
-                rows.append(dict(section=int(s_), link_um=float(L), chain=i, n_points=c["n_points"],
-                                 length_um=round(c["length_um"]), x0=float(P[0, 0]), y0=float(P[0, 1]),
-                                 x1=float(P[-1, 0]), y1=float(P[-1, 1])))
-    return rows, by
+    return _trace(_lat.options)(xy, sec, links, min_points, um_per_unit=um_per_unit, step_um=step_um, log=log,
+                                chains=chains)
 
 
 def pick(xy, sec, link_um, want, section=None, min_points=None, um_per_unit=1.0, step_um=STEP_UM, log=None):
     """The chains numbered `want` (1-based, longest first) at link_um in one section -> (section, [chain, ..])."""
-    S = sorted(set(np.asarray(sec).tolist())) or [0]
-    if section is None and len(S) > 1:
-        raise AxisOptionsError(f"several sections ({S}): pick one with --section")
-    s_ = S[0] if section is None else int(section)
-    if s_ not in S:
-        raise AxisOptionsError(f"section {s_} not among {S}")
-    cs = chains(np.asarray(xy)[np.asarray(sec) == s_], link_um, min_points=min_points, um_per_unit=um_per_unit,
-                step_um=step_um, log=log)
-    bad = [i for i in want if not 1 <= i <= len(cs)]
-    if bad:
-        raise AxisOptionsError(f"chains {bad} not among 1..{len(cs)} at link {link_um:g} um"
-                               + (f" in section {s_}" if len(S) > 1 else ""))
-    return s_, [cs[i - 1] for i in want]
+    return _trace(_lat.pick)(xy, sec, link_um, want, section=section, min_points=min_points, um_per_unit=um_per_unit,
+                             step_um=step_um, log=log, chains=chains)
 
 
-def axis_linestring(selected, um_per_unit=1.0, reverse=False):
-    """One polyline through the chosen chains, in the order given: each chain after the first is turned so that it
-    starts at its end nearer to the previous chain's end, and the gap between them is a straight segment. reverse:
-    run the whole line the other way (s = 0 at the other end). Returns (coords in um (k x 2), bridged gaps in um)."""
-    if not selected:
-        raise AxisOptionsError("no chain selected")
-    parts = [np.asarray(selected[0]["path"], float)]
-    if len(selected) > 1:   # the first chain's direction: its end that is nearer to the second chain comes last
-        nxt = np.asarray(selected[1]["path"], float)
-        dend = min(np.hypot(*(parts[0][-1] - nxt[0])), np.hypot(*(parts[0][-1] - nxt[-1])))
-        dstart = min(np.hypot(*(parts[0][0] - nxt[0])), np.hypot(*(parts[0][0] - nxt[-1])))
-        if dstart < dend:
-            parts[0] = parts[0][::-1]
-    gaps = []
-    for c in selected[1:]:
-        P = np.asarray(c["path"], float)
-        end = parts[-1][-1]
-        if np.hypot(*(P[-1] - end)) < np.hypot(*(P[0] - end)):
-            P = P[::-1]
-        gaps.append(float(np.hypot(*(P[0] - end)) * um_per_unit))
-        parts.append(P)
-    coords = np.concatenate(parts) * float(um_per_unit)
-    keep = np.r_[True, np.hypot(*np.diff(coords, axis=0).T) > 1e-9]   # drop repeated vertices at the joins
-    coords = coords[keep]
-    if reverse:
-        coords = coords[::-1]
-    if len(coords) < 2:
-        raise AxisOptionsError("the chosen chains give fewer than two distinct vertices")
-    return coords, gaps
-
-
-def draw(ax, xy, bg, cs, title, label=True):
-    """One panel: background points light grey, mask points grey, each chain a coloured line from an open circle
-    (its first vertex), numbered at its middle."""
-    import matplotlib
-
-    if bg is not None and len(bg):
-        ax.scatter(bg[:, 0], bg[:, 1], s=0.2, c="0.88", lw=0, rasterized=True)
-    if len(xy):
-        ax.scatter(xy[:, 0], xy[:, 1], s=0.6, c="0.5", lw=0, rasterized=True)
-    cmap = matplotlib.colormaps["tab10"]
-    for i, c in enumerate(cs, 1):
-        P = c["path"]
-        col = cmap((i - 1) % 10)
-        ax.plot(P[:, 0], P[:, 1], "-", color=col, lw=2)
-        ax.plot(*P[0], "o", mfc="white", mec=col, ms=4)
-        if label:
-            m = P[len(P) // 2]
-            ax.annotate(f"{c.get('number', i)}", m, color=col, fontsize=9, weight="bold", xytext=(4, 4),
-                        textcoords="offset points")
-    ax.set_aspect("equal")
-    ax.set_title(title, fontsize=9)
-
-
-def options_figure(xy, bg, sec, links, by, out_png, max_chains=MAX_CHAINS):
-    """The options figure: one panel per (section, link), chains numbered as in the table (y up, as CartoScope)."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    S = sorted(set(np.asarray(sec).tolist())) or [0]
-    fig, axs = plt.subplots(len(S), len(links), figsize=(6 * len(links), 6.5 * len(S)), squeeze=False)
-    for r, s_ in enumerate(S):
-        m = np.asarray(sec) == s_
-        for axi, L in zip(axs[r], links):
-            cs = by.get((s_, float(L)), [])
-            shown = cs[:max_chains]
-            hidden = len(cs) - len(shown)
-            draw(axi, xy[m], bg, shown,
-                 (f"section {s_}, " if len(S) > 1 else "") + f"link {L:g} µm: {len(cs)} chain{'' if len(cs) == 1 else 's'}"
-                 + (f" ({hidden} more in table)" if hidden else "") + "\n"
-                 + ", ".join(f"{i}: {c['length_um'] / 1000:.2f} mm" for i, c in enumerate(shown[:6], 1)))
-    fig.savefig(out_png, dpi=100, bbox_inches="tight")
-    plt.close(fig)
-    return out_png
-
-
-def pick_figure(xy, bg, selected, want, title, out_png, axis_coords=None):
-    """The chosen chains, numbered, and (axis_coords) the written axis as a thin black line from s = 0 (square) with
-    an arrow along its travel direction."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    fig, ax = plt.subplots(figsize=(9, 8))
-    draw(ax, xy, bg, [dict(c, number=i) for c, i in zip(selected, want)], title)
-    if axis_coords is not None and len(axis_coords) >= 2:
-        A = np.asarray(axis_coords, float)
-        ax.plot(A[:, 0], A[:, 1], "-", color="black", lw=0.8)
-        ax.plot(*A[0], "s", color="black", ms=5)
-        ax.annotate("s = 0", A[0], fontsize=8, xytext=(5, -10), textcoords="offset points")
-        s = arc(A)
-        i = int(np.searchsorted(s, s[-1] / 2))
-        i = min(max(i, 1), len(A) - 1)
-        ax.annotate("", xy=A[i], xytext=A[i - 1], arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8))
-    fig.savefig(out_png, dpi=110, bbox_inches="tight")
-    plt.close(fig)
-    return out_png
+axis_linestring = _trace(_lat.axis_linestring)
+draw = _lat.draw
+options_figure = _lat.options_figure
+pick_figure = _lat.pick_figure

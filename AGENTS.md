@@ -191,7 +191,14 @@ Workspace), write them with the checkout's path in front.
   `marker_shares.py`, `sankey.py`), and the Sample-level tables, tests and strip figure of `da samples`,
   `samples profile` and `plot da` and the contrast file of `de samples` (`samples.py`, `stat_tests.py`,
   `sample_de.py`), and the K rules, the 6-NN coherence and the near-duplicate pairs of `models qc`
-  (`ksuggest.py`, `k_report.py`, `nearest.py`).
+  (`ksuggest.py`, `k_report.py`, `nearest.py`), and the counting, nulls and calls of `coloc`, the hosts of
+  `hosts` and the published marker table of `markers` (`coloc.py`, `hosts.py`, `programs.py`), and the axis, band,
+  bins and tables of `profile axis`, `axis-options`, `axis-pick` and `plot profile` (`axis_profile.py`, `axis_trace.py`), and
+  cartloader's naming scheme, the checks and the prompt texts of `annotate evidence | apply` (`annotate_scheme.py`,
+  `annotate_review.py`, `annotate_labels.py`), and the lights, marker overlap, gate verdicts and stop rule of
+  the naming loop (`catalog.py`, `anatomy_gate.py`, `factor_catalog.py`), and the steps of `domains partition |
+  subfloor` and the parts of `cartoagent/tissue/` that are the same code (`domains.py`, `partition.py`, `kit.py`, `peel.py`,
+  `tree_regions.py`), and the clusters of squares and cells placed on Visium HD records by position (`position_labels.py`).
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds

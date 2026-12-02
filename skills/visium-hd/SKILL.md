@@ -1,184 +1,145 @@
 ---
 name: visium-hd
 description: >
-  Work with Visium HD / SpaceRanger Datasets imported by cartloader, with cartoagent: what a molecule record is
-  (one gene in one 2 µm bin), square-bin models and SpaceRanger cells, the H&E raster, jittered molecule maps,
-  pixel-mode vs single-molecule decodes, and coverage. Use for "Visium HD", "SpaceRanger", "2 µm bins", "square
-  bins", "H&E", "jitter", "pixel mode vs single-molecule mode", "why is coverage below 1".
+  Work with Visium HD / SpaceRanger Datasets: what a molecule record is (one gene in one 2 µm bin), square-bin
+  models and SpaceRanger cells as layers, the H&E image, maps of 2 µm bins, pixel-mode vs single-molecule decodes,
+  and coverage. Use for "Visium HD", "SpaceRanger", "2 µm bins", "square bins", "H&E", "jitter", "pixel mode vs
+  single-molecule mode", "why is coverage below 1".
 ---
+
+<!-- This file is kept in cartoagent-lite (skills/visium-hd/; lite/skills/visium-hd/ in a cartoagent checkout). A
+     copy elsewhere is made by a build step: do not edit a copy. -->
 
 # Visium HD / SpaceRanger Datasets
 
-**Scope in full.** Work with Visium HD / SpaceRanger Datasets imported by cartloader, with cartoagent. Covers what
-a molecule record is (one gene in one 2 µm bin, with a UMI count, at the bin centre), SpaceRanger square-bin models
-(8 and 16 µm) and SpaceRanger cells as `-cell` layers attached by position, the H&E raster (zooms and µm per pixel,
-`raster show`, `draw raster`, `raster crop`), jittered molecule maps (`draw molecules --jitter`), pixel-mode vs
-single-molecule decodes of one fit when the Catalog or a local Run directory holds both, the top-3 coverage
-truncation of single-molecule decodes, genes_all completeness (`info --check-genes-all`; on a Run directory the fic
-route), and square pseudo-cells for single-cell work (`sc mex`). Use for "Visium HD", "SpaceRanger", "2 µm bins",
-"square bins", "sq008 / sq016", "H&E", "jitter", "bin-sized blocks in the map", "pixel mode vs single-molecule
-mode", "FICTURE1 vs FICTURE2 mode", "why is coverage below 1".
+A Visium HD Dataset holds RNA captured on a grid of 2 µm bins, imported by cartloader from a SpaceRanger run. Most
+of what works on any Dataset works here (maps, composition, crosstabs, marker genes, tests between regions). This
+skill says what is different: what one row of the molecule file is, how SpaceRanger's squares and cells become
+layers, the H&E image, why maps of bins need care, how to compare two decodes of one fit, and how to read coverage.
+The analyses themselves are in their own skills (`spatial-maps`, `compare-annotations`, `compare-conditions`,
+`marker-dotplot`, `define-regions`); read this one next to them.
 
-Load skill `cartoagent` first. Maps in general: skill `spatial-maps`; layer comparisons: skill
-`compare-annotations`. `<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while
-exploring, written out literally; a notebook's `results/` once something reads the file, and
-`<runbook>/results/<topic>/<prefix>` in a Runbook of the earlier layout (one with `run.sh`). The rule: skill
-`cartoagent`, *Where outputs go*.
+**Commands.** If `reference/cartoagent.md` is in this folder, follow it. Otherwise follow `reference/lite.md`.
+Each step below names what to do; the commands page gives the command for it.
 
-## What a record is
+**Where it runs.** Anywhere that can read the Dataset over https and run punkst. A Tissue section holds hundreds of
+millions of records: work on regions (an ROI or a box of a few hundred µm to a few mm), not whole Samples. A region of
+1 mm takes seconds.
 
-- Visium HD captures RNA on a grid of 2 µm bins. cartloader writes one row per (bin, gene) at the **bin centre**,
-  with a `count` (the UMI count, mostly 1). A row is a *record*, not a molecule. Every cartoagent statistic
-  weights by `count`, so masses, fractions and `total_count` are UMI counts; `n_molecules` columns count records.
-- All records of a bin share one (x, y): tens of records sit on each position, on a 2 µm lattice that is slightly
-  rotated in µm space. There is no jitter in the data.
-- Consequences:
-  - **Maps.** `draw factors` at 0.5 µm/px paints one dot per bin and blends the labels of the bin's records. Use
-    `draw molecules` (below), `draw factors --scale 2`, or polygon maps (`draw cells`).
-  - **Decodes.** A single-molecule decode gives each record its own top-3 posterior, so one bin can hold several
-    K1 labels; a pixel-mode decode gives about one label per bin (below).
-  - **Size.** A Tissue section holds hundreds of millions of records. Work on regions (`-r`, `--bbox`), not whole
-    Samples, for anything per molecule; whole-Sample runs on a remote Catalog need `--allow-remote-whole` where a
-    command offers it.
+## What can be done
 
-## SpaceRanger squares and cells as layers
+| Task | No install (the scripts) | The installed command |
+|---|---|---|
+| find Visium HD Datasets and list their models, square-bin models and SpaceRanger cells | yes | yes |
+| factor and gene maps of a region, drawn at the bin size | yes | yes |
+| the H&E image under factors, squares filled by cluster or cell outlines, in one picture | yes | yes |
+| composition of regions by factors, square bins and SpaceRanger cells, with the coverage of each | yes | yes |
+| crosstab, Sankey and marker shares of square bins or cells against factors | yes | yes |
+| marker dot plots of factor, square-bin and cell models | yes | yes |
+| genes that differ between two regions within the factors of a factor model | yes | yes |
+| two decodes of one fit that the Dataset publishes as two models | yes | yes |
+| maps of jittered molecules (each record spread around its bin centre) | not yet | yes |
+| the H&E as an image file at native resolution, and a check of its registration | not yet | yes |
+| the check that the molecule file keeps every record and label | not yet | yes |
+| square pseudo-cells as single-cell data | not yet | yes |
+| a second decode kept only in a local Run directory | not yet | yes, with a server and local data |
 
-`cartoagent info -d <ds>` lists the models and their families:
-- **Square-bin models** (family `square`, ids such as `spaceranger-sq008`, `spaceranger-sq016`): SpaceRanger
-  graph-based clusters of 8 µm or 16 µm square bins. Read them as cell types mixed at bin boundaries.
-- **The SpaceRanger cell model** (family `cell`): SpaceRanger's H&E-based segmentation and its graph-based
-  clusters. Usually only a `<cm>-cell` layer; no per-pixel decode of its cluster profiles.
-- Each gives a layer `<id>-cell`. Visium HD records carry no cell id, so cartoagent attaches the label **by
-  position**: each bin position takes the cluster of the square (point in square, nearest centre) or cell polygon
-  (point in polygon) that holds it. Positions outside every polygon, or in one without a cluster (off-tissue
-  squares), are missing (K -1), never a label. The join statistics are in the provenance (`joins`).
-- **Coverage:** squares cover nearly all tissue; cells less (bins between cells; often 90-97% of the count).
-  Report it next to every fraction.
-- Cluster numbers are the Catalog's (cartloader numbers them from 0), not SpaceRanger's "Cluster N" labels; check
-  them with `info --factors <id>-cell`. In a Multi-sample dataset a SpaceRanger model is fitted per Sample:
-  cluster K of one Sample is not cluster K of another, so never pool them. Names are DRAFT.
-- They work wherever a layer does (`extract -l`, `composition`, `crosstab`, `sankey`, `draw factors`,
-  `draw molecules`), but not in `de region`, which needs a pixel-level decode.
+When the user asks for a "not yet" row and only the scripts are there, say so in one sentence and offer what the
+scripts do.
 
-```bash
-cartoagent draw cells -d <ds> -s <sample> --bbox <X0> <Y0> <X1> <Y1> --scale 0.5 --cell-model <sq> -o <out>.squares
-cartoagent draw cells -d <ds> -s <sample> --bbox <X0> <Y0> <X1> <Y1> --scale 0.5 --cell-model <cm> --grow 0.25 -o <out>.cells
-cartoagent composition -d <ds> -s <sample> -m <model> -r <roi>.geojson -l <model>,<cm>-cell,<sq>-cell -o <out>
-```
-- `--grow 0.25` (display only) closes the hairline gaps between SpaceRanger's staircase cell outlines at
-  0.5 µm/px. On whole-Sample square maps `--unlabeled none` hides the off-tissue squares.
-- Very small boxes (a few µm) can come back without polygons: use boxes of tens of µm or more.
-- `composition --seg-metrics` reports cells as NA here (no cell ids in the records); a record is "in a cell" when
-  the cell layer labels it.
+## 1 · What a record is
 
-## H&E raster
+- cartloader writes one row per bin and gene, with a count (the UMI count, mostly 1). A row is a *record*, not a
+  molecule. Every sum here weights by the count, so masses, shares and totals are UMI counts; a count of rows counts
+  records.
+- In most Datasets every record of a bin sits at the bin centre: tens of records share one position, on a 2 µm
+  lattice that is slightly turned against the µm axes. Some Datasets were imported with each record moved to a
+  place of its own inside its bin. A factor map at 0.5 µm per pixel shows which: a regular grid of dots means bin
+  centres.
+- A molecule file can keep only the most probable factor of each record, or the three most probable. The Dataset's
+  description of the file says which.
 
-- The H&E is a basemap raster (`hne`; `info` lists the rasters). cartloader stores µm as EPSG:3857 metres with
-  origin 0, so tiles map to µm directly: µm/px at zoom z = 2R / 2^z / tile_px (R = 20037508.34).
-  `raster show` prints the zoom range, tile size, µm/px per zoom and the bounds in µm:
-  ```bash
-  cartoagent raster show -d <ds> -s <sample> --raster hne
-  ```
-  The top zoom can be upsampled from the scan: compare its µm/px with the scan's native µm/px (about 0.27 for
-  SpaceRanger images); the zoom below is about native.
-- Draw it in the shared frame, so it lines up pixel for pixel with factor, cell and molecule maps of the same
-  `-r`/`--bbox`, `--pad` and `--scale`; crop at native resolution with `raster crop`:
-  ```bash
-  cartoagent draw raster -d <ds> -s <sample> --bbox <X0> <Y0> <X1> <Y1> --scale 0.5 --raster hne -o <out>
-  cartoagent raster crop -d <ds> -s <sample> --bbox <X0>,<Y0>,<X1>,<Y1> --raster hne -o <out>
-  ```
-  `draw raster` takes the coarsest zoom whose µm/px is ≤ `--scale` (lanczos resampling); missing tiles at the slide
-  edge take `--background` (white for H&E). Look at the crop: tissue sharp, no seams.
-- Before reading map details against the H&E, check the registration: `raster register -d <ds> -s <sample>
-  --raster hne -r <roi>.geojson -o <out>.reg` (skill `spatial-maps`).
+## 2 · Square bins and SpaceRanger cells as layers
 
-## Jittered molecule maps
+A Visium HD Dataset usually carries, besides the factor models:
 
-`draw molecules` spreads each record's UMIs as points with a uniform offset in [-J, +J) µm around the bin centre
-(`--jitter`, default 0.8 for 2 µm bins), then gives each pixel the majority label of its points (no colour
-blending). All maps of one call share the same points, so layers differ only in their labels.
-```bash
-cartoagent draw molecules -d <ds> -s <sample> -m <model> --bbox <X0> <Y0> <X1> <Y1> --scale 0.5 \
-    -l <model>,<cm>-cell,<sq>-cell -g <G1,G2> --density -o <out>
-```
-- The jitter is a display device: write "molecules jittered ±0.8 µm around their bin centre" in the caption.
-  With J = 0.8 a bin covers 1.6 µm, so faint grid lines can show at 0.5 µm/px; `--jitter 1.0` or
-  `--fill-empty 1` softens them (agree it with the user). `--no-expand` draws one point per record instead of
-  one per UMI.
-- The jitter is a deterministic hash of (x, y, gene, occurrence, `--seed`), so a rerun over the same frame gives
-  the same points. Keep `--seed` and `--jitter` the same for maps that must align.
-- Memory grows with records × layers (several GB for a region of a few mm): draw regions, not whole Samples.
+- **Square-bin models** (ids such as `<name>-sq008`, `<name>-sq016`): SpaceRanger's clusters of 8 µm or 16 µm square
+  bins. Read them as cell types mixed at the edges of the squares.
+- **The SpaceRanger cell model**: SpaceRanger's cells from the H&E and their clusters.
 
-## Pixel-mode vs single-molecule decodes
+Each gives a layer `<model>-cell`. Visium HD records carry no cell id, so the cluster reaches each record **by
+position**: each bin position takes the cluster of the square that holds it, or of the cell outline that holds it.
+A position in no square or cell, or in one without a cluster (squares off the tissue), has no label: it is missing,
+never a class. A cell model that has no file of outlines cannot be placed on the records.
 
-One fitted model can be decoded two ways by punkst `pixel-decode`:
-- **single-molecule mode** (FICTURE2): each record gets its own top-3 posterior. Soft: on 2 µm bins with a large
-  K, P1 is often about 0.5 and one bin holds several K1 labels.
-- **pixel mode** (FICTURE1 mode): posteriors per pixel on a fixed grid (for example 0.5 µm); each record takes
-  the label of the pixel that holds it. On 2 µm bins this is close to one hard label per bin.
+- **Coverage.** Squares cover nearly all of the tissue; cells less (the bins between cells), often 70 to 97 % of the
+  count. Give the coverage next to every share.
+- **Cluster numbers** are the Catalog's (counted from 0), not SpaceRanger's "Cluster N". In a Multi-sample dataset
+  SpaceRanger clustered each Sample on its own: cluster K of one Sample is not cluster K of another, so never pool
+  them. Cluster names are drafts until the user approves them.
+- A square or cell layer has one label per record: weighted and hard counts give the same shares for it.
+- Genes that differ between regions are tested within the factors of a factor model, not within squares or cells.
 
-Compare them **only when the Dataset holds both** for the same Sample: two model ids in `info`, each with its own
-decode layer, or, on a local Run directory, one Model whose FICTURE2 output holds two decodes (the one the Catalog names is the Model's Layer, the
-other is the Layer `<m>-<decode>`, listed in `capabilities.local_only_layers` of `cartoagent --json info`; it is read on the fic
-route only, so these commands run with the default `--source auto` or `--source fic`). Check first that they are
-decodes of one fit: same K, and `compare-models --a <m1> --b <m2>` gives a near-perfect one-to-one match. Then:
-```bash
-cartoagent composition -d <ds> -s <sample> -r <roi>.geojson -l <m1>,<m2> -o <out>
-cartoagent crosstab -d <ds> -s <sample> -r <roi>.geojson --a <m1> --b <m2> --no-pvalue -o <out>.soft
-cartoagent crosstab -d <ds> -s <sample> -r <roi>.geojson --a <m1> --b <m2> --hard --no-pvalue -o <out>.hard
-cartoagent sankey -d <ds> -s <sample> -r <roi>.geojson -l <m2>,<m1> --titles 'Pixel mode,Single-molecule mode' -o <out>
-cartoagent draw molecules -d <ds> -s <sample> -r <roi>.geojson -l <m1>,<m2> -o <out>
-```
-- Agreement = the crosstab diagonal (K_a = K_b) over the total. Soft and `--hard` diagonals differ: say which.
-  Partial K1 agreement is expected at large K; read the off-diagonal pairs (neighbouring factors trading mass)
-  before calling it disagreement. `compare-annotations/reference/cartoagent/resolution_summary.py` lists, per label, how its
-  mass splits over the other decode.
-- Compare fractions (of the labelled mass), not masses.
-- When the other mode exists only as a separate Dataset, its records are not in this Catalog's molecule table:
-  there is no per-molecule crosstab. Tell the user, and offer composition on the same ROI file in each Dataset
-  (only if `info` shows the same bounds, i.e. the same SpaceRanger run). cartoagent does not attach decodes from
-  outside the Catalog or the Run directory.
-- A pixel-mode decode read on the fic route labels the records on pixel edges that the Catalog's PMTiles lose, so
-  its coverage and shares differ slightly from `--source pmtiles`. Read both decodes on one route, and say which.
+## 3 · The H&E image
 
-## Coverage and top-3 truncation
+- The H&E is an image layer of the Dataset (`hne`), stored as tiles in zoom levels; each level halves the µm per
+  pixel of the one below. The top level can be enlarged from the scan: compare its µm per pixel with the scan's own
+  (about 0.27 µm for SpaceRanger images); the level below is about native.
+- Draw it in the same frame as the factor, square or cell layers, so that they line up pixel for pixel. Look at it:
+  the tissue sharp, no seams, white where the slide is empty.
+- How well the image is registered to the records was not measured by the import. Before reading details of a map
+  against the H&E, check structures you can see in both (nuclei-dense bands, lumens, vessel walls).
 
-`coverage` is the top-3 posterior mass over the total count. A single-molecule decode with many factors spreads
-posterior beyond the top 3, so its coverage is below 1 (around 0.9 at K ≈ 200) **by top-3 truncation**, not
-because records are unlabelled: nearly every record has a K1. Pixel mode is about 1. Say this next to every
-coverage you report for a single-molecule decode; `--hard` compositions count every record that has a K1, so
-their coverage shows the truly unlabelled share.
+## 4 · Maps of 2 µm bins
 
-## genes_all completeness
+- At 0.5 µm per pixel a factor map of bin-centre records paints one dot per bin, with the labels of the bin's records
+  blended. At 2 µm per pixel (the bin size) the map fills, with a few empty pixels where the turned lattice misses
+  one; at 4 µm it is solid but coarse.
+- A jittered molecule map spreads each record's UMIs as points around the bin centre and gives each pixel the most
+  common label of its points. The jitter is a way of drawing, not data: write "molecules jittered ±J µm around their
+  bin centre" in the caption, and keep the same jitter and seed for maps that must line up.
+- A picture of squares filled by their cluster shows SpaceRanger's own view; a factor layer drawn over it at half
+  opacity shows where the factors split a square.
 
-Commands that read every record use the Catalog's `genes_all.pmtiles`. On dense Visium HD Catalogs it can keep
-fewer records than the per-gene `genes_bin<N>.pmtiles`, or lose a decode column for whole tiles. Check once per
-Dataset, before trusting counts:
-```bash
-cartoagent info -d <ds> -s <sample> --check-genes-all
-```
-It reports the share of records genes_all keeps and, per decode, the share of records with a label. Below 95%
-commands warn; below 50% commands that read genes_all exit 4. Report the share with any count or coverage. Pass
-`--box x0,x1,y0,y1` to check a box in the region you analyse. On a local Run directory (`access.mode` `local-run`
-or `local-fic`) the fic route reads the FICTURE2 output instead, which keeps every record and label: run the
-molecule commands with `--source fic` (the default `auto` does where the files exist) and report the route.
+## 5 · Pixel-mode and single-molecule decodes
 
-## Single-cell views: square pseudo-cells
+One fitted model can be decoded two ways:
 
-Visium HD records have no cell id, so `sc mex` sums them into B × B µm square pseudo-cells (default 8 µm,
-SpaceRanger's bin size; `--bin-um` to change), not into SpaceRanger cells:
-```bash
-cartoagent sc mex -d <ds> --samples <sample> -r <roi>.geojson -l <model> --bin-um 8 -o <out>.mex
-```
-- A pseudo-cell is a square of tissue, not a cell: it mixes the cells it overlaps. Say "8 µm square pseudo-cells"
-  wherever the MEX is used, and do not call per-square tests cell-type DE without that caveat (the Wilcoxon
-  methods of `de cells` treat units as independent; the Sample is the replicate).
-- `cell_factors.tsv.gz` (with `-l`) gives each pseudo-cell's K1 counts per factor: a quick per-square
-  composition.
+- **single-molecule mode**: each record gets its own three most probable factors. Soft: on 2 µm bins with many
+  factors the top probability is often about 0.5, and one bin holds several top labels.
+- **pixel mode**: probabilities per pixel on a fixed grid (for example 0.5 µm); each record takes the label of its
+  pixel. On 2 µm bins this is close to one hard label per bin.
 
-## Check
+Compare them **only when the Dataset holds both** for the same Sample (two models, each with its own layer), and check
+first that they are decodes of one fit: the same K, and a near one-to-one match of their factors (skill
+`compare-models`). Then:
 
-- Open every image and look at it. Molecule maps: structures visible, no bin-sized blocks (jitter on), grey only where points are
-  unlabelled. H&E: sharp, white background, aligned with the molecule map of the same frame.
-- Report coverage for every layer, with the truncation note for single-molecule decodes and the genes_all share.
-- Sankey and map titles show layer ids: pass `--titles` (Sankey) or label panels for figures.
+- Agreement is the diagonal of the crosstab (the same factor in both) over the total. Weighted and hard crosstabs
+  give different diagonals: say which. At large K partial agreement is expected: read the off-diagonal pairs
+  (neighbouring factors that trade mass) before calling it disagreement.
+- Compare shares of the labelled mass, not masses.
+- When the other mode exists only as a separate Dataset, its records are not in this molecule file: there is no
+  crosstab of records. Say so, and offer composition of the same ROI file in each Dataset (only when both show the same
+  bounds, that is the same SpaceRanger run).
+
+## 6 · Coverage
+
+Coverage is the labelled mass over the total count. A single-molecule decode with many factors spreads probability
+beyond the three most probable factors, so its weighted coverage is below 1 (about 0.9 at K near 200) because of that
+cut, not because records are unlabelled; a file that keeps only the top factor gives a weighted coverage equal to
+the mean top probability. Hard counts count every record with a top label, so their coverage shows the truly
+unlabelled share. Say which next to every coverage of a single-molecule decode. Pixel mode is about 1.
+
+When most records of a region come back without a label of a model, the labels were lost when the molecule file was
+read, not in the data: the commands page says what to do. Never report shares from such a region.
+
+## 7 · Read the result
+
+- Open every image and look at it. Factor maps: structures visible, no bin-sized blocks or dot grids unless you chose
+  them. H&E: sharp, white background, in line with the factor map of the same frame.
+- Give the coverage of every layer, the cut note for single-molecule decodes, and the way of counting.
+- Square and cell clusters, and factor names from the Dataset, are drafts written by an AI or a clustering, not
+  reviewed: say so.
+- Shares and crosstabs describe; they are not tests. One region is an anecdote; several regions of one Sample are one
+  Sample.
+- No caption text in a figure: the caption file beside it holds the caption.

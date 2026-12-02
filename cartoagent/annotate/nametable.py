@@ -84,8 +84,14 @@ import shutil
 from pathlib import Path
 
 from cartoagent import labels as L
+from cartoagent import lite as _lite
 from cartoagent.annotate import gate as G, markerref as M
 from cartoagent.errors import UserFixableError
+
+# The stop rule, the changed labels between two rounds, the headline light and the cited genes are cartoagent-lite's
+# (lite/cartoagent_lite/factor_catalog.py, ChangHee Lee's factor catalog; ADR 0022). Support (`judge`) stays here:
+# a stale label is a flag of the Labels store in cartoagent and a confidence value in lite.
+_F = _lite.load("factor_catalog", needs=("headline", "cited_genes", "label_changes", "stop_decision"))
 
 log = logging.getLogger("cartoagent")
 
@@ -205,8 +211,8 @@ def tables_from_packets(packets, store):
 # ---------------------------------------------------------------- 2 lights
 
 def headline(rows):
-    """The best light over home rows (green > amber > red), grey without one."""
-    return min((r["light"] for r in rows or ()), key=RANK.__getitem__, default=GREY)
+    """The best light over home rows (green > amber > red), grey without one. Lite's."""
+    return _F.headline(rows)
 
 
 def home_rows(rows):
@@ -245,11 +251,7 @@ def _label(store, kind, i):
 
 def cited_genes(evidence):
     """The genes a label's evidence cites (`genes: a, b`, markerref.proposals_to_labels); [] when none."""
-    for part in str(evidence or "").split(" | "):
-        if part.startswith("genes: "):
-            rest = part[len("genes: "):].strip()
-            return [] if rest.startswith("none cited") else [g.strip() for g in rest.split(",") if g.strip()]
-    return []
+    return _F.cited_genes(evidence)
 
 
 def basis(e):
@@ -558,44 +560,24 @@ def record_round(store_path, round_no, lineage=None):
 # ---------------------------------------------------------------- 6 stop
 
 def label_changes(a, b):
-    """{kind: [ids]} whose label differs between two snapshots' labels (added, removed or changed)."""
-    out = {}
-    for kind in sorted(set(a) | set(b)):
-        x, y = a.get(kind, {}), b.get(kind, {})
-        ids = sorted((i for i in set(x) | set(y) if x.get(i) != y.get(i)), key=_order)
-        if ids:
-            out[kind] = ids
-    return out
+    """{kind: [ids]} whose label differs between two snapshots' labels (added, removed or changed); lite's."""
+    return _F.label_changes(a, b)
 
 
 def stop_decision(rounds, budget):
     """The stop rule over a rounds ledger (module docstring, step 6) -> {stop, reasons, round, budget, changed,
-    n_changed, n_stale, open, message}."""
-    if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
-        raise NameTableError(f"budget must be an integer >= 1 (rounds), got {budget!r}")
-    rs = rounds["rounds"] if isinstance(rounds, dict) else rounds
-    if not rs:
-        raise NameTableError("no round recorded: record one (`annotate round`) before asking the stop rule")
-    last = rs[-1]
-    changed, why = {}, []
-    if len(rs) < 2:
-        why.append("first round: nothing to compare")
-    elif rs[-2]["build"] != last["build"]:
-        why.append(f"build changed ({rs[-2]['build']} -> {last['build']}): ids are not comparable")
-    elif rs[-2].get("lineage") != last.get("lineage"):
-        why.append(f"lineage changed ({rs[-2].get('lineage')} -> {last.get('lineage')}): a combine or "
-                   "sub-factorize op ran, or another lineage file was read")
-    else:
-        changed = label_changes(rs[-2]["labels"], last["labels"])
-        if changed:
-            why.append(f"{sum(len(v) for v in changed.values())} label(s) changed since round {rs[-2]['round']}")
-    if last["n_stale"]:
-        why.append(f"{last['n_stale']} stale item(s)")
-    reasons = (["stable"] if not why else []) + (["budget"] if last["round"] >= budget else [])
-    msg = (f"stop: {' + '.join(reasons)} (round {last['round']} of budget {budget})" if reasons else
-           f"continue: {'; '.join(why)} (round {last['round']} of budget {budget})")
-    return dict(stop=bool(reasons), reasons=reasons, round=last["round"], budget=budget, changed=changed,
-                n_changed=sum(len(v) for v in changed.values()), n_stale=last["n_stale"], open=why, message=msg)
+    n_changed, n_stale, open, message}. Lite's rule (cartoagent_lite.factor_catalog.stop_decision); two sentences
+    name cartoagent's command and lineage file."""
+    try:
+        d = _F.stop_decision(rounds, budget)
+    except ValueError as e:
+        raise NameTableError(str(e).replace("(factor_catalog round)", "(`annotate round`)")) from None
+    old = ": stale items are not comparable (give the same --lineage every round)"
+    new = ": a combine or sub-factorize op ran, or another lineage file was read"
+    d["open"] = [w.replace("lineage directory changed", "lineage changed").replace(old, new) for w in d["open"]]
+    if not d["stop"]:
+        d["message"] = d["message"].replace("lineage directory changed", "lineage changed").replace(old, new)
+    return d
 
 
 # ---------------------------------------------------------------- 7 release

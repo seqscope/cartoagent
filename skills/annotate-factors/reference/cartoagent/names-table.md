@@ -2,7 +2,7 @@
 
 A Names table is a Runbook's own names for the labels of one Model. `annotate apply --names-out` writes its
 proposals there as draft rows; only the user turns a row into an approved one. The drafting rules for a single
-name are in `skills/characterize-programs/reference/naming.md`.
+name are in `skills/characterize-programs/reference/cartoagent/naming.md`.
 
 ## Where it lives
 

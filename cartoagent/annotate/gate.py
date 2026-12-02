@@ -67,8 +67,16 @@ import re
 from pathlib import Path
 
 from cartoagent import labels as L
+from cartoagent import lite as _lite
 from cartoagent.annotate import markerref as M
 from cartoagent.errors import UserFixableError
+
+# The verdicts are cartoagent-lite's (lite/cartoagent_lite/anatomy_gate.py, ChangHee Lee's anatomy gate; ADR 0022):
+# how a label resolves to a term, the judgement of a term over its sections, the terms that keep failing and the
+# expected neighbours. This module keeps the Anatomy reference loader (text section ids), the sections of a
+# partition, the contacts between region outlines (--touch-um) and the writes into the Labels store.
+_G = _lite.load("anatomy_gate", needs=("term_index", "lineage", "label_term", "judge", "gate_checks", "persistent",
+                                       "expected_neighbours"))
 
 log = logging.getLogger("cartoagent")
 
@@ -96,39 +104,23 @@ def _order(s):
 
 def term_index(ref):
     """(names {TERM or SYNONYM upper: term}, parent {term: parent or None}) of a Marker reference."""
-    names, parent = {}, {}
-    for t in ref["terms"]:
-        parent[t["term"]] = t["parent"]
-        for k in [t["term"]] + t["synonyms"]:
-            names[k.strip().upper()] = t["term"]
-    return names, parent
+    return _G.term_index(ref)
 
 
 def lineage(term, parent):
     """[term, its parent, ..., the root] (load_reference refuses cycles)."""
-    out = [term]
-    while parent.get(out[-1]) is not None:
-        out.append(parent[out[-1]])
-    return out
+    return _G.lineage(term, parent)
 
 
 def _decl_term(evidence):
     """The `term: X` a proposal declared in a label's evidence, or None."""
-    for part in str(evidence or "").split(" | "):
-        if part.startswith("term: "):
-            return part[len("term: "):].strip() or None
-    return None
+    return _G._decl_term(evidence)
 
 
 def label_term(entry, names):
-    """(term or None, how) of a label entry (module docstring, step 3): how = "label", "declared term" or None."""
-    t = names.get(str(entry.get("label", "")).strip().upper())
-    if t is not None:
-        return t, "label"
-    d = _decl_term(entry.get("evidence"))
-    if d is not None and d.upper() in names:
-        return names[d.upper()], "declared term"
-    return None, None
+    """(term or None, how) of a label entry (module docstring, step 3): how = "label", "declared term" or None.
+    Lite's (cartoagent_lite.anatomy_gate.label_term)."""
+    return _G.label_term(entry, names)
 
 
 # ---------------------------------------------------------------- 1 anatomy
@@ -311,38 +303,10 @@ def check_sections(anat, want, known, where="anatomy"):
 def judge(term, sections, anat, parent, stage_window=None):
     """The verdict of one label's term over its region's sections (module docstring, step 4) -> {status, sections,
     contradicted [[section, structure]], not_in_field [[section, structure]], present [sections], warnings,
-    reason}."""
-    lin = lineage(term, parent)
-    con, nif, pres, warn = [], [], [], []
-    for s in sections:
-        a = anat["sections"][s]
-        hit = next((x for x in lin if x in a["absent"]), None)
-        if hit is not None:
-            con.append([s, hit])
-            continue
-        out = next((x for x in lin if x in a["not_in_field"]), None)
-        if out is not None:
-            nif.append([s, out])
-        elif any(term in lineage(p, parent) for p in a["present"]):
-            pres.append(s)
-        if stage_window is not None and a["stage"] is not None:
-            lo, hi = stage_window
-            if (lo is not None and a["stage"] < lo) or (hi is not None and a["stage"] > hi):
-                warn.append(f"section {s} stage {a['stage']:g} outside {term!r}'s stage window "
-                            f"[{'' if lo is None else f'{lo:g}'}, {'' if hi is None else f'{hi:g}'}]")
-    status = "contradicted" if sections and len(con) == len(sections) else "not_contradicted"
-    if con and status != "contradicted":
-        warn.append(f"absent in section(s) {[s for s, _ in con]} only, of {list(sections)}")
-    if nif:
-        warn.append("not in field in section(s) " + ", ".join(f"{s} ({x})" for s, x in nif))
-    if status == "contradicted":
-        reason = "absent in section(s) " + ", ".join(f"{s} ({x})" for s, x in con)
-    elif pres:
-        reason = f"listed present in section(s) {pres}"
-    else:
-        reason = "not described in its section(s)"
-    return dict(status=status, sections=list(sections), contradicted=con, not_in_field=nif, present=pres,
-                warnings=warn, reason=reason)
+    reason}. Lite's verdict (cartoagent_lite.anatomy_gate.judge); a warning says "stage window" here."""
+    res = _G.judge(term, sections, anat, parent, stage_window)
+    res["warnings"] = [w.replace("'s catalog window ", "'s stage window ") for w in res["warnings"]]
+    return res
 
 
 # ---------------------------------------------------------------- 6 persistent
@@ -350,44 +314,19 @@ def judge(term, sections, anat, parent, stage_window=None):
 def gate_checks(store):
     """[(kind, id, pass, status, term)] of every anatomy-gate check in a store's region and domain kinds. A check
     tagged `anatomy_gate:` whose evidence does not parse refuses (the gate wrote it; a hand edit is not skipped)."""
-    out = []
-    for kind, ent in (store.get("labels") or {}).items():
-        if not (kind.startswith(L.REGION_PREFIX) or kind == "domain") or not isinstance(ent, dict):
-            continue
-        for i, e in ent.items():
-            for c in (e.get("checks") or []) if isinstance(e, dict) else []:
-                conf = str(c.get("confidence", ""))
-                if not conf.startswith(GATE + ":"):
-                    continue
-                m = CHECK_EV.match(str(c.get("evidence", "")))
-                if not m:
-                    raise GateError(f"{kind} {i}: an {GATE} check with evidence {c.get('evidence')!r} (expected "
-                                    "'term=<T> | ...')")
-                out.append((kind, str(i), int(c.get("pass")), conf[len(GATE) + 1:], m.group(1)))
-    return out
+    try:
+        return _G.gate_checks({"labels": store.get("labels") or {}})
+    except ValueError as e:
+        raise GateError(str(e)) from None
 
 
 def persistent(checks, persist):
     """[{by: "term", term, passes, items}] of the terms found contradicted in >= persist distinct passes, then
     [{by: "region", item, terms, passes}] of the regions contradicted in >= persist distinct passes under two or
-    more terms; most passes first."""
+    more terms; most passes first. Lite's count, with the value given here (never read from a lite profile)."""
     if isinstance(persist, bool) or not isinstance(persist, int) or persist < 1:
         raise GateError(f"persist must be an integer >= 1, got {persist!r}")
-    by, reg = {}, {}
-    for kind, i, p, status, term in checks:
-        if status == "contradicted":
-            d = by.setdefault(term, dict(passes=set(), items=set()))
-            d["passes"].add(p)
-            d["items"].add(f"{kind}:{i}")
-            r = reg.setdefault(f"{kind}:{i}", dict(passes=set(), terms=set()))
-            r["passes"].add(p)
-            r["terms"].add(term)
-    out = [dict(by="term", term=t, passes=sorted(d["passes"]), items=sorted(d["items"])) for t, d in by.items()
-           if len(d["passes"]) >= persist]
-    regs = [dict(by="region", item=k, terms=sorted(r["terms"]), passes=sorted(r["passes"])) for k, r in reg.items()
-            if len(r["passes"]) >= persist and len(r["terms"]) >= 2]
-    return (sorted(out, key=lambda d: (-len(d["passes"]), d["term"])) +
-            sorted(regs, key=lambda d: (-len(d["passes"]), d["item"])))
+    return _G.persistent(checks, persist=persist)
 
 
 # ---------------------------------------------------------------- 7 adjacency
@@ -423,17 +362,7 @@ def reference_adjacency(ref, names):
 
 def expected_neighbours(term, sections, anat, ref_adj, parent):
     """Sorted terms expected to touch `term` in its region's sections (module docstring, step 7)."""
-    exp = set(ref_adj.get(term, ()))
-    for s in sections:
-        for a, b in anat["sections"][s]["adjacent"]:
-            if term in (a, b):
-                exp.add(b if a == term else a)
-    exp.discard(term)
-
-    def gone(t, s):
-        a = anat["sections"][s]
-        return any(x in a["absent"] or x in a["not_in_field"] for x in lineage(t, parent))
-    return sorted(t for t in exp if not all(gone(t, s) for s in sections))
+    return _G.expected_neighbours(term, sections, anat, ref_adj, parent)
 
 
 # ---------------------------------------------------------------- run

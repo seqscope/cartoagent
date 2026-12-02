@@ -100,6 +100,8 @@ _rc = _lite.load("region_counts", needs=("read_export", "label_shares", "export_
                                          "GENES_ALL_WARN", "GENES_ALL_FAIL", "LABEL_MIN_UNLABELLED", "PUNKST_DROP"))
 _pr = _lite.load("punkst_run", needs=("export_pmtiles_args", "TILE_SIZE"))
 _comp = _lite.load("composition", needs=("attach_cells", "NO_CELL", "CELL_MARGIN"))
+_pl = _lite.load("position_labels", needs=("assign_squares", "assign_polygons", "square_half_side", "label_positions",
+                                           "SQUARE_TOL"))
 
 log = logging.getLogger("cartoagent")
 
@@ -116,7 +118,7 @@ P_TINY = float(np.finfo(np.float32).tiny)   # smallest normal float32; smaller d
 PIXEL_RES_OVERRIDE = 0.01       # µm lattice of raw-float molecules merged with pixel-mode decodes (= molecule_key 'raw')
 INDEX_HEADER_BYTES = 56         # punkst IndexHeader (src/tile_io.hpp), the fixed part before feature names / entries
 INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x i32, padded to 8 bytes
-SQUARE_TOL = 0.01           # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
+SQUARE_TOL = _pl.SQUARE_TOL   # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
 NO_CELL = _comp.NO_CELL     # cell_id values meaning "not in a cell": UNASSIGNED, '', nan, NA, -1
 POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
 RENAME = _rc.RENAME   # tool header -> table column
@@ -1236,28 +1238,16 @@ def read_polygons(path):
 
 
 def square_half_side(vertices, n=1000):
-    """Half side (µm) of square polygons, the median over up to n vertex rings (JSON strings)."""
-    h = []
-    for v in list(vertices)[:n]:
-        a = np.asarray(json.loads(v), dtype=float)
-        h.append(max(np.ptp(a[:, 0]), np.ptp(a[:, 1])) / 2)
-    return float(np.median(h)) if h else float("nan")
+    """Half side (µm) of square polygons, the median over up to n vertex rings (JSON strings); cartoagent-lite's
+    position_labels.square_half_side."""
+    return _pl.square_half_side([json.loads(v) for v in list(vertices)[:n]], n)
 
 
 def assign_squares(px, py, cx, cy, ck, half, tol=SQUARE_TOL):
     """Square label of each point: the nearest centre in Chebyshev distance, if within half + tol
     (axis-aligned squares, centre +- half: exact point-in-square). Returns (K, square index); -1 where the
-    point is in no square."""
-    from scipy.spatial import cKDTree
-    k = np.full(len(px), -1, dtype=np.int64)
-    idx = np.full(len(px), -1, dtype=np.int64)
-    if len(px) == 0 or len(cx) == 0:
-        return k, idx
-    d, i = cKDTree(np.c_[cx, cy]).query(np.c_[px, py], k=1, p=np.inf)
-    ok = d <= half + tol
-    idx[ok] = i[ok]
-    k[ok] = np.asarray(ck)[i[ok]]
-    return k, idx
+    point is in no square. cartoagent-lite's position_labels.assign_squares (numpy, no scipy)."""
+    return _pl.assign_squares(px, py, cx, cy, ck, half, tol)
 
 
 def rings_to_polygons(rings):
@@ -1274,25 +1264,11 @@ def rings_to_polygons(rings):
 
 
 def assign_polygons(px, py, rings, pk):
-    """Polygon label of each point (shapely STRtree, point within polygon). rings: [[x, y], ..] lists;
+    """Polygon label of each point (point in polygon, a crossing test). rings: [[x, y], ..] lists;
     pk: label per polygon. A point inside several polygons takes the first one listed. Returns (K, polygon
-    index, number of points inside polygons of different labels)."""
-    import shapely
-    k = np.full(len(px), -1, dtype=np.int64)
-    idx = np.full(len(px), -1, dtype=np.int64)
-    if len(px) == 0 or len(rings) == 0:
-        return k, idx, 0
-    polys = rings_to_polygons(rings)
-    tree = shapely.STRtree(polys)
-    pi, gi = tree.query(shapely.points(np.c_[px, py]), predicate="within")
-    order = np.lexsort((gi, pi))
-    pi, gi = pi[order], gi[order]
-    first = np.r_[True, pi[1:] != pi[:-1]]
-    pk = np.asarray(pk)
-    idx[pi[first]] = gi[first]
-    k[pi[first]] = pk[gi[first]]
-    conflict = int(pd.Series(pk[gi]).groupby(pi).nunique().gt(1).sum()) if len(pi) else 0
-    return k, idx, conflict
+    index, number of points inside polygons of different labels). cartoagent-lite's
+    position_labels.assign_polygons (numpy, no shapely)."""
+    return _pl.assign_polygons(px, py, rings, pk)
 
 
 def polygon_labels(ds, cid, region, refresh=False):
@@ -1316,33 +1292,21 @@ def attach_polygon_layer(df, ds, layer, region, refresh=False):
     assign_polygons). Molecules outside every polygon, or in one without a cluster (topK NA), are
     missing (K -1), not a class. Returns join stats."""
     t, fam, src = polygon_labels(ds, layer.model, region, refresh)
-    x, y = df["x"].to_numpy(dtype=float), df["y"].to_numpy(dtype=float)
-    key = np.round(x * 100).astype(np.int64) * 4_000_000_000 + np.round(y * 100).astype(np.int64)
-    codes, _ = pd.factorize(key, sort=False)
-    _, first = np.unique(codes, return_index=True)
-    ux, uy = x[first], y[first]
-    n_conflict = 0
     if fam == "square":
-        half = square_half_side(t["Vertices"])
-        k, idx = assign_squares(ux, uy, t["X"].to_numpy(float), t["Y"].to_numpy(float), t["K"].to_numpy(), half)
-        how = f"point in square (nearest centre, half side {half:.3f} µm)"
+        polys = {"family": "square", "half": square_half_side(t["Vertices"]), "rings": [],
+                 "x": t["X"].to_numpy(float), "y": t["Y"].to_numpy(float), "K": t["K"].to_numpy(), "ids": list(t["id"])}
     else:
-        rings = [json.loads(v) for v in t["Vertices"]]
-        k, idx, n_conflict = assign_polygons(ux, uy, rings, t["K"].to_numpy())
-        how = "point in polygon (STRtree within)"
-    kk = k[codes].astype("int16")
+        polys = {"family": "cell", "rings": [json.loads(v) for v in t["Vertices"]], "K": t["K"].to_numpy(),
+                 "ids": list(t["id"])}
+    kk, _, st = _pl.label_positions(df["x"].to_numpy(dtype=float), df["y"].to_numpy(dtype=float),
+                                    df["count"].to_numpy(dtype=float), polys)   # cartoagent-lite's, by position
     df[f"{layer.id}_K1"] = kk
     df[f"{layer.id}_P1"] = (kk >= 0).astype("float32")
-    inside = (idx >= 0)[codes]
-    cnt = df["count"].to_numpy(dtype=float)
-    st = {"layer": layer.id, "how": how, "source": src, "n_molecules": len(df), "n_positions": len(ux),
-          "positions_inside": int((idx >= 0).sum()), "in_cell": int(inside.sum()), "labeled": int((kk >= 0).sum()),
-          "labeled_count_frac": round(float(cnt[kk >= 0].sum() / max(cnt.sum(), 1)), 6),
-          "n_polygons": int(t["id"].nunique()), "unlabeled_polygon_molecules": int((inside & (kk < 0)).sum()),
-          "positions_in_conflicting_polygons": n_conflict}
+    st = {"layer": layer.id, "how": st["how"], "source": src, **{k: v for k, v in st.items() if k != "how"}}
+    n_conflict = st["positions_in_conflicting_polygons"]
     log.info("%s [%s]: %s; %d/%d positions inside a %s, %d/%d molecules labeled (%.1f%% of the count)%s",
-             layer.id, region.name, how, st["positions_inside"], len(ux), "square" if fam == "square" else "cell",
-             st["labeled"], len(df), 100 * st["labeled_count_frac"],
+             layer.id, region.name, st["how"], st["positions_inside"], st["n_positions"],
+             "square" if fam == "square" else "cell", st["labeled"], len(df), 100 * st["labeled_count_frac"],
              f"; {n_conflict} positions in overlapping polygons of different labels (first kept)" if n_conflict else "")
     return st
 

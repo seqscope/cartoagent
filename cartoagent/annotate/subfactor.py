@@ -449,24 +449,17 @@ def seed_stability(models, cos_min, seeds_min):
 
 def gene_tables(genes, B, k_top, spec_share_min):
     """[{top [[gene, share]], specific [[gene, log2 fold]]}] per column of a (G, K) model: share = beta / its
-    column sum; fold = P(g|k) / P(g|not k); specific genes need share >= spec_share_min and fold > 1."""
+    column sum; fold = P(g|k) / P(g|not k); specific genes need share >= spec_share_min and fold > 1. The tables are
+    cartoagent-lite's (cartoagent_lite.annotview.gene_tables, ADR 0022), with the value given here."""
+    from cartoagent import lite as _lite
     B = np.asarray(B, np.float64)
-    ck, cg, tot = B.sum(0), B.sum(1), B.sum()
-    if (ck <= 0).any():
-        raise SubfactorError(f"child factor(s) {[int(j) for j in np.flatnonzero(ck <= 0)]} have no gene weight")
-    share = B / ck[None, :]
-    rest = (cg[:, None] - B) / np.maximum(tot - ck, 1e-300)[None, :]
-    with np.errstate(divide="ignore"):
-        fc = np.log2(np.maximum(share, 1e-300) / np.maximum(rest, 1e-300))
-    out = []
-    for j in range(B.shape[1]):
-        s = share[:, j]
-        top = np.argsort(-s, kind="stable")[:k_top]
-        good = (s >= spec_share_min) & (fc[:, j] > 0)
-        sp = [g for g in np.argsort(-np.where(good, fc[:, j], -np.inf), kind="stable")[:k_top] if good[g]]
-        out.append({"top": [[genes[g], _sig(s[g])] for g in top],
-                    "specific": [[genes[g], _sig(fc[g, j])] for g in sp]})
-    return out
+    if (B.sum(0) <= 0).any():
+        raise SubfactorError(f"child factor(s) {[int(j) for j in np.flatnonzero(B.sum(0) <= 0)]} have no gene "
+                             "weight")
+    av = _lite.load("annotview", needs=("gene_tables",))
+    with np.errstate(divide="ignore"):                  # a gene with no weight in a column: log2(0), never specific
+        gt = av.gene_tables(genes, B, np.arange(B.shape[1]), k_top, spec_share_min=spec_share_min)
+    return [gt[j] for j in range(B.shape[1])]
 
 
 def children(op, labs, models, seeds, k, settings):

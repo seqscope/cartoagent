@@ -69,11 +69,23 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.sparse import csr_matrix
 from scipy.spatial import cKDTree
 
 from cartoagent import hexgrid, params, stats, tools
 from cartoagent.errors import UserFixableError
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/home_check.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("home_check", needs=("hex_xy", "large_domains", "_scatter", "v1_bands", "v1_score", "v1_null",
+                  "small_core_chance",))
+hex_xy = _LITE.hex_xy
+large_domains = _LITE.large_domains
+_scatter = _LITE._scatter
+v1_bands = _LITE.v1_bands
+v1_score = _LITE.v1_score
+v1_null = _LITE.v1_null
+small_core_chance = _LITE.small_core_chance
 
 log = logging.getLogger("cartoagent")
 
@@ -239,19 +251,6 @@ def thin_beds(units, assignments, pxy, pitch, families=None, large=None):
     return out
 
 
-def hex_xy(path):
-    """x, y of every hex-file row (columns 2-3 of a punkst hex file), in file order."""
-    xs, ys = [], []
-    with open(path) as fh:
-        for line in fh:
-            a = line.find("\t")
-            b_ = line.find("\t", a + 1)
-            c_ = line.find("\t", b_ + 1)
-            xs.append(float(line[a + 1:b_]))
-            ys.append(float(line[b_ + 1:c_]))
-    return np.column_stack([np.array(xs), np.array(ys)]) if xs else np.zeros((0, 2))
-
-
 def join_rows(hxy, rxy, tol):
     """Nearest hex row within tol for every row (hexgrid.kdtree_join: peel rows may store float32 coordinates, which
     rounded-key joins would partly drop). Two rows may not claim one hex row."""
@@ -297,33 +296,6 @@ def stable_peel_beds(beds_tsv):
     """Stable peel bed ids in beds.tsv order (bed >= 0, stable == 1, n_hex > 0)."""
     bt = _frame(beds_tsv)
     return [int(b) for b in bt.bed[(bt.bed >= 0) & (bt.stable == 1) & (bt.n_hex > 0)]]
-
-
-def large_domains(xy, coarse_dom, coarse_lab, factor_ids, families, pitch):
-    """Large program domains: every coarse domain as its program's territory. program = the coarse family's program
-    when the domain was rescued as one (a program its region's average hides), else the domain's label; unlabelled,
-    unrescued domains are left out. families: coarse family rows (x, y, program) or None. Returns a frame x, y,
-    program, domain, rescued (one row per hexagon), the input of the L<f> beds."""
-    xy = np.asarray(xy, float)
-    coarse_dom = np.asarray(coarse_dom)
-    fam_prog = np.full(len(xy), -1)
-    if families is not None and len(families):
-        d, i = cKDTree(xy).query(families[["x", "y"]].to_numpy(float))
-        hit = d <= pitch / 4
-        fam_prog[i[hit]] = families.program.to_numpy()[hit]
-    rows = []
-    for dom in np.unique(coarse_dom[coarse_dom >= 0]):
-        m = coarse_dom == dom
-        fp = fam_prog[m][fam_prog[m] >= 0]
-        if len(fp):
-            prog, res = int(np.bincount(fp).argmax()), 1
-        elif coarse_lab[dom] >= 0:
-            prog, res = int(factor_ids[coarse_lab[dom]]), 0
-        else:
-            continue
-        rows.append(pd.DataFrame(dict(x=xy[m, 0], y=xy[m, 1], program=prog, domain=int(dom), rescued=res)))
-    cols = ["x", "y", "program", "domain", "rescued"]
-    return pd.concat(rows, ignore_index=True)[cols] if rows else pd.DataFrame(columns=cols)
 
 
 # ======================================================================== 2 census
@@ -512,14 +484,6 @@ def theta_mass_table(c, reference="section"):
             enr = (m / bt[b]) / kref[b, k] if bt[b] > 0 and kref[b, k] > 0 else np.nan
             rows.append((k, name, m, res, enr))
     return pd.DataFrame(rows, columns=["factor", "bed", "mass", "residency", "enrichment"])
-
-
-def _scatter(acc_b, rows, vals):
-    """acc_b[rows] += vals, duplicates in rows summed (O(tokens x K))."""
-    u, inv = np.unique(rows, return_inverse=True)
-    n = len(rows)
-    M = csr_matrix((np.ones(n), (inv, np.arange(n))), shape=(len(u), n))
-    acc_b[u] += M @ vals
 
 
 def _bed_groups(cols, G, max_acc_mb):
@@ -781,54 +745,6 @@ def region_line(comp, nm, gbin, nbin=None, P=None):
     return np.minimum(thr, g.v1_cap)
 
 
-def v1_bands(comp, mph, raw, nm, line, floor, fail_fold):
-    """Rung-2 bands as int codes (V1_BAND) at a per-gene line (array or scalar), in rung 2's precedence."""
-    b = np.full(comp.shape, 4, np.int8)
-    with np.errstate(invalid="ignore"):
-        b[(raw <= fail_fold) & (mph < floor)] = 3
-        b[comp <= fail_fold] = 2
-        b[(comp >= line) & (mph >= floor)] = 1
-    b[nm] = 0
-    return b
-
-
-def v1_score(band, idx, w):
-    """The vote of the core idx (feature indices; any leading draw axes) with recipe weights w, in every bed:
-    (pass weight, vote) over the measurable genes. vote = pass weight > 0.5 and > fail weight."""
-    bd = np.moveaxis(band[:, idx], 0, -2)
-    t = bd > 0
-    ww = np.where(t, w, 0.0)
-    tot = ww.sum(-1)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        pw = np.nan_to_num(np.where(bd == 1, ww, 0).sum(-1) / tot)
-        fw = np.nan_to_num(np.where((bd == 2) | (bd == 3), ww, 0).sum(-1) / tot)
-    return pw, (tot > 0) & (pw > 0.5) & (pw > fw)
-
-
-def v1_null(band, idx, w, pools, k, n=V1_N, n2=V1_N2, ch=V1_CH, seed=V1_SEED):
-    """Null A: each core gene replaced by a random gene of its abundance bin (pools exclude the factor's own core),
-    keeping its weight, banded with the same line. p = (1 + #null pass weight >= observed) / (n + 1); redrawn at n2
-    when a passing bed sits at the p floor. Returns (pass weight, vote, p, draws) per bed; an empty pool -> p nan."""
-    pw_o, pass_o = v1_score(band, idx, w)
-    B = band.shape[0]
-    if any(len(pl) == 0 for pl in pools):
-        return pw_o, pass_o, np.full(B, np.nan), np.zeros(B, int)
-    rng = np.random.default_rng(seed + k)
-    draws = np.stack([rng.choice(pl, n) for pl in pools], axis=1)
-    pw_n, _ = v1_score(band, draws, w)
-    p = (1 + (pw_n >= pw_o[None, :]).sum(0)) / (n + 1)
-    nd = np.full(B, n)
-    if (p[pass_o] <= 1 / (n + 1) + 1e-12).any():
-        ge = np.zeros(B)
-        for c_ in range(n2 // ch):
-            r2 = np.random.default_rng(seed + 1000 * (k + 1) + c_)
-            pw_n, _ = v1_score(band, np.stack([r2.choice(pl, ch) for pl in pools], axis=1), w)
-            ge += (pw_n >= pw_o[None, :]).sum(0)
-        p = (1 + ge) / (n2 + 1)
-        nd[:] = n2
-    return pw_o, pass_o, p, nd
-
-
 def background_floor(comp, dens, floor, P=None):
     """The rare-probe background per bed: median fold of the probes whose reference rate is under v1_rare_rate
     mol / hex at the declared floor floor_mol_per_hex (scaled with the floor), never below 1. No rare probe -> nan
@@ -839,18 +755,6 @@ def background_floor(comp, dens, floor, P=None):
         warnings.simplefilter("ignore", RuntimeWarning)
         m = np.nanmedian(np.where(rare, comp, np.nan), axis=1)
     return np.maximum(m, 1.0)
-
-
-def small_core_chance(comp, mph, nm, line, b, k, meas_idx, own, gbin, members, floor):
-    """The chance that random same-bin genes in place of the 1-2 measurable core genes ALL pass in bed b."""
-    rng = np.random.default_rng(V1_SEED + V1_CHANCE_K * k + b)
-    pools = [np.array([x for x in members[gbin[x0]] if x not in own]) for x0 in meas_idx]
-    if any(len(pl) == 0 for pl in pools):
-        return np.nan
-    dr = np.stack([rng.choice(pl, V1_NCHANCE) for pl in pools], axis=1)
-    with np.errstate(invalid="ignore"):
-        ok = (comp[b][dr] >= line[b][dr]) & (mph[b][dr] >= floor) & ~nm[b][dr]
-    return float(ok.all(1).mean())
 
 
 def presence_v1(comp, mph, raw, nm, dens, bedgene, bed_mass, cores, total, floor, acc_of, P=None):

@@ -38,6 +38,19 @@ import pandas as pd
 
 from cartoagent.errors import UserFixableError
 from cartoagent.orient import Orient
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/td_figures.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("td_figures", needs=("ids_by_area", "edges", "region_colours", "_rgb", "paint", "present",
+                  "pick_zooms",))
+ids_by_area = _LITE.ids_by_area
+edges = _LITE.edges
+region_colours = _LITE.region_colours
+_rgb = _LITE._rgb
+paint = _LITE.paint
+present = _LITE.present
+pick_zooms = _LITE.pick_zooms
 
 log = logging.getLogger("cartoagent")
 
@@ -140,12 +153,6 @@ def lab(f, N):
     return f"{f} · {name}{mark}"
 
 
-def ids_by_area(arr, prefix):
-    """{value: 'R1'...} numbered by area (rows), largest first, like cluster ids."""
-    c = pd.Series(arr[arr >= 0]).value_counts()
-    return {int(v): f"{prefix}{i + 1}" for i, v in enumerate(c.index)}
-
-
 # ------------------------------------------------------------------------------------------------ raster
 class Raster:
     """The oriented hexagon raster: grids (row 0 at the top), pixel size pw x ph in µm, and the map from output pixels
@@ -204,18 +211,6 @@ def hex_raster(x, y, arrs, pitch, units_per_um, orient=None):
     return Raster([np.ascontiguousarray(g) for g in out], pw, ph, M, x.min(), y.min(), sx, sy, ox, oy)
 
 
-def edges(G):
-    """Pixels on a boundary between two different finite values (both sides marked)."""
-    b = np.zeros(G.shape, bool)
-    d = np.isfinite(G[:, :-1]) & np.isfinite(G[:, 1:]) & (G[:, :-1] != G[:, 1:])
-    b[:, :-1] |= d
-    b[:, 1:] |= d
-    d = np.isfinite(G[:-1, :]) & np.isfinite(G[1:, :]) & (G[:-1, :] != G[1:, :])
-    b[:-1, :] |= d
-    b[1:, :] |= d
-    return b
-
-
 def outline(mask, width=1):
     """Pixels of `mask` within `width` px of a non-mask pixel: a closed outline. The raster's edge is not a boundary (a
     cropped zoom window does not outline what it cuts)."""
@@ -233,29 +228,7 @@ def line_px(G, panel_mm, pts=OUTLINE_PT):
     return max(1, int(round(G.shape[1] / (panel_mm / 25.4) * pts / 72)))
 
 
-def region_colours(GR, n_col=len(PASTEL)):
-    """Greedy map colouring: regions touching in the raster get different colours (most neighbours first, then
-    largest)."""
-    adj = {}
-    for a, b in ((GR[:, :-1], GR[:, 1:]), (GR[:-1, :], GR[1:, :])):
-        m = (a >= 0) & (b >= 0) & (a != b)
-        for u, v in set(zip(a[m].astype(int).tolist(), b[m].astype(int).tolist())):
-            adj.setdefault(u, set()).add(v)
-            adj.setdefault(v, set()).add(u)
-    size = pd.Series(GR[GR >= 0]).value_counts()
-    col = {}
-    for r in sorted(size.index.astype(int), key=lambda r: (-len(adj.get(r, ())), -size[r])):
-        used = {col[v] for v in adj.get(r, ()) if v in col}
-        col[r] = next((c for c in range(n_col) if c not in used), int(r) % n_col)
-    return {r: PASTEL[c] for r, c in col.items()}
-
-
 # ------------------------------------------------------------------------------------------------ drawing helpers
-def _rgb(c):
-    import matplotlib.colors as mc
-    return np.array(mc.to_rgb(c))
-
-
 def backdrop(GR, GT, mode, rcol=None):
     """RGB backdrop. mode 'regions': each region its colour, closed dark borders (region | region, region |
     unassigned, tissue | off-tissue), unassigned solid plum. 'grey': regions grey with borders, unassigned solid plum.
@@ -280,13 +253,6 @@ def backdrop(GR, GT, mode, rcol=None):
     if mode == "faint":
         bd &= reg & edges(np.where(reg, GR, np.nan))
     rgb[bd] = _rgb(FAINT_LINE if mode == "faint" else BORDER)
-    return rgb
-
-
-def paint(rgb, G, colours, alpha=1.0):
-    for v, c in colours.items():
-        m = G == v
-        rgb[m] = (1 - alpha) * rgb[m] + alpha * _rgb(c)
     return rgb
 
 
@@ -340,12 +306,6 @@ def put_labels(ax, G, ids, values, ext, size=LABEL_PT, avoid=None, px_per_mm=Non
                     path_effects=halo, zorder=6)
 
 
-def present(G):
-    """Values of G (>= 0), largest area first."""
-    a = pd.Series(G[np.isfinite(G) & (G >= 0)]).value_counts()
-    return [int(v) for v in a.index]
-
-
 def by_id(values, ids):
     """values in the order of their ids (R1, R2, ...: area in rows), not of their pixel counts after orientation."""
     return sorted(values, key=lambda v: int(ids[v][1:]) if v in ids else 1 << 30)
@@ -381,34 +341,6 @@ def _region_item(d, N, rid, b):
 
 
 # ------------------------------------------------------------------------------------------------ zoom choice
-def pick_zooms(GD, GF, win, max_n, min_programs, min_px=8):
-    """Greedy windows (win = (rows, cols) pixels) holding the most distinct program-supported programs (large and small
-    domains counted apart); each next window does not overlap the earlier ones. Returns [(row0, col0, n_programs)].
-    One uniform_filter per program, O(programs x pixels): fine at ~200 programs on a slide raster."""
-    from scipy import ndimage
-    H, W = GD.shape
-    wy, wx = win
-    if wy >= H or wx >= W:
-        return []
-    score = np.zeros((H, W))
-    for G in (GD, GF):
-        for v in np.unique(G[np.isfinite(G) & (G >= 0)]):
-            px = ndimage.uniform_filter((G == v).astype(float), size=(wy, wx), mode="constant") * wy * wx
-            score += px >= min_px
-    hy, hx = wy // 2, wx // 2
-    valid = np.zeros((H, W), bool)
-    valid[hy:H - (wy - hy) + 1, hx:W - (wx - hx) + 1] = True        # the whole window inside the raster
-    score[~valid] = 0
-    out = []
-    while len(out) < max_n:
-        i, j = np.unravel_index(np.argmax(score), score.shape)
-        if score[i, j] < min_programs:
-            break
-        out.append((int(i - hy), int(j - hx), int(score[i, j])))
-        score[max(i - wy, 0):i + wy, max(j - wx, 0):j + wx] = 0     # no overlap with this window
-    return out
-
-
 # ------------------------------------------------------------------------------------------------ layout (mm)
 def _wrap(text, width=WRAP, indent="   "):
     return "\n".join(textwrap.fill(line, width, break_long_words=False, subsequent_indent=indent)

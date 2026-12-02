@@ -77,6 +77,31 @@ import numpy as np
 from cartoagent import hexgrid, params as PM, tools
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.tissue import kit, peel
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/tree_regions.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("tree_regions", needs=("tech_matches", "hex_area_um2", "lam_tag", "grid_index", "_l2", "consensus",
+                  "technical_factors", "drop_factors", "ward_tree", "_ward_component", "section_trees", "prune_path",
+                  "region_path", "sym_match", "rand_index", "_status_cut", "class_top_factors", "_fmt_factors",))
+tech_matches = _LITE.tech_matches
+hex_area_um2 = _LITE.hex_area_um2
+lam_tag = _LITE.lam_tag
+grid_index = _LITE.grid_index
+_l2 = _LITE._l2
+consensus = _LITE.consensus
+technical_factors = _LITE.technical_factors
+drop_factors = _LITE.drop_factors
+ward_tree = _LITE.ward_tree
+_ward_component = _LITE._ward_component
+section_trees = _LITE.section_trees
+prune_path = _LITE.prune_path
+region_path = _LITE.region_path
+sym_match = _LITE.sym_match
+rand_index = _LITE.rand_index
+_status_cut = _LITE._status_cut
+class_top_factors = _LITE.class_top_factors
+_fmt_factors = _LITE._fmt_factors
 
 log_ = logging.getLogger("cartoagent")
 
@@ -152,13 +177,6 @@ def dense_frac(P):
     return float(_params(P).get("peel", "dense_frac"))
 
 
-def tech_matches(tech, genes):
-    """The model genes the technical-factor detector's declared names hit: re.search(regex) or a member of extra."""
-    rx = re.compile(tech["regex"]) if tech["regex"] is not None else None
-    extra = set(tech["extra"])
-    return [g for g in genes if g in extra or (rx is not None and rx.search(g))]
-
-
 def tech_settings(P, regex=None, extra=NOT_GIVEN, need=True):
     """The technical-factor detector's settings: regex / extra given win, else tree_regions.tech_genes / tech_extra
     (extra NOT_GIVEN = the Parameter file's; an explicit None = no extra genes). Neither declared, or only an empty list:
@@ -187,23 +205,6 @@ def tech_settings(P, regex=None, extra=NOT_GIVEN, need=True):
             raise TreeError(f"tech_genes: not a regular expression ({e}): {rx!r}") from None
     return dict(regex=rx, extra=ex, top=num["tech_top"], min_hits=num["tech_min_hits"],
                 max_share=num["tech_section_share"], min_enrich=num["tech_section_enrich"])
-
-
-def hex_area_um2(pitch_um):
-    """Hexagon area (um^2) on a lattice of pitch pitch_um: sqrt(3)/2 x p^2."""
-    return math.sqrt(3) / 2 * float(pitch_um) ** 2
-
-
-def lam_tag(lam):
-    """The lambda as written in file names: no decimals."""
-    return f"{float(lam):.0f}"
-
-
-def grid_index(lam, lams):
-    """Index of lambda on the grid (its value or its file-name tag); None when off the grid."""
-    lam = float(lam)
-    hit = [i for i, v in enumerate(lams) if math.isclose(v, lam, rel_tol=1e-6) or lam_tag(v) == lam_tag(lam)]
-    return hit[0] if hit else None
 
 
 # ------------------------------------------------------------------ the kit gap rule --------------------------------
@@ -237,32 +238,6 @@ def gap_cut(prof, gap, sections=None, log=None):
 
 
 # ------------------------------------------------------------------ 1 consensus -------------------------------------
-def _l2(A):
-    return A / np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-300)
-
-
-def consensus(P, M):
-    """P: list of (N, K) seed posteriors on the same rows; M: list of (K, G) factor profiles. Seed k's columns are matched
-    to seed 1's by Hungarian assignment on the cosine of the L2-normalised profiles. One seed: that seed.
-    -> (C = mean of the aligned posteriors, perms: perms[k][j] = the seed-k column placed at seed-1 column j)."""
-    from scipy.optimize import linear_sum_assignment
-    assert len(P) == len(M) and len(P) >= 1, f"{len(P)} posteriors for {len(M)} models"
-    N, K = P[0].shape
-    for s, (p, m) in enumerate(zip(P, M)):
-        assert p.shape == (N, K), f"seed {s + 1}: posteriors {p.shape}, seed 1 {(N, K)}"
-        assert m.shape[0] == K and m.shape[1] == M[0].shape[1], f"seed {s + 1}: model {m.shape}, seed 1 {M[0].shape}"
-    C = np.asarray(P[0], np.float64).copy()
-    perms = [np.arange(K)]
-    ref = _l2(M[0])
-    for s in range(1, len(P)):
-        i, j = linear_sum_assignment(-(ref @ _l2(M[s]).T))
-        perm = np.empty(K, np.int64)
-        perm[i] = j
-        C += np.asarray(P[s], np.float64)[:, perm]
-        perms.append(perm)
-    return C / len(P), perms
-
-
 def seed_agreement(P, M, perms, *, floor, refuse, log=None):
     """How well each seed's matched factors agree with seed 1's: cos = the cosine of the matched gene profiles, r = the
     Pearson r of the matched posterior columns over the rows (a seed whose results and model are not one fit matches
@@ -349,50 +324,6 @@ def load_seeds(results, models, hx, hy, tol, *, k=None, missing_max, log=None):
     return P, M, genes
 
 
-def technical_factors(C, sec, genes, M1, *, regex, extra, top, min_hits, max_share, min_enrich, detail=False):
-    """Consensus factors (seed-1 ids) that are technical: at least min_hits of the factor's top `top` genes (M1: seed 1's
-    (K, G) profiles) match `regex` or are in `extra`, AND one Tissue section holds at least max_share of its usage AND
-    the factor is concentrated there: that section's usage share >= min_enrich x its row share, or the usage outside it
-    <= its row share outside / min_enrich (a factor confined to a section holding most rows). A factor used evenly by
-    two sections is kept. One section -> [] (a section-specific factor cannot be told apart). detail -> (ids, {factor:
-    hits, section, usage_shares, row_shares, enrichment, depletion, excluded}) for every factor reaching min_hits."""
-    sec = np.asarray(sec)
-    assert len(sec) == len(C), f"sections: one id per row ({len(C)}), got {len(sec)}"
-    assert M1.shape == (C.shape[1], len(genes)), f"model {M1.shape} vs {C.shape[1]} factors x {len(genes)} genes"
-    us = np.unique(sec)
-    if len(us) < 2:
-        return ([], {}) if detail else []
-    rx = re.compile(regex) if regex is not None else None
-    tech = np.array([(rx is not None and bool(rx.search(g))) or g in extra for g in genes])
-    tot = C.sum(0)
-    per = np.vstack([C[sec == q].sum(0) for q in us]) / np.maximum(tot, 1e-300)       # (S, K) usage share
-    rows = np.array([(sec == q).sum() for q in us], np.float64) / len(sec)             # (S,) row share
-    top_s = per.argmax(0)
-    out, info = [], {}
-    for f in range(C.shape[1]):
-        hits = int(tech[np.argsort(-M1[f], kind="stable")[:top]].sum())
-        if hits < min_hits or tot[f] <= 0:
-            continue
-        q = int(top_s[f])
-        enrich = float(per[q, f] / rows[q])
-        deplete = float((1 - rows[q]) / max(1 - per[q, f], 1e-300))
-        ex = bool(per[q, f] >= max_share and max(enrich, deplete) >= min_enrich)
-        if ex:
-            out.append(int(f))
-        info[int(f)] = dict(hits=hits, section=int(us[q]), usage_shares=[round(float(v), 4) for v in per[:, f]],
-                            row_shares=[round(float(v), 4) for v in rows], enrichment=round(enrich, 3),
-                            depletion=round(min(deplete, 1e6), 3), excluded=ex)
-    return (out, info) if detail else out
-
-
-def drop_factors(C, ex):
-    """C with the columns ex zeroed and every row renormalised (floor 1e-12)."""
-    C = np.array(C, np.float64, copy=True)
-    if len(ex):
-        C[:, list(ex)] = 0.0
-    return C / np.maximum(C.sum(1, keepdims=True), 1e-12)
-
-
 # ------------------------------------------------------------------ 2 in tissue -------------------------------------
 def in_tissue(tot, sec, frac):
     """peel.in_tissue: rows with molecules >= frac (peel.dense_frac) x the mean molecules per row of their Tissue
@@ -401,233 +332,8 @@ def in_tissue(tot, sec, frac):
 
 
 # ------------------------------------------------------------------ 3 the tree --------------------------------------
-def ward_tree(X, xy, link_radius):
-    """Connectivity-constrained Ward tree. -> one fragment per connected component of the link_radius pair graph of xy:
-    (rows (m,) int64 into X, children (m-1, 2) int64, dist (m-1,)). Only clusters joined by an edge are merged; the cost
-    of a merge is na nb / (na + nb) ||mu_a - mu_b||^2 and dist = sqrt(2 cost) (scipy's Ward heights, so the sum of
-    dist^2 / 2 is the fragment's total sum of squares). Children use scipy ids: leaves 0..m-1, merge s -> m + s.
-    Fragments of 1-2 rows have no merges. Merges come off a heap of adjacent pairs (stale entries skipped)."""
-    from scipy.sparse import csr_matrix
-    from scipy.sparse.csgraph import connected_components
-    from scipy.spatial import cKDTree
-    X = np.asarray(X, np.float64)
-    xy = np.asarray(xy, np.float64)
-    n = len(X)
-    assert xy.shape == (n, 2), f"xy {xy.shape} for {n} rows"
-    if n == 0:
-        return []
-    pr = cKDTree(xy).query_pairs(r=float(link_radius), output_type="ndarray")
-    A = csr_matrix((np.ones(2 * len(pr)), (np.r_[pr[:, 0], pr[:, 1]], np.r_[pr[:, 1], pr[:, 0]])), shape=(n, n))
-    nf, fr = connected_components(A, directed=False)
-    order = np.argsort(fr, kind="stable")
-    bounds = np.r_[0, np.cumsum(np.bincount(fr, minlength=nf))]
-    out = []
-    for f in range(nf):
-        rows = order[bounds[f]:bounds[f + 1]]
-        m = len(rows)
-        if m < 3:
-            out.append((rows.astype(np.int64), np.zeros((0, 2), np.int64), np.zeros(0)))
-            continue
-        sub = A[rows][:, rows].tocsr()
-        ch, d = _ward_component(X[rows], sub)
-        out.append((rows.astype(np.int64), ch, d))
-    return out
-
-
-def _ward_component(X, adj):
-    import heapq
-    m, D = X.shape
-    size = np.zeros(2 * m - 1)
-    size[:m] = 1.0
-    mu = np.zeros((2 * m - 1, D))
-    mu[:m] = X
-    alive = np.zeros(2 * m - 1, bool)
-    alive[:m] = True
-    nbr = [set(adj.indices[adj.indptr[i]:adj.indptr[i + 1]].tolist()) for i in range(m)]
-    heap = []
-    for i in range(m):
-        js = np.array([j for j in nbr[i] if j > i], np.int64)
-        if len(js):
-            c = 0.5 * ((X[js] - X[i]) ** 2).sum(1)              # na = nb = 1
-            heap += [(float(v), i, int(j)) for v, j in zip(c, js)]
-    heapq.heapify(heap)
-    ch = np.zeros((m - 1, 2), np.int64)
-    dist = np.zeros(m - 1)
-    for s in range(m - 1):
-        while True:
-            assert heap, f"Ward tree: no adjacent pair left after {s} of {m - 1} merges (the component is not connected)"
-            cost, a, b = heapq.heappop(heap)
-            if alive[a] and alive[b]:
-                break
-        v = m + s
-        ch[s] = (a, b)
-        dist[s] = math.sqrt(2.0 * max(cost, 0.0))
-        size[v] = size[a] + size[b]
-        mu[v] = (size[a] * mu[a] + size[b] * mu[b]) / size[v]
-        alive[a] = alive[b] = False
-        alive[v] = True
-        nb = (nbr[a] | nbr[b]) - {a, b}
-        nbr[a] = nbr[b] = None
-        nbr.append(nb)
-        for c in nb:
-            nc = nbr[c]
-            nc.discard(a)
-            nc.discard(b)
-            nc.add(v)
-        if nb:
-            cs = np.fromiter(nb, np.int64, len(nb))
-            w = size[cs] * size[v] / (size[cs] + size[v])
-            cost_c = w * ((mu[cs] - mu[v]) ** 2).sum(1)
-            for cc, c in zip(cost_c, cs):
-                heapq.heappush(heap, (float(cc), int(c), v))     # c < v always: the new id is the largest
-    return ch, dist
-
-
-def section_trees(C, xy, sec, intissue, pitch_raw, *, min_rows, link=LINK, log=None):
-    """One Ward tree per Tissue section on X = sqrt of the row-normalised C over the section's in-tissue rows, linked
-    within link x pitch_raw. Fragment rows are global row ids. Sections with fewer than min_rows
-    (tree_regions.min_section_rows) in-tissue rows get no tree. -> ({section: fragments}, skipped {section: rows})."""
-    C = np.asarray(C, np.float64)
-    n = len(C)
-    sec = np.asarray(sec)
-    intissue = np.asarray(intissue, bool)
-    assert xy.shape == (n, 2) and sec.shape == (n,) and intissue.shape == (n,), "C, xy, sec, intissue: one row each"
-    X = np.sqrt(C / np.maximum(C.sum(1, keepdims=True), 1e-12))
-    trees, skipped = {}, {}
-    for q in np.unique(sec):
-        ids = np.flatnonzero((sec == q) & intissue)
-        if len(ids) < min_rows:
-            skipped[int(q)] = int(len(ids))
-            if log:
-                log(f"section {int(q)}: {len(ids)} in-tissue rows (< {min_rows}): no tree")
-            continue
-        frags = ward_tree(X[ids], xy[ids], link * pitch_raw)
-        trees[int(q)] = [(ids[r], c, d) for r, c, d in frags]
-        if log:
-            log(f"section {int(q)}: {len(ids):,} in-tissue rows, {len(frags)} tree fragment(s)")
-    return trees, skipped
-
-
 # ------------------------------------------------------------------ 4 the lambda path -------------------------------
-def prune_path(frags, a_hex, lams):
-    """Area-weighted cost-complexity pruning for every lambda in lams. -> labels (L, n_rows_total) over the
-    concatenated fragment rows, and the row order (the fragments' row ids). E[v] = E[a] + E[b] + a_hex d^2 / 2; a node is
-    kept when E + lambda is no worse than its children's best. Regions are kept subtrees: contiguous, disjoint,
-    exhaustive, nested across lambda."""
-    lams = np.asarray(lams, np.float64)
-    L = len(lams)
-    allrows = np.concatenate([f[0] for f in frags]) if frags else np.zeros(0, np.int64)
-    lab = np.full((L, len(allrows)), -1, np.int64)
-    off, rid = 0, 0
-    for rows, ch, d in frags:
-        m = len(rows)
-        if not len(ch):                                  # 1-2 row fragment: one region at every lambda
-            lab[:, off:off + m] = np.arange(rid, rid + L)[:, None]
-            rid += L
-            off += m
-            continue
-        nn = m + len(ch)
-        E = np.zeros(nn)
-        F = np.zeros((nn, L))
-        keep = np.zeros((nn, L), bool)
-        F[:m] = lams
-        keep[:m] = True
-        for s in range(len(ch)):
-            a, b = ch[s]
-            v = m + s
-            E[v] = E[a] + E[b] + a_hex * d[s] ** 2 / 2
-            own, split = E[v] + lams, F[a] + F[b]
-            keep[v] = own <= split
-            F[v] = np.where(keep[v], own, split)
-        # leaf ranges in a DFS order so a kept node labels its rows in one slice
-        order, start, end, st = [], np.zeros(nn, int), np.zeros(nn, int), [(nn - 1, 0)]
-        while st:
-            x, ph = st.pop()
-            if x < m:
-                start[x] = len(order)
-                order.append(x)
-                end[x] = len(order)
-                continue
-            if ph == 0:
-                start[x] = len(order)
-                st += [(x, 1), (ch[x - m, 1], 0), (ch[x - m, 0], 0)]
-            else:
-                end[x] = len(order)
-        order = np.array(order)
-        for li in range(L):
-            st = [nn - 1]
-            while st:
-                x = st.pop()
-                if keep[x, li]:
-                    lab[li, off + order[start[x]:end[x]]] = rid
-                    rid += 1
-                else:
-                    st += list(ch[x - m])
-        off += m
-    return lab, allrows
-
-
-def region_path(trees, n, a_hex, lams):
-    """Global region id per row (n rows) for every lambda: (L, n) int64, sections numbered in ascending order, -1
-    outside the trees."""
-    R = np.full((len(lams), n), -1, np.int64)
-    nxt = np.zeros(len(lams), np.int64)
-    for q in sorted(trees):
-        lab, rr = prune_path(trees[q], a_hex, lams)
-        for li in range(len(lams)):
-            u, inv = np.unique(lab[li], return_inverse=True)
-            R[li, rr] = nxt[li] + inv
-            nxt[li] += len(u)
-    return R
-
-
 # ------------------------------------------------------------------ partition comparison ----------------------------
-def sym_match(a, b):
-    """Symmetric hexagon-weighted best Jaccard between two label vectors over the same rows. Labels < 0 are
-    unassigned; every region keeps its FULL size. -> (score, coverage = share of rows assigned in both)."""
-    a, b = np.asarray(a), np.asarray(b)
-    assert a.shape == b.shape, f"{a.shape} vs {b.shape}"
-    ma, mb = a >= 0, b >= 0
-    if not ma.any() or not mb.any():
-        return np.nan, 0.0
-    ua, ia = np.unique(a[ma], return_inverse=True)
-    ub, ib = np.unique(b[mb], return_inverse=True)
-    sa, sb = np.bincount(ia), np.bincount(ib)
-    IA = np.full(len(a), -1)
-    IA[ma] = ia
-    IB = np.full(len(b), -1)
-    IB[mb] = ib
-    ok = ma & mb
-    code = IA[ok].astype(np.int64) * len(ub) + IB[ok]
-    ba, bb = np.zeros(len(ua)), np.zeros(len(ub))
-    if ok.any():
-        pc, cnt = np.unique(code, return_counts=True)
-        pa, pb = pc // len(ub), pc % len(ub)
-        J = cnt / (sa[pa] + sb[pb] - cnt)
-        np.maximum.at(ba, pa, J)
-        np.maximum.at(bb, pb, J)
-    return float(((ba * sa).sum() / sa.sum() + (bb * sb).sum() / sb.sum()) / 2), float(ok.mean())
-
-
-def rand_index(a, b):
-    """Plain Rand index: the share of row pairs on which the two labellings agree. Fewer than two rows -> 1.0."""
-    a, b = np.asarray(a), np.asarray(b)
-    assert a.shape == b.shape, f"{a.shape} vs {b.shape}"
-    n = len(a)
-    if n < 2:
-        return 1.0
-    _, ia = np.unique(a, return_inverse=True)
-    _, ib = np.unique(b, return_inverse=True)
-    T = np.zeros((ia.max() + 1, ib.max() + 1), np.int64)
-    np.add.at(T, (ia, ib), 1)
-
-    def c2(x):
-        return (x.astype(np.float64) * (x - 1) / 2).sum()
-
-    tot = n * (n - 1) / 2
-    return float((tot + 2 * c2(T) - c2(T.sum(1)) - c2(T.sum(0))) / tot)
-
-
 # ------------------------------------------------------------------ 5 harmonize -------------------------------------
 def class_cut(P, s, gap, detail=False):
     """Class cut for region profiles P (regions x factors) in Tissue sections s. The kit's gap cut takes each region's
@@ -687,11 +393,6 @@ def harmonize(reg, sec, comp, min_hex, *, maxreg, gap, detail=False):
     out = np.full(len(reg), -1)
     out[ok] = cls[inv]
     return ret(out, f"cut {cut:.3f}, {len(np.unique(cls[cls >= 0]))} classes", info)
-
-
-def _status_cut(status):
-    m = re.match(r"^cut (\S+), (\d+) classes$", status)
-    return (float(m.group(1)), int(m.group(2))) if m else (None, 0)
 
 
 def lambda_path(R, sec, comp, min_hex, lams, *, maxreg, gap, log=None):
@@ -756,18 +457,6 @@ def choose_lambda(rows, min_classes=None, target_classes=None):
 
 
 # ------------------------------------------------------------------ 7 describe --------------------------------------
-def class_top_factors(cls, comp, intissue, n_top=3):
-    """{class: [(factor, share)]}: the n_top largest mean composition shares over the class's in-tissue rows."""
-    cls = np.asarray(cls)
-    intissue = np.asarray(intissue, bool)
-    out = {}
-    for c in np.unique(cls[(cls >= 0) & intissue]):
-        mean = comp[(cls == c) & intissue].mean(0)
-        top = np.argsort(-mean, kind="stable")[:n_top]
-        out[int(c)] = [(int(j), float(mean[j])) for j in top]
-    return out
-
-
 def class_top_genes(hexfile, cls, intissue, genes, n_top=6):
     """{class: [gene]}: one pass over the hex file. Genes ranked by sqrt share in the class minus sqrt share in all
     in-tissue rows; a gene is ranked only if it is detected in the class AND enriched."""
@@ -788,10 +477,6 @@ def class_top_genes(hexfile, cls, intissue, genes, n_top=6):
         good = (G[c] > 0) & (score > 0)
         out[int(c)] = [genes[j] for j in rank if good[j]][:n_top]
     return out
-
-
-def _fmt_factors(tf):
-    return "; ".join(f"F{j} {100 * s:.0f}%" for j, s in tf)
 
 
 def write_regions(prefix, x, y, cls, intissue, sec, tops=None):

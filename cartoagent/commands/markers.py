@@ -317,24 +317,13 @@ def tidy_compare(raw, pb_a, pb_b, label_a, label_b, layer_id, names, rank_by="lo
 
 
 def tidy_published(de, layer_id, names, rank_by="log10p", top=20, factors=None, min_fc=1.5, max_pval=1e-3):
-    """Tidy a published `gene factor Chi2 pval FoldChange gene_total log10pval` table (count NA)."""
-    t = pd.DataFrame({"layer": layer_id, "K": de["factor"].astype(int)})
-    t["name"] = [names.get(int(k), str(k)) for k in t["K"]]
-    t["rank"] = 0
-    t["gene"] = de["gene"].astype(str).to_numpy()
-    t["fold_change"] = de["FoldChange"].astype(float).to_numpy()
-    t["log10p"] = de["log10pval"].astype(float).to_numpy()
-    t["chi2"] = de["Chi2"].astype(float).to_numpy()
-    t["count"] = np.nan
-    t["gene_total"] = de["gene_total"].astype(float).to_numpy()
-    t["frac_in_K"] = np.nan
-    n0 = len(t)
-    t = t[(t["fold_change"] >= min_fc) & (t["log10p"] >= -np.log10(max_pval))]
-    if len(t) < n0:
-        log.info("published DE: %d of %d rows pass FoldChange >= %g and p <= %g", len(t), n0, min_fc, max_pval)
-    if factors is not None:
-        t = t[t["K"].isin(factors)]
-    return _rank(t, ["K"], rank_by, top)[MARKER_COLS + ["frac_in_K"]]
+    """Tidy a published `gene factor Chi2 pval FoldChange gene_total log10pval` table (count NA). cartoagent-lite's
+    programs.tidy_published."""
+    pg = _lite.load("programs", needs=("tidy_published", "ProgramsError"))
+    try:
+        return pg.tidy_published(de, layer_id, names, rank_by, top, factors, min_fc, max_pval, note=log.info)
+    except pg.ProgramsError as e:
+        raise UserFixableError(str(e)) from None
 
 
 # ---------------------------------------------------------------- argument helpers

@@ -114,7 +114,7 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
   `annotate-factors` landed; the spatial-annotation loop landed: annotview's region panels as `annotate view build
   --regions` (the regions of a Domain partition or a finished tissue-domains run: map, region evidence, label
   history, home-check lights, compare mode and alluvials) with the local CartoScope hand-off queue (`annotate view
-  handoff / handoff-done`), and the skill `annotate-regions`; `annotate packets`, `annotate gate` and `names release`
+  handoff / handoff-done`), and the skill `annotate-regions` (since 2026-12-02 the shared skill `spatial-annotation`); `annotate packets`, `annotate gate` and `names release`
   read a tissue-domains run's stable Tissue regions and its small and rescued program domains (`--regions RUN`),
   with the ids and key `annotate view build` records
 - Model choice among published K (landed: `models qc`, from carto-ops ksuggest and carto-ops-custom ms_ksel: region

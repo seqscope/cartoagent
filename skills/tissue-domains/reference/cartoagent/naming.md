@@ -53,8 +53,8 @@ the element's molecules, never "mostly": the top program often holds well under 
 ## The naming loop
 
 Names are built, not given. To run the loop over the regions this skill makes (round 0, region labels, the anatomy
-gate, the review page with the Tissue regions, the stop rule and the Label release), use the `annotate-regions`
-skill. Each pass:
+gate, the review page with the Tissue regions, the stop rule and the Label release), use the
+`spatial-annotation` skill. Each pass:
 
 1. **Guess** from the genes: top genes by specificity give a provisional name (`characterize-programs`; Catalog names
    are AI-generated drafts).

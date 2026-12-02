@@ -44,7 +44,6 @@ lattice), 5 top factors in a domain's properties and the cut-sweep grid 0.98 .. 
 """
 
 import base64
-import gzip
 import html
 import io
 import json
@@ -53,9 +52,8 @@ import math
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
-from cartoagent import roi as roimod
+from cartoagent import lite, roi as roimod
 from cartoagent.errors import UserFixableError
 
 log = logging.getLogger("cartoagent")
@@ -71,6 +69,68 @@ COUNT_COLUMNS = ("n_mol", "nmol", "count", "Count", "N")   # a hexagon molecule-
 
 class DomainsError(UserFixableError, ValueError):
     """An input the user can fix (exit 4); also a ValueError."""
+
+
+# The partition's steps are kept once, in cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md):
+# cartoagent_lite/domains.py (smoothing, components, alpha shapes, UPGMA classes) and cartoagent_lite/partition.py
+# (the size floor from an area, the labels file, the assignments table, the sub-floor table).
+_LD = lite.load("domains", needs=("components", "upgma_merges", "union_cohesion", "alpha_shape_polys"))
+_LP = lite.load("partition", needs=("partition", "subfloor_table", "write_assignments", "cohesion_at"))
+knn = _LD.knn
+median_pitch = _LD.median_pitch
+smooth_majority = _LD.smooth_majority
+components = _LD.components
+partition_metrics = _LD.partition_metrics
+alpha_shape_polys = _LD.alpha_shape_polys
+domain_mean_share = _LD.domain_mean_share
+domain_profiles = _LD.domain_profiles
+coarse_families = _LD.coarse_families
+upgma_merges = _LD.upgma_merges
+classes_at = _LD.classes_at
+upgma_classes = _LD.upgma_classes
+union_cohesion = _LD.union_cohesion
+class_tokens = _LD.class_tokens
+min_hex_from_area = _LP.min_hex_from_area
+cohesion_at = _LP.cohesion_at
+top_factors = _LP.top_factors
+write_assignments = _LP.write_assignments
+
+
+def connected_domains(lab, xy, tree, min_size, link_factor, pitch=None):
+    """Connected components -> (dom (N,), n_kept): dom is 0..n_kept-1 by descending size (domains of one size in the
+    order of their first hexagon); hexagons of components smaller than min_size get -1 (dropped as fragments)."""
+    return _LD.connected_domains(lab, xy, tree, min_size, link_factor, pitch, stable=True)
+
+
+def _lite_call(fn, *a, **kw):
+    """A cartoagent-lite function, with its stop as a DomainsError (exit 4)."""
+    try:
+        return fn(*a, **kw)
+    except _LP.PartitionError as e:
+        raise DomainsError(str(e)) from None
+
+
+def lite_partition(xy, P, lab0, **values):
+    """The steps of the partition (cartoagent_lite.partition.partition): smoothing, components, the floor, the metrics
+    and the UPGMA classes, as a dict."""
+    return _lite_call(_LP.partition, xy, P, lab0, **values)
+
+
+def read_labels(path):
+    """A labels TSV (class_token<TAB>label; '#' comments) -> (dict, n_skipped). Lines without a tab-separated label
+    are skipped and counted."""
+    return _lite_call(_LP.read_labels, path, note=log.warning)
+
+
+def read_assignments(path):
+    """The assignments table -> (df, P (N,F) float32, factor_ids). Refuses missing columns and non-finite values."""
+    return _lite_call(_LP.read_assignments, path)
+
+
+def subfloor_table(df, P, factor_ids, want=(), weights=None):
+    """The components under the floor, ranked (cartoagent_lite.partition.subfloor_table) -> (table, census, n_zero)."""
+    return _lite_call(_LP.subfloor_table, df, P, factor_ids, want, weights)
+
 
 
 def paths(prefix):
@@ -129,154 +189,7 @@ def count_column(df):
 
 # ======================================================================== partition core
 
-def knn(xy, k=KNN_K):
-    """(tree, nbr (N,k)): k nearest neighbours excluding self (6 = the hexagonal lattice)."""
-    from scipy.spatial import cKDTree
-    tree = cKDTree(xy)
-    _, nbr = tree.query(xy, k=k + 1, workers=-1)
-    return tree, nbr[:, 1:]
-
-
-def median_pitch(xy, tree=None):
-    """Median 1-NN distance over the rows: the lattice pitch, inferred, not assumed (a load_hexes row is one hexagon, also
-    when the file stores it as several pieces)."""
-    from scipy.spatial import cKDTree
-    tree = tree or cKDTree(xy)
-    d, _ = tree.query(xy, k=2, workers=-1)
-    return float(np.median(d[:, 1]))
-
-
-def smooth_majority(lab, nbr, iters, nlab=None, block=200_000):
-    """Iterated k-NN majority vote = morphological opening / closing on the hexagon lattice. The hexagon's own vote
-    breaks ties toward stability. Computed in row blocks (the flat bincount is N x nlab int64)."""
-    cur = np.asarray(lab).copy()
-    N = len(cur)
-    nlab = nlab or int(cur.max()) + 1
-    for _ in range(int(iters)):
-        nxt = np.empty_like(cur)
-        for s in range(0, N, block):
-            e = min(s + block, N)
-            n = e - s
-            base = np.arange(n, dtype=np.int64) * nlab
-            flat = (cur[nbr[s:e]].astype(np.int64) + base[:, None]).ravel()
-            cnt = np.bincount(flat, minlength=n * nlab).reshape(n, nlab)
-            cnt[np.arange(n), cur[s:e]] += 1
-            nxt[s:e] = cnt.argmax(1).astype(cur.dtype)
-        cur = nxt
-    return cur
-
-
-def components(lab, xy, tree, link_factor, pitch=None):
-    """Connected components of same-label hexagons linked within link_factor x pitch -> (comp (N,) 0..C-1 numbered by
-    descending size, sizes (C,))."""
-    from scipy.sparse import csr_matrix
-    from scipy.sparse.csgraph import connected_components
-    pitch = pitch or median_pitch(xy, tree)
-    pairs = tree.query_pairs(r=pitch * float(link_factor), output_type="ndarray")
-    if len(pairs):
-        same = pairs[lab[pairs[:, 0]] == lab[pairs[:, 1]]]
-    else:
-        same = np.zeros((0, 2), np.int64)
-    G = csr_matrix((np.ones(len(same)), (same[:, 0], same[:, 1])), shape=(len(lab),) * 2)
-    _, comp = connected_components(G, directed=False)
-    sizes = np.bincount(comp)
-    order = np.argsort(-sizes, kind="stable")
-    rank = np.empty(len(sizes), np.int32)
-    rank[order] = np.arange(len(sizes), dtype=np.int32)
-    return rank[comp], sizes[order]
-
-
-def connected_domains(lab, xy, tree, min_size, link_factor, pitch=None):
-    """Connected components -> (dom (N,), n_kept): dom is 0..n_kept-1 by descending size; hexagons of components
-    smaller than min_size get -1 (dropped as fragments)."""
-    comp, sizes = components(lab, xy, tree, link_factor, pitch)
-    n_kept = int((sizes >= int(min_size)).sum())   # sizes descend, so the kept ones are the first n_kept
-    dom = np.where(comp < n_kept, comp, -1).astype(np.int32)
-    return dom, n_kept
-
-
-def min_hex_from_area(area_um2, pitch):
-    """Smallest hexagon count whose area reaches area_um2 µm² on a lattice of this pitch (a hexagon of centre spacing
-    p covers sqrt(3)/2 p²); rounded up, so a kept domain is never smaller than the area asked."""
-    return max(1, int(math.ceil(float(area_um2) / (math.sqrt(3) / 2.0 * float(pitch) ** 2) - 1e-9)))
-
-
-def partition_metrics(lab, dom, nbr):
-    """Advisor numbers for one run (not an automatic picker)."""
-    n = len(lab)
-    kept = dom >= 0
-    cov = float(kept.mean()) if n else 0.0
-    sizes = np.bincount(dom[kept]) if kept.any() else np.array([0])
-    diff = (lab[:, None] != lab[nbr]).mean() if n else 0.0
-    return {
-        "n_hex": int(n),
-        "n_labels_used": int(len(np.unique(lab))),
-        "n_domains": int(dom.max()) + 1 if kept.any() else 0,
-        "coverage": round(cov, 4),
-        "fragment_frac": round(1 - cov, 4),
-        "boundary_density": round(float(diff), 4),
-        "median_domain_hex": int(np.median(sizes)),
-        "max_domain_hex": int(sizes.max()),
-    }
-
-
 # ======================================================================== alpha shapes
-
-def alpha_shape_polys(pts, alpha):
-    """Concave hull rings of a point set (Delaunay triangles with circumradius < alpha). Returns closed rings (first ==
-    last vertex). A domain with a hole yields the hole as a separate ring, not an interior ring. The circumradius test
-    and the boundary-edge count are vectorised; edges keep the order of a per-triangle loop, so rings are the same."""
-    from scipy.spatial import Delaunay
-    pts = np.asarray(pts, np.float64)
-    if len(pts) < 4:
-        return []
-    try:
-        tri = Delaunay(pts)
-    except Exception as e:                  # QhullError: a flat set (a 1-wide ribbon) has no area and no ring
-        if type(e).__name__ != "QhullError":
-            raise
-        return []
-    s = tri.simplices
-    a, b, c = pts[s[:, 0]], pts[s[:, 1]], pts[s[:, 2]]
-    la, lb, lc = np.linalg.norm(b - c, axis=1), np.linalg.norm(a - c, axis=1), np.linalg.norm(a - b, axis=1)
-    sp = (la + lb + lc) / 2
-    ar = np.maximum(sp * (sp - la) * (sp - lb) * (sp - lc), 1e-12) ** 0.5
-    keep = s[la * lb * lc / (4 * ar) < alpha]
-    if not len(keep):
-        return []
-    e = np.stack([keep[:, [0, 1]], keep[:, [1, 2]], keep[:, [2, 0]]], axis=1).reshape(-1, 2)
-    e = np.sort(e, axis=1)
-    uniq, first, counts = np.unique(e, axis=0, return_index=True, return_counts=True)
-    bnd = uniq[counts == 1]
-    if not len(bnd):
-        return []
-    bnd = bnd[np.argsort(first[counts == 1], kind="stable")]   # first-seen order, as a dict over the loop had
-    adj = {}
-    for i, j in bnd.tolist():
-        adj.setdefault(i, []).append(j)
-        adj.setdefault(j, []).append(i)
-    rings, seen = [], set()
-    for start in list(adj):
-        if start in seen:
-            continue
-        ring, cur, prev = [start], start, None
-        seen.add(start)
-        while True:
-            nxts = [n for n in adj.get(cur, []) if n != prev]
-            nxts = [n for n in nxts if n not in seen or n == start]
-            if not nxts:
-                break
-            nxt = nxts[0]
-            if nxt == start:
-                break
-            ring.append(nxt)
-            seen.add(nxt)
-            prev, cur = cur, nxt
-        if len(ring) >= 4:
-            rings.append(ring)
-    return [[[float(pts[i][0]), float(pts[i][1])] for i in r] + [[float(pts[r[0]][0]), float(pts[r[0]][1])]]
-            for r in rings]
-
 
 def rings_geometry(rings):
     """Rings -> (shapely geometry with exterior rings only, n_holes). Rings are read even-odd: a ring inside a larger
@@ -312,189 +225,7 @@ def rings_geometry(rings):
 
 # ======================================================================== UPGMA classes
 
-def domain_mean_share(P, dom, n_domains):
-    """Mean posterior of every factor over each domain's rows -> (n_domains, F) float64 (all 0 for an empty domain).
-    dom = -1 rows belong to no domain."""
-    dom = np.asarray(dom)
-    ins = np.where(dom >= 0)[0]
-    order = ins[np.argsort(dom[ins], kind="stable")]
-    cnt = np.bincount(dom[ins], minlength=n_domains)
-    S = np.zeros((n_domains, P.shape[1]))
-    ends = np.cumsum(cnt)
-    starts = ends - cnt
-    for d in np.where(cnt > 0)[0]:          # summed in float64 per domain, without a float64 copy of all of P
-        S[d] = np.asarray(P[order[starts[d]:ends[d]]]).sum(0, dtype=np.float64)
-    return S / np.maximum(cnt, 1)[:, None]
-
-
-def domain_profiles(P, dom, n_domains):
-    """Mean posterior per domain -> sqrt -> L2 normalised (the cosine-of-sqrt-posterior basis)."""
-    R = np.sqrt(domain_mean_share(P, dom, n_domains))
-    R /= np.maximum(np.linalg.norm(R, axis=1, keepdims=True), 1e-12)
-    return R
-
-
-def coarse_families(P, coarse_dom, bed, min_share):
-    """Coarse families: a domain d joins factor L's family when L's mean share over d reaches `min_share` but its
-    bed's does not (over every row of the bed): a small tissue the bed-averaged profile hides. Several such factors:
-    the one with the largest share in d. Each domain must lie in ONE bed (a domain whose rows carry two bed ids >= 0
-    raises ValueError); a domain with no row in any bed has no family.
-    Returns ((N,) factor column or -1, number of domains with no bed)."""
-    coarse_dom = np.asarray(coarse_dom)
-    bed = np.asarray(bed)
-    n_dom = int(coarse_dom.max()) + 1 if len(coarse_dom) else 0
-    D = domain_mean_share(P, coarse_dom, n_dom)
-    inb = bed >= 0
-    ub, bi = np.unique(bed[inb], return_inverse=True)
-    bidx = np.full(len(bed), -1)
-    bidx[inb] = bi
-    B = domain_mean_share(P, bidx, len(ub))
-    fam = np.full(len(coarse_dom), -1)
-    no_bed = 0
-    for d in range(n_dom):
-        rows = coarse_dom == d
-        if not rows.any():
-            continue                         # an unused id is not a domain
-        beds = np.unique(bidx[rows & inb])
-        if len(beds) > 1:
-            raise ValueError(f"coarse domain {d} spans beds {ub[beds].tolist()}: coarse domains must nest in beds")
-        if len(beds) == 0:
-            no_bed += 1
-            continue
-        hid = (D[d] >= min_share) & (B[beds[0]] < min_share)
-        if hid.any():
-            fam[rows] = int(np.where(hid)[0][np.argmax(D[d, hid])])
-    return fam, no_bed
-
-
-def upgma_merges(R):
-    """Full UPGMA merge log to a single root: [(a, b, sim), ...]. THE merge loop (average linkage: cluster-mean
-    similarity update); a absorbs b at cosine `sim`. Replaying a prefix with classes_at(cut) reproduces
-    upgma_classes(R, cut) exactly."""
-    n = len(R)
-    S = R @ R.T
-    M = S.copy()
-    np.fill_diagonal(M, -1)
-    alive = list(range(n))
-    nmemb = np.ones(n)
-    merges = []
-    while len(alive) > 1:
-        sub = M[np.ix_(alive, alive)]
-        f = int(np.argmax(sub))
-        a, b = alive[f // len(alive)], alive[f % len(alive)]
-        merges.append((a, b, float(sub.max())))
-        na, nb = nmemb[a], nmemb[b]
-        M[a, :] = (na * M[a, :] + nb * M[b, :]) / (na + nb)
-        M[:, a] = M[a, :]
-        M[a, a] = -1
-        M[b, :] = -1
-        M[:, b] = -1
-        nmemb[a] = na + nb
-        alive.remove(b)
-    return merges
-
-
-def classes_at(n, merges, cut):
-    """Replay the merge log while sim >= cut -> class index per domain (survivors enumerated in leaf order). Always a
-    plain list of ints, so a tree read from JSON replays without numpy."""
-    cl = [[i] for i in range(n)]
-    for a, b, sim in merges:
-        if sim < cut:
-            break
-        cl[a] = cl[a] + cl[b]
-        cl[b] = []
-    out = [0] * n
-    for ci, g in enumerate([g for g in cl if g]):
-        for i in g:
-            out[i] = ci
-    return out
-
-
-def upgma_classes(R, cos_cut):
-    """Average-linkage classes on cosine similarity, merged while the best similarity is >= cos_cut: the cut of
-    upgma_merges' log. Returns an int32 array."""
-    return np.asarray(classes_at(len(R), upgma_merges(R), cos_cut), np.int32)
-
-
-def union_cohesion(n, merges, doms):
-    """Similarity of the merge that FIRST puts every domain of `doms` in one cluster (None when the log never unites
-    them, 1.0 for one domain): the honest height of a label hand-merged from several clusters."""
-    want = set(doms)
-    if len(want) < 2:
-        return 1.0
-    cl = [{i} for i in range(n)]
-    for a, b, sim in merges:
-        cl[a] |= cl[b]
-        cl[b] = set()
-        if want <= cl[a]:
-            return sim
-    return None
-
-
-def cohesion_at(n, merges, cut):
-    """Per domain, the weakest internal merge similarity of its group at this cut (1.0 for a singleton)."""
-    cl = [[i] for i in range(n)]
-    ms = [1.0] * n
-    for a, b, sim in merges:
-        if sim < cut:
-            break
-        cl[a] = cl[a] + cl[b]
-        cl[b] = []
-        ms[a] = min(ms[a], ms[b], sim)
-    coh = [1.0] * n
-    for g in cl:                     # ms lives on the absorber == g[0]
-        for i in g:
-            coh[i] = ms[g[0]]
-    return coh
-
-
-def class_tokens(dom, cls_of, n_domains):
-    """Size-ranked C01.. token per raw UPGMA class index -> (token, class sizes, class order, domain sizes).
-
-    The raw tokens are the stable keys: the assignments always carry the final label, and a labels TSV maps
-    token -> label."""
-    dom = np.asarray(dom)
-    dom_sizes = np.bincount(dom[dom >= 0], minlength=n_domains)
-    cls_sizes = {}
-    for d in range(n_domains):
-        cls_sizes[cls_of[d]] = cls_sizes.get(cls_of[d], 0) + int(dom_sizes[d])
-    cls_order = sorted(cls_sizes, key=lambda c: -cls_sizes[c])
-    return {c: f"C{r + 1:02d}" for r, c in enumerate(cls_order)}, cls_sizes, cls_order, dom_sizes
-
-
-def read_labels(path):
-    """A labels TSV (class_token<TAB>label; '#' comments) -> (dict, n_skipped). Lines without a tab-separated label
-    are skipped and counted."""
-    p = Path(path)
-    if not p.exists():
-        raise DomainsError(f"labels TSV not found: {p} (class_token<TAB>label)")
-    labels, n_bad = {}, 0
-    for line in p.read_text().splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        parts = line.split("\t")
-        if len(parts) < 2 or not parts[1].strip():
-            n_bad += 1
-            continue
-        labels[parts[0].strip()] = parts[1].strip()
-    if n_bad:
-        log.warning("%s: skipped %d line(s) with no tab-separated label (check for stray tokens)", p, n_bad)
-    return labels, n_bad
-
-
 # ======================================================================== two-level ROIs
-
-def top_factors(P, rows, factor_ids, names=None, k=TOP_FACTORS):
-    """'K:name:share|...' of the k factors with the largest mean posterior over `rows` (name left out when unknown)."""
-    prof = np.asarray(P[rows]).mean(0)
-    out = []
-    for i in np.argsort(-prof)[:k]:
-        fid = int(factor_ids[i])
-        name = (names or {}).get(fid) or (names or {}).get(str(fid)) or ""
-        name = "" if str(name) == str(fid) else name      # a bare K is no name
-        out.append(f"{fid}{':' + str(name) if name else ''}:{prof[i]:.3f}")
-    return "|".join(out)
-
 
 def partition_rois(xy, P, factor_ids, dom, cls_of, n_domains, alpha, labels=None, names=None, source_note="",
                    label_status=None, colors=None, extra_props=None):
@@ -665,41 +396,6 @@ def thumbnails(xy, dom0, masks, orient="raw", height=THUMB_H):
 
 
 # ======================================================================== partition files
-
-def write_assignments(path, xy, topk, factor, dom, comp, cls_label, P, factor_ids, n_mol=None):
-    """PREFIX.assignments.tsv.gz: x y topK factor domain component class [n_mol] p<K>...: one row per hexagon.
-    topK is the hexagon's own top factor, factor the smoothed label, domain 1.. (0 = under the floor), component
-    1.. (every connected component, by size), class the final class label ('-' when dropped), then the posteriors."""
-    # x / y as preformatted text (rounded to 0.001 µm): float_format below is for the posteriors only, and %.5g on
-    # coordinates of 10,000 µm or more would round them to whole µm or coarser
-    xs, ys = (np.char.mod("%.10g", np.round(np.asarray(xy[:, i], np.float64), 3)) for i in (0, 1))
-    df = pd.DataFrame({"x": xs, "y": ys, "topK": topk, "factor": factor,
-                       "domain": np.where(dom >= 0, dom + 1, 0), "component": comp + 1, "class": cls_label})
-    if n_mol is not None:
-        df["n_mol"] = n_mol
-    post = pd.DataFrame(np.asarray(P, np.float64), columns=[f"p{int(k)}" for k in factor_ids])
-    df = pd.concat([df, post], axis=1)
-    with gzip.open(path, "wt") as fh:
-        df.to_csv(fh, sep="\t", index=False, float_format="%.5g")
-    return Path(path)
-
-
-def read_assignments(path):
-    """The assignments table -> (df, P (N,F) float32, factor_ids). Refuses missing columns and non-finite values."""
-    p = Path(path)
-    if not p.exists():
-        raise DomainsError(f"assignments not found: {p} (written by `cartoagent domains partition`)")
-    df = pd.read_csv(p, sep="\t", dtype={"class": str}, keep_default_na=False, na_values=[""])
-    need = ["x", "y", "topK", "factor", "domain", "component", "class"]
-    miss = [c for c in need if c not in df.columns]
-    pcols = [c for c in df.columns if isinstance(c, str) and c.startswith("p") and c[1:].isdigit()]
-    if miss or not pcols:
-        raise DomainsError(f"{p}: not a partition assignments table (missing {', '.join(miss) or 'posteriors'})")
-    num = df[["x", "y"] + pcols].to_numpy(np.float64)
-    if not np.isfinite(num).all():
-        raise DomainsError(f"{p}: non-finite coordinates or posteriors: the table is damaged")
-    return df, df[pcols].to_numpy(np.float32), np.array([int(c[1:]) for c in pcols])
-
 
 def read_metrics(prefix):
     p = paths(prefix)["metrics"]
@@ -1106,52 +802,6 @@ def frontier_geometry(feats):
 
 
 # ======================================================================== sub-floor sweep
-
-def subfloor_table(df, P, factor_ids, want=(), weights=None):
-    """Rank the components under the floor (assignment rows with domain 0).
-
-    Per hexagon: posteriors renormalised to sum 1; top factor j; top mass = theta_j x weight; factor k mass =
-    theta_k x weight, where weight is the hexagon's molecule count when measured, else 1 (hexagon units). Per
-    component: n_hex, n_mol (sum of counts, or NaN), the dominant factor by summed top mass and its share, and the
-    mass of each wanted factor. Rows by n_hex descending. Returns (table, census, n_zero) where census is the
-    weighted dominant-factor mass over the whole unassigned territory, largest first."""
-    una = df["domain"].to_numpy() == 0
-    rows = np.flatnonzero(una)
-    K = P.shape[1]
-    col = {int(f): i for i, f in enumerate(factor_ids)}
-    miss = [k for k in want if int(k) not in col]
-    if miss:
-        raise DomainsError(f"--factors {','.join(map(str, miss))}: not factors of this model "
-                           f"({int(factor_ids.min())}..{int(factor_ids.max())})")
-    th = np.asarray(P[rows], np.float64)
-    s = th.sum(1)
-    zero = s <= 0
-    th = np.where(zero[:, None], 0.0, th / np.where(zero, 1.0, s)[:, None])
-    w = np.ones(len(rows)) if weights is None else np.asarray(weights, np.float64)[rows]
-    top = np.where(zero, 0, th.argmax(1))
-    top_m = th[np.arange(len(rows)), top] * w
-    comp = df["component"].to_numpy()[rows]
-    uniq, inv = np.unique(comp, return_inverse=True)
-    D = len(uniq)
-    dm = np.zeros((D, K))
-    np.add.at(dm, (inv, top), top_m)
-    d_hex = np.bincount(inv, minlength=D)
-    d_mol = np.bincount(inv, weights=w, minlength=D) if weights is not None else np.full(D, np.nan)
-    d_top = dm.argmax(1) if D else np.zeros(0, int)
-    d_share = dm.max(1) / np.maximum(dm.sum(1), 1e-9) if D else np.zeros(0)
-    out = pd.DataFrame({"component": uniq.astype(int), "n_hex": d_hex.astype(int), "n_mol": d_mol,
-                        "top_factor": factor_ids[d_top].astype(int) if D else np.zeros(0, int),
-                        "top_share": np.round(d_share, 3)})
-    for k in want:
-        out[f"f{int(k)}_mass"] = np.bincount(inv, weights=th[:, col[int(k)]] * w, minlength=D)
-    out = out.sort_values(["n_hex", "component"], ascending=[False, True], kind="stable").reset_index(drop=True)
-    fc = np.zeros(K)
-    np.add.at(fc, top, w)
-    order = np.argsort(-fc, kind="stable")
-    census = [{"factor": int(factor_ids[j]), "mass": float(fc[j]), "share": float(fc[j] / max(fc.sum(), 1e-12))}
-              for j in order if fc[j] > 0]
-    return out, census, int(zero.sum())
-
 
 def prep_counts(prep_dir, x, y, pitch):
     """Molecules per partition hexagon from a `fit prep` directory: each hex.txt centre is joined to the nearest

@@ -88,6 +88,15 @@ from scipy.spatial import cKDTree
 
 from cartoagent import params as params_mod
 from cartoagent.errors import UserFixableError
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/thin_tier.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("thin_tier", needs=("pair_graph", "read_sections", "_enrichment_fn", "_hop",))
+pair_graph = _LITE.pair_graph
+read_sections = _LITE.read_sections
+_enrichment_fn = _LITE._enrichment_fn
+_hop = _LITE._hop
 
 log = logging.getLogger("cartoagent")
 
@@ -306,16 +315,6 @@ def _components(m, pairs):
     same = pairs[ok]
     G = csr_matrix((np.ones(len(same)), (same[:, 0], same[:, 1])), shape=(len(m),) * 2)
     return connected_components(G, directed=False)[1]
-
-
-def pair_graph(tree, pitch):
-    """(indptr, indices): the symmetric graph of all centre pairs within 1.6 p, the graph every candidate is built on."""
-    pairs = tree.query_pairs(r=pitch * 1.6, output_type="ndarray")
-    n = tree.n
-    a = np.r_[pairs[:, 0], pairs[:, 1]]
-    b = np.r_[pairs[:, 1], pairs[:, 0]]
-    o = np.argsort(a, kind="stable")
-    return np.r_[0, np.cumsum(np.bincount(a, minlength=n))], b[o]
 
 
 def geodesic_width(idx, adj, loc, xy, pitch):
@@ -643,14 +642,6 @@ def model_cos(beta, factor_ids, specific_rank=None, *, params=None):
 
 
 # ======================================================================== small helpers
-
-def read_sections(arg):
-    """A sections argument: 'auto' (sections.hexagon_sections), 'none' (one section) or a file of one integer
-    section id per row of the input table, in its row order."""
-    if arg in ("auto", "none"):
-        return None if arg == "none" else "auto"
-    return np.loadtxt(arg, dtype=int, ndmin=1)
-
 
 def positive_float(v):
     """argparse type: a finite number > 0 (a zero or negative units_per_um would divide by zero or flip distances)."""
@@ -1414,35 +1405,6 @@ def run_arrays(xy, P, factor_ids, coarse_dom, coarse_lab, cos, floor, out_dir, n
 
 # ======================================================================== report-only extras (Amendment 23 item 3)
 
-def _enrichment_fn(P, sec_ix, sec, mol, remainder):
-    """enr(H, s, L, weighted) = (sum w_h P_hL / sum w_h over H) / the same over section s, or over s minus H under
-    `remainder`; w = 1 (area) or molecules (weighted: both sides). None when a side carries no weight."""
-    cache = {}
-
-    def side(s, L, weighted):
-        k = (s, L, weighted)
-        if k not in cache:
-            ix = sec_ix[s]
-            w = mol[ix] if weighted else None
-            cache[k] = ((float(P[ix, L].sum(dtype=np.float64)), float(len(ix))) if w is None
-                        else (float((w * P[ix, L]).sum()), float(w.sum())))
-        return cache[k]
-
-    def enr(H, s, L, weighted=False):
-        wh = mol[H] if weighted else np.ones(len(H))
-        if wh.sum() <= 0:
-            return None
-        a, b = side(s, L, weighted)
-        if remainder:
-            ins = sec[H] == s
-            a -= float((wh[ins] * P[H[ins], L]).sum())
-            b -= float(wh[ins].sum())
-        if b <= 0:
-            return None
-        return float((wh * P[H, L]).sum()) / float(wh.sum()) / max(a / b, 1e-6)
-    return enr
-
-
 def _largest_piece(H, xy, pitch):
     """Size of the largest connected piece of the hexagons H on the 1.6 p graph."""
     if len(H) < 2:
@@ -1451,14 +1413,6 @@ def _largest_piece(H, xy, pitch):
     lab = connected_components(csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(H),) * 2),
                                directed=False)[1]
     return int(np.bincount(lab).max())
-
-
-def _hop(ids, adj):
-    """Every neighbour (1.6 p pair graph) of the hexagons ids."""
-    ip, ix = adj
-    st, ln = ip[ids], ip[ids + 1] - ip[ids]
-    flat = np.repeat(st - np.r_[0, np.cumsum(ln)[:-1]], ln) + np.arange(int(ln.sum()))
-    return np.unique(ix[flat])
 
 
 def _fmt(v, nd=4):

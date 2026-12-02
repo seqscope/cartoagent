@@ -41,7 +41,6 @@ and the 280.6 um^2 area of an 18 um hexagon. UI only: the top-6 genes of classes
 Coordinates: a `fit prep` directory is in Catalog micrometres, so units_per_um defaults to 1 (CONVENTION).
 """
 import gzip
-import hashlib
 import logging
 import os
 import time
@@ -54,6 +53,21 @@ from scipy.spatial import cKDTree
 from cartoagent import hexgrid, tools
 from cartoagent import params as params_mod
 from cartoagent.errors import UserFixableError
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/kit.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("kit", needs=("_band_txt", "smooth", "components", "sqrt_cosine", "kit_classes", "adjusted_rand",
+                  "_hex_classes", "write_seeds", "profile_file",))
+_band_txt = _LITE._band_txt
+smooth = _LITE.smooth
+components = _LITE.components
+sqrt_cosine = _LITE.sqrt_cosine
+kit_classes = _LITE.kit_classes
+adjusted_rand = _LITE.adjusted_rand
+_hex_classes = _LITE._hex_classes
+write_seeds = _LITE.write_seeds
+profile_file = _LITE.profile_file
 
 _LOG = logging.getLogger("cartoagent")
 
@@ -132,30 +146,12 @@ def kit_params(params=None, flags=None):
     return p
 
 
-def _band_txt(band):
-    """The search band as the logs print it ([0.50, 0.999])."""
-    return f"[{band[0]:.2f}, {band[1]:g}]"
-
-
 def _gate(prm, key, msg):
     """A gate report line in the cartoagent log (never into an output file, so the outputs do not depend on it)."""
     _LOG.info(f"GATE kit.{key}={prm[key]} ({gate_class(prm['_params'], MODULE, key)}) {msg}")
 
 
 # ------------------------------------------------------------------ segmentation ------------------------------------
-def smooth(lab, nbr, iters, nlab):
-    """Iterated majority vote over each row's neighbours (nbr (N, 6)) and itself; ties -> the lowest label."""
-    cur = lab.copy()
-    N = len(cur)
-    base = np.arange(N, dtype=np.int64) * nlab
-    for _ in range(iters):
-        flat = (cur[nbr].astype(np.int64) + base[:, None]).ravel()
-        cnt = np.bincount(flat, minlength=N * nlab).reshape(N, nlab)
-        cnt[np.arange(N), cur] += 1
-        cur = cnt.argmax(1).astype(cur.dtype)
-    return cur
-
-
 def segment(x, y, raw, nlab=None, *, pitch, sm=None, iters=None, params=None):
     """6-NN majority x iters -> components at 1.6 pitch (raw units). Returns sm, comp, adjacency (all pairs within 1.6
     pitch). `sm` given -> the smoothing step is skipped. nlab / iters None -> kit.k_dom / kit.smooth_iters (read only when
@@ -179,18 +175,6 @@ def segment(x, y, raw, nlab=None, *, pitch, sm=None, iters=None, params=None):
     return sm, comp, adj
 
 
-def components(lab, tree, floor, pitch):
-    """(component id or -1 below floor, number kept, sizes) of equal-label components linked within 1.6 pitch."""
-    pairs = tree.query_pairs(r=pitch * LINK, output_type="ndarray")
-    same = pairs[lab[pairs[:, 0]] == lab[pairs[:, 1]]]
-    Gm = csr_matrix((np.ones(len(same)), (same[:, 0], same[:, 1])),
-                    shape=(len(lab),) * 2)
-    n, comp = connected_components(Gm, directed=False)
-    sizes = np.bincount(comp)
-    keep = sizes >= floor
-    return np.where(keep[comp], comp, -1), int(keep.sum()), sizes
-
-
 def area_floor(pitch_um, area_um2=None, *, params=None):
     """Minimum domain size in hexagons on this lattice: area_um2 (None = the kit area floor) / hexagon area, at least
     kit.area_floor_min_hex."""
@@ -201,14 +185,6 @@ def area_floor(pitch_um, area_um2=None, *, params=None):
 
 
 # ------------------------------------------------------------------ the cut and classes -----------------------------
-def sqrt_cosine(prof):
-    """Domain x domain cosine of sqrt-transformed share profiles (prof: domains x genes, counts; or domains x K, mean
-    posteriors: the composition profile goes through the same transform, so every caller shares one metric)."""
-    P = np.sqrt(prof / np.maximum(prof.sum(1, keepdims=True), 1e-300))
-    Pn = P / np.maximum(np.linalg.norm(P, axis=1, keepdims=True), 1e-300)
-    return Pn @ Pn.T
-
-
 def nn_cosines(C, sections=None):
     """Each domain's nearest-neighbour cosine (C = sqrt_cosine), sorted DESCENDING. sections: one id per domain -> the
     neighbour among the domains of its own Tissue section only (a domain alone in its section scores -1)."""
@@ -285,34 +261,6 @@ def gap_rule(pv, log=None, *, params=None):
             f"** NO-CLEAN-CUT: largest gap < {bar:g}x median spacing (or <{sides * 100:g}% of domains on a side) in "
             f"[{lo:g},{hi:g}] - no class map is built for this dataset **")
     return cut
-
-
-def kit_classes(C, cut):
-    """Class id (1-based, fcluster) per domain: average linkage on 1 - C, cut at distance 1 - cut (the kit's own call; the
-    distance matrix is not symmetrised, unlike record_cls's re-derivation)."""
-    from scipy.cluster.hierarchy import fcluster, linkage
-    from scipy.spatial.distance import squareform
-    D = np.clip(1 - C, 0, None)
-    np.fill_diagonal(D, 0)
-    Z = linkage(squareform(D, checks=False), method="average")
-    return fcluster(Z, t=1 - cut, criterion="distance")
-
-
-def adjusted_rand(a, b):
-    """ARI from the contingency table."""
-    ua, ia = np.unique(a, return_inverse=True)
-    ub, ib = np.unique(b, return_inverse=True)
-    C = np.zeros((len(ua), len(ub)), np.int64)
-    np.add.at(C, (ia, ib), 1)
-    n = C.sum()
-
-    def c2(x):
-        return (x.astype(np.float64) * (x - 1) / 2).sum()
-
-    sij, sa, sb = c2(C), c2(C.sum(1)), c2(C.sum(0))
-    exp = sa * sb / max(c2(np.array([n])), 1e-300)
-    mx = (sa + sb) / 2
-    return float((sij - exp) / (mx - exp)) if mx != exp else 1.0
 
 
 # ------------------------------------------------------------------ inputs (fit prep files) -------------------------
@@ -462,14 +410,6 @@ def section_ids(sections, x, y, pitch_um, units_per_um=UNITS_PER_UM, params=None
     return sec
 
 
-def _hex_classes(dom, dom_ids, cl):
-    """Class per kit row (-1 = sub-floor) from the domain map and the class of each domain (dom_ids order)."""
-    lut = np.full(int(dom.max()) + 2 if len(dom) else 1, -1, np.int64)
-    for d, i in dom_ids.items():
-        lut[d] = cl[i]
-    return np.where(dom >= 0, lut[dom], -1)
-
-
 def descended_reads(out, dom, dom_ids, cl, dsec, others, hexfile, tree, F, pitch, box, sec_arr, floor, log, params=None):
     """Report-only reads of a descended kit (no threshold, nothing gated): class_sections.tsv (domains per class per Tissue
     section) and class_seed_ari.tsv (each other seed's components at the same floor taken as the kit's reference: its own
@@ -532,18 +472,6 @@ def composition_profiles(results, dom, dom_ids, k):
     if not np.allclose(prof.sum(1), 1, atol=1e-2):
         raise KitError(f"{results}: composition profiles do not sum to 1: not posteriors")
     return prof
-
-
-def write_seeds(results, out):
-    """<out>/seeds.tsv: which seed files built this kit (role, absolute path, bytes, md5)."""
-    with open(f"{out}/seeds.tsv", "w") as fh:
-        fh.write("role\tpath\tbytes\tmd5\n")
-        for i, r in enumerate(results):
-            h = hashlib.md5()
-            with open(r, "rb") as src:
-                for b in iter(lambda: src.read(1 << 20), b""):
-                    h.update(b)
-            fh.write(f"{'reference' if i == 0 else 'other'}\t{os.path.abspath(r)}\t{os.path.getsize(r)}\t{h.hexdigest()}\n")
 
 
 def prep_inputs(prep_dir):
@@ -777,11 +705,6 @@ def read_report(kit_dir):
         raise KitError(f"{kit_dir}: no kit_report.txt: not a domain kit directory")
     with open(path) as fh:
         return dict(l.rstrip("\n").split("\t", 1) for l in fh if "\t" in l)
-
-
-def profile_file(kit):
-    """The profile file a kit's cut and classes were made on (kit = read_report)."""
-    return "prof_comp_x_domains.tsv.gz" if kit.get("profile") == "composition" else "prof_genes_x_domains.tsv.gz"
 
 
 def record_cls(kit_dir, dom, n_master=None, ridx=None):
