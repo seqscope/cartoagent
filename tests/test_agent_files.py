@@ -59,12 +59,16 @@ def test_no_second_copy_of_the_instructions():
 def test_no_other_file_is_taken_for_instructions():
     """A coding agent also reads AGENTS.md (CLAUDE.md, GEMINI.md) in the folders below the root, and on a file
     system that ignores letter case docs/agents.md is such a file: a page for people must not carry one of
-    these names in any letter case."""
+    these names in any letter case. The one exception is lite/AGENTS.md.
+    There is no lite/CLAUDE.md: Claude Code would read it as well whenever it works on a file under lite/."""
     found = []
     for folder, dirs, files in os.walk(REPO):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         found += [str(Path(folder, f).relative_to(REPO)) for f in files if f.lower() in INSTRUCTION_NAMES]
-    assert sorted(found) == ["AGENTS.md", "CLAUDE.md"], found
+    # lite/AGENTS.md is cartoagent-lite's own (the submodule is a repository that Codex also opens by itself); it
+    # is read only by an agent started inside lite/, and it sends that agent to this checkout's AGENTS.md.
+    assert sorted(found) == ["AGENTS.md", "CLAUDE.md"] + (["lite/AGENTS.md"] if (REPO / "lite" / "AGENTS.md").is_file()
+                                                           else []), found
 
 
 def test_the_pointer_is_not_tracked_without_what_it_points_to():

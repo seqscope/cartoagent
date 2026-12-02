@@ -5,8 +5,10 @@ claude.ai chat is no longer a target; Claude Code on the web is the hosted targe
 
 Two packages serve two ways of working, and one is a subset of the other.
 
-- **cartoagent-lite** is a Claude plugin (Claude Code, including Claude Code on the web, and Cowork). It needs
-  no installed command. It works on Datasets deployed in CartoStore and on other
+- **cartoagent-lite** is a set of skills with no installed command: a Claude plugin (Claude Code, including
+  Claude Code on the web, and Cowork) and, since 2026-12-02, also for OpenAI Codex (its `AGENTS.md`, the skill
+  links in `.agents/skills/`, and a Codex plugin manifest and marketplace; lite's README, *Use with Codex*). It
+  works on Datasets deployed in CartoStore and on other
   public resources reached over https. It replaces carto-ops, which gets no more changes.
 - **cartoagent** is a package that is installed, for Claude Code, Codex or Gemini on a laptop or an HPC
   server. It holds cartoagent-lite as a git submodule and adds what needs a server or a kept analysis: model
