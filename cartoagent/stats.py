@@ -729,22 +729,7 @@ def table_agreement(table):
     hard labels for a strict ARI. Both are NaN when a side has a single label or the table is empty. Descriptive:
     no test, no p-value.
     Source: the usual definitions (as sklearn normalized_mutual_info_score and adjusted_rand_score on hard labels;
-    modelqc.adjusted_rand is the same ARI from two label vectors). Upstream: not proposed (table-level summary)."""
-    J = np.asarray(table, np.float64)
-    J = J[J.sum(axis=1) > 0][:, J.sum(axis=0) > 0] if J.size else J
-    n = float(J.sum()) if J.size else 0.0
-    if n <= 0 or min(J.shape) < 2:
-        return {"nmi": math.nan, "ari": math.nan, "n": n}
-    pa, pb, pj = J.sum(axis=1) / n, J.sum(axis=0) / n, J / n
-    nz = pj > 0
-    mi = float((pj[nz] * np.log(pj[nz] / np.outer(pa, pb)[nz])).sum())
-    ha, hb = float(-(pa * np.log(pa)).sum()), float(-(pb * np.log(pb)).sum())
-
-    def c2(x):
-        return float((x * (x - 1) / 2).sum())
-
-    sij, sa, sb = c2(J), c2(J.sum(axis=1)), c2(J.sum(axis=0))
-    exp = sa * sb / (n * (n - 1) / 2) if n > 1 else math.nan
-    mx = (sa + sb) / 2
-    return {"nmi": max(0.0, 2 * mi / (ha + hb)) if ha + hb > 0 else math.nan,
-            "ari": (sij - exp) / (mx - exp) if n > 1 and mx != exp else math.nan, "n": n}
+    modelqc.adjusted_rand is the same ARI from two label vectors). Upstream: not proposed (table-level summary).
+    Not a test: a description of a table, kept once in cartoagent-lite (crosstab.agreement, docs/adr/0022)."""
+    from cartoagent import lite as _lite   # lazy: stats has no other use of lite
+    return _lite.load("crosstab", needs=("agreement",)).agreement(table)

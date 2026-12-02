@@ -25,8 +25,9 @@ same or different Datasets, Samples or platforms. Steps:
 Steps 1 to 5 and the heatmap order are cartoagent-lite's (`cartoagent_lite.compare_models`, in the `lite/` folder of
 the checkout; docs/adr/0022-cartoagent-lite-is-the-base.md). This module passes it the Catalog's gene panel, scipy's
 one-to-one matching (`hungarian`) and `plotting.cluster_order`, so its tables and heatmaps are what they were; lite's
-own numpy matching and order are used by its script. Model loading (Aliases, Multi-sample datasets), the spatial
-co-occurrence and the cache stay here.
+own numpy matching and order are used by its script. The sums of the spatial co-occurrence (spatial_crosstab,
+add_spatial, spatial_agreement) are lite's too. Model loading (Aliases, Multi-sample datasets), the join of two
+decodes read apart (joined_decodes, the Routes), punkst's p-values and the cache stay here.
 
 Defaults (--metric cosine --transform none) were chosen in miniagent against spatial co-occurrence on
 kidney data (two fits of the same tissue): the most similar B factor agreed with the spatially most
@@ -53,7 +54,8 @@ from cartoagent import lite as _lite
 from cartoagent import summaries as S
 from cartoagent.errors import AmbiguousError, UserFixableError
 
-_cm = _lite.load("compare_models", needs=("compare", "select_genes", "heatmap_order", "one_to_one", "CompareError"))
+_cm = _lite.load("compare_models", needs=("compare", "select_genes", "heatmap_order", "one_to_one", "CompareError",
+                                          "spatial_crosstab", "add_spatial", "spatial_agreement"))
 log = logging.getLogger("cartoagent")
 
 TRANSFORMS = _cm.TRANSFORMS
@@ -317,79 +319,15 @@ def joined_decodes(a, b, rois=None, bbox=None, source="auto"):
 
 def spatial_crosstab(a, b, df, pvalue=False, workdir=None, coverage=None):
     """Crosstab rows (the `cartoagent crosstab` table contract) of model A x model B on a joined table, per
-    roi. layer_a / layer_b are the model labels; both_coverage = `coverage` (the join rate)."""
-    sa, sb = _Side("a"), _Side("b")
-    ka, kb = a.ks, b.ks
-    na, nb = max(ka) + 1, max(kb) + 1
-    out = []
-    for roi, g in df.groupby("roi", sort=False):
-        J = S.joint_matrix(g, sa, sb, na, nb)
-        rs, cs, tot = J.sum(1), J.sum(0), J.sum()
-        ia, ib = np.nonzero(rs > 0)[0], np.nonzero(cs > 0)[0]
-        KA, KB = np.repeat(ia, len(ib)), np.tile(ib, len(ia))
-        joint = J[KA, KB]
-        exp = rs[KA] * cs[KB] / tot if tot > 0 else np.zeros(len(KA))
-        t = pd.DataFrame({
-            "roi": roi, "layer_a": a.label, "K_a": KA, "name_a": [a.names.get(int(k), str(k)) for k in KA],
-            "layer_b": b.label, "K_b": KB, "name_b": [b.names.get(int(k), str(k)) for k in KB],
-            "joint": joint, "expected": exp, "log2oe": np.log2((joint + S.PSEUDO) / (exp + S.PSEUDO)),
-            "frac_of_a": joint / rs[KA], "frac_of_b": joint / cs[KB], "log10p": np.nan,
-            "total": tot, "both_coverage": np.nan if coverage is None else float(coverage),
-            "sample": f"{a.ds.sample}|{b.ds.sample}", "dataset": f"{a.ds.name}|{b.ds.name}"})
-        if pvalue:
-            pdt = S.probdot_cross(g, sa, sb, workdir=workdir)
-            if pdt is not None and len(pdt):
-                key = pd.MultiIndex.from_arrays([t.K_a, t.K_b])
-                pk = pd.MultiIndex.from_arrays([pdt.K_a.astype(int), pdt.K_b.astype(int)])
-                t["log10p"] = pd.Series(pdt["log10p"].to_numpy(), index=pk).reindex(key).to_numpy()
-        out.append(t)
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=S.CROSSTAB_COLS)
+    roi. layer_a / layer_b are the model labels; both_coverage = `coverage` (the join rate). The sums are
+    cartoagent-lite's (compare_models.spatial_crosstab); punkst's p-values (pvalue) are run here."""
+    def test(g, ca, cb):
+        return S.probdot_cross(g, _Side(ca), _Side(cb), workdir=workdir)
+    return _plain(_cm.spatial_crosstab)(a, b, df, "a", "b", pvalue=test if pvalue else None, coverage=coverage)
 
 
-def add_spatial(pairs, matched, ct):
-    """Pooled (over ROIs) spatial frac_of_a / frac_of_b / log2oe columns on the pair and matched tables."""
-    j = ct.groupby(["K_a", "K_b"])["joint"].sum()
-    J = j.unstack(fill_value=0.0)
-    rs, cs, tot = J.sum(axis=1), J.sum(axis=0), J.to_numpy().sum()
-    long = J.stack().rename("spatial_joint").reset_index()
-    long["spatial_frac_of_a"] = long.spatial_joint / long.K_a.map(rs).replace(0, np.nan)
-    long["spatial_frac_of_b"] = long.spatial_joint / long.K_b.map(cs).replace(0, np.nan)
-    exp = long.K_a.map(rs) * long.K_b.map(cs) / tot if tot > 0 else 0.0
-    long["spatial_log2oe"] = np.log2((long.spatial_joint + S.PSEUDO) / (exp + S.PSEUDO))
-    cols = ["spatial_joint", "spatial_frac_of_a", "spatial_frac_of_b", "spatial_log2oe"]
-    out = []
-    for t in (pairs, matched):
-        t = t.merge(long, on=["K_a", "K_b"], how="left")
-        # a pair absent from the crosstab (a factor with no decoded mass) co-occurs 0: write 0, not NaN;
-        # spatial_mass_a/_b (the factor's decoded mass) = 0 marks such empty factors
-        t[cols] = t[cols].fillna(0.0)
-        t["spatial_mass_a"] = t.K_a.map(rs).fillna(0.0)
-        t["spatial_mass_b"] = t.K_b.map(cs).fillna(0.0)
-        out.append(t)
-    # spatial best partner of each A factor (by frac_of_a), for the matched table
-    best = long[long.spatial_joint > 0].sort_values("spatial_frac_of_a", ascending=False) \
-        .drop_duplicates("K_a").set_index("K_a")
-    m = out[1]
-    m["spatial_best_b"] = m.K_a.map(best["K_b"])
-    m["spatial_best_frac_of_a"] = m.K_a.map(best["spatial_frac_of_a"]).fillna(0.0)
-    m["spatial_agrees"] = m.spatial_best_b == m.K_b
-    m["empty_factor"] = (m.spatial_mass_a <= 0) | (m.spatial_mass_b <= 0)
-    return out[0], m
-
-
-def spatial_agreement(matched):
-    """How often the gene-profile match is also the spatial best partner, for status `matched` pairs
-    (empty factors excluded): {n_matched, n_agree, mass_share_agree} where mass_share_agree is the
-    share of all A mass carried by agreeing matched pairs. A tie-break between --transform/--metric
-    settings when both models decode the same molecules."""
-    m = matched[matched.status == "matched"]
-    if "empty_factor" in m:
-        m = m[~m["empty_factor"].astype(bool)]
-    total = float(matched.drop_duplicates("K_a").loc[lambda d: d.K_a >= 0, "spatial_mass_a"].sum()) \
-        if "spatial_mass_a" in matched else 0.0
-    agree = m[m.spatial_agrees]
-    return {"n_matched": int(len(m)), "n_agree": int(len(agree)),
-            "mass_share_agree": round(float(agree.spatial_mass_a.sum()) / total, 4) if total > 0 else None}
+add_spatial = _cm.add_spatial                # pooled (over ROIs) spatial columns on the pair and matched tables
+spatial_agreement = _cm.spatial_agreement    # how often the gene-profile match is also the spatial best partner
 
 
 def safe_label(s):

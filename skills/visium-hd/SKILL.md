@@ -131,7 +131,7 @@ cartoagent draw molecules -d <ds> -s <sample> -r <roi>.geojson -l <m1>,<m2> -o <
 ```
 - Agreement = the crosstab diagonal (K_a = K_b) over the total. Soft and `--hard` diagonals differ: say which.
   Partial K1 agreement is expected at large K; read the off-diagonal pairs (neighbouring factors trading mass)
-  before calling it disagreement. `compare-annotations/scripts/resolution_summary.py` lists, per label, how its
+  before calling it disagreement. `compare-annotations/reference/cartoagent/resolution_summary.py` lists, per label, how its
   mass splits over the other decode.
 - Compare fractions (of the labelled mass), not masses.
 - When the other mode exists only as a separate Dataset, its records are not in this Catalog's molecule table:

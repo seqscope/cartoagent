@@ -10,3 +10,4 @@ find-datasets
 spatial-maps
 compare-models
 compare-conditions
+compare-annotations

@@ -1,222 +1,130 @@
 ---
 name: compare-annotations
 description: >
-  Compare annotation layers (models) of one Sample in the same regions with cartoagent: pixel programs,
-  segmented-cell clusters, external labels; composition, crosstabs, marker shares, Sankey flows. Use for "segmentation vs pixel factors", "compare cell types with programs", "what does
-  segmentation miss", "crosstab", "Sankey", "label groups".
+  Compare annotation layers of one Sample in regions: pixel programs, cell clusters; crosstabs with
+  agreement, composition; with the installed command also marker shares, Sankey, label groups. Use for
+  "segmentation vs pixel factors", "compare cell types with programs", "what does segmentation miss",
+  "crosstab", "Sankey", "label groups".
 ---
+
+<!-- This file is kept in cartoagent-lite (skills/compare-annotations/; lite/skills/compare-annotations/ in a
+     cartoagent checkout). A copy elsewhere is made by a build step: do not edit a copy. -->
 
 # Compare annotation layers
 
-**Scope in full.** Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level
-programs vs segmented-cell clusters vs the same cluster profiles decoded per pixel vs external labels. Covers one
-colour table for all layers (`colors match`), aligned maps, composition with coverage, crosstabs (heatmap or the
-manuscript dot style) and a resolution summary, marker genes by label as a dot plot (skill `marker-dotplot`;
-section 1c), marker shares of Gene sets (`composition --gene-sets`, `plot marker-shares`), the
-marker ceiling of one-label-per-cell annotations (`marker-ceiling`), what segmentation misses (`--seg-metrics`),
-label groups (`groups draft|show`) with member ids in labels, Sankey flows (`sankey`, merged or coloured by
-group), and how to keep the comparison fair. Use for "segmentation vs pixel factors", "compare cell types with
-programs", "what does segmentation miss here", "which programs split cluster X", "crosstab", "marker shares", "ceiling", "Sankey", "label groups", "method comparison", "match colours
-between layers".
+One Sample often carries several sets of labels for the same molecules: the factors of a pixel model, the clusters
+of segmented cells, the same cluster profiles decoded per pixel, labels projected from a reference. Each is a
+**layer**. This skill puts two layers side by side on the same molecules of the same regions: which label of one
+goes with which label of the other, how well the two agree, and what each leaves without a label.
 
-This skill compares layers **within one Sample** (`cartoagent info` lists them), also when the user calls them
-"models" or "projections": three models of one Sample compared in regions, with dot plots, crosstabs and flows,
-is this skill. **Every figure and table here is made with its command** (`cartoagent agents figures` lists
-them): never draw a dot plot, crosstab, Sankey, composition chart or map with your own plotting code, and when a
-command cannot do what is asked, say so to the user. Programs of other Models, Samples or
-Datasets: skill `compare-models`. Regions: skill `define-regions`. Fairness checks and reading details:
-[reference/fair-comparison.md](reference/fair-comparison.md).
+**Commands.** If `reference/cartoagent.md` is in this folder, follow it. Otherwise follow `reference/lite.md`.
+Each step below names what to do; the commands page gives the command for it.
 
-`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
-variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
-Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
+**Where it runs.** Anywhere that can read the Dataset over https and run punkst: the molecules inside each region
+are read with punkst from the Dataset's molecule file, and the cluster of each cell from the cell model's file of
+cells. A region of a few hundred micrometres takes seconds to a minute. Reading a whole Sample is not done by the
+scripts.
 
-## Choose the layers (ask if unclear)
+## What can be done
 
-- **Segmentation "cell types":** `<cm>-cell` (each molecule takes its cell's cluster).
-- **Same profiles without segmentation:** `<cm>` (cluster profiles decoded per pixel; not every Catalog has it).
-  `<cm>` vs `<cm>-cell` isolates segmentation: the profiles are identical, so every disagreement is segmentation.
-- **Programs:** `<model>` (`lda`). **External / projected labels:** `external` models.
-- Don't drop a method because it looks bad. Ask which layers belong in the comparison.
+| Task | No install (the scripts) | The installed command |
+|---|---|---|
+| crosstab of two layers in regions (a pixel model against the clusters of segmented cells, or two pixel models), with the agreement of the two layers and a heatmap | yes | yes |
+| how much of a region, and of each factor, lies in no cell | yes | yes |
+| composition of the same regions by each layer, with the coverage | yes | yes |
+| a test of each pair of labels (p-values from punkst) | not yet | yes |
+| marker shares of gene sets, and the marker ceiling | not yet | yes |
+| label groups: both layers mapped to shared groups | not yet | yes |
+| Sankey flows between the labels of two or three layers | not yet | yes |
+| the dot-style crosstab, several regions as one, whole Samples, one colour table for all layers | not yet | yes |
 
-## 0. One colour table, matched on the whole Sample
+When the user asks for a "not yet" row and only the scripts are there, say so in one sentence and offer the
+crosstab. Do not compute a missing part, and no p-value, with code of your own: a test of your own would treat
+every molecule as an independent observation, and its p-values would be far too small.
 
-```bash
-cartoagent crosstab -d <ds> -s <sample> -m <model> -a <cm>-cell -b <model> --no-pvalue -o <out>.colors/whole
-cartoagent colors match <out>.colors/whole.crosstab.tsv --reverse -d <ds> -s <sample> -o <out>.colors/cell_by_model
-```
-Pass `--colors <cm>-cell:<out>.colors/cell_by_model.colors.tsv` to every `draw`, `plot` and `sankey` below. Check
-`how` (matched / shade / new). **Never match colours on an ROI crosstab:** inside an ROI a misassigned cluster is
-mostly the program it was misassigned to, so it would take that colour and hide the finding.
+## 0 · What to settle first
 
-## 1. Maps, composition, crosstab
+- **The layers.** A pixel model (its factors), the clusters of segmented cells (each molecule takes the cluster of
+  its cell), or the cluster profiles decoded per pixel. The cluster profiles decoded per pixel against the clusters
+  of the cells themselves isolates segmentation: the profiles are the same, so every disagreement comes from where
+  the cell outlines are. Do not drop a layer because it looks bad; ask which layers belong in the comparison.
+- **The regions.** ROI files in µm (skill `define-regions` finds or writes them), or a box. Use the same regions
+  for every layer. Say how they were chosen, and by whose labels: regions picked with one layer's labels favour
+  that layer.
+- **The way of counting.** Weighted (the default: each molecule is shared among its up to three most probable
+  labels of each layer) or hard (each molecule counts once, for its most probable label). The clusters of cells
+  are always one label per molecule. The settings file of each run states which was used.
 
-```bash
-cartoagent draw factors -d <ds> -s <sample> -m <model> -r <roi>.geojson --pad 30 --outline --top-only -l <model>,<cm>-cell --colors <cm>-cell:<colors.tsv> -o <out>
-cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson -l <model>,<cm>,<cm>-cell --draft-names -o <out>
-cartoagent plot composition <out>.composition.tsv -d <ds> --missing --label-mode name --segment-labels none -k <model>:<K,K> -o <out>.comp
-cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson -a <cm>-cell -b <model> --draft-names -o <out>.xt
-cartoagent crosstab -d <ds> -s <sample> -m <model> -r <rois>.geojson -a <cm>-cell -b <model> --hard --pool <region> --draft-names -o <out>.xt.<region>
-cartoagent plot crosstab <out>.xt.crosstab.tsv -d <ds> --value frac_of_a --min-share 0.01 --row-share --titles '<Name A>,<Name B>' --colors <cm>-cell:<colors.tsv> -o <out>.xt
-```
-`composition` adds up pixel layers with the code of cartoagent-lite, whose own script does the same with no install
-(skill `compare-conditions`, `reference/lite.md`). Cell-cluster layers (`<cm>-cell`), gene sets, label groups and
-whole Samples are read by `cartoagent composition` only.
+## 1 · The crosstab
 
-The crosstab in a notebook cell (the one-letter keywords `a` and `b` become `-a` and `-b`):
-```python
-nb.step("crosstab", dataset=D, roi=ROI, a="<cm>-cell", b="<model>", hard=True, pool="<region>", draft_names=True,
-        out="results/xt/<region>")
-nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="dot", bars="top", coverage=True,
-        titles="<Name A>,<Name B>", draft_names=True, out="results/xt/<region>")
-```
-- **Draft names go on the table commands too.** When the Runbook has DRAFT names, put `--draft-names` on
-  `composition`, `crosstab` and `markers`, not only on the plots: without it the tables hold the names stored in
-  the Catalog and do not match the figures (the command warns: "the Runbook has draft names for ..., but this
-  table is written with the names stored in the Catalog").
-- **Several ROIs as one region:** `crosstab --pool <region>` puts the molecules of all the ROIs into one table
-  (a molecule in several ROIs counts once); never sum per-ROI tables in a script of your own. Not with
-  `--samples`.
-- **Agreement numbers:** each ROI of `summary` in the crosstab's JSON result carries `nmi` and `ari` (the log
-  line reads "agreement NMI ... ARI ..."); take them from there, with `--hard` (without it ARI is an
-  approximation, and you say so). Do not write a script for them.
-- **`plot crosstab --titles '<Name A>,<Name B>'`** gives the two layers plain names (rows, then columns) on the
-  axes and in the title; long label names are wrapped by the command.
-- Same `-r` and `--pad` = one pixel-aligned frame for every layer (skill `spatial-maps`). Add raw gene maps of
-  each claimed compartment (`draw genes`): the evidence no method controls.
-- **Quote the coverage of every layer.** `-cell` layers miss molecules outside cells; `--missing` shows them.
-- Crosstab rows = A labels, columns = B labels. **Programs splitting a cluster:** a row whose `frac_of_a` spreads
-  over several columns. **Clusters sharing a program:** a column fed by several rows (`--value frac_of_b`).
-  **Misassignment:** a cluster whose mass in the ROI is mostly another type's program; confirm with that
-  cluster's own genes in the ROI: `markers -r <roi> -l <cm>-cell -k <K>` or `pseudobulk -l <cm>-cell --hard`.
-- **Resolution summary** (arithmetic on the tables, no test): `<checkout>/.venv/bin/python
-  <checkout>/skills/compare-annotations/scripts/resolution_summary.py --composition <out>.composition.tsv --crosstab
-  <out>.xt.crosstab.tsv -o <out>.resolution` writes, per ROI and layer, coverage, labels >= 5% / >= 1%, the
-  effective number of labels and the top 3 (`.summary.tsv`), how each A label splits over B labels
-  (`.splits.tsv`) and which A labels share each B label (`.shared.tsv`); `--min-a`, `--min-split`, `--min-b` and
-  `--min-share` are display cuts (5%, 5%, 5%, 10%), not tests. See the fairness reference.
-- `log2oe` = enrichment over independence; a big `frac_of_a` with `log2oe` ≈ 0 is just an abundant label.
-  `log10p` is punkst prob-dot, two-sided; lead with effect sizes. Only molecules labelled in both count
-  (`both_coverage`).
-- `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns. A list that a
-  step wrote is read from its file: `--cols @<lists>.tsv:<name>` (a line `<name><TAB>K,K`), `@FILE:COLUMN` (a
-  column of a table) or `@FILE` (one K per line); the Record keeps the file.
-- `plot crosstab --style dot` is the manuscript crosstab style: dot area = share of the row label (radius ~
-  sqrt), colour = log2oe clipped at ±4, rows by mass with their share, columns beside their best row partner;
-  `--bars top[,right]` adds stacked share bars, `--others` lumps the labels not shown into 'All other <layer>
-  labels' (summed mass), `--coverage` prints 'Labelled in both'. `--name-genes 2` cuts gene lists in names to two
-  genes.
-- Print options of the dot style (the defaults draw the figure above):
-  - sizes: `--cell-mm` is the column width, `--row-mm` the row height, `--dot-max-mm` the diameter of a 100% dot,
-    `--right-bar-mm` the width of the right bars; `--print-width-mm MM` makes the whole figure MM wide and finds
-    the column width itself (not with `--cell-mm`);
-  - `--col-rotation 45` slants the column names; `--grid both|rows|columns|none` sets the grid lines through the
-    dots;
-  - `--bar-labels top:share` (with `--bars top`) prints each column label's share of the region above its bar,
-    '23' from 10% and '4.5' below; the share is the crosstab's column mass, or the `fraction` of a
-    `--composition <out>.composition.tsv` table;
-  - wording: `--bar-titles "TOP;RIGHT"` (`\n` breaks a line), `--size-title`, `--color-title "log₂FC"` (subscripts
-    drawn in the figure's font, true minus signs on the ticks), and `--titles ' ,Cells'` leaves an axis without a
-    name;
-  - `--legend-below` (or `--legend-pos below`) puts the legends under the right bars; `--legend-pos lower-left`
-    puts them in the empty corner under the row names, so that the figure has no legend column (long row names
-    and upright column names leave the most room, a slanted name takes part of the corner; `--legend-rotate 90`
-    turns the legends). When they do not fit, a warning says what may make room and they stay at the right.
-- Order, row shares and dot size (heatmap and dot style; the defaults draw the figures above):
-  - `--order cluster` groups rows (and columns) whose profiles look alike. `--cluster-on share` (default) compares
-    where each label's mass goes, which the abundant partners dominate; `--cluster-on log2oe` compares the
-    enrichments (log₂ obs/exp, clipped at the colour limit), so that a rare label sits beside the partner it is
-    enriched with. `--cluster-metric correlation` groups rows of the same pattern at any level.
-  - `--same-order`: one order for the rows and the columns, for a layer against itself (a square table); it
-    stops with a plain message when the rows and the columns shown are not the same labels.
-  - The share after each row name, 'POD (33%)' (on in the dot style, off in the heatmap): `--row-share joint`
-    (the label's share of the molecules labelled in both layers), `--row-share composition:<out>.composition.tsv`
-    (its fraction of the region in that table), `--no-row-share` (none). Leave it out when the table is not an
-    overlap of two labellings, e.g. neighbour counts laid out as a crosstab.
-  - `--size-scale log1p` (dot style): dot area grows with log(1 + share / `--size-s0`, default 1%), for tables
-    where a few shares are far larger than the rest (a label next to itself). The size legend is drawn in the
-    same scale and its title says 'log scale'; the caption must say so too, since a log scale hides how much
-    larger a big share is.
+Rows are the labels of layer A, columns the labels of layer B. For each pair the table gives the mass of the
+molecules that carry both labels (`joint`), the share of the row (`frac_of_a`) and of the column (`frac_of_b`), and
+`log2oe`, the log2 of the observed mass over the mass expected if the two layers were unrelated. Only molecules
+labelled in both layers count; `both_coverage` says what share of the region that is.
 
-```
-cartoagent plot crosstab <out>.xt.crosstab.tsv --style dot --bars top,right --bar-labels top:share --cell-mm 5.1 --row-mm 2.9 --col-rotation 45 --color-title "log₂FC" --legend-below -o <out>.xt.dot
-```
-- Marker genes by label, for one or several layers: skill `marker-dotplot` (section 1c).
-- **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> -a
-  <joint model> -b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
-  on the concatenated molecules); it exits 3 when a layer is fitted per Sample: run crosstab per Sample instead.
+The summary gives, per region, two numbers for the agreement of the two layers over those molecules: NMI (0 =
+unrelated, 1 = one layer determines the other) and ARI (0 = chance, 1 = the same partition). With weighted counts
+ARI is an approximation: quote it from a run with hard counts, or say so.
 
-## 1b. Where do the markers go? Marker shares, the ceiling, what segmentation misses
+## 2 · Molecules in no cell
 
-```bash
-cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson --layers <model>,<cm>,<cm>-cell --gene-sets <sets>.tsv -o <out>.ms
-cartoagent plot marker-shares <out>.ms.marker-shares.tsv [--groups <g>.tsv] [--highlight <roi>] -o <out>.ms
-cartoagent marker-ceiling <ds> -s <sample> -m <model> -r <rois>.geojson --gene-sets <sets>.tsv --layer <model> -o <out>.ceil
-cartoagent plot ceiling <out>.ceil.ceiling.tsv -o <out>.ceil
-cartoagent composition -d <ds> -s <sample> -m <model> -r <rois>.geojson --layers <model>,<cm>-cell --seg-metrics -o <out>.seg
-```
-- **Marker shares:** for each Gene set, how its marker molecules spread over each layer's labels, and the share
-  in the set's matching labels. **Ask the user to fix the gene sets and the matching labels before you read any
-  share**: show the sets and labels you propose and wait; never pick them alone after seeing the numbers. Give
-  every model the same number of matching labels per set, or say why not. They are recorded in the gene-sets
-  file's `match` column (`LAYER:K,K`, or a group name with `--groups`); the file is kept in the Runbook's
-  `inputs/`. Report the share with its coverage, and the share of the labelled molecules when a layer leaves
-  some unlabelled.
-- **Marker ceiling:** the most marker molecules any one-label-per-cell (or per-bin) annotation can put in the
-  matching class; `kind = actual` rows give the layer's own share beside it. A pixel-level layer above the cell
-  ceiling shows what one label per cell cannot reach. Quote `outside_share` with it.
-- **What segmentation misses:** `<out>.seg.seg_metrics.tsv`: the share of molecules in no cell, cells per mm²,
-  and per top pixel Factor the share outside cells; NA for square-bin models.
-- File format, weighting, units and reading: [reference/marker-shares.md](reference/marker-shares.md).
+A layer of cell clusters has no label for a molecule that lies outside every cell, or in a cell that has no
+cluster. With such a layer the crosstab holds these molecules as rows of their own, `no cell` and `cell without a
+cluster`, and the summary gives their share of the region. Their row says which factors of the pixel model the
+molecules outside cells belong to, and what share of each factor lies outside cells: this is what segmentation
+misses in that region.
 
-## 1c. Marker genes by label (dot plot)
+A large `cell without a cluster` share is usually a reading problem, not biology: the commands page says how to
+see it and what to do.
 
-The dot plot of marker genes by label, for one layer or several, in a region or the whole Sample, is skill
-`marker-dotplot` (the commands for several layers and regions are on its commands page). Use the same `<rois>` and
-the same layers as in the sections above, and one block per layer.
+## 3 · Read the result
 
-## 2. Label groups and Sankeys (different label sets)
+- **Quote the coverage first**: the molecules of the region, the share labelled in both layers, and the share in
+  no cell. Shares of the labelled molecules mean little when a third of the region has no label in one layer.
+- **Factors that split a cluster:** a row whose share spreads over several columns. **Clusters that share a
+  factor:** a column fed by several rows (read the column shares).
+- **A cluster that is mostly another type's factor** in a region may be misassigned there. Check with that
+  cluster's own marker genes in the region (skill `marker-dotplot`) before saying so.
+- **`log2oe` is the enrichment, the shares are the size.** A large share with `log2oe` near 0 is only an abundant
+  label. A high `log2oe` on a few molecules is noise.
+- **Names.** Published names are often written by an AI and not reviewed (the caption file says so). Two layers
+  can carry the same name for different things. Describe a label by its marker genes when the name matters.
 
-```bash
-cartoagent groups draft -d <ds> -s <sample> -m <model> -l <cm>-cell,<model> --rule '<cm>-cell:<Group>=^<K>:' --rule '<model>:<Group>=^<K>:' --fallback All_Other --color <Group>=#hex -o <out>.groups.tsv
-cartoagent groups show -d <ds> -s <sample> -m <model> -l <cm>-cell,<model> <out>.groups.tsv
-cartoagent composition ... -l <cm>-cell,<model> --groups <out>.groups.tsv -o <out>.grp
-cartoagent crosstab ... --a <cm>-cell --b <model> --groups <out>.groups.tsv -o <out>.grp
-cartoagent sankey -d <ds> -s <sample> -m <model> -r <roi>.geojson -l <cm>-cell,<model> --groups <out>.groups.tsv --titles 'Segmented cells,Pixel programs' -o <out>
-cartoagent sankey ... --groups <out>.groups.tsv --group-mode color --group-headers --label-mode K:name -o <out>.bylabel
-cartoagent sankey -d <ds> -s <sample> -r <rois>.geojson -l <layerA>,<layerB>,<layerC> --hard --pool <region> --titles '<Title A>,<Title B>,<Title C>' -o <out>   # three layers, all the ROIs in one figure
-cartoagent plot crosstab <out>.grp.crosstab.tsv --style dot --label-mode members:name --bars top --coverage -o <out>.grp.dot
-```
-- **Map by K, not by name regex:** AI-generated names are wrong often enough that a name rule puts labels in the wrong
-  group (a program with a structure's canonical genes named after another cell type; a stromal cluster whose
-  abbreviation matches a different compartment). Read each label's
-  genes (skill `characterize-programs`), hand-edit the drafted TSV by K, re-check with `groups show`.
-- A label holding two biologies gets its own group; never force it into one to match an expectation.
-- Sankeys are descriptive, posterior-weighted (count × P; with `--hard` each molecule counts once, for its top
-  label), share one mass scale; a less-covered layer gets a bigger "Unlabeled" node. Two or three layers give
-  two or three columns, in the order of `-l`. Several ROIs give one figure each; `--pool NAME` merges them.
-- `--group-mode color` keeps one node per label, coloured by its group and ordered by group then mass; its flows
-  summed by group equal the merged Sankey (the run checks this: `group_flow_check` in the provenance).
-  `--group-headers` adds a bracket with the group name beside each group's nodes.
-- **For print** (the look only): `--total-width-mm` (the whole figure with its labels), `--align top`,
-  `--node-gap-mm`, `--label-collide down`, `--no-label-box`, `--band-alpha`, `--node-outline-color`; `plot
-  dotplot --block-title-align right`, `--theme-headings level`, `--theme-valign bottom`, `--theme-wrap none`; `plot composition --legend-pos below|none`, `--legend-title`, `--no-coverage`, `--xlabel`, `--segment-order share`, `--bar-labels COLUMN[:sum]`. Skill `display-items`, reference `item-conventions.md`, says what each does.
-- **Label modes with member ids** (`--label-mode` of `sankey`, `plot crosstab`, `plot composition`, `plot
-  marker-shares`, `plot ceiling`, `plot dotplot`): `K`, `name`, `K:name`, and for label groups `members:name`
-  ('10, 37 Macrophage', the K each group holds first) or `name (members)` ('Macrophage (10, 37)'). Background
-  groups show the name alone; `--max-members N` shows N member K then '+n'; `--name-genes N` cuts gene lists in
-  names to N genes. Use a members mode whenever a group stands in for labels, so the reader can find each K in the
-  maps; use one mode across every panel of a figure.
+## 4 · What not to conclude
+
+- The numbers describe; none is a test and none carries a p-value.
+- One region is an anecdote: run every comparable region and give the range.
+- A low agreement does not say which layer is wrong. The molecules of marker genes, drawn as they are (skill
+  `spatial-maps`), are the evidence that no layer controls.
+- Missing is not a class: molecules with no label are left out of the shares, not counted as "other".
+- Do not compare the shares of two layers whose coverage differs much without saying so.
+
+## 5 · Show it
+
+- The heatmap, one per region: layer A in rows, layer B in columns, the heaviest rows first and each column under
+  the row that holds most of it; the rows for molecules with no cell cluster are set apart at the bottom. It has no
+  caption inside it: give the text of its caption file with it.
+- A map of each region with each layer shows where the labels lie (skill `spatial-maps`).
+- Open every figure and look at it before you describe it.
 
 ## Ask the user when
 
-- Which layers and methods are in the comparison; whether to show `<cm>` next to `<cm>-cell`.
-- How the comparison regions are chosen, and by whose labels (see the fairness reference).
-- Every grouping choice (approve the groups TSV) and the colour scheme after `colors match`.
+- it is unclear which layers and methods belong in the comparison;
+- the regions were chosen with one layer's labels;
+- a large share of a region has no cell cluster;
+- a result would call a cluster misassigned, or a layer wrong.
 
-## Pitfalls
+## Report back
 
-- Missing is not "Other": a catch-all label is a class; unlabelled molecules are missing.
-- Composition denominators differ by coverage; say so whenever `-cell` or external layers sit next to pixel layers.
-- One ROI is an anecdote: run composition and crosstab over all comparable ROIs and give ranges.
-- Legends show AI-generated names: write "AI-generated name (DRAFT)" in captions.
+- the Dataset, the two layers, the regions and how they were chosen, and the way of counting (from the settings
+  file);
+- per region: the molecules, the share labelled in both layers, the share in no cell and in a cell without a
+  cluster, NMI and ARI;
+- the pairs that carry most mass, the rows that split and the columns that are shared, with their shares;
+- the heatmap with its caption text;
+- that the numbers describe one Sample and are not tests, and whether the names are drafts.
+
+To find or draw the regions, use the skill `define-regions`; for the composition of regions, the skill
+`compare-conditions`; for the marker genes of a label, the skill `marker-dotplot`; for maps, the skill
+`spatial-maps`; to match the factors of two models by their genes, the skill `compare-models`; to find the Dataset
+and its layers, the skill `find-datasets`.

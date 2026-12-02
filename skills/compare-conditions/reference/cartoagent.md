@@ -7,12 +7,20 @@ would leave results with no Record. Use them only when the user asks for that.
 `cartoagent composition` adds up the molecule table with the same code as the lite script (`composition.py`): for
 the same regions, pixel layers and weights the columns `roi` to `labeled_mass` hold the same numbers, and cartoagent
 adds `sample` and `dataset`. `plot composition` chooses its bar segments (`--top`, `--min-fraction`, `--keep`) with
-lite's rule and draws them itself, with keys, coverage, Figure specs and label groups. Composition of cell-cluster
-layers (`<cell model>-cell`), of gene sets (`--gene-sets`), of label groups (`--groups`), of a whole Sample, on a
-local Run directory, and every test below are cartoagent's alone. In `SKILL.md`, "composition of regions" is
-`composition` and `plot composition`, "genes that differ within each factor" is `de region` / `de samples`, "a
-quick screen" is `markers --compare`, "abundance across Samples" is `da samples`, and "one cell type between groups
-of Samples" is `sc mex` with `de cells`.
+lite's rule and draws them itself, with keys, coverage, Figure specs and label groups. Cell-cluster layers
+(`<cell model>-cell`) are joined with the same code as in lite. Composition of gene sets (`--gene-sets`), of label
+groups (`--groups`), of a whole Sample and on a local Run directory are cartoagent's alone.
+
+`de region` and `markers --compare` build punkst's arguments and their tidy tables with the same code as the lite
+script `region_de.py` (the test and `--screen`): for the same regions, model and thresholds the tables hold the
+same text. `plot de` takes from lite which rows are significant, which genes are named, the top of the axis and
+where the names go, and draws the figure itself (facet counts, Figure specs, the dot style). cartoagent's false
+discovery rate is `stats.bh_from_log10p`. One ROI against the whole Sample, `--perm`, `--rest`, the fic Route,
+Samples (`de samples`, `da samples`), `de genes` and cell types are cartoagent's alone. In `SKILL.md`,
+"composition of regions" is `composition` and `plot composition`, "genes that differ within each factor" is
+`de region` (two regions) / `de samples`, "the volcano figure" is `plot de`, "a quick screen" is
+`markers --compare`, "with no model" is `de genes`, "abundance across Samples" is `da samples`, and "one cell type
+between groups of Samples" is `sc mex` with `de cells`.
 
 **Scope in full.** Compare two regions of one Sample, or the Samples of a Multi-sample dataset, with cartoagent:
 which punkst test to use when; composition with coverage; DE within each factor (`de region`, `de samples`,

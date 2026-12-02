@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import layers as laymod, molecules as M, roi as roimod, summaries as S, tools
+from cartoagent import layers as laymod, lite as _lite, molecules as M, roi as roimod, summaries as S, tools
 from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.dataset import is_remote, open_from_args
@@ -50,9 +50,11 @@ from cartoagent.tsv import read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
 
-MARKER_COLS = ["layer", "K", "name", "rank", "gene", "fold_change", "log10p", "chi2", "count", "gene_total"]
-COMPARE_COLS = ["label_a", "label_b", "count_a", "count_b", "factor_total_a", "factor_total_b", "direction",
-                "low_n"]
+_rde = _lite.load("region_de", needs=("tidy_compare", "rank", "read_dechisq", "base_tidy", "MARKER_COLS"))
+_pr = _lite.load("punkst_run", needs=("de_chisq_args", "de_chisq_pair_args"))
+
+MARKER_COLS = _rde.MARKER_COLS
+COMPARE_COLS = _rde.COMPARE_COLS
 MIN_COUNT_DEFAULT = 10
 
 
@@ -248,11 +250,11 @@ def rest_pseudobulk(whole, roi_pb):
 
 def run_dechisq(inputs, out_tsv, min_fc=1.5, max_pval=1e-3, min_count=10, min_gene_total=100, neighbors=0):
     """punkst de-chisq on 1 (1-vs-rest) or 2 (pairwise) plain-TSV pseudobulks. Returns {kind: path}."""
-    cmd = ["punkst", "de-chisq", "--input", *inputs, "--out", out_tsv, "--min-fc", min_fc,
-           "--max-pval", max_pval, "--min-count", min_count, "--min-count-per-feature", min_gene_total]
-    if len(inputs) == 1:
-        cmd += ["--neighbor-k", neighbors]
-    tools.run(cmd)
+    thr = dict(min_fc=min_fc, max_pval=max_pval, min_count=min_count, min_gene_total=min_gene_total)
+    if len(inputs) == 1:    # the argument lists are cartoagent-lite's (punkst_run)
+        tools.run(["punkst", *_pr.de_chisq_args(inputs[0], out_tsv, neighbors=neighbors, **thr)])
+    else:
+        tools.run(["punkst", *_pr.de_chisq_pair_args(inputs[0], inputs[1], out_tsv, **thr)])
     out = {"main": Path(out_tsv)}
     if len(inputs) == 1 and neighbors:
         out["neighbors"] = Path(str(out_tsv).removesuffix(".tsv") + ".1vsNeighbors.tsv")
@@ -265,49 +267,27 @@ def _punkst_input(pb, tmpdir, name):
     return p
 
 
+# Ranking, reading de-chisq's table and the tidy table of a pairwise comparison are cartoagent-lite's
+# (cartoagent_lite/region_de.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+
 def _rank(df, keys, rank_by, top):
-    """Rank rows within `keys` by log10p (then chi2), or by effect size |log2 fold_change| (then log10p): for
-    compare tables the B side has fold_change < 1, so the strongest B genes are the smallest fold changes."""
-    df = df.copy()
-    if rank_by == "log10p":
-        sort = ["log10p", "chi2"]
-    else:
-        with np.errstate(divide="ignore"):
-            df["_effect"] = np.abs(np.log2(df["fold_change"].astype(float).clip(lower=0.0)))
-        sort = ["_effect", "log10p"]
-    df = df.sort_values(keys + sort, ascending=[True] * len(keys) + [False, False], kind="mergesort")
-    df = df.drop(columns=["_effect"], errors="ignore")
-    df["rank"] = df.groupby(keys, sort=False).cumcount() + 1
-    n0 = len(df)
-    if top and top > 0:
-        df = df[df["rank"] <= top]
-        if len(df) < n0:
-            log.info("kept the top %d genes per label: %d of %d rows", top, len(df), n0)
-    return df.reset_index(drop=True)
+    """Rank rows within `keys` by log10p (then chi2), or by effect size |log2 fold_change| (then log10p)."""
+    return _rde.rank(df, keys, rank_by, top, note=log.info)
 
 
 def _read_dechisq(raw):
     """punkst de-chisq output; an empty file (no row passed the cutoffs) gives an empty table."""
-    p = Path(raw)
-    if not p.exists():
-        raise UserFixableError(f"punkst de-chisq wrote no {p}")
-    if p.stat().st_size == 0:
-        return pd.DataFrame(columns=["gene", "factor", "Chi2", "pval", "FoldChange", "gene_total", "log10pval",
-                                     "Count1", "Count2"])
-    return read_tsv(p)
+    try:
+        return _rde.read_dechisq(raw)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def _base_tidy(raw, layer_id, names):
-    df = _read_dechisq(raw)
-    t = pd.DataFrame({"layer": layer_id, "K": df["factor"].astype(int)})
-    t["name"] = [names.get(int(k), str(k)) for k in t["K"]]
-    t["rank"] = 0
-    t["gene"] = df["gene"].astype(str)
-    t["fold_change"] = df["FoldChange"].astype(float)
-    t["log10p"] = df["log10pval"].astype(float)
-    t["chi2"] = df["Chi2"].astype(float)
-    t["gene_total"] = df["gene_total"].astype(float)
-    return t, df
+    try:
+        return _rde.base_tidy(raw, layer_id, names)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def tidy_markers(raw, pb, layer_id, names, rank_by="log10p", top=20, factors=None):
@@ -327,26 +307,13 @@ def tidy_markers(raw, pb, layer_id, names, rank_by="log10p", top=20, factors=Non
 
 def tidy_compare(raw, pb_a, pb_b, label_a, label_b, layer_id, names, rank_by="log10p", top=20,
                  factors=None, min_factor_total=100):
-    """Tidy pairwise de-chisq output. fold_change > 1: higher in A (the first input)."""
-    t, df = _base_tidy(raw, layer_id, names)
-    if factors is not None:
-        keep = t["K"].isin(factors)
-        t, df = t[keep], df[keep]
-    t["count"] = df["Count1"].astype(float).to_numpy()
-    t["frac_in_K"] = np.nan
-    t["label_a"], t["label_b"] = label_a, label_b
-    t["count_a"] = df["Count1"].astype(float).to_numpy()
-    t["count_b"] = df["Count2"].astype(float).to_numpy()
-    ta, tb = pb_a.sum(axis=0), pb_b.sum(axis=0)
-    t["factor_total_a"] = [float(ta.get(k, 0.0)) for k in t["K"]]
-    t["factor_total_b"] = [float(tb.get(k, 0.0)) for k in t["K"]]
-    t["direction"] = np.where(t["fold_change"] > 1, label_a, label_b)
-    # de-chisq's FC is meaningless when the label is absent on one side (T = 0): say so instead
-    t.loc[t["factor_total_a"] <= 0, "direction"] = f"absent:{label_a}"
-    t.loc[t["factor_total_b"] <= 0, "direction"] = f"absent:{label_b}"
-    t["low_n"] = (t[["factor_total_a", "factor_total_b"]].min(axis=1) < min_factor_total)
-    t = _rank(t, ["K", "direction"], rank_by, top)
-    return t[MARKER_COLS + ["frac_in_K"] + COMPARE_COLS]
+    """Tidy pairwise de-chisq output. fold_change > 1: higher in A (the first input). cartoagent-lite's
+    region_de.tidy_compare."""
+    try:
+        return _rde.tidy_compare(raw, pb_a, pb_b, label_a, label_b, layer_id, names, rank_by, top, factors,
+                                 min_factor_total, note=log.info)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def tidy_published(de, layer_id, names, rank_by="log10p", top=20, factors=None, min_fc=1.5, max_pval=1e-3):

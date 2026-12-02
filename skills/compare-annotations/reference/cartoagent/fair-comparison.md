@@ -57,5 +57,5 @@ From `composition.tsv` and `crosstab.tsv`, per ROI and layer: coverage; labels �
 labels (exp of the Shannon entropy of the fractions); top 3 labels; for each A label ≥ 5% of the ROI how it
 splits over B labels ≥ 5%; for each B label ≥ 5% which A labels contribute ≥ 10%. Write sentences with numbers,
 e.g. "In <roi>, segmentation assigns 60% of molecules to one leukocyte cluster; the programs split it into T
-(39%) and B (33%)". This is arithmetic on the tables, no new test. `scripts/resolution_summary.py` computes these
+(39%) and B (33%)". This is arithmetic on the tables, no new test. `resolution_summary.py` (beside this page) computes these
 tables from `composition.tsv` and `crosstab.tsv` (ROIs keyed sample/roi when the tables hold several Samples).

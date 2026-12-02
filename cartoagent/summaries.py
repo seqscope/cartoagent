@@ -50,8 +50,9 @@ FICTURE2 output. load_for takes --source (add_molecule_args) and records the con
 (dataset_inputs: Dataset.provenance_record under inputs.dataset).
 
 The hard counts of pseudobulk (each molecule counted once, for its top label) are `cartoagent_lite.region_counts.
-counts`, and the weights (slots), the composition table and its summary are `cartoagent_lite.composition`, kept
-once in cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md).
+counts`, the weights (slots), the composition table and its summary are `cartoagent_lite.composition`, and the
+joint mass and the crosstab table (joint_matrix, crosstab) are `cartoagent_lite.crosstab`, kept once in
+cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md).
 """
 
 import logging
@@ -67,11 +68,12 @@ from cartoagent import lite as _lite, tools
 from cartoagent.errors import UserFixableError
 
 _rc = _lite.load("region_counts", needs=("counts",))
-_comp = _lite.load("composition", needs=("slots", "composition", "summary"))
+_comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass"))
+_xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS"))
 
 log = logging.getLogger("cartoagent")
 
-PSEUDO = 0.5                      # log2oe pseudocount
+PSEUDO = _xt.PSEUDO               # log2oe pseudocount (0.5)
 INDEX_MAGIC = b"XITSKNUP"         # punkst index header magic (tile_io.hpp IndexHeader)
 TILE = 500
 
@@ -309,16 +311,10 @@ SEG_COLS = ["roi", "cell_layer", "metric", "layer", "K", "name", "value", "count
 SEG_NOTE_SQUARE = "square-bin model: squares tile the tissue, so 'unsegmented' does not apply"
 
 
-def _no_cell():
-    from cartoagent.molecules import NO_CELL   # lazy: data layer
-    return NO_CELL
-
-
 def has_cell_id(df):
-    """Boolean mask: the molecule's cell_id is a real id (molecules.NO_CELL lists the 'no cell' values)."""
-    if "cell_id" not in df.columns:
-        return np.zeros(len(df), dtype=bool)
-    return (df["cell_id"].notna() & ~df["cell_id"].astype(str).isin(_no_cell())).to_numpy()
+    """Boolean mask: the molecule's cell_id is a real id (molecules.NO_CELL lists the 'no cell' values).
+    cartoagent-lite's composition.in_cell."""
+    return _comp.in_cell(df)
 
 
 def in_cell(df, cell_layer):
@@ -388,53 +384,27 @@ def _family(ds, lay):
 
 # ---------------------------------------------------------------- crosstab
 
-CROSSTAB_COLS = ["roi", "layer_a", "K_a", "name_a", "layer_b", "K_b", "name_b", "joint", "expected",
-                 "log2oe", "frac_of_a", "frac_of_b", "log10p"]
+CROSSTAB_COLS = _xt.CROSSTAB_COLS
 
 
 def joint_matrix(df, la, lb, na, nb, hard=False):
-    """(na x nb) joint mass matrix (module doc)."""
-    J = np.zeros(na * nb)
-    sb = slots(df, lb.id, hard)
-    for ka, wa in slots(df, la.id, hard):
-        for kb, wb in sb:
-            ok = (ka >= 0) & (kb >= 0)
-            if not ok.any():
-                continue
-            # w_a * w_b / count = count * P_a * P_b (hard: count)
-            cnt = df["count"].to_numpy(dtype=float)[ok]
-            J += np.bincount(ka[ok] * nb + kb[ok], weights=wa[ok] * wb[ok] / cnt, minlength=na * nb)
-    return J.reshape(na, nb)
+    """(na x nb) joint mass matrix (module doc). The sum is cartoagent-lite's (crosstab.joint_matrix)."""
+    try:
+        return _xt.joint_matrix(df, la.id, lb.id, na, nb, hard)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def crosstab(ds, df, a, b, hard=False):
     """Long crosstab table (CROSSTAB_COLS + total both_coverage); log10p NA (see add_log10p).
-    Rows: every (K_a, K_b) with K_a in the labels of A with mass and K_b likewise (dense block)."""
+    Rows: every (K_a, K_b) with K_a in the labels of A with mass and K_b likewise (dense block). The table is
+    cartoagent-lite's (crosstab.crosstab), for every kind of Layer, plus the sample and dataset columns."""
     la, lb = _layers(ds, df, [a, b])
-    if la.id == lb.id:
-        raise UserFixableError("--a and --b must be different layers")
-    na = _n_labels(la, [k for k, _ in slots(df, la.id)])
-    nb = _n_labels(lb, [k for k, _ in slots(df, lb.id)])
-    names_a, _ = _names_colors(la, na)
-    names_b, _ = _names_colors(lb, nb)
-    out = []
-    for roi_name, g in df.groupby("roi", sort=False, observed=True):
-        J = joint_matrix(g, la, lb, na, nb, hard)
-        rs, cs, tot = J.sum(1), J.sum(0), J.sum()
-        both = (g[f"{la.id}_K1"].to_numpy() >= 0) & (g[f"{lb.id}_K1"].to_numpy() >= 0)
-        cnt = g["count"].to_numpy(dtype=float)
-        ia, ib = np.nonzero(rs > 0)[0], np.nonzero(cs > 0)[0]
-        KA, KB = np.repeat(ia, len(ib)), np.tile(ib, len(ia))
-        joint = J[KA, KB]
-        exp = rs[KA] * cs[KB] / tot if tot > 0 else np.zeros(len(KA))
-        out.append(pd.DataFrame({
-            "roi": roi_name, "layer_a": la.id, "K_a": KA, "name_a": [names_a[k] for k in KA],
-            "layer_b": lb.id, "K_b": KB, "name_b": [names_b[k] for k in KB], "joint": joint,
-            "expected": exp, "log2oe": np.log2((joint + PSEUDO) / (exp + PSEUDO)),
-            "frac_of_a": joint / rs[KA], "frac_of_b": joint / cs[KB], "log10p": np.nan,
-            "total": tot, "both_coverage": cnt[both].sum() / cnt.sum() if cnt.sum() else np.nan,
-            **_identity(ds)}))
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=CROSSTAB_COLS)
+    try:
+        return _xt.crosstab(df, _LiteLayer(la), _LiteLayer(lb), hard=hard, identity=_identity(ds),
+                            note=log.warning)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
 
 
 # ---------------------------------------------------------------- punkst prob-dot on a merged file
@@ -618,15 +588,8 @@ def pseudobulk(ds, df, layer, hard=False, p1=False):
         if hard and not p1:   # each molecule once, for its top label: lite's counts (n is wide enough already)
             out[roi_name] = _rc.counts(g, f"{ly.id}_K1", n)
             continue
-        genes = g["gene"].astype(str).to_numpy()
-        uniq, gi = np.unique(genes, return_inverse=True)
-        mat = np.zeros(len(uniq) * n)
-        for k, w in (_p1_slot(g, ly.id) if p1 else slots(g, ly.id, hard)):
-            ok = k >= 0
-            mat += np.bincount(gi[ok] * n + k[ok], weights=w[ok], minlength=len(uniq) * n)
-        t = pd.DataFrame(mat.reshape(len(uniq), n), columns=[str(k) for k in range(n)])
-        t.insert(0, "gene", uniq)
-        out[roi_name] = t
+        # the weighted sum per gene and label is lite's (composition.gene_mass)
+        out[roi_name] = _comp.gene_mass(g, _p1_slot(g, ly.id) if p1 else slots(g, ly.id, hard), n)
     return out
 
 

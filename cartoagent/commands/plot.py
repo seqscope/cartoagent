@@ -56,7 +56,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import groups as G, panel_print as PP, plotting as P, tools
+from cartoagent import groups as G, lite as _lite, panel_print as PP, plotting as P, tools
 from cartoagent import figure_commands as FC
 from cartoagent import legend_corner as LC
 from cartoagent import trim as T
@@ -1379,25 +1379,10 @@ def crosstab_select(d, min_share=0.005, top_rows=None, top_cols=None, rows_k=Non
     """Rows (K_a) and columns (K_b) of one (roi, layer_a, layer_b) block to show. Returns (joint K_a x K_b
     DataFrame, rows Series K -> mass, cols Series, dropped {rows, cols, row_mass_share, col_mass_share}): rows and
     columns with at least `min_share` of the joint mass, heaviest first, capped by top_rows / top_cols; rows_k /
-    cols_k (explicit lists, in this order; absent labels skipped) replace that rule on their axis."""
-    joint = d.pivot_table(index="K_a", columns="K_b", values="joint", aggfunc="sum", fill_value=0.0)
-    total = joint.to_numpy().sum()
-    rs, cs = joint.sum(axis=1), joint.sum(axis=0)
-    rows = rs[rs >= min_share * total].sort_values(ascending=False)
-    cols = cs[cs >= min_share * total].sort_values(ascending=False)
-    if top_rows:
-        rows = rows.head(top_rows)
-    if top_cols:
-        cols = cols.head(top_cols)
-    if rows_k:
-        rows = rs.reindex([k for k in rows_k if k in rs.index])
-    if cols_k:
-        cols = cs.reindex([k for k in cols_k if k in cs.index])
-    dropped = {"rows": sorted(int(k) for k in rs.index if k not in rows.index),
-               "cols": sorted(int(k) for k in cs.index if k not in cols.index)}
-    dropped["row_mass_share"] = float(rs.drop(rows.index).sum() / total) if total else 0.0
-    dropped["col_mass_share"] = float(cs.drop(cols.index).sum() / total) if total else 0.0
-    return joint, rows, cols, dropped
+    cols_k (explicit lists, in this order; absent labels skipped) replace that rule on their axis.
+    cartoagent-lite's crosstab.select (docs/adr/0022-cartoagent-lite-is-the-base.md)."""
+    from cartoagent import lite as _lite
+    return _lite.load("crosstab", needs=("select",)).select(d, min_share, top_rows, top_cols, rows_k, cols_k)
 
 
 def crosstab_matrix(d, value, min_share=0.005, top_rows=None, top_cols=None, min_cell=5.0,
@@ -1405,18 +1390,10 @@ def crosstab_matrix(d, value, min_share=0.005, top_rows=None, top_cols=None, min
     """Pivot one (roi, layer_a, layer_b) block. Returns (values, joint, dropped) with rows K_a and
     columns K_b, after dropping light rows/columns; log2oe cells below min_cell are NaN.
     rows_k / cols_k: explicit label lists (in this order; labels absent from the block are skipped)
-    that replace the --min-share/--top selection on that axis."""
-    joint, rows, cols, dropped = crosstab_select(d, min_share, top_rows, top_cols, rows_k, cols_k)
-    val = d.pivot_table(index="K_a", columns="K_b", values=value, aggfunc="sum", fill_value=np.nan)
-    val = val.reindex(index=rows.index, columns=cols.index)
-    j = joint.reindex(index=rows.index, columns=cols.index).fillna(0.0)
-    if value == "log2oe":
-        ex = d.pivot_table(index="K_a", columns="K_b", values="expected", aggfunc="sum", fill_value=0.0)
-        ex = ex.reindex(index=rows.index, columns=cols.index).fillna(0.0)
-        val = val.where((j >= min_cell) | (ex >= min_cell))
-    else:
-        val = val.fillna(0.0)
-    return val, j, dropped
+    that replace the --min-share/--top selection on that axis. cartoagent-lite's crosstab.matrix."""
+    from cartoagent import lite as _lite
+    return _lite.load("crosstab", needs=("matrix",)).matrix(d, value, min_share, top_rows, top_cols, min_cell,
+                                                            rows_k, cols_k)
 
 
 def crosstab_drop_messages(d, dropped, rows_k=None, cols_k=None, warn_share=0.05):
@@ -3095,43 +3072,17 @@ def run_similarity(args):
 
 # ---------------------------------------------------------------- de (volcano / dot)
 
+_rde = _lite.load("region_de", needs=("de_sides", "de_significant", "de_top_genes", "factor_order", "volcano_ymax",
+                                      "label_positions"))
 DE_SIDE_COLORS = ("#2166ac", "#b2182b")   # higher in A (beta < 0), higher in B (beta > 0); RdBu ends
 DE_NS_COLOR = "#c8c8c8"
 
 
-def de_sides(d):
-    """(label_a, label_b) of one contrast: from `direction` (B = the side with beta > 0), else the
-    contrast name `A_vs_B`."""
-    c = str(d["contrast"].iloc[0])
-    a, _, b = c.partition("_vs_")
-    pos = d.loc[d["beta"] > 0, "direction"].astype(str)
-    neg = d.loc[d["beta"] < 0, "direction"].astype(str)
-    b = pos.mode().iloc[0] if len(pos) else (b or "B")
-    a = neg.mode().iloc[0] if len(neg) else (a or "A")
-    return a, b
-
-
-def de_significant(d, fdr=0.05, keep_low_n=False):
-    """Boolean Series: fdr < `fdr` and (unless keep_low_n) not low_n."""
-    sig = d["fdr"].astype(float) < fdr
-    if "low_n" in d.columns and not keep_low_n:
-        sig &= ~d["low_n"].astype(str).str.lower().eq("true")
-    return sig.fillna(False)
-
-
-def de_top_genes(d, sig, n, force=()):
-    """{K: [genes]}: per factor the top `n` significant genes per direction by log10p (then
-    |beta|), B side first; plus `force` genes present for that K."""
-    out = {}
-    d = d.assign(_sig=sig.to_numpy(), _abs=d["beta"].abs())
-    for k, g in d.groupby("K", sort=False):
-        genes = []
-        s = g[g["_sig"]]
-        for side in (s[s["beta"] > 0], s[s["beta"] < 0]):
-            genes += list(side.sort_values(["log10p", "_abs"], ascending=False, kind="mergesort")["gene"].head(n))
-        genes += [x for x in force if x in set(g["gene"]) and x not in genes]
-        out[int(k)] = genes
-    return out
+# What a volcano shows (the two sides, the significant rows, the genes named, the order of the factors, the top of
+# the y axis and where the gene names go) is cartoagent-lite's (cartoagent_lite/region_de.py; ADR 0022).
+de_sides = _rde.de_sides
+de_significant = _rde.de_significant
+de_top_genes = _rde.de_top_genes
 
 
 def de_factor_order(d, sig, factors, max_factors):
@@ -3141,12 +3092,11 @@ def de_factor_order(d, sig, factors, max_factors):
         if bad:
             raise UserFixableError(f"factor(s) {bad} not in the DE table")
         return factors, []
-    n = d[sig].groupby("K").size().sort_values(ascending=False, kind="mergesort")
-    if n.empty:
+    ks, rest = _rde.factor_order(d, sig, max_factors)
+    if not ks:
         raise UserFixableError("no significant rows (fdr below --fdr and not low_n); pass -k to plot "
                                "factors anyway, or --fdr / --keep-low-n")
-    ks = [int(k) for k in n.index]
-    return ks[:max_factors], ks[max_factors:]
+    return ks, rest
 
 
 def _de_provenance_layer(path):
@@ -3313,16 +3263,8 @@ def _volcano(d, sig, factors, t, la, lb, force, args, prefix, params, notes):
         top += line_pt * 25.4 / 72
     fig = P.figure(left + ncol * w + (ncol - 1) * gx + 2, bottom + nrow * h + (nrow - 1) * gy + top)
     sel = d["K"].isin(factors)
-    lp_sig = d.loc[sel & sig, "log10p"]
-    lp_fin = d.loc[sel, "log10p"][np.isfinite(d.loc[sel, "log10p"])]
-    if args.ymax:
-        ymax = args.ymax
-    else:   # 99th percentile of significant rows x 1.1, unless the true maximum is close to it
-        ref = lp_sig[np.isfinite(lp_sig)]
-        ref = ref if len(ref) else lp_fin
-        p99 = float(np.percentile(ref, 99)) * 1.1 if len(ref) else 1.0
-        mx = float(lp_fin.max()) if len(lp_fin) else p99
-        ymax = max(mx if mx <= 1.5 * p99 else p99, 1.0)
+    # --ymax, else the 99th percentile of significant rows x 1.1, unless the true maximum is close to it
+    ymax = _rde.volcano_ymax(d, sel, sig, args.ymax)
     n_capped = 0
     top_genes = de_top_genes(d[sel], sig[sel], args.label_top, force)
     for i, k in enumerate(factors):
@@ -3349,21 +3291,13 @@ def _volcano(d, sig, factors, t, la, lb, force, args, prefix, params, notes):
         lab = set(top_genes.get(int(k), []))
         step = ymax * 1.08 / h * 2.4          # ~2.4 mm between stacked labels
         ty_max = ymax * 1.08 - step * 0.5     # a label's top stays inside the frame (counts sit above it)
-        for side in (x > 0, x <= 0):
-            pts = sorted(((yi, xi, gene, ok) for xi, yi, gene, ok, sd in
-                          zip(x, yc, g["gene"].astype(str), sg, side) if sd and gene in lab), reverse=True)
-            prev = None
-            for yi, xi, gene, ok in pts:          # top-down; push labels down so they do not overlap
-                ty = min(yi + step * 0.3, ty_max) if prev is None else min(yi + step * 0.3, ty_max, prev - step)
-                prev = ty
-                # outward, except for points in the outer half of the axis: their label would run past
-                # the frame (over the tick labels), so it points inward
-                out = (1 if xi > 0 else -1) * (-1 if abs(xi) > 0.5 * xm else 1)
-                dx = xm * 0.06 * out
-                ax.annotate(gene, (xi, yi), xytext=(xi + dx, ty), textcoords="data",
-                            ha="left" if out > 0 else "right", va="center", fontsize=plt_small() - 0.5,
-                            color=P.INK if ok else P.MUTED,
-                            arrowprops=dict(arrowstyle="-", lw=0.3, color=P.MUTED, shrinkA=0, shrinkB=1.5))
+        # top-down per side, names pushed down so they do not overlap; outward, except for points in the outer
+        # half of the axis, whose name would run past the frame (lite's label_positions)
+        for gene, xi, yi, tx, ty_, ha, ok in _rde.label_positions(x, yc, g["gene"].astype(str), sg, lab, xm, step,
+                                                                  ty_max):
+            ax.annotate(gene, (xi, yi), xytext=(tx, ty_), textcoords="data", ha=ha, va="center",
+                        fontsize=plt_small() - 0.5, color=P.INK if ok else P.MUTED,
+                        arrowprops=dict(arrowstyle="-", lw=0.3, color=P.MUTED, shrinkA=0, shrinkB=1.5))
         ax.set_title(titles[i], loc="left", pad=VOLCANO_TITLE_PAD + (line_pt if two_line else 0), fontsize=fs)
         if c == 0:
             ax.set_ylabel("-log10 p")

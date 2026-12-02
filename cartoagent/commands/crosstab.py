@@ -110,10 +110,7 @@ def add_colors(ct, la, lb):
             return dict(zip(lay.colors["K"].astype(int), lay.colors["hex"]))
         except Exception:   # noqa: BLE001  colours are cosmetic
             return {}
-    ca, cb = cmap(la), cmap(lb)
-    ct["color_a"] = [ca.get(int(k), "#808080") for k in ct["K_a"]]
-    ct["color_b"] = [cb.get(int(k), "#808080") for k in ct["K_b"]]
-    return ct
+    return S._xt.add_colors(ct, cmap(la), cmap(lb))   # cartoagent-lite's crosstab.add_colors
 
 
 def summarize(ct, top=3):

@@ -15,7 +15,7 @@ import pytest
 from cartoagent import cli, summaries as S
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "skills" / "compare-annotations" / "scripts" / "resolution_summary.py"
+SCRIPT = REPO / "skills" / "compare-annotations" / "reference" / "cartoagent" / "resolution_summary.py"
 
 
 def _rs():

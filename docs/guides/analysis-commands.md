@@ -187,7 +187,7 @@ With an agent, the skills chain these commands and stop where a decision is your
 | make, detect or choose ROIs | `skills/define-regions/SKILL.md` |
 | maps of Factors, genes, cells, rasters | `skills/spatial-maps/SKILL.md` (commands: `reference/cartoagent.md`) |
 | what a Factor is; which Factor carries a biology | `skills/characterize-programs/SKILL.md` |
-| Layers compared in the same ROIs | `skills/compare-annotations/SKILL.md` |
+| Layers compared in the same ROIs | `skills/compare-annotations/reference/cartoagent.md` |
 | ROI vs ROI, Sample vs Sample, DE | `skills/compare-conditions/SKILL.md` |
 | Factors matched across Models, Datasets or platforms | `skills/compare-models/SKILL.md` |
 | the local HTML Summary | `skills/session-report/SKILL.md` |

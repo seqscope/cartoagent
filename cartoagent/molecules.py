@@ -99,12 +99,13 @@ from cartoagent.tsv import read_header, read_tsv
 _rc = _lite.load("region_counts", needs=("read_export", "label_shares", "export_sum", "label_check", "RENAME",
                                          "GENES_ALL_WARN", "GENES_ALL_FAIL", "LABEL_MIN_UNLABELLED", "PUNKST_DROP"))
 _pr = _lite.load("punkst_run", needs=("export_pmtiles_args", "TILE_SIZE"))
+_comp = _lite.load("composition", needs=("attach_cells", "NO_CELL", "CELL_MARGIN"))
 
 log = logging.getLogger("cartoagent")
 
 BASE_COLS = ["x", "y", "gene", "count", "cell_id"]
 TILE_SIZE = _pr.TILE_SIZE
-CELL_MARGIN = 60.0          # µm around an ROI when fetching cell labels (cells straddle the edge)
+CELL_MARGIN = _comp.CELL_MARGIN   # 60 µm around an ROI when fetching cell labels (cells straddle the edge)
 LABEL_MIN_FRAC = 0.5        # below this labelled fraction a cells PMTiles' topK is treated as missing
 PMT_BOUND = 20037508.3428   # pmpoint EPSG_3857_bound
 PMT_ZOOM = 18               # default max zoom of genes PMTiles (gene bins; genes_all of dense Catalogs: 19)
@@ -116,7 +117,7 @@ PIXEL_RES_OVERRIDE = 0.01       # µm lattice of raw-float molecules merged with
 INDEX_HEADER_BYTES = 56         # punkst IndexHeader (src/tile_io.hpp), the fixed part before feature names / entries
 INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x i32, padded to 8 bytes
 SQUARE_TOL = 0.01           # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
-NO_CELL = ("UNASSIGNED", "", "nan", "NA", "-1")   # cell_id values meaning "not in a cell"
+NO_CELL = _comp.NO_CELL     # cell_id values meaning "not in a cell": UNASSIGNED, '', nan, NA, -1
 POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
 RENAME = _rc.RENAME   # tool header -> table column
 
@@ -1160,17 +1161,10 @@ def attach_cell_layer(df, ds, layer, region, refresh=False, route=None):
     molecule table (default: df.attrs['route'], else 'pmtiles'); 'fic' reads the Run directory's cluster table."""
     route = route or df.attrs.get("route") or "pmtiles"
     lab, src = _cell_label_table(ds, layer, region, refresh, route)
-    lab = lab.dropna().drop_duplicates("cell_id")
-    lut = pd.Series(pd.to_numeric(lab["K"], errors="coerce").values, index=lab["cell_id"].astype(str))
-    cid = df["cell_id"].astype(str)
-    k = cid.map(lut)
-    in_cell = ~cid.isin(NO_CELL) & df["cell_id"].notna()
-    unresolved = int((in_cell & k.isna()).sum())
-    k = k.fillna(-1).astype("int16")
-    df[f"{layer.id}_K1"] = k.values
-    df[f"{layer.id}_P1"] = (k.values >= 0).astype("float32")
-    st = {"layer": layer.id, "how": "cell_id", "source": src, "n_molecules": len(df),
-          "in_cell": int(in_cell.sum()), "labeled": int((k >= 0).sum()), "unresolved_cells": unresolved}
+    n = _comp.attach_cells(df, layer.id, lab)   # the join itself is cartoagent-lite's (composition.attach_cells)
+    unresolved = n["unresolved_cells"]
+    st = {"layer": layer.id, "how": "cell_id", "source": src, "n_molecules": n["n_molecules"],
+          "in_cell": n["in_cell"], "labeled": n["labeled"], "unresolved_cells": unresolved}
     log.info("%s [%s]: %d/%d molecules in a cell, %d labeled (%.1f%%); %d in cells without a label",
              layer.id, region.name, st["in_cell"], len(df), st["labeled"],
              100 * st["labeled"] / max(len(df), 1), unresolved)

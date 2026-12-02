@@ -91,7 +91,8 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import figure_commands as FIGS
-from cartoagent import fic as ficmod, fitprep, layers as laymod, molecules as M, roi as roimod, stats as ST, tools
+from cartoagent import fic as ficmod, fitprep, layers as laymod, lite as _lite, molecules as M, roi as roimod
+from cartoagent import stats as ST, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.dataset import is_remote, open_from_args, require_online
 from cartoagent.errors import AmbiguousError, UserFixableError
@@ -100,7 +101,10 @@ from cartoagent.tsv import read_header, read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
 
-TIDY_COLS = ["contrast", "K", "name", "gene", "beta", "se", "log10p", "fdr", "count_a", "count_b", "direction"]
+_rde = _lite.load("region_de", needs=("tidy_pixel", "tidy_da", "filter_max_pval", "summarize", "TIDY_COLS"))
+_pr = _lite.load("punkst_run", needs=("conditional_de_region_args", "pixel_source_args"))
+
+TIDY_COLS = _rde.TIDY_COLS
 POIS_COLS = TIDY_COLS + ["dist2bd", "n_units", "low_n"]
 REMOTE_WHOLE = ("a whole-Sample input streams the full genes PMTiles archive (often 1-2 GB per Sample)")
 METHODS = ("pixel", "pois", "nb")
@@ -222,27 +226,21 @@ def _pixel_args(p, mgt_default, pois=False):
 
 # ---------------------------------------------------------------- tidy
 
+# The tidy tables of the pixel tests (tidy_pixel, tidy_da, filter_max_pval, summarize) are cartoagent-lite's
+# (cartoagent_lite/region_de.py; docs/adr/0022-cartoagent-lite-is-the-base.md). The wrappers here pass cartoagent's
+# own false discovery rate (stats.bh_from_log10p) and turn lite's stop into a UserFixableError.
+
 #: Benjamini-Hochberg q-values from -log10 p (log space; NaN and -inf missing, +inf the smallest p). The function
 #: lives in cartoagent/stats.py (the one place for Python statistics); this name is kept for callers of de.py.
 bh_fdr = ST.bh_from_log10p
 
-
-def filter_max_pval(t, max_pval):
-    """Rows with p <= max_pval (log10p >= -log10 max_pval); call after the FDR is computed.
-    Returns (table, n_dropped)."""
-    if max_pval is None or max_pval >= 1:
-        return t, 0
-    keep = t["log10p"].astype(float) >= -np.log10(max_pval)
-    return t[keep].reset_index(drop=True), int((~keep).sum())
+filter_max_pval = _rde.filter_max_pval
+_num = _rde._num
+summarize = _rde.summarize
 
 
 def _names(names, ks):
     return [names.get(int(k), str(k)) for k in ks]
-
-
-def _nobs(prefix):
-    p = Path(f"{prefix}.nobs.tsv")
-    return read_tsv(p) if p.exists() else None
 
 
 def _raw(path, what):
@@ -253,86 +251,25 @@ def _raw(path, what):
     return read_tsv(p)
 
 
-def _rows(data):
-    """The `Data` labels (punkst aux outputs) that make up one group: a label or a list of them."""
-    return [str(x) for x in ([data] if isinstance(data, str) else data)]
-
-
 def tidy_pixel(prefix, label_a, label_b, names, min_units=10, contrast=None, data_a=None, data_b=None):
     """Tidy a conditional pixel DE output (`<prefix>.<contrast>.tsv`, nobs, sums).
     A = group 0 (Pi0), B = group 1 (Pi1); beta = punkst Beta (> 0: higher in B). data_a / data_b: the
     `Data` labels of nobs/sums summed into each group (default: label_a / label_b; a contrast-file group
-    of several rows lists all of them)."""
-    contrast = contrast or f"{label_a}_vs_{label_b}"
-    raw = _raw(f"{prefix}.{contrast}.tsv", "conditional DE")
-    t = pd.DataFrame({"contrast": contrast, "K": raw["Slice"].astype(int)})
-    t["name"] = _names(names, t["K"])
-    t["gene"] = raw["Feature"].astype(str)
-    t["beta"] = raw["Beta"].astype(float)
-    t["se"] = np.nan
-    t["log10p"] = raw["log10p"].astype(float)
-    t["fdr"] = ST.bh_from_log10p(t["log10p"])
-    groups =(_rows(label_a if data_a is None else data_a), _rows(label_b if data_b is None else data_b))
-    sums = read_tsv(f"{prefix}.sums.tsv") if Path(f"{prefix}.sums.tsv").exists() else None
-    for data, col in zip(groups, ("count_a", "count_b")):
-        if sums is None:
-            t[col] = np.nan
-            continue
-        s = sums[sums["Data"].astype(str).isin(data)]
-        s = s.assign(K=s["Slice"].astype(int), gene=s["Feature"].astype(str), n=s["TotalCount"].astype(float))
-        lut = s.groupby(["K", "gene"])["n"].sum().to_dict()
-        t[col] = [lut.get((k, g), 0.0) for k, g in zip(t["K"], t["gene"])]
-    t["direction"] = np.where(t["beta"] > 0, label_b, np.where(t["beta"] < 0, label_a, "none"))
-    # a gene (almost) absent from one group: punkst's beta is then set by its pseudocount (--pseudo-rel), so
-    # it is a bound, not an estimate, and many genes of a factor share it
-    t["absent_in"] = np.where(t["count_a"] < 1, label_a, np.where(t["count_b"] < 1, label_b, ""))
-    t["pi_a"] = raw["Pi0"].astype(float)
-    t["pi_b"] = raw["Pi1"].astype(float)
-    t["total_count"] = raw["TotalCount"].astype(float)
-    _add_nobs(t, _nobs(prefix), *groups, min_units)
-    if "Beta_deconv" in raw.columns:
-        done = raw["log10p_deconv"].astype(float) >= 0
-        t["beta_deconv"] = raw["Beta_deconv"].where(done)
-        t["fc_deconv"] = raw["FC_deconv"].where(done)
-        t["log10p_deconv"] = raw["log10p_deconv"].where(done)
-    if "p_perm" in raw.columns:
-        t["p_perm"] = raw["p_perm"].astype(float).where(raw["p_perm"].astype(float) >= 0)
-    t = t.sort_values(["K", "log10p"], ascending=[True, False], kind="mergesort").reset_index(drop=True)
-    return t[TIDY_COLS + [c for c in t.columns if c not in TIDY_COLS]]
-
-
-def _add_nobs(t, nobs, data_a, data_b, min_units):
-    """n_units_* / factor_count_* per row's factor, summed over each group's `Data` labels; low_n."""
-    if nobs is None:
-        for c in ("n_units_a", "n_units_b", "factor_count_a", "factor_count_b"):
-            t[c] = np.nan
-        t["low_n"] = True
-        return t
-    for data, sfx in ((_rows(data_a), "a"), (_rows(data_b), "b")):
-        s = nobs[nobs["Data"].astype(str).isin(data)]
-        s = s.assign(K=s["Slice"].astype(int), nu=s["nUnits"].astype(int), tc=s["TotalCount"].astype(float))
-        g = s.groupby("K")[["nu", "tc"]].sum()
-        nu, tc = g["nu"].to_dict(), g["tc"].to_dict()
-        t[f"n_units_{sfx}"] = [int(nu.get(int(k), 0)) for k in t["K"]]
-        t[f"factor_count_{sfx}"] = [float(tc.get(int(k), 0.0)) for k in t["K"]]
-    t["low_n"] = t[["n_units_a", "n_units_b"]].min(axis=1) < min_units
-    return t
+    of several rows lists all of them). cartoagent-lite's region_de.tidy_pixel with stats.bh_from_log10p."""
+    try:
+        return _rde.tidy_pixel(prefix, label_a, label_b, names, min_units, contrast=contrast, data_a=data_a,
+                               data_b=data_b, fdr=ST.bh_from_log10p)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def tidy_da(prefix, label_a, label_b, names, min_units=10, contrast=None, data_a=None, data_b=None):
-    """Tidy differential abundance (`.da.tsv`): fc = B fraction / A fraction."""
-    contrast = contrast or f"{label_a}_vs_{label_b}"
-    raw = _raw(f"{prefix}.{contrast}.da.tsv", "differential abundance")
-    t = pd.DataFrame({"contrast": contrast, "K": raw["Slice"].astype(int)})
-    t["name"] = _names(names, t["K"])
-    t["count_a"] = raw["Count0"].astype(float)
-    t["count_b"] = raw["Count1"].astype(float)
-    t["fc"] = raw["FC"].astype(float)
-    t["log10p"] = raw["log10p"].astype(float)
-    _add_nobs(t, _nobs(prefix), label_a if data_a is None else data_a, label_b if data_b is None else data_b,
-              min_units)
-    t["direction"] = np.where(t["fc"] > 1, label_b, label_a)
-    return t.drop(columns=["factor_count_a", "factor_count_b"])
+    """Tidy differential abundance (`.da.tsv`): fc = B fraction / A fraction. cartoagent-lite's region_de.tidy_da."""
+    try:
+        return _rde.tidy_da(prefix, label_a, label_b, names, min_units, contrast=contrast, data_a=data_a,
+                            data_b=data_b)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def untestable(raw):
@@ -415,8 +352,8 @@ def write_features(dss, path):
 
 
 def pmtiles_flags(ly, features):
-    return ["--pmtiles-feature-field", "gene", "--pmtiles-count-field", "count",
-            "--pmtiles-factor-prefix", ly.decode_id, "--K", int(ly.n_labels), "--features", features]
+    """The options after `--pmtiles <file>`: cartoagent-lite's punkst_run.pixel_source_args without its first two."""
+    return _pr.pixel_source_args("", ly.decode_id, ly.n_labels, features)[2:]
 
 
 #: Column names of a Run directory's tiled molecules (`<s>.tiled.tsv`, header `#X Y gene count ...`) that punkst
@@ -567,37 +504,8 @@ def _write_outputs(out, contrasts, names, min_units, outputs, max_pval=None):
     return summary
 
 
-def _num(x, nd=4):
-    """JSON-safe number: NaN -> None, +-inf -> 'inf' / '-inf' (a p-value that underflowed), else rounded."""
-    x = float(x)
-    if np.isnan(x):
-        return None
-    if np.isinf(x):
-        return "inf" if x > 0 else "-inf"
-    return round(x, nd)
-
-
 def _fmt(x, spec):
     return x if isinstance(x, str) else ("NA" if x is None else format(x, spec))
-
-
-def summarize(t, da, label_a, label_b, n_all, dropped, top=10):
-    """Counts and the strongest rows of one contrast (rows with enough units only)."""
-    ok = t[~t["low_n"].astype(bool)]
-    sig = ok[ok["fdr"] < 0.05].sort_values("log10p", ascending=False, kind="mergesort")
-    da_ok = da[~da["low_n"].astype(bool)].sort_values("log10p", ascending=False)
-    return {"label_a": label_a, "label_b": label_b, "rows": len(t), "rows_tested": n_all,
-            "rows_dropped_max_pval": dropped, "rows_low_n": int(t["low_n"].astype(bool).sum()),
-            "rows_fdr05_not_low_n": int(len(sig)),
-            "rows_fdr05_not_low_n_absent_in_one": int((sig["absent_in"] != "").sum()),
-            "factors_not_low_n": sorted(int(k) for k in ok["K"].unique()),
-            "top": [{"K": int(r.K), "name": str(r.name), "gene": str(r.gene), "beta": _num(r.beta),
-                     "log10p": _num(r.log10p, 2), "fdr": _num(r.fdr, 6), "direction": str(r.direction),
-                     "n_units_a": int(r.n_units_a), "n_units_b": int(r.n_units_b),
-                     "absent_in": str(r.absent_in) or None}
-                    for r in sig.head(top).itertuples(index=False)],
-            "abundance": [{"K": int(r.K), "name": str(r.name), "fc": _num(r.fc), "log10p": _num(r.log10p, 2),
-                           "direction": str(r.direction)} for r in da_ok.head(5).itertuples(index=False)]}
 
 
 def _finish(out, t0, inputs, outputs, params, summary, head):
@@ -651,11 +559,11 @@ def run_region(args):
     src = ["--pmtiles", inp["ref"]] if route == "pmtiles" else ["--anno", inp["ref"]]
     if inp["pts"] is not None:
         src += ["--pts", inp["pts"], *pts_columns(inp["pts"])]
-    cmd = ["punkst", "conditional-de-region-pixel", *src, *inp["flags"],
-           "--region-neg", geos[0], "--region-pos", geos[1],
-           "--region-label-neg", labels[0], "--region-label-pos", labels[1],
-           *_common_flags(args, mgt), "--out", out]
-    tools.run(cmd)
+    # the argument list is cartoagent-lite's (punkst_run.conditional_de_region_args)
+    tools.run(["punkst", *_pr.conditional_de_region_args(
+        [*src, *inp["flags"]], geos[0], geos[1], labels[0], labels[1], out, grid_size=_grid_size(args),
+        min_count=_pixel_min_count(args), min_gene_total=mgt, threads=tools.threads(), min_prob=args.min_prob,
+        perm=args.perm, seed=args.seed)])
     if tools.is_dry_run():
         return _dry({"dataset": ds.name, "sample": ds.sample, "layer": ly.id, "route": route})
     outputs = [str(feats)]

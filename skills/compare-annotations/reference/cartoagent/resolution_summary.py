@@ -2,7 +2,7 @@
 aggregation only; no statistics, no new test).
 
 Usage:
-  .venv/bin/python skills/compare-annotations/scripts/resolution_summary.py \\
+  .venv/bin/python skills/compare-annotations/reference/cartoagent/resolution_summary.py \\
       --composition C.composition.tsv [--composition C2.composition.tsv ...] \\
       [--crosstab X.crosstab.tsv ...] [--layers L1,L2,..] -o OUT
 
@@ -231,7 +231,7 @@ def _write_provenance(out, inputs, outputs, params):
     except ImportError:          # run outside the cartoagent environment: tables only
         return None
     return tools.write_provenance(out, kind="resolution", inputs=inputs, outputs=outputs, params=params,
-                                  notes="skills/compare-annotations/scripts/resolution_summary.py (argv[0] is this "
+                                  notes="skills/compare-annotations/reference/cartoagent/resolution_summary.py (argv[0] is this "
                                         "script, not the cartoagent CLI); pandas aggregation of composition and "
                                         "crosstab tables, no statistics")
 

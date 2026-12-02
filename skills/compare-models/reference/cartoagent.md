@@ -4,11 +4,13 @@
 `cartoagent` has the environment check). Do not switch to the scripts of `lite.md` by yourself: inside a Runbook they
 would leave results with no Record. Use them only when the user asks for that.
 
-`cartoagent compare-models` (without `--spatial`), `plot similarity` and `colors match` on a compare-models table run
-the same calculation as the lite scripts (`compare_models.py`, `match_colors.py`): the same tables for the same
-models and settings. They add what cartoagent has: Aliases of the Runbook, Samples of a Multi-sample dataset,
-Records, Figure specs, and scipy's matching and row order (the heatmap's row order can differ from the lite
-script's; the pairs are the same unless two similarities tie). In `SKILL.md`, "agreement in space" is
+`cartoagent compare-models`, `plot similarity` and `colors match` on a compare-models table run the same calculation
+as the lite scripts (`compare_models.py`, `match_colors.py`): the same tables for the same models and settings, and
+with `--spatial` the same sums over the molecules. They add what cartoagent has: Aliases of the Runbook, Samples of
+a Multi-sample dataset, Records, Figure specs, scipy's matching and row order (the heatmap's row order can differ
+from the lite script's; the pairs are the same unless two similarities tie), and for `--spatial` models of two
+Datasets joined on their molecules, the fic Route and punkst's p-values (`--pvalue`). In `SKILL.md`, "agreement in
+space" is
 `compare-models --spatial`, "choosing K" is `models qc`, "serial sections" is `align`, and "colour model B like
 model A" is `colors match`.
 

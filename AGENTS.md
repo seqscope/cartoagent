@@ -182,8 +182,9 @@ Workspace), write them with the checkout's path in front.
   figure and the counts inside regions behind `cartoagent/roi.py`, `commands/roi.py`, `molecules.py` and
   `summaries.py`, the search and lookup rules of the CartoStore index behind `cartoagent/cartostore.py`, and the
   pixel grid, outline, scale bar and punkst arguments of `draw factors | genes` behind `cartoagent/maps.py`, and
-  the layered picture of `draw overlay` behind `cartoagent/overlay.py`, and the composition sums behind
-  `summaries.py` and `plot composition`.
+  the layered picture of `draw overlay` behind `cartoagent/overlay.py`, and the composition and crosstab sums
+  and the cell-label join behind `summaries.py`, `molecules.py`, `compare.py` and `plot composition | crosstab`, and
+  the tables of `de region` and `markers --compare` and what `plot de` shows (`region_de.py`).
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
