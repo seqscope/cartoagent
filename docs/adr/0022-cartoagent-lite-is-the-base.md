@@ -73,7 +73,10 @@ Two packages serve two ways of working, and one is a subset of the other.
 - **No Records in lite.** Lite writes plain result files into one results folder that can be zipped as it
   is; working files are kept apart so they are left out. Being able to make a result again is not a goal of
   lite: the chat session is the account of how it was made. The cartoagent command that calls a lite
-  function writes the Record.
+  function writes the Record. Since 2026-12-02 a lite script run as a file also adds one line per run to
+  `results.log.jsonl` in the results folder, and `--step` numbers the folders of the runs, so that the results
+  read in order and `report.py` can lay them out on one local page (`lite/docs/presenting_results.md`). That log
+  is a list of what was made, not a Record: nothing is run again from it, and cartoagent's commands do not write it.
 
 ## Changes of 2026-11-30
 
@@ -170,6 +173,38 @@ Two packages serve two ways of working, and one is a subset of the other.
 - **The hexagon file of a model** (2026-11-30): the Catalog's `hex`, else `hex_coarse` (older Catalogs; hexagons that
   do not overlap), never `hex_fine` (they overlap); one rule, lite's `datasets.hexagon_file`, used by both packages.
 
+## Changes of 2026-12-02: three things punkst v0.1.6 does itself
+
+Decided by the owner ("These 3 changes are all good. Speed is important."). punkst v0.1.5 stays the oldest punkst
+both packages accept; a script tells v0.1.6 by one option of a sub-command's `--help` (`punkst_run.has_v016`).
+
+- **Sums per region come from `punkst tiles2rois`** (`lite/cartoagent_lite/roi_sums.py`): one call sums every ROI
+  by gene and by factor (hard counts and the probability-weighted mass over three ranks) for several pixel models,
+  and no molecule table is downloaded to Python. lite: `composition.py` (pixel models), `dotplot.py --rois`,
+  `region_names.py`; cartoagent: `composition`, `pseudobulk` and `markers --roi` for decode Layers inside ROIs on
+  the pmtiles Route (one cached call per ROI). **Which molecules are inside a region is now punkst's decision, and
+  it is the reference**: corners and molecules on a 0.01 µm grid, a molecule on the outline is inside, a hole is
+  left out, a molecule inside two ROIs counts in both. The route before (`export-pmtiles`, a 0.1 µm grid, no holes)
+  counted up to about 0.5 % more or fewer molecules of a small region (56,365 against 56,324 and 66,280 against
+  66,217 in the two example regions of the public IgAN kidney Dataset; shares equal to three digits). Neither was
+  "the correct one"; results made before this date can differ by that much. lite's Python reader follows the same
+  rule where no punkst can run, so the sums do not depend on whether punkst was there. What needs each molecule (a
+  layer of cell clusters, label groups, `coloc`, profiles, marker shares, whole Samples) still reads the molecule
+  table, by the older rule. With punkst v0.1.5 the molecule table is read, with one line that says so. The time
+  per region about halves in lite (parsing the table was the cost); the bytes downloaded are the same, since the
+  same tiles are read.
+- **Two pixel models are compared with punkst's own test** (`tile-op --prob-dot --prob-dot-paired --geojson ROI`):
+  `crosstab.py` and `compare_models.py --spatial` in lite, `cartoagent crosstab` for two decode Layers inside ROIs.
+  The table gains `log2or` beside `log10p`. The joint mass is the same quantity as lite's sum (it differs only by
+  the molecules on the outline). It is the test `cartoagent crosstab` already ran on a table of its own
+  (`summaries.probdot_cross`), which stays for cell-cluster layers, `--hard`, `--groups`, `--pool`, whole Samples
+  and `compare-models --spatial --pvalue` (two Datasets are joined there).
+- **Genes near a gene** (`lite/cartoagent_lite/gene_neighbours.py`, skill `characterize-programs`): observed and
+  expected pairs of molecules within a few radii from `punkst cooccurrence --radii`, with no test of our own.
+  cartoagent has no command for it and runs the lite script, as for `shell_surface.py`.
+- **Skill `present-results`** is lite-only: it carries `lite/docs/presenting_results.md` to Claude Code, which does
+  not read a plugin's `AGENTS.md`. cartoagent keeps its own rules for Runbooks and Reports.
+
 ## Steps
 
 1. Rename carto-ops to cartoagent-lite (`cartoops` to `cartoagent_lite`, `CARTOOPS_*` to
@@ -182,7 +217,7 @@ Two packages serve two ways of working, and one is a subset of the other.
    as its worked example:
    - `cartoagent_lite.punkst_run` finds punkst (`--punkst`, `CARTOAGENT_LITE_PUNKST`, since 2026-11-30
      `CARTOAGENT_PUNKST` first, an earlier download, `PATH`)
-     or downloads the release build for the machine (v0.1.4 since 2026-11-30, v0.1.5 since 2026-12-02: Linux x86_64 and macOS), uses it only when it matches the release's
+     or downloads the release build for the machine (v0.1.4 since 2026-11-30, v0.1.5 since 2026-12-02, v0.1.6 since 2026-12-03: Linux x86_64 and macOS), uses it only when it matches the release's
      `SHA256SUMS`, and runs `export-pmtiles` and `de-chisq`. Elsewhere it stops with one sentence. There is no
      plain Python reader of molecules (see *Reading data*).
    - `cartoagent_lite.regions` finds regions where chosen factors dominate with numpy alone (no scipy, no
@@ -277,8 +312,10 @@ Two packages serve two ways of working, and one is a subset of the other.
   `conditional.py`), the option `--fill-cell-labels`, and the automatic use of the Catalog's ready-made factor
   picture by `overlay.py` (`source=ready` stays as a choice). The stop "Most molecules read from ... have no label
   of the model" stays.
-- punkst v0.1.4 (2026-11-30) has builds for Linux x86_64 and macOS and holds the https fix. Since 2026-12-02 lite
-  downloads v0.1.5.
+- punkst v0.1.4 (2026-11-30) has builds for Linux x86_64 and macOS and holds the https fix. Since 2026-12-03 lite
+  downloads v0.1.6 (v0.1.5 on 2026-12-02); the oldest punkst it accepts stays v0.1.5. Three things need v0.1.6 and
+  fall back or stop without it (*Changes of 2026-12-02*). punkst v0.1.6 counts a pair at exactly the radius in `cooccurrence` (v0.1.5: below the radius) and
+  has distance rings (`--radii`); `coloc` counts in Python and is not changed by it.
   It has no Windows build, so on Windows lite uses a punkst the user already has. The file name of a future
   Windows build (`punkst-<version>-windows-x86_64.zip`) is lite's assumption.
 - A Record does not say which punkst ran beyond its path in `external_commands` and the git description of

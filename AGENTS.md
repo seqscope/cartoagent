@@ -201,7 +201,8 @@ Workspace), write them with the checkout's path in front.
   `tree_regions.py`), and the clusters of squares and cells placed on Visium HD records by position (`position_labels.py`),
   and the reading of hexagons and cell outlines (`pmtiles_read.py`), and the structures, units, bands and trend test
   of `profile distance` (`distance_profile.py`, `stat_tests.py`), and the window sums of `roi detect --shape window`
-  (`sample_views.py`). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
+  (`sample_views.py`), and the sums per ROI that punkst makes itself for `composition`, `pseudobulk`, `markers --roi`
+  and `crosstab` (`roi_sums.py`, `crosstab.py`; punkst v0.1.6). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
   `shell_surface.py`: cartoagent has no command of its own for it.
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into

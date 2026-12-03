@@ -383,7 +383,8 @@ def test_same_numbers_as_the_module_it_was_ported_from():
     assert np.array_equal(mine["x"].to_numpy(), theirs["x"].to_numpy())
     assert np.array_equal(mine["y"].to_numpy(), theirs["y"].to_numpy())
     assert mine["token"].tolist() == theirs["token"].tolist()
-    # the reference's windows, counts (punkst convention: |d| < r, each point also with itself) and statistics
+    # the reference's windows, counts (|d| < r, each point also with itself: punkst's rule up to v0.1.5; v0.1.6
+    # also counts |d| = r) and statistics
     lab_idx = {lab: i for i, lab in enumerate(labs)}
     x, y = np.round(rt["x"].to_numpy(float), 2), np.round(rt["y"].to_numpy(float), 2)
     li = rt["token"].map(lab_idx).to_numpy()
@@ -433,22 +434,42 @@ def test_same_numbers_as_the_module_it_was_ported_from():
     assert row(qi, 0, 1, "15")["exp"] != pytest.approx(row(pairs, 0, 1, "15")["exp"], rel=1e-3)
 
 
+def _pixel_pair_at(radius, pixel_um=2.0):
+    """Is there a pair of pixel centres at exactly this distance? (a whole number n = i*i + j*j with
+    pixel_um * sqrt(n) = radius)"""
+    n = (radius / pixel_um) ** 2
+    if abs(n - round(n)) > 1e-9:
+        return False
+    n = round(n)
+    return any(math.isqrt(n - i * i) ** 2 == n - i * i for i in range(math.isqrt(n) + 1))
+
+
 @needs_punkst
 def test_same_numbers_as_a_run_of_the_reference_module(tmp_path):
-    """The reference module run for real (its punkst pts2tiles + cooccurrence per window) against the port."""
+    """The reference module run for real (its punkst pts2tiles + cooccurrence per window) against the port.
+
+    The radii are 7, 15 and 31 um, not the default 7, 15, 30: on the 2 um pixel grid some pixel centres are
+    exactly 30 um apart (15 pixels along a row, or 9 and 12), and punkst releases differ on such a pair. Up to
+    v0.1.5 `cooccurrence` counts a pair when its distance is below the radius, as the port and the reference's
+    text do; from v0.1.6 on it also counts a pair at exactly the radius. (Measured 2026-12-02 with v0.1.6 at
+    30 um: the reference's counts are 0.4 to 3 % above the port's, log2 fold apart by up to 0.03.) No pixel pair
+    lies at 7, 15 or 31 um, so there the two rules give the same counts and this test holds for every release;
+    it still compares every pair of labels at three radii with a real punkst run."""
     ref = reference()
     df = _hard_table(seed=21)
     listed = [0, 1, 2, 3]
+    radii = [7.0, 15.0, 31.0]
+    assert not any(_pixel_pair_at(r) for r in radii) and _pixel_pair_at(30.0)
     rt, rlabs, classes, _ = ref.tokens_from_molecules(df, None, listed, "L", 2.0, "token", "drop")
     out = tmp_path / "ref"
-    paths = ref.run_coexp(rt, rlabs, classes, str(out), tools.find_binary("punkst"), radii=[7.0, 15.0, 30.0],
+    paths = ref.run_coexp(rt, rlabs, classes, str(out), tools.find_binary("punkst"), radii=radii,
                           window_um=250, threads=1, jobs=1, roi_run=False)
     assert paths
     rp = pd.read_csv(f"{out}.pairs.tsv", sep="\t", dtype={"a": str, "b": str})
     tok, labs, _ = CX.tokens_from_molecules(df, "L", listed, soft=False)
     assert labs == rlabs
-    pairs = CX.run_region(tok, labs, soft=False, expect="nbr")[0]
-    n = 0
+    pairs = CX.run_region(tok, labs, radii=radii, soft=False, expect="nbr")[0]
+    n, seen = 0, set()
     for r in rp[rp["a"] < rp["b"]].itertuples(index=False):
         if r.a == "other" or not np.isfinite(r.log2oe_sym):
             continue
@@ -458,7 +479,8 @@ def test_same_numbers_as_a_run_of_the_reference_module(tmp_path):
         assert _lg(m["ci_hi"]) == pytest.approx(r.ci_sym_hi, rel=2e-5, abs=2e-5)
         assert m["n_windows"] == r.n_windows
         n += 1
-    assert n >= 15
+        seen.add(float(r.radius))
+    assert n >= 15 and seen == set(radii)
 
 
 # ---------------------------------------------------------------------------------------------- calls

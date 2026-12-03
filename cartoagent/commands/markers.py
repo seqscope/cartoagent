@@ -185,6 +185,28 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
         log.info("pseudobulk %s %s (%s): cached %s", ly.id, reg.name, route, path)
         return pb
     rois = [roi] if roi is not None else None
+    if not tools.is_dry_run() and S.roi_sums_unavailable(ds, [ly], [reg], route) is None:
+        # one `punkst tiles2rois` call sums the ROI (no molecule table); punkst decides which molecules are inside
+        tabs, sums = S.pseudobulk_tiles2rois(ds, ly, [reg], hard=ly.hard, refresh=refresh)
+        if not tabs:
+            log.warning("%s: no molecules in %s", ds.name, roi.name)
+            return _empty_pb(n, route)
+        (t,) = tabs.values()
+        pb = t.set_index("gene")
+        pb.columns = [int(c) for c in pb.columns]
+        pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0).astype(float)
+        f = sums.factors[sums.factors["K"] >= 0]
+        total = sums.total(reg.name)
+        meta = {"coverage": float(f["soft_mass"].sum() / total), "n_molecules": int(round(total)),
+                "rows": "molecules", "method": S.TILES2ROIS}
+        log.info("pseudobulk %s %s (%s, %s): %d molecules, mass %.1f, coverage %.3f", ly.id, reg.name, route,
+                 S.TILES2ROIS, meta["n_molecules"], float(pb.to_numpy().sum()), meta["coverage"])
+        write_pseudobulk(pb, path)
+        meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
+        pb = read_pseudobulk(path)
+        pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
+        pb.attrs.update(meta, source=route, route=route, cache=str(path))
+        return pb
     if ly.kind == "decode":
         df = M.load_decode(ds, ly, rois=rois, refresh=refresh, source=route)
     else:

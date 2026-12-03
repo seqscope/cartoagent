@@ -10,7 +10,11 @@ same regions, layers and weights the columns `roi` to `both_coverage` of the cro
 cartoagent adds `sample` and `dataset`. Differences: lite's table also has rows for the molecules in no cell and in a
 cell without a cluster (here that is `composition --seg-metrics`); lite can fill the clusters of cells that punkst
 returned without one (cartoagent does not: watch the log line "... in cells without a label"); and cartoagent alone
-has punkst's p-values (`log10p`), `--pool`, whole Samples, Multi-sample pooling, the dot style and the ceiling.
+has `--pool`, whole Samples, Multi-sample pooling, the dot style and the ceiling. punkst's test of each pair
+(`log10p`, and since 2026-12-02 the log2 odds ratio `log2or`) is in both: for two decode layers inside ROIs on the
+pmtiles Route punkst joins the layers itself (`tile-op --prob-dot --prob-dot-paired`, punkst v0.1.6, one call per ROI,
+no molecule table; `params.method` says so), as lite does; with a `-cell` layer, `--hard`, `--groups`, `--pool` or a
+whole Sample cartoagent sums the molecule table and runs the same punkst test on it, which lite does not.
 `plot crosstab` chooses the rows and columns it shows (`--min-share`, `--top-rows`, `--rows`) with lite's rule and
 draws them itself. Label groups are lite's code too: the groups table, its rules, the remapping and the group
 columns of `composition --groups` and `crosstab --groups` (lite: `groups.py` and `--groups`; `groups draft`, `draw
@@ -107,7 +111,7 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
   (`.splits.tsv`) and which A labels share each B label (`.shared.tsv`); `--min-a`, `--min-split`, `--min-b` and
   `--min-share` are display cuts (5%, 5%, 5%, 10%), not tests. See the fairness reference.
 - `log2oe` = enrichment over independence; a big `frac_of_a` with `log2oe` ≈ 0 is just an abundant label.
-  `log10p` is punkst prob-dot, two-sided; lead with effect sizes. Only molecules labelled in both count
+  `log10p` is punkst prob-dot, two-sided, and `log2or` its log2 odds ratio; lead with effect sizes. Only molecules labelled in both count
   (`both_coverage`).
 - `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns. A list that a
   step wrote is read from its file: `--cols @<lists>.tsv:<name>` (a line `<name><TAB>K,K`), `@FILE:COLUMN` (a

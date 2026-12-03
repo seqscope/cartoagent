@@ -38,9 +38,10 @@ window bootstrap; ported from miniagent `ma coexp run`, PROVENANCE.tsv). Outputs
   OUT.replication.tsv  focus x partner: regions with a clear call / testable regions, disk and ring
 `cartoagent plot coloc OUT.calls.tsv` draws the grid.
 
-punkst has no command for this: `punkst cooccurrence` gives raw pair counts with whole-number weights up to 255, no
-rings and no expected counts, so the counting is done here on the pixel grid (ADR 0002: Python where punkst cannot
-do the step).
+punkst has no command for this: `punkst cooccurrence` gives raw pair counts with whole-number weights up to 255 and
+no expected counts, so the counting is done here on the pixel grid (ADR 0002: Python where punkst cannot do the
+step). Since v0.1.6 it has distance rings (`--radii`), and it counts a pair at exactly the radius, which this
+command does not: a pair counts here when its distance is below the radius.
 """
 
 import logging
@@ -191,7 +192,8 @@ def register(subparsers):
     p.add_argument("--refresh", action="store_true", help="re-extract the molecules even when cached")
     p.add_argument("--engine", choices=("auto", "grid"), default="auto",
                    help="how pairs are counted: grid = fast Fourier transform on the pixel grid; auto = grid (the "
-                        "only engine here: punkst counts pairs with whole-number weights and no rings) [auto]")
+                        "only engine here: punkst counts pairs with whole-number weights and gives no expected "
+                        "counts) [auto]")
     p.add_argument("--expect", choices=CX.EXPECT, default="qi",
                    help="the null: qi = quasi-independence of the full label x label table (default); nbr = the "
                         "earlier neighbourhood-ratio null, hard labels only, to compare with older results")

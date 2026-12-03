@@ -29,6 +29,14 @@ outline tables are punkst's sums over a whole Sample or a region, with no null. 
 ring:A-B`) is a band of pair distances, not a shell around patches. Use both for a claim, never one in place of
 the other, and never a third count of your own.
 
+**Which genes are found near a gene** (`SKILL.md`, section 5, *Which genes are found near a gene*): cartoagent has
+no command of its own for it: punkst counts the pairs (`punkst cooccurrence --radii`, punkst v0.1.6), and the one
+wrapper is lite's `gene_neighbours.py` ([lite.md](lite.md), section 6). Run it as the shell script above is run:
+`<checkout>/.venv/bin/python <checkout>/lite/cartoagent_lite/gene_neighbours.py --dataset <address> --genes <GENE>
+--rois <regions>.geojson --radii 5 10 20 --punkst <checkout>/extern/punkst/bin/punkst --out-dir <cache>/<topic>
+--work <cache>/work`, with the full `s3://` Catalog address. It leaves no Record: say so, and keep its settings file
+with the result. It describes genes; `coloc` tests labels. Never count pairs with code of your own.
+
 **Scope in full.** Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation
 cell cluster, an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`,
 `plot markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,

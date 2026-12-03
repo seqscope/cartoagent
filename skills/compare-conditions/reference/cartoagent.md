@@ -4,9 +4,14 @@
 `cartoagent` has the environment check). Do not switch to the scripts of `lite.md` by yourself: inside a Runbook they
 would leave results with no Record. Use them only when the user asks for that.
 
-`cartoagent composition` adds up the molecule table with the same code as the lite script (`composition.py`): for
-the same regions, pixel layers and weights the columns `roi` to `labeled_mass` hold the same numbers, and cartoagent
-adds `sample` and `dataset`. `plot composition` chooses its bar segments (`--top`, `--min-fraction`, `--keep`) with
+`cartoagent composition` makes its sums as the lite script (`composition.py`) does: for the same regions, pixel
+layers and weights the columns `roi` to `labeled_mass` hold the same numbers, and cartoagent adds `sample` and
+`dataset`. For decode layers inside ROIs on the pmtiles Route the sums are punkst's own, one `punkst tiles2rois`
+call per ROI (punkst v0.1.6; no molecule table; the Record's `params.method` is `punkst tiles2rois`). punkst
+decides which molecules are inside an ROI (corners and molecules on a 0.01 µm grid, the outline included, holes
+left out), so a count can differ by a few molecules on the outline from a table made before 2026-12-02 or from the
+molecule table (`--from-molecules`, `--groups`, `--genes`, `--seg-metrics`, a `-cell` layer, the whole Sample).
+`pseudobulk` and `markers --roi` take their counts the same way. `plot composition` chooses its bar segments (`--top`, `--min-fraction`, `--keep`) with
 lite's rule and draws them itself, with keys, coverage, Figure specs and label groups. Cell-cluster layers
 (`<cell model>-cell`) are joined with the same code as in lite. Label groups (`--groups`) and marker shares of gene
 sets (`--gene-sets`) are lite's code too (lite: `--groups`, `marker_shares.py`; skill `compare-annotations`); the

@@ -153,6 +153,19 @@ have no text to reword. In a notebook step, give `spec="look.yaml"`, `set={"font
   cell ([Working with notebooks](notebooks.md)).
 - **Look before you report.** Open every PNG you produce, and check every number against its TSV.
 
+## Sums inside ROIs made before 2026-12-02
+
+`composition`, `pseudobulk`, `markers --roi` and `crosstab` now let punkst sum the molecules of an ROI itself when
+the layers are decode layers of the Catalog's genes PMTiles (`punkst tiles2rois`, and for two layers `punkst tile-op
+--prob-dot --prob-dot-paired`; punkst v0.1.6). No molecule table is extracted for them, and the Record says so
+(`params.method`). punkst decides which molecules are inside an ROI: the corners and the molecules are placed on a
+0.01 µm grid, a molecule on the outline is inside, and a hole is left out. The molecule table (`export-pmtiles`),
+which every other case still reads, places them on a 0.1 µm grid. So a count made before 2026-12-02, or made from the
+molecule table (`--from-molecules`, `--groups`, `--hard` for `crosstab`, a `-cell` layer), can differ by a few
+molecules on the outline: 41 of 56,365 and 63 of 66,280 molecules in two 300 × 250 µm regions of the public IgAN
+kidney Dataset, with shares equal to three digits and the same top factors. Neither count is the correct one; punkst's
+is the reference now. `crosstab` also writes punkst's log2 odds ratio (`log2or`) beside `log10p`.
+
 ## Results from hexagons made before 2026-11-30
 
 Commands that read a model's hexagons from the Catalog (`roi from-hex`, `draw hex`, `domains partition`, `hosts`,

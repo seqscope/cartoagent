@@ -69,7 +69,10 @@ from cartoagent.errors import UserFixableError
 
 _rc = _lite.load("region_counts", needs=("counts",))
 _comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass"))
-_xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS"))
+_xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS", "read_prob_dot",
+                                    "crosstab_from_prob_dot"))
+_rs = _lite.load("roi_sums", needs=("read", "region_file", "Sums"))
+_pr = _lite.load("punkst_run", needs=("tiles2rois_args", "prob_dot_paired_args", "has_v016"))
 
 log = logging.getLogger("cartoagent")
 
@@ -305,6 +308,160 @@ def composition_punkst(ds, layers, regs, refresh=False):
     return out
 
 
+# ---------------------------------------------------------------- sums per ROI in one punkst call (tiles2rois)
+
+TILES2ROIS = "punkst tiles2rois"
+T2R_EXTS = (".tsv", ".json", ".factor_counts.tsv", ".gene_factor_counts.tsv")
+
+
+def roi_sums_unavailable(ds, layers, regs, route):
+    """None when roi_sums can give the sums of these Layers (resolved) over these Regions on this Route, else why
+    not (text). `punkst tiles2rois` (punkst v0.1.6) sums the molecules of an ROI by gene and factor for decode
+    Layers on the pmtiles Route; everything else is summed from the molecule table."""
+    if route != "pmtiles":
+        return f"the {route} Route"
+    if any(r.roi is None for r in regs):
+        return "the whole Sample (no ROI outline)"
+    for ly in layers:
+        if ly.kind != "decode":
+            return f"{ly.id}: a {ly.kind} Layer needs the molecule table"
+    found = tools.find_binary("punkst")
+    if not found or not _pr.has_v016(found, "tiles2rois"):
+        return "punkst is older than v0.1.6 (tiles2rois cannot sum by factor)"
+    return None
+
+
+def roi_sums(ds, layers, regs, refresh=False):
+    """cartoagent-lite's roi_sums.Sums (genes per ROI; hard counts, posterior-weighted mass and totals per ROI,
+    Layer and label, and per gene) of decode Layers over Regions with an outline, from `punkst tiles2rois` on the
+    Sample's genes_all.pmtiles: one call per Region, cached in the Region's cache folder as t2r.<decode ids>.*.
+    punkst decides which molecules are inside (corners and molecules on a 0.01 µm grid, the outline included,
+    holes left out). The model names of the Sums are the Layer ids. None in dry-run. Runs the genes_all check and
+    the label check of each ROI (molecules.check_export_labels) as the molecule table does."""
+    from shapely.geometry import mapping
+    from cartoagent import molecules as M   # lazy: data layer
+    gall = ds.genes_pmtiles()
+    if gall is None:
+        raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
+    M.check_genes_all(ds)
+    decodes = [ly.decode_id for ly in layers]
+    tag = "t2r." + "+".join(M.safe_name(d) for d in decodes)
+    genes, fac, gf, files = {}, [], [], {}
+    for reg in regs:
+        d = reg.dir(ds)
+        prefix, geo = d / tag, d / "t2r.roi.geojson"
+        if not tools.is_dry_run() and not geo.exists():
+            try:
+                _rs.region_file([("roi", {"geometry": mapping(reg.roi.geom)})], geo)
+            except _rs.SumsError as e:
+                raise UserFixableError(f"ROI {reg.name}: {e}") from None
+
+        def cmd(out, geo=geo):
+            M.require_online(gall)
+            return ["punkst", *_pr.tiles2rois_args(M.punkst_src(gall), geo, out, decodes,
+                                                   [int(ly.n_labels) for ly in layers], threads=tools.threads())]
+
+        if not M._cached_run(cmd, prefix, exts=T2R_EXTS, refresh=refresh):
+            continue   # dry-run
+        one = _rs.read(prefix, {ly.decode_id: ly.id for ly in layers}, ["roi"])
+        genes[reg.name] = one.genes.get("roi", {})
+        fac.append(one.factors.assign(roi=reg.name))
+        gf.append(one.gene_factors.assign(roi=reg.name))
+        files[reg.name] = str(prefix)
+        shares = {}
+        for ly in layers:
+            g = one.factors[one.factors["model"] == ly.id]
+            if len(g):
+                tot, un = float(g["total_count"].iloc[0]), float(g["unassigned_count"].iloc[0])
+                shares[ly.decode_id] = (tot - un, tot)
+        M.check_export_labels(ds, f"{prefix}.factor_counts.tsv", shares)
+    if tools.is_dry_run():
+        return None
+    return _rs.Sums([r.name for r in regs], genes, pd.concat(fac, ignore_index=True),
+                    pd.concat(gf, ignore_index=True), "tiles2rois", files)
+
+
+def composition_tiles2rois(ds, layers, regs, hard=False, refresh=False):
+    """Composition (COMPOSITION_COLS + total_count labeled_mass sample dataset) of decode Layers over ROIs from
+    roi_sums, without a molecule table; None in dry-run. An ROI without molecules has no rows. attrs: n_genes
+    {roi: genes with molecules}, sources {layer: 'punkst tiles2rois'}, layers."""
+    sums = roi_sums(ds, layers, regs, refresh=refresh)
+    if sums is None:
+        return None
+    comp = _comp.composition_from_sums(sums, [_LiteLayer(ly) for ly in layers], hard=hard, identity=_identity(ds),
+                                       note=log.warning)
+    comp.attrs.update(sources={ly.id: TILES2ROIS for ly in layers}, layers=[ly.id for ly in layers])
+    return comp
+
+
+def pseudobulk_tiles2rois(ds, layer, regs, hard=False, refresh=False):
+    """({roi: DataFrame gene, 0..n-1}, Sums) of one decode Layer over ROIs from roi_sums: hard counts (hard, or a
+    Layer with one label per molecule), else the posterior-weighted sum over K1..K3; the genes observed in the ROI,
+    sorted. An ROI without molecules is left out. (None, None) in dry-run."""
+    sums = roi_sums(ds, [layer], regs, refresh=refresh)
+    if sums is None:
+        return None, None
+    value = "hard_count" if hard or layer.hard else "soft_mass"
+    return {r: sums.gene_table(r, layer.id, value, layer.n_labels) for r in sums.regions if sums.total(r) > 0}, sums
+
+
+# ---------------------------------------------------------------- two decode Layers joined by punkst (prob-dot)
+
+PROBDOT_PAIRED = "punkst tile-op --prob-dot --prob-dot-paired on the genes PMTiles"
+PD_EXTS = (".0v1.cross.tsv", ".coverage.tsv")
+
+
+def crosstab_punkst_unavailable(ds, la, lb, regs, route):
+    """None when crosstab_punkst can give the crosstab of these two Layers (resolved) over these Regions, else why
+    not (text): two decode Layers, ROIs with an outline, the pmtiles Route and punkst v0.1.6."""
+    why = roi_sums_unavailable(ds, [la, lb], regs, route)
+    if why:
+        return why
+    if not _pr.has_v016(tools.find_binary("punkst"), "tile-op"):
+        return "punkst is older than v0.1.6 (tile-op has no --prob-dot-paired)"
+    return None
+
+
+def crosstab_punkst(ds, la, lb, regs, refresh=False):
+    """Crosstab (CROSSTAB_COLS + total both_coverage sample dataset) of two decode Layers over ROIs from punkst
+    itself: one `tile-op --prob-dot --prob-dot-paired --geojson ROI` call per Region on the Sample's genes_all.pmtiles
+    (cached in the Region's cache folder as pd.<a>+<b>.*), no molecule table. joint is punkst's sum of count x P_a
+    x P_b over the stored ranks, log10p its two-sided 1-df chi-square of each pair and log2or the log2 odds ratio;
+    both_coverage = molecules labelled in both / molecules of the ROI. punkst decides which molecules are inside
+    (as tiles2rois). The rows and the other columns are cartoagent-lite's (crosstab.crosstab_from_prob_dot). None
+    in dry-run. An ROI without molecules has no rows."""
+    from shapely.geometry import mapping
+    from cartoagent import molecules as M   # lazy: data layer
+    gall = ds.genes_pmtiles()
+    if gall is None:
+        raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
+    M.check_genes_all(ds)
+    tag = f"pd.{M.safe_name(la.decode_id)}+{M.safe_name(lb.decode_id)}"
+    tables = {}
+    for reg in regs:
+        d = reg.dir(ds)
+        prefix, geo = d / tag, d / "t2r.roi.geojson"
+        if not tools.is_dry_run() and not geo.exists():
+            try:
+                _rs.region_file([("roi", {"geometry": mapping(reg.roi.geom)})], geo)
+            except _rs.SumsError as e:
+                raise UserFixableError(f"ROI {reg.name}: {e}") from None
+
+        def cmd(out, geo=geo):
+            M.require_online(gall)
+            return ["punkst", *_pr.prob_dot_paired_args(M.punkst_src(gall), la.decode_id, lb.decode_id,
+                                                        int(la.n_labels), int(lb.n_labels), out, roi_file=geo,
+                                                        threads=tools.threads())]
+
+        if M._cached_run(cmd, prefix, exts=PD_EXTS, refresh=refresh):
+            tables[reg.name] = _xt.read_prob_dot(prefix)
+    if tools.is_dry_run():
+        return None
+    ct, _summ = _xt.crosstab_from_prob_dot(tables, _LiteLayer(la), _LiteLayer(lb), identity=_identity(ds),
+                                           note=log.warning)
+    return ct
+
+
 # ---------------------------------------------------------------- segmentation metrics
 
 SEG_COLS = ["roi", "cell_layer", "metric", "layer", "K", "name", "value", "count", "area_um2", "note"]
@@ -513,6 +670,8 @@ def add_log10p(ct, df, ds, a, b, hard=False, workdir=None):
         lp = pd.Series(pd_t["log10p"].to_numpy(), index=pk)
         jt = pd.Series(pd_t["Joint"].to_numpy(), index=pk)
         ct.loc[sel, "log10p"] = lp.reindex(key).to_numpy()
+        if "log2OR" in pd_t.columns and "log2or" in ct.columns:   # punkst's log2 odds ratio of the same test
+            ct.loc[sel, "log2or"] = pd.Series(pd_t["log2OR"].to_numpy(), index=pk).reindex(key).to_numpy()
         ours = ct.loc[sel, "joint"].to_numpy()
         theirs = jt.reindex(key).fillna(0).to_numpy()
         missing = len(pk.difference(key))
