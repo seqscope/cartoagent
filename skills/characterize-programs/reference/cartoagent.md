@@ -17,6 +17,18 @@ with its top genes" is `info --factors` and `markers`, "on the panel" is `info -
 is `coloc`, `coloc calls`, `plot coloc` and `plot neighbours`, and the draft name goes into the Names table
 ([cartoagent/naming.md](cartoagent/naming.md)).
 
+**What lies around a factor, and how far apart two factors are** (`SKILL.md`, section 5, the last part): cartoagent
+has no command of its own for it, and none is to be written: punkst measures it (`punkst tile-op --shell-surface`),
+and the one wrapper is lite's `shell_surface.py` ([lite.md](lite.md), section 5). Run it with the checkout's Python
+and cartoagent's punkst, with the full `s3://` Catalog address (not an Alias), and write into the `cache/` of a common
+group: `<checkout>/.venv/bin/python <checkout>/lite/cartoagent_lite/shell_surface.py --dataset <address> --model
+<model> --focal <K> --radii 10,20,50 --punkst <checkout>/extern/punkst/bin/punkst --out-dir <cache>/<topic> --work
+<cache>/work`. It leaves no Record: say so, and keep its settings file with the result. How it differs from `coloc`:
+`coloc` counts pairs of pixels inside regions against a null fitted in windows and gives calls; the shell and
+outline tables are punkst's sums over a whole Sample or a region, with no null. `coloc`'s ring (`--band
+ring:A-B`) is a band of pair distances, not a shell around patches. Use both for a claim, never one in place of
+the other, and never a third count of your own.
+
 **Scope in full.** Work out what one or a few labels of a layer are (a pixel-level program/factor, a segmentation
 cell cluster, an external label) or which label carries a named biology, with cartoagent: marker genes (`markers`,
 `plot markers`), panel gaps (`info -g`) and surrogate markers (`genes enrich`), size and location (`composition`,

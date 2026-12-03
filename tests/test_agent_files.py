@@ -15,7 +15,9 @@ SKILLS = REPO / "skills"
 SKILL_DIRS = (".claude/skills", ".agents/skills", ".github/skills")
 MAX_INSTRUCTIONS_BYTES = 24_000      # the smallest per-file limit among the agents that read AGENTS.md
 MAX_DESCRIPTION_CHARS = 450          # one skill
-MAX_DESCRIPTIONS_TOTAL = 8_000       # all skills: the smallest budget a tool gives its list of skills (Codex)
+MAX_DESCRIPTIONS_TOTAL = 16_000      # all skills: about what Codex (2% of the context window) gives its list on a
+                                     # 200,000-token window; Claude Code gives 1% and then drops descriptions of the
+                                     # least used skills (docs/adr/0017-any-coding-agent.md)
 INSTRUCTION_NAMES = {"agents.md", "claude.md", "gemini.md"}
 SKIP_DIRS = {".git", ".venv", "site", "extern", "node_modules", "__pycache__", ".pytest_cache"}
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")

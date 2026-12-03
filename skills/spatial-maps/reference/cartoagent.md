@@ -10,10 +10,23 @@ cartoagent has: the Dataset may be an Alias of the Runbook, the molecules are ca
 the source, every run leaves a Record, and many more kinds of map are drawn. In `SKILL.md`, "the box" is `--bbox`
 here and "the micrometres per pixel" is `--scale`.
 
-**What only cartoagent draws today** (the lite script will gain them in this order): a whole Sample, the majority
+**What only cartoagent draws today** (the lite script will gain them in this order): a whole Sample from its
+molecules, the majority
 label per pixel (`--pixel-mode majority`) and `--mask-roi`; orientation (`--orient yup`, `--rotate-deg`);
 molecule maps (`draw molecules`); image rasters (`draw raster`); panels (`plot panel`); hexagons and cells (`draw
 hex`, `draw cells`). The interactive map stays here.
+
+**Views across Samples, and a whole section** (`SKILL.md`, section 7). One window per Sample is `roi detect --shape
+window --size W,H -s <sample>` (per Sample; hosts, genes scored on molecules, several windows, windows inside an
+ROI and Parameter files are cartoagent's), then `draw ...` of each window at one `--scale`, then `plot panel
+--same-scale` for the grid; the whole section is `draw raster` or `draw hex` of the Sample, and `plot panel
+--overview` marks the fields on it.
+Lite's `sample_views.py` ([lite.md](lite.md), section 5) does the plain version in one run and writes no Record:
+its `windows` picks one window per Sample from the hexagons with the same sums and the same pick rule
+(`box_sum`, `pick_windows`, which `roi detect --shape window` now takes from lite), and its `overview` reads the
+Catalog's ready-made factor picture. Its window is a block of whole grid cells with the mean over all hexagons;
+`roi detect` adds hosts, the gene score and the Record. Use the commands inside a Runbook; use the script only when
+the user asks for the quick view.
 
 **Scope in full.** Draw pixel-aligned spatial maps of a Dataset with cartoagent: factors, segmentation clusters,
 external labels, genes, cell or square polygons, hexagons, jittered molecules and raster PMTiles (DAPI, H&E, model

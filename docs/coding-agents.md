@@ -359,8 +359,10 @@ These can only be settled by running each tool; the [first analysis](first-analy
 - Whether Copilot, Cursor and Gemini CLI follow the links in the skills folders (the fallback
   is `--copy-skills`, in a Workspace).
 - Whether every tool shows every skill description in full. Codex limits the list of skills it shows the
-  model (to 2% of the model's context window, or 8,000 characters when it does not know the window). The
-  descriptions of the cartoagent skills are about 7,800 characters together, under the smaller of the two;
+  model to 2% of the model's context window (8,000 characters only when it does not know the window; the setting
+  `skills.max_context_tokens` gives another value). Claude Code gives the list 1% of the context window (the
+  setting `skillListingBudgetFraction` gives another share): it always lists every skill name and drops the
+  descriptions of the skills used least. cartoagent keeps its descriptions under 16,000 characters together;
   the limits of the other tools are not documented. If an agent does not pick a skill by itself, name the
   skill in your prompt or ask it to read the skill file.
 - Whether notebooks run without a local connection under Codex's and Antigravity's own sandboxes. We tested

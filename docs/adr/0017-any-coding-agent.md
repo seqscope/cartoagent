@@ -29,9 +29,13 @@ files, and to read `AGENTS.md`.
   to keep in step.
 - **Skill front matter holds only `name` and `description`**, inside the limits of the shared Agent Skills
   format (name = folder name, description at most 1024 characters, `SKILL.md` under 500 lines). A test holds it.
-- **Skill descriptions are short** (at most 450 characters each, under 8,000 together): a tool shows its model
-  the list of Skills within a budget (Codex: 2% of the context window, or 8,000 characters) and cuts what is
-  beyond it, the named requests first. The longer text is the first paragraph of each Skill's body.
+- **Skill descriptions are short** (at most 450 characters each, under 16,000 together since 2026-12-03; 8,000
+  before): a tool shows its model the list of Skills within a budget and cuts what is beyond it, the ends of
+  descriptions first, so the key use comes first. Codex: 2% of the context window (about 16,000 characters on a
+  200,000-token window), 8,000 characters only when it does not know the window, and `skills.max_context_tokens`
+  sets another value. Claude Code: 1% of the context window by default (`skillListingBudgetFraction`); every skill
+  name stays listed and the descriptions of the least used skills are dropped first. The longer text is the first
+  paragraph of each Skill's body.
 - **No page for people is named `agents.md`**: on a file system that ignores letter case a tool reads it as a
   nested `AGENTS.md`. The page is `docs/coding-agents.md`; a test holds the rule.
 - **The kernel's connection file is kept in the cache** (`<Workspace>/cache/kernels`), so that `notebook run`

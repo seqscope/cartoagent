@@ -9,8 +9,18 @@ compute with the same code as the lite scripts (`axis_profile.py`, `axis_trace.p
 layers the tables hold the same rows and numbers, and the band and zone outlines are the same. Differences: cartoagent
 cuts the band and zones to the `-r` ROIs (shapely), runs `axis-options` on several Tissue sections (`--sections`), takes
 tuned values from a Parameter file, exits 3 with the chain options, and writes a Record; `plot profile` draws its own
-figure (label groups, colour tables, Figure specs, the s × d heatmap), where lite draws a plain one. `profile band`,
-`profile distance` and `profile meta` are cartoagent's alone. In `SKILL.md`, "the labels along an axis" is `profile
+figure (label groups, colour tables, Figure specs, the s × d heatmap), where lite draws a plain one. `profile
+distance` computes with lite's `distance_profile.py` too: the grid, the structures and their distance fields, the
+units, the band profile and the draws of the shuffled null are lite's, and the trend test and the empirical p are
+lite's `stat_tests.py`; cartoagent hands in scipy's image steps and sparse counts (the same numbers, faster on a
+whole Sample). For the same region, structures, host and values the band table and the `frac` and `dens` columns
+are the same rows and numbers as the lite script's. Only cartoagent has: a whole Sample and `-s all`, cells as
+units, `--covariate`, the `minor`, `adj`, `excl`, `near`, `clean`, size and factor-stratified estimates, the paired
+ring contrast, shape fits, the factor tables, `--per-roi`, `--map-image`, Parameter files (its tuned values have no
+default; lite's script has stated defaults) and Records. Lite's script alone takes structures as polygons
+(`--structure-file`). `profile band` and `profile meta` are cartoagent's alone. Which factors lie near which, and
+how far apart two factors are, is not a profile: it is punkst's `tile-op --shell-surface`, run through lite's
+`shell_surface.py` (skill `characterize-programs`, its `reference/cartoagent.md`). In `SKILL.md`, "the labels along an axis" is `profile
 axis` + `plot profile`, "candidate axes" is `profile axis-options` / `axis-pick`, "zones" is `--write-zones`, "a curved
 band" is `profile band`, "the distance to structures" is `profile distance` and its meta-analysis `profile meta`.
 
@@ -25,7 +35,8 @@ to `markers` and `de region` for punkst tests, and honest reporting.
 `profile axis` and `profile band` only **aggregate** (sums, ratios, weighted quantiles of position). Every test of
 a difference between positions goes through zone ROIs and punkst (`composition`, `markers`, `de region`; skill
 `compare-conditions`). `profile distance` is the exception: it tests gene trends with the distance to a structure
-with the quasi-Poisson score test in `cartoagent/stats.py`, because punkst has no such test. Geometry (sign of d,
+with the quasi-Poisson score test (`poisson_trend_score`, kept in `lite/cartoagent_lite/stat_tests.py` and reached
+through `cartoagent/stats.py`), because punkst has no such test. Geometry (sign of d,
 caps, corners, zones): [axis-geometry.md](axis-geometry.md); the cartoagent notes on it are at the end of this page.
 
 `<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell

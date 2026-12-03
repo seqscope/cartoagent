@@ -801,10 +801,11 @@ def window_bins(size, step):
     return max(1, int(math.ceil(w / step - 1e-9))), max(1, int(math.ceil(h / step - 1e-9)))
 
 
-def box_sum(a, wb, hb):
-    """Sum of `a` (rows = y) over every hb x wb window: element (j, i) = window with first row j, first col i."""
-    s = np.pad(a, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    return s[hb:, wb:] - s[:-hb, wb:] - s[hb:, :-wb] + s[:-hb, :-wb]
+# box_sum and pick_windows are cartoagent-lite's (cartoagent_lite/sample_views.py, which picks one window per Sample
+# with them; docs/adr/0022-cartoagent-lite-is-the-base.md), kept once.
+_sv = _lite.load("sample_views", needs=("box_sum", "pick_windows"))
+box_sum = _sv.box_sum
+pick_windows = _sv.pick_windows
 
 
 def _check_window(grid, wb, hb):
@@ -912,26 +913,6 @@ def window_reach(bounds, size, min_inside, cell):
     than its own size)."""
     px, py = (min(float(s), (1.0 - float(min_inside)) * float(s) + 2.0 * float(cell)) for s in size)
     return (bounds[0] - px, bounds[1] - py, bounds[2] + px, bounds[3] + py)
-
-
-def pick_windows(score, tissue, valid, wb, hb, top, min_tissue, tiebreak=None):
-    """Greedy non-overlapping picks: the best window whose tissue is >= min_tissue x the fullest window's, then
-    the best one not overlapping any pick, and so on, up to `top`. Equal scores go to the window with the larger
-    `tiebreak` (default: tissue), not to the first in the grid (the section's edge). Returns [(j, i, score)] and
-    the gate mask."""
-    ok = valid & (tissue >= min_tissue * tissue.max()) & np.isfinite(score)
-    s = np.where(ok, score, -np.inf)
-    tb = tissue if tiebreak is None else tiebreak
-    picks = []
-    for _ in range(int(top)):
-        if not np.isfinite(s).any():
-            break
-        best = s.max()
-        tie = s >= best - 1e-9 * max(1.0, abs(best))
-        j, i = np.unravel_index(int(np.argmax(np.where(tie, tb, -np.inf))), s.shape)
-        picks.append((int(j), int(i), float(s[j, i])))
-        s[max(0, j - hb + 1):j + hb, max(0, i - wb + 1):i + wb] = -np.inf   # every window overlapping this one
-    return picks, ok
 
 
 def window_rect(grid, j, i, wb, hb, size):

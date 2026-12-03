@@ -199,14 +199,17 @@ Workspace), write them with the checkout's path in front.
   the naming loop (`catalog.py`, `anatomy_gate.py`, `factor_catalog.py`), and the steps of `domains partition |
   subfloor` and the parts of `cartoagent/tissue/` that are the same code (`domains.py`, `partition.py`, `kit.py`, `peel.py`,
   `tree_regions.py`), and the clusters of squares and cells placed on Visium HD records by position (`position_labels.py`),
-  and the reading of hexagons and cell outlines (`pmtiles_read.py`).
+  and the reading of hexagons and cell outlines (`pmtiles_read.py`), and the structures, units, bands and trend test
+  of `profile distance` (`distance_profile.py`, `stat_tests.py`), and the window sums of `roi detect --shape window`
+  (`sample_views.py`). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
+  `shell_surface.py`: cartoagent has no command of its own for it.
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
   only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding
   agent accepts it. Keep a description short (at most 450 characters: what the skill is for, then
-  `Use for "..."` with the most telling requests) and all descriptions together under 8,000 characters, the
-  smallest budget a coding agent gives its list of skills; the rest goes into the first lines of the body.
+  `Use for "..."` with the most telling requests) and all descriptions together under 16,000 characters; a
+  coding agent cuts its list of skills from the end, so the key use comes first, and the rest goes into the body.
   `tests/test_agent_files.py` checks it.
 - No file below the root may be named `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in any letter case (a docs page
   `agents.md` is read as instructions on a file system that ignores case); the same test checks it.

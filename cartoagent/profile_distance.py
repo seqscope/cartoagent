@@ -83,20 +83,30 @@ band_coords).
 import logging
 from dataclasses import dataclass, field
 
+import functools
+
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from scipy import ndimage
 
-from cartoagent import stats
+from cartoagent import lite as _lite, stats
 from cartoagent.errors import UserFixableError
 
 log = logging.getLogger("cartoagent")
 
+# The grid, the structures and their distance fields, the units, the band profile and the draws of the shuffled
+# null are cartoagent-lite's (cartoagent_lite/distance_profile.py; docs/adr/0022-cartoagent-lite-is-the-base.md),
+# kept once. Lite does the image steps with numpy; here scipy's are handed in (ScipyOps: the same results, faster on
+# a whole Sample), and the counts are sparse (sparse_matrix). Lite's error is turned into UserFixableError (exit 4).
+_dp = _lite.load("distance_profile", needs=(
+    "xform", "Frame", "Fields", "structure_fields", "Units", "make_units", "keep_units", "subset_units",
+    "band_labels", "parse_bands", "band_index", "band_profile", "shuffled_masks", "BAND_COLS", "UNIT_COLS"))
+
 MOD = "profile_distance"
-GRID_UM = 5.0
-XFORM_OFFSET_UM = 20.0
-FAR = 1e6                     # um: distance to a mask that does not exist
+GRID_UM = _dp.GRID_UM
+XFORM_OFFSET_UM = _dp.XFORM_OFFSET_UM
+FAR = _dp.FAR                 # um: distance to a mask that does not exist
 SHAPE_EDGES = (0, 10, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500, 700, 1000)
 LAMBDA_GRID = (5, 10, 15, 20, 30, 40, 60, 80, 100, 150, 200, 300, 500)
 STEP_GRID = (20, 40, 60, 80, 100, 150, 200)
@@ -164,298 +174,94 @@ PARAMS = {
 }
 
 
-def xform(d, offset=XFORM_OFFSET_UM):
-    """Distance covariate: log2((d + offset) / offset); beta = log change per doubling of (d + offset)."""
-    return np.log2((np.asarray(d, float) + offset) / offset)
+def _exit4(fn):
+    """fn with lite's DistanceProfileError turned into UserFixableError (exit 4), same sentence."""
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except _dp.DistanceProfileError as e:
+            raise UserFixableError(str(e)) from None
+    return wrapped
 
 
-# ================================================================ 1-2 grid, structures, distance fields
+class ScipyOps:
+    """The image steps of lite's structure_fields with scipy.ndimage (lite's own are numpy and give the same)."""
 
-@dataclass
-class Frame:
-    """A square grid in um: cell [ix, iy] covers x0 + ix * grid .. and y0 + iy * grid .. (arrays are [x, y])."""
-    x0: float
-    y0: float
-    nx: int
-    ny: int
-    grid: float = GRID_UM
+    @staticmethod
+    def gaussian(a, sigma):
+        return ndimage.gaussian_filter(a, sigma)
+
+    @staticmethod
+    def closing(mask):
+        return ndimage.binary_closing(mask, iterations=1)
+
+    @staticmethod
+    def opening(mask, iterations=1):
+        return ndimage.binary_opening(mask, iterations=iterations)
+
+    @staticmethod
+    def fill_holes(mask):
+        return ndimage.binary_fill_holes(mask)
+
+    @staticmethod
+    def label(mask):
+        return ndimage.label(mask)
+
+    @staticmethod
+    def distance(target):
+        return ndimage.distance_transform_edt(~target) if target.any() else None
+
+    @staticmethod
+    def nearest_index(target):
+        idx = ndimage.distance_transform_edt(~target, return_distances=False, return_indices=True)
+        return idx[0], idx[1]
+
+
+def sparse_matrix(w, rows, cols, shape):
+    """Units x genes counts as CSR (lite builds a dense array)."""
+    X = sp.csr_matrix((w, (rows, cols)), shape=shape)
+    X.sum_duplicates()
+    return X
+
+
+xform = _dp.xform
+Fields = _dp.Fields
+Units = _dp.Units
+UNIT_COLS = _dp.UNIT_COLS
+keep_units = _dp.keep_units
+subset_units = _dp.subset_units
+
+
+class Frame(_dp.Frame):
+    """Lite's grid, with cartoagent's error."""
 
     @classmethod
     def around(cls, x, y, grid=GRID_UM):
-        """The grid around points, with two empty cells of margin on each side."""
-        x, y = np.asarray(x, float), np.asarray(y, float)
-        if not len(x):
-            raise UserFixableError("no molecules to grid")
-        x0, y0 = float(x.min()) - 2 * grid, float(y.min()) - 2 * grid
-        return cls(x0, y0, int((x.max() - x0) // grid) + 3, int((y.max() - y0) // grid) + 3, float(grid))
-
-    @property
-    def shape(self):
-        return (self.nx, self.ny)
-
-    def index(self, x, y):
-        ix = ((np.asarray(x, float) - self.x0) // self.grid).astype(np.int64)
-        iy = ((np.asarray(y, float) - self.y0) // self.grid).astype(np.int64)
-        return ix, iy
-
-    def hist(self, x, y, w=None):
-        """Counts (or summed weights) per grid cell."""
-        ix, iy = self.index(x, y)
-        ok = (ix >= 0) & (iy >= 0) & (ix < self.nx) & (iy < self.ny)
-        H = np.zeros(self.shape)
-        np.add.at(H, (ix[ok], iy[ok]), np.asarray(w, float)[ok] if w is not None else 1.0)
-        return H
-
-    def lookup(self, arr, x, y):
-        """Values of a grid array at points (clipped to the grid)."""
-        ix, iy = self.index(x, y)
-        return arr[np.clip(ix, 0, self.nx - 1), np.clip(iy, 0, self.ny - 1)]
-
-    def to_dict(self):
-        return {"x0": self.x0, "y0": self.y0, "nx": self.nx, "ny": self.ny, "grid_um": self.grid}
-
-
-@dataclass
-class Fields:
-    """The result of structure_fields: masks, labels and distance fields on the frame, plus tables."""
-    frame: Frame
-    structure_lab: np.ndarray
-    small_lab: np.ndarray
-    tissue: np.ndarray
-    d_structure: np.ndarray
-    d_small: np.ndarray
-    d_edge: np.ndarray
-    near_id: np.ndarray
-    near_diam: np.ndarray
-    signal_density: np.ndarray
-    cov_masks: dict = field(default_factory=dict)
-    cov_dist: dict = field(default_factory=dict)
-    structures: pd.DataFrame = None
-    qc: dict = field(default_factory=dict)
-
-    def distances(self, x, y):
-        """{d_structure, d_small, d_edge, d_<cov>.., near_id, near_diam} at points."""
-        f = self.frame
-        out = {"d_structure": f.lookup(self.d_structure, x, y), "d_small": f.lookup(self.d_small, x, y),
-               "d_edge": f.lookup(self.d_edge, x, y)}
-        for name, d in self.cov_dist.items():
-            out[f"d_{name}"] = f.lookup(d, x, y)
-        out["near_id"] = f.lookup(self.near_id, x, y)
-        out["near_diam"] = f.lookup(self.near_diam, x, y)
-        return out
-
-    def in_structure(self, x, y):
-        return self.frame.lookup(self.structure_lab, x, y) > 0
-
-    def in_tissue(self, x, y):
-        return self.frame.lookup(self.tissue, x, y) > 0
-
-    def arrays(self):
-        """Every grid array, for an npz."""
-        out = {"structure_lab": self.structure_lab.astype(np.int32), "small": self.small_lab.astype(np.uint8),
-               "tissue": self.tissue.astype(np.uint8), "d_structure": self.d_structure.astype(np.float32),
-               "d_small": self.d_small.astype(np.float32), "d_edge": self.d_edge.astype(np.float32),
-               "near_id": self.near_id.astype(np.int32), "near_diam": self.near_diam.astype(np.float32),
-               "signal_density": self.signal_density.astype(np.float32)}
-        for name in self.cov_masks:
-            out[f"mask_{name}"] = self.cov_masks[name].astype(np.uint8)
-            out[f"d_{name}"] = self.cov_dist[name].astype(np.float32)
-        return out
+        return _exit4(super().around)(x, y, grid)
 
 
 def _edt(mask, grid):
     """Distance (um) of every cell to the nearest True cell of mask; FAR everywhere when the mask is empty."""
-    if not mask.any():
-        return np.full(mask.shape, FAR)
-    return ndimage.distance_transform_edt(~mask) * grid
+    return _dp._edt(mask, grid, ScipyOps)
 
 
 def structure_fields(frame, H_all, H_signal, sigma_um, min_fraction, min_density, min_area_um2, min_count,
                      tissue_sigma_um=20.0, tissue_rel=0.15, covariates=None, cov_min_fraction=None,
                      cov_min_density=None, signal_parts=None):
-    """Structure mask, components, tissue mask and distance fields from raw count grids ([x, y] arrays on frame).
-
-    H_all: every molecule; H_signal: the structure signal; covariates: {name: count grid} of covariate masks
-    (smoothed share of the local molecules >= cov_min_fraction and density >= cov_min_density, opened once);
-    signal_parts: {name: count grid} (e.g. one per structure gene) whose in-structure shares go to the QC.
-    Source: islet_distance.py islets_core (duct/vessel/stroma/immune became named covariates)."""
-    g = frame.grid
-    sig = sigma_um / g
-    Hall_s = ndimage.gaussian_filter(H_all, sig)
-    Hsig_s = ndimage.gaussian_filter(H_signal, sig)
-    dens = Hsig_s / g ** 2
-    frac = Hsig_s / np.maximum(Hall_s, 1e-9)
-    mask = (dens >= min_density) & (frac >= min_fraction)
-    mask = ndimage.binary_closing(mask, iterations=1)
-    mask = ndimage.binary_fill_holes(mask)
-    lab, n = ndimage.label(mask)
-    idx_all = np.arange(1, n + 1)
-    areas = np.asarray(ndimage.sum(np.ones_like(H_all), lab, index=idx_all), float) * g ** 2 if n else np.zeros(0)
-    sums = np.asarray(ndimage.sum(H_signal, lab, index=idx_all), float) if n else np.zeros(0)
-    keep = (areas >= min_area_um2) & (sums >= min_count)
-    new_id = np.zeros(n + 1, dtype=lab.dtype)
-    new_id[1:][keep] = np.arange(1, int(keep.sum()) + 1)
-    structure_lab = new_id[lab]
-    small_lab = ((lab > 0) & (structure_lab == 0)).astype(lab.dtype)
-    parts = signal_parts or {}
-    psum = {name: np.asarray(ndimage.sum(Hp, lab, index=idx_all), float) for name, Hp in parts.items()} if n else {}
-    coms = ndimage.center_of_mass(np.ones_like(H_all), lab, index=idx_all) if n else []
-    rows, j = [], 0
-    for i in range(n):
-        if keep[i]:
-            j += 1
-            rows.append({"structure": j, "x_um": round(frame.x0 + coms[i][0] * g, 1),
-                         "y_um": round(frame.y0 + coms[i][1] * g, 1), "area_um2": round(float(areas[i]), 0),
-                         "diameter_um": round(2 * np.sqrt(areas[i] / np.pi), 1),
-                         "signal_count": int(round(float(sums[i]))),
-                         **{f"count_{name}": int(round(float(psum[name][i]))) for name in psum}})
-    structures = pd.DataFrame(rows, columns=["structure", "x_um", "y_um", "area_um2", "diameter_um", "signal_count"]
-                              + [f"count_{name}" for name in parts])
-    # tissue mask and edge distance
-    tis = ndimage.gaussian_filter(H_all, tissue_sigma_um / g)
-    thr = tissue_rel * np.median(tis[tis > 0]) if (tis > 0).any() else 0
-    tissue = ndimage.binary_fill_holes(tis > thr)
-    tissue = ndimage.binary_opening(tissue, iterations=2)
-    d_structure = _edt(structure_lab > 0, g)
-    d_small = _edt(small_lab > 0, g)
-    d_edge = ndimage.distance_transform_edt(tissue) * g
-    if j:
-        idx = ndimage.distance_transform_edt(structure_lab == 0, return_distances=False, return_indices=True)
-        near = structure_lab[idx[0], idx[1]]
-    else:
-        near = np.zeros(frame.shape, dtype=structure_lab.dtype)
-    diam = np.zeros(j + 1)
-    if j:
-        diam[1:] = structures["diameter_um"].to_numpy()
-    near_diam = diam[near]
-    cov_masks, cov_dist = {}, {}
-    for name, Hc in (covariates or {}).items():
-        Hc_s = ndimage.gaussian_filter(Hc, sig)
-        mc = (Hc_s / np.maximum(Hall_s, 1e-9) >= cov_min_fraction) & (Hc_s / g ** 2 >= cov_min_density)
-        mc = ndimage.binary_opening(mc, iterations=1)
-        cov_masks[name] = mc
-        cov_dist[name] = _edt(mc, g)
-    inside, insmall = structure_lab > 0, small_lab > 0
-    n_sig = float(H_signal.sum())
-    qc = {"n_structures": int(j), "n_small_components": int((~keep).sum()),
-          "structure_area_mm2": round(float(areas[keep].sum() / 1e6), 4) if j else 0.0,
-          "tissue_area_mm2": round(float(tissue.sum() * g ** 2 / 1e6), 4),
-          "signal_molecules": int(round(n_sig)),
-          "signal_in_structures": round(float(H_signal[inside].sum() / max(n_sig, 1)), 4),
-          "signal_in_small": round(float(H_signal[insmall].sum() / max(n_sig, 1)), 4),
-          "all_in_structures": round(float(H_all[inside].sum() / max(float(H_all.sum()), 1)), 5),
-          "median_structure_diameter_um": float(structures["diameter_um"].median()) if j else None,
-          "covariate_area_mm2": {k: round(float(m.sum() * g ** 2 / 1e6), 4) for k, m in cov_masks.items()}}
-    for name, Hp in parts.items():
-        qc[f"{name}_in_structures"] = round(float(Hp[inside].sum() / max(float(Hp.sum()), 1)), 4)
-    return Fields(frame, structure_lab, small_lab, tissue, d_structure, d_small, d_edge, near, near_diam, dens,
-                  cov_masks, cov_dist, structures, qc)
-
-
-# ================================================================ 3 units
-
-@dataclass
-class Units:
-    """Analysis units: a table (one row per unit), host gene counts X (units x genes, CSR), the exposure t (host
-    total per unit over every gene), host-factor counts F (units x strata factors) and the strata factor ids."""
-    table: pd.DataFrame
-    X: sp.csr_matrix
-    t: np.ndarray
-    F: np.ndarray
-    strata: list
-    kind: str
-
-
-UNIT_COLS = ["unit", "x", "y", "n_all", "n_host", "host_frac", "n_cells"]
+    """Lite's structure_fields with scipy's image steps: structure mask, components, tissue mask and distance
+    fields from raw count grids ([x, y] arrays on frame)."""
+    return _dp.structure_fields(frame, H_all, H_signal, sigma_um, min_fraction, min_density, min_area_um2,
+                                min_count, tissue_sigma_um=tissue_sigma_um, tissue_rel=tissue_rel,
+                                covariates=covariates, cov_min_fraction=cov_min_fraction,
+                                cov_min_density=cov_min_density, signal_parts=signal_parts, ops=ScipyOps)
 
 
 def make_units(kind, x, y, gene, count, fields, n_genes, host=None, strata_code=None, strata=(), cell=None,
                bin_um=20.0):
-    """Units of one kind ('bins' or 'cells') from the molecules (port of islet_distance.py make_units).
-
-    gene: gene code per molecule (0..n_genes-1); host: bool per molecule (None = every molecule); strata: the host
-    factor ids, strata_code: the index into strata (-1 = none) per molecule; cell: cell index per molecule (-1 = no cell).
-    bins: X = host molecules per gene, exposure = their total. cells: X = every molecule of the cell, exposure =
-    the cell's total. The table carries the distances at the unit centre (cell: count-weighted centroid) and
-    `base_keep` (centre outside structures, no molecule of the unit inside one, bins: centre in tissue)."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    cnt = np.asarray(count, float)
-    gene = np.asarray(gene, np.int64)
-    strata = list(strata or [])
-    n_strata = len(strata)
-    host = np.ones(len(x), bool) if host is None else np.asarray(host, bool)
-    sc = np.full(len(x), -1) if strata_code is None else np.asarray(strata_code, np.int64)
-    in_struct = fields.in_structure(x, y)
-    f = fields.frame
-    if kind == "bins":
-        bx = ((x - f.x0) // bin_um).astype(np.int64)
-        by = ((y - f.y0) // bin_um).astype(np.int64)
-        nby = int(by.max()) + 1 if len(by) else 1
-        ub, inv = np.unique(bx * nby + by, return_inverse=True)
-        inv = inv.ravel()
-        nu = len(ub)
-        n_cells = np.zeros(nu)
-        if cell is not None and (np.asarray(cell) >= 0).any():
-            c = np.asarray(cell, np.int64)
-            mc = c >= 0
-            ncell = int(c.max()) + 1
-            pair = np.unique(inv[mc] * ncell + c[mc])
-            n_cells = np.bincount(pair // ncell, minlength=nu).astype(float)
-        cx = f.x0 + (ub // nby + 0.5) * bin_um
-        cy = f.y0 + (ub % nby + 0.5) * bin_um
-        sel = host
-        Xg_rows, Xg_cols, Xg_w = inv[sel], gene[sel], cnt[sel]
-        centre_ok = ~fields.in_structure(cx, cy) & fields.in_tissue(cx, cy)
-    elif kind == "cells":
-        if cell is None or not (np.asarray(cell) >= 0).any():
-            raise UserFixableError("--units cells: the molecules carry no cell ids (a platform without "
-                                   "segmentation, or no cell model); use --units bins:UM")
-        c = np.asarray(cell, np.int64)
-        mc = c >= 0
-        x, y, cnt, gene, host, sc, in_struct = x[mc], y[mc], cnt[mc], gene[mc], host[mc], sc[mc], in_struct[mc]
-        ub, inv = np.unique(c[mc], return_inverse=True)
-        inv = inv.ravel()
-        nu = len(ub)
-        tot = np.bincount(inv, weights=cnt, minlength=nu)
-        cx = np.bincount(inv, weights=x * cnt, minlength=nu) / np.maximum(tot, 1e-12)
-        cy = np.bincount(inv, weights=y * cnt, minlength=nu) / np.maximum(tot, 1e-12)
-        n_cells = np.ones(nu)
-        Xg_rows, Xg_cols, Xg_w = inv, gene, cnt
-        centre_ok = ~fields.in_structure(cx, cy)
-    else:
-        raise UserFixableError(f"unknown unit kind '{kind}' (bins or cells)")
-    n_all = np.bincount(inv, weights=cnt, minlength=nu)
-    n_host = np.bincount(inv[host], weights=cnt[host], minlength=nu)
-    n_struct = np.bincount(inv[in_struct], weights=cnt[in_struct], minlength=nu)
-    X = sp.csr_matrix((Xg_w, (Xg_rows, Xg_cols)), shape=(nu, n_genes))
-    X.sum_duplicates()
-    t = np.asarray(X.sum(axis=1)).ravel()
-    Fm = np.zeros((nu, n_strata))
-    if n_strata:
-        m = host & (sc >= 0)
-        Fm = sp.csr_matrix((cnt[m], (inv[m], sc[m])), shape=(nu, n_strata)).toarray()
-    D = fields.distances(cx, cy)
-    tab = pd.DataFrame({"unit": ub if kind == "cells" else np.arange(nu), "x": cx, "y": cy, "n_all": n_all,
-                        "n_host": n_host, "host_frac": n_host / np.maximum(n_all, 1), "n_cells": n_cells, **D,
-                        "base_keep": centre_ok & (n_struct == 0)})
-    return Units(tab, X, t, Fm, strata, kind)
-
-
-def keep_units(units, min_count, min_host_fraction=None):
-    """The kept units (a boolean per row): base_keep, >= min_count host molecules and host share >=
-    min_host_fraction (None: no share floor, every molecule is host)."""
-    T = units.table
-    keep = T["base_keep"].to_numpy() & (T["n_host"].to_numpy() >= min_count)
-    if min_host_fraction is not None:
-        keep &= T["host_frac"].to_numpy() >= min_host_fraction
-    return keep
-
-
-def subset_units(units, mask):
-    """Units restricted to the rows of a boolean mask."""
-    mask = np.asarray(mask, bool)
-    return Units(units.table[mask].reset_index(drop=True), units.X[mask], units.t[mask], units.F[mask],
-                 units.strata, units.kind)
+    """Lite's make_units with sparse counts: units of one kind ('bins' or 'cells') from the molecules."""
+    return _exit4(_dp.make_units)(kind, x, y, gene, count, fields, n_genes, host=host, strata_code=strata_code,
+                                  strata=strata, cell=cell, bin_um=bin_um, matrix=sparse_matrix)
 
 
 # ================================================================ 4-5 tests and the shuffled-structure null
@@ -648,7 +454,6 @@ def shuffle_null(units, Xr, xc, C, t, t_ex, fields, opts):
     tissue (else the last of null_tries draws is used); distances are recomputed for the units outside the shifted
     mask and the frac, dens, adj (and excl) tests redone. Returns {estimate: draws x genes z}.
     Source: islet_distance.py run_stats (shuffled-islet null)."""
-    rng = np.random.default_rng(opts.seed)
     f = fields.frame
     lab = fields.structure_lab > 0
     tis = fields.tissue > 0
@@ -660,17 +465,7 @@ def shuffle_null(units, Xr, xc, C, t, t_ex, fields, opts):
         out["excl"] = []
     if not lab.any():
         return {k: np.zeros((0, Xr.shape[1])) for k in out}
-    for _ in range(int(opts.null_n)):
-        L2 = lab
-        for _try in range(int(opts.null_tries)):
-            sh = rng.integers(-lab.shape[0] // 2, lab.shape[0] // 2, 2)
-            k = int(rng.integers(0, 4))
-            R = np.rot90(lab, k)
-            if R.shape != lab.shape:
-                R = np.rot90(lab, 2)
-            L2 = np.roll(np.roll(R, sh[0], 0), sh[1], 1)
-            if (L2 & tis).sum() >= opts.null_min_in_tissue * lab.sum():
-                break
+    for L2 in _dp.shuffled_masks(lab, tis, opts.null_n, opts.null_tries, opts.null_min_in_tissue, opts.seed):
         dn = _edt(L2, f.grid)
         dd = f.lookup(dn, ux, uy)
         ok = ~f.lookup(L2, ux, uy)
@@ -689,50 +484,11 @@ def shuffle_null(units, Xr, xc, C, t, t_ex, fields, opts):
 
 # ================================================================ 6 band profiles, shapes, host factors
 
-def band_labels(edges):
-    """'0-20', .., '>500' for edges e0..en (the last band is open)."""
-    e = [float(v) for v in edges]
-    return [f"{a:g}-{b:g}" for a, b in zip(e[:-1], e[1:])] + [f">{e[-1]:g}"]
-
-
-def parse_bands(spec):
-    """'0,40,100,200' -> [0, 40, 100, 200] (increasing, starting at 0; the last band is open-ended)."""
-    try:
-        v = [float(s) for s in str(spec).split(",") if s.strip()]
-    except ValueError:
-        v = []
-    if len(v) < 2 or v[0] != 0 or any(b <= a for a, b in zip(v, v[1:])):
-        raise UserFixableError(f"--bands needs increasing distances in um starting at 0, e.g. 0,40,100,200; got "
-                               f"'{spec}'")
-    return v
-
-
-def band_index(d, edges):
-    """Band of each distance: i for edges[i] <= d < edges[i+1], len(edges) - 1 for d >= edges[-1]."""
-    return np.digitize(np.asarray(d, float), np.asarray(edges[1:], float))
-
-
-BAND_COLS = ["gene", "band", "d_start", "d_end", "count", "exposure", "units", "per10k", "per_unit"]
-
-
-def band_profile(Xr, t, d, gene_names, edges):
-    """Long table BAND_COLS: per gene and band, the count, the host exposure, the units, per10k (per 10,000 host
-    molecules: composition) and per_unit (mean count per unit: density, or per cell). Empty bands are left out.
-    Source: islet_distance.py band_profile (wide -> long)."""
-    labels = band_labels(edges)
-    b = band_index(d, edges)
-    e = list(edges) + [np.inf]
-    out = []
-    for i, lab in enumerate(labels):
-        s = b == i
-        if not s.any():
-            continue
-        c = np.asarray(Xr[s].sum(axis=0)).ravel()
-        n = float(t[s].sum())
-        out.append(pd.DataFrame({"gene": gene_names, "band": lab, "d_start": e[i], "d_end": e[i + 1], "count": c,
-                                 "exposure": n, "units": int(s.sum()), "per10k": c / max(n, 1) * 1e4,
-                                 "per_unit": c / s.sum()}))
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=BAND_COLS)
+band_labels = _dp.band_labels
+parse_bands = _exit4(_dp.parse_bands)
+band_index = _dp.band_index
+BAND_COLS = _dp.BAND_COLS
+band_profile = _dp.band_profile
 
 
 SHAPE_COLS = ["gene", "best", "aic_flat", "aic_step", "aic_exp", "aic_loglin", "step_d0", "step_ratio",

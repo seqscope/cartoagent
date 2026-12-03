@@ -17,7 +17,9 @@ it. A test written in Python lives in one file: cartoagent-lite's (`lite/cartoag
 packages need it, else `cartoagent/stats.py`. Until then every Python test was in `cartoagent/stats.py`; the
 lite scripts that compare the Samples of a Multi-sample dataset need the same tests as `da samples`, and lite
 cannot import cartoagent (ADR 0022). `stat_tests.py` needs numpy only (lite's new code uses no scipy) and holds
-`bh`, `bh_from_log10p`, `perm_ranksum` and `icc_oneway`; `cartoagent/stats.py` hands them on under the same
+`bh`, `bh_from_log10p`, `perm_ranksum`, `icc_oneway` and, since the same day, `poisson_trend_score` and
+`empirical_p` (the normal tail is computed without scipy; a p far in the tail can differ in its last printed
+digit); `cartoagent/stats.py` hands them on under the same
 names, so results are the same to the last digit, and keeps the tests that only cartoagent runs (the ones that
 need scipy among them). The module docstring of `cartoagent/stats.py` lists every test, its callers and its
 upstream status; `tests/test_stats.py` and `lite/tests/test_stat_tests.py` test each one.

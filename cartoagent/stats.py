@@ -91,7 +91,8 @@ LN10 = np.log(10.0)
 # ---------------------------------------------------------------- multiple testing
 
 # bh and bh_from_log10p are cartoagent-lite's (cartoagent_lite/stat_tests.py): both packages need them.
-_lst = _lite.load("stat_tests", needs=("bh", "bh_from_log10p", "perm_ranksum", "icc_oneway"))
+_lst = _lite.load("stat_tests", needs=("bh", "bh_from_log10p", "perm_ranksum", "icc_oneway",
+                                       "poisson_trend_score", "empirical_p"))
 bh = _lst.bh
 bh_from_log10p = _lst.bh_from_log10p
 
@@ -478,38 +479,13 @@ def poisson_trend_score(counts, exposure, x, quasi_poisson_scale=True, min_count
     log E[y_u] = log exposure_u + alpha + beta x_u, tested at beta = 0.
 
     counts: units x genes (dense or sparse; 1-D = one gene); exposure: per-unit totals; x: the covariate (e.g. log
-    distance). Under H0 rate = total / sum(exposure); U = sum x (y - mu), V = rate (sum x^2 t - (sum x t)^2 / sum t);
-    beta = U / V is the one-step slope, se = sqrt(phi / V) with phi the Pearson dispersion (quasi_poisson_scale;
-    phi = 1 when quasi_poisson_scale is False). Returns a DataFrame (one row per gene): beta, se, z (NaN where the
-    gene total < min_count), p, log10p, phi, total.
+    distance). The test is cartoagent-lite's (cartoagent_lite/stat_tests.py poisson_trend_score: both packages need
+    it); here its result is a DataFrame (one row per gene): beta, se, z (NaN where the gene total < min_count), p,
+    log10p, phi, total.
     Source: carto-ops-custom scripts/islet_distance.py score_test (quasi-Poisson switch, p and log10p added).
     Upstream: candidate (gradient tests along an axis)."""
-    X = _counts_matrix(counts).tocsc()
-    t = np.asarray(exposure, float).ravel()
-    xcov = np.asarray(x, float).ravel()
-    if not (len(t) == len(xcov) == X.shape[0]):
-        raise ValueError(f"poisson_trend_score: {X.shape[0]} units, {len(t)} exposures, {len(xcov)} covariate values")
-    T = np.asarray(X.sum(0)).ravel()
-    tt = float(t.sum())
-    rate = T / tt                                  # alpha-hat under H0
-    xt = xcov * t
-    sx = float(xt.sum())                           # sum x_i t_i
-    sxx = float((xcov * xt).sum())
-    U = np.asarray(X.T @ xcov).ravel() - rate * sx            # sum x (y - mu)
-    V = rate * sxx - rate * sx ** 2 / tt           # score information under H0
-    n = X.shape[0]
-    if quasi_poisson_scale:
-        Y2 = X.multiply(X).tocsc()
-        s_y2_over_t = np.asarray(Y2.T @ (1.0 / np.maximum(t, 1e-9))).ravel()
-        chi2 = s_y2_over_t / np.maximum(rate, 1e-300) - T       # sum y^2 / mu - T
-        phi = np.maximum(chi2 / max(n - 1, 1), 1.0)
-    else:
-        phi = np.ones(len(T))
-    beta = np.where(V > 0, U / np.maximum(V, 1e-300), 0.0)
-    se = np.sqrt(phi / np.maximum(V, 1e-300))
-    z = np.where(T >= min_count, beta / se, np.nan)
-    return pd.DataFrame({"beta": beta, "se": se, "z": z, "p": _p_normal(z), "log10p": _log10p_normal(z),
-                         "phi": phi, "total": T})
+    return pd.DataFrame(_lst.poisson_trend_score(_counts_matrix(counts).tocsc(), exposure, x,
+                                                 quasi_poisson_scale=quasi_poisson_scale, min_count=min_count))
 
 
 def _meta_inputs(estimates, ses):
@@ -573,16 +549,9 @@ def dersimonian_laird(estimates, ses):
     return DLResult(br, sr, tau2, float(_p_normal(br / sr)))
 
 
-def empirical_p(null_z, z):
-    """Two-sided empirical p of z against null draws (draws x genes): (1 + #{|null| >= |z|}) / (1 + draws); NaN where
-    z is NaN. Source: carto-ops-custom scripts/islet_distance.py run_stats (p_perm). Upstream: not proposed (a
-    table-level permutation p over cartoagent's own null draws)."""
-    Zn = np.asarray(null_z, float)
-    z = np.asarray(z, float)
-    with np.errstate(invalid="ignore"):
-        ge = np.sum(np.abs(Zn) >= np.abs(z)[None, :], axis=0)
-    p = (ge + 1) / (Zn.shape[0] + 1)
-    return np.where(np.isnan(z), np.nan, p)
+# Two-sided empirical p of z against null draws (draws x genes): cartoagent-lite's (stat_tests.py empirical_p).
+# Source: carto-ops-custom scripts/islet_distance.py run_stats (p_perm).
+empirical_p = _lst.empirical_p
 
 
 # ---------------------------------------------------------------- agreement of two labelings
