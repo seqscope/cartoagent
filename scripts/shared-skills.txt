@@ -19,3 +19,4 @@ tissue-domains
 visium-hd
 catalog-survey
 cross-platform-benchmark
+boundary-spread
