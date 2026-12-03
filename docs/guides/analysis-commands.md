@@ -159,12 +159,18 @@ have no text to reword. In a notebook step, give `spec="look.yaml"`, `set={"font
 the layers are decode layers of the Catalog's genes PMTiles (`punkst tiles2rois`, and for two layers `punkst tile-op
 --prob-dot --prob-dot-paired`; punkst v0.1.6). No molecule table is extracted for them, and the Record says so
 (`params.method`). punkst decides which molecules are inside an ROI: the corners and the molecules are placed on a
-0.01 µm grid, a molecule on the outline is inside, and a hole is left out. The molecule table (`export-pmtiles`),
-which every other case still reads, places them on a 0.1 µm grid. So a count made before 2026-12-02, or made from the
-molecule table (`--from-molecules`, `--groups`, `--hard` for `crosstab`, a `-cell` layer), can differ by a few
-molecules on the outline: 41 of 56,365 and 63 of 66,280 molecules in two 300 × 250 µm regions of the public IgAN
-kidney Dataset, with shares equal to three digits and the same top factors. Neither count is the correct one; punkst's
-is the reference now. `crosstab` also writes punkst's log2 odds ratio (`log2or`) beside `log10p`.
+0.01 µm grid, a molecule on the outline is inside, and a hole is left out. This count is correct. The molecule table
+(`export-pmtiles`), which every other case still reads (`--from-molecules`, `--groups`, `--hard` for `crosstab`, a
+`-cell` layer, punkst older than v0.1.6), reads the outer outline of an ROI only and places the molecules on a
+0.1 µm grid. So for an ROI with a hole, a count made before 2026-12-02 or from the molecule table also counts the
+molecules inside the hole, which is wrong: in one real ROI 31,845 molecules against the correct 27,689. Count such
+an ROI again with punkst v0.1.6 and decode layers, without the options above. For an ROI without a hole the two counts differ only by a few molecules on the
+outline: 41 of 56,365 and 63 of 66,280 molecules in two 300 × 250 µm regions of the public IgAN kidney Dataset,
+with shares equal to three digits and the same top factors. `crosstab` also writes punkst's log2 fold change
+(`log2fc`: log2 of observed over expected) beside `log10p`; a table written before 2026-12-03 calls the same
+column `log2or`. A pseudobulk of an ROI that `markers` cached before 2026-12-03 for a decode layer on the pmtiles
+Route has no counting method recorded and is made again; a cache that could only come from the molecule table (the
+whole Sample of `--rest`, a `-cell` layer, a Run directory) is kept.
 
 ## Results from hexagons made before 2026-11-30
 

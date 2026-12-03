@@ -17,8 +17,11 @@ source; the published pixel pseudobulk (`post`) is inflated relative to molecule
 --source auto|pmtiles|fic picks the Route (docs/adr/0010): on a local Run directory 'auto' reads a decode Layer
 from its FICTURE2 output (molecules.load_decode: the fic molecule table, every molecule of the region, unlabelled
 ones included, as load_molecules gives); 'pmtiles' reproduces the public numbers. Each pseudobulk is cached per ROI as
-pseudobulk.<layer>.<route>.tsv (+ .json: coverage, molecules), keyed on the concrete Route, never 'auto'; both ROIs
-of a comparison (and --rest's whole Sample) use one Route. Ported from miniagent commands/markers.py pseudobulk.
+pseudobulk.<layer>.<route>.tsv (+ .json: coverage, molecules, method), keyed on the concrete Route, never 'auto', and
+reused only when it was made by the method this run would use (`punkst tiles2rois` or the molecule table; a cache
+of an ROI with no method recorded, made before 2026-12-03, is made again). The method is in the Record
+(params.method); both ROIs of a comparison (and --rest's whole Sample) use one Route. Ported from miniagent
+commands/markers.py pseudobulk.
 A --pseudobulk/--compare file is `gene` (or `Feature`) then one column per K; `.gz` and spatula's `-1`
 (missing) column are handled.
 
@@ -149,13 +152,44 @@ def write_pseudobulk(pb, path):
 
 PB_SOURCE = {"pmtiles": "genes PMTiles molecules (sum count*P)",
              "fic": "Run directory FICTURE2 output (sum count*P)"}
+MOLECULES = "molecule table"      # params.method when the pseudobulk is summed from the molecule table
 
 
-def _empty_pb(n, route):
+def _empty_pb(n, route, method=None):
     pb = pd.DataFrame(columns=range(n), dtype=float)
     pb.index.name = "gene"
-    pb.attrs.update(source=route, route=route, coverage=float("nan"), n_molecules=0)
+    pb.attrs.update(source=route, route=route, coverage=float("nan"), n_molecules=0, method=method)
     return pb
+
+
+def pb_method(ds, ly, reg, route):
+    """How the pseudobulk of a Layer over a Region is summed on this Route: S.TILES2ROIS when punkst can sum the ROI
+    itself (summaries.roi_sums_unavailable), else MOLECULES (the molecule table)."""
+    return S.TILES2ROIS if S.roi_sums_unavailable(ds, [ly], [reg], route) is None else MOLECULES
+
+
+def cached_method(meta, ly, reg, route):
+    """The method a cached pseudobulk was made by: the one its .json records. A cache made before 2026-12-03 records
+    none; it is taken as MOLECULES where punkst could never sum it (the whole Sample, a Route other than pmtiles, a
+    Layer that is not a decode Layer), and as unknown (None, so it is made again) for an ROI that punkst may have
+    summed."""
+    if meta.get("method"):
+        return meta["method"]
+    if reg.roi is None or route != "pmtiles" or getattr(ly, "kind", None) != "decode":
+        return MOLECULES
+    return None
+
+
+def warn_hole(roi, method):
+    """One warning when an ROI with a hole is summed from the molecule table, which reads its outer outline only and
+    so also counts the molecules inside the hole. Returns the text (None when there is nothing to say)."""
+    if roi is None or method != MOLECULES or not roimod.has_holes(roi.geom):
+        return None
+    text = (f"ROI {roi.name} has a hole, and this pseudobulk comes from the molecule table, which reads the outer "
+            "outline only: the molecules inside the hole are counted too. punkst v0.1.6 with a decode Layer on the "
+            "pmtiles Route leaves the hole out, which is correct.")
+    log.warning("%s", text)
+    return text
 
 
 def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
@@ -164,7 +198,9 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     Layer is read with molecules.load_decode (the molecule table restricted to the Layer, on either Route), a
     '-cell' Layer with load_molecules. Cached as pseudobulk.<layer>.<route>.tsv (+ .json) in the region's cache
     folder; refresh recomputes it. attrs: source and route (the concrete Route), coverage (labelled mass / count of
-    the molecules read), n_molecules, rows ('molecules'), cache.
+    the molecules read), n_molecules, rows ('molecules'), method (S.TILES2ROIS or MOLECULES), cache. A cache is
+    reused only when its method is the one this run would use (cached_method: a cache without a method, made
+    before 2026-12-03, is made again only where punkst could have summed it).
     Empty (no rows) in dry-run or when the ROI holds no molecules. Ported from miniagent commands/markers.py
     pseudobulk (cache name, route key)."""
     route = M.choose_source(ds, [ly], source)
@@ -173,24 +209,33 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     path = None if tools.is_dry_run() else reg.dir(ds) / f"pseudobulk.{M.safe_name(ly.id)}.{route}.tsv"
     meta_path = None if path is None else path.with_suffix(".json")
     stamp = M.run_stamp(_run_sources(ds, ly)) if route == "fic" else None
+    method = None if tools.is_dry_run() else pb_method(ds, ly, reg, route)
     meta = json.loads(meta_path.read_text()) if path is not None and path.exists() and meta_path.exists() else None
-    # a cache written from a .bin dump (rows 'decoded', before 2026-11-09) left unlabelled molecules out: rebuild
-    if (meta is not None and not refresh and meta.get("run_stamp") == stamp
+    # a cache written from a .bin dump (rows 'decoded', before 2026-11-09) left unlabelled molecules out: rebuild;
+    # a cache made by another method, or with no method recorded where punkst could have summed it, counted other
+    # molecules: rebuild
+    made_by = None if meta is None else cached_method(meta, ly, reg, route)
+    if meta is not None and not refresh and made_by != method:
+        log.info("pseudobulk %s %s (%s): the cache %s was made by %s, this run sums by %s: made again", ly.id,
+                 reg.name, route, path, made_by or "a method not recorded", method)
+    if (meta is not None and not refresh and meta.get("run_stamp") == stamp and made_by == method
             and meta.get("rows", "molecules") == "molecules"):
         pb = read_pseudobulk(path)
         pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
         meta.pop("run_stamp", None)
+        meta["method"] = made_by
         _record_reads(ds, ly, route, meta)
         pb.attrs.update(meta, source=route, route=route, cache=str(path))
-        log.info("pseudobulk %s %s (%s): cached %s", ly.id, reg.name, route, path)
+        log.info("pseudobulk %s %s (%s, %s): cached %s", ly.id, reg.name, route, method, path)
+        pb.attrs["hole_warning"] = warn_hole(roi, method)
         return pb
     rois = [roi] if roi is not None else None
-    if not tools.is_dry_run() and S.roi_sums_unavailable(ds, [ly], [reg], route) is None:
+    if method == S.TILES2ROIS:
         # one `punkst tiles2rois` call sums the ROI (no molecule table); punkst decides which molecules are inside
         tabs, sums = S.pseudobulk_tiles2rois(ds, ly, [reg], hard=ly.hard, refresh=refresh)
         if not tabs:
             log.warning("%s: no molecules in %s", ds.name, roi.name)
-            return _empty_pb(n, route)
+            return _empty_pb(n, route, method)
         (t,) = tabs.values()
         pb = t.set_index("gene")
         pb.columns = [int(c) for c in pb.columns]
@@ -214,7 +259,7 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     if tools.is_dry_run() or len(df) == 0:
         if not tools.is_dry_run():
             log.warning("%s: no molecules in %s", ds.name, roi.name if roi is not None else "the Sample")
-        return _empty_pb(n, route)
+        return _empty_pb(n, route, method)
     (t,) = S.pseudobulk(ds, df, ly, hard=ly.hard).values()
     pb = t.set_index("gene")
     pb.columns = [int(c) for c in pb.columns]
@@ -224,7 +269,7 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     rows = df.attrs.get("rows", "molecules")
     log.info("pseudobulk %s %s (%s, %s rows): %d molecules, mass %.1f, coverage %.3f", ly.id,
              reg.name, route, rows, len(df), float(pb.to_numpy().sum()), c)
-    meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows}
+    meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows, "method": method}
     write_pseudobulk(pb, path)
     meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
     # the values as the cache file holds them (4 decimals), so the first run gives the same numbers as a later
@@ -232,7 +277,23 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     pb = read_pseudobulk(path)
     pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
     pb.attrs.update(meta, source=route, route=route, cache=str(path))
+    pb.attrs["hole_warning"] = warn_hole(roi, method)
     return pb
+
+
+def _methods(pbs, labels):
+    """params.method of the pseudobulks the command summed: one method, or {label: method} when they differ."""
+    got = {lab: pb.attrs.get("method") for lab, pb in zip(labels, pbs)}
+    one = set(got.values())
+    return one.pop() if len(one) == 1 else got
+
+
+def _hole_notes(notes, pbs, labels):
+    """notes['hole'] = {label: the warning of warn_hole} for the pseudobulks of an ROI with a hole summed from the
+    molecule table (nothing when there is none)."""
+    holes = {lab: pb.attrs.get("hole_warning") for lab, pb in zip(labels, pbs) if pb.attrs.get("hole_warning")}
+    if holes:
+        notes["hole"] = holes
 
 
 def _run_sources(ds, ly):
@@ -464,6 +525,8 @@ def run(args):
         with tempfile.TemporaryDirectory(prefix="cartoagent-markers-") as tmp:
             if mode == "compare":
                 pbs, labs = _compare_inputs(args, ds, ly, rois, outputs, inputs, notes)
+                if notes.get("methods") is not None:
+                    params["method"] = notes.pop("methods")
                 if pbs is None:   # dry-run: show de-chisq on the pseudobulks a real run would write
                     run_dechisq([f"{out}.{lab}.pseudobulk.tsv" for lab in labs], f"{out}.dechisq.tsv", **thr)
                     return _dry(ds)
@@ -496,6 +559,9 @@ def run(args):
                                   pseudobulk_source=PB_SOURCE[pb.attrs["route"]], route=pb.attrs["route"])
                     notes.update(coverage=pb.attrs.get("coverage"), n_molecules=pb.attrs.get("n_molecules"),
                                  rows=pb.attrs.get("rows"))
+                    params["method"] = pb.attrs.get("method")
+                    if pb.attrs.get("hole_warning"):
+                        notes["hole"] = pb.attrs["hole_warning"]
                 res = run_dechisq([_punkst_input(pb, tmp, "in")], f"{out}.dechisq.tsv",
                                   neighbors=args.neighbors, **thr)
                 if tools.is_dry_run():
@@ -565,6 +631,8 @@ def _compare_inputs(args, ds, ly, rois, outputs, inputs, notes):
             return None, [M.safe_name(rs[0].name), "rest"]
         _check_nonempty(a, rs[0].name)
         pbs, labs = [a, rest_pseudobulk(whole, a)], [M.safe_name(rs[0].name), "rest"]
+        notes["methods"] = _methods([a, whole], [labs[0], "whole"])
+        _hole_notes(notes, [a], labs[:1])
         notes["rest"] = "whole-Sample pseudobulk minus ROI pseudobulk (same molecule source), clamped at 0"
         notes["coverage"] = {labs[0]: a.attrs.get("coverage"), "whole": whole.attrs.get("coverage")}
         notes["rows"] = {labs[0]: a.attrs.get("rows"), "whole": whole.attrs.get("rows")}
@@ -579,6 +647,8 @@ def _compare_inputs(args, ds, ly, rois, outputs, inputs, notes):
             return None, labs
         for pb, r in zip(pbs, rs):
             _check_nonempty(pb, r.name)
+        notes["methods"] = _methods(pbs, labs)
+        _hole_notes(notes, pbs, labs)
         notes["coverage"] = {lab: pb.attrs.get("coverage") for lab, pb in zip(labs, pbs)}
         notes["rows"] = {lab: pb.attrs.get("rows") for lab, pb in zip(labs, pbs)}
     pbs[0], pbs[1] = pbs[0].align(pbs[1], join="outer", fill_value=0.0)

@@ -1,7 +1,7 @@
 """`cartoagent crosstab`: joint distribution of two layers per ROI, with log2(obs/exp) and punkst p-values.
 
 Output: <out>.crosstab.tsv with columns
-  roi layer_a K_a name_a layer_b K_b name_b joint expected log2oe frac_of_a frac_of_b log10p log2or
+  roi layer_a K_a name_a layer_b K_b name_b joint expected log2oe frac_of_a frac_of_b log10p log2fc
   (+ total both_coverage sample dataset color_a color_b)
 joint = sum over molecules labeled in both layers of count * P_a(K_a) * P_b(K_b) over the top-3 slots of
 each (--hard: count for K1_a x K1_b). rowsum/colsum/total are sums of the joint table;
@@ -10,14 +10,17 @@ frac_of_b = joint/colsum. Rows are the dense block of labels with mass in each l
 log10p = -log10 p of punkst `tile-op --prob-dot` (1-df chi-square on the 2x2 table), run on an indexed TSV
 of the same molecules (each written once, layer A probabilities x count; every layer kind). The test is
 two-sided: the direction comes from log2oe. NA where punkst has no entry (joint 0) or with --no-pvalue.
-punkst's Joint is checked against the Python joint (provenance `probdot_check`). log2or = punkst's log2 odds ratio
-of the same 2x2 table.
+punkst's Joint is checked against the Python joint (provenance `probdot_check`). log2fc = punkst's log2 fold change
+of the pair: log2 of observed over expected, with punkst's own small pseudocount (a table written before
+2026-12-03 calls it log2or; `plot crosstab` and summaries.pool_crosstab read it as log2fc through
+summaries.old_crosstab_columns).
 Two decode Layers inside ROIs on the pmtiles Route (no --hard, --groups, --pool, --genes, --no-pvalue; punkst
 v0.1.6): punkst joins the Layers itself, one `tile-op --prob-dot --prob-dot-paired --geojson ROI` call per ROI on the
 genes PMTiles (summaries.crosstab_punkst; no molecule table; params.method says so). joint is then punkst's sum (the
-same definition), log10p and log2or its test, and punkst decides which molecules are inside an ROI (a 0.01 um grid,
-the outline included, holes left out), so a joint can differ by a few molecules on the outline from the molecule
-table route. both_coverage = fraction
+same definition), log10p and log2fc its test, and punkst decides which molecules are inside an ROI (a 0.01 um grid,
+the outline included, holes left out). This count is correct. The molecule table route reads the outer outline of
+an ROI only, so for an ROI with a hole it also counts the molecules inside the hole; for an ROI without a hole a
+joint can differ by a few molecules on the outline. both_coverage = fraction
 of the ROI's count labeled in both layers. color_a / color_b: the label colours.
 
 --pool NAME: the ROIs are merged into one ROI NAME before the table is made (sankey.pool_rois, the meaning --pool
@@ -79,9 +82,9 @@ def register(subparsers):
         description="Cross-tabulate two annotation layers within ROI(s) of one Sample (repeat --roi; the whole "
                     "Sample when omitted). Only molecules labeled in both layers count (both_coverage says how "
                     "many). Writes <out>.crosstab.tsv (roi layer_a K_a name_a layer_b K_b name_b joint expected "
-                    "log2oe frac_of_a frac_of_b log10p total both_coverage sample dataset color_a color_b) and its "
-                    "provenance. log10p is punkst's two-sided 1-df chi-square (tile-op --prob-dot); log2oe gives "
-                    "the direction.",
+                    "log2oe frac_of_a frac_of_b log10p log2fc total both_coverage sample dataset color_a color_b) and "
+                    "its provenance. log10p is punkst's two-sided 1-df chi-square (tile-op --prob-dot); log2oe gives "
+                    "the direction; log2fc is punkst's log2 fold change: log2 of observed over expected.",
         **FC.help_example("crosstab"))
     add_dataset_args(p, positional=True)
     add_output_args(p)

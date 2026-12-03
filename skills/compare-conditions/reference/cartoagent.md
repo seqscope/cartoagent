@@ -9,8 +9,10 @@ layers and weights the columns `roi` to `labeled_mass` hold the same numbers, an
 `dataset`. For decode layers inside ROIs on the pmtiles Route the sums are punkst's own, one `punkst tiles2rois`
 call per ROI (punkst v0.1.6; no molecule table; the Record's `params.method` is `punkst tiles2rois`). punkst
 decides which molecules are inside an ROI (corners and molecules on a 0.01 µm grid, the outline included, holes
-left out), so a count can differ by a few molecules on the outline from a table made before 2026-12-02 or from the
-molecule table (`--from-molecules`, `--groups`, `--genes`, `--seg-metrics`, a `-cell` layer, the whole Sample).
+left out). This count is correct. The molecule table (`--from-molecules`, `--groups`, `--genes`, `--seg-metrics`, a
+`-cell` layer, the whole Sample, and every table made before 2026-12-02) reads the outer outline of an ROI only: for
+an ROI with a hole it also counts the molecules inside the hole, and for an ROI without one a count can differ by a
+few molecules on the outline.
 `pseudobulk` and `markers --roi` take their counts the same way. `plot composition` chooses its bar segments (`--top`, `--min-fraction`, `--keep`) with
 lite's rule and draws them itself, with keys, coverage, Figure specs and label groups. Cell-cluster layers
 (`<cell model>-cell`) are joined with the same code as in lite. Label groups (`--groups`) and marker shares of gene

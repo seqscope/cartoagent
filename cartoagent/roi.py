@@ -308,15 +308,20 @@ def load_rois(path, merge=True):
     bare = isinstance(doc, dict) and doc.get("type") in _AREA_TYPES
     for r in out:
         # A source file is reusable by both tools only if it holds exactly this ROI, is not a bare
-        # geometry (pmpoint needs a Feature), and has no holes (pmpoint aborts, punkst fills them).
+        # geometry (pmpoint needs a Feature), and has no holes (pmpoint aborts; punkst export-pmtiles reads the
+        # outer outline only).
         r.tool_ok = r.tool_ok and single and not bare and not has_holes(r.geom) and punkst_ok(r.geom)
         if has_holes(r.geom):
-            log.warning("ROI %s has holes: punkst fills them and pmpoint rejects them; "
-                        "tool copies keep exterior rings only", r.name)
+            log.warning(HOLE_WARNING, r.name)
     cid = {r.props.get("catalogId") for r in out} - {None, ""}
     log.debug("loaded %d ROI(s) from %s%s", len(out), path,
               f" (catalogId {', '.join(sorted(cid))})" if cid else "")
     return out
+
+
+HOLE_WARNING = ("ROI %s has a hole. The copies given to punkst export-pmtiles and pmpoint keep the outer outline "
+                "only, so a count from the molecule table also includes the molecules inside the hole; the sums "
+                "punkst tiles2rois makes (punkst v0.1.6) leave the hole out, which is correct.")
 
 
 def load_roi(path, name=None):
@@ -742,7 +747,8 @@ def hex_union(x, y, pitch, smooth=None):
 
 def open_holes(geom, slit=SLIT_UM):
     """The geometry with every hole opened by a `slit` µm wide vertical cut from the hole up through the
-    polygon's top edge, so it is written without losing the hole (punkst fills holes, pmpoint rejects them).
+    polygon's top edge, so it is written without losing the hole (punkst export-pmtiles reads the outer outline only,
+    pmpoint rejects a hole).
     Only the slit's area is lost."""
     out = []
     for p in _polygons(geom):

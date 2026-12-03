@@ -11,7 +11,8 @@ cartoagent adds `sample` and `dataset`. Differences: lite's table also has rows 
 cell without a cluster (here that is `composition --seg-metrics`); lite can fill the clusters of cells that punkst
 returned without one (cartoagent does not: watch the log line "... in cells without a label"); and cartoagent alone
 has `--pool`, whole Samples, Multi-sample pooling, the dot style and the ceiling. punkst's test of each pair
-(`log10p`, and since 2026-12-02 the log2 odds ratio `log2or`) is in both: for two decode layers inside ROIs on the
+(`log10p`, and since 2026-12-02 the log2 fold change `log2fc`, log2 of observed over expected; named `log2or`
+until 2026-12-03) is in both: for two decode layers inside ROIs on the
 pmtiles Route punkst joins the layers itself (`tile-op --prob-dot --prob-dot-paired`, punkst v0.1.6, one call per ROI,
 no molecule table; `params.method` says so), as lite does; with a `-cell` layer, `--hard`, `--groups`, `--pool` or a
 whole Sample cartoagent sums the molecule table and runs the same punkst test on it, which lite does not.
@@ -111,7 +112,8 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
   (`.splits.tsv`) and which A labels share each B label (`.shared.tsv`); `--min-a`, `--min-split`, `--min-b` and
   `--min-share` are display cuts (5%, 5%, 5%, 10%), not tests. See the fairness reference.
 - `log2oe` = enrichment over independence; a big `frac_of_a` with `log2oe` ≈ 0 is just an abundant label.
-  `log10p` is punkst prob-dot, two-sided, and `log2or` its log2 odds ratio; lead with effect sizes. Only molecules labelled in both count
+  `log10p` is punkst prob-dot, two-sided, and `log2fc` its log2 fold change (log2 of observed over expected, close
+  to `log2oe`); lead with effect sizes. Only molecules labelled in both count
   (`both_coverage`).
 - `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns. A list that a
   step wrote is read from its file: `--cols @<lists>.tsv:<name>` (a line `<name><TAB>K,K`), `@FILE:COLUMN` (a

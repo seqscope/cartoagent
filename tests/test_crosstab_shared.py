@@ -131,10 +131,12 @@ def old_attach(df, lid, lab):
 def test_crosstab_is_what_it_was(hard):
     t = make_table()
     ours = S.crosstab(Ds(), t, LA, LB, hard=hard)
-    # 2026-12-02: the table gained the column log2or after log10p (punkst's log2 odds ratio of its test of a pair,
-    # tile-op --prob-dot). It is empty until punkst's test fills it; every other column is what it was.
-    assert list(ours.columns).index("log2or") == list(ours.columns).index("log10p") + 1 and ours["log2or"].isna().all()
-    pd.testing.assert_frame_equal(ours.drop(columns="log2or"), old_crosstab(Ds(), t, LA, LB, hard=hard),
+    # 2026-12-02: the table gained a column after log10p (punkst's log2 fold change of a pair, log2 of observed over
+    # expected, tile-op --prob-dot), named log2or until 2026-12-03 and log2fc since. It is empty until punkst's test
+    # fills it; every other column is what it was.
+    assert list(ours.columns).index("log2fc") == list(ours.columns).index("log10p") + 1 and ours["log2fc"].isna().all()
+    assert "log2or" not in ours.columns
+    pd.testing.assert_frame_equal(ours.drop(columns="log2fc"), old_crosstab(Ds(), t, LA, LB, hard=hard),
                                   check_exact=True)
     theirs = lx.crosstab(t, lc.Layer("A", 4, dict(LA.names)), lc.Layer("B", 3, dict(LB.names)), hard=hard)
     assert list(ours.columns) == list(theirs.columns) + ["sample", "dataset"]
@@ -229,9 +231,10 @@ def test_spatial_tables_are_what_they_were():
     la.names, lb.names = a.names, b.names
     want = old_crosstab(Ds(), t, la, lb).assign(layer_a="m:A", layer_b="m:B", both_coverage=0.97, sample="s|s",
                                                 dataset="d|d")
-    # 2026-12-02: the column log2or (punkst's log2 odds ratio, after log10p) is new and empty without punkst's test
-    assert ct["log2or"].isna().all()
-    pd.testing.assert_frame_equal(ct.drop(columns="log2or"), want, check_exact=True)
+    # 2026-12-02: the column log2fc (punkst's log2 fold change, after log10p; log2or until 2026-12-03) is new and
+    # empty without punkst's test
+    assert ct["log2fc"].isna().all()
+    pd.testing.assert_frame_equal(ct.drop(columns="log2fc"), want, check_exact=True)
     assert CM.add_spatial is lm.add_spatial and CM.spatial_agreement is lm.spatial_agreement
     pairs = pd.DataFrame([(i, j, 0.5) for i in range(4) for j in range(3)], columns=["K_a", "K_b", "similarity"])
     matched = pd.DataFrame({"status": ["matched"] * 3, "K_a": [0, 1, 2], "K_b": [0, 1, 2], "similarity": [0.9] * 3})

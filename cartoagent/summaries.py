@@ -70,7 +70,7 @@ from cartoagent.errors import UserFixableError
 _rc = _lite.load("region_counts", needs=("counts",))
 _comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass"))
 _xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS", "read_prob_dot",
-                                    "crosstab_from_prob_dot"))
+                                    "crosstab_from_prob_dot", "old_columns"))
 _rs = _lite.load("roi_sums", needs=("read", "region_file", "Sums"))
 _pr = _lite.load("punkst_run", needs=("tiles2rois_args", "prob_dot_paired_args", "has_v016"))
 
@@ -426,7 +426,8 @@ def crosstab_punkst(ds, la, lb, regs, refresh=False):
     """Crosstab (CROSSTAB_COLS + total both_coverage sample dataset) of two decode Layers over ROIs from punkst
     itself: one `tile-op --prob-dot --prob-dot-paired --geojson ROI` call per Region on the Sample's genes_all.pmtiles
     (cached in the Region's cache folder as pd.<a>+<b>.*), no molecule table. joint is punkst's sum of count x P_a
-    x P_b over the stored ranks, log10p its two-sided 1-df chi-square of each pair and log2or the log2 odds ratio;
+    x P_b over the stored ranks, log10p its two-sided 1-df chi-square of each pair and log2fc its log2 fold change
+    (log2 of observed over expected);
     both_coverage = molecules labelled in both / molecules of the ROI. punkst decides which molecules are inside
     (as tiles2rois). The rows and the other columns are cartoagent-lite's (crosstab.crosstab_from_prob_dot). None
     in dry-run. An ROI without molecules has no rows."""
@@ -544,6 +545,12 @@ def _family(ds, lay):
 CROSSTAB_COLS = _xt.CROSSTAB_COLS
 
 
+def old_crosstab_columns(df):
+    """A crosstab table with today's column names: a table written before 2026-12-03 calls log2fc log2or (the same
+    number, log2 of observed over expected). cartoagent-lite's crosstab.old_columns."""
+    return _xt.old_columns(df)
+
+
 def joint_matrix(df, la, lb, na, nb, hard=False):
     """(na x nb) joint mass matrix (module doc). The sum is cartoagent-lite's (crosstab.joint_matrix)."""
     try:
@@ -622,7 +629,8 @@ def _kp(g, lay, hard):
 
 
 def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
-    """punkst prob-dot cross table for one ROI's molecules: DataFrame K_a K_b Joint log10p log2OR.
+    """punkst prob-dot cross table for one ROI's molecules: DataFrame K_a K_b Joint log10p log2fc (punkst's log2OR
+    column: log2 of observed over expected).
     Writes the molecules labeled in both layers once each, with layer A's probabilities multiplied
     by `count` (so Joint is count-weighted like the Python joint; identical Joint and log10p to
     repeating each molecule `count` times, without blowing up VisiumHD UMI counts), as an indexed
@@ -631,7 +639,7 @@ def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
     both = (g[f"{la.id}_K1"].to_numpy() >= 0) & (g[f"{lb.id}_K1"].to_numpy() >= 0)
     g = g[both]
     if not len(g):
-        return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2OR"])
+        return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2fc"])
     cnt = g["count"].to_numpy().astype(float)
     Ka, Pa = _kp(g, la, hard)
     Kb, Pb = _kp(g, lb, hard)
@@ -646,12 +654,12 @@ def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
             return None
         f = tmp / "pd.0v1.cross.tsv"
         if not f.exists():
-            return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2OR"])
+            return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2fc"])
         if keep:
             shutil.copy(f, keep)
         from cartoagent.tsv import read_tsv
         t = read_tsv(f)
-        return t.rename(columns={"K1": "K_a", "K2": "K_b", "log10pval": "log10p"})
+        return t.rename(columns={"K1": "K_a", "K2": "K_b", "log10pval": "log10p", "log2OR": "log2fc"})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -670,8 +678,8 @@ def add_log10p(ct, df, ds, a, b, hard=False, workdir=None):
         lp = pd.Series(pd_t["log10p"].to_numpy(), index=pk)
         jt = pd.Series(pd_t["Joint"].to_numpy(), index=pk)
         ct.loc[sel, "log10p"] = lp.reindex(key).to_numpy()
-        if "log2OR" in pd_t.columns and "log2or" in ct.columns:   # punkst's log2 odds ratio of the same test
-            ct.loc[sel, "log2or"] = pd.Series(pd_t["log2OR"].to_numpy(), index=pk).reindex(key).to_numpy()
+        if "log2fc" in pd_t.columns and "log2fc" in ct.columns:   # punkst's log2 fold change of the same test
+            ct.loc[sel, "log2fc"] = pd.Series(pd_t["log2fc"].to_numpy(), index=pk).reindex(key).to_numpy()
         ours = ct.loc[sel, "joint"].to_numpy()
         theirs = jt.reindex(key).fillna(0).to_numpy()
         missing = len(pk.difference(key))
@@ -690,8 +698,9 @@ def pool_crosstab(tables, sample=None):
     summed, then the dense block of labels with pooled mass, expected = rowsum * colsum / total, log2oe with
     pseudocount PSEUDO, frac_of_a / frac_of_b recomputed. Equal to `crosstab` on the concatenated molecules.
     log10p and both_coverage are NA (they need the molecules: add_log10p). sample: the `sample` value of the
-    pooled rows (default 'pooled:<s1>+<s2>..'). Names and colours: the first table that has the label."""
-    df = pd.concat(list(tables), ignore_index=True)
+    pooled rows (default 'pooled:<s1>+<s2>..'). Names and colours: the first table that has the label. A table
+    written before 2026-12-03 is read with its column log2or as log2fc (old_crosstab_columns)."""
+    df = pd.concat([old_crosstab_columns(t) for t in tables], ignore_index=True)
     if df.empty:
         return pd.DataFrame(columns=CROSSTAB_COLS)
     if sample is None:

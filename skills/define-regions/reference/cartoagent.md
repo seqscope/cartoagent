@@ -133,7 +133,8 @@ cartoagent roi make --from <hot>.geojson --ring 10,60 -d <ds> --within-layer <mo
   from the loaded Dataset, so add `-d <ds>` (or `--catalog-id <the Sample's Dataset id>`) for files the user will
   load in CartoScope. `roi detect` outputs carry the Catalog id already.
 - **Rings:** `--ring GAP,OUTER` writes the band from GAP to OUTER µm around the source and opens its hole with a
-  0.5 µm slit, so the ring keeps its hole (every other route drops holes: punkst fills them, pmpoint rejects them).
+  0.5 µm slit, so the ring keeps its hole (a ring written with its hole would lose it in the molecule table: punkst
+  export-pmtiles reads the outer outline only and pmpoint rejects a hole).
   `min_distance` in the result is measured on the written file: rounding and the punkst vertex nudge can bring it
   up to about 0.3 µm below GAP, and a ring that would touch the source after rounding exits 4 (use GAP >= 1 µm).
 

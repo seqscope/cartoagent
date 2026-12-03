@@ -7,6 +7,10 @@ describes, with the checkout's Python:
 <checkout>/.venv/bin/python <checkout>/lite/cartoagent_lite/platform_panels.py --help
 ```
 
+The spread of marker genes beyond a region (skill section 8) is also a lite script with no cartoagent command:
+`<checkout>/.venv/bin/python <checkout>/lite/cartoagent_lite/boundary_spread.py --help`, as section 5 of
+`lite.md` describes. It writes no Record.
+
 What is different inside a Runbook:
 
 - **No Record is written.** The script writes plain files and its own settings file. Tell the user that these

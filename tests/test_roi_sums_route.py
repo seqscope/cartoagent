@@ -56,6 +56,25 @@ def test_crosstab_of_punkst_joint():
     la, lb = _layer(lid="a"), _layer(lid="b")
     ct, _ = S._xt.crosstab_from_prob_dot({"r": (cross, cov)}, S._LiteLayer(la), S._LiteLayer(lb),
                                          identity={"sample": "s", "dataset": "d"})
-    assert list(ct.columns)[:14] == S.CROSSTAB_COLS and "log2or" in ct.columns
+    assert list(ct.columns)[:14] == S.CROSSTAB_COLS and "log2fc" in ct.columns and "log2or" not in ct.columns
     m = ct.set_index(["K_a", "K_b"])
-    assert m.loc[(1, 1), "log10p"] == 4.0 and m.loc[(1, 1), "log2or"] == 3.0 and (ct["total"] == 16).all()
+    assert m.loc[(1, 1), "log10p"] == 4.0 and m.loc[(1, 1), "log2fc"] == 3.0 and (ct["total"] == 16).all()
+    # a crosstab table written before 2026-12-03 names the same column log2or
+    old = S.old_crosstab_columns(ct.rename(columns={"log2fc": "log2or"}))
+    assert list(old.columns) == list(ct.columns) and old["log2fc"].equals(ct["log2fc"])
+
+
+def test_plot_crosstab_reads_an_older_table(tmp_path):
+    """`plot crosstab` reads a table written before 2026-12-03 (column log2or) with that column as log2fc, so an old
+    and a new table read together have one column."""
+    from cartoagent.commands import plot as PL
+    cross, cov = S._xt.read_prob_dot(FIX / "pd")
+    ct, _ = S._xt.crosstab_from_prob_dot({"r": (cross, cov)}, S._LiteLayer(_layer(lid="a")),
+                                         S._LiteLayer(_layer(lid="b")), identity={"sample": "s", "dataset": "d"})
+    new, old = tmp_path / "new.crosstab.tsv", tmp_path / "old.crosstab.tsv"
+    ct.to_csv(new, sep="\t", index=False)
+    ct.rename(columns={"log2fc": "log2or"}).to_csv(old, sep="\t", index=False)
+    both = PL._read([str(old), str(new)], "crosstab")
+    assert "log2or" not in both.columns and both["log2fc"].notna().sum() == 2 * ct["log2fc"].notna().sum()
+    pooled = S.pool_crosstab([ct.rename(columns={"log2fc": "log2or"})])
+    assert "log2or" not in pooled.columns

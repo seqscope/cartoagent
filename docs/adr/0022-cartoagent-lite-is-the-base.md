@@ -195,7 +195,7 @@ both packages accept; a script tells v0.1.6 by one option of a sub-command's `--
   same tiles are read.
 - **Two pixel models are compared with punkst's own test** (`tile-op --prob-dot --prob-dot-paired --geojson ROI`):
   `crosstab.py` and `compare_models.py --spatial` in lite, `cartoagent crosstab` for two decode Layers inside ROIs.
-  The table gains `log2or` beside `log10p`. The joint mass is the same quantity as lite's sum (it differs only by
+  The table gains `log2or` (named `log2fc` since 2026-12-03: log2 of observed over expected, not an odds ratio) beside `log10p`. The joint mass is the same quantity as lite's sum (it differs only by
   the molecules on the outline). It is the test `cartoagent crosstab` already ran on a table of its own
   (`summaries.probdot_cross`), which stays for cell-cluster layers, `--hard`, `--groups`, `--pool`, whole Samples
   and `compare-models --spatial --pvalue` (two Datasets are joined there).

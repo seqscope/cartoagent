@@ -717,6 +717,8 @@ def _read(inputs, kind):
         if not Path(path).exists():
             raise UserFixableError(f"input not found: {path}")
         df = read_tsv(path)
+        if kind == "crosstab":     # a table written before 2026-12-03 calls log2fc log2or (the same number)
+            df = _lite.load("crosstab", needs=("old_columns",)).old_columns(df)
         missing = [c for c in COLUMNS[kind] if c not in df.columns]
         if missing:
             raise UserFixableError(f"{path}: not a {kind} table, missing columns {missing} "

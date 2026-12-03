@@ -13,7 +13,8 @@ params.method 'punkst tiles2rois'). punkst decides which molecules are inside an
 0.01 um grid, the outline included, holes left out. Otherwise (the whole Sample, a '<cell>-cell' Layer, --groups,
 --genes, --seg-metrics, --from-molecules, a dry run, a punkst older than v0.1.6) the molecule table is extracted
 from the Catalog's genes PMTiles by punkst (`export-pmtiles`, cached per ROI; cartoagent/molecules.py; it cuts an
-ROI on a 0.1 um grid, so a few molecules on the outline can differ); '<cell>-cell' layers are joined from the cells
+ROI on a 0.1 um grid by its outer outline only, so for an ROI with a hole it also counts the molecules inside the
+hole, and for an ROI without one a few molecules on the outline can differ); '<cell>-cell' layers are joined from the cells
 (or boundaries) PMTiles. Python only sums. The `sample` and `dataset` columns let tables of several Samples be concatenated.
 
 --source auto|pmtiles|fic picks the Route (docs/adr/0010): on a local Run directory 'auto' reads its FICTURE2
