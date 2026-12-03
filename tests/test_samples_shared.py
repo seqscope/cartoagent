@@ -34,8 +34,10 @@ def test_one_copy_of_the_python_tests():
 
 
 def test_stat_tests_need_numpy_only():
+    import re
     src = open(T.__file__).read()
-    assert "scipy" not in src and "import pandas" not in src
+    # the module may name scipy in a comment; it must not import it
+    assert not re.search(r"^\s*(import|from)\s+(scipy|pandas)\b", src, re.M)
 
 
 def test_samplestats_is_lites():
