@@ -300,8 +300,9 @@ both packages accept; a script tells v0.1.6 by one option of a sub-command's `--
   and of the public IgAN kidney Dataset, one ROI over a tile corner and one
   with a side on a tile edge: every count that differs is a molecule within 0.01 µm of the ROI outline (at most 17
   of 162,473 molecules of an ROI; pmpoint wrote every y 0.0093 µm too far south), and the largest change of a
-  factor's share is 0.03 %. `lite/scripts/compare_roi_annotation.py` repeats the comparison where a pmpoint is
-  given. `CARTOAGENT_LITE_PMPOINT` and the pmpoint finder are gone; `--pmpoint-bin` is accepted and ignored with a
+  factor's share is 0.03 %. The script that repeats the comparison where a pmpoint is given, `scripts/compare_roi_annotation.py`,
+  is kept since 2026-12-04 with the development files of cartoagent-lite (the folder `development/` of its guide
+  repository). `CARTOAGENT_LITE_PMPOINT` and the pmpoint finder are gone; `--pmpoint-bin` is accepted and ignored with a
   note. Not done yet: image tiles are not read. Since 2026-12-02 cartoagent reads cell outlines with the same reader
   (`molecules.read_cell_outlines`; cached as `<model>-outlines.tsv`, so the tables pmpoint wrote are not read). pmpoint
   left out every cell stored as pieces that do not touch (17 of 1,958 SpaceRanger cells in a 400 µm box of the
