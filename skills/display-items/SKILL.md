@@ -253,6 +253,9 @@ cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --wid
   the title (`--title`; type `\n` for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
   the letter (`--title-gap-mm MM` sets that space, also for the row's title with `--one-letter`).
   7.53 mm holds the letter and two title lines.
+- A legend below the images (`--legend`): `--legend-gap-mm MM` sets the space between the images and the legend
+  (default 1.5; 0 for none), `--legend-no-title` leaves out its heading line, and `--legend-pad-mm MM` sets the
+  space between its rows.
 - A row of tiles that is one panel (several windows, one letter): give the tiles as the images with `--letter C
   --title "<panel title>" --titles 'i,ii,iii,iv' --one-letter`. The strip (still exactly `--strip-mm` high) spans
   the row with one letter and one title; the tile titles (7 pt) sit in a line of their own under it, each above

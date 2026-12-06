@@ -897,10 +897,10 @@ BASELINE_OPTIONS = {
     'plot panel': (
         '--absent-note --background --caption-file --caption-hide --caption-text --colors --connectors '
         '--dataset --dpi --draft-names --dump-spec --first-letter --font-size --groups --hide-text '
-        '--inset --inset-frac --inset-pos --inset-scale-bar --label-mode --legend --legend-inside '
+        '--inset --inset-frac --inset-pos --inset-scale-bar --label-mode --legend --legend-gap-mm --legend-inside '
         '--legend-inside-box --legend-inside-chip --legend-inside-ncol --legend-inside-offset-mm '
-        '--legend-inside-weight --legend-inside-where --legend-merge --legend-ncol --legend-shares '
-        '--legend-title --letter --letters --list-caption --list-caption-fields --list-texts '
+        '--legend-inside-weight --legend-inside-where --legend-merge --legend-ncol --legend-no-title '
+        '--legend-pad-mm --legend-shares --legend-title --letter --letters --list-caption --list-caption-fields --list-texts '
         '--max-members --name-genes --names --ncol --one-letter --orient --out --overlay --overview '
         '--overview-box --overview-connectors --overview-mm --overview-scale-bar --panel-mm '
         '--print-width-mm --roi --roi-colors --roi-highlight --roi-label-color --roi-label-pt '

@@ -603,3 +603,46 @@ def test_title_gap_mm_several_images_and_one_letter(tmp_path, run_json):
     assert code == 0 and code2 == 0
     assert [round(b["title_x_mm"] - a["title_x_mm"], 3) for a, b in zip(d["result"]["strips"], g["result"]["strips"])] \
         == [1.0, 1.0]
+
+
+# ---------------------------------------------------------------- --legend-gap-mm, --legend-no-title, --legend-pad-mm
+
+def _legend_rows(img, from_mm):
+    """Rows (mm from the top) that hold ink below from_mm: the legend under the images."""
+    ink = (img[int(from_mm * PX) + 1:].sum(-1) < 600).any(1)
+    return from_mm + (np.flatnonzero(ink) + 1) / PX
+
+
+def test_legend_gap_and_no_title(tmp_path, run_json):
+    legend, _ = _tables(tmp_path)
+    img = _map(tmp_path / "m.t12-f48.png", _lower())
+    call = ["plot", "panel", img, *BASE, "--scale-bar", "0", "--legend", legend.rsplit(":", 1)[0]]
+    out = {}
+    for name, extra in (("d", []), ("same", ["--legend-gap-mm", "1.5"]), ("g0", ["--legend-gap-mm", "0"]), ("g3", ["--legend-gap-mm", "3"]),
+                        ("nt", ["--legend-gap-mm", "0", "--legend-no-title"]),
+                        ("empty", ["--legend-gap-mm", "0", "--legend-title", ""]),
+                        ("pad", ["--legend-gap-mm", "0", "--legend-no-title", "--legend-pad-mm", "3"])):
+        code, res = run_json(*call, *extra, "-o", str(tmp_path / name))
+        assert code == 0, res
+        out[name] = (res["result"], _png(tmp_path / name),
+                     json.loads((tmp_path / f"{name}.panel.plot.provenance.json").read_text())["params"])
+    bottom = STRIP + out["d"][0]["images"][0]["panel_mm"][1] + 0.1   # just under the map
+    d, same, g0, nt, empty, pad = (out[k] for k in ("d", "same", "g0", "nt", "empty", "pad"))
+    # the default is as before, and its Record does not name the options
+    assert np.array_equal(d[1], same[1])
+    assert not {"legend_gap_mm", "legend_no_title", "legend_pad_mm"} & set(d[2])
+    top = {k: _legend_rows(v[1], bottom)[0] - bottom for k, v in out.items()}
+    assert top["d"] == pytest.approx(1.5, abs=0.5)           # the heading's ink starts a little under its line top
+    assert top["g3"] - top["d"] == pytest.approx(1.5, abs=2 / PX) and top["g0"] < 0.6
+    # no heading: the entries start right at the gap, and the figure is one text line shorter
+    assert top["nt"] < 0.4 and np.array_equal(nt[1], empty[1])
+    assert nt[0]["size_mm"][1] < g0[0]["size_mm"][1] - 1.5 and g0[0]["size_mm"][1] == pytest.approx(
+        d[0]["size_mm"][1] - 1.5, abs=0.02)
+    # with --strip-mm the figure's height holds the legend exactly: the last inked row is at its bottom edge
+    for k, v in out.items():
+        assert v[0]["size_mm"][1] - _legend_rows(v[1], bottom)[-1] < 0.6, k
+    assert pad[0]["size_mm"][1] > nt[0]["size_mm"][1] + 1.0  # more space between the rows of entries
+    assert g0[2]["legend_gap_mm"] == 0.0 and nt[2]["legend_no_title"] is True and empty[2]["legend_no_title"] == [0]
+    assert pad[2]["legend_pad_mm"] == 3.0 and pad[0]["legend_pad_mm"] == 3.0
+    code, res = run_json(*call, "--legend-gap-mm", "-1", "-o", str(tmp_path / "x"))
+    assert code == 4 and "--legend-gap-mm must be 0 or above" in res["message"]

@@ -495,7 +495,19 @@ def register(subparsers):
                    help="text beside the scale bar instead of the length, e.g. '200 µm' ('' for a bar alone)")
     p.add_argument("--legend", action="append", default=[], metavar="LAYER[:TSV[:K,K..]]",
                    help="add a legend for a layer's colour table (TSV, or from -d); optional K list. Repeatable")
-    p.add_argument("--legend-title", action="append", default=[], help="titles for the legends, in order")
+    p.add_argument("--legend-title", action="append", default=[],
+                   help="titles for the legends, in order (default: the layer's name). An empty title "
+                        "(--legend-title \"\") draws that legend with no heading line")
+    p.add_argument("--legend-no-title", action="store_true",
+                   help="draw the --legend legends with no heading line at all: the first row of entries starts "
+                        "at the top of the legend")
+    p.add_argument("--legend-gap-mm", type=float, metavar="MM",
+                   help="the space in mm between the bottom of the images and the top of the --legend legends "
+                        "below them (default 1.5; 0 puts the legend directly under the images). With "
+                        "--strip-mm the figure's height still holds the legend exactly")
+    p.add_argument("--legend-pad-mm", type=float, metavar="MM",
+                   help="the space in mm between the rows of entries of the --legend legends (default: a quarter "
+                        "of the legend's text size)")
     p.add_argument("--legend-inside", action="append", default=[], metavar="LAYER:[COLORS.tsv:]K,K",
                    help="a legend drawn inside the map, in its empty (background) space: one line per label K, a "
                         "1.6 mm colour square and 'K name' in 5 pt bold (size: --text-pt inside=PT; text by "
@@ -3557,7 +3569,11 @@ def _legend_spec(spec, pal, args, title=None):
     # a `cartoagent draw genes` legend.tsv (layer 'genes', K = 0..n-1): gene names only, never 'K:name'
     entries = _entries(args, t, ks, members, mode="name" if layer == "genes" else None)
     ncol = getattr(args, "legend_ncol", None) or max(1, -(-len(entries) // 12))
-    return {"title": title or layer, "entries": entries, "ncol": ncol, "ks": [int(k) for k in ks]}
+    if getattr(args, "legend_no_title", False) or title == "":      # no heading line: asked for, or an empty title
+        title = None
+    elif title is None:
+        title = layer
+    return {"title": title, "entries": entries, "ncol": ncol, "ks": [int(k) for k in ks]}
 
 
 def _merge_legends(specs, ncol, width_mm, title=None):
@@ -4019,10 +4035,21 @@ def _run_panel(args):
     specs = [_legend_spec(s, pal, args, args.legend_title[i] if i < len(args.legend_title) else None)
              for i, s in enumerate(args.legend)]
     if specs and args.legend_merge:
-        specs = [_merge_legends(specs, args.legend_ncol, W, args.legend_title[0] if args.legend_title else None)]
+        merged_title = args.legend_title[0] if args.legend_title and not args.legend_no_title else None
+        specs = [_merge_legends(specs, args.legend_ncol, W, merged_title or None)]
+    legend_gap, legend_pad = getattr(args, "legend_gap_mm", None), getattr(args, "legend_pad_mm", None)
+    for flag, value in (("--legend-gap-mm", legend_gap), ("--legend-pad-mm", legend_pad)):
+        if value is not None and not 0 <= value < float("inf"):      # also refuses nan and inf
+            raise UserFixableError(f"{flag} must be 0 or above: it is a space in mm")
     if specs:
-        with P.plt.rc_context({"legend.fontsize": pt["legend"], "legend.title_fontsize": pt["legend"]}):
-            P.place_legends(fig, specs, 0, -1.5, max_width=W_fig)
+        look = {"legend.fontsize": pt["legend"], "legend.title_fontsize": pt["legend"]}
+        if legend_pad is not None:       # matplotlib counts this space in units of the text size
+            look["legend.labelspacing"] = legend_pad / (pt["legend"] * 25.4 / 72)
+        with P.plt.rc_context(look):
+            P.place_legends(fig, specs, 0, -(1.5 if legend_gap is None else legend_gap), max_width=W_fig)
+    elif legend_gap is not None or legend_pad is not None or getattr(args, "legend_no_title", False):
+        log.warning("--legend-gap-mm, --legend-pad-mm and --legend-no-title act on the --legend legends below the "
+                    "images: no --legend is given")
     prefix = _out_prefix(args, "panel", args.images[0]) if args.out else \
         re.sub(r"\.png$", "", str(imgs[0])).rsplit(".", 1)[0] + ".panel"
     ov_out = _overview_record(ov) if ov else None
@@ -4036,6 +4063,14 @@ def _run_panel(args):
         extras["strip_mm"] = float(strip)
     if title_gap is not None:    # recorded only when given: the Record of other calls is as before
         extras["title_gap_mm"] = float(title_gap)
+    if legend_gap is not None:
+        extras["legend_gap_mm"] = float(legend_gap)
+    if legend_pad is not None:
+        extras["legend_pad_mm"] = float(legend_pad)
+    if getattr(args, "legend_no_title", False):
+        extras["legend_no_title"] = True
+    elif specs and "" in args.legend_title:      # an empty --legend-title: which legends have no heading
+        extras["legend_no_title"] = [i for i, s in enumerate(args.legend_title) if s == ""]
     if one_letter:               # recorded only when used: the Record of other calls is as before
         extras["one_letter"] = True
         if "tile_titles" in extras:
