@@ -212,4 +212,6 @@ With an agent, the skills chain these commands and stop where a decision is your
 | the local HTML Summary | `skills/session-report/SKILL.md` |
 | print figures, panel letters, figure legends; display items rebuilt without an agent | `skills/display-items/SKILL.md` |
 | CartoScope itself in the user's browser | `skills/cartoscope-roi-geojson/SKILL.md`, `skills/cartoscope-burst-draw/SKILL.md` |
+| a Help video of CartoScope from a Step file | `skills/cartoscope-video/SKILL.md` |
+| a likely CartoScope bug written up as a local note | `skills/cartoscope-bug-report/SKILL.md` |
 | cells or regions checked by eye in CartoScope | `skills/define-regions/SKILL.md` (per-cell review) |

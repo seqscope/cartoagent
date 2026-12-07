@@ -97,6 +97,7 @@ nav:
       - Building the tools: guides/building-tools.md
       - Downloading large public data: guides/downloading-public-data.md
       - Driving CartoScope in the browser: guides/cartoscope-browser.md
+      - Help videos of CartoScope: guides/help-videos.md
       - Docker and AWS Lambda: guides/docker.md
       - Fit sweeps: guides/fit-sweeps.md
       - A local Catalog from punkst results: guides/deploy-punkst-cartoscope.md

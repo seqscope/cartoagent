@@ -9,10 +9,42 @@
 #   5. link skills into the folders coding agents look in: .claude/skills, .agents/skills, .github/skills
 #   6. link the cartoagent command into ~/.local/bin (only that command, not the venv's python), so every
 #      terminal finds it; set CARTOAGENT_BIN_DIR to use another directory, or CARTOAGENT_BIN_DIR= to skip
+#
+# Options (scripts/setup.sh --help lists them):
+#   --video  also install the optional extra "video" (playwright and imageio-ffmpeg, for the Help videos of
+#            `cartoagent video`) and then run .venv/bin/playwright install chromium, which downloads a browser of
+#            about 230 MB. If that download fails, the rest of the setup still finishes and says what to run by hand.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 say() { echo "[setup] $*"; }
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/setup.sh [--video] [--help]
+
+One-time setup of a cartoagent checkout: the C++ tools, go-pmtiles, .venv with cartoagent, the skill links and the
+cartoagent command in ~/.local/bin. Safe to run again.
+
+Options:
+  --video   also install the optional extra "video" (for the Help videos of `cartoagent video`) and then run
+            .venv/bin/playwright install chromium, which downloads a browser of about 230 MB
+  --help    show this message and stop
+
+Settings (environment variables): SKIP_BUILD=1, CARTOAGENT_NO_UV=1, CARTOAGENT_PYTHON_IN_CHECKOUT=1,
+CARTOAGENT_BIN_DIR; see the comments at the top of this script.
+EOF
+}
+
+# Read the options before doing anything, so --help and a mistyped option change nothing.
+VIDEO=0
+for arg in "$@"; do
+  case "$arg" in
+    --video) VIDEO=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) say "ERROR: unknown option '$arg'"; usage >&2; exit 2 ;;
+  esac
+done
 
 for t in punkst pmpoint spatula; do
   # Only fetch a submodule that is not checked out yet; never reset an existing checkout.
@@ -91,6 +123,32 @@ else
   fi
   .venv/bin/python -m pip install -q --upgrade pip   # an old pip resolves far more slowly
   .venv/bin/pip install -e '.[dev,docs,notebook,lab]'
+fi
+
+# --video: the optional extra "video" and the browser it drives. A failure here is reported, not fatal, so the
+# rest of the setup (skill links, the cartoagent command) still happens.
+if [[ "$VIDEO" == 1 ]]; then
+  say "--video: installing the optional extra \"video\" (playwright, imageio-ffmpeg)"
+  if [[ -n "$UV" ]]; then
+    install_video_extra() { "$UV" pip install --python .venv/bin/python -e '.[video]'; }
+  else
+    install_video_extra() { .venv/bin/pip install -e '.[video]'; }
+  fi
+  if install_video_extra; then
+    say "--video: downloading the Chromium browser for playwright (about 230 MB)"
+    if ! .venv/bin/playwright install chromium; then
+      say "WARNING: the browser download failed; the rest of the setup goes on. Run it by hand later:"
+      say "  $ROOT/.venv/bin/playwright install chromium"
+    fi
+  else
+    say "WARNING: installing the extra \"video\" failed; the rest of the setup goes on. Run by hand later:"
+    if [[ -n "$UV" ]]; then
+      say "  $UV pip install --python $ROOT/.venv/bin/python -e '$ROOT[video]'"
+    else
+      say "  $ROOT/.venv/bin/pip install -e '$ROOT[video]'"
+    fi
+    say "  $ROOT/.venv/bin/playwright install chromium"
+  fi
 fi
 
 scripts/link-skills.sh

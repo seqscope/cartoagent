@@ -99,3 +99,6 @@ browser rules are those of skill `cartoscope-roi-geojson`.
 - **Read** a saved link with no browser: `cartoagent roi from-bookmark <id or link> -o <prefix>` (opt-in; skill
   `define-regions`).
 - **Factor names** in an online Bookmark: [cartoagent/alias-upload.md](cartoagent/alias-upload.md).
+
+When something in CartoScope does not do what its interface says, follow skill `cartoscope-bug-report`:
+confirm it in a fresh session, write a local note, and go on. Never post it.

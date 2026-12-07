@@ -138,6 +138,9 @@ The modules rely on CartoScope's page internals, which are not an API. Every mod
 there before calling it, and record a first live use there. What the screens are for, in the user's own words:
 [cartoagent/cartoscope-ui.md](cartoagent/cartoscope-ui.md).
 
+When something in CartoScope does not do what its interface says, follow skill `cartoscope-bug-report`:
+confirm it in a fresh session, write a local note, and go on. Never post it.
+
 ## Pages
 
 - [cartoagent/harness.md](cartoagent/harness.md): Playwright MCP and Claude in Chrome limits, reading large results

@@ -28,6 +28,8 @@ Workspace), write them with the checkout's path in front.
   or pastes of any service (your own vendor's included), unless the user explicitly asks for that specific item.
   Findings go into the Runbook's Report and Front page (`index.html`), which are local files; give the path of
   `index.html`.
+  Exception: a Help video with a voice-over (`voice:` in its Step file, skill `cartoscope-video`) sends the spoken
+  sentences to OpenAI's speech service; only when the user asked for the voice.
   Exception: API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`,
   `annotate verify --annotator api`) sends the
   annotation request to the Claude API with the user's ANTHROPIC_API_KEY; use it only when the user asked for API
@@ -152,7 +154,7 @@ Workspace), write them with the checkout's path in front.
 ## Development
 
 - Setup: `scripts/setup.sh` (it installs the `notebook` extra; the interactive map also needs
-  `pip install -e '.[map]' jupyterlab`). Tests: `.venv/bin/python -m pytest -q`. Docs: `make docs` (strict) must
+  `pip install -e '.[map]' jupyterlab`; `scripts/setup.sh --video` adds what `cartoagent video` needs). Tests: `.venv/bin/python -m pytest -q`. Docs: `make docs` (strict) must
   pass.
 - These instructions live in `AGENTS.md` only; `CLAUDE.md` is the one line `@AGENTS.md`, through which Claude
   Code reads them. Keep `AGENTS.md` under 24,000 bytes (the smallest limit among the coding agents that read

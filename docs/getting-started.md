@@ -63,6 +63,11 @@ Ubuntu puts `~/.local/bin` on the PATH by default.
 A build problem? See [Building the tools](guides/building-tools.md). `SKIP_BUILD=1 bash scripts/setup.sh` skips
 the build when you point cartoagent at tools installed elsewhere (`CARTOAGENT_PUNKST=…`).
 
+To make Help videos of CartoScope (`cartoagent video`), run `bash scripts/setup.sh --video`. It also installs
+the optional extra `video` (playwright and imageio-ffmpeg) and then runs `.venv/bin/playwright install chromium`,
+which downloads a browser of about 230 MB. If that download fails, setup still finishes and prints the command to
+run by hand. Without `--video` nothing of this is installed. `bash scripts/setup.sh --help` lists the options.
+
 ## 2. Check
 
 ```bash

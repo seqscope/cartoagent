@@ -41,6 +41,7 @@ cartoagent/                       Python package
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
   sections.py                     Tissue sections: the code of cartoagent-lite (lite/cartoagent_lite/sections.py) with exit-4 errors and cartoagent's review figure style
   bookmark_file.py                Bookmark files: the code of cartoagent-lite (lite/cartoagent_lite/bookmark_file.py) with exit-4 / exit-5 errors and a fetcher over cartoagent's cache
+  video.py                        Help videos of CartoScope: the Step file, the recorder (browser, frames, captions, voice-over), the steps that rebuild a Bookmark file
   lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty; switches lite's punkst download off
   maps.py                         the pixel grid (Frame), outline, scale bar, legend rows and punkst arguments of `draw factors|genes`: cartoagent-lite's (lite/cartoagent_lite/maps.py) with exit-4 errors and notes on cartoagent's logger
   overlay.py                      `draw overlay`: cartoagent-lite's layered picture (lite/cartoagent_lite/overlay.py) read through cartoagent's cache and punkst, with exit-4 / exit-5 errors
@@ -135,6 +136,7 @@ cartoagent/                       Python package
                                   from-bookmark; the review figure and detect's ROI files are cartoagent-lite's
                                   (lite/cartoagent_lite/regions.py)
     sections.py                   `sections detect|pin|catalog`: Tissue sections, the pinned grouping, the reference-id catalog
+    video.py                      `video record|check|from-bookmark`: record a Help video from a Step file, replay it without recording, write the Step file that rebuilds a Bookmark file
     domains.py                    `domains partition|tree|compose|subfloor`: tissue domains from a Catalog model's hexagons (no fit), as ROIs
     extract.py                    `extract`: molecules of ROIs and Layers, plus hexagons, cells, raster crops
     fit.py                        `fit prep|lda|transform|sbatch`: punkst topic-model fits, local or as a SLURM sbatch file

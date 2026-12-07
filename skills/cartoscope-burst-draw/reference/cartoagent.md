@@ -60,3 +60,6 @@ from the downloaded GeoJSON (skill `define-regions`, `reference/cartoagent/per-c
 |---|---|---|
 | `install` throws on `nextNum` | no start number | read it as in step 1 |
 | ROIs off by a trend that grows across the tissue | a `cal` was passed | install again without `cal` |
+
+When something in CartoScope does not do what its interface says, follow skill `cartoscope-bug-report`:
+confirm it in a fresh session, write a local note, and go on. Never post it.

@@ -82,6 +82,8 @@ region".
 | a Bookmark file: write one from a settings file (no browser), check one against the analysis ("is this bookmark reproducible"), read a downloaded one back into ROI files, open or download one in CartoScope with no account | `cartoscope-bookmark` |
 | CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, factor names (aliases); the rules for the user's browser; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-roi-geojson` |
 | many ROIs drawn by hand in CartoScope (burst draw), and checking their positions | `cartoscope-burst-draw` |
+| make a Help video of CartoScope from a Step file | `cartoscope-video` |
+| write up a likely CartoScope bug as a local note | `cartoscope-bug-report` |
 | cells or regions checked by eye in CartoScope: review set, review Bookmark file, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `define-regions` (`reference/cartoagent/per-cell-review.md`) |
 | Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
 | tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |

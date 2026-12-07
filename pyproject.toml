@@ -30,6 +30,9 @@ lambda = ["awslambdaric>=3"]
 llm = ["anthropic>=0.77,<2"]
 figures = ["pypdf>=4"]
 census = ["cellxgene-census>=1.15"]
+# video: help videos of CartoScope (`cartoagent video`): the browser driver and a video encoder; afterwards run
+# `playwright install chromium` once
+video = ["playwright>=1.50", "imageio-ffmpeg>=0.5"]
 
 [project.scripts]
 cartoagent = "cartoagent.cli:main"

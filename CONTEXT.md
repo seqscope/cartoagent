@@ -383,6 +383,25 @@ The small YAML file a Bookmark file is written from: a title, the Dataset by its
 the layers to show bottom first, the ROI files and the view. It lives in the Runbook beside the ROI files it names.
 _Avoid_: bookmark config, bookmark spec
 
+**Help video**:
+A short video that shows how to do one task in CartoScope: a title card, the real actions in the page with a cursor
+and callouts, a caption per step, a spoken voice-over when the user asks for one, and the session at the end as a
+Bookmark file when the site offers one. It is
+recorded by `cartoagent video record` from a Step file, in a hidden browser that is not signed in, and can be
+recorded again at any time. It lives in an Item folder of a Runbook like a Display item, but it is not one: two
+recordings of a live site never have the same pixels, so it is checked by replaying its steps
+(`cartoagent video check`), not by comparing images. The Report links it and never embeds it.
+_Avoid_: screencast, demo, tutorial (for the file), movie
+
+**Step file**:
+The YAML file a Help video is recorded from: the Dataset, the window size, the pace, an optional voice-over, and
+the list of steps. A step is one action a user would do in CartoScope (add a layer or a gene, change a layer's mode,
+highlight a factor, zoom to a place given in um, draw an ROI, open the ROI statistics, click a named control) with
+an optional caption and an optional spoken sentence (`say:`). A step marked `show: false` is done but cut from the
+video: a setup step. The agent writes the Step file after exploring; the exploring itself is not recorded.
+`cartoagent video from-bookmark` writes a Step file that rebuilds a Bookmark file by hand.
+_Avoid_: storyboard, script (it is not code), scenario
+
 ### Knowledge
 
 **Agent**:

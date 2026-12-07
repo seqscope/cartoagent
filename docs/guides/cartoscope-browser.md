@@ -5,7 +5,9 @@ uploading ROIs into a session for you to look at, renaming or deleting ROIs, dra
 factor names into a session, and saving the session as a Bookmark. For those, the agent drives a browser on your
 machine, in a browser profile that you signed into yourself. This page sets that up once and says what the agent
 will ask before it acts. The agent's own instructions are the `cartoscope-roi-geojson`, `cartoscope-burst-draw` and
-`cartoscope-bookmark` skills.
+`cartoscope-bookmark` skills; the `cartoscope-video` skill makes a Help video and the `cartoscope-bug-report` skill
+writes up a likely bug as a local note. A Help video needs none of this setup: `cartoagent video record` opens its
+own hidden browser, not signed in ([Help videos of CartoScope](help-videos.md)).
 
 ## Choose a driver
 
