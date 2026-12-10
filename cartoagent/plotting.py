@@ -32,7 +32,7 @@ logging.getLogger("fontTools").setLevel(logging.WARNING)   # subsetting chatter 
 # The figure style and the drawing helpers several plots share are cartoagent-lite's (`cartoagent_lite.figstyle`;
 # docs/adr/0022-cartoagent-lite-is-the-base.md): the names below are lite's own objects, kept once.
 _fs = _lite.load("figstyle", needs=("style", "dot_matrix", "label_text", "size_handles", "save_figure",
-                                   "add_axes_mm", "swatch_edge"))
+                                   "add_axes_mm", "swatch_edge", "paged"))
 MM = _fs.MM
 FONT_SIZE = _fs.FONT_SIZE
 FONTS = _fs.FONTS
@@ -84,23 +84,24 @@ def save_figure(fig, out_prefix, dpi=300, formats=("pdf", "png"), close=True, na
     paths = []
     Path(out_prefix).parent.mkdir(parents=True, exist_ok=True)
     images = [im for ax in fig.axes for im in ax.get_images()] if native_pdf_images else []
-    for fmt in formats:
-        p = Path(f"{out_prefix}.{fmt}")
-        keep = [im.get_interpolation() for im in images]
-        if fmt == "pdf":
-            for im in images:
-                im.set_interpolation("none")
-        # With SOURCE_DATE_EPOCH set (a notebook step sets it) the SVG gets fixed element ids, so two runs give
-        # the same bytes; matplotlib makes new ids at every run otherwise.
-        salt = {"svg.hashsalt": "cartoagent"} if fmt == "svg" and os.environ.get("SOURCE_DATE_EPOCH") else {}
-        if trim:                 # the PDF and SVG have a box of their own: no letter of theirs is cut (trim.box)
-            cut = dict(bbox_inches=T.page(trim, fmt), pad_inches=0)
-        with plt.rc_context(salt):
-            fig.savefig(p, dpi=dpi, facecolor="white", **cut,
-                        metadata={"Creator": "cartoagent"} if fmt == "pdf" else None)
-        for im, ip in zip(images, keep):
-            im.set_interpolation(ip)
-        paths.append(str(p))
+    with _fs.paged(fig) as bg:   # --page: white, or black with the neutral colours swapped (cartoagent.page)
+        for fmt in formats:
+            p = Path(f"{out_prefix}.{fmt}")
+            keep = [im.get_interpolation() for im in images]
+            if fmt == "pdf":
+                for im in images:
+                    im.set_interpolation("none")
+            # With SOURCE_DATE_EPOCH set (a notebook step sets it) the SVG gets fixed element ids, so two runs give
+            # the same bytes; matplotlib makes new ids at every run otherwise.
+            salt = {"svg.hashsalt": "cartoagent"} if fmt == "svg" and os.environ.get("SOURCE_DATE_EPOCH") else {}
+            if trim:             # the PDF and SVG have a box of their own: no letter of theirs is cut (trim.box)
+                cut = dict(bbox_inches=T.page(trim, fmt), pad_inches=0)
+            with plt.rc_context(salt):
+                fig.savefig(p, dpi=dpi, facecolor=bg, **cut,
+                            metadata={"Creator": "cartoagent"} if fmt == "pdf" else None)
+            for im, ip in zip(images, keep):
+                im.set_interpolation(ip)
+            paths.append(str(p))
     if close:
         plt.close(fig)
     return paths

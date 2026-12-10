@@ -12,7 +12,9 @@ through matplotlib with a box as their page (`bbox_inches`), so the PDF and the 
 stays text; nothing is scaled, so every text size is as given. The PNG's page is the box of its own pixels: it
 has no blank pixel at any edge. The page of the PDF and the SVG is that box grown where their text reaches
 further (letters have other widths there than on a pixel grid), so that no letter is cut: a pixel or two larger
-at most. `--trim-margin-mm MM` keeps MM mm of white on each side (to the nearest pixel).
+at most. `--trim-margin-mm MM` keeps MM mm of white on each side (to the nearest pixel). With `--page dark`
+(cartoagent.page) the figure is measured as it is saved, on its black page, and what is drawn is what differs
+from black.
 
 An exact width (`--print-width-mm`, `sankey --total-width-mm`): cutting alone would make the figure narrower
 than promised, and scaling it would change its text sizes. `fit_width` lays the figure out again, wider, until
@@ -54,7 +56,10 @@ class Trim:
 
 
 def add_options(p):
-    """Add --trim and --trim-margin-mm to a parser (or an argument group)."""
+    """Add --trim and --trim-margin-mm to a parser (or an argument group), and --page (cartoagent.page): every
+    command whose figures can be trimmed can also be saved on a dark page."""
+    from cartoagent import page
+    page.add_options(p)
     p.add_argument("--trim", action="store_true",
                    help="save the figure with no blank border: the PNG, PDF and SVG are cut to the box of what is "
                         "drawn, so that `cartoagent figures compose` sets every gap. An image in the figure (a map, "
@@ -63,7 +68,8 @@ def add_options(p):
                         "is laid out again until what is drawn fills that width. The result and the Record give "
                         "the final size in mm (default: the figure keeps the blank border it is laid out with)")
     p.add_argument("--trim-margin-mm", type=float, default=0.0, metavar="MM",
-                   help="with --trim: keep MM mm of white on every side (default 0)")
+                   help="with --trim: keep MM mm of page (white, or black with --page dark) on every side "
+                        "(default 0)")
 
 
 def from_args(args, width_mm=None):
@@ -142,19 +148,26 @@ def ink_boxes_px(fig, dpi):
     rx0, ry0 = math.floor(x0 * dpi) - 1, math.floor(y0 * dpi) - 1
     rx1, ry1 = math.ceil(x1 * dpi) + 1, math.ceil(y1 * dpi) + 1
     import matplotlib
+    from cartoagent import page as PG
     Image.MAX_IMAGE_PIXELS = None
     inks = []
+    dark = PG.active() == "dark"            # --page dark: ink is what differs from the black page
     # drawn twice: as the PNG is, and with letters at their true widths, as the PDF and the SVG have them
     for hinting in (None, "none"):
         buf = io.BytesIO()
         with matplotlib.rc_context({} if hinting is None else {"text.hinting": hinting}):
             if hinting is not None and hasattr(fig.canvas, "_lastKey"):
                 fig.canvas._lastKey = None      # a new renderer: the text sizes kept by the last one do not apply
-            fig.savefig(buf, format="png", dpi=dpi, facecolor="white",
-                        bbox_inches=_bbox((rx0, ry0, rx1, ry1), dpi), pad_inches=0)
+            if dark:
+                with PG.paged(fig) as bg:
+                    fig.savefig(buf, format="png", dpi=dpi, facecolor=bg,
+                                bbox_inches=_bbox((rx0, ry0, rx1, ry1), dpi), pad_inches=0)
+            else:
+                fig.savefig(buf, format="png", dpi=dpi, facecolor="white",
+                            bbox_inches=_bbox((rx0, ry0, rx1, ry1), dpi), pad_inches=0)
         buf.seek(0)
         a = np.asarray(Image.open(buf).convert("RGB"))
-        inks.append((a != 255).any(axis=2))
+        inks.append((a != (0 if dark else 255)).any(axis=2))
     if hasattr(fig.canvas, "_lastKey"):
         fig.canvas._lastKey = None
 

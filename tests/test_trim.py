@@ -771,3 +771,137 @@ def test_coloc_figures_trim_margin(coloc_inputs, tmp_path):
         (left, top, right, bottom), (w, h) = borders(res["figures"][0]["png"])
         m = round(1.5 / MM * DPI)
         assert abs(w * PX - 90) <= 0.1 and (top, bottom) == (m, m) and abs(left - m) <= 1 and abs(right - m) <= 1
+
+
+# ---------------------------------------------------------------- --page dark (cartoagent/page.py)
+
+def dark_borders(png):
+    """(left, top, right, bottom) black pixels at the edges of a PNG, and its (width, height)."""
+    a = np.asarray(Image.open(png).convert("RGB"))
+    ink = (a != 0).any(axis=2)
+    cols, rows = np.flatnonzero(ink.any(axis=0)), np.flatnonzero(ink.any(axis=1))
+    h, w = ink.shape
+    return (int(cols[0]), int(rows[0]), w - 1 - int(cols[-1]), h - 1 - int(rows[-1])), (w, h)
+
+
+def test_every_trim_command_takes_page_and_a_spec_may_set_it():
+    parser = build_parser()
+    subs = next(a for a in parser._actions if getattr(a, "choices", None) and "plot" in a.choices).choices
+    plot = next(a for a in subs["plot"]._actions if getattr(a, "choices", None)).choices
+    for name, p in list(plot.items()) + [("sankey", subs["sankey"])]:
+        page = [a for a in p._actions if "--page" in a.option_strings]
+        assert page and page[0].default == "light" and tuple(page[0].choices) == ("light", "dark"), name
+    from cartoagent import figspec
+    _, rows = figspec.keys_of(parser, "plot panel")
+    assert any(r["name"] == "page" and r["choices"] == ["light", "dark"] for r in rows)
+
+
+@pytest.mark.parametrize("case,how", [("dotplot", ["--page", "dark"]), ("panel", ["--set", "page=dark"])])
+def test_page_dark_is_black_trimmed_as_light_and_recorded(case, how, inputs, run_json, tmp_path):
+    """A dark page: black corners, cut to what differs from black (to the same size as the light page), the
+    Record says so; the light figure's Record says nothing of a page."""
+    d, argv = inputs
+    given = [str(a) for a in argv[case]]
+    code, light = run_json(*given, "-o", str(tmp_path / "l"), "--trim")
+    assert code == 0, light
+    code, dark = run_json(*given, "-o", str(tmp_path / "d"), "--trim", *how)
+    assert code == 0, dark
+    fl, fd = light["result"]["figures"][0], dark["result"]["figures"][0]
+    a = np.asarray(Image.open(fd["png"]).convert("RGB"))
+    assert (a[0, 0] == 0).all() and (a[-1, -1] == 0).all()
+    edge, (w, h) = dark_borders(fd["png"])
+    assert edge == (0, 0, 0, 0) and (w, h) == Image.open(fl["png"]).size
+    assert json.loads(Path(fd["provenance"]).read_text())["params"]["page"] == "dark"
+    assert "page" not in json.loads(Path(fl["provenance"]).read_text())["params"]
+
+
+def test_page_dark_swaps_neutral_ink_only_and_restores_the_figure(tmp_path):
+    """Text, axes and frames turn light; an image, the faces of dots and saturated colours keep their values;
+    a text drawn on the image keeps its colour; the figure is as before after the save."""
+    import matplotlib.pyplot as plt
+    from cartoagent import page
+    P.style()
+    fig = plt.figure(figsize=(2, 2), dpi=100)
+    ax = fig.add_axes([0.1, 0.55, 0.8, 0.4])
+    sc = ax.scatter([0, 1, 2], [0, 1, 0], c=["#ffffff", "#000000", "#e41a1c"], edgecolors="#222222")
+    ax.set_title("title", color="black")
+    line, = ax.plot([0, 2], [0.5, 0.5], color="#1f78b4")
+    iax = fig.add_axes([0.1, 0.05, 0.8, 0.4])
+    img = np.zeros((10, 10, 3))
+    img[:, :5] = 1.0                                  # half white, half black
+    iax.imshow(img, extent=(0, 10, 10, 0))
+    iax.set_aspect("auto")                            # the image fills its axes
+    on_map = iax.text(5, 5, "on map", color="white", ha="center", va="center")
+    face, edge = sc.get_facecolors().copy(), sc.get_edgecolors().copy()
+    with page.paging("dark"):
+        F.save_exact(fig, tmp_path / "d", dpi=100, formats=("png",), close=False)
+        seen = {}
+        orig = fig.savefig
+
+        def spy(*a, **k):
+            seen.update(title=ax.title.get_color(), face=sc.get_facecolors().copy(), edge=sc.get_edgecolors().copy(),
+                        line=line.get_color(), on_map=on_map.get_color(), page=k.get("facecolor"),
+                        spine=ax.spines["left"].get_edgecolor())
+            return orig(*a, **k)
+        fig.savefig = spy
+        F.save_exact(fig, tmp_path / "d2", dpi=100, formats=("png",), close=False)
+        del fig.savefig
+    F.save_exact(fig, tmp_path / "l", dpi=100, formats=("png",), close=False)
+    from matplotlib.colors import to_rgba
+    assert seen["page"] == "black"
+    assert to_rgba(seen["title"])[:3] == pytest.approx((1, 1, 1))
+    assert sum(to_rgba(seen["spine"])[:3]) / 3 > 0.8                      # INK #222222 -> #dddddd
+    assert np.array_equal(seen["face"], face)                            # dots: data colours, white and black too
+    assert seen["edge"][0][:3] == pytest.approx([0xdd / 255] * 3, abs=0.01)
+    assert to_rgba(seen["line"]) == to_rgba("#1f78b4") and to_rgba(seen["on_map"]) == to_rgba("white")
+    # restored: the next (light) save is the figure as drawn
+    assert ax.title.get_color() == "black" and np.array_equal(sc.get_edgecolors(), edge)
+    lp, dp = (np.asarray(Image.open(tmp_path / f"{n}.png").convert("RGB")) for n in ("l", "d"))
+    assert (lp[0, 0] == 255).all() and (dp[0, 0] == 0).all()
+    # the image area is the same pixels on both pages
+    y0, y1, x0, x1 = 200 - 85, 200 - 15, 25, 175       # inside the image axes (rows from the top, at 100 dpi)
+    assert np.array_equal(lp[y0:y1, x0:x1], dp[y0:y1, x0:x1])
+    plt.close(fig)
+
+
+def test_light_page_imports_nothing_and_changes_nothing(tmp_path):
+    """The light page is the default: figstyle's page stays light, and the saved PNG is as without the option."""
+    import matplotlib.pyplot as plt
+    from cartoagent import page
+    P.style()
+    fig = plt.figure(figsize=(1, 1), dpi=100)
+    fig.text(0.5, 0.5, "x")
+    F.save_exact(fig, tmp_path / "a", dpi=100, formats=("png",), close=False)
+    with page.paging("light"):
+        assert page.active() == "light"
+        F.save_exact(fig, tmp_path / "b", dpi=100, formats=("png",), close=False)
+    plt.close(fig)
+    assert (tmp_path / "a.png").read_bytes() == (tmp_path / "b.png").read_bytes()
+
+
+def test_page_dark_keeps_an_outline_that_runs_off_the_map(tmp_path):
+    """A white outline drawn on a map and clipped to it keeps its colour also when most of it lies outside the
+    map (the centre of its box is then off the map); the map's tick labels still turn light."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgba
+    from cartoagent import page
+    P.style()
+    fig = plt.figure(figsize=(2, 2), dpi=100)
+    ax = fig.add_axes([0.2, 0.2, 0.7, 0.7])
+    ax.imshow(np.zeros((10, 10, 3)), extent=(0, 10, 10, 0))
+    off, = ax.plot([8, 30, 30, 8], [8, 8, 30, 30], color="white")       # mostly outside the map
+    ax.set_xlim(0, 10)
+    ax.set_ylim(10, 0)
+    seen = {}
+    with page.paging("dark"):
+        orig = fig.savefig
+
+        def spy(*a, **k):
+            seen.update(off=off.get_color(), tick=ax.get_xticklabels()[0].get_color())
+            return orig(*a, **k)
+        fig.savefig = spy
+        F.save_exact(fig, tmp_path / "d", dpi=100, formats=("png",), close=False)
+        del fig.savefig
+    plt.close(fig)
+    assert to_rgba(seen["off"]) == to_rgba("white")
+    assert sum(to_rgba(seen["tick"])[:3]) / 3 > 0.8
