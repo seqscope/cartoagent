@@ -1,14 +1,14 @@
 """Per-cell ROI review: turn per-cell calls into CartoScope ROIs for a human to look at, and merge the verdicts
 back onto the analysis table (`cartoagent roi review build | merge`).
 
-The loop (skills/define-regions/reference/per-cell-review.md):
+The loop (skills/define-regions/reference/cartoagent/per-cell-review.md):
  1. an analysis on segmented cells gives one polygon per cell (an `extract --cells` boundaries table, or a GeoJSON
     FeatureCollection with one feature per cell whose properties hold its calls and metrics) and a SHORT selection
     of cells that need a human eye (selection.tsv: cell, title, reason [, color]); a dozen, not the cohort;
  2. `build` writes one CartoScope ROI file per selected cell (per_roi/NN_<title>.geojson, the cell's largest
     fragment), all of them in rois_native.json, optionally a browser staging file (stage_rois.js), and a
     verification sheet (verification_sheet.tsv) with an empty `verdict` and `note` per cell;
- 3. the user uploads per_roi/ in CartoScope (the cartoscope-browser skill), looks at each ROI and fills the sheet;
+ 3. the user uploads per_roi/ in CartoScope (the cartoscope-roi-geojson skill), looks at each ROI and fills the sheet;
  4. `merge` joins the verdicts onto the analysis table by cell id; a verdict outside VERDICTS is refused.
 
 Titles encode the call (the reviewer sees the claim before the cell); the title's prefix before the first '_'

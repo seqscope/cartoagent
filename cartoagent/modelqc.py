@@ -1,11 +1,14 @@
 """Choosing among the published K of one Dataset (`cartoagent models qc`): per-Model quality, and what each step to
 a larger K buys. Descriptive measures and stated rules; the user chooses K.
 
-Ported from carto-ops and carto-ops-custom (PROVENANCE.tsv):
+The ksuggest rules are cartoagent-lite's (lite/cartoagent_lite/ksuggest.py, ChangHee Lee's; docs/adr/0022): this
+module calls them and keeps no copy. The rest is ported from carto-ops-custom (PROVENANCE.tsv):
 
-  ksuggest     cartoops/ksuggest.py: 6-NN coherence (agreement), noise layers (tiny, incoherent, artefact), twins
-               (factor pairs of one Model at beta cosine >= distinct_max), seed stability (ARI and Hungarian
-               matched share between seeds of one K) and ksuggest's two K rules (suggest, k_rules). Both stop at
+  ksuggest     cartoagent_lite.ksuggest: 6-NN coherence (agreement), noise layers (tiny = near-empty, incoherent,
+               artefact), twins (near-duplicate factor pairs of one Model, beta cosine >= distinct_max), seed
+               stability (kit.adjusted_rand, and qc_checks.program_match's matched share between seeds of one K)
+               and its two K rules (suggest, k_rules), which also judge one published Model per K. The hexagons
+               every Model has are k_report.common_hexagons'; nearest neighbours are numpy (nearest.knn). Both stop at
                the first K whose noise layers exceed max(1, noise_max_share * K) and pick the largest passing K.
                Region rule (K_low, tissue regions): coherence >= best - low_coh_tol, twin pairs <= max(1,
                twin_max_share * K) and, with seeds, seed ARI >= best - low_stab_tol. Programs rule (K_fine):
@@ -43,8 +46,12 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
+from cartoagent import lite as _lite
 from cartoagent.errors import UserFixableError
 from cartoagent.params import ParamsRequired
+
+_KS = _lite.load("ksuggest", needs=("k_rules", "twin_pairs", "fit_stats", "suggest", "rule_text"))
+_KR = _lite.load("k_report", needs=("common_hexagons",))
 
 log = logging.getLogger("cartoagent")
 
@@ -52,7 +59,7 @@ MODULE = "models_qc"
 NOT_MEASURED = "not measured"
 SEED_NOT_MEASURED = "not measured (one fit per Model)"
 
-_KS = "carto-ops cartoops/ksuggest.py"
+_KSRC = "carto-ops cartoops/ksuggest.py"
 _KC = "carto-ops-custom scripts/ms_kcompare.py"
 _KL = "carto-ops-custom scripts/ms_kcells.py"
 _KS2 = "carto-ops-custom scripts/ms_ksel.py"
@@ -62,17 +69,17 @@ _KS2 = "carto-ops-custom scripts/ms_ksel.py"
 #: (set by the original authors, checked on one or two datasets) ship only as an example Parameter file in the
 #: repository (EXAMPLE), never in the package.
 REQUIRED_KEYS = {
-    "distinct_max": f"{_KS} distinct_max (= qc_checks.COS_MIN); starting value, not derived from a slide",
-    "twin_max_share": f"{_KS} twin_max_share; starting value",
-    "noise_max_share": f"{_KS} noise_max_share; starting value",
-    "tiny_share": f"{_KS} tiny_share (argmax share); starting value",
-    "incoh": f"{_KS} incoh (own 6-NN coherence); starting value",
-    "art_share": f"{_KS} art_share (beta share on the artefact genes); starting value",
-    "low_coh_tol": f"{_KS} low_coh_tol (region rule, K_low); starting value, set it before reading the table",
-    "low_stab_tol": f"{_KS} low_stab_tol (region rule, K_low: seed ARI); starting value",
-    "fine_coh_tol": f"{_KS} fine_coh_tol (programs rule, K_fine); starting value, set it before reading the table",
-    "fine_stab_tol": f"{_KS} fine_stab_tol (programs rule, K_fine: seed matched share); starting value",
-    "match_cos_min": f"{_KS} match_cos_min (seed matching bar); starting value",
+    "distinct_max": f"{_KSRC} distinct_max (= qc_checks.COS_MIN); starting value, not derived from a slide",
+    "twin_max_share": f"{_KSRC} twin_max_share; starting value",
+    "noise_max_share": f"{_KSRC} noise_max_share; starting value",
+    "tiny_share": f"{_KSRC} tiny_share (argmax share); starting value",
+    "incoh": f"{_KSRC} incoh (own 6-NN coherence); starting value",
+    "art_share": f"{_KSRC} art_share (beta share on the artefact genes); starting value",
+    "low_coh_tol": f"{_KSRC} low_coh_tol (region rule, K_low); starting value, set it before reading the table",
+    "low_stab_tol": f"{_KSRC} low_stab_tol (region rule, K_low: seed ARI); starting value",
+    "fine_coh_tol": f"{_KSRC} fine_coh_tol (programs rule, K_fine); starting value, set it before reading the table",
+    "fine_stab_tol": f"{_KSRC} fine_stab_tol (programs rule, K_fine: seed matched share); starting value",
+    "match_cos_min": f"{_KSRC} match_cos_min (seed matching bar); starting value",
     "min_share": f"{_KC} --min-share (substantial: largest within-Sample mass share)",
     "min_coherence": f"{_KC} --min-coherence (spatially structured)",
     "min_r": f"{_KC} --min-r (one-to-one reproduction: block-map r)",
@@ -143,32 +150,22 @@ def settings(P, flags=None):
             f"not on yours.")
     for key, (default, prov) in CODE_DEFAULTS.items():
         out[key] = P.get(MODULE, key, flag=flags.get(key), default=default, provenance=prov)
-    for key in ("noise_max_share", "twin_max_share"):
-        check_share(key, out[key])
+    _fixable(_KS.check_shares, out["noise_max_share"], out["twin_max_share"])
     return out
 
 
-def check_share(name, v):
-    """Refuse a share that is NaN, infinite or outside [0, 1]: `x > nan` is always False and would switch its rule
-    off without a word (ksuggest.check_shares)."""
-    if v is not None and not (isinstance(v, (int, float)) and np.isfinite(v) and 0 <= v <= 1):
-        raise UserFixableError(f"{name} must be a finite number in [0, 1], got {v!r}")
+def _fixable(fn, *args, **kw):
+    """Call a cartoagent-lite function; its one-sentence stop (a ValueError, or a TypeError on a value that is not a
+    number) becomes exit 4."""
+    try:
+        return fn(*args, **kw)
+    except (ValueError, TypeError) as e:
+        raise UserFixableError(str(e)) from None
 
 
 # =====================================================================================================
 # model matrices
 # =====================================================================================================
-
-def unit_cols(B):
-    B = np.asarray(B, np.float64)
-    return B / np.maximum(np.linalg.norm(B, axis=0, keepdims=True), 1e-300)
-
-
-def cosine_matrix(Ba, Bb=None):
-    """(Ka, Kb) cosine of the raw beta columns (scale-free: qc_checks.program_match's 'divide by the sum, then L2')."""
-    Ua = unit_cols(Ba)
-    return Ua.T @ (Ua if Bb is None else unit_cols(Bb))
-
 
 def sqrt_basis(M):
     """counts -> P(gene|factor) -> sqrt -> L2 columns (factor_xk.sqrt_basis)."""
@@ -185,162 +182,59 @@ def eff_genes(M):
     return np.exp(-(P * np.log(np.maximum(P, 1e-300))).sum(0))
 
 
-def twin_pairs(B, distinct_max):
-    """(max_cos, n twin pairs, [(a, b, cos)]) of one Model: factor pairs at beta cosine >= distinct_max."""
-    C = cosine_matrix(B)
-    np.fill_diagonal(C, -1.0)
-    a, b = np.nonzero(np.triu(C >= distinct_max, 1))
-    return float(C.max()) if C.size > 1 else float("nan"), len(a), [(int(i), int(j), float(C[i, j]))
-                                                                    for i, j in zip(a, b)]
+# =====================================================================================================
+# ksuggest (cartoagent-lite): 6-NN coherence, noise layers, twins, seed stability, the two K rules
+# =====================================================================================================
+
+twin_pairs = _KS.twin_pairs      # (max_cos, n near-duplicate pairs, [(a, b, cos)]) of one Model
+agreement = _KS.agreement        # (N,) bool: the row's label is a plurality label of its neighbours
+rule_text = _KS.rule_text
+REGION_RULE = _KS.REGION_RULE
+PROGRAMS_RULE = _KS.PROGRAMS_RULE
 
 
 def hungarian_matched(Ba, Bb, cos_min):
-    """(matched pairs at cosine >= cos_min, [(a, b, cos)]) of a one-to-one (Hungarian) matching on beta cosine."""
-    from scipy.optimize import linear_sum_assignment
-    C = cosine_matrix(Ba, Bb)
-    r, c = linear_sum_assignment(-C)
-    pairs = [(int(i), int(j), float(C[i, j])) for i, j in zip(r, c)]
-    return int(sum(p[2] >= cos_min for p in pairs)), pairs
+    """(matched pairs at cosine >= cos_min, [(a, b, cos)]) of a one-to-one matching of two Models over the same
+    genes (qc_checks.program_match)."""
+    g = list(range(len(Ba)))
+    m = _lite.load("qc_checks", needs=("program_match",)).program_match(g, Ba, g, Bb, cos_min)
+    return int(m["matched"]), m["pairs"]
 
 
 def adjusted_rand(a, b):
-    """ARI from the contingency table (carto-ops kit.adjusted_rand; permutation-free)."""
-    ua, ia = np.unique(a, return_inverse=True)
-    ub, ib = np.unique(b, return_inverse=True)
-    C = np.zeros((len(ua), len(ub)), np.int64)
-    np.add.at(C, (ia, ib), 1)
-    n = C.sum()
+    """ARI of two label vectors (kit.adjusted_rand; loaded when called: kit imports scipy)."""
+    return _lite.load("kit", needs=("adjusted_rand",)).adjusted_rand(a, b)
 
-    def c2(x):
-        return (x.astype(np.float64) * (x - 1) / 2).sum()
-
-    sij, sa, sb = c2(C), c2(C.sum(1)), c2(C.sum(0))
-    exp = sa * sb / max(c2(np.array([n])), 1e-300)
-    mx = (sa + sb) / 2
-    return float((sij - exp) / (mx - exp)) if mx != exp else 1.0
-
-
-# =====================================================================================================
-# ksuggest: 6-NN coherence, noise layers, twins, the K rule
-# =====================================================================================================
 
 def neighbours(xy, k):
-    """(N, k) indices of each row's k nearest other rows."""
-    from scipy.spatial import cKDTree
-    xy = np.asarray(xy, np.float64)
-    k = int(k)
-    if len(xy) <= k:
-        raise UserFixableError(f"{len(xy)} hexagons: a {k}-NN neighbourhood needs more")
-    return cKDTree(xy).query(xy, k=k + 1)[1][:, 1:]
-
-
-def agreement(lab, nbr):
-    """(N,) bool: the row's label is a plurality label of its neighbours (ties count as agreement)."""
-    lab = np.asarray(lab)
-    nl = lab[nbr]
-    own = (nl == lab[:, None]).sum(1)
-    s = np.sort(nl, 1)
-    run = np.ones(len(s), np.int64)
-    top = run.copy()
-    for j in range(1, s.shape[1]):                       # the longest run of one label in each sorted row
-        run = np.where(s[:, j] == s[:, j - 1], run + 1, 1)
-        top = np.maximum(top, run)
-    return own == top
+    """(N, k) indices of each row's k nearest other rows (ksuggest.neighbours, numpy)."""
+    if len(xy) <= int(k):
+        raise UserFixableError(f"{len(xy)} hexagons: a {int(k)}-NN neighbourhood needs more")
+    return _KS.neighbours(xy, int(k))
 
 
 def fit_stats(lab, nbr, B, art_idx, tiny_share, incoh, art_share, distinct_max):
-    """(factor rows, coherence, max_cos, twins) of one Model: argmax labels lab (N,) as column indices of B (G, K),
-    neighbours nbr. art_idx: row indices of the artefact genes in B; empty = the artefact check did not run
-    (artefact_share and artefact are None, noise = tiny or incoherent)."""
-    K = B.shape[1]
-    ag = agreement(lab, nbr)
-    n = np.bincount(lab, minlength=K).astype(np.float64)
-    share = n / len(lab)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        coh = np.bincount(lab, weights=ag.astype(np.float64), minlength=K) / n     # NaN with no argmax row
-    measured = bool(len(art_idx))
-    col = B.sum(0)
-    art = B[art_idx].sum(0) / np.where(col > 0, col, 1.0) if measured else None
-    max_cos, n_twins, _ = twin_pairs(B, distinct_max)
-    rows = []
-    for f in range(K):
-        t = bool(share[f] < tiny_share)
-        i = bool(coh[f] < incoh)                          # NaN (no argmax row) is not incoherent; it is tiny
-        a = bool(art[f] >= art_share) if measured else None
-        rows.append(dict(factor=f, share=float(share[f]), coherence=float(coh[f]),
-                         artefact_share=float(art[f]) if measured else None, tiny=t, incoherent=i, artefact=a,
-                         noise=t or i or bool(a)))
-    return rows, float(ag.mean()), max_cos, n_twins
-
-
-def rule_text(stab, stab_tol, coh_tol, noise_max_share, distinct_max=None, twin_max_share=None):
-    s = ("largest K with "
-         + (f"{stab} >= best - {stab_tol:g}, " if stab else "")
-         + f"coherence >= best - {coh_tol:g}"
-         + (f", near-duplicate factor pairs (cosine >= {distinct_max:g}) <= max(1, {twin_max_share:g} * K)"
-            if twin_max_share is not None else "")
-         + f", below the first K whose noise layers exceed max(1, {noise_max_share:g} * K)")
-    return s
+    """(factor rows, coherence, max_cos, twins) of one Model (ksuggest.fit_stats): argmax labels lab (N,) as column
+    indices of B (G, K), neighbours nbr. art_idx: row indices of the artefact genes in B; empty = the artefact check
+    did not run (artefact_share and artefact are None, noise = tiny or incoherent)."""
+    rows, coh, max_cos, n_twins = _KS.fit_stats(lab, nbr, None, B, art_idx, tiny_share, incoh, art_share,
+                                                distinct_max)
+    if not len(art_idx):
+        rows = [dict(r, artefact_share=None, artefact=None) for r in rows]
+    return rows, coh, max_cos, n_twins
 
 
 def suggest(T, stab, stab_tol, coh_tol, noise_max_share, twin_max_share=None):
-    """(suggested K or None, [reason per row of T sorted by k]) (ksuggest.suggest). A reason is "ok" or the failed
-    conditions joined by "; ". T needs k, coherence, noise, the stab column when stab is given, and twins with
-    twin_max_share. A count of at most one (one noise layer, one look-alike pair) never trips either rule. stab None,
-    or a row whose stab value is NaN: no stability condition for that row ('best' is taken over measured rows)."""
-    check_share("noise_max_share", noise_max_share)
-    check_share("twin_max_share", twin_max_share)
-    T = T.sort_values("k", kind="mergesort").reset_index(drop=True)
-    best_s = None
-    if stab:
-        vals = pd.to_numeric(T[stab], errors="coerce")
-        best_s = float(vals.max()) if vals.notna().any() else None
-    best_c = float(T.coherence.max())
-    stop_at, out, pick = None, [], None
-    for r in T.itertuples(index=False):
-        if stop_at is None and r.noise > max(1.0, noise_max_share * r.k):
-            stop_at = int(r.k)
-        fail = []
-        sv = getattr(r, stab) if stab else None
-        if best_s is not None and sv is not None and np.isfinite(sv) and sv < best_s - stab_tol:
-            fail.append(f"{stab} {sv:.3f} < {best_s - stab_tol:.3f}")
-        if r.coherence < best_c - coh_tol:
-            fail.append(f"coherence {r.coherence:.3f} < {best_c - coh_tol:.3f}")
-        if twin_max_share is not None and r.twins > max(1.0, twin_max_share * r.k):
-            fail.append(f"near-duplicate factor pairs {r.twins:g} > max(1, {twin_max_share:g} * K {r.k:g})")
-        if stop_at is not None:
-            fail.append(f"noise share > {noise_max_share:g} from K={stop_at}")
-        out.append("; ".join(fail) or "ok")
-        if not fail:
-            pick = int(r.k)
-    return pick, out
-
-
-REGION_RULE = "region (K_low) rule"
-PROGRAMS_RULE = "programs (K_fine) rule"
+    """(suggested K or None, [reason per row of T sorted by k]) (ksuggest.suggest). stab None, or a row whose stab
+    value is NaN: no stability condition for that row."""
+    return _fixable(_KS.suggest, T, stab, stab_tol, coh_tol, noise_max_share, twin_max_share)
 
 
 def k_rules(T, s):
     """ksuggest's two K rules on T (one row per Model: model, k, coherence, twins, noise and optional seed_ari /
     seed_matched, NaN = not measured) with settings s -> {"region": r, "programs": r}, each r = {rule, pick (the
-    largest passing Model, or None), reasons {model: "ok" | the failed conditions}, text}. region = K_low (seed ARI
-    with low_stab_tol, coherence with low_coh_tol, the twin rule); programs = K_fine (seed matched share with
-    fine_stab_tol, coherence with fine_coh_tol, no twin rule). Without seeds neither has a stability condition."""
-    T = T.sort_values(["k", "model"], kind="mergesort").reset_index(drop=True)
-    for c in ("seed_ari", "seed_matched"):
-        T[c] = pd.to_numeric(T[c], errors="coerce") if c in T else np.nan
-    out = {}
-    for key, name, col, st, ct, tw in (
-            ("region", REGION_RULE, "seed_ari", s["low_stab_tol"], s["low_coh_tol"], s["twin_max_share"]),
-            ("programs", PROGRAMS_RULE, "seed_matched", s["fine_stab_tol"], s["fine_coh_tol"], None)):
-        stab = col if T[col].notna().any() else None
-        _k, why = suggest(T, stab, st, ct, s["noise_max_share"], tw)
-        reasons = dict(zip(T["model"], why))
-        ok = [m for m in T["model"] if reasons[m] == "ok"]
-        out[key] = {"rule": name, "pick": ok[-1] if ok else None, "reasons": reasons,
-                    "text": rule_text(stab, st, ct, s["noise_max_share"], s["distinct_max"] if tw is not None else None,
-                                      tw)}
-    return out
+    largest passing Model, or None), reasons {model: "ok" | the failed conditions}, text} (ksuggest.k_rules)."""
+    return _fixable(_KS.k_rules, T, s)
 
 
 # =====================================================================================================
@@ -872,28 +766,11 @@ def _dedup_xy(xy, *arrays, digits=2):
 
 
 def align_hexes(frames):
-    """{model: (xy, P, lab)} of one Sample -> (xy, {model: P}, {model: lab}) on the hexagons every Model has: the
-    first Model's centres, each other Model's nearest centre within a quarter of the hexagon spacing. Raises when
-    fewer than half of the first Model's hexagons are found in another Model (different hexagon grids)."""
-    from scipy.spatial import cKDTree
-    mids = list(frames)
-    xy0 = frames[mids[0]][0]
-    if len(xy0) < 2:
-        raise UserFixableError(f"{len(xy0)} hexagons of {mids[0]}: too few to compare")
-    d, _ = cKDTree(xy0).query(xy0, k=2)
-    tol = 0.25 * float(np.median(d[:, 1]))
-    keep = np.ones(len(xy0), bool)
-    idx = {mids[0]: np.arange(len(xy0))}
-    for m in mids[1:]:
-        dist, j = cKDTree(frames[m][0]).query(xy0)
-        ok = dist <= tol
-        if ok.mean() < 0.5:
-            raise UserFixableError(f"only {ok.mean():.0%} of the hexagons of {mids[0]} are hexagons of {m}: the "
-                                   "Models were not decoded on the same hexagons (another hexagon width?)")
-        keep &= ok
-        idx[m] = j
-    xy = xy0[keep]
-    return xy, {m: frames[m][1][idx[m][keep]] for m in mids}, {m: frames[m][2][idx[m][keep]] for m in mids}
+    """{model: (xy, P, lab)} of one Sample -> (xy, {model: P}, {model: lab}) on the hexagons every Model has
+    (k_report.common_hexagons: the first Model's centres, each other Model's nearest centre within a quarter of the
+    hexagon spacing). Raises when fewer than half of the first Model's hexagons are found in another Model."""
+    xy, idx = _fixable(_KR.common_hexagons, {m: f[0] for m, f in frames.items()})
+    return xy, {m: frames[m][1][idx[m]] for m in frames}, {m: frames[m][2][idx[m]] for m in frames}
 
 
 def hex_frame(df, K):

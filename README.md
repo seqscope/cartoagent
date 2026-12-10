@@ -37,6 +37,9 @@ bash scripts/setup.sh      # builds the tools, creates .venv, links the skills,
                            # and links the cartoagent command into ~/.local/bin
 ```
 
+cartoagent is built on cartoagent-lite, which is the `lite/` folder of the checkout (a git submodule; the clone
+command above fetches it).
+
 **2. Check** in a new terminal: `cartoagent doctor` lists all four tools and says CartoStore is reachable. If
 `cartoagent` is not found, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`.
 
@@ -114,4 +117,4 @@ ported from where.
 
 ## License
 
-Apache-2.0 (`LICENSE`).
+MIT (`LICENSE`).

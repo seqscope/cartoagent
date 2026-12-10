@@ -30,12 +30,13 @@ import numpy as np
 import pandas as pd
 
 from cartoagent import figure_commands as FC
-from cartoagent import groups as G, plotting as P
+from cartoagent import groups as G, lite as _lite, plotting as P
 from cartoagent.commands import plot as PL
 from cartoagent.errors import AmbiguousError, UserFixableError
-from cartoagent.profile import PROFILE_COLS
 from cartoagent.tsv import read_tsv
 
+_ap = _lite.load("axis_profile", needs=("table_kind", "display_values", "smooth2d", "bin_frame", "choose_labels",
+                                         "aggregate_profile", "BIN_KEEP"))
 log = logging.getLogger("cartoagent")
 
 KIND = "profile"
@@ -87,17 +88,28 @@ def register(sub):
 
 
 # ---------------------------------------------------------------- table helpers
+# The kind of a table, the display values, the bins of a table, the labels shown and the grouping of a profile table
+# are cartoagent-lite's (cartoagent_lite.axis_profile; docs/adr/0022-cartoagent-lite-is-the-base.md), kept once.
 
-def table_kind(df):
-    """'genes', 'profile2d' or 'profile' from the columns; UserFixableError for anything else."""
-    if "gene" in df.columns:
-        return "genes"
-    if "dbin" in df.columns:
-        return "profile2d"
-    miss = [c for c in PROFILE_COLS if c not in df.columns]
-    if miss:
-        raise UserFixableError(f"not a profile table: missing columns {miss} (expected {' '.join(PROFILE_COLS)})")
-    return "profile"
+BIN_KEEP = _ap.BIN_KEEP
+_smooth = _ap.smooth
+display_values = _ap.display_values
+smooth2d = _ap.smooth2d
+_bin_frame = _ap.bin_frame
+
+
+def _user(fn):
+    """fn with lite's AxisProfileError turned into UserFixableError (exit 4), same sentence."""
+    def wrapped(*a, **k):
+        try:
+            return fn(*a, **k)
+        except _ap.AxisProfileError as e:
+            raise UserFixableError(str(e)) from None
+    return wrapped
+
+
+table_kind = _user(_ap.table_kind)
+aggregate_profile = _user(_ap.aggregate_profile)
 
 
 def _prefix(args, inp, suffix=""):
@@ -107,89 +119,8 @@ def _prefix(args, inp, suffix=""):
     return base + suffix
 
 
-def _smooth(v, n):
-    if n <= 1:
-        return v
-    return pd.Series(v).rolling(n, center=True, min_periods=1).mean().to_numpy()
-
-
-def display_values(v, ok, n):
-    """Values drawn for one series: bins failing --min-count (ok False) are NaN, the centred rolling
-    mean over n bins uses the remaining bins only and never fills a blanked bin."""
-    v = np.where(ok, np.asarray(v, dtype=float), np.nan)
-    return np.where(ok, _smooth(v, n), np.nan) if n > 1 else v
-
-
-def smooth2d(M, n):
-    """Rolling mean over n s-columns of a (d x s) matrix; NaN cells (blank) stay NaN."""
-    if n <= 1:
-        return M
-    valid = np.isfinite(M)
-    out = pd.DataFrame(M).T.rolling(n, center=True, min_periods=1).mean().T.to_numpy().copy()
-    out[~valid] = np.nan
-    return out
-
-
-def _bin_frame(d):
-    """One row per bin: s_start s_mid s_end bin_count coverage (first row of each bin)."""
-    cols = [c for c in ("s_start", "s_mid", "s_end", "bin_count", "coverage") if c in d.columns]
-    return d.groupby("bin")[cols].first().sort_index()
-
-
 def _choose_labels(d, layer, keep, top, grouped=False):
-    tot = d.groupby("K")["mass"].sum().sort_values(ascending=False)
-    want = keep.get(layer, []) + [k for k in keep.get("*", []) if k not in keep.get(layer, [])]
-    if want:
-        absent = [k for k in want if k not in tot.index]
-        if absent:
-            log.warning("%s: label(s) %s not in the table", layer, absent)
-        return [k for k in want if k in tot.index]
-    if grouped:   # every group, in group order (no lumping)
-        return sorted(int(k) for k in tot.index)
-    return [int(k) for k in tot.index[:top] if tot[k] > 0]
-
-
-BIN_KEEP = ("s_start", "s_mid", "s_end", "dbin", "d_start", "d_mid", "d_end", "coverage", "bin_molecules",
-            "bin_count", "labeled_mass", "weight", "sample", "dataset")
-
-
-def aggregate_profile(df, groups):
-    """A profile or profile2d table (label level) -> group level per (layer, bin[, dbin]): mass and n_molecules
-    summed; fraction = mass / the bin's labelled mass; per1k = 1000 * mass / bin_count; coverage and the bin columns
-    kept. K = group K (groups.index), name = group, color = group colour, plus `members` ('K,K'), `background` and
-    `groups` (the file)."""
-    if "groups" in df.columns and df["groups"].notna().any():
-        raise UserFixableError("this profile table is already grouped (has a `groups` column)")
-    names = {lid: dict(zip(g["K"].astype(int), g["name"].astype(str))) for lid, g in df.groupby("layer", sort=False)}
-    keys = ["layer", "bin"] + (["dbin"] if "dbin" in df.columns else [])
-    parts = []
-    for lid, g in df.groupby("layer", sort=False):
-        mp = groups.resolve(lid, names[lid])
-        g = g.assign(group=g["K"].astype(int).map(lambda k: mp.get(int(k), G.UNGROUPED)))
-        mem = {}
-        for k, grp in sorted(mp.items()):
-            mem.setdefault(grp, []).append(str(int(k)))
-        carry = [c for c in BIN_KEEP if c in g.columns and c not in keys]
-        agg = g.groupby(keys + ["group"], sort=False).agg(
-            mass=("mass", "sum"), n_molecules=("n_molecules", "sum"), **{c: (c, "first") for c in carry})
-        agg = agg.reset_index()
-        lab = agg.groupby(keys)["mass"].transform("sum")
-        bc = agg["bin_count"] if "bin_count" in agg.columns else np.nan
-        with np.errstate(invalid="ignore", divide="ignore"):
-            agg["fraction"] = np.where(lab > 0, agg["mass"] / lab, np.nan)
-            agg["per1k"] = 1000.0 * agg["mass"] / bc
-        agg["K"] = agg["group"].map(groups.index)
-        agg["name"] = agg["group"]
-        agg["color"] = agg["group"].map(groups.color)
-        agg["members"] = agg["group"].map(lambda grp: ",".join(mem.get(grp, [])))
-        agg["background"] = agg["group"].map(groups.is_background)
-        parts.append(agg.drop(columns="group"))
-    out = pd.concat(parts, ignore_index=True)
-    out["groups"] = groups.source
-    first = [c for c in (["layer", "bin", "s_start", "s_mid", "s_end", "dbin", "d_start", "d_mid", "d_end", "K",
-                          "name", "color", "mass", "fraction", "per1k", "n_molecules", "coverage"]) if c in out.columns]
-    out = out[first + [c for c in out.columns if c not in first]]
-    return out.sort_values(keys + ["K"], kind="stable").reset_index(drop=True)
+    return _ap.choose_labels(d, layer, keep, top, grouped, note=log.warning)
 
 
 def _members(d):

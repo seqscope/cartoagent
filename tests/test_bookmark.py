@@ -288,7 +288,7 @@ def test_load_config_missing_names_env_and_browser_route(unconfigured):
     with pytest.raises(UserFixableError) as e:
         B.load_config()
     msg = str(e.value)
-    assert B.ENV_ENDPOINT in msg and B.ENV_POOL in msg and "cartoscope-browser" in msg
+    assert B.ENV_ENDPOINT in msg and B.ENV_POOL in msg and "cartoscope-roi-geojson" in msg
     assert str(B.config_path()) in msg
 
 
@@ -323,7 +323,7 @@ def test_load_config_rejects_malformed(unconfigured, monkeypatch):
 def test_from_bookmark_unconfigured_exits_4(run_json, unconfigured, no_network, tmp_path):
     code, payload = run_json("roi", "from-bookmark", "abc123", "-o", str(tmp_path / "out" / "bm"))
     assert code == 4
-    assert "cartoscope-browser" in payload["message"] and B.ENV_ENDPOINT in payload["message"]
+    assert "cartoscope-roi-geojson" in payload["message"] and B.ENV_ENDPOINT in payload["message"]
     assert not (tmp_path / "out").exists()
 
 

@@ -52,6 +52,7 @@ COPY pyproject.toml README.md LICENSE CONTEXT.md ./
 COPY cartoagent/ cartoagent/
 RUN uv venv --python /usr/bin/python3 /opt/venv \
     && uv pip install --python /opt/venv/bin/python --no-cache -e '.[lambda,llm]'
+COPY lite/ lite/
 COPY skills/ skills/
 COPY runbooks/ runbooks/
 COPY docs/ docs/

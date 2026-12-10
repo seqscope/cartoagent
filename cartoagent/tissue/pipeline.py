@@ -85,6 +85,24 @@ import numpy as np
 from cartoagent import __version__, hexgrid
 from cartoagent import params as PM
 from cartoagent.errors import AmbiguousError, UserFixableError
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/tissue_domains.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("tissue_domains", needs=("file_digest", "stage_dir", "_marker_dir", "build_id", "output_manifest",
+                  "manifest_build_id", "check_manifest", "read_marker", "_write_marker", "_sections_arg",
+                  "measured_pitch",))
+file_digest = _LITE.file_digest
+stage_dir = _LITE.stage_dir
+_marker_dir = _LITE._marker_dir
+build_id = _LITE.build_id
+output_manifest = _LITE.output_manifest
+manifest_build_id = _LITE.manifest_build_id
+check_manifest = _LITE.check_manifest
+read_marker = _LITE.read_marker
+_write_marker = _LITE._write_marker
+_sections_arg = _LITE._sections_arg
+measured_pitch = _LITE.measured_pitch
 
 _LOG = logging.getLogger("cartoagent")
 
@@ -352,20 +370,6 @@ def upstream(cfg, stage):
     return () if stage == "kit" and cfg.get("kit") else UPSTREAM[stage]
 
 
-_DIGESTS = {}                                    # (realpath, size, mtime_ns) -> digest: each file is hashed once per process
-
-
-def file_digest(path):
-    """blake2b (128 bit) of the file's bytes, streamed; cached by (real path, size, mtime)."""
-    st = os.stat(path)
-    ck = (os.path.realpath(path), st.st_size, st.st_mtime_ns)
-    if ck not in _DIGESTS:
-        h = hashlib.blake2b(digest_size=16)
-        with open(path, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 22), b""):
-                h.update(chunk)
-        _DIGESTS[ck] = h.hexdigest()
-    return _DIGESTS[ck]
 
 
 def _fingerprint(cfg, v):
@@ -379,20 +383,6 @@ def _fingerprint(cfg, v):
         rel = os.path.relpath(v, cfg["base"])
         return [rel, file_digest(v)] if os.path.isfile(v) else rel
     return v
-
-
-def stage_dir(cfg, stage):
-    return os.path.join(cfg["out"], stage)
-
-
-def _marker_dir(cfg, stage, draw=None):
-    return os.path.join(stage_dir(cfg, stage), f"draw{draw}") if draw else stage_dir(cfg, stage)
-
-
-def build_id(cfg, stage, draw=None):
-    """The build id in the stage's (or peel draw's) STAGE.json, None when it has not finished."""
-    m = read_marker(_marker_dir(cfg, stage, draw))
-    return None if m is None else m.get("build")
 
 
 def stage_key(cfg, stage, draw=None):
@@ -413,66 +403,6 @@ def stage_key(cfg, stage, draw=None):
 
 
 # ------------------------------------------------------------------------------------------------ markers, locks ------
-def output_manifest(d, skip_dirs=()):
-    """{relative path: [size, mtime_ns, digest]} of every file under d except the markers and the subdirectories
-    skip_dirs (the peel's draws, which carry their own manifests)."""
-    man = {}
-    for dp, dns, fns in os.walk(d):
-        if dp == d:
-            dns[:] = [x for x in dns if x not in skip_dirs]
-        for f in fns:
-            if f in MARKER_FILES:
-                continue
-            p = os.path.join(dp, f)
-            st = os.stat(p)
-            man[os.path.relpath(p, d)] = [st.st_size, st.st_mtime_ns, file_digest(p)]
-    return dict(sorted(man.items()))
-
-
-def manifest_build_id(man):
-    """The build id: digest of the manifest's names, sizes and content digests (mtimes left out: a byte-identical
-    rebuild or a copy keeps it)."""
-    blob = json.dumps([[k, v[0], v[2]] for k, v in sorted(man.items())])
-    return hashlib.blake2b(blob.encode(), digest_size=16).hexdigest()
-
-
-def check_manifest(d, m):
-    """The problems with stage directory d against its marker's manifest: [] when every recorded output is present
-    with its size and content (the digest is recomputed only when the mtime moved)."""
-    man = m.get("manifest")
-    if man is None or m.get("build") is None:
-        return ["STAGE.json has no output manifest"]
-    if manifest_build_id(man) != m["build"]:
-        return ["the manifest does not match the build id"]
-    bad = []
-    for rel, (size, mtime, dig) in man.items():
-        p = os.path.join(d, rel)
-        if not os.path.isfile(p):
-            bad.append(f"{rel} missing")
-            continue
-        st = os.stat(p)
-        if st.st_size != size:
-            bad.append(f"{rel} is {st.st_size} bytes, built {size}")
-        elif st.st_mtime_ns != mtime and file_digest(p) != dig:
-            bad.append(f"{rel} content changed")
-    return bad
-
-
-def read_marker(d):
-    p = os.path.join(d, "STAGE.json")
-    if not os.path.exists(p):
-        return None
-    with open(p) as fh:
-        return json.load(fh)
-
-
-def _write_marker(d, doc):
-    tmp = os.path.join(d, ".STAGE.json.tmp")
-    with open(tmp, "w") as fh:
-        json.dump(doc, fh, indent=1, default=str)
-    os.replace(tmp, os.path.join(d, "STAGE.json"))
-
-
 @contextlib.contextmanager
 def _lock(path):
     import fcntl
@@ -687,13 +617,6 @@ def _descended_check(cfg):
 
 
 # ------------------------------------------------------------------------------------------------------- helpers ------
-def _sections_arg(cfg):
-    """Section ids per hex row from the sections stage, or None (config "none" = every module's one-section path)."""
-    if cfg["sections"] == "none":
-        return None
-    return np.load(os.path.join(stage_dir(cfg, "sections"), "sections.npz"))["section"].astype(np.int64)
-
-
 def _n_sections_known(cfg):
     """The Sample's section count when known without detecting, else None."""
     if cfg["sections"] == "none":
@@ -749,16 +672,6 @@ def rows_on_hex(cfg, xy):
         raise PipelineError(f"{int((~ok).sum())} rows have no hex row within pitch / 4 ({tol} coordinate units): the "
                             f"fine fit and the hex file are not the same lattice")
     return ii
-
-
-def measured_pitch(x, y, n=20000, seed=0):
-    """Median nearest-neighbour distance of the hex rows (coordinate units) on a sample of up to n rows."""
-    from scipy.spatial import cKDTree
-    xy = np.column_stack([x, y]).astype(np.float64)
-    pick = np.random.default_rng(seed).choice(len(xy), min(n, len(xy)), replace=False) if len(xy) > n else np.arange(len(xy))
-    d = cKDTree(xy).query(xy[pick], k=2)[0][:, 1]
-    d = d[d > 0]
-    return float(np.median(d)) if len(d) else float("nan")
 
 
 def check_lattice(cfg, x, y):

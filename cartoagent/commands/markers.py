@@ -17,8 +17,11 @@ source; the published pixel pseudobulk (`post`) is inflated relative to molecule
 --source auto|pmtiles|fic picks the Route (docs/adr/0010): on a local Run directory 'auto' reads a decode Layer
 from its FICTURE2 output (molecules.load_decode: the fic molecule table, every molecule of the region, unlabelled
 ones included, as load_molecules gives); 'pmtiles' reproduces the public numbers. Each pseudobulk is cached per ROI as
-pseudobulk.<layer>.<route>.tsv (+ .json: coverage, molecules), keyed on the concrete Route, never 'auto'; both ROIs
-of a comparison (and --rest's whole Sample) use one Route. Ported from miniagent commands/markers.py pseudobulk.
+pseudobulk.<layer>.<route>.tsv (+ .json: coverage, molecules, method), keyed on the concrete Route, never 'auto', and
+reused only when it was made by the method this run would use (`punkst tiles2rois` or the molecule table; a cache
+of an ROI with no method recorded, made before 2026-12-03, is made again). The method is in the Record
+(params.method); both ROIs of a comparison (and --rest's whole Sample) use one Route. Ported from miniagent
+commands/markers.py pseudobulk.
 A --pseudobulk/--compare file is `gene` (or `Feature`) then one column per K; `.gz` and spatula's `-1`
 (missing) column are handled.
 
@@ -41,7 +44,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import layers as laymod, molecules as M, roi as roimod, summaries as S, tools
+from cartoagent import layers as laymod, lite as _lite, molecules as M, roi as roimod, summaries as S, tools
 from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.dataset import is_remote, open_from_args
@@ -50,9 +53,11 @@ from cartoagent.tsv import read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
 
-MARKER_COLS = ["layer", "K", "name", "rank", "gene", "fold_change", "log10p", "chi2", "count", "gene_total"]
-COMPARE_COLS = ["label_a", "label_b", "count_a", "count_b", "factor_total_a", "factor_total_b", "direction",
-                "low_n"]
+_rde = _lite.load("region_de", needs=("tidy_compare", "rank", "read_dechisq", "base_tidy", "MARKER_COLS"))
+_pr = _lite.load("punkst_run", needs=("de_chisq_args", "de_chisq_pair_args"))
+
+MARKER_COLS = _rde.MARKER_COLS
+COMPARE_COLS = _rde.COMPARE_COLS
 MIN_COUNT_DEFAULT = 10
 
 
@@ -147,13 +152,44 @@ def write_pseudobulk(pb, path):
 
 PB_SOURCE = {"pmtiles": "genes PMTiles molecules (sum count*P)",
              "fic": "Run directory FICTURE2 output (sum count*P)"}
+MOLECULES = "molecule table"      # params.method when the pseudobulk is summed from the molecule table
 
 
-def _empty_pb(n, route):
+def _empty_pb(n, route, method=None):
     pb = pd.DataFrame(columns=range(n), dtype=float)
     pb.index.name = "gene"
-    pb.attrs.update(source=route, route=route, coverage=float("nan"), n_molecules=0)
+    pb.attrs.update(source=route, route=route, coverage=float("nan"), n_molecules=0, method=method)
     return pb
+
+
+def pb_method(ds, ly, reg, route):
+    """How the pseudobulk of a Layer over a Region is summed on this Route: S.TILES2ROIS when punkst can sum the ROI
+    itself (summaries.roi_sums_unavailable), else MOLECULES (the molecule table)."""
+    return S.TILES2ROIS if S.roi_sums_unavailable(ds, [ly], [reg], route) is None else MOLECULES
+
+
+def cached_method(meta, ly, reg, route):
+    """The method a cached pseudobulk was made by: the one its .json records. A cache made before 2026-12-03 records
+    none; it is taken as MOLECULES where punkst could never sum it (the whole Sample, a Route other than pmtiles, a
+    Layer that is not a decode Layer), and as unknown (None, so it is made again) for an ROI that punkst may have
+    summed."""
+    if meta.get("method"):
+        return meta["method"]
+    if reg.roi is None or route != "pmtiles" or getattr(ly, "kind", None) != "decode":
+        return MOLECULES
+    return None
+
+
+def warn_hole(roi, method):
+    """One warning when an ROI with a hole is summed from the molecule table, which reads its outer outline only and
+    so also counts the molecules inside the hole. Returns the text (None when there is nothing to say)."""
+    if roi is None or method != MOLECULES or not roimod.has_holes(roi.geom):
+        return None
+    text = (f"ROI {roi.name} has a hole, and this pseudobulk comes from the molecule table, which reads the outer "
+            "outline only: the molecules inside the hole are counted too. punkst v0.1.6 with a decode Layer on the "
+            "pmtiles Route leaves the hole out, which is correct.")
+    log.warning("%s", text)
+    return text
 
 
 def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
@@ -162,7 +198,9 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     Layer is read with molecules.load_decode (the molecule table restricted to the Layer, on either Route), a
     '-cell' Layer with load_molecules. Cached as pseudobulk.<layer>.<route>.tsv (+ .json) in the region's cache
     folder; refresh recomputes it. attrs: source and route (the concrete Route), coverage (labelled mass / count of
-    the molecules read), n_molecules, rows ('molecules'), cache.
+    the molecules read), n_molecules, rows ('molecules'), method (S.TILES2ROIS or MOLECULES), cache. A cache is
+    reused only when its method is the one this run would use (cached_method: a cache without a method, made
+    before 2026-12-03, is made again only where punkst could have summed it).
     Empty (no rows) in dry-run or when the ROI holds no molecules. Ported from miniagent commands/markers.py
     pseudobulk (cache name, route key)."""
     route = M.choose_source(ds, [ly], source)
@@ -171,18 +209,49 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     path = None if tools.is_dry_run() else reg.dir(ds) / f"pseudobulk.{M.safe_name(ly.id)}.{route}.tsv"
     meta_path = None if path is None else path.with_suffix(".json")
     stamp = M.run_stamp(_run_sources(ds, ly)) if route == "fic" else None
+    method = None if tools.is_dry_run() else pb_method(ds, ly, reg, route)
     meta = json.loads(meta_path.read_text()) if path is not None and path.exists() and meta_path.exists() else None
-    # a cache written from a .bin dump (rows 'decoded', before 2026-11-09) left unlabelled molecules out: rebuild
-    if (meta is not None and not refresh and meta.get("run_stamp") == stamp
+    # a cache written from a .bin dump (rows 'decoded', before 2026-11-09) left unlabelled molecules out: rebuild;
+    # a cache made by another method, or with no method recorded where punkst could have summed it, counted other
+    # molecules: rebuild
+    made_by = None if meta is None else cached_method(meta, ly, reg, route)
+    if meta is not None and not refresh and made_by != method:
+        log.info("pseudobulk %s %s (%s): the cache %s was made by %s, this run sums by %s: made again", ly.id,
+                 reg.name, route, path, made_by or "a method not recorded", method)
+    if (meta is not None and not refresh and meta.get("run_stamp") == stamp and made_by == method
             and meta.get("rows", "molecules") == "molecules"):
         pb = read_pseudobulk(path)
         pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
         meta.pop("run_stamp", None)
+        meta["method"] = made_by
         _record_reads(ds, ly, route, meta)
         pb.attrs.update(meta, source=route, route=route, cache=str(path))
-        log.info("pseudobulk %s %s (%s): cached %s", ly.id, reg.name, route, path)
+        log.info("pseudobulk %s %s (%s, %s): cached %s", ly.id, reg.name, route, method, path)
+        pb.attrs["hole_warning"] = warn_hole(roi, method)
         return pb
     rois = [roi] if roi is not None else None
+    if method == S.TILES2ROIS:
+        # one `punkst tiles2rois` call sums the ROI (no molecule table); punkst decides which molecules are inside
+        tabs, sums = S.pseudobulk_tiles2rois(ds, ly, [reg], hard=ly.hard, refresh=refresh)
+        if not tabs:
+            log.warning("%s: no molecules in %s", ds.name, roi.name)
+            return _empty_pb(n, route, method)
+        (t,) = tabs.values()
+        pb = t.set_index("gene")
+        pb.columns = [int(c) for c in pb.columns]
+        pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0).astype(float)
+        f = sums.factors[sums.factors["K"] >= 0]
+        total = sums.total(reg.name)
+        meta = {"coverage": float(f["soft_mass"].sum() / total), "n_molecules": int(round(total)),
+                "rows": "molecules", "method": S.TILES2ROIS}
+        log.info("pseudobulk %s %s (%s, %s): %d molecules, mass %.1f, coverage %.3f", ly.id, reg.name, route,
+                 S.TILES2ROIS, meta["n_molecules"], float(pb.to_numpy().sum()), meta["coverage"])
+        write_pseudobulk(pb, path)
+        meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
+        pb = read_pseudobulk(path)
+        pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
+        pb.attrs.update(meta, source=route, route=route, cache=str(path))
+        return pb
     if ly.kind == "decode":
         df = M.load_decode(ds, ly, rois=rois, refresh=refresh, source=route)
     else:
@@ -190,7 +259,7 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     if tools.is_dry_run() or len(df) == 0:
         if not tools.is_dry_run():
             log.warning("%s: no molecules in %s", ds.name, roi.name if roi is not None else "the Sample")
-        return _empty_pb(n, route)
+        return _empty_pb(n, route, method)
     (t,) = S.pseudobulk(ds, df, ly, hard=ly.hard).values()
     pb = t.set_index("gene")
     pb.columns = [int(c) for c in pb.columns]
@@ -200,7 +269,7 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     rows = df.attrs.get("rows", "molecules")
     log.info("pseudobulk %s %s (%s, %s rows): %d molecules, mass %.1f, coverage %.3f", ly.id,
              reg.name, route, rows, len(df), float(pb.to_numpy().sum()), c)
-    meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows}
+    meta = {"coverage": c, "n_molecules": int(len(df)), "rows": rows, "method": method}
     write_pseudobulk(pb, path)
     meta_path.write_text(json.dumps({**meta, "run_stamp": stamp}) + "\n")
     # the values as the cache file holds them (4 decimals), so the first run gives the same numbers as a later
@@ -208,7 +277,23 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     pb = read_pseudobulk(path)
     pb = pb.reindex(columns=range(max(n, len(pb.columns))), fill_value=0.0)
     pb.attrs.update(meta, source=route, route=route, cache=str(path))
+    pb.attrs["hole_warning"] = warn_hole(roi, method)
     return pb
+
+
+def _methods(pbs, labels):
+    """params.method of the pseudobulks the command summed: one method, or {label: method} when they differ."""
+    got = {lab: pb.attrs.get("method") for lab, pb in zip(labels, pbs)}
+    one = set(got.values())
+    return one.pop() if len(one) == 1 else got
+
+
+def _hole_notes(notes, pbs, labels):
+    """notes['hole'] = {label: the warning of warn_hole} for the pseudobulks of an ROI with a hole summed from the
+    molecule table (nothing when there is none)."""
+    holes = {lab: pb.attrs.get("hole_warning") for lab, pb in zip(labels, pbs) if pb.attrs.get("hole_warning")}
+    if holes:
+        notes["hole"] = holes
 
 
 def _run_sources(ds, ly):
@@ -248,11 +333,11 @@ def rest_pseudobulk(whole, roi_pb):
 
 def run_dechisq(inputs, out_tsv, min_fc=1.5, max_pval=1e-3, min_count=10, min_gene_total=100, neighbors=0):
     """punkst de-chisq on 1 (1-vs-rest) or 2 (pairwise) plain-TSV pseudobulks. Returns {kind: path}."""
-    cmd = ["punkst", "de-chisq", "--input", *inputs, "--out", out_tsv, "--min-fc", min_fc,
-           "--max-pval", max_pval, "--min-count", min_count, "--min-count-per-feature", min_gene_total]
-    if len(inputs) == 1:
-        cmd += ["--neighbor-k", neighbors]
-    tools.run(cmd)
+    thr = dict(min_fc=min_fc, max_pval=max_pval, min_count=min_count, min_gene_total=min_gene_total)
+    if len(inputs) == 1:    # the argument lists are cartoagent-lite's (punkst_run)
+        tools.run(["punkst", *_pr.de_chisq_args(inputs[0], out_tsv, neighbors=neighbors, **thr)])
+    else:
+        tools.run(["punkst", *_pr.de_chisq_pair_args(inputs[0], inputs[1], out_tsv, **thr)])
     out = {"main": Path(out_tsv)}
     if len(inputs) == 1 and neighbors:
         out["neighbors"] = Path(str(out_tsv).removesuffix(".tsv") + ".1vsNeighbors.tsv")
@@ -265,49 +350,27 @@ def _punkst_input(pb, tmpdir, name):
     return p
 
 
+# Ranking, reading de-chisq's table and the tidy table of a pairwise comparison are cartoagent-lite's
+# (cartoagent_lite/region_de.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+
 def _rank(df, keys, rank_by, top):
-    """Rank rows within `keys` by log10p (then chi2), or by effect size |log2 fold_change| (then log10p): for
-    compare tables the B side has fold_change < 1, so the strongest B genes are the smallest fold changes."""
-    df = df.copy()
-    if rank_by == "log10p":
-        sort = ["log10p", "chi2"]
-    else:
-        with np.errstate(divide="ignore"):
-            df["_effect"] = np.abs(np.log2(df["fold_change"].astype(float).clip(lower=0.0)))
-        sort = ["_effect", "log10p"]
-    df = df.sort_values(keys + sort, ascending=[True] * len(keys) + [False, False], kind="mergesort")
-    df = df.drop(columns=["_effect"], errors="ignore")
-    df["rank"] = df.groupby(keys, sort=False).cumcount() + 1
-    n0 = len(df)
-    if top and top > 0:
-        df = df[df["rank"] <= top]
-        if len(df) < n0:
-            log.info("kept the top %d genes per label: %d of %d rows", top, len(df), n0)
-    return df.reset_index(drop=True)
+    """Rank rows within `keys` by log10p (then chi2), or by effect size |log2 fold_change| (then log10p)."""
+    return _rde.rank(df, keys, rank_by, top, note=log.info)
 
 
 def _read_dechisq(raw):
     """punkst de-chisq output; an empty file (no row passed the cutoffs) gives an empty table."""
-    p = Path(raw)
-    if not p.exists():
-        raise UserFixableError(f"punkst de-chisq wrote no {p}")
-    if p.stat().st_size == 0:
-        return pd.DataFrame(columns=["gene", "factor", "Chi2", "pval", "FoldChange", "gene_total", "log10pval",
-                                     "Count1", "Count2"])
-    return read_tsv(p)
+    try:
+        return _rde.read_dechisq(raw)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def _base_tidy(raw, layer_id, names):
-    df = _read_dechisq(raw)
-    t = pd.DataFrame({"layer": layer_id, "K": df["factor"].astype(int)})
-    t["name"] = [names.get(int(k), str(k)) for k in t["K"]]
-    t["rank"] = 0
-    t["gene"] = df["gene"].astype(str)
-    t["fold_change"] = df["FoldChange"].astype(float)
-    t["log10p"] = df["log10pval"].astype(float)
-    t["chi2"] = df["Chi2"].astype(float)
-    t["gene_total"] = df["gene_total"].astype(float)
-    return t, df
+    try:
+        return _rde.base_tidy(raw, layer_id, names)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def tidy_markers(raw, pb, layer_id, names, rank_by="log10p", top=20, factors=None):
@@ -327,47 +390,23 @@ def tidy_markers(raw, pb, layer_id, names, rank_by="log10p", top=20, factors=Non
 
 def tidy_compare(raw, pb_a, pb_b, label_a, label_b, layer_id, names, rank_by="log10p", top=20,
                  factors=None, min_factor_total=100):
-    """Tidy pairwise de-chisq output. fold_change > 1: higher in A (the first input)."""
-    t, df = _base_tidy(raw, layer_id, names)
-    if factors is not None:
-        keep = t["K"].isin(factors)
-        t, df = t[keep], df[keep]
-    t["count"] = df["Count1"].astype(float).to_numpy()
-    t["frac_in_K"] = np.nan
-    t["label_a"], t["label_b"] = label_a, label_b
-    t["count_a"] = df["Count1"].astype(float).to_numpy()
-    t["count_b"] = df["Count2"].astype(float).to_numpy()
-    ta, tb = pb_a.sum(axis=0), pb_b.sum(axis=0)
-    t["factor_total_a"] = [float(ta.get(k, 0.0)) for k in t["K"]]
-    t["factor_total_b"] = [float(tb.get(k, 0.0)) for k in t["K"]]
-    t["direction"] = np.where(t["fold_change"] > 1, label_a, label_b)
-    # de-chisq's FC is meaningless when the label is absent on one side (T = 0): say so instead
-    t.loc[t["factor_total_a"] <= 0, "direction"] = f"absent:{label_a}"
-    t.loc[t["factor_total_b"] <= 0, "direction"] = f"absent:{label_b}"
-    t["low_n"] = (t[["factor_total_a", "factor_total_b"]].min(axis=1) < min_factor_total)
-    t = _rank(t, ["K", "direction"], rank_by, top)
-    return t[MARKER_COLS + ["frac_in_K"] + COMPARE_COLS]
+    """Tidy pairwise de-chisq output. fold_change > 1: higher in A (the first input). cartoagent-lite's
+    region_de.tidy_compare."""
+    try:
+        return _rde.tidy_compare(raw, pb_a, pb_b, label_a, label_b, layer_id, names, rank_by, top, factors,
+                                 min_factor_total, note=log.info)
+    except _rde.RegionDeError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def tidy_published(de, layer_id, names, rank_by="log10p", top=20, factors=None, min_fc=1.5, max_pval=1e-3):
-    """Tidy a published `gene factor Chi2 pval FoldChange gene_total log10pval` table (count NA)."""
-    t = pd.DataFrame({"layer": layer_id, "K": de["factor"].astype(int)})
-    t["name"] = [names.get(int(k), str(k)) for k in t["K"]]
-    t["rank"] = 0
-    t["gene"] = de["gene"].astype(str).to_numpy()
-    t["fold_change"] = de["FoldChange"].astype(float).to_numpy()
-    t["log10p"] = de["log10pval"].astype(float).to_numpy()
-    t["chi2"] = de["Chi2"].astype(float).to_numpy()
-    t["count"] = np.nan
-    t["gene_total"] = de["gene_total"].astype(float).to_numpy()
-    t["frac_in_K"] = np.nan
-    n0 = len(t)
-    t = t[(t["fold_change"] >= min_fc) & (t["log10p"] >= -np.log10(max_pval))]
-    if len(t) < n0:
-        log.info("published DE: %d of %d rows pass FoldChange >= %g and p <= %g", len(t), n0, min_fc, max_pval)
-    if factors is not None:
-        t = t[t["K"].isin(factors)]
-    return _rank(t, ["K"], rank_by, top)[MARKER_COLS + ["frac_in_K"]]
+    """Tidy a published `gene factor Chi2 pval FoldChange gene_total log10pval` table (count NA). cartoagent-lite's
+    programs.tidy_published."""
+    pg = _lite.load("programs", needs=("tidy_published", "ProgramsError"))
+    try:
+        return pg.tidy_published(de, layer_id, names, rank_by, top, factors, min_fc, max_pval, note=log.info)
+    except pg.ProgramsError as e:
+        raise UserFixableError(str(e)) from None
 
 
 # ---------------------------------------------------------------- argument helpers
@@ -486,6 +525,8 @@ def run(args):
         with tempfile.TemporaryDirectory(prefix="cartoagent-markers-") as tmp:
             if mode == "compare":
                 pbs, labs = _compare_inputs(args, ds, ly, rois, outputs, inputs, notes)
+                if notes.get("methods") is not None:
+                    params["method"] = notes.pop("methods")
                 if pbs is None:   # dry-run: show de-chisq on the pseudobulks a real run would write
                     run_dechisq([f"{out}.{lab}.pseudobulk.tsv" for lab in labs], f"{out}.dechisq.tsv", **thr)
                     return _dry(ds)
@@ -518,6 +559,9 @@ def run(args):
                                   pseudobulk_source=PB_SOURCE[pb.attrs["route"]], route=pb.attrs["route"])
                     notes.update(coverage=pb.attrs.get("coverage"), n_molecules=pb.attrs.get("n_molecules"),
                                  rows=pb.attrs.get("rows"))
+                    params["method"] = pb.attrs.get("method")
+                    if pb.attrs.get("hole_warning"):
+                        notes["hole"] = pb.attrs["hole_warning"]
                 res = run_dechisq([_punkst_input(pb, tmp, "in")], f"{out}.dechisq.tsv",
                                   neighbors=args.neighbors, **thr)
                 if tools.is_dry_run():
@@ -587,6 +631,8 @@ def _compare_inputs(args, ds, ly, rois, outputs, inputs, notes):
             return None, [M.safe_name(rs[0].name), "rest"]
         _check_nonempty(a, rs[0].name)
         pbs, labs = [a, rest_pseudobulk(whole, a)], [M.safe_name(rs[0].name), "rest"]
+        notes["methods"] = _methods([a, whole], [labs[0], "whole"])
+        _hole_notes(notes, [a], labs[:1])
         notes["rest"] = "whole-Sample pseudobulk minus ROI pseudobulk (same molecule source), clamped at 0"
         notes["coverage"] = {labs[0]: a.attrs.get("coverage"), "whole": whole.attrs.get("coverage")}
         notes["rows"] = {labs[0]: a.attrs.get("rows"), "whole": whole.attrs.get("rows")}
@@ -601,6 +647,8 @@ def _compare_inputs(args, ds, ly, rois, outputs, inputs, notes):
             return None, labs
         for pb, r in zip(pbs, rs):
             _check_nonempty(pb, r.name)
+        notes["methods"] = _methods(pbs, labs)
+        _hole_notes(notes, pbs, labs)
         notes["coverage"] = {lab: pb.attrs.get("coverage") for lab, pb in zip(labs, pbs)}
         notes["rows"] = {lab: pb.attrs.get("rows") for lab, pb in zip(labs, pbs)}
     pbs[0], pbs[1] = pbs[0].align(pbs[1], join="outer", fill_value=0.0)

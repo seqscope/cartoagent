@@ -1,5 +1,10 @@
 """`cartoagent pseudobulk`: gene x label counts of one layer within ROI(s).
 
+One decode Layer inside ROIs on the pmtiles Route (no --genes, --pool, --long, --verify; punkst v0.1.6) is summed
+by punkst itself, one `punkst tiles2rois` call per ROI (summaries.pseudobulk_tiles2rois; no molecule table;
+params.method 'punkst tiles2rois'): punkst decides which molecules are inside an ROI (a 0.01 um grid, the outline
+included, holes left out). Everything else is summed from the molecule table.
+
 Output: <out>.pseudobulk.tsv (one ROI, or --pool) or <out>.<roi>.pseudobulk.tsv per ROI:
   gene 0 1 .. n-1   (floats; soft = sum count*P over K1..K3, --hard = count by K1)
 Rows: genes observed in the ROI (sorted), minus those with total < --min-count (logged).
@@ -16,7 +21,7 @@ Compare > Conditional grid. Each ROI counts its own molecules (overlapping ROIs 
 `pseudobulk --hard --long` reproduces the grid's roi1Count (count of molecules whose top label K1 is the
 factor); p1_sum (sum of count * P1 over the same molecules) is the posterior-weighted variant, which does
 not. --factors K,.. keeps only those labels, and a requested label without molecules in an ROI stays as one
-explicit row (gene '', count 0). See skills/compare-conditions/reference/cartoscope-conditional.md.
+explicit row (gene '', count 0). See skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md.
 --genes keeps only the listed genes (summaries.add_molecule_args).
 --source auto|pmtiles|fic picks the molecule Route (docs/adr/0010): on a local Run directory 'auto' reads its
 FICTURE2 output when the files are there; 'pmtiles' reproduces the public numbers. On the fic Route --verify reads
@@ -84,6 +89,31 @@ def pool(pbs):
     return {"pooled": pooled.sort_index().reset_index()}
 
 
+MOLECULES = "molecule table"
+
+
+def _tiles2rois(args):
+    """(ds, {roi: pseudobulk}, inputs, method) through summaries.pseudobulk_tiles2rois (one `punkst tiles2rois` call
+    per ROI on the pmtiles Route, no molecule table; method holds the layer id), or (ds or None, None, None,
+    method) when the molecule table is summed instead: --genes, --pool, --long, --verify, a dry run, the whole
+    Sample, a '-cell' Layer, the fic Route or a punkst older than v0.1.6 (method['punkst_skipped'] says why)."""
+    off = [o for o, on in (("--genes", args.genes), ("--pool", args.pool), ("--long", args.long),
+                           ("--verify", args.verify), ("--dry-run", tools.is_dry_run())) if on]
+    if off:
+        return None, None, None, {"method": MOLECULES, "punkst_skipped": f"{', '.join(off)} given"}
+    from cartoagent.dataset import open_from_args
+    ds = open_from_args(args)
+    (ly,) = laymod.resolve_many(ds, args.layer)
+    route = M.choose_source(ds, [ly], args.source)
+    regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+    why = S.roi_sums_unavailable(ds, [ly], regs, route)
+    if why:
+        log.info("pseudobulk from the molecule table: %s", why)
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": why}
+    pbs, _sums = S.pseudobulk_tiles2rois(ds, ly, regs, hard=args.hard, refresh=args.refresh)
+    return ds, pbs, S.dataset_inputs(ds, route, regs), {"method": S.TILES2ROIS, "layer": ly.id}
+
+
 def run(args):
     t0 = time.time()
     out = tools.ensure_parent(args.out)
@@ -92,13 +122,19 @@ def run(args):
     if args.factors and not args.long:
         raise UserFixableError("--factors applies to the long table: add --long")
     S.parse_factors(args.factors)   # syntax first; the range is checked against the layer below
-    ds, df, inputs = S.load_for(args, args.layer)
-    if df is None:   # --dry-run
-        return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
-    require_molecules(ds, df, inputs)
-    lid = df.attrs["layers"][0]
+    ds, pbs, inputs, method = _tiles2rois(args)
+    if pbs is not None:   # punkst's own sums per ROI (no molecule table)
+        df, lid = None, method.pop("layer")
+        if not pbs:
+            require_molecules(ds, [], inputs)
+    else:
+        ds, df, inputs = S.load_for(args, args.layer, ds=ds)
+        if df is None:   # --dry-run
+            return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
+        require_molecules(ds, df, inputs)
+        lid = df.attrs["layers"][0]
+        pbs = S.pseudobulk(ds, df, lid, hard=args.hard)
     hard_layer = laymod.resolve(ds, lid).hard
-    pbs = S.pseudobulk(ds, df, lid, hard=args.hard)
     miss = missing_rois(inputs, pbs)
     check = S.verify_pseudobulk(ds, df, lid, pbs, hard=args.hard, workdir=out.parent) if args.verify else None
     for roi, c in (check or {}).items():
@@ -148,10 +184,11 @@ def run(args):
               "long": args.long, "factors": S.parse_factors(args.factors),
               "long_count": ("count of molecules whose K1 is the label (CartoScope roi1Count rule)" if args.hard
                              else "sum of count * P over K1..K3") if args.long else None,
-              "pool": args.pool, "pool_duplicates_dropped": pool_dups, "bbox": args.bbox,
+              "pool": args.pool, "pool_duplicates_dropped": pool_dups, "bbox": args.bbox, **method,
               "elapsed_s": round(time.time() - t0, 2)}
     prov = tools.write_provenance(out, kind="pseudobulk", inputs=inputs, outputs=outputs, params=params,
-                                  notes={"joins": df.attrs.get("joins"), "spatula_check": check, "empty_rois": miss})
+                                  notes={"joins": df.attrs.get("joins") if df is not None else None,
+                                         "spatula_check": check, "empty_rois": miss})
     for o in outputs:
         echo(str(o))
     return {"dataset": ds.name, "sample": ds.sample, "layer": lid, "route": inputs.get("route"), "hard": args.hard,

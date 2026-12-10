@@ -206,6 +206,12 @@ def patch_loaders(monkeypatch, molecules=None, hexes=None, cells=None, boundarie
 
         fake.__name__ = name
         monkeypatch.setattr(M, name, fake)
+        if kind == "molecules":
+            # 2026-12-02: decode Layers inside ROIs are summed by punkst itself (tiles2rois, prob-dot) when punkst
+            # v0.1.6 is there, without the molecule table. A test that replaces the molecule table checks the sums
+            # of that table, so the punkst route is switched off with it.
+            from cartoagent import summaries as S
+            monkeypatch.setattr(S, "roi_sums_unavailable", lambda *a, **k: "the test's molecule table stands in")
         for mod_name, mod in list(sys.modules.items()):
             if mod is M or mod is None or not mod_name.startswith("cartoagent"):
                 continue

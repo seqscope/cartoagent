@@ -165,7 +165,7 @@ def synth(tmp_path, cache):
     (rdir / "xr-cells.box60.tsv").write_text("#x\ty\tcell_id\ttopK\n910\t4010\tc1\t2\n950\t4050\tc2\tNA\n")
     sq = "".join(f"{x}\t{y}\t[[{x-20},{y-20}],[{x+20},{y-20}],[{x+20},{y+20}],[{x-20},{y+20}]]\ts{x}_{y}\t{k}\n"
                  for x, y, k in ((920, 4020, 1), (960, 4060, 0)))
-    (rdir / "sq-boundaries.tsv").write_text("X\tY\tVertices\tbarcode\ttopK\n" + sq)
+    (rdir / "sq-outlines.tsv").write_text("X\tY\tVertices\tbarcode\ttopK\n" + sq)
     for name in ("genes_all", "xr-cells.box60"):
         (rdir / f"{name}.index").write_bytes(b"")
     return ds, rdir
@@ -220,7 +220,8 @@ def test_open_from_args_square_cell_model(synth):
 
 
 def test_dry_run_commands(synth):
-    """Uncached extracts: the planned punkst / pmpoint commands are recorded and an empty table comes back."""
+    """Uncached extracts: the planned punkst command and the outline read are recorded and an empty table comes
+    back."""
     ds, _ = synth
     tools.configure(dry_run=True)
     try:
@@ -231,7 +232,7 @@ def test_dry_run_commands(synth):
     finally:
         tools.configure()
     assert "export-pmtiles" in cmds[0] and "--extract-region-geojson" in cmds[0] and "genes_all.pmtiles" in cmds[0]
-    assert "export-polygon" in cmds[1] and "--polygon" in cmds[1] and "xr-boundaries.pmtiles" in cmds[1]
+    assert cmds[1].startswith("# read the cell outlines of ") and "xr-boundaries.pmtiles" in cmds[1]
 
 
 # ---------------------------------------------------------------- real data (network)
@@ -559,8 +560,8 @@ def test_routes_agree_on_a_run_directory(tmp_path, monkeypatch):
         h2 = M.load_hexes(ds, model=mid, bbox=box, source="pmtiles")
         d, i = cKDTree(h2[["x", "y"]].to_numpy(float)).query(h1[["x", "y"]].to_numpy(float))
         ok = d < 1.0
-        # hexagons on the box edge come back clipped from the hex PMTiles, and a few elsewhere come back as shifted
-        # fragment unions (dedup_hex_fragments): their centroid moves. The results table has the exact centres.
+        # the hexagon PMTiles gives every hexagon once at its stored centre (since 2026-11-30; before, a hexagon
+        # could come back at the centroid of its pieces). The results table has the exact centres.
         mid_box = (h1["x"].between(box[0] + 20, box[2] - 20) & h1["y"].between(box[1] + 20, box[3] - 20)).to_numpy()
         assert mid_box.any() and ok[mid_box].mean() >= 0.9
         ks = [c for c in h1.columns if isinstance(c, int)]

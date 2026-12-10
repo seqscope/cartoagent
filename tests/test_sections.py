@@ -346,7 +346,7 @@ def test_hexagon_sections_folds_a_speck_unless_pinned(monkeypatch):
     def no_identify(*a, **k):
         raise AssertionError("identify ran on specks beside a big pinned section")
     with monkeypatch.context() as m:
-        m.setattr(sc, "identify", no_identify)
+        m.setattr(sc._ls, "identify", no_identify)          # the code that runs is cartoagent-lite's
         s = HS(xy2, PITCH, ids=np.r_[np.full(len(big), 4), np.full(len(specks), -1)])
     assert not s.any(), np.bincount(s)
     # no piece reaches min_mm2: pieces of comparable size are sections, glass specks (one hexagon each) fold into them, fast

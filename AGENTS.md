@@ -18,6 +18,9 @@ Workspace), write them with the checkout's path in front.
   read that file yourself. Read `skills/cartoagent/SKILL.md` first, for any cartoagent request.
 - `cartoagent agents skills` prints every Skill with one line and its path; `cartoagent agents check` says what
   the folder you are in gives each coding agent.
+- A Skill that cartoagent-lite also has is kept in `lite/skills/<name>/` (`scripts/shared-skills.txt` lists them).
+  In `skills/<name>/` edit only `reference/cartoagent.md`; the other files are copies: edit them in `lite/` and run
+  `make skills`. `scripts/check-skills.py` fails on a copy that differs.
 
 ## Rules
 
@@ -25,16 +28,20 @@ Workspace), write them with the checkout's path in front.
   or pastes of any service (your own vendor's included), unless the user explicitly asks for that specific item.
   Findings go into the Runbook's Report and Front page (`index.html`), which are local files; give the path of
   `index.html`.
+  Exception: a Help video with a voice-over (`voice:` in its Step file, skill `cartoscope-video`) sends the spoken
+  sentences to OpenAI's speech service; only when the user asked for the voice.
   Exception: API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`,
   `annotate verify --annotator api`) sends the
   annotation request to the Claude API with the user's ANTHROPIC_API_KEY; use it only when the user asked for API
   mode (`docs/adr/0004-annotation-agent-first-api-optional.md`). Never ask for the key or print it.
-- **CartoScope in the browser** (`skills/cartoscope-browser/SKILL.md`, ADR 0007): only in the user's own signed-in
-  browser profile; never sign in for the user, type or read credentials. When your browser tool keeps a profile
+- **CartoScope in the browser** (`skills/cartoscope-roi-geojson/SKILL.md`, *Rules for the user's browser*;
+  ADR 0007): only in the user's own signed-in browser profile; never sign in for the user, type or read credentials. When your browser tool keeps a profile
   of its own, the user signs in to CartoScope there once, themselves. Reads are free; ROI upload, rename or
   delete, burst draw and alias upload are confirmed once per batch (list the titles); every Bookmark save is approved
   on its own (title, description), always Unlisted, never Public, one save per approval; record each Bookmark URL in
   the Runbook, in the note above the step it belongs to. Alias uploads use approved names only unless the user asks for draft names.
+  A Bookmark file (`cartoagent bookmark write | check | read`, skill `cartoscope-bookmark`) is a local file:
+  writing it, and opening it in a CartoScope page that is not signed in, need no approval; saving it online does.
 - **Private by default, tier stated by the user.** A new analysis is a personal Runbook
   (`runbook new <name> --personal`, `<workspace>/personal/`) or a group Runbook (`--group <repo>`,
   `<workspace>/groups/<repo>/runbooks/`), as the user says; when they did not say and the Workspace has a group
@@ -126,7 +133,7 @@ Workspace), write them with the checkout's path in front.
   ask the user to open it), and never accept a difference silently: change
   an item by editing its notebook, and run `cartoagent figures accept` only on the user's word. (In a Runbook of
   the earlier layout, one with `run.sh`: edit only `item.json`, then `figures refresh`.)
-- **The interactive map** (`skills/spatial-maps/SKILL.md`) is for looking, in JupyterLab only. The static image
+- **The interactive map** (`skills/spatial-maps/reference/cartoagent.md`) is for looking, in JupyterLab only. The static image
   is the result that is checked; never compute from the map, and never upload a page written by
   `viewer.to_html`.
 - **Report honestly.** Say when something is a hypothesis, a draft or unverified. Check numbers against the source
@@ -147,7 +154,7 @@ Workspace), write them with the checkout's path in front.
 ## Development
 
 - Setup: `scripts/setup.sh` (it installs the `notebook` extra; the interactive map also needs
-  `pip install -e '.[map]' jupyterlab`). Tests: `.venv/bin/python -m pytest -q`. Docs: `make docs` (strict) must
+  `pip install -e '.[map]' jupyterlab`; `scripts/setup.sh --video` adds what `cartoagent video` needs). Tests: `.venv/bin/python -m pytest -q`. Docs: `make docs` (strict) must
   pass.
 - These instructions live in `AGENTS.md` only; `CLAUDE.md` is the one line `@AGENTS.md`, through which Claude
   Code reads them. Keep `AGENTS.md` under 24,000 bytes (the smallest limit among the coding agents that read
@@ -162,7 +169,9 @@ Workspace), write them with the checkout's path in front.
 - A threshold tuned on one dataset has no code default (`docs/adr/0006-parameter-files.md`): it comes from a flag
   whose help says where such values came from, or from a Parameter file (`--params`), read through
   `cartoagent.params`; when neither gives it the command exits 4. No dataset values ship in the package.
-- Statistical tests written in Python live in `cartoagent/stats.py` only (`docs/adr/0002-four-tools-punkst-first.md`).
+- A statistical test comes from punkst when punkst has it. A test written in Python lives in one file: lite's
+  (`lite/cartoagent_lite/stat_tests.py`) when both packages need it, else `cartoagent/stats.py`
+  (`docs/adr/0002-four-tools-punkst-first.md`).
 - Tests that call the Anthropic API carry the `llm` marker and run only with `ANTHROPIC_API_KEY` and
   `CARTOAGENT_LLM_TESTS=1`; tests that drive a browser carry the `browser` marker and are opt-in.
 - A test with the `network` marker is stopped and fails after 300 s; `CARTOAGENT_TEST_NETWORK_TIMEOUT` sets
@@ -170,12 +179,40 @@ Workspace), write them with the checkout's path in front.
 - The CartoScope browser modules (`cartoagent/js/`) are tested with node 18+ (`node --test`, no npm packages);
   `tests/test_js.py` skips them when node is absent, so CI should install node.
 - Code ported from carto-ops, carto-ops-custom, miniagent or cartloader gets a row in `PROVENANCE.tsv`.
+- `lite/` is the cartoagent-lite submodule. Code both packages need is kept there once and imported through
+  `cartoagent/lite.py` (`docs/adr/0022-cartoagent-lite-is-the-base.md`); so far: `cartoagent/sections.py`,
+  `cartoagent/bookmark_file.py`, `cartoagent/dotplot.py`, the figure style and table reader behind
+  `cartoagent/plotting.py` and `cartoagent/tsv.py`, and region detection with the ROI writers, the review
+  figure and the counts inside regions behind `cartoagent/roi.py`, `commands/roi.py`, `molecules.py` and
+  `summaries.py`, the search and lookup rules of the CartoStore index behind `cartoagent/cartostore.py`, and the
+  pixel grid, outline, scale bar and punkst arguments of `draw factors | genes` behind `cartoagent/maps.py`, and
+  the layered picture of `draw overlay` behind `cartoagent/overlay.py`, and the composition and crosstab sums
+  and the cell-label join behind `summaries.py`, `molecules.py`, `compare.py` and `plot composition | crosstab`, and
+  the tables of `de region` and `markers --compare` and what `plot de` shows (`region_de.py`), and label groups,
+  marker shares and the Sankey drawing behind `groups.py`, `markershares.py` and `sankey` (`groups.py`,
+  `marker_shares.py`, `sankey.py`), and the Sample-level tables, tests and strip figure of `da samples`,
+  `samples profile` and `plot da` and the contrast file of `de samples` (`samples.py`, `stat_tests.py`,
+  `sample_de.py`), and the K rules, the 6-NN coherence and the near-duplicate pairs of `models qc`
+  (`ksuggest.py`, `k_report.py`, `nearest.py`), and the counting, nulls and calls of `coloc`, the hosts of
+  `hosts` and the published marker table of `markers` (`coloc.py`, `hosts.py`, `programs.py`), and the axis, band,
+  bins and tables of `profile axis`, `axis-options`, `axis-pick` and `plot profile` (`axis_profile.py`, `axis_trace.py`), and
+  cartloader's naming scheme, the checks and the prompt texts of `annotate evidence | apply` (`annotate_scheme.py`,
+  `annotate_review.py`, `annotate_labels.py`), and the lights, marker overlap, gate verdicts and stop rule of
+  the naming loop (`catalog.py`, `anatomy_gate.py`, `factor_catalog.py`), and the steps of `domains partition |
+  subfloor` and the parts of `cartoagent/tissue/` that are the same code (`domains.py`, `partition.py`, `kit.py`, `peel.py`,
+  `tree_regions.py`), and the clusters of squares and cells placed on Visium HD records by position (`position_labels.py`),
+  and the reading of hexagons and cell outlines (`pmtiles_read.py`), and the structures, units, bands and trend test
+  of `profile distance` (`distance_profile.py`, `stat_tests.py`), and the window sums of `roi detect --shape window`
+  (`sample_views.py`), and the sums per ROI that punkst makes itself for `composition`, `pseudobulk`, `markers --roi`
+  and `crosstab` (`roi_sums.py`, `crosstab.py`; punkst v0.1.6). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
+  `shell_surface.py`: cartoagent has no command of its own for it.
+  cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
   `.claude/skills`, `.agents/skills` and `.github/skills` (tracked, relative links). A skill's front matter holds
   only `name` (the folder name) and `description`, and its `SKILL.md` stays under 500 lines, so that every coding
   agent accepts it. Keep a description short (at most 450 characters: what the skill is for, then
-  `Use for "..."` with the most telling requests) and all descriptions together under 8,000 characters, the
-  smallest budget a coding agent gives its list of skills; the rest goes into the first lines of the body.
+  `Use for "..."` with the most telling requests) and all descriptions together under 16,000 characters; a
+  coding agent cuts its list of skills from the end, so the key use comes first, and the rest goes into the body.
   `tests/test_agent_files.py` checks it.
 - No file below the root may be named `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in any letter case (a docs page
   `agents.md` is read as instructions on a file system that ignores case); the same test checks it.

@@ -5,7 +5,7 @@
  *
  * Status: findShapeArray, gridApi and findMapDraw were each checked live on the
  * 2026-08-10 CartoScope build (new ROI toolbar). The per-function record is
- * skills/cartoscope-browser/reference/compat.md; re-check after a CartoScope
+ * skills/cartoscope-roi-geojson/reference/cartoagent/compat.md; re-check after a CartoScope
  * release.
  *
  * Every traversal constant below is a fallback measured on one CartoScope build,
@@ -46,7 +46,7 @@
     mapDrawDepthCap: 120
   };
 
-  var COMPAT = 'skills/cartoscope-browser/reference/compat.md';
+  var COMPAT = 'skills/cartoscope-roi-geojson/reference/cartoagent/compat.md';
 
   function _opt(opts, key) {
     return opts && opts[key] != null ? opts[key] : DEFAULTS[key];

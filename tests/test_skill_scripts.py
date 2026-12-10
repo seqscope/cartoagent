@@ -15,7 +15,7 @@ import pytest
 from cartoagent import cli, summaries as S
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "skills" / "compare-annotations" / "scripts" / "resolution_summary.py"
+SCRIPT = REPO / "skills" / "compare-annotations" / "reference" / "cartoagent" / "resolution_summary.py"
 
 
 def _rs():
@@ -291,8 +291,8 @@ def test_command_check_catches_mistakes():
         "option --names of `cartoagent annotate markers-ref check R --names x`"]
 
 
-GUARDED_SKILLS = ["gradient-profiles", "visium-hd", "tissue-domains", "annotate-factors", "annotate-regions",
-                  "define-regions", "spatial-maps", "find-datasets"]
+GUARDED_SKILLS = ["gradient-profiles", "visium-hd", "tissue-domains", "annotate-factors", "spatial-annotation",
+                  "define-regions", "spatial-maps", "find-datasets", "marker-dotplot", "cartoscope-roi-geojson"]
 
 
 def _description(skill_md):
@@ -313,8 +313,9 @@ def test_skill_description_fits(skill_md):
 # mode, its model ids, the browser driver "Claude in Chrome", and "Claude Code" in the few pages that say what
 # differs for that one agent (its Transcript, its recorded name, its browser driver).
 CLAUDE_RIGHTLY = re.compile(r"Claude API|Claude in Chrome|claude-(?:opus|sonnet|haiku)-[\d-]+")
-CLAUDE_CODE_PAGES = {"runbooks/SKILL.md", "annotate-factors/reference/modes.md", "cartoscope-browser/SKILL.md",
-                     "cartoscope-browser/reference/harness.md"}
+CLAUDE_CODE_PAGES = {"runbooks/SKILL.md", "annotate-factors/reference/cartoagent/modes.md",
+                     "cartoscope-roi-geojson/reference/cartoagent.md",
+                     "cartoscope-roi-geojson/reference/cartoagent/harness.md"}
 ONE_AGENT_WORDS = re.compile(r"the Claude Code agent|restart Claude|claude\.ai|Read (?:the|every|any) PNGs?\b"
                              r"|\b(?:Edit|Write) tool\b|Edit/Write|\bsubagents?\b")
 

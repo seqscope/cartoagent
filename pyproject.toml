@@ -3,7 +3,7 @@ name = "cartoagent"
 version = "0.1.0"
 description = "CLI and agent skills (Claude Code, Codex, Antigravity, Copilot) for analysing spatial-omics Datasets deployed in the CartoScope ecosystem (punkst > spatula > pmpoint)"
 readme = "README.md"
-license = "Apache-2.0"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
@@ -30,6 +30,9 @@ lambda = ["awslambdaric>=3"]
 llm = ["anthropic>=0.77,<2"]
 figures = ["pypdf>=4"]
 census = ["cellxgene-census>=1.15"]
+# video: help videos of CartoScope (`cartoagent video`): the browser driver and a video encoder; afterwards run
+# `playwright install chromium` once
+video = ["playwright>=1.50", "imageio-ffmpeg>=0.5"]
 
 [project.scripts]
 cartoagent = "cartoagent.cli:main"
@@ -54,7 +57,7 @@ testpaths = ["tests"]
 # the repository root first, so `cartoagent` is this package even when pytest runs from a parent folder
 # that holds the checkout as a plain directory named cartoagent/
 pythonpath = ["."]
-norecursedirs = ["extern", "site", "private", ".*", "*.egg", "*.egg-info", "build", "dist", "node_modules", "venv"]
+norecursedirs = ["extern", "lite", "site", "private", ".*", "*.egg", "*.egg-info", "build", "dist", "node_modules", "venv"]
 markers = [
     "network: needs anonymous HTTPS access (CartoStore; the MSigDB / CELLxGENE Census download tests also need CARTOAGENT_NETWORK_TESTS=1)",
     "llm: calls the Anthropic API; runs only with ANTHROPIC_API_KEY set and CARTOAGENT_LLM_TESTS=1",

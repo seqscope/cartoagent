@@ -212,10 +212,8 @@ def _fmt_check(c):
     low = [i for i, st in ds_.items() if st in ("warn", "fail")] + [
         i for i, v in db.items() if v is not None and v < M.GENES_ALL_WARN and i not in ds_]
     if low:
-        out.append(f"  labels of {', '.join(dict.fromkeys(low))} are lost on export in this box: punkst "
-                   "export-pmtiles writes a decode column empty for a whole tile when the tile mixes integer and "
-                   "'NA' values (the tiles carry the labels). Every export read for a decode Layer is measured; "
-                   "below 50% labelled it exits 4")
+        out.append(f"  labels of {', '.join(dict.fromkeys(low))} are lost on export in this box: {M.PUNKST_DROP}. "
+                   "Every export read for a decode Layer is measured; below 50% labelled it exits 4")
     return out
 
 

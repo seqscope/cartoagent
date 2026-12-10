@@ -1,0 +1,22 @@
+# Skills kept in cartoagent-lite (lite/skills/<name>/) and copied into skills/<name>/ by scripts/build-skills.py.
+# One name per line. In skills/<name>/ cartoagent owns only reference/cartoagent.md (and reference/cartoagent/).
+section-identification
+cartoscope-bookmark
+marker-dotplot
+define-regions
+cartoscope-roi-geojson
+cartoscope-burst-draw
+find-datasets
+spatial-maps
+compare-models
+compare-conditions
+compare-annotations
+characterize-programs
+gradient-profiles
+annotate-factors
+spatial-annotation
+tissue-domains
+visium-hd
+catalog-survey
+cross-platform-benchmark
+boundary-spread

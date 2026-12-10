@@ -1,181 +1,189 @@
 ---
 name: gradient-profiles
 description: >
-  Show how programs, cell types or genes change along a tissue axis or with the distance to a structure, with
-  cartoagent `profile axis`, `profile distance` and `plot profile`: along an epithelium or villus, from a lesion
-  outward, across layers, around islets or follicles. Use for "gradient", "profile along", "transition from A to
-  B", "distance from the lesion / surface / structure", "zones along", "depth profile".
+  Show how programs, cell types or genes change along a tissue axis or with the distance to a structure: along an
+  epithelium or villus, from a lesion outward, across layers, around islets or follicles; zones along the axis for
+  tests. Use for "gradient", "profile along", "transition from A to B", "distance from the lesion / surface /
+  structure", "zones along", "depth profile".
 ---
+
+<!-- This file is kept in cartoagent-lite (skills/gradient-profiles/; lite/skills/gradient-profiles/ in a cartoagent
+     checkout). A copy elsewhere is made by a build step: do not edit a copy. -->
 
 # Gradient profiles
 
-**Scope in full.** Show how programs, cell types or genes change along a tissue axis or with the distance to a
-structure, with cartoagent `profile axis` and `plot profile`: for example from unaffected to affected tissue along
-an epithelium, from a lesion core outward, along a villus or a cortex-to-medulla line, across layers (depth from a
-surface), or with the distance to islets, glomeruli or follicles (`profile distance`, `profile meta` across Samples
-and donors). Covers drawing the axis by hand or from a factor mask (`profile axis-options` / `axis-pick`), band,
-mask and bins, lines vs stacked vs an s x depth heatmap, gene curves, curved bands (`profile band`), zones handed
-to `markers` and `de region` for punkst tests, and honest reporting. Use for "gradient", "profile along",
-"transition from A to B", "along the epidermis / villus", "distance from the lesion / surface / structure", "how
-does X change with position", "zones along", "depth profile".
+Show how the labels of a layer (factors of a pixel model, clusters of segmented cells) and chosen genes change along
+a line drawn through the tissue: from unaffected to affected tissue along an epithelium, from a lesion core outward,
+along a villus or from cortex to medulla, or across layers (the distance from a surface). The line is the axis. Each
+molecule near the axis gets a position along it and a distance from it; the molecules are summed in bins along the
+axis. The result is a set of curves, a table of where each label's mass sits along the axis, and zones along the axis
+as ROI files for tests between them.
 
-`profile axis` and `profile band` only **aggregate** (sums, ratios, weighted quantiles of position). Every test of
-a difference between positions goes through zone ROIs and punkst (`composition`, `markers`, `de region`; skill
-`compare-conditions`). `profile distance` is the exception: it tests gene trends with the distance to a structure
-with the quasi-Poisson score test in `cartoagent/stats.py`, because punkst has no such test. Geometry (sign of d,
-caps, corners, zones): [reference/axis-geometry.md](reference/axis-geometry.md).
+**Commands.** If `reference/cartoagent.md` is in this folder, follow it. Otherwise follow `reference/lite.md`.
+Each step below names what to do; the commands page gives the command for it. The geometry (the sign of the
+distance, the ends of the band, bends, zones) is in [reference/axis-geometry.md](reference/axis-geometry.md).
 
-`<out>` = `<runbook>/common/<NN>-<what>/cache/<topic>/<prefix>` while exploring, written out literally (no shell
-variables); a notebook's `results/` once something reads the file, and `<runbook>/results/<topic>/<prefix>` in a
-Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`, *Where outputs go*.
+**Where it runs.** Anywhere that can read the Dataset over https. The profile reads the molecules of the box around
+the axis's band with punkst: a band a millimetre long takes seconds to a minute. Tracing candidate axes through the
+hexagons of chosen factors reads the hexagon file the Dataset publishes, with Python alone. The distance to
+structures reads the molecules of one region (a box or ROIs of a few millimetres) with punkst; a whole Sample of
+gigabytes, and several Samples pooled, need the installed command on a server.
 
-## 1. When a profile is the right display
+A profile only sums: shares, densities and where a label's mass sits along the axis. It does not test. A difference
+between two parts of the axis is tested on the zones, with the tests of skill `compare-conditions`.
+
+## What can be done
+
+| Task | No install (the scripts) | The installed command |
+|---|---|---|
+| labels along an axis drawn by hand: band, one-sided window, mask to a compartment, bins, soft or hard weights | yes | yes |
+| the table of where each label's mass sits along the axis (mean, 10/50/90 % points, peaks) | yes | yes |
+| gene curves along the axis | yes | yes |
+| the table by position and distance from the axis (layering) | yes | yes |
+| a figure of lines or stacked shares, one panel per layer, with a caption file | yes | yes |
+| zones along the axis as ROI files, for composition and tests between zones | yes | yes |
+| candidate axes traced through the hexagons of chosen factors, and the one the user picks | yes | yes |
+| the heatmap of one label by position and distance; label groups and colour tables in the profile figure | not yet | yes |
+| zones cut to the ROIs given; candidate axes for several tissue sections in one run | not yet | yes |
+| a curved band (cornea, epidermis, cortex): relative depth and position along the arc from a centre | not yet | yes |
+| genes by the distance to many small structures (islets, glomeruli, follicles) in one region: structures from genes, from factors or given as outlines; host factors; distance bands; the trend of the share and of the density; the null of moved structures | yes | yes |
+| the distance to structures on a whole Sample, with segmented cells as units, with covariate structures, the adjusted and subset trends, shape fits and the contrast per structure; the meta-analysis across Samples and donors | not yet | yes |
+| keeping the axis, the choices and a Record of each run in a Runbook | no | yes |
+
+When the user asks for a "not yet" row and only the scripts are there, say so in one sentence and offer what the
+scripts do. Do not compute a missing part with code of your own.
+
+## 1 · When a profile is the right display
 
 | Question | Display |
 |---|---|
-| How does the composition change from A to B along this structure? | `profile axis` + `plot profile` (lines; `--stacked` for shares) |
-| Is X layered (basal vs surface), and does the layering change along the structure? | `profile axis --depth-bin` + `plot profile --heatmap LAYER:K` |
-| Which genes rise or fall along the axis? | `profile axis -g G,G` + `plot profile <out>.profile.genes.tsv` |
-| Layers of a curved band (cornea, epidermis, cortex) seen from a centre | `profile band` + `plot profile <out>.band.depth.tsv` |
-| Does a gene in the surrounding tissue change with the distance to many small structures? | `profile distance`, then `profile meta` across Samples; `profile distance --map-image` also writes the structure masks as a plain image with a scale sidecar for `plot panel` (`--orient`, `--map-scale`) |
-| Is part A different from part B, and in which genes? | `--write-zones`, then `markers` / `de region` on the zone files (section 5) |
-| Two separate regions with no continuous path between them | not a profile: skill `compare-conditions` |
+| How does the composition change from A to B along this structure? | the labels along the axis (lines; stacked for shares) |
+| Is a label layered (basal against surface), and does that change along the structure? | the table by position and distance from the axis |
+| Which genes rise or fall along the axis? | gene curves |
+| Layers of a curved band seen from a centre | a curved band (installed command) |
+| Does a gene in the surrounding tissue change with the distance to many small structures? | the distance to structures (section 6) |
+| Which factors lie around a factor, and how far apart are two factors? | not a profile: skill `characterize-programs` (punkst measures it) |
+| How far do a marker gene's molecules lie beyond the outline of the one region they belong to, and does that differ between platforms? | the density by the distance from the region's outline: skill `boundary-spread` |
+| Is part A different from part B, and in which genes? | zones along the axis, then the tests of skill `compare-conditions` (section 5) |
+| Two separate regions with no path between them | not a profile: skill `compare-conditions` |
 
-## 2. Draw the axis
+## 2 · Draw the axis
 
 **By hand** (a structure you can see):
-1. Map the region first (skill `spatial-maps`), with the programs that mark the structure:
-   `cartoagent draw factors -d <ds> -s <sample> -m <model> --bbox <X0> <Y0> <X1> <Y1> --channels <K,K> -o <out>.map`.
-   Images are y-down (row 0 = ymin). Read µm coordinates through the sidecar `<png>.json` (`px_to_um`), not by
-   eye from pixel rows.
+1. Map the region first (skill `spatial-maps`), with the programs that mark the structure. Images are drawn y-down
+   (row 0 = the smallest y). Read coordinates in micrometres from the map's sidecar, not by eye from pixel rows.
 2. Place vertices along the structure (its midline, or its basal or surface edge when depth matters) in the
-   direction you want `s` to run: start at the reference end (for example the unaffected end). Keep vertices
-   further apart than the band half-width and bends gentle, or the band folds (warned).
-3. Save the vertices as a GeoJSON LineString in the Runbook and pass `--axis-file`, or pass
-   `--axis X0,Y0,X1,Y1,..`. The command writes `<out>.profile.axis.geojson` either way.
+   direction you want the position to run: start at the reference end (for example the unaffected end). Keep
+   vertices further apart than the band's half-width and bends gentle, or the band folds (a note says so).
+3. Save the vertices as a GeoJSON LineString (or give them as a list of numbers). The profile writes the axis file
+   either way.
 
 **From a factor mask** (a long structure that one or a few factors outline, such as a cartilage, an epithelium or
-a vessel):
-```bash
-cartoagent profile axis-options -d <ds> -s <sample> -m <model> --factors <K,K> --links <L1,L2,L3> --min-points <N> -o <out>.axis
-cartoagent profile axis-pick <out>.axis --link <L> --chains <I,J> -o <out>.axis.geojson
-```
-`axis-options` traces one candidate centre line per piece of the mask at each link distance, lists them in
-`<out>.axis.options.tsv`, draws them in `<out>.axis.options.png` and **exits 3**. Show the user that figure and the options, and let them pick the link
-and the chains (in axis order). `--links` and `--min-points` have no default: they are choices per tissue
-(flags, or `axis_options.*` in a Parameter file). `axis-pick` writes the LineString to the `-o` path (pass it
-to `profile axis --axis-file`) and a figure beside it; `--reverse` flips the direction of `s`.
+a vessel): trace the candidate centre lines through the hexagons whose most probable factor is one of the chosen
+factors, one per piece of the mask at each link distance. Show the user the figure of the candidates and let them
+pick the link distance and the chains, in axis order. The link distances and the smallest piece have no default:
+they are choices for each tissue. The picked chains become one axis file, with a figure; it can be reversed.
 
-**Either way:** run `profile axis` once, then draw `<out>.profile.band.geojson` on the map
-(`draw factors ... -r <out>.profile.band.geojson --outline`, or `roi show -r <out>.profile.band.geojson`) and
-**look at it** before trusting any curve. Check which side d > 0 is on when the side matters (section 2 of the
-reference): d > 0 is left of the travel direction in the y-up CartoScope view, so right of it in `draw` images.
+**Either way:** run the profile once, draw the band's ROI file on a map and **look at it** before trusting any
+curve. Check which side has d > 0 when the side matters: d > 0 is on the left of the direction of travel as
+CartoScope shows the tissue (y up), so on the right in a y-down image
+([reference/axis-geometry.md](reference/axis-geometry.md), section 2).
 
-## 3. Run and draw
+## 3 · Run and draw
 
-```bash
-cartoagent profile axis -d <ds> -s <sample> -m <model> --axis-file <axis>.geojson --band 150 \
-    -l <model>,<cm>-cell --mask <model>:<K,K> --bin 25 --depth-bin 25 -g <G1,G2> --write-zones 0,<S1>,<S2>,end -o <out>
-cartoagent plot profile <out>.profile.tsv -d <ds> -k <model>:<K,K> -k <cm>-cell:<K,K> --smooth 3 --breaks <S1>,<S2>
-cartoagent plot profile <out>.profile.tsv -d <ds> -k <model>:<K,K> --stacked
-cartoagent plot profile <out>.profile2d.tsv -d <ds> --heatmap <model>:<K>
-cartoagent plot profile <out>.profile.genes.tsv --smooth 3
-```
-- **Window.** `--band B` keeps |d| ≤ B µm (default 100). `--depth-range DMIN,DMAX` keeps a one-sided or offset
-  window instead (write `--depth-range=-50,100` when DMIN is negative).
-- **Mask.** `--mask LAYER:K,K` keeps molecules whose top label in LAYER is one of K (for example the epithelial
-  programs), so the fractions describe that compartment, not whatever else falls in the band. Without it a thin
-  structure in a wide band is diluted by its neighbours ('other' grows). Report the mask. Zone files cannot carry
-  it (section 5).
-- **Weights.** Posterior-weighted by default (count × P over K1..K3, as `composition`); `--weight top` (or
-  `--hard`) counts K1 only.
-- **Bins.** Pick `--bin` so a bin holds hundreds of molecules. `plot profile` blanks bins below `--min-count`
-  (default 100, a display guard) and `--smooth N` is display only (rolling mean over N bins; blank bins stay
-  blank). Put zone breaks on multiples of `--bin` so zones and bins align.
-- **Which display.** Lines (default) for a few labels you name with `-k`; `--stacked` when the shares of the
-  whole compartment are the point; `--heatmap` for one label over s × d (layering); gene curves are per 1000
-  counts of the bin. `--groups <groups>.tsv` draws label groups (skill `compare-annotations`). Keep the
-  colours of the maps (`--colors LAYER:TSV`).
-- Open every image and look at it before reporting it.
+- **Window.** A symmetric band (half-width in µm), or a one-sided or offset window from DMIN to DMAX.
+- **Mask.** Keep the molecules whose most probable label of a layer is one of the chosen labels (for example the
+  epithelial programs), so the shares describe that compartment, not whatever else falls in the band. Without a
+  mask a thin structure in a wide band is diluted by its neighbours. Report the mask. Zone files cannot carry it.
+- **Weights.** Soft by default: a molecule adds count × probability to each of its three most probable labels, as
+  the composition of regions does. Hard: its count to its most probable label only.
+- **Bins.** Choose the bin width so a bin holds hundreds of molecules. The figure blanks bins below a molecule
+  floor (a display guard) and smoothing is for display only (a rolling mean over a few bins; blank bins stay
+  blank). Put zone positions on multiples of the bin width, so zones and bins line up.
+- **Which display.** Lines for a few labels you name; stacked shares when the whole compartment is the point; gene
+  curves per 1000 molecules of the bin. Several layers on one axis (programs and cell clusters) go in one figure, one
+  panel each.
+- Open every image and look at it before reporting it. The caption goes in the markdown file beside the image,
+  never into the figure.
 
-## 4. Read and report
+## 4 · Read and report
 
-- `<out>.profile.tsv`: per bin × layer × K `mass fraction per1k n_molecules coverage` plus `bin_count`. Quote a
-  fraction with its bin range and its coverage; missing is never a label.
-- `<out>.profile.summary.tsv`: per label `share mean_s s_q10 s_q50 s_q90 peak_mass_s peak_fraction_s`, i.e. where
-  each label's mass sits along the axis. Good for ordering labels along the gradient ("K1 peaks near s ≈ 640 µm,
-  K2 near 1040 µm"). These are descriptive positions, not tests.
-- Per-zone fractions: sum `mass` over the bins of each zone, or run `composition -r <out>.zones.rois.geojson`
-  (zone polygons reproduce the band's molecules up to boundary rounding, without the mask).
-- Several layers on one axis (programs, segmented-cell clusters, per-pixel cluster profiles): where they disagree
-  on the position of a transition is often the finding (skill `compare-annotations`).
-- **Honest reporting.** One axis on one Tissue section is one observation: say so, and never call a curve a trend
-  across Samples. The axis is a choice: keep its file in the Runbook, say who drew it and how, and check that the
-  conclusion survives a moved vertex, another band width or another bin width. Names in legends are DRAFT unless
-  approved in the Names table.
+- The profile table: per bin, layer and label the mass, the fraction (of the bin's labelled mass), the count per
+  1000 molecules, the molecules whose most probable label it is, and the coverage (labelled mass / molecules). Quote
+  a fraction with its bin range and its coverage; missing is never a label.
+- The summary: per label its share and where its mass sits along the axis (mean, 10/50/90 % points, the bin of its
+  largest mass and of its largest fraction). Good for ordering labels along the gradient ("one label peaks near
+  640 µm, another near 1040 µm"). These are positions, not tests.
+- Per-zone shares: add up the mass over the bins of each zone, or run the composition of the zone files.
+- Several layers on one axis: where they disagree on the position of a transition is often the finding (skill
+  `compare-annotations`).
+- **Honest reporting.** One axis on one tissue section is one observation: say so, and never call a curve a trend
+  across Samples. The axis is a choice: keep its file, say who drew it and how, and check that the conclusion holds
+  with a moved vertex, another band width or another bin width. Label names are DRAFT until the user approves them.
 
-## 5. Statistics on zones (punkst)
+## 5 · Tests on zones
 
-`--write-zones S0,S1,..` writes the band between consecutive positions as CartoScope ROIs:
-`<out>.zones.rois.geojson` (all zones) and `<out>.<zoneNN>.geojson` (one zone per file), plus `<out>.zones.tsv`
-(s range, area, molecule counts per zone).
-```bash
-cartoagent composition -d <ds> -s <sample> -m <model> -r <out>.zones.rois.geojson -l <model>,<cm>-cell -o <out>.zones
-cartoagent markers -d <ds> -s <sample> -m <model> -r <out>.zone01.geojson -r <out>.zone03.geojson --compare -l <model> -o <out>.z1z3
-cartoagent de region -d <ds> -s <sample> -m <model> -r <out>.zone01.geojson -r <out>.zone03.geojson -l <model> -o <out>.z1z3
-```
-- `markers` and `de region` take one ROI per `-r`: use the per-zone files, not the collection.
-- `de region` tests within each factor, which already restricts the comparison to a compartment; the profile's
-  `--mask` is not applied to zone files, so say whether the zone result matches the masked profile.
-- Direction: `de region -r A -r B` gives beta > 0 = higher in B (skill `compare-conditions` for reading fdr,
-  low_n and the rest).
+Zones cut the band between consecutive positions along the axis into ROI files: one file with all zones, one file
+per zone, and a table of the zones (position range, area, molecules). Then use skill `compare-conditions`:
 
-## 6. Distance to structures, and many Samples
+- the composition of every zone (one region per zone);
+- the genes that differ between two zones, within each factor (one zone file on each side), with its volcano
+  figure. Read the direction as that skill says.
+- The mask is not in the zone files: a test within each factor already restricts the comparison to a compartment;
+  say whether the zone result matches the masked profile.
+- Zone tests compare two pieces of one tissue section; they say nothing about other Samples.
 
-`profile distance` asks whether a gene in a host tissue changes with the distance to structures (islets in
-acinar tissue, glomeruli in cortex, follicles in lymph node), using many structures of one Sample at once:
-```bash
-cartoagent profile distance -d <ds> -s <sample> -m <model> --structure-factors <model>:<K,K> --units bins:<UM> \
-    --host-factors <model>:<K,K> -g <G1,G2> --bands <0,D1,D2,..> --null shuffle:<N> --params <params>.yaml -o <out>
-cartoagent profile meta <out1>.distance.stats.tsv <out2>.distance.stats.tsv --donor-field donor --sample-sheet <sheet>.tsv --params <params>.yaml -o <out>.meta
-```
-- **Tuned values have no default.** The structure thresholds (`--structure-sigma`, `--structure-min-fraction`,
-  `--structure-min-density`, `--structure-min-area`, `--structure-min-count`), `--min-unit-count`,
-  `--host-min-fraction`, the covariate thresholds, `--bands`, and `--rim` / `--far` of `profile meta` come from
-  flags or a Parameter file (`--params`); the command exits 4 when one is missing. Ask the user, show the values
-  the help quotes and where they came from, and keep the Parameter file in the Runbook.
-- **Look at the structures first:** `<out>.distance.map.png` shows the structure mask, the host units and the
-  distance field. Wrong structures make every test wrong.
-- **Read the estimates.** `frac` (share of the host molecules) is the main one; `dens` (count per unit) and
-  `adj` (covariates and tissue edge partialled out) check it; `near`, `clean`, the factor strata `F<k>` and
-  `paired` (inner vs outer ring per structure) show where the trend lives. beta < 0 = lower farther from the
-  structures, per doubling of d + 20 µm. With `--null shuffle:N`, `<estimate>_null_sd` > 1 means spatial
-  autocorrelation the quasi-Poisson scale misses: prefer `<estimate>_p_perm`.
-- **Meta-analysis across Samples and donors.** `profile meta` combines the Samples of a donor (fixed effect),
-  then the donors (DerSimonian-Laird random effects with tau2 and I2, BH q over genes). The donor is the unit: a
-  claim across donors needs the meta table, and a gene significant in one donor only is a single-donor result.
-  The donor of each Sample comes from a Sample sheet (skill `find-datasets`); every table must use one unit kind
-  (bins or cells). Report the calibrated (`<estimate>_cal`) result when a null was run.
-- `--per-roi` with one ROI per separate tissue field gives pseudo-replicates within a Sample: they pool within
-  the donor, they are not extra donors.
+## 6 · Genes by the distance to structures
 
-`profile band` gives curved bands (a cornea, an epidermis, a cortex) a relative depth (0 = outer surface, 1 =
-inner) and an arc position from a centre (`--center X,Y --theta T0,T1`, band molecules from `--band-mask` or
-`-r`); its tables have the `profile axis` layout, so `plot profile` draws them. Draw `<out>.band.roi.geojson` on
-a map and check the inner and outer boundaries before reading the depth profile.
+Asks whether a gene of a host tissue changes with the distance to many small structures of one region at once
+(islets in acinar tissue, glomeruli in cortex, follicles in lymph node). It is about the expression of genes.
+Which factors lie near which, and how far apart two factors are, is another question with its own command, run by
+punkst (skill `characterize-programs`); do not answer it from here, and do not compute it twice.
+
+1. **Structures.** Three ways to define them: by genes whose molecules mark them (hormone genes for islets), by
+   factors (the molecules whose most probable factor is one of them), or as outlines given in a file (ROI files,
+   or the factor outlines punkst writes). From genes or factors, a structure is a place where the signal is dense
+   and makes up a large share of the local molecules, and that is large enough; smaller pieces are set aside.
+2. **Look at the map of the structures first.** Wrong structures make every number wrong. The thresholds have
+   defaults that were tuned on pancreas islets: for another tissue, look at the map and change them. The settings
+   file states every value used.
+3. **Host.** Optionally only the molecules of chosen host factors are counted (the acinar factors around islets),
+   and a bin needs a share of its molecules there. Without host factors every molecule counts.
+4. **Bins and bands.** The tissue outside the structures is cut into square bins. Each bin has a distance to the
+   nearest structure. The profile table gives, per gene and distance band, the count, the host molecules, the
+   bins, the count per 10,000 host molecules (the share) and per bin (the density).
+5. **Trend.** Per gene, a test of a trend of the bin counts with the logarithm of the distance, for the share and
+   for the density. It is per doubling of the distance; below 0 means lower farther from the structures.
+6. **The null of moved structures.** Bins next to each other are not independent, so the trend's z is too large.
+   The structures are moved at random many times and the test repeated: the spread of the null z says by how much
+   (well above 1 is usual), and the p against the moved structures is the one to quote.
+7. **Share and density can disagree.** A gene's share falls when another gene rises. Read both, and say which one
+   a claim rests on.
+
+One region of one Sample is one observation. Never call a profile a result across Samples.
+
+**With the installed command only:** a whole Sample, segmented cells as units, covariate structures (ducts,
+vessels) with adjusted and "clean" trends, subsets by structure size and by host factor, shape fits (step,
+exponential), the contrast per structure, and the meta-analysis:
+
+- **Across Samples and donors**, the donor is the unit: a claim across donors needs the meta-analysis table, and a
+  gene significant in one donor only is a single-donor result.
+- **A curved band** gives a relative depth (0 = outer surface, 1 = inner) and a position along the arc from a
+  centre. Draw the band's outline on a map and check the inner and outer boundaries before reading a depth profile.
 
 ## Ask the user when
 
-- Which structure the axis follows, where it starts (the reference end), and the band or depth window.
-- Which chains to pick after `profile axis-options` (exit 3), and which link distance.
-- Whether to mask to a compartment, and with which labels; where the zone breaks go.
-- Every tuned value of `profile distance` and `profile meta`, and which Samples belong to which donor.
+- Which structure the axis follows, where it starts (the reference end), and the band or window.
+- Which link distance and which chains to pick after tracing candidate axes.
+- Whether to mask to a compartment, and with which labels; where the zone positions go.
+- How the structures are defined, which factors are the host, and, after the map of the structures, whether the
+  thresholds fit; which Samples belong to which donor.
 
 ## Pitfalls
 
-- A fraction curve says nothing about how many molecules a bin holds: show `bin_count` or keep `--min-count`.
-- Coverage differs between layers (`-cell` layers miss molecules outside cells): fractions are of the labelled
+- A fraction curve says nothing about how many molecules a bin holds: show the molecule count or keep the floor.
+- Coverage differs between layers (cell clusters miss the molecules outside cells): fractions are of the labelled
   mass; quote coverage next to them.
-- A profile that crosses a fold, a tear or the tissue edge shows the gap, not biology: look at the band map.
-- Smoothing makes curves look cleaner than the data: state `--smooth` in the caption.
-- Zone tests compare two pieces of one Tissue section; they say nothing about other Samples.
+- A profile that crosses a fold, a tear or the tissue edge shows the gap, not biology: look at the band on the map.
+- Smoothing makes curves look cleaner than the data: state it in the caption.
+- By the distance to structures, a large z without the null of moved structures is not a finding.

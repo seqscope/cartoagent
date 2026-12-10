@@ -15,6 +15,13 @@ What the tools accept (read from source and verified by running them, see tests/
   upload, however, refuses a `catalogId` that differs from the loaded Dataset).
 Hence files written here are single-feature wrappers with exterior rings only.
 
+The detection steps, the punkst ring check and the ROI file writers are `cartoagent_lite.regions`, in
+cartoagent-lite (the `lite/` folder of the checkout; docs/adr/0022-cartoagent-lite-is-the-base.md). This module gives
+them to cartoagent with its shapely geometry: `detect` passes lite's `detect` the shapely outline step
+(`_shapely_outline`: the circle fit and `blob_geoms` below) and `contains_xy` as the inside test, so cartoagent's
+outlines and files are what they were; the writers clean the geometry first (`tool_safe`) and resolve the Catalog
+id and zoom from a Dataset; lite's errors come out as UserFixableError (exit 4) and lite's notes go to the logger.
+
 Auto-detection (`detect`, deterministic; every step is a parameter, recorded by the caller):
  1. target factors: given, and/or picked from marker genes (pick_factors): each marker gene votes for
     the factor that holds the largest share of its model-matrix weight; a voted factor is kept when it
@@ -62,11 +69,16 @@ import shapely
 from shapely.geometry import LineString, MultiPolygon, Polygon, shape
 from shapely.ops import unary_union
 
+from cartoagent import lite as _lite
 from cartoagent.errors import UserFixableError
 
+_r = _lite.load("regions", needs=("detect", "Grid", "density_maps", "components", "merge_circles", "pick_factors",
+                                  "target_mass", "gene_mass", "roi_stats", "punkst_bad_vertices", "punkst_nudge",
+                                  "roi_doc", "write_roi_collection", "catalog_zoom", "SHAPE_DEFAULTS", "RegionsError",
+                                  "Roi"))
 log = logging.getLogger("cartoagent")
 
-DEFAULT_COLOR = "#00FFAA"
+DEFAULT_COLOR = _r.DEFAULT_COLOR
 _AREA_TYPES = ("Polygon", "MultiPolygon")
 
 
@@ -296,15 +308,20 @@ def load_rois(path, merge=True):
     bare = isinstance(doc, dict) and doc.get("type") in _AREA_TYPES
     for r in out:
         # A source file is reusable by both tools only if it holds exactly this ROI, is not a bare
-        # geometry (pmpoint needs a Feature), and has no holes (pmpoint aborts, punkst fills them).
+        # geometry (pmpoint needs a Feature), and has no holes (pmpoint aborts; punkst export-pmtiles reads the
+        # outer outline only).
         r.tool_ok = r.tool_ok and single and not bare and not has_holes(r.geom) and punkst_ok(r.geom)
         if has_holes(r.geom):
-            log.warning("ROI %s has holes: punkst fills them and pmpoint rejects them; "
-                        "tool copies keep exterior rings only", r.name)
+            log.warning(HOLE_WARNING, r.name)
     cid = {r.props.get("catalogId") for r in out} - {None, ""}
     log.debug("loaded %d ROI(s) from %s%s", len(out), path,
               f" (catalogId {', '.join(sorted(cid))})" if cid else "")
     return out
+
+
+HOLE_WARNING = ("ROI %s has a hole. The copies given to punkst export-pmtiles and pmpoint keep the outer outline "
+                "only, so a count from the molecule table also includes the molecules inside the hole; the sums "
+                "punkst tiles2rois makes (punkst v0.1.6) leave the hole out, which is correct.")
 
 
 def load_roi(path, name=None):
@@ -322,56 +339,9 @@ def load_roi(path, name=None):
 
 # ---------------------------------------------------------------- punkst ring check
 
-PUNKST_SCALE = 10   # punkst snaps GeoJSON coordinates to llround(x * 10) (region_query.cpp)
-
-
-def _punkst_ints(ring):
-    """Ring coords as punkst sees them: llround(x*10), closing point and repeats dropped,
-    collinear vertices trimmed (Clipper TrimCollinear)."""
-    a = np.asarray(ring, dtype=float)[:, :2] * PUNKST_SCALE
-    p = (np.sign(a) * np.floor(np.abs(a) + 0.5)).astype(np.int64)
-    while len(p) > 1 and (p[0] == p[-1]).all():
-        p = p[:-1]
-    keep = np.r_[True, (np.diff(p, axis=0) != 0).any(axis=1)]
-    p = p[keep]
-    while len(p) >= 3:
-        prv, nxt = np.roll(p, 1, axis=0), np.roll(p, -1, axis=0)
-        cross = (p[:, 0] - prv[:, 0]) * (nxt[:, 1] - prv[:, 1]) - (p[:, 1] - prv[:, 1]) * (nxt[:, 0] - prv[:, 0])
-        if (cross != 0).all():
-            break
-        p = p[np.r_[np.flatnonzero(cross == 0)[0] != np.arange(len(p))]]
-    return p
-
-
-def punkst_bad_vertices(ring):
-    """Vertex indices (of `_punkst_ints(ring)`) that make punkst reject the ring.
-
-    punkst's has_self_intersection() uses Clipper2 SegmentsIntersect(inclusive=true), which returns
-    true whenever the start of one segment lies on the infinite LINE of a non-parallel,
-    non-adjacent segment. Rings traced on a regular grid (detect blobs) hit this all the
-    time, and punkst then aborts with "No valid Polygon or MultiPolygon rings".
-    Returns (ints, bad_index_array); an empty array means punkst accepts the ring.
-    """
-    p = _punkst_ints(ring)
-    n = len(p)
-    if n < 4:
-        return p, (np.arange(n) if n < 3 else np.array([], dtype=int))
-    a, d = p.astype(float), (np.roll(p, -1, axis=0) - p).astype(float)
-    i, j = np.triu_indices(n, k=2)
-    adj = (i == 0) & (j == n - 1)
-    i, j = i[~adj], j[~adj]
-    ai, aj, bi, bj = a[i], a[j], a[i] + d[i], a[j] + d[j]
-    shared = ((ai == aj).all(1) | (ai == bj).all(1) | (bi == aj).all(1) | (bi == bj).all(1))
-    d1, d2 = d[i], d[j]
-    cp = d1[:, 1] * d2[:, 0] - d2[:, 1] * d1[:, 0]
-    dx, dy = ai[:, 0] - aj[:, 0], ai[:, 1] - aj[:, 1]
-    t1 = dx * d2[:, 1] - dy * d2[:, 0]
-    t2 = dx * d1[:, 1] - dy * d1[:, 0]
-    pass1 = np.where(t1 > 0, (cp >= 0) & (t1 <= cp), (cp <= 0) & (t1 >= cp))
-    hit2 = np.where(t2 > 0, (cp > 0) & (t2 <= cp), (cp < 0) & (t2 >= cp))
-    inter = (cp != 0) & ((t1 == 0) | (pass1 & ((t2 == 0) | hit2)))
-    bad = shared | inter
-    return p, np.unique(np.r_[i[bad], j[bad]])
+PUNKST_SCALE = _r.PUNKST_SCALE   # punkst snaps GeoJSON coordinates to llround(x * 10) (region_query.cpp)
+_punkst_ints = _r._punkst_ints   # ring coords as punkst sees them
+punkst_bad_vertices = _r.punkst_bad_vertices   # (ints, vertex indices that make punkst reject the ring)
 
 
 def punkst_ok(geom):
@@ -380,21 +350,9 @@ def punkst_ok(geom):
 
 
 def _punkst_nudge(poly, label, tries=60):
-    """Move offending vertices by ~0.1-0.2 µm until punkst accepts the ring (deterministic)."""
-    ring = np.asarray(poly.exterior.coords)[:-1, :2]
-    rng = np.random.default_rng(len(ring))
-    moved = 0
-    for _ in range(tries):
-        ints, bad = punkst_bad_vertices(np.vstack([ring, ring[:1]]))
-        if len(bad) == 0:
-            break
-        # map punkst-int vertices back to ring rows by nearest position
-        pts = ints[bad] / PUNKST_SCALE
-        rows = np.unique(np.argmin(((ring[None, :, :] - pts[:, None, :]) ** 2).sum(-1), axis=1))
-        ring[rows] += rng.choice([-1, 1], size=(len(rows), 2)) * rng.uniform(0.1, 0.2, size=(len(rows), 2))
-        ring = np.round(ring, WRITE_DIGITS)
-        moved += len(rows)
-    else:
+    """Move offending vertices by ~0.1-0.2 µm until punkst accepts the ring (deterministic; lite's punkst_nudge)."""
+    ring, moved = _r.punkst_nudge(np.asarray(poly.exterior.coords), tries, valid=lambda r: True)
+    if ring is None:
         log.warning("ROI %s: could not make the ring acceptable to punkst", label)
         return poly
     out = Polygon(ring)
@@ -420,16 +378,11 @@ def exterior_only(geom):
     return polys[0] if len(polys) == 1 else MultiPolygon(polys)
 
 
-WRITE_DIGITS = 4   # coordinates are written rounded to 1e-4 µm
+WRITE_DIGITS = _r.WRITE_DIGITS   # coordinates are written rounded to 1e-4 µm
 
 
 def _round(geom, ndigits=WRITE_DIGITS):
     return shapely.transform(geom, lambda c: np.round(c, ndigits))
-
-
-def _coords(geom):
-    """MultiPolygon coordinates (closed exterior rings), rounded as written."""
-    return [[_round(p.exterior).coords[:]] for p in _polygons(geom)]
 
 
 def _tool_safe(geom, label):
@@ -449,10 +402,10 @@ def tool_safe(geom, label="roi"):
     return _tool_safe(geom, label)
 
 
-DEFAULT_ZOOM = 18          # CartoScope zoomLevel when the Catalog states none (the genes PMTiles max zoom it uses)
+DEFAULT_ZOOM = _r.DEFAULT_ZOOM   # CartoScope zoomLevel when the Catalog states none (the genes PMTiles max zoom)
 # PROVISIONAL: no CartoStore catalog.yaml states a CartoScope zoom yet, so these key names are a guess; PMTiles
 # max-zoom keys (max_zoom, maxzoom) are deliberately not read, they are not the CartoScope zoomLevel.
-ZOOM_KEYS = ("zoomLevel", "zoom")
+ZOOM_KEYS = _r.ZOOM_KEYS
 
 
 def catalog_id(ds):
@@ -480,17 +433,7 @@ def catalog_zoom(ds):
     except Exception as e:   # noqa: BLE001 - only a convenience default
         log.debug("catalog zoom lookup failed: %s", e)
         return None
-    for cat in cats:
-        sge = (cat.get("assets") or {}).get("sge") if isinstance(cat.get("assets"), dict) else None
-        for where in (cat, sge if isinstance(sge, dict) else {}):
-            for k in ZOOM_KEYS:
-                v = where.get(k)
-                if isinstance(v, (int, float, str)) and not isinstance(v, bool):
-                    try:
-                        return int(v)
-                    except ValueError:
-                        log.warning("catalog %s %r is not a zoom level; using %d", k, v, DEFAULT_ZOOM)
-    return None
+    return _r.catalog_zoom(cats, note=log.warning)
 
 
 def roi_zoom(ds=None, zoom=None):
@@ -518,18 +461,7 @@ def roi_doc(geom, name, color=DEFAULT_COLOR, catalog_id=None, zoom=None, dataset
     geom = _tool_safe(geom, name)
     if catalog_id is None:
         catalog_id = _dataset_catalog_id(dataset)
-    return {
-        "catalogId": catalog_id or "",
-        "expectedLoadingOption": "all",
-        "zoomLevel": roi_zoom(dataset, zoom),
-        "title": name,
-        "color": color,
-        "geometry": {
-            "type": "Feature",
-            "properties": dict(props),
-            "geometry": {"type": "MultiPolygon", "coordinates": _coords(geom)},
-        },
-    }
+    return _r.roi_doc(geom, name, color, catalog_id or "", roi_zoom(dataset, zoom), **props)
 
 
 def write_roi(path, geom, name, color=DEFAULT_COLOR, catalog_id=None, zoom=None, dataset=None, **props):
@@ -551,17 +483,7 @@ def write_roi_collection(path, rois):
 
     For tools this file means the UNION of all ROIs; use one file per ROI to extract each.
     """
-    feats = []
-    for r in rois:
-        geom = _tool_safe(r.geom, r.name)
-        props = {k: v for k, v in r.props.items() if not isinstance(v, (dict, list))}
-        props.update(title=r.name, name=r.name, color=r.color)
-        feats.append({"type": "Feature", "properties": props,
-                      "geometry": {"type": "MultiPolygon", "coordinates": _coords(geom)}})
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, indent=2) + "\n")
-    return path
+    return _r.write_roi_collection(path, [_r.Roi(r.name, _tool_safe(r.geom, r.name), r.props) for r in rois])
 
 
 def roi_hash(roi, ndigits=2, length=12):
@@ -682,131 +604,63 @@ def contains_xy(roi, x, y, boundary=True):
 
 # ---------------------------------------------------------------- auto-detection (module doc)
 
-SHAPE_DEFAULTS = {   # per-shape defaults (compact structures such as glomeruli: circles; infiltrates: blobs)
-    "circle": dict(sigma=8.0, min_frac=0.5, min_radius=40.0, max_radius=200.0, min_mass=500.0, pad=0.0),
-    "blob": dict(sigma=12.0, min_frac=0.3, min_radius=25.0, max_radius=None, min_mass=1000.0, pad=0.0),
-}
+SHAPE_DEFAULTS = _r.SHAPE_DEFAULTS   # per-shape starting values (compact structures: circles; infiltrates: blobs)
+
+
+def _info(fmt, *args):
+    log.info(fmt, *args)
+
+
+def _lite_errors(fn, *a, **k):
+    """fn(*a, **k) with lite's RegionsError turned into UserFixableError (same sentence)."""
+    try:
+        return fn(*a, **k)
+    except _r.RegionsError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def pick_factors(mm, genes, min_share=0.1):
-    """Target factors for marker genes from a genes x factors model matrix.
+    """Target factors for marker genes from a genes x factors model matrix (lite's pick_factors).
 
     Each gene votes for its top-share factor; voted factors with gene-averaged share >= min_share
     are kept. Returns (factors sorted by share, table K share mass_frac enrichment votes picked).
     Genes missing from the matrix are dropped with a warning (error if none remain).
     """
-    have = [g for g in genes if g in mm.index]
-    miss = [g for g in genes if g not in mm.index]
-    if miss:
-        log.warning("marker genes not in the model matrix (dropped): %s", ", ".join(miss))
-    if not have:
-        raise UserFixableError(f"none of the marker genes {genes} is in the model matrix")
-    sub = mm.loc[have].astype(float)
-    share = sub.div(sub.sum(axis=1).replace(0, np.nan), axis=0).fillna(0)
-    tab = pd.DataFrame({"K": [int(k) for k in mm.columns],
-                        "share": share.mean(axis=0).to_numpy(),
-                        "mass_frac": (sub.sum(axis=0) / sub.to_numpy().sum()).to_numpy(),
-                        "enrichment": ((sub.sum(axis=0) / mm.sum(axis=0)) /
-                                       (sub.to_numpy().sum() / mm.to_numpy().sum())).to_numpy()})
-    votes = share.idxmax(axis=1)
-    tab["votes"] = [",".join(g for g, k in votes.items() if k == K) for K in tab["K"]]
-    tab["picked"] = (tab["votes"] != "") & (tab["share"] >= min_share)
-    tab = tab.sort_values(["share", "K"], ascending=[False, True]).reset_index(drop=True)
-    picked = [int(k) for k in tab.loc[tab["picked"], "K"]]
-    if not picked:
-        raise UserFixableError(f"no factor holds >= {min_share} of the markers' weight; "
-                               "lower --pick-min-share or give --factors")
-    return picked, tab
+    return _lite_errors(_r.pick_factors, mm, genes, min_share, note=log.warning)
 
 
-def target_mass(df, lid, factors):
-    """Per-molecule mass of the target factors: sum of P over top-k slots with K in factors."""
-    fs = np.asarray(sorted(factors))
-    out = np.zeros(len(df))
-    for i in (1, 2, 3):
-        k, p = f"{lid}_K{i}", f"{lid}_P{i}"
-        if k in df.columns:
-            out += np.where(np.isin(df[k].to_numpy(), fs), df[p].to_numpy(dtype=float), 0.0)
-    return out
+target_mass = _r.target_mass   # per-molecule mass of the target factors (P over the top-3 slots)
+gene_mass = _r.gene_mass       # per-molecule mass of the target genes (1 or 0)
 
 
-class Grid:
-    """Regular grid over bounds; cell (row j, col i) covers x0+i*g .. and y0+j*g .. (row 0 = ymin)."""
+def _cell_boxes(grid, mask):
+    """shapely boxes of the grid cells of a boolean mask."""
+    j, i = np.nonzero(mask)
+    x = grid.x0 + i * grid.step
+    y = grid.y0 + j * grid.step
+    return shapely.box(x, y, x + grid.step, y + grid.step)
 
-    def __init__(self, bounds, step):
-        self.x0, self.y0, x1, y1 = map(float, bounds)
-        self.step = float(step)
-        self.nx = int(math.floor((x1 - self.x0) / step)) + 1
-        self.ny = int(math.floor((y1 - self.y0) / step)) + 1
 
-    @property
-    def shape(self):
-        return (self.ny, self.nx)
-
-    @property
-    def extent(self):
-        return (self.x0, self.x0 + self.nx * self.step, self.y0, self.y0 + self.ny * self.step)
-
-    def index(self, x, y):
-        i = np.clip(((np.asarray(x) - self.x0) // self.step).astype(np.int64), 0, self.nx - 1)
-        j = np.clip(((np.asarray(y) - self.y0) // self.step).astype(np.int64), 0, self.ny - 1)
-        return j, i
-
-    def accumulate(self, x, y, w=None):
-        j, i = self.index(x, y)
-        return np.bincount(j * self.nx + i, weights=w, minlength=self.nx * self.ny).astype(float).reshape(self.shape)
+class Grid(_r.Grid):
+    """Regular grid over bounds (lite's Grid); cell (row j, col i) covers x0+i*g .. and y0+j*g .. (row 0 = ymin)."""
 
     def cell_boxes(self, mask):
-        j, i = np.nonzero(mask)
-        x = self.x0 + i * self.step
-        y = self.y0 + j * self.step
-        return shapely.box(x, y, x + self.step, y + self.step)
+        return _cell_boxes(self, mask)
 
 
-def density_maps(df, tmass, grid, sigma):
-    """Raw and smoothed (total, target) rasters and the smoothed target fraction."""
-    from scipy import ndimage
-    x, y = df["x"].to_numpy(), df["y"].to_numpy()
-    tot = grid.accumulate(x, y)
-    tgt = grid.accumulate(x, y, tmass)
-    s = sigma / grid.step
-    stot = ndimage.gaussian_filter(tot, s, mode="constant")
-    stgt = ndimage.gaussian_filter(tgt, s, mode="constant")
-    frac = np.divide(stgt, stot, out=np.zeros_like(stot), where=stot > 1e-9)
-    return {"tot": tot, "tgt": tgt, "stot": stot, "stgt": stgt, "frac": frac,
-            "density": stot / grid.step ** 2}
+density_maps = _r.density_maps   # raw and smoothed (total, target) rasters and the smoothed target fraction
 
 
 def components(maps, grid, min_frac, min_density, min_area=0.0):
-    """Connected components of the thresholded fraction map -> list of shapely geometries."""
-    from scipy import ndimage
-    mask = (maps["frac"] >= min_frac) & (maps["density"] >= min_density)
-    lab, n = ndimage.label(mask, structure=np.ones((3, 3), dtype=int))
-    if n == 0:
-        return []
-    sizes = np.bincount(lab.ravel())[1:] * grid.step ** 2
-    keep = np.nonzero(sizes >= min_area)[0] + 1
-    log.info("mask: %d component(s); %d with area >= %.0f µm²", n, len(keep), min_area)
-    return [shapely.coverage_union_all(grid.cell_boxes(lab == c)) for c in keep]
+    """Connected components of the thresholded fraction map -> list of shapely geometries (lite's components, the
+    cell masks turned into shapes)."""
+    masks = _r.components(maps, grid, min_frac, min_density, min_area, note=_info)
+    return [shapely.coverage_union_all(_cell_boxes(grid, m)) for m in masks]
 
 
 def merge_circles(geoms):
     """Equal-area circles per geometry; overlapping circles are merged (refit on the union)."""
-    groups = [[g] for g in geoms]
-    while True:
-        circ = [fit_circle(shapely.union_all(gs), method="area") for gs in groups]
-        merged = False
-        for a in range(len(circ)):
-            for b in range(a + 1, len(circ)):
-                (xa, ya, ra), (xb, yb, rb) = circ[a], circ[b]
-                if math.hypot(xa - xb, ya - yb) < ra + rb:
-                    groups[a] += groups.pop(b)
-                    merged = True
-                    break
-            if merged:
-                break
-        if not merged:
-            return circ, groups
+    return _r.merge_circles(geoms, lambda gs: fit_circle(shapely.union_all(gs), method="area"))
 
 
 def blob_geoms(geoms, grid_step, pad):
@@ -826,15 +680,32 @@ def blob_geoms(geoms, grid_step, pad):
 
 def roi_stats(geom, x, y, tmass):
     """(n_molecules, target_mass) of molecules inside geom."""
-    xmin, ymin, xmax, ymax = geom.bounds
-    sel = np.nonzero((x >= xmin) & (x <= xmax) & (y >= ymin) & (y <= ymax))[0]
-    inside = sel[contains_xy(geom, x[sel], y[sel])]
-    return int(len(inside)), float(tmass[inside].sum())
+    return _r.roi_stats(geom, geom.bounds, x, y, tmass, inside=contains_xy)
 
 
-def gene_mass(df, genes):
-    """Per-molecule mass of the target genes: 1 for a molecule of one of `genes`, else 0 (no model involved)."""
-    return np.isin(df["gene"].astype(str).to_numpy(), np.asarray(sorted(genes))).astype(float)
+def _shapely_outline(comps, grid, shape, pad):
+    """The outline step of lite's detect, with shapely: candidates [{kind, geom, cx, cy, r, area, bounds}] from the
+    component cell masks. circle: equal-area circle per component, overlapping circles merged and refit on the union
+    of their components; blob: blob_geoms."""
+    geoms = [shapely.coverage_union_all(_cell_boxes(grid, m)) for m in comps]
+    out = []
+    if shape == "circle":
+        circ, _ = merge_circles(geoms)
+        if len(circ) < len(geoms):
+            log.info("merged %d overlapping circles into %d", len(geoms), len(circ))
+        for cx, cy, r in circ:
+            r += pad
+            g = circle(cx, cy, r)
+            out.append(dict(kind="circle", geom=g, cx=cx, cy=cy, r=r, area=g.area, bounds=g.bounds))
+    else:
+        for g in blob_geoms(geoms, grid.step, pad):
+            c = g.centroid
+            out.append(dict(kind="blob", geom=g, cx=c.x, cy=c.y, r=math.sqrt(g.area / math.pi), area=g.area,
+                            bounds=g.bounds))
+    return out
+
+
+LITE_ONLY_PARAMS = ("dropped", "n_components", "n_candidates")   # lite's extra params, not in cartoagent's Record
 
 
 def detect(df, lid, factors, shape="circle", grid=4.0, sigma=None, min_frac=None, min_density=0.05,
@@ -844,68 +715,15 @@ def detect(df, lid, factors, shape="circle", grid=4.0, sigma=None, min_frac=None
     The target mass of a molecule is the P of the target factors, or with `genes` (model-free) 1 for a
     molecule of one of those genes. Unset parameters take the SHAPE_DEFAULTS of `shape`. centre_box: keep
     only ROIs whose centre lies in (xmin, ymin, xmax, ymax), so ROIs cut by the loaded window's edge can be
-    excluded."""
-    if shape not in SHAPE_DEFAULTS:
-        raise UserFixableError(f"unknown ROI shape '{shape}' ({', '.join(SHAPE_DEFAULTS)})")
-    par = dict(SHAPE_DEFAULTS[shape])
-    for k, v in dict(sigma=sigma, min_frac=min_frac, min_mass=min_mass, min_radius=min_radius,
-                     max_radius=max_radius, pad=pad).items():
-        if v is not None:
-            par[k] = v
-    par.update(shape=shape, grid=grid, min_density=min_density, factors=sorted(factors),
-               genes=sorted(genes) if genes else None, target="genes" if genes else "factors")
-    if bounds is None:
-        bounds = (df["x"].min(), df["y"].min(), df["x"].max(), df["y"].max())
-    g = Grid(bounds, grid)
-    tm = gene_mass(df, genes) if genes else target_mass(df, lid, factors)
-    maps = density_maps(df, tm, g, par["sigma"])
-    comps = components(maps, g, par["min_frac"], min_density, min_area=math.pi * (par["min_radius"] / 2) ** 2)
-    x, y = df["x"].to_numpy(), df["y"].to_numpy()
-    cands = []
-    if shape == "circle":
-        circ, _ = merge_circles(comps)
-        if len(circ) < len(comps):
-            log.info("merged %d overlapping circles into %d", len(comps), len(circ))
-        for cx, cy, r in circ:
-            r += par["pad"]
-            cands.append(("circle", circle(cx, cy, r), cx, cy, r))
-    else:
-        for geom in blob_geoms(comps, grid, par["pad"]):
-            c = geom.centroid
-            cands.append(("blob", geom, c.x, c.y, math.sqrt(geom.area / math.pi)))
-    rows, dropped = [], {"radius": 0, "mass": 0, "centre": 0}
-    for kind, geom, cx, cy, r in cands:
-        if centre_box is not None and not (centre_box[0] <= cx <= centre_box[2] and
-                                           centre_box[1] <= cy <= centre_box[3]):
-            dropped["centre"] += 1
-            continue
-        r0 = r - par["pad"]   # size filter on the unpadded radius
-        if r0 < par["min_radius"] or (par["max_radius"] is not None and r0 > par["max_radius"]):
-            dropped["radius"] += 1
-            continue
-        n, mass = roi_stats(geom, x, y, tm)
-        if mass < par["min_mass"]:
-            dropped["mass"] += 1
-            continue
-        rows.append(dict(kind=kind, cx=cx, cy=cy, radius=r, area=geom.area, score=mass / max(n, 1),
-                         n_molecules=n, target_mass=mass, geom=geom))
-    log.info("%d candidate ROI(s): %d kept, %d dropped by radius [%s, %s], %d by min mass %.0f%s",
-             len(cands), len(rows), dropped["radius"], par["min_radius"], par["max_radius"],
-             dropped["mass"], par["min_mass"],
-             f", {dropped['centre']} with centre outside the bbox" if centre_box is not None else "")
-    rows.sort(key=lambda r: (-r["score"], r["cx"], r["cy"]))
-    rois, recs = [], []
-    width = max(2, len(str(len(rows))))
-    for i, r in enumerate(rows, 1):
-        rid = f"{prefix}_{i:0{width}d}"
-        geom = r.pop("geom")
-        rois.append(Roi(rid, geom, {"kind": r["kind"], "score": round(r["score"], 4)}))
-        recs.append({"roi_id": rid, **r, "factors": ",".join(map(str, sorted(factors))),
-                     "genes": ",".join(sorted(genes)) if genes else "",
-                     "min_frac": par["min_frac"], "sigma": par["sigma"]})
-    cols = ["roi_id", "kind", "cx", "cy", "radius", "area", "score", "n_molecules", "factors", "genes",
-            "target_mass", "min_frac", "sigma"]
-    return pd.DataFrame(recs, columns=cols), rois, maps, g, par
+    excluded. Lite's detect with the shapely outline (_shapely_outline) and contains_xy."""
+    table, rois, maps, g, par = _lite_errors(
+        _r.detect, df, lid, factors, shape=shape, grid=grid, sigma=sigma, min_frac=min_frac,
+        min_density=min_density, min_mass=min_mass, min_radius=min_radius, max_radius=max_radius, pad=pad,
+        bounds=bounds, centre_box=centre_box, prefix=prefix, genes=genes, outline=_shapely_outline,
+        inside=contains_xy, note=_info)
+    for k in LITE_ONLY_PARAMS:
+        par.pop(k, None)
+    return table, [Roi(r.name, r.geom, r.props) for r in rois], maps, g, par
 
 
 # ---------------------------------------------------------------- ring controls
@@ -929,7 +747,8 @@ def hex_union(x, y, pitch, smooth=None):
 
 def open_holes(geom, slit=SLIT_UM):
     """The geometry with every hole opened by a `slit` µm wide vertical cut from the hole up through the
-    polygon's top edge, so it is written without losing the hole (punkst fills holes, pmpoint rejects them).
+    polygon's top edge, so it is written without losing the hole (punkst export-pmtiles reads the outer outline only,
+    pmpoint rejects a hole).
     Only the slit's area is lost."""
     out = []
     for p in _polygons(geom):
@@ -988,10 +807,11 @@ def window_bins(size, step):
     return max(1, int(math.ceil(w / step - 1e-9))), max(1, int(math.ceil(h / step - 1e-9)))
 
 
-def box_sum(a, wb, hb):
-    """Sum of `a` (rows = y) over every hb x wb window: element (j, i) = window with first row j, first col i."""
-    s = np.pad(a, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    return s[hb:, wb:] - s[:-hb, wb:] - s[hb:, :-wb] + s[:-hb, :-wb]
+# box_sum and pick_windows are cartoagent-lite's (cartoagent_lite/sample_views.py, which picks one window per Sample
+# with them; docs/adr/0022-cartoagent-lite-is-the-base.md), kept once.
+_sv = _lite.load("sample_views", needs=("box_sum", "pick_windows"))
+box_sum = _sv.box_sum
+pick_windows = _sv.pick_windows
 
 
 def _check_window(grid, wb, hb):
@@ -1099,26 +919,6 @@ def window_reach(bounds, size, min_inside, cell):
     than its own size)."""
     px, py = (min(float(s), (1.0 - float(min_inside)) * float(s) + 2.0 * float(cell)) for s in size)
     return (bounds[0] - px, bounds[1] - py, bounds[2] + px, bounds[3] + py)
-
-
-def pick_windows(score, tissue, valid, wb, hb, top, min_tissue, tiebreak=None):
-    """Greedy non-overlapping picks: the best window whose tissue is >= min_tissue x the fullest window's, then
-    the best one not overlapping any pick, and so on, up to `top`. Equal scores go to the window with the larger
-    `tiebreak` (default: tissue), not to the first in the grid (the section's edge). Returns [(j, i, score)] and
-    the gate mask."""
-    ok = valid & (tissue >= min_tissue * tissue.max()) & np.isfinite(score)
-    s = np.where(ok, score, -np.inf)
-    tb = tissue if tiebreak is None else tiebreak
-    picks = []
-    for _ in range(int(top)):
-        if not np.isfinite(s).any():
-            break
-        best = s.max()
-        tie = s >= best - 1e-9 * max(1.0, abs(best))
-        j, i = np.unravel_index(int(np.argmax(np.where(tie, tb, -np.inf))), s.shape)
-        picks.append((int(j), int(i), float(s[j, i])))
-        s[max(0, j - hb + 1):j + hb, max(0, i - wb + 1):i + wb] = -np.inf   # every window overlapping this one
-    return picks, ok
 
 
 def window_rect(grid, j, i, wb, hb, size):

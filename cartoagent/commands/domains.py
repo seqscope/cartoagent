@@ -202,22 +202,16 @@ def run_partition(args):
     if len(xy) <= D.KNN_K:
         raise UserFixableError(f"{len(xy)} hexagons: a partition needs more than {D.KNN_K}")
     ccol = D.count_column(df)
-    tree, nbr = D.knn(xy)
-    pitch = D.median_pitch(xy, tree)
-    min_hex = int(floor_val) if floor_kind == "hex" else D.min_hex_from_area(floor_val, pitch)
-    lab = D.smooth_majority(lab0, nbr, smooth, nlab=Pm.shape[1])
-    comp, sizes = D.components(lab, xy, tree, link, pitch)
-    n_domains = int((sizes >= min_hex).sum())
-    dom = np.where(comp < n_domains, comp, -1).astype(np.int32)
+    res = D.lite_partition(xy, Pm, lab0, smooth=smooth, alpha=alpha, link_factor=link, cos_cut=cos_cut,
+                           min_hex=int(floor_val) if floor_kind == "hex" else None,
+                           min_area_um2=floor_val if floor_kind == "area" else None)
+    nbr, pitch, min_hex, lab, comp, sizes = (res[k] for k in ("nbr", "pitch", "min_hex", "lab", "comp", "sizes"))
+    dom, n_domains, met, merges, cls_of = (res[k] for k in ("dom", "n_domains", "metrics", "merges", "cls_of"))
     n_drop = int((dom < 0).sum())
     echo(f"GATE domains.min_hex={min_hex}"
          + (f" (from {floor_val:g} µm² at pitch {pitch:.3g} µm)" if floor_kind == "area" else "")
          + f": {n_drop:,} of {len(dom):,} hexagons in {int((sizes < min_hex).sum()):,} component(s) under it; "
            f"{n_domains} domains kept")
-    met = D.partition_metrics(lab, dom, nbr)
-    R = D.domain_profiles(Pm, dom, n_domains)
-    merges = D.upgma_merges(R)
-    cls_of = np.asarray(D.classes_at(n_domains, merges, cos_cut), np.int32)
     names = ds.factor_names(mid)
     cat_id, zoom = RB.catalog_meta(ds, args.catalog_id)
     note = (f"{mid} top factor + {smooth}x 6-NN majority, components within {link:g} x pitch ({pitch:.3g} µm), "
@@ -231,7 +225,7 @@ def run_partition(args):
     cls_label = np.array([final[int(cls_of[d])] if d >= 0 else "-" for d in dom], dtype=object)
     n_mol = df[ccol].to_numpy() if ccol else None
     D.write_assignments(fp["assignments"], xy, fids[lab0], fids[lab], dom, comp, cls_label, Pm, fids, n_mol)
-    class_rows = []
+    class_rows, hex_area = [], D.hex_area_um2(pitch)
     for r in rois:
         if r.props.get("level") != "class":
             continue
@@ -240,12 +234,13 @@ def run_partition(args):
         rows = np.isin(dom, member_idx)
         class_rows.append({"class": tokn, "raw_tokens": r.props["raw_tokens"], "label_status": r.props["label_status"],
                            "n_domains": r.props["n_domains"], "n_hex": r.props["n_hex"],
-                           "area_um2": round(float(r.geom.area), 1),
+                           "area_um2": round(r.props["n_hex"] * hex_area, 1),
+                           "outline_area_um2": round(float(r.geom.area), 1),
                            "cohesion": D.union_cohesion(n_domains, merges, member_idx),
                            "member_domains": r.props["member_domains"],
                            "top_factors": D.top_factors(Pm, rows, fids, names)})
-    cols = ["class", "raw_tokens", "label_status", "n_domains", "n_hex", "area_um2", "cohesion", "member_domains",
-            "top_factors"]
+    cols = ["class", "raw_tokens", "label_status", "n_domains", "n_hex", "area_um2", "outline_area_um2", "cohesion",
+            "member_domains", "top_factors"]
     write_tsv(pd.DataFrame(class_rows, columns=cols), fp["classes"])
     map_png = D.render_partition(xy, dom, cls_of, fp["map"], labels=labels, orient=orient, pitch=pitch,
                                  title=f"{ds.name} {mid}: {len(class_rows)} classes, {n_domains} domains",

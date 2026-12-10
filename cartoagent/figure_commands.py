@@ -32,7 +32,7 @@ ROWS = [
     {"id": "marker-dotplot",
      "ask": "dot plot of marker genes by label, for one or several models (layers) in a region",
      "steps": ["pseudobulk --hard --pool", "markers --pseudobulk", "plot dotplot"],
-     "skill": "compare-annotations",
+     "skill": "marker-dotplot",
      "example": "cartoagent plot dotplot -d DS --block 'TITLE=LAYER:OUT.pseudobulk.tsv:OUT.markers.tsv' "
                 "--rows 'TITLE:12,31,others' --genes 'THEME:GENE1,GENE2' -o OUT",
      "redraw": "cartoagent plot dotplot --tidy OUT.dotplot.tsv --cell-mm 3.2 -o OUT.wide"},
@@ -149,6 +149,12 @@ ROWS = [
      "steps": ["draw hex"],
      "skill": "spatial-maps",
      "example": "cartoagent draw hex -d DS -m MODEL --scale 5 -o OUT"},
+    {"id": "map-overlay",
+     "ask": "several layers in one picture: DAPI or H&E under factors, hexagons, genes or cells; the view of a "
+            "Bookmark",
+     "steps": ["draw overlay"],
+     "skill": "spatial-maps",
+     "example": "cartoagent draw overlay -d DS -r ROI.geojson --layer dapi --layer factors:MODEL -o OUT"},
     {"id": "panel",
      "ask": "several images side by side at one scale, with titles, a scale bar and legends",
      "steps": ["plot panel"],
@@ -189,7 +195,9 @@ DOTPLOT_NOTE = (
     "--tidy OUT.dotplot.tsv redraws a table that an earlier run of this command wrote, without computing "
     "anything; a table that holds other measures (for example the share of all molecules in the region) is "
     "not such a table. Write a redraw to another prefix than the first run (the last line): at the same prefix "
-    "it replaces the Record that names the gene counts and markers tables. Leave out --rows to show every label.")
+    "it replaces the Record that names the gene counts and markers tables. Leave out --rows to show every label. "
+    "For the whole Sample from the tables the Catalog publishes (no pseudobulk, no map read): "
+    "cartoagent plot dotplot -d DS --published LAYER --top 2 -o OUT.")
 
 EXAMPLES = {
     "pseudobulk": {
@@ -335,6 +343,14 @@ EXAMPLES = {
     "draw raster": {
         "lines": ["cartoagent draw raster -d DS -r ROI.geojson --pad 40 --raster dapi -o OUT"],
         "note": "`cartoagent raster show` lists the stain images a Sample has. " + DS_NOTE},
+    "draw overlay": {
+        "lines": ["cartoagent draw overlay -d DS -r ROI.geojson --layer dapi --layer factors:MODEL -o OUT",
+                  "cartoagent draw overlay -d DS --bbox X0 Y0 X1 Y1 --layer dapi --layer cells "
+                  "--layer genes:GENE1+GENE2 -o OUT",
+                  "cartoagent draw overlay --from SETTINGS.bookmark.yaml -o OUT"],
+        "note": "Layers are listed bottom to top. The first line draws DAPI under the factors of MODEL, the second "
+                "DAPI, cell boundaries and two genes, the third what a Bookmark settings file or Bookmark file "
+                "shows in CartoScope. Read OUT.overlay.caption.md with the figure. " + DS_NOTE},
     "draw molecules": {
         "lines": ["cartoagent draw molecules -d DS -r ROI.geojson -l LAYER -o OUT",
                   "cartoagent draw molecules -d DS --density --scale 5 -o OUT"],

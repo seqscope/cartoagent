@@ -11,24 +11,24 @@ cartoagent/                       Python package
   dataset.py                      Dataset resolver (Alias, Run directory, local Catalog, URL, CartoStore id -> files); Access mode, public copy, provenance record; Model families
   fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (ADR 0010)
   cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
-  roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection
+  roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection; the detection steps, the punkst ring check and the ROI writers are cartoagent-lite's (lite/cartoagent_lite/regions.py), called with cartoagent's shapely outline
   roi_build.py                    ROIs from cell boundaries and hexagon labels, bookmark upload packs, anchor concordance
   domains.py                      domain partition of a model's hexagons: smoothing, components, alpha shapes, classes, tree, compose, sub-floor sweep
   bookmark.py                     opt-in headless read of a saved CartoScope Bookmark (anonymous guest identity): ROIs, colours, cleaned record
   review.py                       per-cell ROI review: cell polygons -> CartoScope ROIs + verification sheet; verdicts merged back
   hexgrid.py                      hexagon lattices: exact region outlines, coordinate joins, fit-prep hex/results/model files
   fitprep.py                      punkst-format fit inputs from Catalog data: fit prep, hexagon units, punkst fit calls
-  molecules.py                    ROI Extracts (molecules, hexagons, cells, boundaries) and the Extract cache
+  molecules.py                    ROI Extracts (molecules, hexagons, cells, boundaries) and the Extract cache; the table reader, label shares and the punkst export arguments are cartoagent-lite's (lite/cartoagent_lite/region_counts.py, punkst_run.py)
   layers.py                       per-molecule Layer labels (top-k K, P pairs)
-  groups.py                       label groups that make the labels of different Layers comparable
+  groups.py                       label groups that make the labels of different Layers comparable (the table, rules and remapping are cartoagent-lite's groups.py)
   names.py                        Names tables: read, check, approve/reject single rows, export; factor-name precedence
   labels.py                       Labels store: naming passes, independent checks, notes, build keys
   params.py                       Parameter files: tuned gate values with class and source; flag > file > default
-  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks)
+  summaries.py                    per-ROI composition, crosstab, pseudobulk (+ punkst/spatula checks); the composition and crosstab sums are cartoagent-lite's (lite/cartoagent_lite/composition.py, crosstab.py); hard pseudobulk counts are cartoagent-lite's (lite/cartoagent_lite/region_counts.py), the weighted ones too (composition.gene_mass); the tidy tables of `de region` and `markers --compare` and what a volcano shows are cartoagent-lite's (lite/cartoagent_lite/region_de.py)
   profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
   profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
   axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString
-  markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share
+  markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share (cartoagent-lite's marker_shares.py)
   ceiling.py                      marker ceiling: per-unit majority oracle on cells or square bins vs a Layer's actual share
   hosts.py                        where a Factor's signal sits in one Layer: whole-signal hosts, compartment means, gene hosts
   coloc.py                        co-localization, labels next to each other: pixel tokens, pair counts within radii and rings, the quasi-independence null, self pairs against random labelling, windows and bootstrap, the directed label x label table (contacts), calls and replication
@@ -37,12 +37,17 @@ cartoagent/                       Python package
   genesets_fetch.py               MSigDB gene-set downloads (`genesets fetch msigdb`): release and collection names, HTTPS download, sha256 manifest and cache, licence note
   singlecell.py                   cells as single-cell data: 10x MEX I/O, per-cell accumulation, DE sample groups
   compare.py                      correspondence between two Models (compare-models; descriptive)
-  modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors, best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), region and programs K rules, step rule
+  modelqc.py                      choosing among published K: coherence, noise layers, near-duplicate factors and the region and programs K rules (cartoagent-lite's ksuggest.py, called here), best r on the same hexagons, cell fates of each step (SEPARATE / SAME cells), step rule
   align.py                        rigid alignment of two Samples (serial sections): Rigid, FFT search, rigid_to_orient
-  sections.py                     Tissue sections: mask, components, gap merge, row-major ids, review figure, pin, catalog; point-lattice and hexagon paths
+  sections.py                     Tissue sections: the code of cartoagent-lite (lite/cartoagent_lite/sections.py) with exit-4 errors and cartoagent's review figure style
+  bookmark_file.py                Bookmark files: the code of cartoagent-lite (lite/cartoagent_lite/bookmark_file.py) with exit-4 / exit-5 errors and a fetcher over cartoagent's cache
+  video.py                        Help videos of CartoScope: the Step file, the recorder (browser, frames, captions, voice-over), the steps that rebuild a Bookmark file
+  lite.py                         imports cartoagent-lite from the lite/ submodule (no second install); says what to run when lite/ is empty; switches lite's punkst download off
+  maps.py                         the pixel grid (Frame), outline, scale bar, legend rows and punkst arguments of `draw factors|genes`: cartoagent-lite's (lite/cartoagent_lite/maps.py) with exit-4 errors and notes on cartoagent's logger
+  overlay.py                      `draw overlay`: cartoagent-lite's layered picture (lite/cartoagent_lite/overlay.py) read through cartoagent's cache and punkst, with exit-4 / exit-5 errors
   sections_io.py                  Catalog inputs of `sections detect` (hexagons, raster PMTiles, cell centroids, user .npz) and the per-section ROIs
-  stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient)
-  samplestats.py                  Sample-level analyses (one Sample = one observation): Factor shares, abundance shift between
+  stats.py                        the Python statistical tests punkst lacks (BH, count tails, cell Wilcoxon, region, Sample-level, gradient); BH, the rank-sum permutation test and the ICC are cartoagent-lite's (lite/cartoagent_lite/stat_tests.py)
+  samplestats.py                  Sample-level analyses (one Sample = one observation; the functions are cartoagent-lite's samples.py): Factor shares, abundance shift between
                                   groups, blocks, pairs, replicate ICC classes; whole-Sample profiles and sex check
   raster.py                       raster PMTiles crops (DAPI, TopACT, pixel-factor rasters) as PNG
   qc.py                           descriptive quality checks: nuclear pile-up of genes on a stain crop (Otsu nuclei, anchor registration shift), lawn artefact genes (lawn ratio, share correlations with a reference set)
@@ -50,13 +55,13 @@ cartoagent/                       Python package
   points.py                       jittered molecule points and their rasterisation (draw molecules)
   colors.py                       colour tables per Layer: Catalog tables, palettes, punkst --in-color
   orient.py                       image orientation of maps (--orient, --rotate-deg)
-  plotting.py                     matplotlib helpers: style, mm sizes, PDF+PNG save, scale bars, legends
+  plotting.py                     matplotlib helpers: PDF+PNG save, scale bars, legends; the figure style, mm sizes and dot matrix are cartoagent-lite's (lite/cartoagent_lite/figstyle.py)
   trim.py                         --trim: a figure saved with no blank border (measuring, cutting, an exact width kept by laying out again)
   legend_corner.py                the keys of a figure (dot sizes, colour bar, a note) in its empty lower-left corner, measured after drawing; --legend-pos and --legend-rotate
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
   overlays.py                     marks drawn over a map from a YAML file (`plot panel --overlay FILE`): lines, polygons, circles and markers in the image's µm frame and orientation
-  dotplot.py                      chosen marker genes by label, for one or several layers (`plot dotplot`): share within method, punkst fold change else rate ratio
+  dotplot.py                      marker dot plot (`plot dotplot`): the code of cartoagent-lite (lite/cartoagent_lite/dotplot.py) with exit-4 errors and warnings on cartoagent's logger
   figure_commands.py              which command makes which figure or table: the one list behind `agents figures`, the table in the core skill and the example at the end of each `--help`
   figspec.py                      figure specs: `--spec`, `--set`, `--text`, `--dump-spec`, `--list-texts` on every figure command (option values typed by the option's own argparse action; drawn text reworded before each save), the Record's `params.spec` and `inputs.spec`
   images.py                       compact images for Summaries and reports (lossless WebP)
@@ -68,7 +73,7 @@ cartoagent/                       Python package
   nb.py                           the cell helper of a notebook: each call (a cartoagent command or a saved script) runs as one step in its own process and writes its Record; the cells of the Report notebook (number, figure, sankey, data_table, judgement, claim, lead)
   notebook/                       the notebook core: parse.py (reading a notebook's cells and steps), hashing.py, layout.py (the folders of a Runbook in the notebook layout), runfile.py (the run file beside a notebook), status.py (the state of each notebook, judged from disk), stored.py (the one rule for whether a notebook file holds the outputs of a run), runner.py (a run in a fresh session), pipes.py (a session that needs no local connection, for a shell that may not open one)
   viewer/                         the interactive map of a notebook: description.py (the view description and its draw commands), coords.py, resolve.py (the files and styles of a description), widget.py (the map shown in a cell), host.py, js/ (sources of the map), static/ (the built bundle)
-  tsv.py                          TSV helpers (read by header name)
+  tsv.py                          TSV helpers (read by header name): cartoagent-lite's (lite/cartoagent_lite/tables.py)
   runbook.py                      Runbook create, check, promote
   pages/                          the pages of a Runbook for a web browser: front_page.py (index.html), prompt_page.py (prompt.html), report_cell.py (the first cell of the Report notebook), context.py (the notebooks, prompt and claims of one Runbook, read once), write.py (writes them and removes the files of earlier versions)
   transcript.py                   a Runbook's Transcript: a Claude Code session or another agent's JSON-lines log -> Markdown; any other export is kept as it is
@@ -128,8 +133,10 @@ cartoagent/                       Python package
     params.py                     `params show|init`: print a Parameter file; start one from another (INHERITED)
     roi.py                        `roi make|detect|show`: write, auto-detect and draw ROIs (circles, blobs, fixed-size
                                   fields, rings); plugins in _roi/: from-cells, from-hex, pack, concordance, review, export,
-                                  from-bookmark
+                                  from-bookmark; the review figure and detect's ROI files are cartoagent-lite's
+                                  (lite/cartoagent_lite/regions.py)
     sections.py                   `sections detect|pin|catalog`: Tissue sections, the pinned grouping, the reference-id catalog
+    video.py                      `video record|check|from-bookmark`: record a Help video from a Step file, replay it without recording, write the Step file that rebuilds a Bookmark file
     domains.py                    `domains partition|tree|compose|subfloor`: tissue domains from a Catalog model's hexagons (no fit), as ROIs
     extract.py                    `extract`: molecules of ROIs and Layers, plus hexagons, cells, raster crops
     fit.py                        `fit prep|lda|transform|sbatch`: punkst topic-model fits, local or as a SLURM sbatch file
@@ -137,11 +144,12 @@ cartoagent/                       Python package
     raster.py                     `raster show|crop|register`: raster PMTiles of a Sample (basemaps, model rasters); registration check
     qc.py                         `qc nuclear|artefact`: does a gene pile up on nuclei; is a gene ambient / chip-lawn RNA (unassessable without off-tissue molecules)
     draw.py                       `draw factors|genes|cells|hex|raster|molecules`: pixel-aligned PNG maps
+                                  (plugin in _draw/: overlay, several layers in one picture over cartoagent/overlay.py)
     composition.py                `composition`: label mass, fraction and coverage per ROI and Layer
     crosstab.py                   `crosstab`: two Layers per ROI, log2(obs/exp) and punkst p-values
     pseudobulk.py                 `pseudobulk`: gene x label counts of one Layer within ROIs
     sc.py                         `sc mex`: cells x genes counts (10x MEX) and a cells table per Sample, from the molecules
-    sankey.py                     `sankey`: label flows across several Layers within ROIs
+    sankey.py                     `sankey`: label flows across several Layers within ROIs (the drawing is cartoagent-lite's sankey.py)
     spec.py                       `spec check|keys`: check a figure spec; list the options of a figure command that a spec may set
     figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml;
                                   `figures add|remove|rename|verify|refresh|items`: display items
@@ -168,13 +176,18 @@ cartoagent/                       Python package
                                   (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours)
     report.py                     `report export|recheck|convert`: the Report of a Runbook with notebooks (or a Draft report), the record of re-checks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
+    bookmark.py                   `bookmark write|check|read|script`: Bookmark files from settings, checked against the analysis, read back; upload / download steps
     annotate.py                   `annotate <subcommand>`: name every Factor of a Layer jointly from its evidence
                                   (plugins in _annotate/: evidence, call, run, candidates, apply, verify, ingest,
                                   reference, markers-ref, packets, gate, view, status / round / stop, combine,
                                   subfactorize)
     _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
 skills/<name>/SKILL.md            skills for the agent (+ reference/, scripts/); linked into .claude/skills/,
-                                  .agents/skills/ and .github/skills/ (scripts/link-skills.sh)
+                                  .agents/skills/ and .github/skills/ (scripts/link-skills.sh); the skills listed in
+                                  scripts/shared-skills.txt (section-identification, cartoscope-bookmark, marker-dotplot,
+                                  define-regions, find-datasets, spatial-maps and others) are copies of lite/skills/<name>/
+                                  (scripts/build-skills.py) plus
+                                  cartoagent's own reference/cartoagent.md
 runbooks/<name>/                  Public Runbooks: common/<group>/ = the notebooks that are the analysis and their
                                   results; items/<name>/ = one display item each, with its notebook
                                   (docs/guides/notebooks.md, docs/guides/reproducible-display-items.md); cache/ and
@@ -214,4 +227,4 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 ## Where ported code came from
 
 `PROVENANCE.tsv` lists each file ported from carto-ops, carto-ops-custom, miniagent or cartloader, with the source
-path and commit and how it was changed. Everything here is Apache-2.0.
+path and commit and how it was changed. Everything here is under the MIT licence.

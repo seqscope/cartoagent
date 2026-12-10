@@ -96,7 +96,14 @@ import re
 from pathlib import Path
 
 from cartoagent import labels as L
+from cartoagent import lite as _lite
 from cartoagent.errors import UserFixableError
+
+# The pure parts of the loop are cartoagent-lite's (lite/cartoagent_lite/catalog.py, ChangHee Lee's annotation loop;
+# ADR 0022): the lights, the marker overlap, the home / abroad rows and the check of an agent's proposals. This
+# module keeps the Labels store, the Catalog's gene tables, the partitions and the packets around them.
+_C = _lite.load("catalog", needs=("light", "row_light", "canonical", "overlap", "untestable", "home_abroad",
+                                  "proposals_to_labels", "_genes_of", "_cell_list", "_stage"))
 
 log = logging.getLogger("cartoagent")
 
@@ -115,13 +122,11 @@ TOP_PROVENANCE = ("CONVENTION: marker-reference terms listed per item (a display
 GENES_PROVENANCE = "INHERITED: carto-ops annotview k_top = 12 (top and specific genes listed per label)"
 COMP_TOP = 5                                           # CONVENTION: factors listed in a region's mix
 
-PRESENCE_LIGHTS = {"program supported": "green", "genes only": "amber", "no qualifying core evidence": "red",
-                   "unassessable": "grey"}             # presence rule v1 (tissue/home.py presence_v1)
-LIGHTS = {**PRESENCE_LIGHTS,
-          "GENUINE": "green", "MIDDLE": "amber", "INCONCLUSIVE": "amber", "AMBIENT-DECLARED": "red", "EYES": "red"}
+PRESENCE_LIGHTS = _C.PRESENCE_LIGHTS                    # presence rule v1 (tissue/home.py presence_v1): lite's table
+LIGHTS = _C.LIGHTS
 # The record codes (GENUINE ... EYES, NOTPROG-*) are pre-v1: GENUINE is never "program supported". They keep their
 # lights only for a table without a presence_v1 column; a v1 table is lit from presence_v1 (row_light).
-NOT_PROGRAM = {"ECHO-1": "NOTPROG-BORROWED", "ECHO-2": "NOTPROG-TAIL", "ECHO-3": "NOTPROG-UNLOCALIZED"}
+NOT_PROGRAM = _C.NOT_PROGRAM
 OWN_BED = re.compile(r"^(T|CF|L)(\d+)$")               # a factor's own beds in the home check (fine, coarse, large)
 LAYER_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -130,24 +135,28 @@ class MarkerRefError(UserFixableError, ValueError):
     """An input the user can fix (exit 4); also a ValueError."""
 
 
+def _lite_errors(fn, *a, **k):
+    """fn(*a, **k) with a ValueError of lite turned into MarkerRefError (same sentence, exit 4)."""
+    try:
+        return fn(*a, **k)
+    except UserFixableError:
+        raise
+    except ValueError as e:
+        raise MarkerRefError(str(e)) from None
+
+
 # ---------------------------------------------------------------- traffic lights
 
 def canonical(verdict):
-    """A home-check verdict code in its current spelling (legacy ECHO-1/2/3 -> NOTPROG-*)."""
-    return NOT_PROGRAM.get(verdict, verdict)
+    """A home-check verdict code in its current spelling (legacy ECHO-1/2/3 -> NOTPROG-*). Lite's."""
+    return _C.canonical(verdict)
 
 
 def light(verdict):
     """The traffic light of a presence label (program supported green, genes only amber, no qualifying core
     evidence / AMBIENT-DECLARED red, unassessable grey); pre-v1 codes read as legacy (GENUINE green, MIDDLE /
-    INCONCLUSIVE amber, NOTPROG-* / ECHO-n / EYES red). Any other string refuses."""
-    v = canonical(str(verdict))
-    if v in LIGHTS:
-        return LIGHTS[v]
-    if v in NOT_PROGRAM.values():
-        return "red"
-    raise MarkerRefError(f"verdict {v!r} has no traffic light (known: {sorted(LIGHTS)}, "
-                         f"{sorted(NOT_PROGRAM.values())} and legacy {sorted(NOT_PROGRAM)})")
+    INCONCLUSIVE amber, NOTPROG-* / ECHO-n / EYES red). Any other string refuses. Lite's."""
+    return _lite_errors(_C.light, verdict)
 
 
 def _present(x):
@@ -156,34 +165,13 @@ def _present(x):
 
 def row_light(row):
     """The light of a home-check row: from its presence label (rule v1) when it has one, else its record code."""
-    p = row.get("presence")
-    return light(p) if _present(p) else light(row["verdict"])
+    return _lite_errors(_C.row_light, row)
 
 
 # ---------------------------------------------------------------- 1 reference
 
-def cell_list(v):
-    """A list cell: a JSON list, or a `;`-separated string; blanks dropped."""
-    if v is None:
-        return []
-    if isinstance(v, list):
-        return [str(x).strip() for x in v if str(x).strip()]
-    return [x.strip() for x in str(v).split(";") if x.strip()]
-
-
-def stage_value(v, where, errs):
-    """A stage cell as a float (None when blank); a bad value is appended to errs."""
-    if v is None or (isinstance(v, str) and not v.strip()):
-        return None
-    try:
-        f = float(v) if not isinstance(v, bool) else math.nan
-    except (TypeError, ValueError):
-        errs.append(f"{where}: stage {v!r} is not a number")
-        return None
-    if not math.isfinite(f):
-        errs.append(f"{where}: stage {v!r} is not a finite number")
-        return None
-    return f
+cell_list = _C._cell_list       # a list cell: a JSON list, or a `;`-separated string; blanks dropped
+stage_value = _C._stage         # a stage cell as a float (None when blank); a bad value is appended to errs
 
 
 def read_rows(path, what, list_key):
@@ -354,45 +342,15 @@ def overlap(query, ref, universe, top, stage=None, cut=None):
     (positive hits, the query's spelling), p_neg, neg_genes, off_panel (positive markers outside the universe),
     in_window (None without `stage`; False when the term's stage window excludes `stage`: reported, never dropped),
     location. Deterministic. top: terms kept (required). cut: when a list, the number of hits beyond `top` is
-    appended to it (the result is unchanged)."""
-    from cartoagent.stats import hypergeom_tail
+    appended to it (the result is unchanged). The calculation is lite's (cartoagent_lite.catalog.overlap)."""
     if isinstance(top, bool) or not isinstance(top, int) or top < 1:
         raise MarkerRefError(f"top must be an integer >= 1, got {top!r}")
-    uni = {g.upper(): g for g in universe}
-    N = len(uni)
-    q = {}
-    for g in query:
-        if g.upper() in uni:
-            q.setdefault(g.upper(), g)
-    n = len(q)
-    out = []
-    for t in ref["terms"]:
-        pos = sorted({g.upper() for g in t["positive"]} & set(uni))
-        neg = sorted({g.upper() for g in t["negative"]} & set(uni))
-        hit = [q[g] for g in pos if g in q]
-        if not pos or not hit:
-            continue
-        nhit = [q[g] for g in neg if g in q]
-        p, lp = hypergeom_tail(len(hit), N, len(pos), n)
-        pn, lpn = hypergeom_tail(len(nhit), N, len(neg), n)
-        win = None
-        if stage is not None and t["stage"] is not None:
-            lo, hi = t["stage"]
-            win = (lo is None or stage >= lo) and (hi is None or stage <= hi)
-        out.append(dict(term=t["term"], parent=t["parent"], score=_sig(lp - lpn), p_pos=_sig(p), h=len(hit),
-                        K=len(pos), n=n, N=N, genes=hit, p_neg=_sig(pn), neg_genes=nhit,
-                        off_panel=len({g.upper() for g in t["positive"]}) - len(pos), in_window=win,
-                        location=t["location"]))
-    out.sort(key=lambda d: (-d["score"], d["p_pos"], d["term"]))
-    if cut is not None:
-        cut.append(max(len(out) - top, 0))
-    return out[:top]
+    return _lite_errors(_C.overlap, query, ref, universe, top=top, stage=stage, cut=cut)
 
 
 def untestable(ref, universe):
     """Reference terms with no positive marker in the universe: never a hit (not measured on this panel)."""
-    uni = {g.upper() for g in universe}
-    return [t["term"] for t in ref["terms"] if not {g.upper() for g in t["positive"]} & uni]
+    return _C.untestable(ref, universe)
 
 
 def check_reference(ref, universe=None):
@@ -458,11 +416,7 @@ def gene_tables(matrix, de=None, n=GENE_COUNT):
 
 def genes_of(entry):
     """Top and specific genes of a label's entry, in that order, no repeats."""
-    out = []
-    for g, _ in list(entry.get("top", [])) + list(entry.get("specific", [])):
-        if g not in out:
-            out.append(g)
-    return out
+    return _C._genes_of(entry)
 
 
 # ---------------------------------------------------------------- partitions (regions and domains)
@@ -752,7 +706,8 @@ def home_abroad(verdicts_tsv, factors):
     own beds (T<k>, CF<k>, L<k>), abroad = every other scored bed (locations, not verdicts: an abroad bed counts as
     a second site only when its presence_v1 is 'program supported'). Rows {bed, verdict, enrichment, residency
     (+ presence, the v1 label, when the table has presence_v1), light}; abroad sorted by enrichment (descending),
-    then bed. A factor id outside `factors` refuses (another model)."""
+    then bed. A factor id outside `factors` refuses (another model). The rows are lite's
+    (cartoagent_lite.catalog.home_abroad); the checks of the file and their sentences are cartoagent's."""
     import pandas as pd
     try:
         v = pd.read_csv(verdicts_tsv, sep="\t")
@@ -761,23 +716,11 @@ def home_abroad(verdicts_tsv, factors):
     for c in ("factor", "bed", "verdict", "enrichment", "residency"):
         if c not in v.columns:
             raise MarkerRefError(f"{verdicts_tsv}: no {c!r} column (the home check's pair_verdicts table)")
-    bad = sorted(set(int(f) for f in v.factor) - {int(p) for p in factors})
+    ids = [int(p) for p in factors]
+    bad = sorted(set(int(f) for f in v.factor) - set(ids))
     if bad:
         raise MarkerRefError(f"{verdicts_tsv}: factors {bad[:6]} are not labels of this Model: another model")
-    out = {int(p): {"home": [], "abroad": []} for p in factors}
-    v1 = "presence_v1" in v.columns
-    for r in v.itertuples():
-        f = int(r.factor)
-        m = OWN_BED.match(str(r.bed))
-        side = "home" if m and int(m.group(2)) == f else "abroad"
-        e = dict(bed=str(r.bed), verdict=str(r.verdict), enrichment=_num(r.enrichment), residency=_num(r.residency))
-        if v1:
-            e["presence"] = str(r.presence_v1) if _present(r.presence_v1) else None
-        e["light"] = row_light(e)
-        out[f][side].append(e)
-    for d in out.values():
-        d["abroad"].sort(key=lambda e: (-(e["enrichment"] if e["enrichment"] is not None else -math.inf), e["bed"]))
-    return out
+    return _lite_errors(_C.home_abroad, verdicts_tsv, ids)
 
 
 # ---------------------------------------------------------------- 4 packets
@@ -931,76 +874,10 @@ def _order(s):
 def proposals_to_labels(packets, proposals, approved=()):
     """Check a proposals document against its packets (module docstring, step 5) -> ({kind: {id: {label,
     confidence, evidence}}}, {kind: [ids left provisional]}). approved: factor ids the user approved (refused).
-    Every error refuses together (MarkerRefError, exit 4)."""
-    errs = []
-    if not isinstance(proposals, dict) or not isinstance(proposals.get("proposals"), dict):
-        raise MarkerRefError('proposals: {"name", "build", "round", "proposals": {kind: {id: {label, genes, ...}}}}')
-    for k in ("name", "build", "round"):
-        if proposals.get(k) != packets.get(k):
-            errs.append(f"{k} {proposals.get(k)!r}, the packets are {packets.get(k)!r}")
-    approved = {str(a) for a in approved}
-    labels, prov = {}, {}
-    for kind, ent in proposals["proposals"].items():
-        if kind not in packets["items"]:
-            errs.append(f"kind {kind!r} has no packet in round {packets.get('round')} (packets: "
-                        f"{sorted(packets['items'])})")
-            continue
-        if not isinstance(ent, dict):
-            errs.append(f"{kind}: an object of id -> proposal")
-            continue
-        for i, e in ent.items():
-            it = packets["items"][kind].get(str(i))
-            if it is None:
-                errs.append(f"{kind} {i}: no packet")
-                continue
-            if not isinstance(e, dict) or set(e) - set(PROPOSAL_FIELDS):
-                errs.append(f"{kind} {i}: a proposal is an object with fields {list(PROPOSAL_FIELDS)}")
-                continue
-            lab = e.get("label")
-            if not isinstance(lab, str) or not lab.strip():
-                errs.append(f"{kind} {i}: empty or missing label")
-                continue
-            if kind == "factor" and str(i) in approved:
-                errs.append(f"{kind} {i}: approved by the user in the Names table (record a check with "
-                            "--independent, or ask the user)")
-                continue
-            genes = e.get("genes", [])
-            if not isinstance(genes, list) or not all(isinstance(g, str) and g.strip() for g in genes):
-                errs.append(f"{kind} {i}: genes must be a list of gene names")
-                continue
-            ev = {g.upper(): g for g in it["evidence_genes"]}
-            outside = [g for g in genes if g.strip().upper() not in ev]
-            if outside:
-                errs.append(f"{kind} {i}: cited gene(s) {outside[:6]} are not in its evidence_genes")
-                continue
-            cited = [ev[g.strip().upper()] for g in genes]
-            conf = str(e.get("confidence") or "proposed").strip()
-            if conf in RESERVED or conf.startswith(GATE):
-                errs.append(f"{kind} {i}: confidence {conf!r} is reserved for the tools (names approve, the "
-                            "anatomy gate, refits)")
-                continue
-            src = cell_list(e.get("sources"))
-            piped = [f for f, v in (("term", e.get("term")), ("note", e.get("note"))) if "|" in str(v or "")]
-            piped += ["sources"] if any("|" in s for s in src) else []
-            if piped:                                   # evidence parts are split on " | "
-                errs.append(f"{kind} {i}: '|' in {piped} (it separates the evidence parts)")
-                continue
-            if not cited:
-                conf = PROVISIONAL
-                prov.setdefault(kind, []).append(str(i))
-            text = [f"genes: {', '.join(cited) if cited else 'none cited (provisional)'}"]
-            if e.get("term"):
-                text.append(f"term: {e['term']}")
-            if src:
-                text.append(f"sources: {'; '.join(src)}")
-            if e.get("note"):
-                text.append(f"note: {e['note']}")
-            text.append(f"round {packets.get('round')}")
-            labels.setdefault(kind, {})[str(i)] = dict(label=lab.strip(), confidence=conf, evidence=" | ".join(text))
-    if errs:
-        raise MarkerRefError("proposals: " + "; ".join(errs[:12]) + (f" (+{len(errs) - 12} more)"
-                                                                     if len(errs) > 12 else ""))
-    return labels, prov
+    Every error refuses together (MarkerRefError, exit 4). The check is lite's
+    (cartoagent_lite.catalog.proposals_to_labels) with cartoagent's two additions: the approved factors, and
+    `approved` as a confidence only the tools write."""
+    return _lite_errors(_C.proposals_to_labels, packets, proposals, approved=approved, reserved=RESERVED)
 
 
 def _read(v, what):

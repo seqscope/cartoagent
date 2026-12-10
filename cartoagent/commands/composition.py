@@ -7,9 +7,15 @@ fraction = mass / labeled mass of the (roi, layer); coverage = labeled mass / to
 Every K in 0..n_labels-1 is a row (zero mass included, so ROIs and Samples align); K = -1 (missing) only
 enters coverage. n_molecules = molecules whose K1 == K. See cartoagent/summaries.py.
 
-The molecule table is extracted from the Catalog's genes PMTiles by punkst (`export-pmtiles`, cached per ROI;
-cartoagent/molecules.py); '<cell>-cell' layers are joined from the cells (or boundaries) PMTiles. Python
-only sums. The `sample` and `dataset` columns let tables of several Samples be concatenated.
+Decode Layers inside ROIs on the pmtiles Route are summed by punkst itself, one `punkst tiles2rois` call per ROI on
+the Catalog's genes PMTiles (punkst v0.1.6; summaries.composition_tiles2rois, cached per ROI; no molecule table;
+params.method 'punkst tiles2rois'). punkst decides which molecules are inside an ROI: corners and molecules on a
+0.01 um grid, the outline included, holes left out. Otherwise (the whole Sample, a '<cell>-cell' Layer, --groups,
+--genes, --seg-metrics, --from-molecules, a dry run, a punkst older than v0.1.6) the molecule table is extracted
+from the Catalog's genes PMTiles by punkst (`export-pmtiles`, cached per ROI; cartoagent/molecules.py; it cuts an
+ROI on a 0.1 um grid by its outer outline only, so for an ROI with a hole it also counts the molecules inside the
+hole, and for an ROI without one a few molecules on the outline can differ); '<cell>-cell' layers are joined from the cells
+(or boundaries) PMTiles. Python only sums. The `sample` and `dataset` columns let tables of several Samples be concatenated.
 
 --source auto|pmtiles|fic picks the Route (docs/adr/0010): on a local Run directory 'auto' reads its FICTURE2
 output (fic) when the files are there; 'pmtiles' reproduces the public numbers. On the fic Route the composition of
@@ -292,7 +298,7 @@ def _punkst_composition(args):
     when the molecule table is summed instead (method['punkst_skipped'] says why; ds None when no Dataset was
     opened). Off with --groups, --hard, --genes, --seg-metrics, --from-molecules and in a dry run. Ported from
     miniagent commands/composition.py _run_punkst."""
-    off = [o for o, on in (("--groups", args.groups), ("--hard", args.hard), ("--genes", args.genes),
+    off = [o for o, on in (("--groups", args.groups), ("--genes", args.genes),
                            ("--seg-metrics", args.seg_metrics), ("--from-molecules", args.from_molecules),
                            ("--dry-run", tools.is_dry_run())) if on]
     if off:
@@ -301,10 +307,12 @@ def _punkst_composition(args):
     from cartoagent.dataset import open_from_args
     ds = open_from_args(args)
     lays = laymod.resolve_many(ds, args.layers)
+    if args.hard and M.choose_source(ds, lays, args.source) == "fic":   # prob-dot marginals are weighted sums
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": "--hard given"}
     route = M.choose_source(ds, lays, args.source)   # exit 4 when --source fic cannot be met
-    if route != "fic":
-        return ds, None, None, {"method": MOLECULES, "punkst_skipped": "pmtiles Route"}
     regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+    if route != "fic":
+        return _tiles2rois_composition(args, ds, lays, regs, route)
     why = S.punkst_composition_unavailable(ds, lays, regs)
     if why:
         log.info("composition from the molecule table: %s", why)
@@ -319,6 +327,22 @@ def _punkst_composition(args):
     if not len(comp):
         S.require_molecules(ds, comp, inputs)
     return ds, comp, inputs, {"method": PROBDOT}
+
+
+def _tiles2rois_composition(args, ds, lays, regs, route):
+    """(ds, comp, inputs, method) of the pmtiles Route through summaries.composition_tiles2rois (one `punkst
+    tiles2rois` call per ROI, no molecule table), or (ds, None, None, method) when the molecule table is summed
+    instead: the whole Sample, a '-cell' Layer, a punkst older than v0.1.6 (method['punkst_skipped'] says why).
+    --hard is served (hard counts are punkst's too)."""
+    why = S.roi_sums_unavailable(ds, lays, regs, route)
+    if why:
+        log.info("composition from the molecule table: %s", why)
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": why}
+    comp = S.composition_tiles2rois(ds, lays, regs, hard=args.hard, refresh=args.refresh)
+    inputs = S.dataset_inputs(ds, route, regs)
+    if not len(comp):
+        S.require_molecules(ds, comp, inputs)
+    return ds, comp, inputs, {"method": S.TILES2ROIS}
 
 
 def run(args):
@@ -337,7 +361,7 @@ def run(args):
         raise UserFixableError("--with-genes names the marker genes of labels, not of label groups; drop one")
     ds, comp, inputs, method = _punkst_composition(args)
     df, maps = None, None
-    if comp is not None:   # the fic Route through punkst prob-dot (no molecule table)
+    if comp is not None:   # punkst's own sums (fic: prob-dot; pmtiles with ROIs: tiles2rois), no molecule table
         layer_ids = list(comp.attrs["layers"])
     else:
         ds, df, inputs = S.load_for(args, args.layers, ds=ds)

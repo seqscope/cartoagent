@@ -1,9 +1,9 @@
 ---
 name: cartoagent
 description: >
-  Core skill for cartoagent, the CLI for scientific questions about spatial-omics Datasets in the CartoScope
-  ecosystem (CartoStore) or a local cartloader Run directory. Load it first for any cartoagent request: ground
-  rules, environment check, vocabulary, exit codes, and which skill fits the request. Use for "cartoagent",
+  Core skill for cartoagent, the CLI for questions about spatial-omics Datasets of CartoStore or a local
+  cartloader Run directory. Load it first for any cartoagent request: ground rules, environment check,
+  vocabulary, exit codes, which skill fits. Use for "cartoagent",
   "CartoStore", "CartoScope dataset", "catalog.yaml", "run directory", "analyse this dataset".
 ---
 
@@ -79,15 +79,20 @@ region".
 | start, record, check or promote an analysis; export a transcript; the notebooks of a Runbook: run, re-run what an edit touched, status, repair after hand edits; change one figure or number and bring the Report up to date; the pages for a web browser (`index.html`, `prompt.html`) | `runbooks` |
 | find Datasets (also from CartoScope dataset or gallery links); open a local Run directory; describe one; pick a Sample, Model (`models qc`) or Layer; organism, tissue, Sample sheet and `local:`/`public:` Aliases in runbook.yaml | `find-datasets` |
 | ROIs: make from coordinates, detect structures or fields, copy, buffer, rings, choose, review, export; the ROIs of a saved Bookmark; one ROI per Tissue section (route), domain ROI sets (`domains compose`), staging ROIs for CartoScope (`cartoscope stage`) | `define-regions` |
-| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, burst draw, factor names (aliases), save an Unlisted Bookmark; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-browser` |
-| cells or regions checked by eye in CartoScope: review set, review Bookmark, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `review-in-cartoscope` |
+| a Bookmark file: write one from a settings file (no browser), check one against the analysis ("is this bookmark reproducible"), read a downloaded one back into ROI files, open or download one in CartoScope with no account | `cartoscope-bookmark` |
+| CartoScope itself in the user's browser: open a Dataset or Bookmark, download or upload ROIs, rename or delete ROIs, factor names (aliases); the rules for the user's browser; which browser numbers have a headless command (needs `capabilities.browser`; when it is false, only the headless commands) | `cartoscope-roi-geojson` |
+| many ROIs drawn by hand in CartoScope (burst draw), and checking their positions | `cartoscope-burst-draw` |
+| make a Help video of CartoScope from a Step file | `cartoscope-video` |
+| write up a likely CartoScope bug as a local note | `cartoscope-bug-report` |
+| cells or regions checked by eye in CartoScope: review set, review Bookmark file, verdicts merged back (needs `capabilities.browser`; otherwise maps of each ROI from `roi show` / `draw`) | `define-regions` (`reference/cartoagent/per-cell-review.md`) |
 | Tissue sections on a slide or chip: detect, review, pin, map to reference ids; one ROI per section | `section-identification` |
 | tissue domains of a Sample: Domain partition (no new fit) or the tissue-domain pipeline (Tissue regions, Large and Small program domains, home check); sub-floor sweep; naming regions and program domains from their composition | `tissue-domains` |
 | maps of Factors, genes, cells, hexagons, rasters, molecules; locators; is DAPI / H&E on the transcripts (`raster register`) | `spatial-maps` |
 | "what is factor K", "which factor is X", name a Factor | `characterize-programs` |
 | "name all factors", "name the clusters", "vet the names", "are these names right" (a whole Layer), "re-annotate the AI names"; naming rounds, the stop rule, a Label release | `annotate-factors` |
-| name the tissue regions / label the regions / name the domains; the annotation loop over regions and factors (round 0, evidence packets, the anatomy gate, the review page with regions, the stop rule); release the labels | `annotate-regions` |
-| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; dot plots of marker genes by label, crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
+| name the tissue regions / label the regions / name the domains; the annotation loop over regions and factors (round 0, evidence packets, the anatomy gate, the review page with regions, the stop rule); release the labels | `spatial-annotation` (the skill `annotate-regions` until 2026-12-02) |
+| Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
+| dot plot of marker genes by label, for one layer or several: the whole Sample from the tables the Catalog publishes (`plot dotplot --published`), or counts in regions | `marker-dotplot` |
 | ROI vs ROI, Sample vs Sample, condition vs condition; DE | `compare-conditions` |
 | how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
@@ -103,7 +108,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 <!-- figure-commands:begin (written by `cartoagent agents figures --markdown`; do not edit by hand) -->
 | Asked for | Commands, in order | Recipe in skill |
 |---|---|---|
-| dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `compare-annotations` |
+| dot plot of marker genes by label, for one or several models (layers) in a region | `pseudobulk --hard --pool`, then `markers --pseudobulk`, then `plot dotplot` | `marker-dotplot` |
 | top marker genes of one layer, picked by rank (dot plot or heatmap); to choose the genes yourself or to show several models, use the row above | `markers`, then `plot markers` | `characterize-programs` |
 | crosstab: a table of how the labels of two layers overlap, per region or for several regions together, with two agreement numbers (NMI, ARI) | `crosstab` | `compare-annotations` |
 | crosstab figure: heatmap, or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
@@ -125,6 +130,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | map of cell outlines coloured by cluster | `draw cells` | `spatial-maps` |
 | map of single molecules as points | `draw molecules` | `spatial-maps` |
 | hexagon map of a whole Sample, or one factor as a heat map | `draw hex` | `spatial-maps` |
+| several layers in one picture: DAPI or H&E under factors, hexagons, genes or cells; the view of a Bookmark | `draw overlay` | `spatial-maps` |
 | several images side by side at one scale, with titles, a scale bar and legends | `plot panel` | `display-items` |
 | one page from finished panels: rows, stacked panels, letters, a height limit, PNG / TIFF / PDF | `figures compose` | `display-items` |
 | review map of regions (ROIs) on the tissue | `roi show` | `define-regions` |
@@ -160,7 +166,9 @@ cartoagent runbook list      # existing Runbooks: tier and folder
   shell, so no Runbook can be finished here. Tell the user what the line says before any analysis.
 
 - **A tool is missing:** point the user to `<checkout>/scripts/setup.sh` or
-  `<checkout>/scripts/build-tools.sh <tool>`.
+  `<checkout>/scripts/build-tools.sh <tool>`. cartoagent never downloads a tool. The order in which a tool is
+  looked for (`CARTOAGENT_<TOOL>`, the checkout, `PATH`) is in `docs/guides/building-tools.md`. **`doctor` says
+  "this punkst is too old":** the commands that need the sub-command it names will fail; same fix.
 - **`cartoagent: command not found`:** `<checkout>/scripts/setup.sh` links the command into `~/.local/bin`; that
   directory must be on the user's PATH. **`doctor` says the Workspace is out of date:** ask the user to run
   `cartoagent workspace init` in it and start a new session of their agent.
@@ -187,15 +195,15 @@ cartoagent --json info -d <ds> [-s <sample>]   # result.access (Access mode) and
 | `local-fic` | a Run directory with `fic/` and no `cartl/` Catalog, paired with its public copy | `fic`, `pmtiles` (the public copy's) | `public_copy` |
 
 - **Route.** Molecule commands take `--source auto|pmtiles|fic`. `auto` takes the fic route wherever the FICTURE2
-  output has the files (faster; every decode of the run; no labels lost on export), else the Catalog's PMTiles.
+  output has the files (faster; every decode of the run), else the Catalog's PMTiles.
   `--source pmtiles` reproduces the numbers of the public Catalog; say which route a result used (its provenance
   records it). Never mix routes in one comparison: fic coordinates are raw, PMTiles ones quantized.
 - **Browser.** `capabilities.browser` false: no CartoScope for this Dataset; use the headless commands
-  (skill `cartoscope-browser`, Headless first). `public_copy`: the page shows the public copy, so Layers in
+  (skill `cartoscope-roi-geojson`, `reference/cartoagent.md`, Headless first). `public_copy`: the page shows the public copy, so Layers in
   `capabilities.local_only_layers` cannot be shown there.
 - **Exit 4 when opening a Run directory** names what is missing: a FICTURE2 output nested one level deeper (pass
   the folder the message names), or a Run directory without a `cartl/` Catalog and no public copy (give an Alias
-  `public:`, skill `find-datasets`). Details: `skills/find-datasets/reference/local-runs.md`.
+  `public:`, skill `find-datasets`). Details: `skills/find-datasets/reference/cartoagent/local-runs.md`.
 
 ## Vocabulary (CONTEXT.md)
 
@@ -254,7 +262,7 @@ Multi-sample dataset.
   |---|---|---|
   | 2 | usage error | fix the call |
   | 3 | ambiguous | ask the user, showing `choices` |
-  | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles or decode labels lost on export: on a `local-run` or `local-fic` Dataset rerun with `--source fic` (the FICTURE2 output has neither problem); otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads them anyway, only if the user accepts partial counts or labels, and the report must say so. Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
+  | 4 | user-fixable | read the message; fix, or ask the user. This includes an incomplete genes_all.pmtiles: on a `local-run` or `local-fic` Dataset rerun with `--source fic`; otherwise `CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1` reads it anyway, only if the user accepts partial counts, and the report must say so. "Have no decode label": punkst v0.1.5 or newer is needed (`cartoagent doctor`). Also a route that cannot be met (`--source fic` on a remote Dataset, a Layer only the run holds on `--source pmtiles`): the message says why |
   | 5 | a tool failed | read the tool's stderr tail in the message. When it is a failed read of a public bucket, run the command once more before changing anything. `NoNetwork` ("no command can read the data from here"), `doctor` saying "CartoStore: NOT reachable", or "operation not permitted" when you start cartoagent: your tool runs commands in a sandbox. Stop and tell the user which setting of the tool allows it; do not work around it, and never copy a cache or results from another folder. `NoLocalConnection` ("nothing was run: this shell may not open a local connection"): no notebook session can start in this shell. Stop. Tell the user to allow local network access for commands in their tool, or to run the command the message gives in their own terminal. Never write the Report or the notebooks another way |
 
 - `--dry-run` prints the tool commands without running them, which is useful to show the user a plan.
@@ -333,14 +341,14 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | check the names adversarially; read inherited names or verdicts into the Labels store | `annotate verify OUT` (agent mode; `--annotator api` only when the user asks), then `annotate verify OUT --merge`; `plot verdicts`; `annotate ingest` (`--audit` against a fresh verify pass) |
 | which reference cell type does each label look like? | `annotate reference --reference REF.tsv` (a local Reference profile, or one built with `annotate reference build` from the CELLxGENE Census; thresholds from the user), or `annotate evidence --reference` |
 | review the names on one local page; the naming rounds and when to stop; read factors as one; refit a few programs at a child K | `annotate view build / serve` (notes back with `names merge --labels`), `annotate status`, `annotate round`, `annotate stop` (the round budget is the user's choice), `annotate combine` (only on the user's word), `annotate subfactorize` (local punkst fits; marks dependent labels stale); `names release` (a local, versioned Label release, when the stop rule says stop and the user asks) |
-| name regions and domains against the user's Marker reference | `annotate markers-ref`, `annotate packets` (then the agent's proposals, `annotate packets merge`), `annotate gate run` (the anatomy gate never confirms a name); `annotate view build --regions` shows the regions on the review page, `annotate view handoff` queues one region's outline for CartoScope (local files only) (`annotate-regions` skill) |
+| name regions and domains against the user's Marker reference | `annotate markers-ref`, `annotate packets` (then the agent's proposals, `annotate packets merge`), `annotate gate run` (the anatomy gate never confirms a name); `annotate view build --regions` shows the regions on the review page, `annotate view handoff` queues one region's outline for CartoScope (local files only) (`spatial-annotation` skill) |
 | which Factor of Model A is which Factor of Model B? | `compare-models` |
 | the cells of a region or Sample as single-cell data (MEX), or per-cell factor counts | `sc mex` |
 | the rigid transform between two Samples of one tissue; move ROIs between them | `align search`, `align apply`; `draw <kind> --rigid` draws the moving Sample in the fixed frame |
 | the Runbook's names for a Model's Factors: show, approve or reject one row (on the user's word), check, export | `names show / approve / reject / check / export / merge / release` |
 | tuned gate values for a Dataset: print them, or start a Parameter file from another | `params show`, `params init` |
 | show it on the tissue | `draw factors / genes / cells / hex / raster / molecules`; `colors` for colour tables; `raster register` before overlaying on DAPI / H&E |
-| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); saving a Bookmark: `cartoscope script save-bookmark`, only after the user approves that Bookmark; always Unlisted (`cartoscope-browser` skill) |
+| open this Dataset in CartoScope (remote, or a local Dataset with a verified public copy); stage ROIs or a session for the user's browser | `cartoscope url`, `cartoscope stage`, `cartoscope script review-session`, `cartoscope script alias-upload` (approved names into a restored Bookmark's factor layers; draft names only with `--allow-draft`); a Bookmark file first: `bookmark write | check | read | script` (no account, no approval; `cartoscope-bookmark` skill); saving an online Bookmark: `cartoscope script save-bookmark`, only when the user asks for a link and approves that Bookmark; always Unlisted (`cartoscope-bookmark` skill; browser rules in `cartoscope-roi-geojson`) |
 | a figure or a table of a kind people ask for by name (dot plot, crosstab, Sankey, bars, heatmap, volcano, map) | the table *Which command makes which figure or table*, above |
 | a print figure: size, fonts, panel letters, numbering, assembly, legends | `plot panel --print-width-mm`, `figures status / check / build / record / assemble / legends / label` (`display-items` skill) |
 | keep an image as a display item that anyone can rebuild without an agent; check that it still rebuilds the same | `figures add IMAGE` or `figures add --item NAME` (then `figures verify`, `--from-source`), `figures accept` (only on the user's word), `figures items / collect / refresh / rename / remove`; a custom step is a saved script calling `cartoagent.record.write`, never `python -c` (`display-items` skill) |

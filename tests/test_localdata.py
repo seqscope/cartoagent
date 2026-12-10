@@ -321,7 +321,7 @@ def test_markers_pseudobulk_agrees_across_routes(run_root, roi_path):
 
 
 def test_hexagons_from_results_equal_export_polygon(run_root, roi_path):
-    """load_hexes: the run's results table (fic) and pmpoint export-polygon on the hex PMTiles give the same theta
+    """load_hexes: the run's results table (fic) and the hex PMTiles (read once per hexagon) give the same theta
     (1e-4) for the hexagons whose centres match (within 1 µm); >= 90 % of the fic hexagons find a match."""
     from scipy.spatial import cKDTree
     ds = D.open_dataset(str(run_root))

@@ -15,7 +15,9 @@ SKILLS = REPO / "skills"
 SKILL_DIRS = (".claude/skills", ".agents/skills", ".github/skills")
 MAX_INSTRUCTIONS_BYTES = 24_000      # the smallest per-file limit among the agents that read AGENTS.md
 MAX_DESCRIPTION_CHARS = 450          # one skill
-MAX_DESCRIPTIONS_TOTAL = 8_000       # all skills: the smallest budget a tool gives its list of skills (Codex)
+MAX_DESCRIPTIONS_TOTAL = 16_000      # all skills: about what Codex (2% of the context window) gives its list on a
+                                     # 200,000-token window; Claude Code gives 1% and then drops descriptions of the
+                                     # least used skills (docs/adr/0017-any-coding-agent.md)
 INSTRUCTION_NAMES = {"agents.md", "claude.md", "gemini.md"}
 SKIP_DIRS = {".git", ".venv", "site", "extern", "node_modules", "__pycache__", ".pytest_cache"}
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -59,12 +61,16 @@ def test_no_second_copy_of_the_instructions():
 def test_no_other_file_is_taken_for_instructions():
     """A coding agent also reads AGENTS.md (CLAUDE.md, GEMINI.md) in the folders below the root, and on a file
     system that ignores letter case docs/agents.md is such a file: a page for people must not carry one of
-    these names in any letter case."""
+    these names in any letter case. The one exception is lite/AGENTS.md.
+    There is no lite/CLAUDE.md: Claude Code would read it as well whenever it works on a file under lite/."""
     found = []
     for folder, dirs, files in os.walk(REPO):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         found += [str(Path(folder, f).relative_to(REPO)) for f in files if f.lower() in INSTRUCTION_NAMES]
-    assert sorted(found) == ["AGENTS.md", "CLAUDE.md"], found
+    # lite/AGENTS.md is cartoagent-lite's own (the submodule is a repository that Codex also opens by itself); it
+    # is read only by an agent started inside lite/, and it sends that agent to this checkout's AGENTS.md.
+    assert sorted(found) == ["AGENTS.md", "CLAUDE.md"] + (["lite/AGENTS.md"] if (REPO / "lite" / "AGENTS.md").is_file()
+                                                           else []), found
 
 
 def test_the_pointer_is_not_tracked_without_what_it_points_to():

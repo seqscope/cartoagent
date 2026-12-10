@@ -515,6 +515,13 @@ BASELINE_OPTIONS = {
     'annotate view handoff': '--layer --region',
     'annotate view handoff-done': '--bookmark --id',
     'annotate view serve': '--host --port',
+    'bookmark': '',
+    'bookmark check': '--colors --dataset --draft-names --names --report --rois --runbook --settings --tol-um',
+    'bookmark read': '--out',
+    'bookmark script': '',
+    'bookmark script download': '--description --name --save-as --title',
+    'bookmark script upload': '--name --site',
+    'bookmark write': '--colors --dataset --draft-names --names --out --runbook --site',
     'cartoscope': '',
     'cartoscope script': '',
     'cartoscope script alias-upload': (
@@ -669,6 +676,11 @@ BASELINE_OPTIONS = {
         '--point-um --print-width-mm --refresh --rigid --roi --rotate-deg --rotate-smooth --runbook '
         '--sample --scale --scale-bar --scale-bar-pt --scalebar --scalebar-pt --seed --set --source '
         '--spec --text --unlabeled'
+    ),
+    'draw overlay': (
+        '--auto --bbox --caption-file --caption-hide --caption-text --dataset --dump-spec --from '
+        '--height --hide-text --layer --list-caption --list-caption-fields --list-texts --no-scalebar --out '
+        '--pad --roi --runbook --sample --scale --scale-bar --scalebar --set --spec --text --width'
     ),
     'draw raster': (
         '--background --bbox --caption-file --caption-hide --caption-text --dataset --draft-names '
@@ -846,9 +858,9 @@ BASELINE_OPTIONS = {
         '--block --block-title-align --caption-file --caption-hide --caption-text --cell-mm --colors '
         '--dataset --dpi --draft-names --dump-spec --font-size --genes --genes-tsv --groups --hide-text '
         '--label-mode --list-caption --list-caption-fields --list-texts --max-members --name-genes '
-        '--names --others-name --out --rows --runbook --sample --set --size-ref --size-scale --spec '
-        '--text --theme-font-pt --theme-headings --theme-valign --theme-wrap --tidy --title --trim '
-        '--trim-margin-mm --vlim'
+        '--names --others-name --out --published --rows --runbook --sample --set --size-ref '
+        '--size-scale --spec --text --theme-font-pt --theme-headings --theme-valign --theme-wrap --tidy '
+        '--title --top --trim --trim-margin-mm --vlim'
     ),
     'plot marker-shares': (
         '--caption-file --caption-hide --caption-text --colors --dataset --dots --dpi '
@@ -885,10 +897,10 @@ BASELINE_OPTIONS = {
     'plot panel': (
         '--absent-note --background --caption-file --caption-hide --caption-text --colors --connectors '
         '--dataset --dpi --draft-names --dump-spec --first-letter --font-size --groups --hide-text '
-        '--inset --inset-frac --inset-pos --inset-scale-bar --label-mode --legend --legend-inside '
+        '--inset --inset-frac --inset-pos --inset-scale-bar --label-mode --legend --legend-gap-mm --legend-inside '
         '--legend-inside-box --legend-inside-chip --legend-inside-ncol --legend-inside-offset-mm '
-        '--legend-inside-weight --legend-inside-where --legend-merge --legend-ncol --legend-shares '
-        '--legend-title --letter --letters --list-caption --list-caption-fields --list-texts '
+        '--legend-inside-weight --legend-inside-where --legend-merge --legend-ncol --legend-no-title '
+        '--legend-pad-mm --legend-shares --legend-title --letter --letters --list-caption --list-caption-fields --list-texts '
         '--max-members --name-genes --names --ncol --one-letter --orient --out --overlay --overview '
         '--overview-box --overview-connectors --overview-mm --overview-scale-bar --panel-mm '
         '--print-width-mm --roi --roi-colors --roi-highlight --roi-label-color --roi-label-pt '

@@ -91,8 +91,8 @@ the Report then says: section 10, step i).
 Every marker dot plot uses one encoding; do not invent another (CPM, min-max colour, row-normalised size), and
 never draw one with your own plotting code:
 
-- `plot dotplot`: the recipe, from the gene counts tables to the figure, is in skill `compare-annotations`,
-  section *Marker genes by label (dot plot)*. What it looks like: one block of rows per method with a bold
+- `plot dotplot`: the recipe, from the gene counts tables to the figure, and what every dot means are in skill
+  `marker-dotplot` (its `reference/dots.md`). What it looks like: one block of rows per method with a bold
   header and a colour chip per row, gene themes bracketed on top, italic gene names below; never scaled across
   methods. For a kept figure, keep its table `<out>.dotplot.tsv` and change only the look with `--tidy`
   (`--cell-mm`, the order of the genes), so that the numbers do not move.
@@ -209,6 +209,11 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
   no line. For images made elsewhere, `figures compose --trim` cuts every image of the page to what it shows
   before the page is laid out: a map on a plain background is then cut to its tissue too, so leave it off for a
   page with maps. `plot panel --strip-mm` items are already tight and keep their exact size.
+- A black page (figures like the maps they sit beside): `--page dark` on the same commands (or `page: dark` in a
+  figure spec) saves the figure on black, with its text, axes, frames and outlines turned light; maps, dots,
+  colour scales, bars and colour chips keep their colours, and `--trim` cuts to what differs from black. Draw
+  every panel of a page with the same `--page`, and compose them with `figures compose --background black`
+  (its letters are then white).
 - `--letters` puts A, B, C ... above the top left corner of each image, row by row (`--letters D` starts at D).
   A panel that already carries its letter needs none here: do not letter twice.
 - `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the
@@ -253,6 +258,9 @@ cartoagent figures compose --row <a>.panel.png,<b>.panel.png,<e>.panel.png --wid
   the title (`--title`; type `\n` for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
   the letter (`--title-gap-mm MM` sets that space, also for the row's title with `--one-letter`).
   7.53 mm holds the letter and two title lines.
+- A legend below the images (`--legend`): `--legend-gap-mm MM` sets the space between the images and the legend
+  (default 1.5; 0 for none), `--legend-no-title` leaves out its heading line, and `--legend-pad-mm MM` sets the
+  space between its rows.
 - A row of tiles that is one panel (several windows, one letter): give the tiles as the images with `--letter C
   --title "<panel title>" --titles 'i,ii,iii,iv' --one-letter`. The strip (still exactly `--strip-mm` high) spans
   the row with one letter and one title; the tile titles (7 pt) sit in a line of their own under it, each above

@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cartoagent import layers as laymod, molecules as M, tools
+from cartoagent import layers as laymod, molecules as M, summaries as S, tools
 from test_dataset import _skip_network, env, store  # noqa: F401  (fixtures)
 
 needs_punkst = pytest.mark.skipif(not tools.find_binary("punkst"), reason="punkst not built")
@@ -54,6 +54,10 @@ def _fake_load_molecules(ds, rois=None, layers=None, genes=None, bbox=None, sour
 def fake(store, monkeypatch, tmp_path):
     """toy-single + fake molecule table; returns {roi: ROI file (r1, r2), out: output folder}."""
     monkeypatch.setattr(M, "load_molecules", _fake_load_molecules)
+    # 2026-12-02: decode Layers inside ROIs are summed by punkst itself (tiles2rois, prob-dot) when punkst v0.1.6 is
+    # there. These tests check the sums of the molecule table, which this fixture stands in for, so that route is
+    # switched off here (tests/test_roi_sums_route.py checks when it is taken).
+    monkeypatch.setattr(S, "roi_sums_unavailable", lambda *a, **k: "the fixture's molecule table stands in")
     roi = tmp_path / "rois.geojson"
     feats = [{"type": "Feature", "properties": {"name": n},
               "geometry": {"type": "Polygon", "coordinates": [[[x0, 0], [x0 + 50, 0], [x0 + 50, 50], [x0, 50],
@@ -289,7 +293,21 @@ def test_network_tables(run_json, env, tmp_path):
     assert code == 0, p
     pb = _read(f"{out}.pseudobulk.tsv")
     mass = c[c.layer == "t12-f48"]["mass"].to_numpy()
-    assert np.allclose(pb.iloc[:, 1:].sum().to_numpy(), mass, rtol=1e-4, atol=1e-3)
+    if p["result"]["provenance"] and json.loads(open(p["result"]["provenance"]).read())["params"]["method"] == \
+            "punkst tiles2rois":
+        # 2026-12-02: a decode Layer inside an ROI is summed by punkst itself (tiles2rois), which decides which
+        # molecules are inside on a 0.01 um grid; the composition above has a '-cell' Layer and is summed from the
+        # molecule table (export-pmtiles, a 0.1 um grid). The two differ by a few molecules on the outline, so the
+        # pseudobulk is compared with the composition of the same Layer alone (the same punkst sums), and with the
+        # molecule table loosely.
+        code, p2 = run_json("composition", "-d", BULL, "-r", str(roi), "-l", "t12-f48", "-o", out + "2")
+        assert code == 0, p2
+        assert p2["result"]["method"] == "punkst tiles2rois"
+        own = _read(f"{out}2.composition.tsv")["mass"].to_numpy()
+        assert np.allclose(pb.iloc[:, 1:].sum().to_numpy(), own, rtol=1e-4, atol=1e-3)
+        assert abs(own.sum() - mass.sum()) <= 0.02 * mass.sum()
+    else:
+        assert np.allclose(pb.iloc[:, 1:].sum().to_numpy(), mass, rtol=1e-4, atol=1e-3)
 
 
 def test_pseudobulk_is_the_same_on_the_first_run_and_from_the_cache(store, monkeypatch):

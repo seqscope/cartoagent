@@ -435,11 +435,8 @@ def _band_key(b):
 
 
 def region_shares(t, rois):
-    """{label: its share of the region, the mean over `rois`} from share_a (a label that a region does not report
-    counts 0 there)."""
-    s = t[t["roi"].isin(rois)].drop_duplicates(["roi", "a"])
-    tot = s.groupby("a")["share_a"].sum()
-    return {str(k): float(v) / len(rois) for k, v in tot.items()}
+    """{label: its share of the region, the mean over `rois`}. cartoagent-lite's coloc.region_shares."""
+    return CX.region_shares(t, rois)
 
 
 def record_gates(paths):
@@ -464,47 +461,10 @@ def record_gates(paths):
 
 
 def panel_table(t, band, rois, gates=(CX.MIN_O, CX.MIN_E, CX.MIN_WINDOWS), share_of="all"):
-    """The cells of one panel: one row per ordered pair (a, b) for the band, the regions `rois` put together.
-    obs, exp, row_total and n_windows are summed over the regions. One region: fold and supported are the
-    table's. Several: fold = (obs_ab + obs_ba) / (exp_ab + exp_ba) of the sums (the fold of the pair, as the pairs
-    table defines it, so it is the same both ways) and supported = at least min_o pairs seen, min_e expected and
-    min_windows windows, over the regions together. share = obs / row_total (share_of all), or obs / (row_total -
-    the label's pairs with itself) with the label itself left out (others)."""
-    s = t[(t["radius"] == band) & t["roi"].isin(rois)]
-    if s.empty:
-        return pd.DataFrame(columns=["a", "b", "obs", "exp", "row_total", "n_windows", "n_regions", "fold",
-                                     "log2fold", "supported", "share", "self", "ci_lo", "ci_hi"])
-    one = s["roi"].nunique() == 1
-    g = s.groupby(["a", "b"], sort=False).agg(
-        obs=("obs", "sum"), exp=("exp", lambda v: v.sum(min_count=1)), row_total=("row_total", "sum"),
-        n_windows=("n_windows", "sum"), n_regions=("roi", "nunique"), fold_1=("fold", "first"),
-        supported_1=("supported", "first"), ci_lo=("ci_lo", "first"), ci_hi=("ci_hi", "first")).reset_index()
-    g["self"] = g["a"] == g["b"]
-    if one:
-        g["fold"], g["supported"] = g["fold_1"], g["supported_1"]
-    else:
-        back = g.set_index(["b", "a"])[["obs", "exp"]]
-        idx = pd.MultiIndex.from_frame(g[["a", "b"]])
-        ob = back["obs"].reindex(idx).to_numpy()
-        eb = back["exp"].reindex(idx).to_numpy()
-        o2 = np.where(np.isfinite(ob), g["obs"] + ob, 2 * g["obs"])
-        e2 = np.where(np.isfinite(eb), g["exp"] + eb, 2 * g["exp"])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            g["fold"] = np.where(e2 > 0, o2 / e2, np.nan)
-        min_o, min_e, min_w = gates
-        sup = (o2 / 2 >= min_o) & (e2 / 2 >= min_e) & (g["n_windows"] >= min_w)
-        g["supported"] = np.where(np.isfinite(g["fold"]), sup.astype(float), np.nan)
-        g["ci_lo"] = g["ci_hi"] = np.nan              # an interval is made per region, not for regions together
-    with np.errstate(divide="ignore", invalid="ignore"):
-        g["log2fold"] = np.log2(g["fold"].astype(float))
-    den = g["row_total"].astype(float)
-    if share_of == "others":
-        own = g[g["self"]].set_index("a")["obs"]
-        den = den - g["a"].map(own).fillna(0.0)
-    g["share"] = np.where(den > 0, g["obs"] / den.where(den > 0, 1.0), np.nan)
-    if share_of == "others":
-        g.loc[g["self"], "share"] = np.nan
-    return g.drop(columns=["fold_1", "supported_1"])
+    """The cells of one panel: one row per ordered pair (a, b) for the band, the regions `rois` put together
+    (sums of obs, exp, row_total and n_windows; the fold of the pair; share = obs / row_total, or with the label
+    itself left out). cartoagent-lite's coloc.panel_table, which has the definitions."""
+    return CX.panel_table(t, band, rois, gates, share_of)
 
 
 def panel_median(t, band, rois, gates=(CX.MIN_O, CX.MIN_E, CX.MIN_WINDOWS), share_of="all",

@@ -1,5 +1,5 @@
 """`cartoagent roi export`: package ROI files for a collaborator, locally (skills/define-regions/reference/
-collaborator-export.md).
+cartoagent/collaborator-export.md).
 
 Writes into DIR: rois/<file> (copies of the ROI files), MANIFEST.json (Dataset id, Catalog URL, Sample, Model,
 the coordinate frame, per file its features, bbox, area and how it was derived, known limitations, ranked asks)

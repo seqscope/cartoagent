@@ -5,7 +5,7 @@ no API for them. cartoagent recomputes what it can from the Catalog, without a b
 cite. This page lists each CartoScope view or operation, the cartoagent command that replaces it, and how close the
 two are: measured parity, a different test, or **browser-only** when there is no headless copy.
 
-How to drive the browser for the browser-only rows: `skills/cartoscope-browser/SKILL.md` and
+How to drive the browser for the browser-only rows: `skills/cartoscope-roi-geojson/SKILL.md` and
 [Driving CartoScope in the browser](../guides/cartoscope-browser.md).
 
 ## The table
@@ -13,7 +13,7 @@ How to drive the browser for the browser-only rows: `skills/cartoscope-browser/S
 | CartoScope view or operation | cartoagent | Parity |
 |---|---|---|
 | ROI Stats > Factor (Factor View): the factor composition of an ROI | `composition -r <roi>.geojson -l <model>` (mass, fraction, coverage per factor) | The headless equivalent of the Factor View: both read the factor assignments in the Catalog's PMTiles. Concordance was measured in the source project's campaign and has not been measured again with cartoagent (inherited). The Factor View needs the factor layer in HEX or RAW_PIXEL mode, not RASTER, and drops factors with zero counts. |
-| Comparison > Conditional, counts: the molecules of each gene in ROI 1 whose top factor is F (`roi1Count`) | `pseudobulk --hard --long -r <a> -r <b> [--factors F]` | **Measured**: 2086 of 2090 browser rows equal (99.8%) over 24 ROIs and 151 (ROI, factor) groups of one Dataset. The 4 others are single molecules within 0.0063 µm of an ROI edge. The posterior-weighted rule (without `--hard`) matched 21.1% and does not reproduce `roi1Count`. Details: `skills/compare-conditions/reference/cartoscope-conditional.md`. |
+| Comparison > Conditional, counts: the molecules of each gene in ROI 1 whose top factor is F (`roi1Count`) | `pseudobulk --hard --long -r <a> -r <b> [--factors F]` | **Measured**: 2086 of 2090 browser rows equal (99.8%) over 24 ROIs and 151 (ROI, factor) groups of one Dataset. The 4 others are single molecules within 0.0063 µm of an ROI edge. The posterior-weighted rule (without `--hard`) matched 21.1% and does not reproduce `roi1Count`. Details: `skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md`. |
 | Comparison > Conditional, `roi2Count` | the same command, rows of ROI 2 | Untested: no browser values were captured. |
 | Comparison and Conditional fold change and p-value | `de region -r <a> -r <b>` (punkst conditional DE, `beta > 0` = higher in B); `markers --compare -r <a> -r <b>` (punkst chi-square within each factor, `fold_change > 1` = higher in A) | Different tests: the same direction is expected, not the same numbers. The browser's own columns are **browser-only**. |
 | ROI Stats > Gene and ROI enrichment grid: fold change and p-value | `genes enrich -r <roi>` (density in the ROI against a background; default the ROI's bounding box); `markers -r <roi> --rest` within each factor | **Browser-only** for the exact values; the commands use other tests and other backgrounds. |

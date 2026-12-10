@@ -383,7 +383,13 @@ def invoke(argv=None):
 
 def _invoke(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    parser = build_parser()
+    try:
+        parser = build_parser()
+    except CartoagentError as e:          # cartoagent-lite cannot be imported (cartoagent/lite.py says what to run)
+        _OUT["json"] = "--json" in argv
+        print(f"cartoagent: {e}", file=sys.stderr)
+        return e.exit_code, {"ok": False, "command": None, "exit_code": e.exit_code, "error": type(e).__name__,
+                             "message": str(e)}
     try:
         args = parser.parse_args(argv)
     except SystemExit as e:  # argparse: --help / --version (0) or usage error (2)

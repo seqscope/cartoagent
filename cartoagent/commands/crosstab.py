@@ -1,7 +1,7 @@
 """`cartoagent crosstab`: joint distribution of two layers per ROI, with log2(obs/exp) and punkst p-values.
 
 Output: <out>.crosstab.tsv with columns
-  roi layer_a K_a name_a layer_b K_b name_b joint expected log2oe frac_of_a frac_of_b log10p
+  roi layer_a K_a name_a layer_b K_b name_b joint expected log2oe frac_of_a frac_of_b log10p log2fc
   (+ total both_coverage sample dataset color_a color_b)
 joint = sum over molecules labeled in both layers of count * P_a(K_a) * P_b(K_b) over the top-3 slots of
 each (--hard: count for K1_a x K1_b). rowsum/colsum/total are sums of the joint table;
@@ -10,7 +10,17 @@ frac_of_b = joint/colsum. Rows are the dense block of labels with mass in each l
 log10p = -log10 p of punkst `tile-op --prob-dot` (1-df chi-square on the 2x2 table), run on an indexed TSV
 of the same molecules (each written once, layer A probabilities x count; every layer kind). The test is
 two-sided: the direction comes from log2oe. NA where punkst has no entry (joint 0) or with --no-pvalue.
-punkst's Joint is checked against the Python joint (provenance `probdot_check`). both_coverage = fraction
+punkst's Joint is checked against the Python joint (provenance `probdot_check`). log2fc = punkst's log2 fold change
+of the pair: log2 of observed over expected, with punkst's own small pseudocount (a table written before
+2026-12-03 calls it log2or; `plot crosstab` and summaries.pool_crosstab read it as log2fc through
+summaries.old_crosstab_columns).
+Two decode Layers inside ROIs on the pmtiles Route (no --hard, --groups, --pool, --genes, --no-pvalue; punkst
+v0.1.6): punkst joins the Layers itself, one `tile-op --prob-dot --prob-dot-paired --geojson ROI` call per ROI on the
+genes PMTiles (summaries.crosstab_punkst; no molecule table; params.method says so). joint is then punkst's sum (the
+same definition), log10p and log2fc its test, and punkst decides which molecules are inside an ROI (a 0.01 um grid,
+the outline included, holes left out). This count is correct. The molecule table route reads the outer outline of
+an ROI only, so for an ROI with a hole it also counts the molecules inside the hole; for an ROI without a hole a
+joint can differ by a few molecules on the outline. both_coverage = fraction
 of the ROI's count labeled in both layers. color_a / color_b: the label colours.
 
 --pool NAME: the ROIs are merged into one ROI NAME before the table is made (sankey.pool_rois, the meaning --pool
@@ -72,9 +82,9 @@ def register(subparsers):
         description="Cross-tabulate two annotation layers within ROI(s) of one Sample (repeat --roi; the whole "
                     "Sample when omitted). Only molecules labeled in both layers count (both_coverage says how "
                     "many). Writes <out>.crosstab.tsv (roi layer_a K_a name_a layer_b K_b name_b joint expected "
-                    "log2oe frac_of_a frac_of_b log10p total both_coverage sample dataset color_a color_b) and its "
-                    "provenance. log10p is punkst's two-sided 1-df chi-square (tile-op --prob-dot); log2oe gives "
-                    "the direction.",
+                    "log2oe frac_of_a frac_of_b log10p log2fc total both_coverage sample dataset color_a color_b) and "
+                    "its provenance. log10p is punkst's two-sided 1-df chi-square (tile-op --prob-dot); log2oe gives "
+                    "the direction; log2fc is punkst's log2 fold change: log2 of observed over expected.",
         **FC.help_example("crosstab"))
     add_dataset_args(p, positional=True)
     add_output_args(p)
@@ -110,10 +120,7 @@ def add_colors(ct, la, lb):
             return dict(zip(lay.colors["K"].astype(int), lay.colors["hex"]))
         except Exception:   # noqa: BLE001  colours are cosmetic
             return {}
-    ca, cb = cmap(la), cmap(lb)
-    ct["color_a"] = [ca.get(int(k), "#808080") for k in ct["K_a"]]
-    ct["color_b"] = [cb.get(int(k), "#808080") for k in ct["K_b"]]
-    return ct
+    return S._xt.add_colors(ct, cmap(la), cmap(lb))   # cartoagent-lite's crosstab.add_colors
 
 
 def summarize(ct, top=3):
@@ -305,8 +312,6 @@ def run_pooled(args, out, t0):
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
-        ct["background_a"] = ct["name_a"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
-        ct["background_b"] = ct["name_b"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
     per_sample = [{"sample": str(k), "total": num(g["total"].iloc[0]), "both_coverage": num(g["both_coverage"].iloc[0])}
@@ -347,6 +352,53 @@ def _echo_summary(summary):
                          for t in s["top"]))
 
 
+def _punkst_crosstab(args, out, t0):
+    """The result of `crosstab` for two decode Layers over ROIs on the pmtiles Route, made by punkst itself
+    (summaries.crosstab_punkst: one `tile-op --prob-dot --prob-dot-paired` call per ROI, no molecule table), or
+    None when the molecule table is summed instead: --hard, --groups, --pool, --genes, --no-pvalue, a dry run, the
+    whole Sample, a '-cell' Layer, the fic Route or a punkst older than v0.1.6. The test is the one the molecule
+    table route runs (`tile-op --prob-dot`), on the same joint mass."""
+    if any((args.hard, args.groups, args.pool, getattr(args, "genes", None), args.no_pvalue, tools.is_dry_run())):
+        return None
+    from cartoagent import molecules as M   # lazy: data layer
+    from cartoagent.dataset import open_from_args
+    ds = open_from_args(args)
+    lays = laymod.resolve_many(ds, [args.a, args.b])
+    if len(lays) != 2 or lays[0].id == lays[1].id:
+        return None   # the molecule table route says what is wrong
+    la, lb = lays
+    route = M.choose_source(ds, lays, args.source)
+    regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+    why = S.crosstab_punkst_unavailable(ds, la, lb, regs, route)
+    if why:
+        log.info("crosstab from the molecule table: %s", why)
+        return None
+    ct = S.crosstab_punkst(ds, la, lb, regs, refresh=args.refresh)
+    inputs = S.dataset_inputs(ds, route, regs)
+    if not len(ct):
+        require_molecules(ds, ct, inputs)
+    miss = missing_rois(inputs, ct["roi"].unique())
+    ct = add_colors(ct, la, lb)
+    path = write_tsv(ct, f"{out}.crosstab.tsv")
+    summary = summarize(ct, args.top)
+    names_warning = warn_stored_names(ds, [la.id, lb.id])
+    echo(f"crosstab  {ds.name}  sample {ds.sample}  {la.id} x {lb.id}  (posterior-weighted K1..K3; joined and "
+         "tested by punkst)")
+    _echo_summary(summary)
+    params = {"a": la.id, "b": lb.id, "hard": False, "bbox": args.bbox, "groups": None, "source": args.source,
+              "route": route, "genes": None, "pool": None, "pooled_rois": None, "pool_duplicates_dropped": 0,
+              "pseudocount_log2oe": S.PSEUDO, "method": S.PROBDOT_PAIRED, "log10p": S.PROBDOT_PAIRED,
+              "elapsed_s": round(time.time() - t0, 2)}
+    prov = tools.write_provenance(out, kind="crosstab", inputs=inputs, outputs=[path], params=params,
+                                  notes={"joins": None, "probdot_check": None, "group_map": None,
+                                         "empty_rois": miss})
+    echo(str(path))
+    return {"dataset": ds.name, "sample": ds.sample, "route": route, "a": la.id, "b": lb.id, "hard": False,
+            "groups": None, "pool": None, "pooled_rois": None, "outputs": [str(path)],
+            "provenance": str(prov) if prov else None, "probdot_check": None, "empty_rois": miss,
+            "summary": summary, "names_warning": names_warning}
+
+
 def run(args):
     t0 = time.time()
     out = tools.ensure_parent(args.out)
@@ -358,6 +410,9 @@ def run(args):
             raise UserFixableError("--pool merges the ROIs of one Sample; with --samples the ROIs of the pooled "
                                    "Samples are already merged into one table: drop --pool")
         return run_pooled(args, out, t0)
+    fast = _punkst_crosstab(args, out, t0)
+    if fast is not None:
+        return fast
     ds, df, inputs = S.load_for(args, [args.a, args.b])
     if df is None:   # --dry-run
         return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
@@ -385,8 +440,6 @@ def run(args):
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
-        ct["background_a"] = ct["name_a"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
-        ct["background_b"] = ct["name_b"].map(lambda g: g != G.UNGROUPED and groups.is_background(g))
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
     names_warning = None if groups is not None else warn_stored_names(ds, [a, b])

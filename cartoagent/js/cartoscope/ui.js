@@ -7,7 +7,7 @@
  * Status: checked live per FUNCTION. Some exports were checked on a named
  * CartoScope build and the rest are untried; this header makes no claim about any
  * one of them. Look up the function you are about to call in
- * skills/cartoscope-browser/reference/compat.md.
+ * skills/cartoscope-roi-geojson/reference/cartoagent/compat.md.
  *
  * Rule: no pixel coordinates. Elements are selected by role, accessible label,
  * text content and document structure only. Earlier versions gated on

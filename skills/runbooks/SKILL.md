@@ -122,7 +122,7 @@ plot", and reading the Front page, the Prompt page or the Report.
    Commands use `local:` where it exists on this machine and `public:` otherwise (with a warning), so the
    notebooks run anywhere. Ask the user for the public reference when you do not know it; an Alias with only `local:`
    works in a Private Runbook (`runbook check` warns) but cannot be promoted. Details: skill `find-datasets`,
-   `reference/local-runs.md`.
+   `reference/cartoagent/local-runs.md`.
 
 An Alias belongs to its Runbook: a command that uses one carries `--runbook <runbook>` or is typed inside the
 Runbook's folder. When you give the user a command to type themselves, keep `--runbook <runbook>` in it, so that

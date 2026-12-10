@@ -8,26 +8,24 @@ Sources: cartloader `<m>-rgb.tsv` (`Name Color_index R G B`, 0-1 floats) referen
 layers without a table (e.g. TopACT).
 """
 
-import colorsys
 import logging
 from pathlib import Path
 
 import pandas as pd
 
+from cartoagent import lite as _lite
 from cartoagent.errors import UserFixableError
+
+# the palette, the shades and the colour distance are cartoagent-lite's (cartoagent_lite.match_colors; ADR 0022)
+_mc = _lite.load("match_colors", needs=("palette", "shade", "distance", "extend", "assign"))
 
 log = logging.getLogger("cartoagent")
 
 COLUMNS = ["K", "name", "hex", "r", "g", "b"]
 MISSING_HEX = "#808080"
 
-# Okabe-Ito without black (colorblind-safe); used when n <= 7.
-OKABE_ITO = ["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7"]
-# matplotlib tab20, saturated members first, then the light partners; used when n <= 20.
-TAB20 = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2",
-         "#7f7f7f", "#bcbd22", "#17becf",
-         "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5", "#c49c94", "#f7b6d2",
-         "#c7c7c7", "#dbdb8d", "#9edae5"]
+OKABE_ITO = _mc.OKABE_ITO      # Okabe-Ito without black (colorblind-safe); used when n <= 7
+TAB20 = _mc.TAB20              # matplotlib tab20, saturated members first; used when n <= 20
 
 
 def _read_tsv(path):
@@ -59,24 +57,8 @@ def rgb01_to_255(v):
     return int(round(float(v) * 255))
 
 
-def _extend(n):
-    """n deterministic, well-separated colors beyond tab20 (golden-angle hue, alternating L/S)."""
-    out = []
-    for i in range(n):
-        h = (0.07 + i * 0.618033988749895) % 1.0
-        light = (0.45, 0.65, 0.35)[i % 3]
-        sat = (0.85, 0.60, 0.75)[(i // 3) % 3]
-        out.append(rgb_to_hex(*(c * 255 for c in colorsys.hls_to_rgb(h, light, sat))))
-    return out
-
-
-def palette(n):
-    """n distinct hex colors, deterministic. Okabe-Ito (n<=7), tab20 (n<=20), then extended."""
-    if n <= len(OKABE_ITO):
-        return OKABE_ITO[:n]
-    if n <= len(TAB20):
-        return TAB20[:n]
-    return TAB20 + _extend(n - len(TAB20))
+_extend = _mc.extend           # n well-separated colours beyond tab20
+palette = _mc.palette          # n distinct hex colours: Okabe-Ito (n<=7), tab20 (n<=20), then extended
 
 
 def make_table(ks, hexes, names=None):
@@ -230,25 +212,16 @@ def layer_override(tables, *ids):
     return None
 
 
-def shade(hex_color, i, avoid=(), min_distance=40.0):
-    """A variant of a colour for the i-th (i >= 1) extra label sharing it: lightness offsets
-    +0.15, -0.15, +0.30, -0.30, ... (HLS, clamped to [0.12, 0.90]), starting at the i-th offset and
-    skipping candidates within `min_distance` (RGB) of the base or of any colour in `avoid`."""
-    r, g, b = (c / 255 for c in hex_to_rgb(hex_color))
-    h, light, s = colorsys.rgb_to_hls(r, g, b)
-    offs = [sgn * 0.15 * n for n in range(1, 7) for sgn in (1, -1)]
-    offs = offs[(i - 1) % len(offs):] + offs[:(i - 1) % len(offs)]
-    taken = [hex_color] + list(avoid)
-    cands = []
-    for o in offs:
-        c = rgb_to_hex(*(v * 255 for v in colorsys.hls_to_rgb(h, min(0.90, max(0.12, light + o)), s)))
-        cands.append(c)
-        if all(distance(c, t) >= min_distance for t in taken):
-            return c
-    return max(cands, key=lambda c: min(distance(c, t) for t in taken))
+def _plain(fn):
+    """fn with lite's MatchColorsError (a colour that is not hex) turned into UserFixableError."""
+    def call(*a, **k):
+        try:
+            return fn(*a, **k)
+        except _mc.MatchColorsError as e:
+            raise UserFixableError(str(e)) from None
+    call.__doc__ = fn.__doc__
+    return call
 
 
-def distance(h1, h2):
-    """Euclidean RGB distance (0-441) between two hex colours."""
-    a, b = hex_to_rgb(h1), hex_to_rgb(h2)
-    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+shade = _plain(_mc.shade)      # a lighter / darker variant of a colour for the i-th extra label sharing it
+distance = _plain(_mc.distance)   # Euclidean RGB distance (0-441) between two hex colours

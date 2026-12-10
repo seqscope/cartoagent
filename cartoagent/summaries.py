@@ -25,7 +25,7 @@ Weights per molecule and label slot i (i = 1..3, or 1 only with hard=True):
 - pseudobulk_long: the same counts as rows roi K gene count, sorted by roi, K, count descending, gene
   (CartoScope Compare > Conditional order); with hard=True also p1_sum = sum count * P1 over the same
   molecules (the posterior-weighted variant, which does NOT reproduce CartoScope's roi1Count; see
-  skills/compare-conditions/reference/cartoscope-conditional.md). Requested factors without molecules
+  skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md). Requested factors without molecules
   stay as one explicit row (gene '', count 0).
 - pool_crosstab: crosstab tables of several Samples pooled: joints summed per (roi, K_a, K_b), then
   expected, log2oe (pseudocount 0.5), frac_of_a/b recomputed on the pooled joint (= a crosstab of the
@@ -48,6 +48,11 @@ Weights per molecule and label slot i (i = 1..3, or 1 only with hard=True):
 Molecule tables come from either Route (molecules.choose_source): the Catalog's PMTiles or a Run directory's
 FICTURE2 output. load_for takes --source (add_molecule_args) and records the concrete Route in the provenance
 (dataset_inputs: Dataset.provenance_record under inputs.dataset).
+
+The hard counts of pseudobulk (each molecule counted once, for its top label) are `cartoagent_lite.region_counts.
+counts`, the weights (slots), the composition table and its summary are `cartoagent_lite.composition`, and the
+joint mass and the crosstab table (joint_matrix, crosstab) are `cartoagent_lite.crosstab`, kept once in
+cartoagent-lite (docs/adr/0022-cartoagent-lite-is-the-base.md).
 """
 
 import logging
@@ -59,12 +64,19 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import tools
+from cartoagent import lite as _lite, tools
 from cartoagent.errors import UserFixableError
+
+_rc = _lite.load("region_counts", needs=("counts",))
+_comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass"))
+_xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS", "read_prob_dot",
+                                    "crosstab_from_prob_dot", "old_columns"))
+_rs = _lite.load("roi_sums", needs=("read", "region_file", "Sums"))
+_pr = _lite.load("punkst_run", needs=("tiles2rois_args", "prob_dot_paired_args", "has_v016"))
 
 log = logging.getLogger("cartoagent")
 
-PSEUDO = 0.5                      # log2oe pseudocount
+PSEUDO = _xt.PSEUDO               # log2oe pseudocount (0.5)
 INDEX_MAGIC = b"XITSKNUP"         # punkst index header magic (tile_io.hpp IndexHeader)
 TILE = 500
 
@@ -72,23 +84,35 @@ TILE = 500
 # ---------------------------------------------------------------- weights
 
 def slots(df, lid, hard=False):
-    """[(K int array, w float array)] per label slot of a layer (see module doc); w = 0 where missing."""
-    cnt = df["count"].to_numpy(dtype=float)
-    if f"{lid}_K1" not in df.columns:
-        raise UserFixableError(f"molecule table has no columns for layer '{lid}'")
-    out = []
-    for i in ((1,) if hard else (1, 2, 3)):
-        kc, pc = f"{lid}_K{i}", f"{lid}_P{i}"
-        if kc not in df.columns:
-            break
-        k = df[kc].to_numpy().astype(np.int64)
-        if hard:
-            w = np.where(k >= 0, cnt, 0.0)
-        else:
-            p = df[pc].to_numpy(dtype=float)
-            w = np.where((k >= 0) & (p > 0), cnt * p, 0.0)
-        out.append((np.where(w > 0, k, -1), w))
-    return out
+    """[(K int array, w float array)] per label slot of a layer (see module doc); w = 0 where missing. The sum is
+    cartoagent-lite's (composition.slots)."""
+    try:
+        return _comp.slots(df, lid, hard)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
+
+
+class _LiteLayer:
+    """A Layer as cartoagent-lite's composition reads it: id, n_labels, names {K: name}, colors {K: hex}; each
+    is looked up only when lite asks for it."""
+
+    def __init__(self, lay):
+        self._lay, self.id = lay, lay.id
+
+    @property
+    def n_labels(self):
+        return self._lay.n_labels
+
+    @property
+    def names(self):
+        return self._lay.names
+
+    @property
+    def colors(self):
+        try:
+            return dict(zip(self._lay.colors["K"].astype(int), self._lay.colors["hex"]))
+        except Exception:   # noqa: BLE001  colors are cosmetic; never fail a table on them
+            return {}
 
 
 def _n_labels(lay, ks):
@@ -136,31 +160,17 @@ COMPOSITION_COLS = ["roi", "layer", "K", "name", "color", "mass", "n_molecules",
 
 def composition(ds, df, layers=None, hard=False):
     """Long table roi layer K name color mass n_molecules fraction coverage (+ total_count labeled_mass).
-    One row per K in 0..n_labels-1 (zero mass included, so ROIs align); n_molecules = rows with K1 == K."""
-    rows = []
+    One row per K in 0..n_labels-1 (zero mass included, so ROIs align); n_molecules = rows with K1 == K.
+    The sums are cartoagent-lite's (composition.composition), for every kind of Layer."""
     lays = _layers(ds, df, layers)
-    for roi_name, g in df.groupby("roi", sort=False, observed=True):
-        total = float(g["count"].sum())
-        for ly in lays:
-            sl = slots(g, ly.id, hard)
-            n = _n_labels(ly, [k for k, _ in sl])
-            mass = np.zeros(n)
-            for k, w in sl:
-                ok = k >= 0
-                mass += np.bincount(k[ok], weights=w[ok], minlength=n)
-            k1 = g[f"{ly.id}_K1"].to_numpy().astype(np.int64)
-            nmol = np.bincount(k1[k1 >= 0], minlength=n)
-            lab = mass.sum()
-            names, colors = _names_colors(ly, n)
-            rows.append(pd.DataFrame({
-                "roi": roi_name, "layer": ly.id, "K": np.arange(n), "name": names, "color": colors,
-                "mass": mass, "n_molecules": nmol, "fraction": mass / lab if lab > 0 else np.nan,
-                "coverage": lab / total if total > 0 else np.nan, "total_count": total, "labeled_mass": lab,
-                **_identity(ds)}))
-    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=COMPOSITION_COLS)
+    try:
+        return _comp.composition(df, [_LiteLayer(ly) for ly in lays], hard=hard, identity=_identity(ds),
+                                 note=log.warning)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
 
 
-SUMMARY_COLS = ["roi", "layer", "top_factors", "classified_pct", "unassigned_pct", "total_count", "n_genes"]
+SUMMARY_COLS = _comp.SUMMARY_COLS
 
 
 def composition_summary(comp, df=None, top=3, genes=None, n_genes=5, roi_genes=None):
@@ -170,25 +180,8 @@ def composition_summary(comp, df=None, top=3, genes=None, n_genes=5, roi_genes=N
     total count; UNASSIGNED = molecules the layer does not label), total_count, n_genes (distinct genes of
     the ROI in df, when given; else roi_genes {roi: n}, e.g. composition_punkst's attrs['n_genes']).
     genes: {layer: {K: [genes]}} (Dataset.top_genes) adds top_genes = 'K: g1,g2 | K: ..' for the same labels,
-    n_genes genes each."""
-    ngen = ({str(r): int(g["gene"].nunique()) for r, g in df.groupby("roi", sort=False, observed=True)}
-            if df is not None and len(df) else {str(k): v for k, v in (roi_genes or {}).items()})
-    rows = []
-    for (roi, lid), g in comp.groupby(["roi", "layer"], sort=False):
-        t = g[g["mass"] > 0].sort_values(["mass", "K"], ascending=[False, True]).head(top)
-        cov = float(g["coverage"].iloc[0]) if len(g) else float("nan")
-        row = {"roi": roi, "layer": lid,
-               "top_factors": " | ".join(f"{int(r.K)}:{r.name}={100 * r.fraction:.1f}%" for r in t.itertuples()),
-               "classified_pct": 100 * cov, "unassigned_pct": 100 - 100 * cov,
-               "total_count": float(g["total_count"].iloc[0]) if "total_count" in g else np.nan,
-               "n_genes": ngen.get(str(roi), np.nan)}
-        if genes is not None:
-            gl = genes.get(lid) or {}
-            row["top_genes"] = " | ".join(f"{int(r.K)}: {','.join(gl.get(int(r.K), [])[:n_genes])}"
-                                          for r in t.itertuples())
-        rows.append(row)
-    cols = SUMMARY_COLS + (["top_genes"] if genes is not None else [])
-    return pd.DataFrame(rows, columns=cols)
+    n_genes genes each. cartoagent-lite's composition.summary."""
+    return _comp.summary(comp, df, top=top, genes=genes, n_genes=n_genes, roi_genes=roi_genes)
 
 
 # ---------------------------------------------------------------- composition on the fic Route (punkst prob-dot)
@@ -315,22 +308,171 @@ def composition_punkst(ds, layers, regs, refresh=False):
     return out
 
 
+# ---------------------------------------------------------------- sums per ROI in one punkst call (tiles2rois)
+
+TILES2ROIS = "punkst tiles2rois"
+T2R_EXTS = (".tsv", ".json", ".factor_counts.tsv", ".gene_factor_counts.tsv")
+
+
+def roi_sums_unavailable(ds, layers, regs, route):
+    """None when roi_sums can give the sums of these Layers (resolved) over these Regions on this Route, else why
+    not (text). `punkst tiles2rois` (punkst v0.1.6) sums the molecules of an ROI by gene and factor for decode
+    Layers on the pmtiles Route; everything else is summed from the molecule table."""
+    if route != "pmtiles":
+        return f"the {route} Route"
+    if any(r.roi is None for r in regs):
+        return "the whole Sample (no ROI outline)"
+    for ly in layers:
+        if ly.kind != "decode":
+            return f"{ly.id}: a {ly.kind} Layer needs the molecule table"
+    found = tools.find_binary("punkst")
+    if not found or not _pr.has_v016(found, "tiles2rois"):
+        return "punkst is older than v0.1.6 (tiles2rois cannot sum by factor)"
+    return None
+
+
+def roi_sums(ds, layers, regs, refresh=False):
+    """cartoagent-lite's roi_sums.Sums (genes per ROI; hard counts, posterior-weighted mass and totals per ROI,
+    Layer and label, and per gene) of decode Layers over Regions with an outline, from `punkst tiles2rois` on the
+    Sample's genes_all.pmtiles: one call per Region, cached in the Region's cache folder as t2r.<decode ids>.*.
+    punkst decides which molecules are inside (corners and molecules on a 0.01 µm grid, the outline included,
+    holes left out). The model names of the Sums are the Layer ids. None in dry-run. Runs the genes_all check and
+    the label check of each ROI (molecules.check_export_labels) as the molecule table does."""
+    from shapely.geometry import mapping
+    from cartoagent import molecules as M   # lazy: data layer
+    gall = ds.genes_pmtiles()
+    if gall is None:
+        raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
+    M.check_genes_all(ds)
+    decodes = [ly.decode_id for ly in layers]
+    tag = "t2r." + "+".join(M.safe_name(d) for d in decodes)
+    genes, fac, gf, files = {}, [], [], {}
+    for reg in regs:
+        d = reg.dir(ds)
+        prefix, geo = d / tag, d / "t2r.roi.geojson"
+        if not tools.is_dry_run() and not geo.exists():
+            try:
+                _rs.region_file([("roi", {"geometry": mapping(reg.roi.geom)})], geo)
+            except _rs.SumsError as e:
+                raise UserFixableError(f"ROI {reg.name}: {e}") from None
+
+        def cmd(out, geo=geo):
+            M.require_online(gall)
+            return ["punkst", *_pr.tiles2rois_args(M.punkst_src(gall), geo, out, decodes,
+                                                   [int(ly.n_labels) for ly in layers], threads=tools.threads())]
+
+        if not M._cached_run(cmd, prefix, exts=T2R_EXTS, refresh=refresh):
+            continue   # dry-run
+        one = _rs.read(prefix, {ly.decode_id: ly.id for ly in layers}, ["roi"])
+        genes[reg.name] = one.genes.get("roi", {})
+        fac.append(one.factors.assign(roi=reg.name))
+        gf.append(one.gene_factors.assign(roi=reg.name))
+        files[reg.name] = str(prefix)
+        shares = {}
+        for ly in layers:
+            g = one.factors[one.factors["model"] == ly.id]
+            if len(g):
+                tot, un = float(g["total_count"].iloc[0]), float(g["unassigned_count"].iloc[0])
+                shares[ly.decode_id] = (tot - un, tot)
+        M.check_export_labels(ds, f"{prefix}.factor_counts.tsv", shares)
+    if tools.is_dry_run():
+        return None
+    return _rs.Sums([r.name for r in regs], genes, pd.concat(fac, ignore_index=True),
+                    pd.concat(gf, ignore_index=True), "tiles2rois", files)
+
+
+def composition_tiles2rois(ds, layers, regs, hard=False, refresh=False):
+    """Composition (COMPOSITION_COLS + total_count labeled_mass sample dataset) of decode Layers over ROIs from
+    roi_sums, without a molecule table; None in dry-run. An ROI without molecules has no rows. attrs: n_genes
+    {roi: genes with molecules}, sources {layer: 'punkst tiles2rois'}, layers."""
+    sums = roi_sums(ds, layers, regs, refresh=refresh)
+    if sums is None:
+        return None
+    comp = _comp.composition_from_sums(sums, [_LiteLayer(ly) for ly in layers], hard=hard, identity=_identity(ds),
+                                       note=log.warning)
+    comp.attrs.update(sources={ly.id: TILES2ROIS for ly in layers}, layers=[ly.id for ly in layers])
+    return comp
+
+
+def pseudobulk_tiles2rois(ds, layer, regs, hard=False, refresh=False):
+    """({roi: DataFrame gene, 0..n-1}, Sums) of one decode Layer over ROIs from roi_sums: hard counts (hard, or a
+    Layer with one label per molecule), else the posterior-weighted sum over K1..K3; the genes observed in the ROI,
+    sorted. An ROI without molecules is left out. (None, None) in dry-run."""
+    sums = roi_sums(ds, [layer], regs, refresh=refresh)
+    if sums is None:
+        return None, None
+    value = "hard_count" if hard or layer.hard else "soft_mass"
+    return {r: sums.gene_table(r, layer.id, value, layer.n_labels) for r in sums.regions if sums.total(r) > 0}, sums
+
+
+# ---------------------------------------------------------------- two decode Layers joined by punkst (prob-dot)
+
+PROBDOT_PAIRED = "punkst tile-op --prob-dot --prob-dot-paired on the genes PMTiles"
+PD_EXTS = (".0v1.cross.tsv", ".coverage.tsv")
+
+
+def crosstab_punkst_unavailable(ds, la, lb, regs, route):
+    """None when crosstab_punkst can give the crosstab of these two Layers (resolved) over these Regions, else why
+    not (text): two decode Layers, ROIs with an outline, the pmtiles Route and punkst v0.1.6."""
+    why = roi_sums_unavailable(ds, [la, lb], regs, route)
+    if why:
+        return why
+    if not _pr.has_v016(tools.find_binary("punkst"), "tile-op"):
+        return "punkst is older than v0.1.6 (tile-op has no --prob-dot-paired)"
+    return None
+
+
+def crosstab_punkst(ds, la, lb, regs, refresh=False):
+    """Crosstab (CROSSTAB_COLS + total both_coverage sample dataset) of two decode Layers over ROIs from punkst
+    itself: one `tile-op --prob-dot --prob-dot-paired --geojson ROI` call per Region on the Sample's genes_all.pmtiles
+    (cached in the Region's cache folder as pd.<a>+<b>.*), no molecule table. joint is punkst's sum of count x P_a
+    x P_b over the stored ranks, log10p its two-sided 1-df chi-square of each pair and log2fc its log2 fold change
+    (log2 of observed over expected);
+    both_coverage = molecules labelled in both / molecules of the ROI. punkst decides which molecules are inside
+    (as tiles2rois). The rows and the other columns are cartoagent-lite's (crosstab.crosstab_from_prob_dot). None
+    in dry-run. An ROI without molecules has no rows."""
+    from shapely.geometry import mapping
+    from cartoagent import molecules as M   # lazy: data layer
+    gall = ds.genes_pmtiles()
+    if gall is None:
+        raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
+    M.check_genes_all(ds)
+    tag = f"pd.{M.safe_name(la.decode_id)}+{M.safe_name(lb.decode_id)}"
+    tables = {}
+    for reg in regs:
+        d = reg.dir(ds)
+        prefix, geo = d / tag, d / "t2r.roi.geojson"
+        if not tools.is_dry_run() and not geo.exists():
+            try:
+                _rs.region_file([("roi", {"geometry": mapping(reg.roi.geom)})], geo)
+            except _rs.SumsError as e:
+                raise UserFixableError(f"ROI {reg.name}: {e}") from None
+
+        def cmd(out, geo=geo):
+            M.require_online(gall)
+            return ["punkst", *_pr.prob_dot_paired_args(M.punkst_src(gall), la.decode_id, lb.decode_id,
+                                                        int(la.n_labels), int(lb.n_labels), out, roi_file=geo,
+                                                        threads=tools.threads())]
+
+        if M._cached_run(cmd, prefix, exts=PD_EXTS, refresh=refresh):
+            tables[reg.name] = _xt.read_prob_dot(prefix)
+    if tools.is_dry_run():
+        return None
+    ct, _summ = _xt.crosstab_from_prob_dot(tables, _LiteLayer(la), _LiteLayer(lb), identity=_identity(ds),
+                                           note=log.warning)
+    return ct
+
+
 # ---------------------------------------------------------------- segmentation metrics
 
 SEG_COLS = ["roi", "cell_layer", "metric", "layer", "K", "name", "value", "count", "area_um2", "note"]
 SEG_NOTE_SQUARE = "square-bin model: squares tile the tissue, so 'unsegmented' does not apply"
 
 
-def _no_cell():
-    from cartoagent.molecules import NO_CELL   # lazy: data layer
-    return NO_CELL
-
-
 def has_cell_id(df):
-    """Boolean mask: the molecule's cell_id is a real id (molecules.NO_CELL lists the 'no cell' values)."""
-    if "cell_id" not in df.columns:
-        return np.zeros(len(df), dtype=bool)
-    return (df["cell_id"].notna() & ~df["cell_id"].astype(str).isin(_no_cell())).to_numpy()
+    """Boolean mask: the molecule's cell_id is a real id (molecules.NO_CELL lists the 'no cell' values).
+    cartoagent-lite's composition.in_cell."""
+    return _comp.in_cell(df)
 
 
 def in_cell(df, cell_layer):
@@ -400,53 +542,33 @@ def _family(ds, lay):
 
 # ---------------------------------------------------------------- crosstab
 
-CROSSTAB_COLS = ["roi", "layer_a", "K_a", "name_a", "layer_b", "K_b", "name_b", "joint", "expected",
-                 "log2oe", "frac_of_a", "frac_of_b", "log10p"]
+CROSSTAB_COLS = _xt.CROSSTAB_COLS
+
+
+def old_crosstab_columns(df):
+    """A crosstab table with today's column names: a table written before 2026-12-03 calls log2fc log2or (the same
+    number, log2 of observed over expected). cartoagent-lite's crosstab.old_columns."""
+    return _xt.old_columns(df)
 
 
 def joint_matrix(df, la, lb, na, nb, hard=False):
-    """(na x nb) joint mass matrix (module doc)."""
-    J = np.zeros(na * nb)
-    sb = slots(df, lb.id, hard)
-    for ka, wa in slots(df, la.id, hard):
-        for kb, wb in sb:
-            ok = (ka >= 0) & (kb >= 0)
-            if not ok.any():
-                continue
-            # w_a * w_b / count = count * P_a * P_b (hard: count)
-            cnt = df["count"].to_numpy(dtype=float)[ok]
-            J += np.bincount(ka[ok] * nb + kb[ok], weights=wa[ok] * wb[ok] / cnt, minlength=na * nb)
-    return J.reshape(na, nb)
+    """(na x nb) joint mass matrix (module doc). The sum is cartoagent-lite's (crosstab.joint_matrix)."""
+    try:
+        return _xt.joint_matrix(df, la.id, lb.id, na, nb, hard)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
 
 
 def crosstab(ds, df, a, b, hard=False):
     """Long crosstab table (CROSSTAB_COLS + total both_coverage); log10p NA (see add_log10p).
-    Rows: every (K_a, K_b) with K_a in the labels of A with mass and K_b likewise (dense block)."""
+    Rows: every (K_a, K_b) with K_a in the labels of A with mass and K_b likewise (dense block). The table is
+    cartoagent-lite's (crosstab.crosstab), for every kind of Layer, plus the sample and dataset columns."""
     la, lb = _layers(ds, df, [a, b])
-    if la.id == lb.id:
-        raise UserFixableError("--a and --b must be different layers")
-    na = _n_labels(la, [k for k, _ in slots(df, la.id)])
-    nb = _n_labels(lb, [k for k, _ in slots(df, lb.id)])
-    names_a, _ = _names_colors(la, na)
-    names_b, _ = _names_colors(lb, nb)
-    out = []
-    for roi_name, g in df.groupby("roi", sort=False, observed=True):
-        J = joint_matrix(g, la, lb, na, nb, hard)
-        rs, cs, tot = J.sum(1), J.sum(0), J.sum()
-        both = (g[f"{la.id}_K1"].to_numpy() >= 0) & (g[f"{lb.id}_K1"].to_numpy() >= 0)
-        cnt = g["count"].to_numpy(dtype=float)
-        ia, ib = np.nonzero(rs > 0)[0], np.nonzero(cs > 0)[0]
-        KA, KB = np.repeat(ia, len(ib)), np.tile(ib, len(ia))
-        joint = J[KA, KB]
-        exp = rs[KA] * cs[KB] / tot if tot > 0 else np.zeros(len(KA))
-        out.append(pd.DataFrame({
-            "roi": roi_name, "layer_a": la.id, "K_a": KA, "name_a": [names_a[k] for k in KA],
-            "layer_b": lb.id, "K_b": KB, "name_b": [names_b[k] for k in KB], "joint": joint,
-            "expected": exp, "log2oe": np.log2((joint + PSEUDO) / (exp + PSEUDO)),
-            "frac_of_a": joint / rs[KA], "frac_of_b": joint / cs[KB], "log10p": np.nan,
-            "total": tot, "both_coverage": cnt[both].sum() / cnt.sum() if cnt.sum() else np.nan,
-            **_identity(ds)}))
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=CROSSTAB_COLS)
+    try:
+        return _xt.crosstab(df, _LiteLayer(la), _LiteLayer(lb), hard=hard, identity=_identity(ds),
+                            note=log.warning)
+    except _comp.CompositionError as e:
+        raise UserFixableError(str(e)) from None
 
 
 # ---------------------------------------------------------------- punkst prob-dot on a merged file
@@ -507,7 +629,8 @@ def _kp(g, lay, hard):
 
 
 def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
-    """punkst prob-dot cross table for one ROI's molecules: DataFrame K_a K_b Joint log10p log2OR.
+    """punkst prob-dot cross table for one ROI's molecules: DataFrame K_a K_b Joint log10p log2fc (punkst's log2OR
+    column: log2 of observed over expected).
     Writes the molecules labeled in both layers once each, with layer A's probabilities multiplied
     by `count` (so Joint is count-weighted like the Python joint; identical Joint and log10p to
     repeating each molecule `count` times, without blowing up VisiumHD UMI counts), as an indexed
@@ -516,7 +639,7 @@ def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
     both = (g[f"{la.id}_K1"].to_numpy() >= 0) & (g[f"{lb.id}_K1"].to_numpy() >= 0)
     g = g[both]
     if not len(g):
-        return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2OR"])
+        return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2fc"])
     cnt = g["count"].to_numpy().astype(float)
     Ka, Pa = _kp(g, la, hard)
     Kb, Pb = _kp(g, lb, hard)
@@ -531,12 +654,12 @@ def probdot_cross(g, la, lb, hard=False, workdir=None, keep=None):
             return None
         f = tmp / "pd.0v1.cross.tsv"
         if not f.exists():
-            return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2OR"])
+            return pd.DataFrame(columns=["K_a", "K_b", "Joint", "log10p", "log2fc"])
         if keep:
             shutil.copy(f, keep)
         from cartoagent.tsv import read_tsv
         t = read_tsv(f)
-        return t.rename(columns={"K1": "K_a", "K2": "K_b", "log10pval": "log10p"})
+        return t.rename(columns={"K1": "K_a", "K2": "K_b", "log10pval": "log10p", "log2OR": "log2fc"})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -555,6 +678,8 @@ def add_log10p(ct, df, ds, a, b, hard=False, workdir=None):
         lp = pd.Series(pd_t["log10p"].to_numpy(), index=pk)
         jt = pd.Series(pd_t["Joint"].to_numpy(), index=pk)
         ct.loc[sel, "log10p"] = lp.reindex(key).to_numpy()
+        if "log2fc" in pd_t.columns and "log2fc" in ct.columns:   # punkst's log2 fold change of the same test
+            ct.loc[sel, "log2fc"] = pd.Series(pd_t["log2fc"].to_numpy(), index=pk).reindex(key).to_numpy()
         ours = ct.loc[sel, "joint"].to_numpy()
         theirs = jt.reindex(key).fillna(0).to_numpy()
         missing = len(pk.difference(key))
@@ -573,8 +698,9 @@ def pool_crosstab(tables, sample=None):
     summed, then the dense block of labels with pooled mass, expected = rowsum * colsum / total, log2oe with
     pseudocount PSEUDO, frac_of_a / frac_of_b recomputed. Equal to `crosstab` on the concatenated molecules.
     log10p and both_coverage are NA (they need the molecules: add_log10p). sample: the `sample` value of the
-    pooled rows (default 'pooled:<s1>+<s2>..'). Names and colours: the first table that has the label."""
-    df = pd.concat(list(tables), ignore_index=True)
+    pooled rows (default 'pooled:<s1>+<s2>..'). Names and colours: the first table that has the label. A table
+    written before 2026-12-03 is read with its column log2or as log2fc (old_crosstab_columns)."""
+    df = pd.concat([old_crosstab_columns(t) for t in tables], ignore_index=True)
     if df.empty:
         return pd.DataFrame(columns=CROSSTAB_COLS)
     if sample is None:
@@ -627,15 +753,11 @@ def pseudobulk(ds, df, layer, hard=False, p1=False):
     n = _n_labels(ly, [k for k, _ in slots(df, ly.id)])
     out = {}
     for roi_name, g in df.groupby("roi", sort=False, observed=True):
-        genes = g["gene"].astype(str).to_numpy()
-        uniq, gi = np.unique(genes, return_inverse=True)
-        mat = np.zeros(len(uniq) * n)
-        for k, w in (_p1_slot(g, ly.id) if p1 else slots(g, ly.id, hard)):
-            ok = k >= 0
-            mat += np.bincount(gi[ok] * n + k[ok], weights=w[ok], minlength=len(uniq) * n)
-        t = pd.DataFrame(mat.reshape(len(uniq), n), columns=[str(k) for k in range(n)])
-        t.insert(0, "gene", uniq)
-        out[roi_name] = t
+        if hard and not p1:   # each molecule once, for its top label: lite's counts (n is wide enough already)
+            out[roi_name] = _rc.counts(g, f"{ly.id}_K1", n)
+            continue
+        # the weighted sum per gene and label is lite's (composition.gene_mass)
+        out[roi_name] = _comp.gene_mass(g, _p1_slot(g, ly.id) if p1 else slots(g, ly.id, hard), n)
     return out
 
 

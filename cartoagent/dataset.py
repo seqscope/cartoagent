@@ -441,16 +441,26 @@ def normalize_kind(kind):
 def model_family(mid, cat_entry=None, is_cell=False):
     """'lda' (t{w}-f{n}: pixel-level LDA programs), 'cell' (Leiden clusters of segmented cells: an entry
     with cells_id or kind 'cell'), 'square' (clusters of fixed-size square bins, e.g. SpaceRanger
-    sq016/sq008: an entry with square_id or kind 'square') or 'external' (anything else: scres*, ...)."""
-    e = cat_entry or {}
-    if e.get("square_id") or e.get("kind") == "square":
-        return "square"
-    if is_cell or e.get("cells_id") or e.get("kind") == "cell":
-        return "cell"
-    mid = canonical_model_id(mid) or ""
-    if mid.endswith("-cell"):
-        return "cell"
-    return "lda" if LDA_ID_RE.match(mid) else "external"
+    sq016/sq008: an entry with square_id or kind 'square') or 'external' (anything else: scres*, ...).
+    The rule is cartoagent-lite's (cartoagent_lite.datasets.model_family, ADR 0022)."""
+    from cartoagent import lite
+    return lite.load("datasets", needs=("model_family",)).model_family(mid, cat_entry, is_cell)
+
+
+def hexagon_file(cat_entry):
+    """(Catalog key, file) of a model's hexagon file from its Catalog entry: the file under pmtiles.hex when the
+    Catalog lists one, else under pmtiles.hex_coarse (older Catalogs: hexagons that do not overlap), else (None,
+    None); pmtiles.hex_fine (hexagons that overlap) is never used. The rule is cartoagent-lite's
+    (cartoagent_lite.datasets.hexagon_file, ADR 0022)."""
+    from cartoagent import lite
+    return lite.load("datasets", needs=("hexagon_file",)).hexagon_file(cat_entry or {})
+
+
+def hexagon_stop(cat_entry, mid):
+    """The sentence for a model whose only hexagon file has overlapping hexagons (pmtiles.hex_fine), else None
+    (cartoagent_lite.datasets.hexagon_stop)."""
+    from cartoagent import lite
+    return lite.load("datasets", needs=("hexagon_stop",)).hexagon_stop(cat_entry or {}, mid)
 
 
 # ---------------------------------------------------------------- Expansion factor
@@ -1364,6 +1374,7 @@ class Dataset:
         self.name_overrides = dict(name_overrides or {})  # --names: {model id: Names table}
         self.draft_names = bool(draft_names)             # --draft-names
         self._names = {}                                 # layer id -> names.resolve() result
+        self._hex_said = set()                           # models whose hex_coarse file was said (say_hex_key)
         self.catalog_url = str(catalog)
         self.remote = is_remote(self.catalog_url)
         self._row = index_row or {}
@@ -2059,8 +2070,28 @@ class Dataset:
         p = self.fic.sptsv_prefix(e["id"]) if self.fic is not None else None
         return self._use(p) if record else p
 
+    def hex_key(self, model=None):
+        """Catalog key of the model's hexagon file: 'hex', else 'hex_coarse' (never 'hex_fine'; hexagon_file), or
+        None."""
+        return hexagon_file(self._entry(model)["cat"])[0]
+
     def hex_pmtiles(self, model=None):
-        return self._lookup(self._entry(model)["id"], "pmtiles.hex")
+        """The model's hexagon PMTiles (the Catalog's pmtiles.hex, else pmtiles.hex_coarse; hex_key), or None."""
+        key = self.hex_key(model)
+        return self._lookup(self._entry(model)["id"], f"pmtiles.{key}") if key else None
+
+    def hex_stop(self, model=None):
+        """The sentence for a model whose only hexagon file has overlapping hexagons (pmtiles.hex_fine), else None."""
+        e = self._entry(model)
+        return hexagon_stop(e["cat"], e["id"])
+
+    def say_hex_key(self, model=None):
+        """Log once per model, when its hexagons come from the Catalog's hex_coarse file, that they do."""
+        mid = self._entry(model)["id"]
+        if self.hex_key(mid) == "hex_coarse" and mid not in self._hex_said:
+            self._hex_said.add(mid)
+            log.info("%s: the Catalog lists no 'hex' file, so the hexagons come from its 'hex_coarse' file "
+                     "(hexagons that do not overlap)", mid)
 
     def cell_entry(self, cell_model=None):
         """Entry of `cell_model`, else of the only cell model; AmbiguousError (choices: the cell models) when

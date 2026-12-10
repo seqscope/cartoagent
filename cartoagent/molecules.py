@@ -44,7 +44,8 @@ from (zoom=18 or 19): keys of a zoom-19 genes_all export and of a zoom-18 gene-b
 
 Extracts are cached under <cache>/extracts/<dataset key>/<sample>/<key>/ (cache = paths.cache_dir(); dataset
 key = Sample id + hash of its catalog location (dataset_key); key = roi_hash, or 'all' for the whole sample): genes_all.tsv/.index and genes_bin<N>.*, <cell>-cells.*,
-<model>-hex.tsv, <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson; on the fic
+<model>-hexagons.tsv (one row per hexagon; <model>-hex.tsv is the older pmpoint table of pieces, no
+longer read), <cell>-boundaries.tsv (also the polygons of attach_polygon_layer), plus roi.geojson; on the fic
 route fic.tiled.*, fic.bin.<decode id>.* and fic.<decode ids>[.res0.01].* (fic_cache_name).
 Delete a directory (or call clear_cache; `cartoagent workspace cache` lists and clears them) to re-extract;
 `refresh=True` re-runs the tools. Runs building one cache file at once are safe (_cached_run, _publish): each
@@ -65,6 +66,11 @@ CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1:
     export_genes_all(decode_ids=...)): the share of its molecules that carry a label (df.attrs['joins']).
 Empty K cells are read as K = -1 (read_table), so only check_export_labels tells a dropped tile from unlabelled
 molecules.
+
+Kept once in cartoagent-lite (`cartoagent_lite.region_counts` and `punkst_run`; docs/adr/0022): the table reader
+(read_table), the label shares and their thresholds (label_shares, _export_sum, check_export_labels' arithmetic) and
+the arguments of `punkst export-pmtiles`. The cache, the locks, the completeness check, the error sentences and the
+environment variable stay here.
 """
 
 import contextlib
@@ -85,16 +91,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import fic as ficmod, layers as laymod, paths, roi as roimod, tools
+from cartoagent import fic as ficmod, layers as laymod, lite as _lite, paths, roi as roimod, tools
 from cartoagent.dataset import MAX_GENE_BINS, fetch, is_remote, offline, require_online, to_https, to_s3
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import read_header, read_tsv
 
+_rc = _lite.load("region_counts", needs=("read_export", "label_shares", "export_sum", "label_check", "RENAME",
+                                         "GENES_ALL_WARN", "GENES_ALL_FAIL", "LABEL_MIN_UNLABELLED", "PUNKST_DROP"))
+_pr = _lite.load("punkst_run", needs=("export_pmtiles_args", "TILE_SIZE"))
+_comp = _lite.load("composition", needs=("attach_cells", "NO_CELL", "CELL_MARGIN"))
+_pl = _lite.load("position_labels", needs=("assign_squares", "assign_polygons", "square_half_side", "label_positions",
+                                           "SQUARE_TOL"))
+
 log = logging.getLogger("cartoagent")
 
 BASE_COLS = ["x", "y", "gene", "count", "cell_id"]
-TILE_SIZE = 500
-CELL_MARGIN = 60.0          # µm around an ROI when fetching cell labels (cells straddle the edge)
+TILE_SIZE = _pr.TILE_SIZE
+CELL_MARGIN = _comp.CELL_MARGIN   # 60 µm around an ROI when fetching cell labels (cells straddle the edge)
 LABEL_MIN_FRAC = 0.5        # below this labelled fraction a cells PMTiles' topK is treated as missing
 PMT_BOUND = 20037508.3428   # pmpoint EPSG_3857_bound
 PMT_ZOOM = 18               # default max zoom of genes PMTiles (gene bins; genes_all of dense Catalogs: 19)
@@ -105,10 +118,10 @@ P_TINY = float(np.finfo(np.float32).tiny)   # smallest normal float32; smaller d
 PIXEL_RES_OVERRIDE = 0.01       # µm lattice of raw-float molecules merged with pixel-mode decodes (= molecule_key 'raw')
 INDEX_HEADER_BYTES = 56         # punkst IndexHeader (src/tile_io.hpp), the fixed part before feature names / entries
 INDEX_ENTRY_BYTES = 48          # punkst IndexEntryF: st, ed (u64), n (u32), 6 x i32, padded to 8 bytes
-SQUARE_TOL = 0.01           # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
-NO_CELL = ("UNASSIGNED", "", "nan", "NA", "-1")   # cell_id values meaning "not in a cell"
-POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # export-polygon columns that are not the polygon id
-RENAME = {"X": "x", "Y": "y", "feature": "gene", "Feature": "gene"}   # tool header -> table column
+SQUARE_TOL = _pl.SQUARE_TOL   # µm slack of the point-in-square test (squares are centre +- half side, axis-aligned)
+NO_CELL = _comp.NO_CELL     # cell_id values meaning "not in a cell": UNASSIGNED, '', nan, NA, -1
+POLY_COLS = ("X", "Y", "Vertices", "topK", "count", "")   # outline-table columns that are not the polygon id
+RENAME = _rc.RENAME   # tool header -> table column
 
 
 # ---------------------------------------------------------------- cache / regions / tool inputs
@@ -370,45 +383,13 @@ def _cached_run(cmd_fn, prefix, exts=(".tsv", ".index"), refresh=False, sources=
 # ---------------------------------------------------------------- reading
 
 def read_table(path, columns=None):
-    """Read a punkst/pmpoint TSV by header name, normalizing X/Y/feature/Feature -> x/y/gene.
-    columns: normalized names to keep (missing ones raise)."""
-    hdr = read_header(path)
-    norm = [RENAME.get(c, c) for c in hdr]
-    # segmentation-free platforms (e.g. Visium HD) have no cell_id column: add it as all-missing
-    no_cell = columns is not None and "cell_id" in columns and "cell_id" not in norm
-    if no_cell:
-        columns = [c for c in columns if c != "cell_id"]
-    if columns is not None:
-        missing = [c for c in columns if c not in norm]
-        if missing:
-            raise UserFixableError(f"{path}: missing columns {missing}; has {norm}")
-    dtype = {}
-    for raw, c in zip(hdr, norm):
-        if columns is not None and c not in columns:
-            continue
-        if c in ("x", "y"):
-            dtype[raw] = "float64"
-        elif c in ("gene", "cell_id"):
-            dtype[raw] = "category"
-        elif c == "count":
-            dtype[raw] = "int32"
-        elif c.endswith(("_K1", "_K2", "_K3")) or c in ("K1", "K2", "K3"):
-            # empty for unlabelled molecules AND for every molecule of a tile punkst dropped the column of:
-            # read as NaN, stored as -1 below; callers reading decode labels run check_export_labels
-            dtype[raw] = "float32"
-        elif c.endswith(("_P1", "_P2", "_P3")) or c in ("P1", "P2", "P3"):
-            dtype[raw] = "float32"
-    use = None if columns is None else [h for h, c in zip(hdr, norm) if c in columns]
-    # low_memory=True: chunked parsing (low_memory=False tokenizes every column of the file at once,
-    # 5+ GB for a whole-sample genes_all export); dtypes are explicit so chunking is safe
-    df = read_tsv(path, usecols=use, dtype=dtype, low_memory=True)
-    df = df.rename(columns=dict(zip(hdr, norm)))
-    for c in df.columns:
-        if c.endswith(("_K1", "_K2", "_K3")) or c in ("K1", "K2", "K3"):
-            df[c] = df[c].fillna(-1).astype("int16")
-    if no_cell:
-        df["cell_id"] = pd.Categorical.from_codes(np.full(len(df), -1, dtype=np.int8), ["UNASSIGNED"])
-    return df
+    """Read a punkst/pmpoint TSV by header name, normalizing X/Y/feature/Feature -> x/y/gene (lite's read_export).
+    columns: normalized names to keep (missing ones raise). A segmentation-free platform (e.g. Visium HD) has no
+    cell_id column: it is added as all-missing. Empty K cells are read as -1."""
+    try:
+        return _rc.read_export(path, columns)
+    except _rc.RegionsError as e:
+        raise UserFixableError(str(e)) from None
 
 
 # ---------------------------------------------------------------- base extracts
@@ -428,12 +409,7 @@ def export_pmtiles(ds, region, ref, name=None, refresh=False, bounds=None):
 
     def cmd(out):
         require_online(ref)
-        c = ["punkst", "export-pmtiles", "--in", punkst_src(ref), "--tile-size", TILE_SIZE, "--out", out]
-        if geo is not None:
-            c += ["--extract-region-geojson", geo]
-        if bounds is not None:
-            c += ["--xmin", bounds[0], "--ymin", bounds[1], "--xmax", bounds[2], "--ymax", bounds[3]]
-        return c
+        return ["punkst", *_pr.export_pmtiles_args(punkst_src(ref), out, geo, bounds)]
 
     ok = _cached_run(cmd, prefix, refresh=refresh)
     return prefix if ok else None
@@ -461,8 +437,8 @@ def export_genes_all(ds, region=None, bbox=None, refresh=False, decode_ids=None)
 
 # ---------------------------------------------------------------- genes_all completeness
 
-GENES_ALL_WARN = 0.95       # kept fraction below this: a warning (provenance, --json 'genes_all_kept')
-GENES_ALL_FAIL = 0.50       # kept fraction below this: exit 4 unless ALLOW_INCOMPLETE_ENV=1
+GENES_ALL_WARN = _rc.GENES_ALL_WARN   # kept fraction below 0.95: a warning (provenance, --json 'genes_all_kept')
+GENES_ALL_FAIL = _rc.GENES_ALL_FAIL   # kept fraction below 0.50: exit 4 unless ALLOW_INCOMPLETE_ENV=1
 ALLOW_INCOMPLETE_ENV = "CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL"
 CHECK_ZOOM = 18             # the box is one tile at this zoom (the genes_bin<N> files' max zoom)
 CHECK_TILE_UM = 2.0 * PMT_BOUND / 2 ** CHECK_ZOOM   # 152.87 µm
@@ -472,12 +448,10 @@ CHECK_KEY = "genes_all_check"   # cache folder of the check's tile exports
 CHECK_VERSION = 2           # bump when the cached record changes shape (older records are measured again)
 CHECK_PARALLEL = 4          # tile exports run at once by the check (a 50-bin Catalog has 51)
 CHECK_RETRIES = 2           # extra attempts of a failed tile export (remote reads fail now and then)
-LABEL_MIN_UNLABELLED = 10   # an export with fewer unlabelled molecules than this is never flagged (a few are normal)
+LABEL_MIN_UNLABELLED = _rc.LABEL_MIN_UNLABELLED   # fewer unlabelled molecules than this: never flagged (10)
 PMTILES_MAGIC = b"PMTiles"
 _UNCHECKED_WARN = ("offline", "empty", "tool_failed")   # reasons a check could not run that deserve a warning
-PUNKST_DROP = ("punkst export-pmtiles writes a <decode_id>_K1 column empty for every molecule of a tile when that "
-               "tile mixes integer and string ('NA') values in the column (a punkst issue; the PMTiles tiles carry "
-               "the labels)")
+PUNKST_DROP = _rc.PUNKST_DROP   # why a label column can come back empty (a punkst older than v0.1.5)
 
 
 def z18_tile_box(x, y):
@@ -549,29 +523,8 @@ def _write_check_cache(ds, tag, rec):
     write_text_atomic(p, json.dumps(tools.json_safe(allrec), indent=1) + "\n")
 
 
-def _export_sum(prefix, decode_ids=None):
-    """(molecule count, {decode id: labelled count (K1 non-empty and >= 0)}) of one export (molecules = sum of
-    `count`), for every decode column or only `decode_ids` (ids without a column are left out). A 0-byte export
-    (nothing in the box) is (0, {})."""
-    path = f"{prefix}.tsv"
-    if Path(path).stat().st_size == 0:
-        return 0.0, {}
-    hdr = [RENAME.get(h, h) for h in read_header(path)]
-    dec = [h[:-3] for h in hdr if h.endswith("_K1") and (decode_ids is None or h[:-3] in set(decode_ids))]
-    cols = ["count"] + [f"{d}_K1" for d in dec]
-    df = read_tsv(path, usecols=[h for h in read_header(path) if RENAME.get(h, h) in cols], dtype="float64")
-    df = df.rename(columns=RENAME)
-    cnt = df["count"].to_numpy()
-    return float(cnt.sum()), {d: float(cnt[df[f"{d}_K1"].to_numpy() >= 0].sum()) for d in dec}
-
-
-def label_shares(df, decode_ids, prefix=""):
-    """{decode id: (labelled molecules, molecules)} of a table read with read_table (molecules = sum of `count`;
-    labelled: K1 >= 0, i.e. non-empty). Columns are `<prefix><decode id>_K1` (prefix '' for raw export columns)."""
-    cnt = df["count"].to_numpy(dtype=float) if "count" in df.columns else np.ones(len(df))
-    tot = float(cnt.sum())
-    return {i: (float(cnt[df[f"{prefix}{i}_K1"].to_numpy() >= 0].sum()), tot)
-            for i in decode_ids if f"{prefix}{i}_K1" in df.columns}
+_export_sum = _rc.export_sum     # (molecule count, {decode id: labelled count}) of one export file
+label_shares = _rc.label_shares  # {decode id: (labelled molecules, molecules)} of a table read with read_table
 
 
 def export_label_shares(prefix, decode_ids):
@@ -597,28 +550,22 @@ def export_label_shares(prefix, decode_ids):
 def check_export_labels(ds, source, shares, enforce=True):
     """Act on the decode-label shares of one export that is read for decode Layers (label_shares /
     export_label_shares: {decode id: (labelled, molecules)}). Raw PMTiles tiles are labelled on about 99.9% of
-    their molecules, so a low share means punkst dropped the column for some tiles (PUNKST_DROP). Below
+    their molecules, so a low share means a punkst older than v0.1.5 read them (PUNKST_DROP). Below
     GENES_ALL_WARN: a warning; with enforce, below GENES_ALL_FAIL: UserFixableError (exit 4) unless
     CARTOAGENT_ALLOW_INCOMPLETE_GENES_ALL=1. Exports with fewer than LABEL_MIN_UNLABELLED unlabelled molecules
     are never flagged. Returns {decode id: labelled share (None for an empty export)}."""
-    out, low = {}, {}
-    for i, (lab, tot) in shares.items():
-        out[i] = round(lab / tot, 6) if tot > 0 else None
-        if tot > 0 and tot - lab >= LABEL_MIN_UNLABELLED and out[i] < GENES_ALL_WARN:
-            low[i] = out[i]
+    out, low, bad = _rc.label_check(shares)
     if not low:
         return out
     name = f"{ds.name}/{ds.sample}"
     lst = ", ".join(f"{i} {f:.1%}" for i, f in low.items())
     allow = _allow_incomplete()
-    bad = {i: f for i, f in low.items() if f < GENES_ALL_FAIL}
     if enforce and bad and not allow:
         raise UserFixableError(
             f"{name}: most molecules read from {Path(str(source)).name} have no decode label (labelled: {lst}; "
-            f"{source}). Molecule counts are complete; the labels are lost on export: {PUNKST_DROP}. The "
-            f"genes_bin<N>.pmtiles are affected the same way, so cartoagent has no complete source for these "
-            f"labels here and will not read them as 'unlabelled'. Try a region on other tiles, or set "
-            f"{ALLOW_INCOMPLETE_ENV}=1 to read them anyway and say in the report that the labels are partial.")
+            f"{source}). Molecule counts are complete; the labels are lost on export: {PUNKST_DROP} "
+            f"(scripts/build-tools.sh punkst, or CARTOAGENT_PUNKST). To read them anyway, set "
+            f"{ALLOW_INCOMPLETE_ENV}=1 and say in the report that the labels are partial.")
     log.warning("%s: only %s of the molecules in %s carry a decode label (expected about 99.9%%; %s)%s", name, lst,
                 source, PUNKST_DROP, f"; used anyway ({ALLOW_INCOMPLETE_ENV}=1)" if allow and bad else "")
     return out
@@ -682,7 +629,8 @@ def genes_all_completeness(ds, box=None, refresh=False):
     Catalogs (the gene bins stop at 18), so its zoom-18 tiles are thinned (Salus centre tile: 1.9%); the max-zoom
     export that cartoagent reads keeps every molecule (kept 1.000 on every Catalog checked).
     Decode labels: the genes_all tiles carry them (Salus zoom-19 tile 262221,262067: t18-f12-p18-a6_K1 is an
-    integer on 152,853 of 152,856 features, the string 'NA' on 3). But `punkst export-pmtiles` writes a decode
+    integer on 152,853 of 152,856 features, the string 'NA' on 3). But `punkst export-pmtiles` older than v0.1.5
+    (the numbers below are from such a punkst) writes a decode
     column empty for every molecule of a tile when that tile mixes integer and 'NA' values in it (PUNKST_DROP;
     raw tiles were decoded with `pmtiles tile` and a protobuf reader). So the punkst export of that tile (152,829
     rows) has no label at all, and of the four zoom-19 sub-tiles of the Xenium Prime check tile only the one
@@ -813,9 +761,8 @@ def check_genes_all(ds, decode_ids=None, enforce=True, refresh=False, warn=True)
         raise UserFixableError(
             f"{name}: in the check tile ({where}; `cartoagent info --check-genes-all`) most genes_all molecules have "
             f"no decode label ({lst} labelled). Molecule counts are complete; the labels are lost on export: "
-            f"{PUNKST_DROP}. The genes_bin<N>.pmtiles are affected the same way, so cartoagent has no complete "
-            f"source for these labels. To use them anyway, set {ALLOW_INCOMPLETE_ENV}=1 and say in the report that "
-            f"the labels are partial.")
+            f"{PUNKST_DROP} (scripts/build-tools.sh punkst, or CARTOAGENT_PUNKST). To use them anyway, set "
+            f"{ALLOW_INCOMPLETE_ENV}=1 and say in the report that the labels are partial.")
     msgs = []
     if kept < GENES_ALL_WARN and "kept" not in warned:
         msgs.append(f"genes_all.pmtiles keeps only {kept:.1%} of the gene-bin molecules (genes_all_kept={kept:.4f})")
@@ -1215,17 +1162,10 @@ def attach_cell_layer(df, ds, layer, region, refresh=False, route=None):
     molecule table (default: df.attrs['route'], else 'pmtiles'); 'fic' reads the Run directory's cluster table."""
     route = route or df.attrs.get("route") or "pmtiles"
     lab, src = _cell_label_table(ds, layer, region, refresh, route)
-    lab = lab.dropna().drop_duplicates("cell_id")
-    lut = pd.Series(pd.to_numeric(lab["K"], errors="coerce").values, index=lab["cell_id"].astype(str))
-    cid = df["cell_id"].astype(str)
-    k = cid.map(lut)
-    in_cell = ~cid.isin(NO_CELL) & df["cell_id"].notna()
-    unresolved = int((in_cell & k.isna()).sum())
-    k = k.fillna(-1).astype("int16")
-    df[f"{layer.id}_K1"] = k.values
-    df[f"{layer.id}_P1"] = (k.values >= 0).astype("float32")
-    st = {"layer": layer.id, "how": "cell_id", "source": src, "n_molecules": len(df),
-          "in_cell": int(in_cell.sum()), "labeled": int((k >= 0).sum()), "unresolved_cells": unresolved}
+    n = _comp.attach_cells(df, layer.id, lab)   # the join itself is cartoagent-lite's (composition.attach_cells)
+    unresolved = n["unresolved_cells"]
+    st = {"layer": layer.id, "how": "cell_id", "source": src, "n_molecules": n["n_molecules"],
+          "in_cell": n["in_cell"], "labeled": n["labeled"], "unresolved_cells": unresolved}
     log.info("%s [%s]: %d/%d molecules in a cell, %d labeled (%.1f%%); %d in cells without a label",
              layer.id, region.name, st["in_cell"], len(df), st["labeled"],
              100 * st["labeled"] / max(len(df), 1), unresolved)
@@ -1249,24 +1189,64 @@ def cell_attach(ds, model, has_cell_ids=True):
     return "polygon"
 
 
+OUTLINE_CACHE = "outlines"   # <model>-outlines.tsv: the outlines read with cartoagent-lite (read_cell_outlines);
+                              # the <model>-boundaries.tsv tables pmpoint wrote before 2026-12-02 are not read
+
+
+def read_cell_outlines(ref, box=None, roi=None):
+    """The cell (or square) outlines of a boundaries PMTiles, read with cartoagent-lite's `pmtiles_read.cells` (no
+    outside program), in the form of the table `pmpoint export-polygon --write-vertices` wrote: X Y (the mean of the
+    vertices), Vertices (JSON [[x, y], ..], not closed, three decimals), the id column (`cell_id`, or `barcode` for
+    SpaceRanger squares), topK ('' where a cell has no cluster). One row per outer ring: a cell stored as pieces
+    that do not touch (a SpaceRanger cell with a lone 2 µm bin) gives one row per piece, largest first, with the
+    same id; pmpoint left such cells out. Each cell is read once (the first copy of the tiles it is stored in).
+    box: the cells whose bounding box meets it; roi (a shapely geometry): then only the cells with a piece that
+    meets it. A failed read is a ToolFailure (exit 5)."""
+    import shapely
+    t = _lite.load("pmtiles_read", needs=("cells", "open_archive", "TilesError", "CELL_ID_FIELDS"))
+    try:
+        arc = t.open_archive(https_src(ref))
+        field = next((f for f in t.CELL_ID_FIELDS if f in arc.fields()), t.CELL_ID_FIELDS[0])
+        found = list(t.cells(arc, box=None if box is None else tuple(float(v) for v in box)))
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the cell outlines failed: {e}") from None
+    if roi is not None:
+        shapely.prepare(roi)
+    rows = []
+    for c in found:
+        parts = [np.round(np.asarray(r, dtype=float)[:-1], 3) for r in c["parts"]]
+        if roi is not None and not any(roi.intersects(shapely.Polygon(r)) for r in parts if len(r) >= 3):
+            continue
+        k = c["attrs"].get("topK")
+        for r in parts:
+            rows.append({"X": round(float(r[:, 0].mean()), 3), "Y": round(float(r[:, 1].mean()), 3),
+                         "Vertices": json.dumps(r.tolist(), separators=(",", ":")), field: str(c["id"]),
+                         "topK": "" if k is None else k})
+    return pd.DataFrame(rows, columns=["X", "Y", "Vertices", field, "topK"])
+
+
 def _export_boundaries(ds, region, cid, refresh=False):
-    """`pmpoint export-polygon --write-vertices` of a model's boundaries PMTiles: the polygons
-    intersecting the ROI (whole sample without one) -> cached <dir>/<cid>-boundaries.tsv, or None
-    (dry-run). Rows: X Y Vertices <id> topK; one polygon can come back once per tile it touches."""
+    """The outlines of a model's boundaries PMTiles that meet the region (the whole Sample without an ROI), read with
+    cartoagent-lite (read_cell_outlines) -> cached <dir>/<cid>-outlines.tsv; its prefix, or None in a dry run."""
     ref = ds.boundaries_pmtiles(cid)
     if ref is None:
         raise UserFixableError(f"no boundaries PMTiles for {cid} in {ds.name}/{ds.sample}")
-    prefix = region.dir(ds) / f"{cid}-boundaries"
-    geo = region.geojson(ds)
-    if geo is None:
-        log.info("%s: whole-sample polygon export (once, then cached)", cid)
+    prefix = region.dir(ds) / f"{cid}-{OUTLINE_CACHE}"
+    if tools.is_dry_run():
+        tools.plan(f"read the cell outlines of {https_src(ref)} (cartoagent-lite pmtiles_read.cells, no outside "
+                   "program)")
+        return None
+    if region.roi is None:
+        log.info("%s: whole-sample outline read (once, then cached)", cid)
 
-    def cmd(out):
+    def make():
         require_online(ref)
-        c = ["pmpoint", "export-polygon", "--in", https_src(ref), "--write-vertices", "--out-tsv", f"{out}.tsv"]
-        return c + (["--polygon", geo] if geo is not None else [])
+        if region.roi is None:
+            return read_cell_outlines(ref)
+        return read_cell_outlines(ref, box=region.bounds(), roi=region.roi.geom)
 
-    return prefix if _cached_run(cmd, prefix, exts=(".tsv",), refresh=refresh) else None
+    _cached_table(make, prefix, refresh=refresh)
+    return prefix
 
 
 def polygon_id_col(columns):
@@ -1283,8 +1263,8 @@ def polygon_id_col(columns):
 
 
 def read_polygons(path):
-    """export-polygon TSV -> DataFrame with the id column renamed `id`, K (topK; NA -> -1), X, Y,
-    Vertices (str)."""
+    """An outlines table (read_cell_outlines, or an export-polygon TSV) -> DataFrame with the id column renamed `id`,
+    K (topK; NA or empty -> -1), X, Y, Vertices (str)."""
     hdr = read_header(path) if Path(path).stat().st_size else []
     if not [c for c in hdr if c]:   # export-polygon writes a 0-byte file when no polygon intersects the region
         return pd.DataFrame({"id": pd.Series(dtype=str), "K": pd.Series(dtype=int), "X": pd.Series(dtype=float),
@@ -1297,28 +1277,16 @@ def read_polygons(path):
 
 
 def square_half_side(vertices, n=1000):
-    """Half side (µm) of square polygons, the median over up to n vertex rings (JSON strings)."""
-    h = []
-    for v in list(vertices)[:n]:
-        a = np.asarray(json.loads(v), dtype=float)
-        h.append(max(np.ptp(a[:, 0]), np.ptp(a[:, 1])) / 2)
-    return float(np.median(h)) if h else float("nan")
+    """Half side (µm) of square polygons, the median over up to n vertex rings (JSON strings); cartoagent-lite's
+    position_labels.square_half_side."""
+    return _pl.square_half_side([json.loads(v) for v in list(vertices)[:n]], n)
 
 
 def assign_squares(px, py, cx, cy, ck, half, tol=SQUARE_TOL):
     """Square label of each point: the nearest centre in Chebyshev distance, if within half + tol
     (axis-aligned squares, centre +- half: exact point-in-square). Returns (K, square index); -1 where the
-    point is in no square."""
-    from scipy.spatial import cKDTree
-    k = np.full(len(px), -1, dtype=np.int64)
-    idx = np.full(len(px), -1, dtype=np.int64)
-    if len(px) == 0 or len(cx) == 0:
-        return k, idx
-    d, i = cKDTree(np.c_[cx, cy]).query(np.c_[px, py], k=1, p=np.inf)
-    ok = d <= half + tol
-    idx[ok] = i[ok]
-    k[ok] = np.asarray(ck)[i[ok]]
-    return k, idx
+    point is in no square. cartoagent-lite's position_labels.assign_squares (numpy, no scipy)."""
+    return _pl.assign_squares(px, py, cx, cy, ck, half, tol)
 
 
 def rings_to_polygons(rings):
@@ -1335,25 +1303,11 @@ def rings_to_polygons(rings):
 
 
 def assign_polygons(px, py, rings, pk):
-    """Polygon label of each point (shapely STRtree, point within polygon). rings: [[x, y], ..] lists;
+    """Polygon label of each point (point in polygon, a crossing test). rings: [[x, y], ..] lists;
     pk: label per polygon. A point inside several polygons takes the first one listed. Returns (K, polygon
-    index, number of points inside polygons of different labels)."""
-    import shapely
-    k = np.full(len(px), -1, dtype=np.int64)
-    idx = np.full(len(px), -1, dtype=np.int64)
-    if len(px) == 0 or len(rings) == 0:
-        return k, idx, 0
-    polys = rings_to_polygons(rings)
-    tree = shapely.STRtree(polys)
-    pi, gi = tree.query(shapely.points(np.c_[px, py]), predicate="within")
-    order = np.lexsort((gi, pi))
-    pi, gi = pi[order], gi[order]
-    first = np.r_[True, pi[1:] != pi[:-1]]
-    pk = np.asarray(pk)
-    idx[pi[first]] = gi[first]
-    k[pi[first]] = pk[gi[first]]
-    conflict = int(pd.Series(pk[gi]).groupby(pi).nunique().gt(1).sum()) if len(pi) else 0
-    return k, idx, conflict
+    index, number of points inside polygons of different labels). cartoagent-lite's
+    position_labels.assign_polygons (numpy, no shapely)."""
+    return _pl.assign_polygons(px, py, rings, pk)
 
 
 def polygon_labels(ds, cid, region, refresh=False):
@@ -1377,33 +1331,21 @@ def attach_polygon_layer(df, ds, layer, region, refresh=False):
     assign_polygons). Molecules outside every polygon, or in one without a cluster (topK NA), are
     missing (K -1), not a class. Returns join stats."""
     t, fam, src = polygon_labels(ds, layer.model, region, refresh)
-    x, y = df["x"].to_numpy(dtype=float), df["y"].to_numpy(dtype=float)
-    key = np.round(x * 100).astype(np.int64) * 4_000_000_000 + np.round(y * 100).astype(np.int64)
-    codes, _ = pd.factorize(key, sort=False)
-    _, first = np.unique(codes, return_index=True)
-    ux, uy = x[first], y[first]
-    n_conflict = 0
     if fam == "square":
-        half = square_half_side(t["Vertices"])
-        k, idx = assign_squares(ux, uy, t["X"].to_numpy(float), t["Y"].to_numpy(float), t["K"].to_numpy(), half)
-        how = f"point in square (nearest centre, half side {half:.3f} µm)"
+        polys = {"family": "square", "half": square_half_side(t["Vertices"]), "rings": [],
+                 "x": t["X"].to_numpy(float), "y": t["Y"].to_numpy(float), "K": t["K"].to_numpy(), "ids": list(t["id"])}
     else:
-        rings = [json.loads(v) for v in t["Vertices"]]
-        k, idx, n_conflict = assign_polygons(ux, uy, rings, t["K"].to_numpy())
-        how = "point in polygon (STRtree within)"
-    kk = k[codes].astype("int16")
+        polys = {"family": "cell", "rings": [json.loads(v) for v in t["Vertices"]], "K": t["K"].to_numpy(),
+                 "ids": list(t["id"])}
+    kk, _, st = _pl.label_positions(df["x"].to_numpy(dtype=float), df["y"].to_numpy(dtype=float),
+                                    df["count"].to_numpy(dtype=float), polys)   # cartoagent-lite's, by position
     df[f"{layer.id}_K1"] = kk
     df[f"{layer.id}_P1"] = (kk >= 0).astype("float32")
-    inside = (idx >= 0)[codes]
-    cnt = df["count"].to_numpy(dtype=float)
-    st = {"layer": layer.id, "how": how, "source": src, "n_molecules": len(df), "n_positions": len(ux),
-          "positions_inside": int((idx >= 0).sum()), "in_cell": int(inside.sum()), "labeled": int((kk >= 0).sum()),
-          "labeled_count_frac": round(float(cnt[kk >= 0].sum() / max(cnt.sum(), 1)), 6),
-          "n_polygons": int(t["id"].nunique()), "unlabeled_polygon_molecules": int((inside & (kk < 0)).sum()),
-          "positions_in_conflicting_polygons": n_conflict}
+    st = {"layer": layer.id, "how": st["how"], "source": src, **{k: v for k, v in st.items() if k != "how"}}
+    n_conflict = st["positions_in_conflicting_polygons"]
     log.info("%s [%s]: %s; %d/%d positions inside a %s, %d/%d molecules labeled (%.1f%% of the count)%s",
-             layer.id, region.name, how, st["positions_inside"], len(ux), "square" if fam == "square" else "cell",
-             st["labeled"], len(df), 100 * st["labeled_count_frac"],
+             layer.id, region.name, st["how"], st["positions_inside"], st["n_positions"],
+             "square" if fam == "square" else "cell", st["labeled"], len(df), 100 * st["labeled_count_frac"],
              f"; {n_conflict} positions in overlapping polygons of different labels (first kept)" if n_conflict else "")
     return st
 
@@ -1756,8 +1698,11 @@ def _hex_columns(df, n):
 
 
 def dedup_hex_fragments(df):
-    """pmpoint export-polygon rows are tile-clipped fragments. Fragments of one hexagon share
-    every attribute value; union them and use the union centroid as the centre."""
+    """Only for the fallback of load_hexes (a hexagon file without stored centres, read with pmpoint): pmpoint
+    export-polygon rows are the pieces a hexagon is cut into at tile edges. Pieces with the same attribute values
+    are united and the centre is the centroid of the union. This is not exact: touching hexagons with the same
+    values (one factor at posterior 1) come back as one row between them, and a hexagon cut by the edge of an ROI
+    comes back with the centre of the part that was exported."""
     import shapely
     from shapely.geometry import Polygon
 
@@ -1774,6 +1719,87 @@ def dedup_hex_fragments(df):
             r.update(x=c.x, y=c.y, area=part.area)
             rows.append(r)
     return pd.DataFrame(rows, columns=attrs + ["x", "y", "area"])   # columns kept when no fragment came back
+
+
+HEX_CACHE = "hexagons"        # <model>-hexagons.tsv: one row per hexagon (read_hexagons)
+HEX_CACHE_PMPOINT = "hex"     # <model>-hex.tsv: the pmpoint table of pieces (the fallback, and caches made before)
+HEX_DECIMALS = 6              # posteriors are kept with six decimals, as the pmpoint table held them
+
+
+def _tiles():
+    """cartoagent-lite's reader of polygon PMTiles (Python; no outside program)."""
+    return _lite.load("pmtiles_read", needs=("hexagons", "open_archive", "TilesError"))
+
+
+def hexagons_have_centres(ref):
+    """Whether a hexagon PMTiles stores the centre of every hexagon (the attributes lon and lat) and its top factor,
+    which the one-row-per-hexagon reader needs. A failed read is a ToolFailure (exit 5)."""
+    t = _tiles()
+    try:
+        return {"lon", "lat", "topK"} <= set(t.open_archive(https_src(ref)).fields())
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
+
+
+def read_hexagons(ref, box=None):
+    """One row per hexagon of a hexagon PMTiles, read with cartoagent-lite's `pmtiles_read.hexagons`: id (the
+    feature id; -1 when the file has none), x y (the stored centre of the whole hexagon, µm), topK, topP and one
+    column per factor the file lists ('0', '1', ..; 0 where a hexagon stores no value). box (xmin, ymin, xmax,
+    ymax): the hexagons with a piece that meets it (a superset of those with their centre inside).
+
+    A hexagon that crosses a tile edge is stored as several pieces with one id; it is one row here. Rows follow the
+    tiles from west to east and, in a column of tiles, from south to north, each hexagon at its first piece: the
+    order of first appearance in the table `pmpoint export-polygon` writes. Posteriors and topP are rounded to
+    HEX_DECIMALS decimals, the values the pmpoint table gave."""
+    t = _tiles()
+    try:
+        h = t.hexagons(https_src(ref), box=None if box is None else tuple(float(v) for v in box))
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
+    df = pd.DataFrame({"id": h["id"].astype(np.int64), "x": h["x"].astype(np.float64),
+                       "y": h["y"].astype(np.float64), "topK": h["topK"].astype(np.int64),
+                       "topP": np.round(h["topP"].astype(np.float64), HEX_DECIMALS)})
+    post = np.round(h["P"].astype(np.float64), HEX_DECIMALS)
+    return pd.concat([df, pd.DataFrame(post, columns=[str(f) for f in h["factors"]])], axis=1)
+
+
+def _cached_table(make, prefix, refresh=False):
+    """<prefix>.tsv written from the DataFrame make() returns unless it exists (the Python twin of _cached_run:
+    a per-writer temporary file, then _publish). Returns False in dry-run, where nothing is read or written."""
+    if not refresh and _have(prefix, (".tsv",)):
+        log.debug("cache hit: %s", prefix)
+        return True
+    if tools.is_dry_run():
+        return False
+    tmp = tmp_prefix(prefix)
+    try:
+        make().to_csv(f"{tmp}.tsv", sep="\t", index=False)
+        _publish(tmp, prefix, (".tsv",), replace=refresh)
+    finally:
+        _drop_tmp(tmp)
+    return True
+
+
+def _hexes_pmpoint(ds, reg, mid, ref, refresh):
+    """The fallback of load_hexes for a hexagon file without stored centres: `pmpoint export-polygon`, pieces united
+    (dedup_hex_fragments). Returns the frame with x y and the attribute columns, or None in dry-run."""
+    prefix = reg.dir(ds) / f"{mid}-{HEX_CACHE_PMPOINT}"
+    geo = reg.geojson(ds)
+
+    def cmd(out, geo=geo):
+        require_online(ref)
+        c = ["pmpoint", "export-polygon", "--in", https_src(ref), "--write-vertices", "--out-tsv", f"{out}.tsv"]
+        return c + (["--polygon", geo] if geo is not None else [])
+
+    if not _cached_run(cmd, prefix, exts=(".tsv",), refresh=refresh):
+        return None
+    if Path(f"{prefix}.tsv").stat().st_size == 0:   # export-polygon: 0 bytes when no hexagon meets the ROI
+        raw = pd.DataFrame(columns=["X", "Y", "Vertices", "topK", "topP"])
+    else:
+        raw = read_tsv(f"{prefix}.tsv", dtype={"Vertices": str})
+    df = dedup_hex_fragments(raw)
+    log.info("%s hexagons [%s]: %d pieces -> %d rows (pmpoint)", mid, reg.name, len(raw), len(df))
+    return df
 
 
 @functools.lru_cache(maxsize=4)
@@ -1806,11 +1832,18 @@ def _hex_route(ds, mid, source):
 
 
 def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto"):
-    """Hexagon results of a model with centre inside each ROI: roi x y topK topP 0..K-1.
+    """Hexagon results of a model with centre inside each ROI: roi x y topK topP 0..K-1, one row per hexagon.
     fic route (source auto | fic, Run directory): `<s>.<m>.results.tsv.gz` read by column name (exact theta, one
-    row per hexagon, its centre), filtered by centre. pmtiles route: pmpoint export-polygon on the Catalog's hex
-    PMTiles, fragments merged (dedup_hex_fragments), then filtered by centre. attrs: model, route, source (the
-    file read). Ported from miniagent molecules.py load_hexes."""
+    row per hexagon, its centre), filtered by centre. pmtiles route: the Catalog's hexagon PMTiles read with
+    cartoagent-lite's reader (read_hexagons; no outside program): every hexagon once, at the centre the file stores
+    for it, also when it crosses a tile edge and is stored as several pieces; then filtered by centre. Rows are in
+    the order of first appearance in the file (read_hexagons). The table read is cached as <model>-hexagons.tsv.
+    A hexagon file without stored centres (no lon / lat attribute) is read the old way, with pmpoint
+    export-polygon and a warning: the commands that worked on such a file go on working, but a hexagon on a tile
+    edge may then be misplaced or merged with a neighbour. The hexagon PMTiles is the Catalog's pmtiles.hex, else
+    pmtiles.hex_coarse (said once in the log); pmtiles.hex_fine (hexagons that overlap) is never read
+    (Dataset.hex_pmtiles). attrs: model, route, source (the file read), reader
+    ('lite' | 'pmpoint'). Ported from miniagent molecules.py load_hexes; one row per hexagon since 2026-11-30."""
     mid = ds.entry(model)["id"]
     n = ds.n_factors(mid)
     route, local = _hex_route(ds, mid, source)
@@ -1829,37 +1862,38 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
         return out
     ref = ds.hex_pmtiles(mid)
     if ref is None:
-        raise UserFixableError(f"no hexagon PMTiles for {mid} in {ds.name}/{ds.sample}")
+        raise UserFixableError(ds.hex_stop(mid) or f"no hexagon PMTiles for {mid} in {ds.name}/{ds.sample}")
+    ds.say_hex_key(mid)              # an older Catalog's hex_coarse file is said once
+    if tools.is_dry_run():           # nothing is read in a dry run: say what would be
+        tools.plan(f"read the hexagons of {https_src(ref)} (cartoagent-lite pmtiles_read.hexagons, no outside program)")
+        out = _hex_columns(pd.DataFrame(columns=["x", "y", "topK", "topP"]), n)
+        out.insert(0, "roi", pd.Series(dtype="object"))
+        out.attrs.update(model=mid, route="pmtiles", source=str(ref), reader="lite")
+        return out
+    regs = regions(rois, bbox)
+    cached = all(_have(r.dir(ds) / f"{mid}-{HEX_CACHE}", (".tsv",)) for r in regs) and not refresh
+    reader = "lite"
+    if not cached:
+        require_online(ref)
+        if not hexagons_have_centres(ref):
+            reader = "pmpoint"
+            log.warning("%s stores no centre for its hexagons (no lon / lat attribute), so it is read with pmpoint: "
+                        "a hexagon on a tile edge may count twice, be misplaced or be merged with a neighbour", ref)
     frames = []
-    for reg in regions(rois, bbox):
-        prefix = reg.dir(ds) / f"{mid}-hex"
-        geo = reg.geojson(ds)
-        if geo is None:
-            log.warning("whole-sample hexagon export from %s (slow for remote archives)", ref)
-
-        def cmd(out, geo=geo):
-            require_online(ref)
-            c = ["pmpoint", "export-polygon", "--in", https_src(ref), "--write-vertices", "--out-tsv", f"{out}.tsv"]
-            return c + (["--polygon", geo] if geo is not None else [])
-
-        if not _cached_run(cmd, prefix, exts=(".tsv",), refresh=refresh):
-            frames.append(_empty(["roi", "x", "y", "topK", "topP"]))
-            continue
-        if Path(f"{prefix}.tsv").stat().st_size == 0:   # export-polygon: 0 bytes when no hexagon meets the ROI
-            raw = pd.DataFrame(columns=["X", "Y", "Vertices", "topK", "topP"])
+    for reg in regs:
+        if reader == "pmpoint":
+            df = _hexes_pmpoint(ds, reg, mid, ref, refresh)
         else:
-            raw = read_tsv(f"{prefix}.tsv", dtype={"Vertices": str})
-        df = dedup_hex_fragments(raw)
-        log.info("%s hexagons [%s]: %d fragments -> %d hexagons", mid, reg.name, len(raw), len(df))
-        df = df[reg.contains(df["x"].values, df["y"].values)]
+            prefix = reg.dir(ds) / f"{mid}-{HEX_CACHE}"
+            _cached_table(lambda reg=reg: read_hexagons(ref, reg.bounds()), prefix, refresh=refresh)
+            df = read_tsv(f"{prefix}.tsv")
+            log.info("%s hexagons [%s]: %d read", mid, reg.name, len(df))
+        df = df[reg.contains(df["x"].to_numpy(float), df["y"].to_numpy(float))]
         df = _hex_columns(df.reset_index(drop=True), n)
         df.insert(0, "roi", reg.name)
-        df.attrs["source"] = str(ref)
         frames.append(df)
     out = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
-    out.attrs.update(model=mid, route="pmtiles")
-    if "source" not in out.attrs:
-        out.attrs["source"] = str(ref)
+    out.attrs.update(model=mid, route="pmtiles", source=str(ref), reader=reader)
     return out
 
 
@@ -1928,11 +1962,10 @@ def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False, source=
 
 
 def load_boundaries(ds, rois=None, cell_model=None, bbox=None, refresh=False):
-    """Cell (or square) polygons intersecting each ROI (pmpoint export-polygon): roi cell_id K name x y
-    (centroid) area vertices (JSON [[x, y], ..], exterior ring). cell_id is the polygon id (`cell_id`, or
-    `barcode` for SpaceRanger squares). Copies of one polygon exported from several tiles are merged:
-    squares by dropping duplicate ids, cells by a union of the pieces (largest piece kept). K = -1 for a
-    polygon without a cluster (topK NA)."""
+    """Cell (or square) polygons intersecting each ROI (read with cartoagent-lite, _export_boundaries): roi cell_id K
+    name x y (centroid) area vertices (JSON [[x, y], ..], exterior ring). cell_id is the polygon id (`cell_id`, or
+    `barcode` for SpaceRanger squares). One row per cell: a cell in pieces that do not touch keeps its largest
+    piece. K = -1 for a polygon without a cluster (topK NA)."""
     import shapely
     from shapely.geometry import Polygon
 

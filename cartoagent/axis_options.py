@@ -26,13 +26,16 @@ quarter of the lattice pitch, a formula on the lattice).
 
 Source: carto-ops cartoops/axis_options.py (chains, _raw_pieces, densify, arc, section_ids, _plot); the profile
 lookup became explicit arguments, the npz axis output became a GeoJSON LineString (axis_linestring) readable by
-`cartoagent profile axis --axis-file`.
+`cartoagent profile axis --axis-file`. chains, _raw_pieces, densify, arc and section_ids are kept in cartoagent-lite
+(`cartoagent_lite.axis_options`) and called here; options, pick, axis_linestring and the figures are kept in
+cartoagent-lite too (`cartoagent_lite.axis_trace`, moved 2026-12-02) and called with cartoagent's `chains`.
 """
 
 import logging
 
 import numpy as np
 
+from cartoagent import lite as _lite
 from cartoagent.errors import UserFixableError
 
 log = logging.getLogger("cartoagent")
@@ -56,111 +59,50 @@ class MissingValue(AxisOptionsError):
                          f"default for another; pass it explicitly")
 
 
+# The tracing (chains, _raw_pieces, densify, arc) and the section ids are cartoagent-lite's
+# (cartoagent_lite.axis_options); cartoagent passes every value explicitly, so lite's profile lookup never runs, and
+# turns lite's errors into its own (same sentence).
+_lao = _lite.load("axis_options", needs=("chains", "_raw_pieces", "densify", "arc", "section_ids"))
+_lsec = _lite.load("sections", needs=("MissingParam", "NoFloor", "SectionsError"))
+_lprof = _lite.load("profiles", needs=("ProfileRequired",))
+_lat = _lite.load("axis_trace", needs=("options", "pick", "axis_linestring", "draw", "options_figure", "pick_figure",
+                                       "AxisTraceError"))
+
+_raw_pieces = _lao._raw_pieces    # single-linkage pieces of the raw points at a link, and the raw edges used
+densify = _lao.densify            # points every `step` along a polyline
+arc = _lao.arc                    # cumulative arc length along a polyline (0 at the first vertex)
+
+
+def _axis_errors(fn, *a, **k):
+    """fn(*a, **k) with lite's errors turned into cartoagent's (same sentence): sections errors into
+    cartoagent.sections', a missing lattice pitch into MissingValue, any other ValueError into AxisOptionsError."""
+    from cartoagent import sections as secmod
+    try:
+        return fn(*a, **k)
+    except UserFixableError:
+        raise
+    except _lsec.MissingParam as e:
+        raise secmod.MissingParam(e.key, e.arg, e.module) from None
+    except _lprof.ProfileRequired as e:
+        if e.key == "lattice_um":
+            raise MissingValue("lattice_um") from None
+        raise secmod.MissingParam(e.key, None, e.module) from None
+    except _lsec.NoFloor as e:
+        raise secmod.NoFloor(str(e)) from None
+    except _lsec.SectionsError as e:
+        raise secmod.SectionsError(str(e)) from None
+    except ValueError as e:
+        raise AxisOptionsError(str(e)) from None
+
+
 def chains(xy, link_um, min_points=None, um_per_unit=1.0, step_um=STEP_UM, log=None):
     """All chains at one link distance, longest first. Each: dict(n_points, length_um, path (k x 2, coordinate unit,
     densified every step_um)). min_points: pieces with fewer points get no chain (required: MissingValue when None).
     log: a callable given one GATE line with the pieces min_points dropped (count and points)."""
-    import scipy.sparse as sp
-    from scipy.sparse.csgraph import dijkstra
-    from scipy.spatial import cKDTree
-
     if min_points is None:
         raise MissingValue("min_points")
-    min_points = int(min_points)
-    um_per_unit = float(um_per_unit)
-    xy = np.asarray(xy, float).reshape(-1, 2)
-    link = float(link_um) / um_per_unit
-    if not link > 0:
-        raise AxisOptionsError(f"link distance must be > 0, got {link_um}")
-    if len(xy) == 0:
-        return []
-    # bound the radius graph: snap points to cells of link / 16 and work on the occupied cells' centroids, so a node
-    # has at most ~pi * 16^2 = 800 neighbours whatever the point density. Cell size <= link / 16 moves a gap by
-    # < link / 11, and paths are densified anyway.
-    cell = np.floor(xy / (link / 16)).astype(np.int64)
-    _, inv, cnt = np.unique(cell, axis=0, return_inverse=True, return_counts=True)
-    inv = inv.ravel()
-    C = np.zeros((len(cnt), 2))
-    np.add.at(C, inv, xy)
-    C /= cnt[:, None]
-    # pieces are decided on the RAW points, exactly: two points within `link` are joined, and the single-linkage
-    # components at `link` are those of the Euclidean MST edges <= link, which lie in the Delaunay triangulation.
-    # Points in one cell are < link apart, so each cell has one piece.
-    rcomp, raw_e = _raw_pieces(xy, link)
-    ccomp = np.zeros(len(C), int)
-    ccomp[inv] = rcomp
-    pr = cKDTree(C).query_pairs(link, output_type="ndarray")
-    pr = pr[ccomp[pr[:, 0]] == ccomp[pr[:, 1]]]                 # never join cells of different pieces
-    br = np.unique(np.sort(inv[raw_e], axis=1), axis=0).reshape(-1, 2)
-    br = br[br[:, 0] != br[:, 1]]                               # raw links -> cell links, so a piece stays connected
-    pr = np.unique(np.r_[pr.reshape(-1, 2), br], axis=0)
-    w = np.hypot(*(C[pr[:, 0]] - C[pr[:, 1]]).T) if len(pr) else np.zeros(0)
-    G = sp.coo_matrix((w, (pr[:, 0], pr[:, 1])), shape=(len(C),) * 2).tocsr()
-    G = G + G.T
-    comp = ccomp
-    npts = np.bincount(comp, weights=cnt).astype(int)           # original points per piece
-    if log is not None:
-        small = npts[(npts > 0) & (npts < min_points)]
-        log(f"GATE axis_options.min_points={min_points} at link {link_um:g} um: dropped {len(small)} of "
-            f"{int((npts > 0).sum())} pieces ({int(small.sum())} of {int(npts.sum())} points)")
-    out = []
-    for k in np.flatnonzero(npts >= min_points):
-        idx = np.flatnonzero(comp == k)
-        g = G[idx][:, idx]
-        # iterated double sweep from the point farthest from the piece's centroid (row order free)
-        start = int(np.argmax(np.hypot(*(C[idx] - C[idx].mean(0)).T)))
-        best, keep = -1.0, None
-        while True:
-            a = dijkstra(g, indices=start)
-            e1 = int(np.argmax(np.where(np.isfinite(a), a, -1)))
-            b, pred = dijkstra(g, indices=e1, return_predecessors=True)
-            e2 = int(np.argmax(np.where(np.isfinite(b), b, -1)))
-            if b[e2] <= best + 1e-9:
-                break
-            best, keep, start = b[e2], (e1, e2, pred), e2
-        e1, e2, pred = keep
-        path = [e2]
-        while path[-1] != e1:
-            path.append(pred[path[-1]])
-        P = densify(C[idx[np.array(path[::-1])]], step_um / um_per_unit)
-        out.append(dict(n_points=int(npts[k]), length_um=float(arc(P)[-1] * um_per_unit), path=P))
-    return sorted(out, key=lambda c: -c["length_um"])
-
-
-def _raw_pieces(xy, link):
-    """Single-linkage pieces of the raw points at `link` and the raw edges <= link used (from the Delaunay graph)."""
-    import scipy.sparse as sp
-    from scipy.sparse.csgraph import connected_components
-    from scipy.spatial import Delaunay
-
-    # duplicates first: Qhull can drop a repeated vertex, and duplicates are one place anyway
-    U, first, uinv = np.unique(xy, axis=0, return_index=True, return_inverse=True)
-    uinv = uinv.ravel()
-    n = len(U)
-    if n < 4:                                                     # Qhull needs >= 4 points: all pairs instead
-        e = np.array([(i, j) for i in range(n) for j in range(i + 1, n)], int).reshape(-1, 2)
-    else:
-        S = Delaunay(U, qhull_options="QJ").simplices            # QJ: collinear points still triangulate
-        e = np.unique(np.sort(np.r_[S[:, [0, 1]], S[:, [1, 2]], S[:, [0, 2]]], axis=1), axis=0)
-    e = e[np.hypot(*(U[e[:, 0]] - U[e[:, 1]]).T) <= link] if len(e) else e
-    g = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n))
-    return connected_components(g, directed=False)[1][uinv], first[e].reshape(-1, 2)
-
-
-def densify(P, step):
-    """Points every `step` along the polyline, so nearest-point positions along it are continuous."""
-    P = np.asarray(P, float)
-    Q = [P[0]]
-    for a, b in zip(P[:-1], P[1:]):
-        n = max(int(np.ceil(np.hypot(*(b - a)) / step)), 1)
-        Q += [a + (b - a) * t for t in np.arange(1, n + 1) / n]
-    return np.array(Q)
-
-
-def arc(P):
-    """Cumulative arc length along a polyline (0 at the first vertex)."""
-    P = np.asarray(P, float)
-    return np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    return _axis_errors(_lao.chains, xy, link_um, um_per_unit=float(um_per_unit), min_points=int(min_points),
+                        step_um=step_um, log=log)
 
 
 def section_ids(xy, bg, sections, um_per_unit=1.0, lattice_um=None, gap_um=None, min_mm2=None,
@@ -175,173 +117,43 @@ def section_ids(xy, bg, sections, um_per_unit=1.0, lattice_um=None, gap_um=None,
     PATH    -> an npz: a raster fixture (`sections` [y, x] labels + `um_per_bin`, read with sections.assign_points; ids
                are the raster labels minus 1) or a point table (`x`, `y`, `section` per lattice row; mask points must
                sit within a quarter pitch of a row, lattice_um required)."""
-    from scipy.spatial import cKDTree
-
     xy = np.asarray(xy, float).reshape(-1, 2)
-    if sections in (None, "none") or not len(xy):
-        return np.zeros(len(xy), int)
-    from cartoagent import sections as secmod
-    xy_um = xy * float(um_per_unit)
-    if sections == "auto":
+    if sections == "auto" and len(xy):
         if bg is None or not len(bg):
             raise AxisOptionsError("--sections auto needs the background points (sections are detected on the whole "
                                    "tissue, not the mask)")
         if lattice_um is None:
             raise MissingValue("lattice_um")
-        bg_um = np.asarray(bg, float).reshape(-1, 2) * float(um_per_unit)
-        ref = bg_um
-        ids = secmod.hexagon_sections(bg_um, float(lattice_um), gap_um=gap_um, min_mm2=min_mm2,
-                                      small_slide_share=small_slide_share)
-        tol = float(lattice_um)
-    else:
+    return _axis_errors(_lao.section_ids, xy, bg, sections, um_per_unit=float(um_per_unit), lattice_um=lattice_um,
+                        gap_um=gap_um, min_mm2=min_mm2, small_slide_share=small_slide_share)
+
+
+# The options table, the pick, the line through the chosen chains and the two figures are cartoagent-lite's
+# (cartoagent_lite.axis_trace), kept once; cartoagent passes its own `chains` (MissingValue, its errors).
+
+def _trace(fn):
+    def wrapped(*a, **k):
         try:
-            z = np.load(sections)
-        except (OSError, ValueError) as e:
-            raise AxisOptionsError(f"--sections {sections}: not a readable npz ({e})") from None
-        if "sections" in z.files and "um_per_bin" in z.files:     # a raster fixture
-            return secmod.assign_points(z["sections"], xy_um[:, 0], xy_um[:, 1], float(z["um_per_bin"])).astype(int) - 1
-        if not {"x", "y", "section"} <= set(z.files):
-            raise AxisOptionsError(f"{sections}: neither a raster fixture (sections, um_per_bin) nor a point table "
-                                   f"(x, y, section); keys {z.files}")
-        if lattice_um is None:
-            raise MissingValue("lattice_um")
-        # a quarter pitch: mask points sit on the table's lattice rows (a formula on the lattice, kept in code)
-        ref, ids, tol = np.c_[z["x"], z["y"]] * float(um_per_unit), z["section"], float(lattice_um) / 4
-    d, j = cKDTree(ref).query(xy_um)
-    far = d > tol
-    if far.any():
-        raise AxisOptionsError(f"{int(far.sum())} mask points are > {tol:g} um from any row of the section map")
-    return np.asarray(ids)[j].astype(int)
+            return fn(*a, **k)
+        except _lat.AxisTraceError as e:
+            raise AxisOptionsError(str(e)) from None
+    wrapped.__doc__ = fn.__doc__
+    return wrapped
 
 
 def options(xy, sec, links, min_points, um_per_unit=1.0, step_um=STEP_UM, log=None):
     """Every chain at every link distance in every section: (rows with FIELDS, {(section, link): [chain, ..]})."""
-    rows, by = [], {}
-    for s_ in sorted(set(np.asarray(sec).tolist())) or [0]:
-        m = np.asarray(sec) == s_
-        for L in links:
-            cs = chains(xy[m], L, min_points=min_points, um_per_unit=um_per_unit, step_um=step_um, log=log)
-            by[(s_, float(L))] = cs
-            for i, c in enumerate(cs, 1):
-                P = c["path"]
-                rows.append(dict(section=int(s_), link_um=float(L), chain=i, n_points=c["n_points"],
-                                 length_um=round(c["length_um"]), x0=float(P[0, 0]), y0=float(P[0, 1]),
-                                 x1=float(P[-1, 0]), y1=float(P[-1, 1])))
-    return rows, by
+    return _trace(_lat.options)(xy, sec, links, min_points, um_per_unit=um_per_unit, step_um=step_um, log=log,
+                                chains=chains)
 
 
 def pick(xy, sec, link_um, want, section=None, min_points=None, um_per_unit=1.0, step_um=STEP_UM, log=None):
     """The chains numbered `want` (1-based, longest first) at link_um in one section -> (section, [chain, ..])."""
-    S = sorted(set(np.asarray(sec).tolist())) or [0]
-    if section is None and len(S) > 1:
-        raise AxisOptionsError(f"several sections ({S}): pick one with --section")
-    s_ = S[0] if section is None else int(section)
-    if s_ not in S:
-        raise AxisOptionsError(f"section {s_} not among {S}")
-    cs = chains(np.asarray(xy)[np.asarray(sec) == s_], link_um, min_points=min_points, um_per_unit=um_per_unit,
-                step_um=step_um, log=log)
-    bad = [i for i in want if not 1 <= i <= len(cs)]
-    if bad:
-        raise AxisOptionsError(f"chains {bad} not among 1..{len(cs)} at link {link_um:g} um"
-                               + (f" in section {s_}" if len(S) > 1 else ""))
-    return s_, [cs[i - 1] for i in want]
+    return _trace(_lat.pick)(xy, sec, link_um, want, section=section, min_points=min_points, um_per_unit=um_per_unit,
+                             step_um=step_um, log=log, chains=chains)
 
 
-def axis_linestring(selected, um_per_unit=1.0, reverse=False):
-    """One polyline through the chosen chains, in the order given: each chain after the first is turned so that it
-    starts at its end nearer to the previous chain's end, and the gap between them is a straight segment. reverse:
-    run the whole line the other way (s = 0 at the other end). Returns (coords in um (k x 2), bridged gaps in um)."""
-    if not selected:
-        raise AxisOptionsError("no chain selected")
-    parts = [np.asarray(selected[0]["path"], float)]
-    if len(selected) > 1:   # the first chain's direction: its end that is nearer to the second chain comes last
-        nxt = np.asarray(selected[1]["path"], float)
-        dend = min(np.hypot(*(parts[0][-1] - nxt[0])), np.hypot(*(parts[0][-1] - nxt[-1])))
-        dstart = min(np.hypot(*(parts[0][0] - nxt[0])), np.hypot(*(parts[0][0] - nxt[-1])))
-        if dstart < dend:
-            parts[0] = parts[0][::-1]
-    gaps = []
-    for c in selected[1:]:
-        P = np.asarray(c["path"], float)
-        end = parts[-1][-1]
-        if np.hypot(*(P[-1] - end)) < np.hypot(*(P[0] - end)):
-            P = P[::-1]
-        gaps.append(float(np.hypot(*(P[0] - end)) * um_per_unit))
-        parts.append(P)
-    coords = np.concatenate(parts) * float(um_per_unit)
-    keep = np.r_[True, np.hypot(*np.diff(coords, axis=0).T) > 1e-9]   # drop repeated vertices at the joins
-    coords = coords[keep]
-    if reverse:
-        coords = coords[::-1]
-    if len(coords) < 2:
-        raise AxisOptionsError("the chosen chains give fewer than two distinct vertices")
-    return coords, gaps
-
-
-def draw(ax, xy, bg, cs, title, label=True):
-    """One panel: background points light grey, mask points grey, each chain a coloured line from an open circle
-    (its first vertex), numbered at its middle."""
-    import matplotlib
-
-    if bg is not None and len(bg):
-        ax.scatter(bg[:, 0], bg[:, 1], s=0.2, c="0.88", lw=0, rasterized=True)
-    if len(xy):
-        ax.scatter(xy[:, 0], xy[:, 1], s=0.6, c="0.5", lw=0, rasterized=True)
-    cmap = matplotlib.colormaps["tab10"]
-    for i, c in enumerate(cs, 1):
-        P = c["path"]
-        col = cmap((i - 1) % 10)
-        ax.plot(P[:, 0], P[:, 1], "-", color=col, lw=2)
-        ax.plot(*P[0], "o", mfc="white", mec=col, ms=4)
-        if label:
-            m = P[len(P) // 2]
-            ax.annotate(f"{c.get('number', i)}", m, color=col, fontsize=9, weight="bold", xytext=(4, 4),
-                        textcoords="offset points")
-    ax.set_aspect("equal")
-    ax.set_title(title, fontsize=9)
-
-
-def options_figure(xy, bg, sec, links, by, out_png, max_chains=MAX_CHAINS):
-    """The options figure: one panel per (section, link), chains numbered as in the table (y up, as CartoScope)."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    S = sorted(set(np.asarray(sec).tolist())) or [0]
-    fig, axs = plt.subplots(len(S), len(links), figsize=(6 * len(links), 6.5 * len(S)), squeeze=False)
-    for r, s_ in enumerate(S):
-        m = np.asarray(sec) == s_
-        for axi, L in zip(axs[r], links):
-            cs = by.get((s_, float(L)), [])
-            shown = cs[:max_chains]
-            hidden = len(cs) - len(shown)
-            draw(axi, xy[m], bg, shown,
-                 (f"section {s_}, " if len(S) > 1 else "") + f"link {L:g} µm: {len(cs)} chain{'' if len(cs) == 1 else 's'}"
-                 + (f" ({hidden} more in table)" if hidden else "") + "\n"
-                 + ", ".join(f"{i}: {c['length_um'] / 1000:.2f} mm" for i, c in enumerate(shown[:6], 1)))
-    fig.savefig(out_png, dpi=100, bbox_inches="tight")
-    plt.close(fig)
-    return out_png
-
-
-def pick_figure(xy, bg, selected, want, title, out_png, axis_coords=None):
-    """The chosen chains, numbered, and (axis_coords) the written axis as a thin black line from s = 0 (square) with
-    an arrow along its travel direction."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    fig, ax = plt.subplots(figsize=(9, 8))
-    draw(ax, xy, bg, [dict(c, number=i) for c, i in zip(selected, want)], title)
-    if axis_coords is not None and len(axis_coords) >= 2:
-        A = np.asarray(axis_coords, float)
-        ax.plot(A[:, 0], A[:, 1], "-", color="black", lw=0.8)
-        ax.plot(*A[0], "s", color="black", ms=5)
-        ax.annotate("s = 0", A[0], fontsize=8, xytext=(5, -10), textcoords="offset points")
-        s = arc(A)
-        i = int(np.searchsorted(s, s[-1] / 2))
-        i = min(max(i, 1), len(A) - 1)
-        ax.annotate("", xy=A[i], xytext=A[i - 1], arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8))
-    fig.savefig(out_png, dpi=110, bbox_inches="tight")
-    plt.close(fig)
-    return out_png
+axis_linestring = _trace(_lat.axis_linestring)
+draw = _lat.draw
+options_figure = _lat.options_figure
+pick_figure = _lat.pick_figure

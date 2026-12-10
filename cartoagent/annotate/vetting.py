@@ -305,7 +305,7 @@ def load_hex_posteriors(ds, ly, refresh=False, source="auto"):
     except UserFixableError as e:
         return None, str(e)
     if route == "pmtiles" and ref is None:
-        return None, f"no hexagon PMTiles for {ly.model}"
+        return None, ds.hex_stop(ly.model) or f"no hexagon PMTiles for {ly.model}"
     df = M.load_hexes(ds, model=ly.model, refresh=refresh, source=route)
     if not len(df):
         return None, f"no hexagons read for {ly.model}"

@@ -39,7 +39,6 @@ the returns (> 0.5 / >= 0.5 of a component or bed: CONVENTION), the top-6 genes 
 Known risk (open for a ruling, kept as ported): ret_split scores the other draw's RESIDUE bed like any bed, so a stable bed
 holding most of a small residue returns 1.0 there.
 """
-import csv
 import functools
 import inspect
 import json
@@ -51,14 +50,32 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial import cKDTree
-from scipy.spatial.distance import squareform
 
 from cartoagent import fitprep, hexgrid, tools
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.tissue.kit import (KitError, as_params, gap_cut, gate_class, kit_params, read_hex_index, read_labels,
                                    read_report, record_cls, resolve, section_ids, segment)
+from cartoagent import lite
+
+# The parts of this module that are the same code in both packages are kept once, in cartoagent-lite
+# (cartoagent_lite/peel.py; docs/adr/0022-cartoagent-lite-is-the-base.md).
+_LITE = lite.load("peel", needs=("floor_hexagons", "union_jaccard", "sqrt_cos", "classes_at", "merge_same_tissue",
+                  "matched_classes", "stability", "_write_outputs", "usable_cores", "_tsv", "partners", "ret_split",
+                  "write_beds_of_record",))
+floor_hexagons = _LITE.floor_hexagons
+union_jaccard = _LITE.union_jaccard
+sqrt_cos = _LITE.sqrt_cos
+classes_at = _LITE.classes_at
+merge_same_tissue = _LITE.merge_same_tissue
+matched_classes = _LITE.matched_classes
+stability = _LITE.stability
+_write_outputs = _LITE._write_outputs
+usable_cores = _LITE.usable_cores
+_tsv = _LITE._tsv
+partners = _LITE.partners
+ret_split = _LITE.ret_split
+write_beds_of_record = _LITE.write_beds_of_record
 
 _LOG = logging.getLogger("cartoagent")
 
@@ -107,26 +124,7 @@ def _gate(prm, key, msg):
     _LOG.info(f"GATE peel.{key}={prm[key]} ({gate_class(prm['_params'], MODULE, key)}) {msg}")
 
 
-def floor_hexagons(min_area_um2, pitch_um):
-    """The domain floor as a hexagon count on a lattice of nominal pitch pitch_um."""
-    return int(round(min_area_um2 / (HEX_UM2 * pitch_um ** 2)))
-
-
 # ------------------------------------------------- returns ----------------------------------------------------------
-def union_jaccard(ca, cb):
-    """Split-tolerant return. Every component of cb is assigned to the component of ca that holds MORE THAN HALF of its
-    rows, if any; a's match is the union of the components assigned to it. ca/cb on one row index, -1 = absent."""
-    sa, sb = np.bincount(ca[ca >= 0]), np.bincount(cb[cb >= 0])
-    m = (ca >= 0) & (cb >= 0)
-    key = ca[m].astype(np.int64) * len(sb) + cb[m]
-    u, inter = np.unique(key, return_counts=True)
-    a, b = u // len(sb), u % len(sb)
-    own = inter > 0.5 * sb[b]                       # at most one a per b can hold its majority
-    I = np.bincount(a[own], weights=inter[own], minlength=len(sa))
-    U = np.bincount(a[own], weights=sb[b[own]], minlength=len(sa))
-    return I / np.maximum(sa + U - I, 1)
-
-
 # ------------------------------------------------------------------- I/O ---------------------------------------------
 def labels_on(path, K, keys, x, y, tol=hexgrid.JOIN_TOL):
     """Argmax labels of a results file placed on the rows (keys, x, y); rows the fit dropped get -1. tol: join_tol(pitch)."""
@@ -205,42 +203,6 @@ def record_classes(source, keys, x, y, kit_dir=None, tol=hexgrid.JOIN_TOL):
 
 
 # ------------------------------------------------------- same-tissue tests ---------------------------------------------
-def sqrt_cos(a, b):
-    """Cosine between two profiles under the kit's sqrt transform (the metric gap_cut / classes_at use)."""
-    assert len(a) == len(b), f"profiles of different spaces ({len(a)} vs {len(b)})"
-    pa = np.sqrt(a / max(a.sum(), 1e-300)); pb = np.sqrt(b / max(b.sum(), 1e-300))
-    return float(pa @ pb / max(np.linalg.norm(pa) * np.linalg.norm(pb), 1e-300))
-
-
-def classes_at(C, cut):
-    """0-based class per domain: average linkage on the symmetrised 1 - C, cut at 1 - cut."""
-    D = np.clip(1 - C, 0, None); np.fill_diagonal(D, 0)
-    if len(C) == 1:
-        return np.zeros(1, np.int64)
-    return fcluster(linkage(squareform((D + D.T) / 2, checks=False), method="average"),
-                    t=1 - cut, criterion="distance") - 1
-
-
-def merge_same_tissue(bed, beds, bed_prof, cands, cut, klass=None):
-    """Beds a residue domain touches and matches are one tissue already cut apart. The largest candidate survives
-    (ties -> lowest id); every other candidate whose profile passes the same-tissue test against the survivor (sqrt-cosine
-    >= cut) is merged into it (rows relabelled, profile summed, `merged_into` logged). klass: bed -> record class; a
-    candidate of a different or unknown (-1) class never merges. Returns (survivor, merged ids)."""
-    size = {b: int((bed == b).sum()) for b in cands}
-    kc = {b: klass(b) for b in cands} if klass else {}
-    surv = max(cands, key=lambda b: (size[b], -b))
-    merged = []
-    for b in cands:
-        if klass and (kc[b] < 0 or kc[b] != kc[surv]):
-            continue
-        if b != surv and sqrt_cos(bed_prof[surv], bed_prof[b]) >= cut:
-            bed[bed == b] = surv; pb = bed_prof.pop(b)
-            bed_prof[surv] = bed_prof[surv] + pb
-            beds[surv]["n_hex"] += beds[b]["n_hex"]; beds[b]["n_hex"] = 0; beds[b]["merged_into"] = surv
-            merged.append(b)
-    return surv, merged
-
-
 # ------------------------------------------------------------- one round ---------------------------------------------
 def segment_round(x, y, labs, K, pitch, floor, iters):
     """labs: per-seed argmax arrays over the same rows (-1 = dropped); iters: majority-vote iterations (kit.smooth_iters).
@@ -260,22 +222,6 @@ def segment_round(x, y, labs, K, pitch, floor, iters):
     return maps, remap[comp0], len(keep)
 
 
-def matched_classes(cls_rows, comp):
-    """Per row of another seed's map: the reference class its component is matched to by the return rule (a component
-    goes to the class holding more than half of its rows; -1 = matched to none)."""
-    ok = (cls_rows >= 0) & (comp >= 0)
-    ncomp = int(comp.max()) + 1 if comp.size else 0
-    best = np.full(max(ncomp, 1), -1, np.int64)
-    if ok.any():
-        key = comp[ok].astype(np.int64) * (int(cls_rows.max()) + 1) + cls_rows[ok]
-        u, n = np.unique(key, return_counts=True)
-        b, c = u // (int(cls_rows.max()) + 1), u % (int(cls_rows.max()) + 1)
-        size = np.bincount(comp[comp >= 0], minlength=ncomp)
-        win = n > 0.5 * size[b]
-        best[b[win]] = c[win]
-    return np.where(comp >= 0, best[np.maximum(comp, 0)], -1)
-
-
 def dump_round(path, r, K, rx, ry, maps, cls_rows, stable, rets, isrim):
     """dump=True: one round's seed maps for a process figure (cls1 = the reference classes; cls2.. = each row's component
     matched to a reference class by the return rule). Nothing the run reads."""
@@ -287,12 +233,6 @@ def dump_round(path, r, K, rx, ry, maps, cls_rows, stable, rets, isrim):
         if s > 1:
             arrs[f"cls{s}"] = matched_classes(cls_rows, comp).astype(np.int16)
     np.savez_compressed(path, **arrs)
-
-
-def stability(cls_rows, maps, bar):
-    """Per class: return under every other seed (union Jaccard against that seed's components)."""
-    rets = np.column_stack([union_jaccard(cls_rows, comp) for _, comp in maps[1:]])
-    return rets, rets.min(1) >= bar
 
 
 def in_tissue(tot, sec, dense_frac=None, *, params=None):
@@ -547,51 +487,7 @@ def run(hexfile, meta, features, seeds, kit_cut, record_cls, out, fit=None, *, p
     return bed, beds, rounds
 
 
-def _write_outputs(out, name, x, y, bed, bed_round, intis, rounds, beds, res_bid, record_cls):
-    np.savez_compressed(f"{out}/peel_{name}_rows.npz", x=x.astype(np.float32), y=y.astype(np.float32),
-                        bed=bed.astype(np.int32), round=bed_round.astype(np.int8), intissue=intis)
-    with open(f"{out}/peel_{name}_rounds.tsv", "w") as fh:
-        cols = ["round", "K", "n_domains", "n_classes", "peeled", "consolidated", "gated", "extended", "merged", "rim_rows",
-                "empty_streak", "share_before", "share_after", "gap_cut", "cut_used", "stop"]
-        fh.write("\t".join(cols) + "\n")
-        for rr in rounds:
-            fh.write("\t".join(str(rr.get(c, "")) for c in cols) + "\n")
-    # record classes: best bed per record class, best record class per bed
-    rec_line = {}
-    m = intis & (record_cls >= 0)
-    for c in np.unique(record_cls[m]):
-        rows = m & (record_cls == c)
-        bb = np.bincount(bed[rows], minlength=len(beds))
-        b = int(bb.argmax()); inter = bb[b]; union = rows.sum() + (bed == b).sum() - inter
-        rec_line[int(c)] = (b, inter / union, int(rows.sum()))
-    with open(f"{out}/peel_{name}_record.tsv", "w") as fh:
-        fh.write("record_cls\tn_rows\tbest_bed\tjaccard\tbed_round\n")
-        for c, (b, j, n) in sorted(rec_line.items()):
-            fh.write(f"{c}\t{n}\t{b}\t{j:.3f}\t{beds[b]['round'] if b != res_bid else 'RESIDUE'}\n")
-    with open(f"{out}/peel_{name}_beds.tsv", "w") as fh:
-        fh.write("bed\tround\tK\tcls\tn_domains\tn_rows\tn_hex\tstable\treturns\ttop_genes\tbest_record_cls\trecord_jaccard\t"
-                 "attempts\textends\tcos_to_bed\trim_share\tmerged\tmerged_into\n")
-        for rec in beds:
-            brc, bj = "", ""
-            if rec["bed"] >= 0 and rec["n_hex"] > 0:
-                rows = bed == rec["bed"]
-                cc = np.bincount(record_cls[rows & (record_cls >= 0)], minlength=1)
-                if cc.sum():
-                    c = int(cc.argmax()); inter = cc[c]
-                    union = rows.sum() + ((record_cls == c) & intis).sum() - inter
-                    brc, bj = str(c), f"{inter / union:.3f}"
-            fh.write("\t".join(str(rec[k]) for k in ["bed", "round", "K", "cls", "n_domains", "n_rows", "n_hex", "stable",
-                                                     "returns", "top_genes"])
-                     + f"\t{brc}\t{bj}\t{rec.get('attempts', '')}\t{rec.get('extends', '')}\t{rec.get('cos_to_bed', '')}"
-                     f"\t{rec.get('rim_share', '')}\t{rec.get('merged', '')}\t{rec.get('merged_into', '')}\n")
-
-
 # --------------------------------------------------------------- residue fits ----------------------------------------
-def usable_cores():
-    """CPUs this process may run on (a SLURM / cgroup allocation, not the whole node)."""
-    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
-
-
 def seed_workers(fit, cores=None, n_seeds=3):
     """Seed fits to run at once in a peel round: as many of the n_seeds as fit in the usable cores at the fit's threads
     each, at least 1. Each fit is the same command either way; only the wall clock changes. A fit without a `threads`
@@ -721,11 +617,6 @@ def run_draw(hexfile, meta, features, seeds, kit_dir, record, out_root, draw, fi
 
 
 # ---------------------------------------------------- two draws: the draw of record -----------------------------------
-def _tsv(path):
-    with open(path) as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
-
-
 def load_draw(out, name):
     """(rows npz, {bed: beds.tsv row} for beds >= 0, RESIDUE bed id) of one draw."""
     for f in (f"{out}/peel_{name}_rows.npz", f"{out}/peel_{name}_beds.tsv"):
@@ -735,40 +626,6 @@ def load_draw(out, name):
     beds = {int(b["bed"]): b for b in _tsv(f"{out}/peel_{name}_beds.tsv") if int(b["bed"]) >= 0}
     res = max(b for b, r in beds.items() if r["top_genes"] == "RESIDUE")
     return z, beds, res
-
-
-def partners(bedA, resA, bedB, resB, intis):
-    """For every stable bed of A: the B bed holding most of its rows, the Jaccard, and its rows."""
-    m = intis & (bedA >= 0) & (bedA != resA)
-    out = {}
-    for a in np.unique(bedA[m]):
-        rows = m & (bedA == a)
-        cnt = np.bincount(bedB[rows][bedB[rows] >= 0], minlength=1)
-        if not cnt.sum():
-            out[int(a)] = (-1, 0.0, int(rows.sum())); continue
-        b = int(cnt.argmax()); inter = cnt[b]
-        union = rows.sum() + ((bedB == b) & intis).sum() - inter
-        out[int(a)] = (b, inter / union, int(rows.sum()))
-    return out
-
-
-def ret_split(bedX, resX, bedY, resY, intis):
-    """Split-tolerant return of every stable X bed in Y: the share of its rows lying in Y beds that are themselves mostly
-    (>= 0.5) inside it. A bed Y splits still returns; a bed Y merges into a larger neighbour (or leaves in its residue) does
-    not. Known risk, open for a ruling: resY is NOT excluded, so Y's RESIDUE bed is scored like any bed."""
-    m = intis & (bedX >= 0) & (bedX != resX)
-    out = {}
-    for a in np.unique(bedX[m]):
-        rows = m & (bedX == a)
-        yb = bedY[rows]; yb = yb[yb >= 0]
-        cnt = np.bincount(yb, minlength=1)
-        tot = 0
-        for b in np.nonzero(cnt)[0]:
-            size_b = ((bedY == b) & intis).sum()
-            if cnt[b] / size_b >= 0.5:
-                tot += cnt[b]
-        out[int(a)] = tot / rows.sum()
-    return out
 
 
 def draw_of_record(outA, outB, name, bar=None, *, params=None):
@@ -800,13 +657,6 @@ def draw_of_record(outA, outB, name, bar=None, *, params=None):
                    draw_dependent_share=round(float(dep_rows / n), 4), needed_more_attempts=sum(1 for t in rows if t[2] > 1),
                    return_below_bar=sum(1 for t in rows if t[4] < bar), no_partner_beds=no_partner, bar=bar)
     return rec, rows, summary
-
-
-def write_beds_of_record(path, rows):
-    with open(path, "w") as fh:
-        fh.write("bed\tround\tattempts\trows\treturn_other\tdraw_dependent\ttop_genes\n")
-        for t in rows:
-            fh.write("\t".join(str(v) if not isinstance(v, float) else f"{v:.4f}" for v in t) + "\n")
 
 
 def compare_draws(out_root, name, bar=None, *, params=None, draws=DRAWS):

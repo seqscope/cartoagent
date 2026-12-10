@@ -11,13 +11,14 @@ Library only; no command line. Four parts:
    cuts the vertex count about 5-10x at 1 pitch; edge hexagons can then fall on either side. With a section id per
    hexagon the lattice is fitted per section, so Tissue sections on lattices offset from each other each get exact
    outlines. Coordinates stay in the input frame: hexagon centres from `molecules.load_hexes` are Catalog micrometres,
-   the frame of an ROI.
+   the frame of an ROI. This code is kept in cartoagent-lite (`cartoagent_lite.hex_outline`); the names here call it.
 
 2. Pitch and joins (`sample_pitch`, `join_tol`, `coord_decimals`, `co_ordered`, `to_master` / `on_master`,
    `kit_key_join`, `kdtree_join`). Tolerances and decimals scale with the pitch: join_tol(pitch) = min(0.01, pitch / 1000)
    and coord_decimals(pitch) keep the values used on lattices of 10 or more coordinate units and shrink below that (an
    18 um pitch stored in metres is 1.8e-5, where a fixed 0.01 matches dozens of rows). Every join refuses an ambiguous
    match instead of taking the first candidate, and `kdtree_join` lets each hexagon be claimed by one row at most.
+   This code is kept in cartoagent-lite (`cartoagent_lite.punkst_io`); the names here call it.
 
 3. Readers and writers of the punkst-format files that cartoagent itself writes in a `fit prep` directory
    (`prep_paths` names them):
@@ -40,6 +41,7 @@ Library only; no command line. Four parts:
 
 Errors are `HexgridError`, a user-fixable error (exit 4) that is also a ValueError.
 """
+import functools
 import json
 import math
 import os
@@ -48,6 +50,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from . import lite as _lite
 from .errors import UserFixableError
 
 
@@ -57,274 +60,60 @@ class HexgridError(UserFixableError, ValueError):
 
 # ======================================================================== 1. outlines on a hexagon lattice
 
-# vertex k of a pointy-top hexagon in integer units (x in pitch / 2, y in R / 2 with R = pitch / sqrt(3)); edge k runs k -> k+1
-_VX = (0, 1, 1, 0, -1, -1)
-_VY = (-2, -1, 1, 2, 1, -1)
-_NB = ((1, -1), (2, 0), (1, 1), (-1, 1), (-2, 0), (-1, -1))   # the neighbour across edge k, in (column, row) lattice steps
+# The outline code is cartoagent-lite's (cartoagent_lite.hex_outline, docs/adr/0022-cartoagent-lite-is-the-base.md);
+# each name below calls it and turns lite's ValueError into HexgridError with the same sentence.
+_ho = _lite.load("hex_outline", needs=("lattice", "outline", "simplify", "layer_outlines", "inside"))
 
 
-def lattice(x, y, pitch):
-    """Hexagon centres -> integer (column, row) on the brick lattice, plus the origin (x0, y0). Columns count pitch / 2,
-    rows pitch * sqrt(3) / 2; a centre's column and row share parity. Refuses coordinates that are not on one lattice."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    ux, uy = pitch / 2.0, pitch * np.sqrt(3) / 2.0
-    y0 = float(np.median(y - np.round(y / uy) * uy)); r = np.round((y - y0) / uy).astype(np.int64)
-    x0 = float(np.median(x - np.round(x / ux) * ux)); c = np.round((x - x0) / ux).astype(np.int64)
-    if ((c + r) % 2 != 0).mean() > 0.5:
-        c, x0 = c - 1, x0 + ux
-    off = ((c + r) % 2 != 0).mean()
-    err = max(np.abs(x - (x0 + c * ux)).max(), np.abs(y - (y0 + r * uy)).max()) if len(x) else 0.0
-    if off > 0.01 or err > pitch / 4:
-        raise HexgridError(f"not one hexagon lattice at pitch {pitch}: {off:.3f} of centres off parity, "
-                           f"max offset {err:.3g}")
-    return c, r, x0, y0
-
-
-def _rings(cells):
-    nxt = {}
-    for c, r in cells:
-        for k, (dc, dr) in enumerate(_NB):
-            if (c + dc, r + dr) not in cells:
-                a = (c + _VX[k], 3 * r + _VY[k]); b = (c + _VX[(k + 1) % 6], 3 * r + _VY[(k + 1) % 6])
-                nxt.setdefault(a, []).append(b)
-    rings = []
-    while nxt:
-        start = next(iter(nxt)); ring = [start]; v = start
-        while True:                      # in-degree = out-degree everywhere, so the walk returns to its start
-            ends = nxt[v]; w = ends.pop()
-            if not ends:
-                del nxt[v]
-            ring.append(w); v = w
-            if v == start:
-                break
-        rings.append(ring)
-    return rings
-
-
-def _area2(ring):
-    a = np.asarray(ring, float)
-    return float(np.sum(a[:-1, 0] * a[1:, 1] - a[1:, 0] * a[:-1, 1]))
-
-
-def inside(pt, rings):
-    """Even-odd point-in-polygon over any number of closed rings (holes and separate pieces alike)."""
-    x, y = pt; hit = 0
-    for ring in rings:
-        a = np.asarray(ring, float); x1, y1, x2, y2 = a[:-1, 0], a[:-1, 1], a[1:, 0], a[1:, 1]
-        cross = (y1 > y) != (y2 > y)
-        xs = (x2 - x1) * (y - y1) / np.where(y2 == y1, 1.0, y2 - y1) + x1
-        hit += int(np.count_nonzero(cross & (x < xs)))
-    return hit % 2 == 1
-
-
-def outline(c, r, x0, y0, pitch):
-    """Integer lattice cells of one region -> list of polygons, each [outer, hole, ...] of (x, y) rings, first == last."""
-    cells = set(zip(np.asarray(c).tolist(), np.asarray(r).tolist()))
-    rings = _rings(cells)
-    ref = np.sign(_area2([(_VX[k], _VY[k]) for k in range(6)] + [(_VX[0], _VY[0])]))
-    outer = [g for g in rings if np.sign(_area2(g)) == ref]; holes = [g for g in rings if np.sign(_area2(g)) != ref]
-    polys = [[o] for o in outer]
-    for h in holes:
-        p = np.mean(np.asarray(h[:-1], float), 0)
-        cand = [(abs(_area2(o)), i) for i, o in enumerate(outer) if inside(p, [o])]
-        if cand:
-            polys[min(cand)[1]].append(h)
-        else:                            # a hole whose vertex mean falls outside every outer: keep it as its own piece
-            polys.append([h[::-1]])
-    R = pitch / np.sqrt(3)
-    return [[[(x0 + X * pitch / 2.0, y0 + Y * R / 2.0) for X, Y in ring] for ring in poly] for poly in polys]
-
-
-def simplify(ring, tol):
-    """Douglas-Peucker on a closed ring (first == last), split at the vertex farthest from the first; keeps >= 4 points."""
-    a = np.asarray(ring, float)[:-1]
-    if len(a) < 8 or tol <= 0:
-        return ring
-    far = int(np.argmax(((a - a[0]) ** 2).sum(1)))
-    b = np.vstack([a, a[:1]]); keep = np.zeros(len(b), bool); keep[[0, far, len(a)]] = True
-    stack = [(0, far), (far, len(a))]
-    while stack:
-        i, j = stack.pop()
-        if j - i < 2:
-            continue
-        p, q = b[i], b[j]; seg = q - p; L = float(np.hypot(*seg)) or 1.0
-        d = np.abs(seg[0] * (b[i + 1:j, 1] - p[1]) - seg[1] * (b[i + 1:j, 0] - p[0])) / L
-        k = int(np.argmax(d))
-        if d[k] > tol:
-            m = i + 1 + k; keep[m] = True; stack += [(i, m), (m, j)]
-    out = [tuple(v) for v in b[keep]]
-    return out if len(out) >= 4 else ring
-
-
-def layer_outlines(x, y, labels, pitch, mask=None, tol_pitch=0.0, digits=1, prefix="region", sections=None):
-    """One GeoJSON Feature (a MultiPolygon) per label >= 0 of the hexagons (x, y), restricted to `mask`, coordinates
-    rounded to `digits`. Properties: title `<prefix>_<label>`, region (the label), hexagons (its count). tol_pitch > 0
-    simplifies every ring at that many pitches. sections: a section id per hexagon; the lattice is then fitted per
-    section (Tissue sections may sit on lattices offset from each other) and a label's pieces in every section go into
-    its one MultiPolygon."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    labels = np.asarray(labels); mask = np.ones(len(labels), bool) if mask is None else np.asarray(mask, bool)
-    sec = np.zeros(len(labels), np.int64) if sections is None else np.asarray(sections)
-    fits = []
-    for s in np.unique(sec):
-        ms = np.flatnonzero(sec == s)
+def _hexgrid_errors(fn):
+    """fn with lite's ValueError turned into HexgridError (same sentence)."""
+    @functools.wraps(fn)
+    def call(*a, **k):
         try:
-            fits.append((ms, lattice(x[ms], y[ms], pitch)))
-        except HexgridError as e:
-            raise HexgridError(f"section {s}: {e}") from None
-    feats = []
-    for reg in sorted(set(labels[mask & (labels >= 0)].tolist())):
-        m = mask & (labels == reg)
-        polys = []
-        for ms, (c, r, x0, y0) in fits:
-            sel = m[ms]
-            if sel.any():
-                polys += outline(c[sel], r[sel], x0, y0, pitch)
-        if tol_pitch > 0:
-            polys = [[simplify(ring, tol_pitch * pitch) for ring in poly] for poly in polys]
-        geo = [[[[round(float(px), digits), round(float(py), digits)] for px, py in ring] for ring in poly]
-               for poly in polys]
-        feats.append({"type": "Feature",
-                      "properties": {"title": f"{prefix}_{reg}", "region": int(reg), "hexagons": int(m.sum())},
-                      "geometry": {"type": "MultiPolygon", "coordinates": geo}})
-    return feats
+            return fn(*a, **k)
+        except HexgridError:
+            raise
+        except ValueError as e:
+            raise HexgridError(str(e)) from None
+    call.__module__ = __name__
+    return call
+
+
+lattice = _hexgrid_errors(_ho.lattice)                # centres -> integer (column, row) and the origin (x0, y0)
+inside = _hexgrid_errors(_ho.inside)                  # even-odd point-in-polygon over closed rings
+outline = _hexgrid_errors(_ho.outline)                # lattice cells of one region -> [outer, hole, ...] polygons
+simplify = _hexgrid_errors(_ho.simplify)              # Douglas-Peucker on one closed ring
+layer_outlines = _hexgrid_errors(_ho.layer_outlines)  # one GeoJSON MultiPolygon Feature per label
 
 
 # ======================================================================== 2. pitch, tolerances and joins
 
-JOIN_TOL = 0.01                  # coordinate units: the joins used on lattices of 12-36 units
+# The pitch rules and the joins are cartoagent-lite's (cartoagent_lite.punkst_io); lite's ValueError becomes
+# HexgridError with the same sentence.
+_pio = _lite.load("punkst_io", needs=("JOIN_TOL", "_check_pitch", "_tokens", "join_tol", "coord_decimals",
+                                      "sample_pitch", "co_ordered", "to_master", "on_master", "kit_key_join",
+                                      "kdtree_join"))
+
+JOIN_TOL = _pio.JOIN_TOL                              # coordinate units: the joins used on lattices of 12-36 units
+_check_pitch = _hexgrid_errors(_pio._check_pitch)     # a finite pitch > 0, else HexgridError
+_tokens = _pio._tokens                                # 'g c\tg c ...' -> (n, 2) int64 [gene index, count]
+join_tol = _hexgrid_errors(_pio.join_tol)             # min(JOIN_TOL, pitch / 1000)
+coord_decimals = _hexgrid_errors(_pio.coord_decimals)  # decimals a coordinate writer keeps at this pitch
+sample_pitch = _hexgrid_errors(_pio.sample_pitch)     # median nearest-neighbour distance of the rows
+to_master = _hexgrid_errors(_pio.to_master)           # order-preserving subsequence walk onto master rows
+on_master = _hexgrid_errors(_pio.on_master)           # scatter values onto the master rows
+kit_key_join = _hexgrid_errors(_pio.kit_key_join)     # label per point on rounded (x, y) keys
+kdtree_join = _hexgrid_errors(_pio.kdtree_join)       # nearest row within tol, each row claimed once
 
 
-def _check_pitch(pitch):
-    pitch = float(pitch)
-    if not (math.isfinite(pitch) and pitch > 0):
-        raise HexgridError(f"pitch must be a finite number > 0, got {pitch!r}")
-    return pitch
-
-
-def join_tol(pitch):
-    """Coordinate tolerance of the co-ordered / subsequence joins on a lattice of pitch `pitch`: min(JOIN_TOL, pitch / 1000),
-    which is exactly 0.01 on every lattice of 10 or more coordinate units."""
-    return min(JOIN_TOL, _check_pitch(pitch) / 1000.0)
-
-
-def coord_decimals(pitch, base=2):
-    """Decimals a coordinate writer keeps on a lattice of pitch `pitch`: `base` while pitch >= 1 coordinate unit, one more
-    per decade below it, so the written resolution stays <= pitch / 10**base."""
-    pitch = _check_pitch(pitch)
-    return int(base) if pitch >= 1 else int(base) + int(math.ceil(-math.log10(pitch) - 1e-12))
-
-
-def sample_pitch(xy, n=20000, seed=0):
-    """Median nearest-neighbour distance of the rows xy (N, 2), on a sample of up to n rows (exact duplicates removed
-    first: a repeated centre is not a lattice step). Use it to pick a tolerance or decimals, not as a result."""
-    from scipy.spatial import cKDTree
-    xy = np.unique(np.asarray(xy, np.float64).reshape(-1, 2), axis=0)
-    if len(xy) < 2:
-        raise HexgridError("a pitch needs at least two distinct rows")
-    pick = np.random.default_rng(seed).choice(len(xy), n, replace=False) if len(xy) > n else np.arange(len(xy))
-    return float(np.median(cKDTree(xy).query(xy[pick], k=2)[0][:, 1]))
-
-
-def _tokens(s):
-    """'g c\\tg c ...' -> (n, 2) int64 [gene index, count]."""
-    if not s:
-        return np.zeros((0, 2), np.int64)
-    return np.array(s.split(), dtype=np.int64).reshape(-1, 2)
-
-
+@functools.wraps(_pio.co_ordered)
 def co_ordered(hex_path, results_path, max_rows=0, tol=JOIN_TOL):
-    """Yield (i, tokens (n, 2) int64 [gene index, count], theta) per hex-file row; theta is the co-ordered results row's
-    K posterior STRINGS, or None when the fit dropped that row. Two-pointer walk: a results row belongs to the current hex
-    row when both coordinates agree within tol (use join_tol(pitch)). A results row that also lies within tol of the next
-    hex row is ambiguous and refused. A full pass (max_rows 0) refuses results rows left over at the end."""
-    with open(results_path) as theta_f:
-        K = len(theta_f.readline().rstrip("\n").split("\t")) - 3
-        tcur = theta_f.readline()
-        last = None                                  # (x, y) of the results row matched on the previous hex row
-        with open(hex_path) as hex_f:
-            for i, hline in enumerate(hex_f):
-                if max_rows and i >= max_rows:
-                    return
-                hf = hline.rstrip("\n").split("\t", 5)
-                hx, hy = float(hf[1]), float(hf[2])
-                if last is not None and abs(last[0] - hx) <= tol and abs(last[1] - hy) <= tol:
-                    raise HexgridError(f"hex rows {i - 1} and {i} both lie within {tol} of results row ({last[0]}, "
-                                       f"{last[1]}): ambiguous co-ordered match (tolerance too coarse for this lattice)")
-                tk = _tokens(hf[5].replace("\t", " ") if len(hf) > 5 else "")
-                th = None; last = None
-                if tcur:
-                    tf = tcur.split("\t", 3)
-                    tx, ty = float(tf[1]), float(tf[2])
-                    if abs(tx - hx) <= tol and abs(ty - hy) <= tol:
-                        th = tcur.rstrip("\n").split("\t")[3:3 + K]
-                        tcur = theta_f.readline(); last = (tx, ty)
-                yield i, tk, th
-        if tcur:
-            raise HexgridError(f"{results_path}: results rows left over after the hex file ended: the two files are not "
-                               "co-ordered")
-
-
-def to_master(keys, x, y, mkeys, mx, my, tol=JOIN_TOL):
-    """Position of each row (x, y[, keys]) in the master (mx, my[, mkeys]): an order-preserving subsequence walk;
-    coordinates compared within tol (use join_tol(pitch)), keys too when given. Without keys, a row within tol of two or
-    more master rows is ambiguous and refused: the walk would take the first."""
-    if keys is None and len(x) and len(mx):
-        from scipy.spatial import cKDTree
-        q = np.column_stack([np.asarray(x, np.float64), np.asarray(y, np.float64)])
-        n = cKDTree(np.column_stack([np.asarray(mx, np.float64), np.asarray(my, np.float64)])).query_ball_point(
-            q, r=tol, p=np.inf, return_length=True)
-        if (n > 1).any():
-            i = int(np.argmax(n > 1))
-            raise HexgridError(f"row {i} ({x[i]}, {y[i]}) lies within {tol} of {int(n[i])} master rows: ambiguous "
-                               f"coordinate match ({int((n > 1).sum())} such rows; tolerance too coarse for this lattice)")
-    idx = np.empty(len(x), np.int64)
-    j, nm = 0, len(mx)
-    for i in range(len(x)):
-        while j < nm and (abs(mx[j] - x[i]) > tol or abs(my[j] - y[i]) > tol
-                          or (keys is not None and mkeys[j] != keys[i])):
-            j += 1
-        if j >= nm:
-            raise HexgridError(f"row {i} ({x[i]}, {y[i]}) not found in the master after its predecessor: "
-                               "not an order-preserving subsequence")
-        idx[i] = j
-        j += 1
-    return idx
-
-
-def on_master(n, idx, arr, fill=-1):
-    """Scatter arr onto n master rows at positions idx (from to_master); other rows get `fill`."""
-    out = np.full(n, fill, np.int64)
-    out[idx] = arr
-    return out
-
-
-def kit_key_join(xy, kx, ky, kdom, missing=-2, decimals=2):
-    """Label kdom of the row (kx, ky) at each point of xy, matched on (round(x, d), round(y, d)) with d = decimals (use
-    coord_decimals(pitch)); `missing` where no row has that key. Two rows on one key with different labels are
-    ambiguous and refused (a dict would keep the last); repeated rows with the same label are fine."""
-    key = {}
-    for x, y, d in zip(kx, ky, kdom):
-        k = (round(float(x), decimals), round(float(y), decimals))
-        if key.get(k, int(d)) != int(d):
-            raise HexgridError(f"rows at {k} (rounded to {decimals} decimals) carry labels {key[k]} and {int(d)}: "
-                               "ambiguous key join (too few decimals for this lattice)")
-        key[k] = int(d)
-    return np.array([key.get((round(float(x), decimals), round(float(y), decimals)), missing) for x, y in xy],
-                    dtype=np.int64)
-
-
-def kdtree_join(hx, hy, px, py, tol):
-    """Nearest hex row (hx, hy) of every row (px, py) within `tol` -> (ii, ok, dd): index, within-tol flag, distance.
-    Refuses when two rows claim one hex row. A tolerance of pitch / 4 suits rows stored as float32 coordinates, which
-    rounded-key joins would partly drop."""
-    from scipy.spatial import cKDTree
-    dd, ii = cKDTree(np.column_stack([hx, hy]).astype(np.float64)).query(
-        np.column_stack([px, py]).astype(np.float64))
-    ok = dd <= tol
-    if len(np.unique(ii[ok])) != int(ok.sum()):
-        raise HexgridError(f"two rows claim one hexagon within {tol}: tolerance too coarse or duplicate rows")
-    return ii, ok, dd
+    try:
+        yield from _pio.co_ordered(hex_path, results_path, max_rows=max_rows, tol=tol)
+    except HexgridError:
+        raise
+    except ValueError as e:
+        raise HexgridError(str(e)) from None
 
 
 # ======================================================================== 3. punkst-format prep files

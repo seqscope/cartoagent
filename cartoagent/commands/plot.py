@@ -56,7 +56,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cartoagent import groups as G, panel_print as PP, plotting as P, tools
+from cartoagent import groups as G, lite as _lite, panel_print as PP, plotting as P, tools
 from cartoagent import figure_commands as FC
 from cartoagent import legend_corner as LC
 from cartoagent import trim as T
@@ -495,7 +495,19 @@ def register(subparsers):
                    help="text beside the scale bar instead of the length, e.g. '200 µm' ('' for a bar alone)")
     p.add_argument("--legend", action="append", default=[], metavar="LAYER[:TSV[:K,K..]]",
                    help="add a legend for a layer's colour table (TSV, or from -d); optional K list. Repeatable")
-    p.add_argument("--legend-title", action="append", default=[], help="titles for the legends, in order")
+    p.add_argument("--legend-title", action="append", default=[],
+                   help="titles for the legends, in order (default: the layer's name). An empty title "
+                        "(--legend-title \"\") draws that legend with no heading line")
+    p.add_argument("--legend-no-title", action="store_true",
+                   help="draw the --legend legends with no heading line at all: the first row of entries starts "
+                        "at the top of the legend")
+    p.add_argument("--legend-gap-mm", type=float, metavar="MM",
+                   help="the space in mm between the bottom of the images and the top of the --legend legends "
+                        "below them (default 1.5; 0 puts the legend directly under the images). With "
+                        "--strip-mm the figure's height still holds the legend exactly")
+    p.add_argument("--legend-pad-mm", type=float, metavar="MM",
+                   help="the space in mm between the rows of entries of the --legend legends (default: a quarter "
+                        "of the legend's text size)")
     p.add_argument("--legend-inside", action="append", default=[], metavar="LAYER:[COLORS.tsv:]K,K",
                    help="a legend drawn inside the map, in its empty (background) space: one line per label K, a "
                         "1.6 mm colour square and 'K name' in 5 pt bold (size: --text-pt inside=PT; text by "
@@ -717,6 +729,8 @@ def _read(inputs, kind):
         if not Path(path).exists():
             raise UserFixableError(f"input not found: {path}")
         df = read_tsv(path)
+        if kind == "crosstab":     # a table written before 2026-12-03 calls log2fc log2or (the same number)
+            df = _lite.load("crosstab", needs=("old_columns",)).old_columns(df)
         missing = [c for c in COLUMNS[kind] if c not in df.columns]
         if missing:
             raise UserFixableError(f"{path}: not a {kind} table, missing columns {missing} "
@@ -1087,46 +1101,11 @@ def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, so
     'missing', width)])], kept = {layer: [K by total fraction]}, lumped = {layer: {K: max fraction}}.
     keep = {layer or '*': [K]}: labels always kept (added to the --top / --min-fraction selection).
     order (--segment-order): None = by total fraction (by K with sort_k); 'given' = the order of the labels in
-    `df`; 'share' = by total fraction with the K of last = {layer: {K}} (background groups) at the end."""
-    kept, lumped = {}, {}
-    keep = keep or {}
-    for lay in layers:
-        d = df[df.layer == lay]
-        mx = d.groupby("K")["fraction"].max()
-        tot = d.groupby("K")["fraction"].sum().sort_values(ascending=False)
-        auto = [k for k in tot.index if mx[k] >= min_fraction][:top] if top else \
-            [k for k in tot.index if mx[k] >= min_fraction]
-        forced = [k for k in keep.get(lay, []) + keep.get("*", []) if k in tot.index]
-        absent = [k for k in keep.get(lay, []) if k not in tot.index]
-        if absent:
-            log.warning("%s: --keep label(s) %s not in the table", lay, absent)
-        keep_set = set(auto) | set(forced)
-        keep_l = [k for k in tot.index if k in keep_set]
-        if order == "given":
-            kept[lay] = [int(k) for k in dict.fromkeys(d["K"]) if k in keep_set]
-        elif order == "share":
-            back = (last or {}).get(lay, set())
-            kept[lay] = [int(k) for k in keep_l if int(k) not in back] + [int(k) for k in keep_l if int(k) in back]
-        else:
-            kept[lay] = sorted(int(k) for k in keep_l) if sort_k else [int(k) for k in keep_l]
-        lumped[lay] = {int(k): float(mx[k]) for k in tot.index if k not in keep_set and mx[k] > 0}
-    bars = []
-    for roi in rois:
-        for lay in layers:
-            d = df[(df.roi == roi) & (df.layer == lay)]
-            if d.empty:
-                continue
-            cov = float(d["coverage"].iloc[0])
-            scale = cov if missing else 1.0
-            frac = d.groupby("K")["fraction"].sum()
-            segs = [(k, float(frac.get(k, 0.0)) * scale) for k in kept[lay]]
-            other = float(frac[[k for k in frac.index if int(k) in lumped[lay]]].sum()) * scale
-            if other > 0:
-                segs.append(("other", other))
-            if missing and cov < 1:
-                segs.append(("missing", 1 - cov))
-            bars.append((roi, lay, cov, segs))
-    return bars, kept, lumped
+    `df`; 'share' = by total fraction with the K of last = {layer: {K}} (background groups) at the end.
+    The choice is cartoagent-lite's (composition.bars), which its own bar figure uses too."""
+    from cartoagent import lite as _lite
+    return _lite.load("composition", needs=("bars",)).bars(df, layers, rois, top, min_fraction, missing, keep,
+                                                           sort_k=sort_k, order=order, last=last, note=log.warning)
 
 
 def run_composition(args):
@@ -1414,25 +1393,10 @@ def crosstab_select(d, min_share=0.005, top_rows=None, top_cols=None, rows_k=Non
     """Rows (K_a) and columns (K_b) of one (roi, layer_a, layer_b) block to show. Returns (joint K_a x K_b
     DataFrame, rows Series K -> mass, cols Series, dropped {rows, cols, row_mass_share, col_mass_share}): rows and
     columns with at least `min_share` of the joint mass, heaviest first, capped by top_rows / top_cols; rows_k /
-    cols_k (explicit lists, in this order; absent labels skipped) replace that rule on their axis."""
-    joint = d.pivot_table(index="K_a", columns="K_b", values="joint", aggfunc="sum", fill_value=0.0)
-    total = joint.to_numpy().sum()
-    rs, cs = joint.sum(axis=1), joint.sum(axis=0)
-    rows = rs[rs >= min_share * total].sort_values(ascending=False)
-    cols = cs[cs >= min_share * total].sort_values(ascending=False)
-    if top_rows:
-        rows = rows.head(top_rows)
-    if top_cols:
-        cols = cols.head(top_cols)
-    if rows_k:
-        rows = rs.reindex([k for k in rows_k if k in rs.index])
-    if cols_k:
-        cols = cs.reindex([k for k in cols_k if k in cs.index])
-    dropped = {"rows": sorted(int(k) for k in rs.index if k not in rows.index),
-               "cols": sorted(int(k) for k in cs.index if k not in cols.index)}
-    dropped["row_mass_share"] = float(rs.drop(rows.index).sum() / total) if total else 0.0
-    dropped["col_mass_share"] = float(cs.drop(cols.index).sum() / total) if total else 0.0
-    return joint, rows, cols, dropped
+    cols_k (explicit lists, in this order; absent labels skipped) replace that rule on their axis.
+    cartoagent-lite's crosstab.select (docs/adr/0022-cartoagent-lite-is-the-base.md)."""
+    from cartoagent import lite as _lite
+    return _lite.load("crosstab", needs=("select",)).select(d, min_share, top_rows, top_cols, rows_k, cols_k)
 
 
 def crosstab_matrix(d, value, min_share=0.005, top_rows=None, top_cols=None, min_cell=5.0,
@@ -1440,18 +1404,10 @@ def crosstab_matrix(d, value, min_share=0.005, top_rows=None, top_cols=None, min
     """Pivot one (roi, layer_a, layer_b) block. Returns (values, joint, dropped) with rows K_a and
     columns K_b, after dropping light rows/columns; log2oe cells below min_cell are NaN.
     rows_k / cols_k: explicit label lists (in this order; labels absent from the block are skipped)
-    that replace the --min-share/--top selection on that axis."""
-    joint, rows, cols, dropped = crosstab_select(d, min_share, top_rows, top_cols, rows_k, cols_k)
-    val = d.pivot_table(index="K_a", columns="K_b", values=value, aggfunc="sum", fill_value=np.nan)
-    val = val.reindex(index=rows.index, columns=cols.index)
-    j = joint.reindex(index=rows.index, columns=cols.index).fillna(0.0)
-    if value == "log2oe":
-        ex = d.pivot_table(index="K_a", columns="K_b", values="expected", aggfunc="sum", fill_value=0.0)
-        ex = ex.reindex(index=rows.index, columns=cols.index).fillna(0.0)
-        val = val.where((j >= min_cell) | (ex >= min_cell))
-    else:
-        val = val.fillna(0.0)
-    return val, j, dropped
+    that replace the --min-share/--top selection on that axis. cartoagent-lite's crosstab.matrix."""
+    from cartoagent import lite as _lite
+    return _lite.load("crosstab", needs=("matrix",)).matrix(d, value, min_share, top_rows, top_cols, min_cell,
+                                                            rows_k, cols_k)
 
 
 def crosstab_drop_messages(d, dropped, rows_k=None, cols_k=None, warn_share=0.05):
@@ -3130,43 +3086,17 @@ def run_similarity(args):
 
 # ---------------------------------------------------------------- de (volcano / dot)
 
+_rde = _lite.load("region_de", needs=("de_sides", "de_significant", "de_top_genes", "factor_order", "volcano_ymax",
+                                      "label_positions"))
 DE_SIDE_COLORS = ("#2166ac", "#b2182b")   # higher in A (beta < 0), higher in B (beta > 0); RdBu ends
 DE_NS_COLOR = "#c8c8c8"
 
 
-def de_sides(d):
-    """(label_a, label_b) of one contrast: from `direction` (B = the side with beta > 0), else the
-    contrast name `A_vs_B`."""
-    c = str(d["contrast"].iloc[0])
-    a, _, b = c.partition("_vs_")
-    pos = d.loc[d["beta"] > 0, "direction"].astype(str)
-    neg = d.loc[d["beta"] < 0, "direction"].astype(str)
-    b = pos.mode().iloc[0] if len(pos) else (b or "B")
-    a = neg.mode().iloc[0] if len(neg) else (a or "A")
-    return a, b
-
-
-def de_significant(d, fdr=0.05, keep_low_n=False):
-    """Boolean Series: fdr < `fdr` and (unless keep_low_n) not low_n."""
-    sig = d["fdr"].astype(float) < fdr
-    if "low_n" in d.columns and not keep_low_n:
-        sig &= ~d["low_n"].astype(str).str.lower().eq("true")
-    return sig.fillna(False)
-
-
-def de_top_genes(d, sig, n, force=()):
-    """{K: [genes]}: per factor the top `n` significant genes per direction by log10p (then
-    |beta|), B side first; plus `force` genes present for that K."""
-    out = {}
-    d = d.assign(_sig=sig.to_numpy(), _abs=d["beta"].abs())
-    for k, g in d.groupby("K", sort=False):
-        genes = []
-        s = g[g["_sig"]]
-        for side in (s[s["beta"] > 0], s[s["beta"] < 0]):
-            genes += list(side.sort_values(["log10p", "_abs"], ascending=False, kind="mergesort")["gene"].head(n))
-        genes += [x for x in force if x in set(g["gene"]) and x not in genes]
-        out[int(k)] = genes
-    return out
+# What a volcano shows (the two sides, the significant rows, the genes named, the order of the factors, the top of
+# the y axis and where the gene names go) is cartoagent-lite's (cartoagent_lite/region_de.py; ADR 0022).
+de_sides = _rde.de_sides
+de_significant = _rde.de_significant
+de_top_genes = _rde.de_top_genes
 
 
 def de_factor_order(d, sig, factors, max_factors):
@@ -3176,12 +3106,11 @@ def de_factor_order(d, sig, factors, max_factors):
         if bad:
             raise UserFixableError(f"factor(s) {bad} not in the DE table")
         return factors, []
-    n = d[sig].groupby("K").size().sort_values(ascending=False, kind="mergesort")
-    if n.empty:
+    ks, rest = _rde.factor_order(d, sig, max_factors)
+    if not ks:
         raise UserFixableError("no significant rows (fdr below --fdr and not low_n); pass -k to plot "
                                "factors anyway, or --fdr / --keep-low-n")
-    ks = [int(k) for k in n.index]
-    return ks[:max_factors], ks[max_factors:]
+    return ks, rest
 
 
 def _de_provenance_layer(path):
@@ -3348,16 +3277,8 @@ def _volcano(d, sig, factors, t, la, lb, force, args, prefix, params, notes):
         top += line_pt * 25.4 / 72
     fig = P.figure(left + ncol * w + (ncol - 1) * gx + 2, bottom + nrow * h + (nrow - 1) * gy + top)
     sel = d["K"].isin(factors)
-    lp_sig = d.loc[sel & sig, "log10p"]
-    lp_fin = d.loc[sel, "log10p"][np.isfinite(d.loc[sel, "log10p"])]
-    if args.ymax:
-        ymax = args.ymax
-    else:   # 99th percentile of significant rows x 1.1, unless the true maximum is close to it
-        ref = lp_sig[np.isfinite(lp_sig)]
-        ref = ref if len(ref) else lp_fin
-        p99 = float(np.percentile(ref, 99)) * 1.1 if len(ref) else 1.0
-        mx = float(lp_fin.max()) if len(lp_fin) else p99
-        ymax = max(mx if mx <= 1.5 * p99 else p99, 1.0)
+    # --ymax, else the 99th percentile of significant rows x 1.1, unless the true maximum is close to it
+    ymax = _rde.volcano_ymax(d, sel, sig, args.ymax)
     n_capped = 0
     top_genes = de_top_genes(d[sel], sig[sel], args.label_top, force)
     for i, k in enumerate(factors):
@@ -3384,21 +3305,13 @@ def _volcano(d, sig, factors, t, la, lb, force, args, prefix, params, notes):
         lab = set(top_genes.get(int(k), []))
         step = ymax * 1.08 / h * 2.4          # ~2.4 mm between stacked labels
         ty_max = ymax * 1.08 - step * 0.5     # a label's top stays inside the frame (counts sit above it)
-        for side in (x > 0, x <= 0):
-            pts = sorted(((yi, xi, gene, ok) for xi, yi, gene, ok, sd in
-                          zip(x, yc, g["gene"].astype(str), sg, side) if sd and gene in lab), reverse=True)
-            prev = None
-            for yi, xi, gene, ok in pts:          # top-down; push labels down so they do not overlap
-                ty = min(yi + step * 0.3, ty_max) if prev is None else min(yi + step * 0.3, ty_max, prev - step)
-                prev = ty
-                # outward, except for points in the outer half of the axis: their label would run past
-                # the frame (over the tick labels), so it points inward
-                out = (1 if xi > 0 else -1) * (-1 if abs(xi) > 0.5 * xm else 1)
-                dx = xm * 0.06 * out
-                ax.annotate(gene, (xi, yi), xytext=(xi + dx, ty), textcoords="data",
-                            ha="left" if out > 0 else "right", va="center", fontsize=plt_small() - 0.5,
-                            color=P.INK if ok else P.MUTED,
-                            arrowprops=dict(arrowstyle="-", lw=0.3, color=P.MUTED, shrinkA=0, shrinkB=1.5))
+        # top-down per side, names pushed down so they do not overlap; outward, except for points in the outer
+        # half of the axis, whose name would run past the frame (lite's label_positions)
+        for gene, xi, yi, tx, ty_, ha, ok in _rde.label_positions(x, yc, g["gene"].astype(str), sg, lab, xm, step,
+                                                                  ty_max):
+            ax.annotate(gene, (xi, yi), xytext=(tx, ty_), textcoords="data", ha=ha, va="center",
+                        fontsize=plt_small() - 0.5, color=P.INK if ok else P.MUTED,
+                        arrowprops=dict(arrowstyle="-", lw=0.3, color=P.MUTED, shrinkA=0, shrinkB=1.5))
         ax.set_title(titles[i], loc="left", pad=VOLCANO_TITLE_PAD + (line_pt if two_line else 0), fontsize=fs)
         if c == 0:
             ax.set_ylabel("-log10 p")
@@ -3656,7 +3569,11 @@ def _legend_spec(spec, pal, args, title=None):
     # a `cartoagent draw genes` legend.tsv (layer 'genes', K = 0..n-1): gene names only, never 'K:name'
     entries = _entries(args, t, ks, members, mode="name" if layer == "genes" else None)
     ncol = getattr(args, "legend_ncol", None) or max(1, -(-len(entries) // 12))
-    return {"title": title or layer, "entries": entries, "ncol": ncol, "ks": [int(k) for k in ks]}
+    if getattr(args, "legend_no_title", False) or title == "":      # no heading line: asked for, or an empty title
+        title = None
+    elif title is None:
+        title = layer
+    return {"title": title, "entries": entries, "ncol": ncol, "ks": [int(k) for k in ks]}
 
 
 def _merge_legends(specs, ncol, width_mm, title=None):
@@ -4118,10 +4035,21 @@ def _run_panel(args):
     specs = [_legend_spec(s, pal, args, args.legend_title[i] if i < len(args.legend_title) else None)
              for i, s in enumerate(args.legend)]
     if specs and args.legend_merge:
-        specs = [_merge_legends(specs, args.legend_ncol, W, args.legend_title[0] if args.legend_title else None)]
+        merged_title = args.legend_title[0] if args.legend_title and not args.legend_no_title else None
+        specs = [_merge_legends(specs, args.legend_ncol, W, merged_title or None)]
+    legend_gap, legend_pad = getattr(args, "legend_gap_mm", None), getattr(args, "legend_pad_mm", None)
+    for flag, value in (("--legend-gap-mm", legend_gap), ("--legend-pad-mm", legend_pad)):
+        if value is not None and not 0 <= value < float("inf"):      # also refuses nan and inf
+            raise UserFixableError(f"{flag} must be 0 or above: it is a space in mm")
     if specs:
-        with P.plt.rc_context({"legend.fontsize": pt["legend"], "legend.title_fontsize": pt["legend"]}):
-            P.place_legends(fig, specs, 0, -1.5, max_width=W_fig)
+        look = {"legend.fontsize": pt["legend"], "legend.title_fontsize": pt["legend"]}
+        if legend_pad is not None:       # matplotlib counts this space in units of the text size
+            look["legend.labelspacing"] = legend_pad / (pt["legend"] * 25.4 / 72)
+        with P.plt.rc_context(look):
+            P.place_legends(fig, specs, 0, -(1.5 if legend_gap is None else legend_gap), max_width=W_fig)
+    elif legend_gap is not None or legend_pad is not None or getattr(args, "legend_no_title", False):
+        log.warning("--legend-gap-mm, --legend-pad-mm and --legend-no-title act on the --legend legends below the "
+                    "images: no --legend is given")
     prefix = _out_prefix(args, "panel", args.images[0]) if args.out else \
         re.sub(r"\.png$", "", str(imgs[0])).rsplit(".", 1)[0] + ".panel"
     ov_out = _overview_record(ov) if ov else None
@@ -4135,6 +4063,14 @@ def _run_panel(args):
         extras["strip_mm"] = float(strip)
     if title_gap is not None:    # recorded only when given: the Record of other calls is as before
         extras["title_gap_mm"] = float(title_gap)
+    if legend_gap is not None:
+        extras["legend_gap_mm"] = float(legend_gap)
+    if legend_pad is not None:
+        extras["legend_pad_mm"] = float(legend_pad)
+    if getattr(args, "legend_no_title", False):
+        extras["legend_no_title"] = True
+    elif specs and "" in args.legend_title:      # an empty --legend-title: which legends have no heading
+        extras["legend_no_title"] = [i for i, s in enumerate(args.legend_title) if s == ""]
     if one_letter:               # recorded only when used: the Record of other calls is as before
         extras["one_letter"] = True
         if "tile_titles" in extras:

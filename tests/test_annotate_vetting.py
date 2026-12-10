@@ -313,8 +313,9 @@ def test_dry_run_plans_the_hexagon_export(two_models, run_json):
     assert code == 0, js
     r = js["result"]
     assert r["vetting"]["stability_models"] == ["t12-f4"]
-    assert any("export-polygon" in " ".join(map(str, c)) if isinstance(c, list) else "export-polygon" in str(c)
-               for c in r["commands"])
+    # the hexagons are read in Python (no outside program): the plan lists the read as a '# ' line
+    assert any(str(c).startswith("# read the hexagons of ") for c in r["commands"])
+    assert not any("export-polygon" in str(c) for c in r["commands"])
     assert not Path(f"{out}.vetting.tsv").exists()
 
 

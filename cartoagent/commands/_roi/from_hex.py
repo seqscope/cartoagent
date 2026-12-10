@@ -5,8 +5,9 @@ Labels: the top factor of each hexagon of a model (molecules.load_hexes on the C
 centres (--labels, columns x y and --label-col, µm in the Catalog frame; --sections-col fits the lattice per Tissue
 section). Outlines: cartoagent.hexgrid.layer_outlines; every hexagon centre of a label lies inside its outline.
 
-Region: the whole Sample, or -r / --bbox. A region is loaded padded by one hexagon pitch (pmpoint returns the
-hexagons cut at the region's edge, which would move their centres) and then filtered by hexagon centre.
+Region: the whole Sample, or -r / --bbox. A region is loaded padded by one hexagon pitch and then filtered by hexagon
+centre (the padding dates from the pmpoint route, where a hexagon cut at the region's edge came back with a moved
+centre; hexagons are now read once each, at their stored centre, and the padding changes nothing).
 
 Holes: pmpoint and punkst do not take interior rings, so each ROI is written with its exterior rings only; in
 <out>.rois.geojson every hole is also written as a separate feature with properties role: hole and parent: <title>

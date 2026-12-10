@@ -39,17 +39,21 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
-import pandas as pd
 
+from cartoagent import lite as _lite
 from cartoagent import paths, tools
 from cartoagent.annotate import scheme as S
 from cartoagent.errors import AmbiguousError, UserFixableError
 
 log = logging.getLogger("cartoagent")
 
+# The texts cartoagent adds to cartloader's prompt, the batches, the evidence table: cartoagent-lite's
+# (lite/cartoagent_lite/annotate_labels.py, moved there 2026-12-02; ADR 0022).
+_al = _lite.load("annotate_labels", needs=("FAMILY_NOTES", "layer_description", "ext_notes", "output_trailer",
+                                           "requests", "evidence_table", "json_default"))
+
 SCHEMA_VERSION = 2             # evidence JSON layout (annotate apply refuses older files)
-MAX_PANEL_LIST = 1000          # list the gene panel in the additions when it has at most this many genes
+MAX_PANEL_LIST = _al.MAX_PANEL_LIST   # list the gene panel in the additions when it has at most this many genes
 SAMPLE_SOURCES = ("auto", "pixel", "pmtiles", "fic")
 MOLECULE_KINDS = ("pmtiles", "fic")   # per-Sample profiles summed from molecules (markers.pseudobulk Routes)
 ORGANISMS = ("human", "mouse")
@@ -80,23 +84,7 @@ def register_extension(fn):
 # model family, sources of evidence
 # =====================================================================================================
 
-FAMILY_NOTES = {
-    "lda": ("- family: {model} is a pixel-level LDA model{shape} learned without cell segmentation and decoded "
-            "per molecule. Its factors are transcriptional programs: a factor may coincide "
-            "with a cell type, but it can also be a subcellular, cell-state or disease program. Name a cell type only "
-            "when the markers clearly mark one cell type; otherwise name the program or state."),
-    "cell": ("- family: {model} labels are Leiden clusters of segmented cells, i.e. cell types; their profiles are "
-             "the clusters' pseudobulk. Read \"factor\" as \"cluster\". Mixed clusters are common (spill-over from "
-             "neighbouring cells, doublets, a whole compartment in one cluster): say so in the label rather than "
-             "picking one type."),
-    "square": ("- family: {model} labels are clusters of fixed-size square bins (e.g. SpaceRanger 16 or 8 µm squares), "
-               "i.e. cell types; their profiles are the clusters' pseudobulk. Read \"factor\" as \"cluster\". A square "
-               "often spans parts of several cells, so clusters that mix neighbouring cell types are expected: say so "
-               "in the label rather than picking one type."),
-    "external": ("- family: {model} is an external model (for example single-cell clusters or another dataset's "
-                 "profiles projected onto these data). Its labels can be cell types or programs depending on how it "
-                 "was made: check the source, and ask the user when it is unclear. Read each label with that in mind."),
-}
+FAMILY_NOTES = _al.FAMILY_NOTES
 
 
 def layer_family(ds, ly):
@@ -145,17 +133,7 @@ def default_mode(family):
 
 
 def layer_description(ly, family):
-    if family == "cell":
-        if ly.kind == "cell":
-            return ("Leiden clusters of segmented cells (cell types); every molecule of a cell carries its cell's "
-                    "cluster, molecules outside cells are unlabelled")
-        return "Leiden clusters of segmented cells (cell types), their cluster profiles decoded per pixel"
-    if family == "square":
-        return ("clusters of fixed-size square bins (cell types, mixtures at bin boundaries); every molecule "
-                "carries its square's cluster")
-    if family == "lda":
-        return "transcriptional programs of a pixel-level LDA model, learned without segmentation, decoded per molecule"
-    return "labels of an external model (cell types or programs, depending on the source) decoded per molecule"
+    return _al.layer_description(family, ly.kind if family == "cell" else None)
 
 
 def _safe_path(fn, *a, **kw):
@@ -622,16 +600,8 @@ def build_evidence(ds, layer, out, organism=None, tissue=None, sample_tissue=Non
         run_extensions(ectx, add)
     evi["ext"] = {f: v for f, v in add["factors"].items() if v}
     evi["ext_keys"] = add["keys"]
-    reqs = []
-    batches = S.make_batches(usable, batch_size)
-    for i, b in enumerate(batches, 1):
-        name = f"batch{i:02d}"
-        stem = str(out) if len(batches) == 1 else f"{out}.{name}"
-        ext = ext_for_request(evi, add, stem, out, name, len(batches)) if extensions else None
-        req = S.build_request(ctx, b, name, ext)
-        reqs.append({"name": name, "factors": req[4], "prompt": f"{stem}.prompt.md",
-                     "annotations": f"{stem}.annotations.json", "text": S.prompt_text(req[1], req[2])})
-    evi["batches"] = reqs
+    evi["batches"] = _al.requests(evi, ctx, usable, batch_size, out, add if extensions else None,
+                                  APPLY_COMMAND, AGENT_RULES)
     evi["names"] = name_sources(ds, ly.id, factors)
     return evi
 
@@ -671,59 +641,16 @@ def _colors(ds, ly):
 
 def ext_notes(evi, add):
     """The block under scheme.EXT_HEADING: family note, Layer and sources, gene panel, then the extensions."""
-    model = evi["model_id"]
-    m = re.fullmatch(r"t(\d+)-f(\d+)", str(model))
-    shape = f" ({m.group(1)} um hexagons, {m.group(2)} factors)" if m else ""
-    lines = [FAMILY_NOTES.get(evi["family"], FAMILY_NOTES["external"]).format(model=model, shape=shape)]
-    prof = Path(evi["sources"]["model"]).name if evi["sources"]["model"] else "none"
-    de = evi["sources"]["de"]
-    de = Path(de).name if de and Path(de).exists() else de
-    lines.append(f"- layer: dataset {evi['dataset']}, layer {evi['layer']} ({evi['layer_description']}; "
-                 f"{evi['n_labels']} labels). Profiles: {prof}; DE: {de}.")
-    if evi["sources"].get("evidence_source"):
-        lines.append(f"- evidence_source: {evi['sources']['evidence_source']}.")
-    if evi["samples"]:
-        lines.append("- per-sample profiles (distribution, markers_by_sample): " + "; ".join(
-            f"{s}: {v['what']}" for s, v in evi["sources"]["samples"].items()) + ".")
-    genes = evi["panel_genes"]
-    if len(genes) <= MAX_PANEL_LIST:
-        lines.append(f"- gene panel ({len(genes)} genes in the profiles; genes absent from this list cannot appear in "
-                     f"any evidence): {', '.join(genes)}")
-    else:
-        lines.append(f"- gene panel: {len(genes)} genes (whole transcriptome or a large panel; not listed).")
-    nm = evi.get("not_measured") or {}
-    if nm.get("factors"):
-        lines.append(f"- NOT MEASURED HERE: {nm['n_not_measured']} of the {nm['n_model_genes']} genes in these "
-                     "profiles are not measured in this Dataset (not on its gene panel). They describe the data "
-                     "the profiles were made from, not this tissue. The marker genes concerned, per factor, are "
-                     "listed below: you may read them as a hint to the identity, but never put one in a label or "
-                     "an alias, and do not cite it as seen in these data. "
-                     + "; ".join(f"{f}: {', '.join(g)}" for f, g in nm["factors"].items()))
-    if add["notes"]:
-        lines.append(f"- cartoagent: a trailing \"{S.EXT_KEY}\" key on a factor line holds evidence computed by "
-                     "cartoagent:")
-        lines += add["notes"]
-    return f"\n\n{S.EXT_HEADING}\n" + "\n".join(lines) + "\n"
+    return _al.ext_notes(evi, add)
 
 
 def output_trailer(evi, stem, out, name, n_batches):
     """The block under scheme.EXT_RULES_HEADING: AGENT_RULES, where to write the answer, and the schema."""
-    ann = f"{stem}.annotations.json"
-    if n_batches == 1:
-        nxt = f"    {APPLY_COMMAND} {ann}"
-    else:
-        allf = " ".join(f"{out}.batch{i:02d}.annotations.json" for i in range(1, n_batches + 1))
-        nxt = (f"This is {name} of {n_batches}; the other batches have their own prompt files. When every batch "
-               f"has its file, run:\n    {APPLY_COMMAND} {allf}")
-    rules = "".join(r.rstrip("\n") + "\n" for r in AGENT_RULES)
-    return (f"\n\n{S.EXT_RULES_HEADING}\n{rules}Output: write only the JSON object required by the schema below to "
-            f"`{ann}` (UTF-8). Then run:\n{nxt}\n\nResponse schema (JSON Schema):\n```json\n"
-            f"{json.dumps(evi['schema'], indent=1)}\n```")
+    return _al.output_trailer(evi, stem, out, name, n_batches, APPLY_COMMAND, AGENT_RULES)
 
 
 def ext_for_request(evi, add, stem, out, name, n_batches):
-    return {"notes": ext_notes(evi, add), "factors": add["factors"],
-            "trailer": output_trailer(evi, stem, out, name, n_batches)}
+    return _al.ext_for_request(evi, add, stem, out, name, n_batches, APPLY_COMMAND, AGENT_RULES)
 
 
 def name_sources(ds, layer_id, factors):
@@ -752,50 +679,8 @@ def name_sources(ds, layer_id, factors):
 
 # ---------------------------------------------------------------- evidence files
 
-def _flat(v):
-    if isinstance(v, (list, tuple)):
-        return ",".join(map(str, v))
-    if isinstance(v, dict):
-        return json.dumps(v, ensure_ascii=False)
-    return v
-
-
-def evidence_table(evi):
-    """One row per factor: cartloader's evidence plus the cartoagent additions (no names). An addition's dict value
-    becomes one column per item (<key>_<item>), a list a comma list."""
-    rows = []
-    usable = set(evi["usable"])
-    for p in evi["profiles"]:
-        f, ev = p["factor"], p["evidence"]
-        r = {"factor": f, "usable": f in usable, "abundance": ev.get("abundance", ""),
-             "share": round(ev["share"], 6) if "share" in ev else "", "de_support": ev.get("de_support", ""),
-             "n_de": ev.get("n_de", ""), "distribution": ev.get("distribution", ""),
-             "found_in": ",".join(ev.get("found_in_samples", [])), "marker_genes": ",".join(p["marker_genes"]),
-             "specificity": ",".join(f"{g}:{c}" for g, c in ev.get("marker_specificity", {}).items()),
-             "markers_by_sample": "; ".join(f"{s}: {','.join(g)}" for s, g in ev.get("markers_by_sample", {}).items())}
-        miss = ((evi.get("not_measured") or {}).get("factors") or {}).get(str(f))
-        if miss:
-            r["not_measured"] = ",".join(miss)
-        for key, v in (evi.get("ext") or {}).get(f, {}).items():
-            if isinstance(v, dict):
-                for sub, x in v.items():
-                    r[f"{key}_{sub}"] = _flat(x)
-            else:
-                r[key] = _flat(v)
-        rows.append(r)
-    return pd.DataFrame(rows)
-
-
-def _json_default(o):
-    if isinstance(o, np.integer):
-        return int(o)
-    if isinstance(o, np.floating):
-        return None if not np.isfinite(o) else float(o)
-    if isinstance(o, np.ndarray):
-        return o.tolist()
-    if isinstance(o, (set, frozenset)):
-        return sorted(o)
-    return str(o)
+evidence_table = _al.evidence_table
+_json_default = _al.json_default
 
 
 def write_evidence(evi, out):

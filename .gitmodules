@@ -10,3 +10,6 @@
 	path = extern/spatula
 	url = https://github.com/seqscope/spatula
 	ignore = dirty
+[submodule "lite"]
+	path = lite
+	url = https://github.com/seqscope/cartoagent-lite.git

@@ -4,7 +4,7 @@
     cartoagent hosts DATASET -l MODEL --genes G,G [--sample S|all] -o OUT
 
 Factor mode (-k) reads the model's hexagons (molecules.load_hexes on the --source Route: a Run directory's
-<s>.<m>.results.tsv.gz, or pmpoint export-polygon of the Catalog's hexagon PMTiles; the whole Sample unless --roi;
+<s>.<m>.results.tsv.gz, or the Catalog's hexagon PMTiles, every hexagon once; the whole Sample unless --roi;
 the provenance records the Route) and writes, per Sample (and ROI):
   <out>.hosts.tsv          factor name sample roi n_hex share lead lead_name fraction hex_fraction enrichment
                            lead_hexes rank: k's posterior summed by each hexagon's lead Factor (k excluded from its

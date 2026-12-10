@@ -53,7 +53,7 @@ def cells_cat(env):
     unlabelled = "#x\ty\tcell_id\ttopK\n910\t4010\tc1\t\n950\t4050\tc2\tNA\n"
     (rdir / "cl-cells.box60.tsv").write_text(unlabelled)
     (rdir / "cl-cells.tsv").write_text(unlabelled)
-    (rdir / "cl-boundaries.tsv").write_text(
+    (rdir / "cl-outlines.tsv").write_text(
         "X\tY\tVertices\tcell_id\ttopK\n910\t4010\t[[905,4005],[915,4005],[915,4015],[905,4015]]\tc1\t2\n"
         "950\t4050\t[[945,4045],[955,4045],[955,4055],[945,4055]]\tc2\tNA\n")
     for name in ("genes_all", "cl-cells.box60", "cl-cells"):
@@ -96,11 +96,11 @@ def test_no_layers_with_several_models_asks(cells_cat):
         L.parse_layer_list(None, None)
 
 
-@pytest.mark.parametrize("content", ["", "X\tY\tVertices\ttopK\ttopP\t0\t1\t2\t3\n"])
-def test_load_hexes_empty_roi(cells_cat, content):
-    """export-polygon writes 0 bytes (or a header only) when no hexagon meets the ROI: an empty table, no KeyError."""
+def test_load_hexes_empty_roi(cells_cat):
+    """No hexagon meets the ROI: the cached table (<model>-hexagons.tsv, one row per hexagon) holds a header only,
+    and load_hexes gives an empty table, no KeyError. The reader itself is tested in test_hexagons_once.py."""
     ds, rdir = cells_cat
-    (rdir / "t12-f4-hex.tsv").write_text(content)
+    (rdir / "t12-f4-hexagons.tsv").write_text("id\tx\ty\ttopK\ttopP\t0\t1\t2\t3\n")
     h = M.load_hexes(ds, model="t12-f4", bbox=BOX)
     assert len(h) == 0 and list(h.columns) == ["roi", "x", "y", "topK", "topP", 0, 1, 2, 3]
 

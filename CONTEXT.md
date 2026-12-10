@@ -367,8 +367,40 @@ A saved CartoScope session, identified by an id and opened by its link: the Data
 with their colours and every ROI of the session. It names a view, not a Dataset. A Bookmark is saved Public or
 Unlisted; Unlisted means not listed, and anyone with the id can open it. cartoagent reads Bookmarks only when the
 user has set up the read, and saves one only in the user's browser, with the user's approval for that Bookmark,
-always Unlisted.
+always Unlisted. A Bookmark kept as a file is a Bookmark file.
 _Avoid_: saved session, snapshot, save point
+
+**Bookmark file**:
+The JSON file CartoScope downloads and uploads with no account (Save and share current work > Offline > Download;
+the Bookmark button of the catalog page): the same Dataset, view, layers and ROIs as a Bookmark, kept as a local
+file. cartoagent writes one from Bookmark settings with no browser, checks one against the analysis and reads one
+back into ROI files (`cartoagent bookmark`). Writing one, and opening it in a CartoScope page that is not signed
+in, need no approval.
+_Avoid_: offline bookmark (in prose), session file, bookmark JSON
+
+**Bookmark settings**:
+The small YAML file a Bookmark file is written from: a title, the Dataset by its Catalog address (or an Alias),
+the layers to show bottom first, the ROI files and the view. It lives in the Runbook beside the ROI files it names.
+_Avoid_: bookmark config, bookmark spec
+
+**Help video**:
+A short video that shows how to do one task in CartoScope: a title card, the real actions in the page with a cursor
+and callouts, a caption per step, a spoken voice-over when the user asks for one, and the session at the end as a
+Bookmark file when the site offers one. It is
+recorded by `cartoagent video record` from a Step file, in a hidden browser that is not signed in, and can be
+recorded again at any time. It lives in an Item folder of a Runbook like a Display item, but it is not one: two
+recordings of a live site never have the same pixels, so it is checked by replaying its steps
+(`cartoagent video check`), not by comparing images. The Report links it and never embeds it.
+_Avoid_: screencast, demo, tutorial (for the file), movie
+
+**Step file**:
+The YAML file a Help video is recorded from: the Dataset, the window size, the pace, an optional voice-over, and
+the list of steps. A step is one action a user would do in CartoScope (add a layer or a gene, change a layer's mode,
+highlight a factor, zoom to a place given in um, draw an ROI, open the ROI statistics, click a named control) with
+an optional caption and an optional spoken sentence (`say:`). A step marked `show: false` is done but cut from the
+video: a setup step. The agent writes the Step file after exploring; the exploring itself is not recorded.
+`cartoagent video from-bookmark` writes a Step file that rebuilds a Bookmark file by hand.
+_Avoid_: storyboard, script (it is not code), scenario
 
 ### Knowledge
 
@@ -383,6 +415,11 @@ the user), with any long reference material in its own folder; it names no speci
 is the file `skills/<name>/SKILL.md` of the checkout, linked into the folders where each Agent looks for skills;
 an Agent that does not find it there reads the file itself.
 _Avoid_: workflow, recipe
+
+**cartoagent-lite**:
+The package cartoagent is built on: a plugin that needs no install, with the code and the Skills both packages
+share. In a checkout it is the folder `lite/` (a git submodule).
+_Avoid_: carto-ops (its former name)
 
 **Runbook**:
 One worked analysis of named Catalogs: the prompt that started it, saved word for word, the notebooks that are

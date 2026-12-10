@@ -48,7 +48,7 @@ id ([Datasets and Catalogs](../concepts/datasets.md)). The commands are grouped 
 | `profile`, `plot profile`, skill `gradient-profiles` | gradient profiles along an axis | `profile axis`, `plot profile`, `profile distance / meta / band / axis-options / axis-pick` landed; the skill `gradient-profiles` landed |
 | skills `display-items`, `visium-hd`, `register-dataset` | figure packaging, Visium HD specifics, deploying a Dataset | `display-items` landed (`figures`, `plot panel --print-width-mm`); `visium-hd` landed; `register-dataset` Tier 4 (the deploy guides landed) |
 | `align.py` (`Rigid`, `search_rigid`) | rigid alignment of serial sections | landed (foundations): `align search / apply` |
-| skill scripts `resolution_summary.py` (compare-annotations), `composition_shift.py` (compare-conditions) | per-ROI resolution summaries (effective number of labels, label splits) from composition and crosstab tables; per-Factor composition fold changes between two conditions | `composition_shift.py`: landed as `da samples --descriptive`; `resolution_summary.py`: landed as a compare-annotations skill script |
+| skill scripts `resolution_summary.py` (compare-annotations), `composition_shift.py` (compare-conditions) | per-ROI resolution summaries (effective number of labels, label splits) from composition and crosstab tables; per-Factor composition fold changes between two conditions | `composition_shift.py`: landed as `da samples --descriptive`; `resolution_summary.py`: landed as a compare-annotations skill script (`skills/compare-annotations/reference/cartoagent/`) |
 | the `fic` route (raw FICTURE2 outputs) | reading a fit's local binary outputs | first left out; landed later as the fic route of a local Run directory ([below](#the-local-ficture2-route-landed)) |
 
 ## Foundations for Tiers 2 and 3 (landed)
@@ -75,7 +75,7 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
     `roi concordance`)
   - Conditional = `pseudobulk --hard --long` (roi1Count / roi2Count, argmax rule measured 2086/2090) plus
     `de region` or `markers --compare` for fold and p-value (landed;
-    skills/compare-conditions/reference/cartoscope-conditional.md)
+    skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md)
   - crosstab pooling across Samples (`crosstab --samples --pool-samples`), segmentation metrics (`composition
     --seg-metrics`), class evidence (`composition --top-factors N --with-genes`) and the `--genes` molecule filter
     (landed)
@@ -91,9 +91,9 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
 - Browser:
   - browser modules `cartoagent/js/cartoscope/` (fiber, ui, roi_io, flows, burst; burst draw on the exact
     Web-Mercator transform) and `cartoagent cartoscope url / stage / script / serve` (landed; not yet checked live)
-  - skills `cartoscope-browser` and `review-in-cartoscope` (ROI GeoJSON, annotate-ROI, bookmark, burst draw, XR
-    segmentation) and `cartoscope script alias-upload` (landed); live re-validation on main.cartoscope.app still
-    open (`skills/cartoscope-browser/reference/compat.md` lists every row as `main: pending`)
+  - skills `cartoscope-roi-geojson` and `cartoscope-burst-draw`, shared with cartoagent-lite since 2026-11-30 (the
+    earlier `cartoscope-browser` and `review-in-cartoscope` were retired) and `cartoscope script alias-upload` (landed); live re-validation on main.cartoscope.app still
+    open (`skills/cartoscope-roi-geojson/reference/cartoagent/compat.md` lists every row as `main: pending`)
   - AppSync bookmark read (landed, opt-in: `roi from-bookmark`)
   - browser Compare > Conditional is not ported: use `de region`
 - Runbook: section identification
@@ -114,7 +114,7 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
   `annotate-factors` landed; the spatial-annotation loop landed: annotview's region panels as `annotate view build
   --regions` (the regions of a Domain partition or a finished tissue-domains run: map, region evidence, label
   history, home-check lights, compare mode and alluvials) with the local CartoScope hand-off queue (`annotate view
-  handoff / handoff-done`), and the skill `annotate-regions`; `annotate packets`, `annotate gate` and `names release`
+  handoff / handoff-done`), and the skill `annotate-regions` (since 2026-12-02 the shared skill `spatial-annotation`); `annotate packets`, `annotate gate` and `names release`
   read a tissue-domains run's stable Tissue regions and its small and rescued program domains (`--regions RUN`),
   with the ids and key `annotate view build` records
 - Model choice among published K (landed: `models qc`, from carto-ops ksuggest and carto-ops-custom ms_ksel: region
@@ -156,7 +156,7 @@ Tiers 2 and 3 are complete apart from these items:
 Known gaps in what landed:
 
 - The CartoScope browser modules have not been checked live on main.cartoscope.app
-  (`skills/cartoscope-browser/reference/compat.md` lists every row as `main: pending`).
+  (`skills/cartoscope-roi-geojson/reference/cartoagent/compat.md` lists every row as `main: pending`).
 
 ## The local FICTURE2 route (landed)
 
