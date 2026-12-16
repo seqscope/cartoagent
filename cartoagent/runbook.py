@@ -1070,21 +1070,18 @@ def _page_numbers(path):
 def _check_numbers_shown(folder, meta, add):
     """A number that the Front page quotes in digits and that the Report shows nowhere: a reader cannot check
     it. Looked for in the answer (`summary:` of runbook.yaml) and in each result line of `steps:` in
-    summary/claims.yaml, against the words of the newest page of the Report (the Draft report when one waits,
-    else the Report). A warning, also under the public rules: the test reads words, so it can be wrong about a
+    summary/claims.yaml, against the words of the Report. A warning, also under the public rules: the test reads words, so it can be wrong about a
     number that is written another way in the Report, and it misses a small whole number that the Report
     happens to show somewhere else (a row of a table, a label id). Nothing is said while there is no such page,
     and a number cited as {{num:ID}} is not looked at (the Report notebook gives it)."""
     from cartoagent import pages
-    report = getattr(pages, "REPORT_PAGE", "summary/results/report.html")
-    draft = getattr(pages, "DRAFT_PAGE", "summary/results/report.draft.html")
-    page = next((r for r in (draft, report) if (folder / r).is_file()), None)
-    if page is None:
+    page = getattr(pages, "REPORT_PAGE", "summary/results/report.html")
+    if not (folder / page).is_file():
         return
     shown = _page_numbers(folder / page)
     if shown is None:
         return
-    name = "Draft report" if page == draft else "Report"
+    name = "Report"
 
     def missing(text):
         return [n for n in _numbers_in(text) if n.replace(",", "") not in shown]
@@ -1147,7 +1144,7 @@ def foreign_notebook_pages(folder):
 
 def _is_page(folder, path):
     """Whether a path is a page for the web browser that cartoagent writes or wrote: the Front page, the Prompt
-    page, the guide, the Report (or its Draft), or a page in a notebooks/ folder. A result file that happens to
+    page, the guide, the Report (or the Draft report an earlier version wrote), or a page in a notebooks/ folder. A result file that happens to
     be HTML (a flow diagram in results/) is not one."""
     from cartoagent import pages
     full = Path(os.path.normpath(path))
@@ -1448,40 +1445,9 @@ def _is_text(p):
     return p.suffix in _TEXT_SUFFIXES or p.name in ("README", "Makefile")
 
 
-def _draft_findings(files):
-    """How many findings the newest export left not re-checked: from the Record of the Draft report (tracked,
-    so it is there after a clone; a Draft written by an earlier version has it in the Report's Record), else
-    from the pending file in summary/cache/. None when none of them says."""
-    def count(pending):
-        claims = pending.get("claims") if isinstance(pending.get("claims"), dict) else {}
-        n = len(pending.get("report") or [])
-        for fs in claims.values():
-            fs = fs.get("findings") if isinstance(fs, dict) else fs
-            n += len(fs or [])
-        return n
-
-    for key in ("draft_record", "record", "pending"):
-        try:
-            obj = json.loads(files[key].read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(obj, dict):
-            continue
-        if key != "pending":
-            params = obj.get("params") if isinstance(obj.get("params"), dict) else {}
-            if params.get("draft") is not True or not isinstance(params.get("pending"), dict):
-                continue
-            obj = params["pending"]
-        n = count(obj)
-        if n:
-            return n
-    return None
-
-
 def _check_summary_page(folder, add):
     """The warnings about the Runbook's page. With summary/claims.yaml the page is the Report,
-    summary/results/report.html, written by `cartoagent report export`: one warning when there is none, and one
-    when a Draft report (summary/results/report.draft.html) is the newest export. A Runbook in the notebook
+    summary/results/report.html, written by `cartoagent report export`: one warning when there is none. A Runbook in the notebook
     layout without that file has no Report yet: when its summary/ holds a file, one warning says how the Report
     is started (a Runbook just made by `runbook new` gets none; the .gitkeep there does not count). Only a Runbook of the earlier layout (run.sh, or
     a summary notebook that still builds from report.yaml) is told about summary/report.html."""
@@ -1507,16 +1473,8 @@ def _check_summary_page(folder, add):
                                              "run `cartoagent report build` (skill session-report)"))
         return
     files = shapes.files(folder)
-    page, draft = f"{shapes.SUMMARY_DIR}/{shapes.REPORT_HTML}", f"{shapes.SUMMARY_DIR}/{shapes.DRAFT_HTML}"
-    if files["draft"].is_file():
-        n = _draft_findings(files)
-        count = "findings" if n is None else "1 finding" if n == 1 else f"{n} findings"
-        kept = "" if files["html"].is_file() else f" There is no Report yet ({page})."
-        add(Issue("warning", draft, f"the Report is a draft: {count} not re-checked.{kept} Run `cartoagent report "
-                                    f"export --runbook {reach(folder)}` to list them, look at each change, record "
-                                    "it with `cartoagent report recheck`, then export again (skill "
-                                    "session-report)"))
-    elif not files["html"].is_file():
+    page = f"{shapes.SUMMARY_DIR}/{shapes.REPORT_HTML}"
+    if not files["html"].is_file():
         add(Issue("warning", "summary/", f"no Report {page}: run `cartoagent report export --runbook "
                                          f"{reach(folder)}` (skill session-report)"))
     if files["html"].is_file():
@@ -1666,7 +1624,6 @@ def check(folder, public=None, include_transcripts=True):
         _check_notebooks(folder, public, rules, add)
         _check_notebook_state(folder, add, rules)
         _check_script_figures(folder, add, meta)
-        _check_claims_checked(folder, add)
         _check_left_behind(folder, meta, public, add)
     _check_pages(folder, rules, add)
     _check_old_pages(folder, rules, public, add)
@@ -1841,7 +1798,8 @@ def _check_pages(folder, rules, add):
                                            "cartoagent writes the page differently, so the page no longer shows "
                                            f"what would be written now. To write the pages again: "
                                            f"{index_cmd}"))
-    # a Report that was not exported yet (or a Draft that is gone) has a warning of its own: _check_summary_page
+    # a Report that was not exported yet has a warning of its own: _check_summary_page. The Draft report is a
+    # page an earlier version wrote; one left on disk is read like the Report until the next export removes it
     draft = REPORT_PAGE.replace("report.html", "report.draft.html")
     # a status file of an earlier version is never tracked, so a clone or a promoted copy has none
     known = (REPORT_PAGE, draft) + tuple(x for x in [getattr(_pages, "STATUS_FILE", None)] if x)
@@ -2277,41 +2235,6 @@ def run_elsewhere_sentence(folder, other):
     """What is said about a notebook whose run record names the Runbook `other`, with the one command."""
     return (f"this notebook was run in another Runbook ({other}), so its outputs were not made here. "
             f"Run: {run_without_outputs(folder)}")
-
-
-def claims_checked_elsewhere(folder):
-    """{name of the other Runbook: [claim ids]} for the claims whose newest re-check in
-    summary/claims.checked.json was recorded in another Runbook (`report recheck` writes the name of the
-    Runbook into each entry). Empty when the file is not there or cannot be read (another check says that),
-    and for entries written before the name was kept."""
-    from cartoagent.notebook import runfile
-    from cartoagent.report import shapes
-    folder = Path(folder)
-    try:
-        obj = json.loads(shapes.files(folder)["checked"].read_text(encoding="utf-8"))
-        claims = obj.get("claims") if isinstance(obj, dict) else None
-    except (OSError, ValueError):
-        return {}
-    own, out = runfile.runbook_name(folder), {}
-    for cid, c in (claims.items() if isinstance(claims, dict) else []):
-        checks = c.get("checks") if isinstance(c, dict) else None
-        last = checks[-1] if isinstance(checks, list) and checks else None
-        other = last.get("runbook") if isinstance(last, dict) else None
-        if isinstance(other, str) and other and other != own:
-            out.setdefault(other, []).append(str(cid))
-    return out
-
-
-def _check_claims_checked(folder, add):
-    """One error for each other Runbook that the re-checks of the claims were recorded in: the file was copied
-    here with the claims, so nobody read the claims against the results of this Runbook."""
-    from cartoagent.report import shapes
-    where = f"{shapes.SUMMARY_DIR}/{shapes.CHECKED_FILE}"
-    for other, ids in claims_checked_elsewhere(folder).items():
-        add(Issue("error", where,
-                  f"the claims were checked in another Runbook ({other}), so nobody has read them against the "
-                  f"results of this one: {', '.join(ids)}. Delete {where}, then run: cartoagent report export"
-                  f"{option(folder)} (it writes a Draft that lists every claim to read again here)"))
 
 
 def _check_left_behind(folder, meta, public, add):

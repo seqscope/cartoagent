@@ -42,7 +42,7 @@ def about_pages(out):
 # section 5.1 of the plan, without the commands that write the pages inside their own work
 LISTED = {"notebook new", "notebook run", "notebook backup",
           "figures add", "figures remove", "figures rename", "figures accept", "figures verify", "figures refresh",
-          "report recheck", "report convert", "annotate apply", "names approve", "roi review merge"}
+          "report convert", "annotate apply", "names approve", "roi review merge"}
 
 
 @pytest.fixture(autouse=True)
@@ -300,10 +300,10 @@ def test_a_failed_command_writes_nothing_except_a_failed_notebook_run(paged, run
     failed.result = {"failed": [{"notebook": "common/01-tiles/notebooks/01-tiles.ipynb"}]}
     # (`figures add` and `figures verify` also write after a failure: tests/test_figures_review.py)
     stand_ins(monkeypatch, {"figures rename": changing(paged, error=errors.UserFixableError("no such item")),
-                            "report recheck": changing(paged, error=errors.AmbiguousError("which claim?")),
+                            "report convert": changing(paged, error=errors.AmbiguousError("which notebook?")),
                             "notebook new": changing(paged, error=ValueError("a bug")),
                             "notebook run": changing(paged, error=failed)})
-    for command, exit_code in (("figures rename", 4), ("report recheck", 3), ("notebook new", 1)):
+    for command, exit_code in (("figures rename", 4), ("report convert", 3), ("notebook new", 1)):
         code, out = run_json(*command.split(), "--runbook", NAME)
         assert code == exit_code and about_pages(out) == []
         assert P.FRONT_PAGE in behind(paged), command
@@ -625,8 +625,8 @@ def test_report_export_writes_the_pages_in_the_order_the_links_need(session, wor
     assert code == 0, out
     res = out["result"]
     assert not [w for w in res["warnings"] + out["warnings"] if NOT_UPDATED in w]
-    page = root / "summary" / "results" / ("report.draft.html" if res["is_draft"] else "report.html")
-    assert page.is_file()
+    page = root / "summary" / "results" / "report.html"
+    assert page.is_file() and res["html"] == str(page) and not page.with_name("report.draft.html").exists()
     # an export creates the pages of a Runbook that had none
     for rel in (P.FRONT_PAGE, P.PROMPT_PAGE, P.SOURCES_FILE):
         assert (root / rel).is_file(), rel
@@ -640,7 +640,8 @@ def test_report_export_writes_the_pages_in_the_order_the_links_need(session, wor
         return max(i for i, p in enumerate(order) if p == str(root / rel))
     # the facts file, then the Prompt page, ... then the Front page
     assert first(P.SOURCES_FILE) < first(P.PROMPT_PAGE) < last(P.FRONT_PAGE)
-    assert page.stat().st_mtime_ns >= (root / P.PROMPT_PAGE).stat().st_mtime_ns
+    # (the Prompt page is written once before the Report page, and once more after it when its top bar gains
+    # the link to the Report, so its time says nothing here)
     assert (root / P.FRONT_PAGE).stat().st_mtime_ns >= page.stat().st_mtime_ns
     # so every link of the Report page to a page of the Runbook leads somewhere, the Front page among them
     text = page.read_text()
@@ -648,16 +649,10 @@ def test_report_export_writes_the_pages_in_the_order_the_links_need(session, wor
     assert hrefs == {"../../index.html", "../../prompt.html"}
     for href in hrefs:
         assert (page.parent / href).resolve().is_file(), href
-    # the Front page was written after the Report page, so it says which of the two there is
+    # the Front page was written after the Report page, so it links the Report
     front = (root / P.FRONT_PAGE).read_text()
-    assert ("report.draft.html" in front) == bool(res["is_draft"])
-
-    # `report recheck` is on the list: the Front page follows what was recorded
+    assert "summary/results/report.html" in front and "report.draft.html" not in front
     monkeypatch.setattr(P, "write_text", keep)
-    if res["is_draft"]:
-        code, out = run_json("report", "recheck", "--runbook", NAME, "--all", "--note", "Read again; it stands.")
-        assert code == 0, out
-        assert behind(root) == []
 
 
 def test_report_export_writes_no_page_with_the_switch_off(session, workspace, run_json, monkeypatch):

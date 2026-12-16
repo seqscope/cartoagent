@@ -61,7 +61,7 @@ Group and public repositories track the same parts of a Runbook:
 | `transcripts/` | yes (public only with your consent) | exported sessions: a Claude Code session filtered by cartoagent, a log of another agent with one JSON object per line written the same way, or the conversation another agent exported, kept as it is |
 | `common/<group>/` | yes: `notebooks/` (with the run files), `scripts/` and `results/` | the notebooks that are the analysis and what they make for others. When a group's `results/` holds a file over 10 MB or more than 50 MB in total, that folder is left out, and each command says so in one line |
 | `figures.yaml`, `items/` | yes | the figures manifest with its list of display items, and one folder per item: its notebook, the kept image in `results/`, `item.json` and `rebuild.sh` ([Reproducible display items](../guides/reproducible-display-items.md)) |
-| `summary/` | yes | the Report (`results/report.html`), its notebook, its words (`claims.yaml`), the record of re-checks (`claims.checked.json`). In a Runbook that still has a `report.yaml`: that file and `report.html` |
+| `summary/` | yes | the Report (`results/report.html`), its notebook, its words (`claims.yaml`). In a Runbook that still has a `report.yaml`: that file and `report.html` |
 | `cache/`, `backups/` at any depth (the `cache` link of a unit too) | **never** | working files, logs, the newest rebuild of each item, copies made before a repair |
 | `review/`, `previews/` of a unit | **never** | the review page with its image copies and the small copies of notebook pictures; copied with the Runbook to another computer, not committed or promoted |
 

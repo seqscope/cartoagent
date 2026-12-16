@@ -201,9 +201,9 @@ it works from any folder.
 - **Nothing is copied into `summary/`.** Images and tables stay where their notebook made them; the Report
   reads them there.
 - **The Report** (skill `session-report`): `cartoagent report export --runbook <name>` runs the Report notebook
-  and writes `summary/results/report.html`, or a Draft report (`report.draft.html`) when results changed since
-  the claims were last checked. `notebook run --all` does not export it: the Report is made on request. Never
-  link or quote a Draft.
+  and writes `summary/results/report.html`, every time: there is no draft of the Report and nothing to
+  approve. It prints what changed and warns when something behind the Report is not in order. `notebook run
+  --all` does not export it: export after the run.
 - **Display items.** An image the user keeps as a result (a Summary image, a figure for a paper) becomes a
   display item that anyone in the group can rebuild without an agent. From an image made while exploring:
   `cartoagent figures add <image> --runbook <name>`. Or write its notebook yourself: `cartoagent notebook new
@@ -262,13 +262,12 @@ sentence saying the commands were run in the shell instead.
 7. **The run, the pages and the checks**: `cartoagent notebook run --out-of-date --all --runbook <name>`,
    `cartoagent report export --runbook <name>`, `cartoagent runbook index <name>`, `cartoagent notebook status
    --strict --runbook <name>`, `cartoagent runbook check <name>`; the last two must pass. Before the export, read `claims.yaml` once against the prompt: every
-   question has its answer, and every answer its number. With a Report on record, the Front page shows the
-   findings of the Report and links a Draft that waits. Before the first Report it shows the findings of the
-   Draft, each with a "Draft" badge and a note not to quote them. When `claims.yaml` was edited after the
-   Draft was written, it shows no findings: export again. When the export writes a Draft, read each marked
-   claim again and record it (skill `session-report`, *A Draft report*), then export again, unless the user
-   asked for a draft.
-8. **Give the user the path of `index.html`**, and say when the Report is a Draft.
+   question has its answer, and every answer its number. The Front page shows the findings of the
+   Report as the last export wrote it; after an edit of `claims.yaml`, export again. When the export prints
+   numbers that moved, read the claims that quote them and update their wording or status yourself; when it
+   warns that something is not in order, run the command the warning gives (skill `session-report`, *Keeping
+   the claims up to date* and *When the export warns*). Then export again.
+8. **Give the user the path of `index.html`**, say which claims you changed, and name each warning that is left.
 
 `asks:` in `runbook.yaml` (optional) holds 4-6 sentences a reader could give the agent about this Runbook, with
 its own names. Write each without "In the Runbook <name>,": the Front page prints those words once. Without `asks:` the Front page writes three or four sentences of its own that use the Runbook's names (a
@@ -315,20 +314,20 @@ what it is") and wants that one thing changed, with the Report brought up to dat
    one differs, show the kept image, the new one and the difference image (`cartoagent figures review --runbook
    <name>` writes one local page with all three for every item); `cartoagent figures accept <item>` only on the
    user's word.
-7. **The Report:** `cartoagent report export --runbook <name>`. A figure or number behind a claim that was made
-   again from different data gives a Draft report with that claim marked: this is intended.
-8. **On a Draft, read each marked claim again** against the new results (skill `session-report`, *A Draft
-   report*). A claim that still holds as written: record it without asking (`cartoagent report recheck --claim
-   <id> --note "..."`) and say so in your reply. A claim whose wording or status should change: propose the new
-   wording and wait for the user's word before you save it. Then export again.
+7. **The Report:** `cartoagent report export --runbook <name>`. It writes the Report and prints each number
+   that moved.
+8. **Read each claim that quotes a changed number or figure** against the new results (skill `session-report`,
+   *Keeping the claims up to date*). A claim that still holds as written stays. A claim whose wording or status
+   no longer fits: change it in `claims.yaml` yourself, export again, and say in your reply what it said
+   before and what it says now.
 9. **End with what changed, what did not, and where to look:** the one cell (before and after), what ran, the
-   image before and after, each re-check you recorded with its note, what you left alone (names, regions, the
+   image before and after, each claim you reworded or whose status you changed, what you left alone (names, regions, the
    other figures, any kept image not accepted), and the three places to open: `index.html` in the Runbook
    folder, the figure's card in the Report, and the notebook (the line to type: `cartoagent notebook open
    <notebook path> --runbook <name>`).
 
 Stop and ask: before a change that makes many notebooks run, before `figures accept`, before a name changes,
-before the wording or status of a claim changes, and when the request has two readings.
+and when the request has two readings.
 
 **"Undo the last change to `<notebook>`"** means: put back the backup made before that change, then run what is
 out of date.
@@ -341,8 +340,8 @@ out of date.
    (label `before-restore`), then puts back the unit's `notebooks/`, `scripts/` and `results/`; so the undo
    can itself be undone, and nothing the user did since is lost.
 3. `cartoagent notebook run --out-of-date --all --runbook <name>`: the notebooks that read its results run
-   again. Then steps 6 to 9 as above: verify the Display items, export the Report, read again each claim a
-   Draft marks, and end with what was put back and where to look.
+   again. Then steps 6 to 9 as above: verify the Display items, export the Report, read each claim that
+   quotes a changed number, and end with what was put back and where to look.
 
 ## The pages for people
 
@@ -360,7 +359,7 @@ is no HTML page of a notebook and no `guide.html`. The pages are local files; ne
   `cartoagent figures review` writes (skill `display-items`). That page is a working page, not a fourth page of
   the Runbook: it stays in `review/`, and a promoted or public Runbook never shows the note.
 - **They are brought up to date by the commands** that change what they list (`notebook new | run`, `notebook
-  backup --restore`, the `figures` commands, `report export | recheck | convert`, `annotate apply`, `names
+  backup --restore`, the `figures` commands, `report export | convert`, `annotate apply`, `names
   approve`, `roi review merge`, `runbook share | commit | promote`), once the Runbook has its Front page
   (`runbook new` and `report export` create it). They also keep the first cell of the Report notebook up to
   date, and touch no other cell. A failure there is one warning line and never changes the command's exit code.
@@ -405,12 +404,11 @@ still the record. Never use an export that uploads the conversation (a share lin
 
 **`runbook check` fails** (so does a commit or a Promotion) on any notebook, also one that nothing reads, whose
 file does not hold the outputs of its run: never run as a whole, cells that hold no stored output (run one at
-a time, or cleared in an editor), a last run that did not store them (`--no-save`), or "this notebook was run in another Runbook (NAME)" (also "the claims were checked in another Runbook"). The message gives the
+a time, or cleared in an editor), a last run that did not store them (`--no-save`), or "this notebook was run in another Runbook (NAME)". The message gives the
 command; run it. It also fails when `summary/results/report.html` was not written by `cartoagent report export`.
 
 **It warns** about a notebook that ran and was edited since, each display item that is not verified (`items/:
-display item <item>: not checked yet ...`, or how many pixels its rebuild differs by), a Draft report that is
-the newest export (run `cartoagent report export --runbook <name>` and follow skill `session-report`), a page
+display item <item>: not checked yet ...`, or how many pixels its rebuild differs by), a page
 that is behind (run `cartoagent runbook index <name>`), a local link, on a page, in a stored output or in a
 note, whose file is not there (run the notebook that makes the file, or correct the note), and figures of the
 Report that "were drawn by the script ..., not by a cartoagent command" (one line per script): when one is a
@@ -470,13 +468,13 @@ members' work (`git -C groups/<repo> pull --ff-only`) and to push.
 
 Use `rsync`, never `zip` or `scp -r` (they follow the `cache` links): `cartoagent runbook copy-rules <name>
 --out leave-out.txt --to <dest>` writes the leave-out list and the `rsync` line. A copy without its cache says "the cache was not copied" to `notebook run`,
-`figures review | accept` and `report recheck`: use the original computer. Old layout: `runbook move-cache <name>`.
+`figures review | accept`: use the original computer. Old layout: `runbook move-cache <name>`.
 
 ## Don'ts
 
 - Don't put Dataset-specific facts into `skills/`; they belong in the Runbook.
 - Don't move results or data into tracked folders to make the Report complete. Run the notebook that makes them.
-- Don't edit `summary/claims.checked.json` by hand, and don't link, quote or promote a Draft report.
+- Don't hand over a Report whose export warned that something is not in order without naming each warning.
 - Don't hand over a notebook that was not run, and don't start a `report.yaml` or write a page with `report
   build` in the `summary/` of a Runbook that has notebooks: its Report is written by `report export`.
 - Don't edit a file in a `results/` folder, `item.json`, `rebuild.sh` or a run file (`*.run.json`) by hand:

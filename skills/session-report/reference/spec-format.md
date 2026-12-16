@@ -21,12 +21,12 @@ take paths under its top-level `results/`, `commands:` may name `run.sh`, and `p
 `["results/**/*.provenance.json"]`.
 
 ```yaml
-title: "<runbook>: <one line>"
+title: "<the question, understandable alone>"
 runbook: <name>
 round: 2                          # bump each round; build diffs against the previous round
 date: 2026-11-03                  # default today
 summary: |                        # markdown-lite: **bold**, *italic*, `code`, [a](url), - lists
-  What was asked, what was done this round, the headline with {{num:frac_a}}.
+  The answer: one short paragraph of paper prose, **key phrases** bold, numbers as {{num:frac_a}}.
 context: {Dataset: "<alias> (<Dataset id>), Sample <sample>", Layers: "<model>, <cm>-cell"}
 numbers:
   frac_a:
@@ -60,9 +60,22 @@ commands: [{title: "run every notebook", text: "cartoagent notebook run --all --
 provenance: ["common/*/results/**/*.provenance.json", "items/*/results/*.provenance.json"]
 ```
 
+## The optional parts of the page
+
+A spec may also hold the keys that shape the page for a reader who was not in the session: `kicker`,
+`key_counts`, `source`, `introduction` (`question`, `approach`, `follows`), `terms` and `limits` at the top;
+`glance`, `strength`, `figure`, `look` and `crop` in a claim (`figure:` names an item of `items:`); `prompt` and
+`settles` in an entry of `questions:`. They are the same keys as in `claims.yaml`:
+[cells-and-claims.md](cells-and-claims.md), *The optional parts of the page*, has the example, and the skill
+says what to write in each. A spec without them builds the page it always built. On this route the page has an
+introduction only when the spec gives one (there is no saved prompt to fall back on), and `report check` gives
+no notes about missing parts.
+
 ## Rules the checker enforces
 
 - Every path exists; every `{{num:}}`, `{{item:}}`, `{{claim:}}` is defined; statuses are valid.
+- An optional part of the wrong shape is an error (`strength` other than solid, suggestive or exploratory; a
+  `crop` that is not two numbers from 0 to 1; a claim's `figure` that is not in `items`).
 - A `row:` filter matching 0 or > 1 rows is an error: add columns (e.g. `layer`, `sample`) until it is unique.
 - `value:` next to `tsv:` must agree within `tol`, else error. `value:` alone is allowed but flagged unchecked.
 - Typed percentages in summary, statements and questions are warnings: cite them as `{{num:}}`.

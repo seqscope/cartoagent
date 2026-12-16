@@ -270,8 +270,8 @@ def test_reads_of_each_call_are_the_files_of_the_table_and_nothing_else(fx, monk
     assert reads_of(fx, S.CELL_JUDGEMENT) == [{S.NAMES, S.NAMES_RECORD}]
     for i in (*S.CELL_CLAIMS, S.CELL_LEAD):
         assert reads_of(fx, i) == [{CLAIMS_REL}]
-    # no cell reads the record of re-checks
-    assert not any(f["path"].endswith(shapes.CHECKED_FILE) for e in obj["steps"] for f in e["reads"])
+    # no cell reads the record of re-checks that an earlier version kept
+    assert not any(f["path"].endswith(shapes.OLD_CHECKED_FILE) for e in obj["steps"] for f in e["reads"])
 
 
 def test_figure_with_a_caption_file_reads_it(fx, monkeypatch, shown):

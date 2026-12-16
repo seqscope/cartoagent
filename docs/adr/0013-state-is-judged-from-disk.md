@@ -46,6 +46,9 @@ being repaired to a dated backup (the snapshot). `cache/` is not copied, because
 
 ## Decided with the Report (2026-11-16)
 
+Since [0024](0024-no-draft-report-the-export-always-writes-the-report.md) there is no Draft report. Read "makes
+a Draft report" below as "gives a warning of the export", and "no re-check clears it" as "the warning stays".
+
 - **Exploration notebooks do not count when a Report is exported.** An exploration notebook that was edited, or
   that reads something that has changed, does not make the Report a Draft report: nothing reads what it makes,
   so no claim can rest on it.

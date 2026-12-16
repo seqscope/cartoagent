@@ -1,16 +1,21 @@
-"""`cartoagent report export`: from a Clean run of the Report notebook to the Report, or to a Draft report.
+"""`cartoagent report export`: from a Clean run of the Report notebook to the Report.
 
     result = run(root)                      root: the Runbook folder
-    lines(result)                           what the command prints: one line per finding, then, as the last
-                                            lines, the page that was written and what to do next
+    lines(result)                           what the command prints: what changed since the last export, then,
+                                            as the last lines, the page that was written
 
-What `run` does, in this order (steps 2 to 5 of the export; finding the Runbook is the command's part):
+The export always writes the Report (ADR 0024). Nothing is held back for approval: there is no draft page and
+no record of claims read again. What the export finds is said, not enforced: what changed (printed against the
+last export; shown in the page's "Changes" part against the round before), and what is not in order behind the Report (printed as
+warnings, and shown in the warnings block of the page, each with the command that fixes it).
+
+What `run` does, in this order (finding the Runbook is the command's part):
 
   Before anything is run or written: every other required notebook must hold the outputs of its run
   (`need_outputs`). When one was never run, or has cells with no stored output, the export stops with exit
-  code 4 and writes no page, neither the Report nor a Draft: a page would rest on results no notebook made. A
-  notebook that was run and is out of date is another matter: that is a finding, and makes a Draft. The Report
-  notebook itself is judged the same way right after its own run (step 1).
+  code 4 and writes no page: a page would rest on results no notebook made. A notebook that was run and is out
+  of date is another matter: that is a warning, and the page is written. The Report notebook itself is judged
+  the same way right after its own run (step 1).
 
   0. Brings the first cell of the Report notebook up to date (`cartoagent.pages.report_cell`) before the
      notebook is run. (A new Report changes the numbers that cell quotes, so it is brought up to date once
@@ -21,25 +26,23 @@ What `run` does, in this order (steps 2 to 5 of the export; finding the Runbook 
      the notebook stops here with the cell's message, and no page is written.
   2. Builds today's spec and numbers from the collected file and claims.yaml (`collect.to_spec`) and runs
      today's checks. An error other than a MISSING number stops here.
-  3. Reads the notebook status and asks `changes.pending` what changed since each claim was last checked;
-     writes `summary/cache/report.pending.json` (the findings and one key per claim).
+  3. Reads the notebook status and asks `changes.problems` what is not in order: a notebook out of date or
+     failing, a Display item that fails its check, a number that could not be read, a table or image changed
+     by hand. Each is one warning, first on the list.
   4. Writes `summary/sources.json` (`write_sources`): for each figure, flow, table and number of the Report
      notebook, the file, the notebook and step that made it, the Judgement files it rests on and the claims it
-     stands behind. It is a tracked file with no date in it, written before the page (a Report or a Draft) and
-     only when its text differs, with the text of each number; the Front page is written from it.
-     Nothing pending: writes `summary/results/report.html`, the round snapshot (`round-NNN.json` and
-     `round-NNN.spec.yaml`, a copy of claims.yaml) and removes `report.draft.html`. Something pending: writes
-     `summary/results/report.draft.html`, no snapshot, and puts the "newer results exist" line at the top of
-     the kept `report.html` when there is one.
-  5. The small copies in summary/ (`copy=` of a figure's cell). The Report: writes each one that is missing
-     or whose image has another hash than the one the last export stored. A Draft: writes only a copy that is
-     missing, and leaves every other one as the last Report wrote it, so that the copies show what the
-     Report shows, not results that nobody has read again (the Draft's Record repeats the stored row of a
-     copy it left alone). Either way a file of that name that no export wrote is left as it is, with a
-     warning. Then a Record: `summary/results/report.report.provenance.json` for the Report,
-     `summary/results/report.draft.report.provenance.json` for a Draft. A Draft export leaves the Report's
-     Record as it is, so that Record always describes the Report on disk; the Draft's Record is removed with
-     the Draft. The printed lines name the copies written.
+     stands behind. It is a tracked file with no date in it, written before the page and only when its text
+     differs, with the text of each number; the Front page is written from it.
+     Then `summary/results/report.html` and the round snapshot (`round-NNN.json` and `round-NNN.spec.yaml`, a
+     copy of claims.yaml). The files an earlier version left are removed: `report.draft.html`, its Record and
+     `cache/report.pending.json`.
+  5. The small copies in summary/ (`copy=` of a figure's cell): each one that is missing or whose image has
+     another hash than the one the last export stored is written. A file of that name that no export wrote is
+     left as it is, with a warning. Then the Record, `summary/results/report.report.provenance.json`. The
+     printed lines name the copies written.
+
+`strict=True` (`--strict`): everything is written as above, then the export raises (exit code 4) when step 3
+found something. It is for a script that must not go on with a Report whose results are not in order.
 
 The images of the page are encoded once: `summary/cache/embedded/` keeps each image as the page embeds it,
 under the hash of the image file and the size limits, so an export after which no image changed encodes
@@ -49,10 +52,9 @@ A saved file a claim rests on that has no Record of what it was made from is nam
 notes of the page (`no_basis_lines`): a change of its evidence cannot be found.
 
 `write_page=False` is `report check` on this route: steps 1 to 3 only (it does run the Report notebook, and
-writes the collected file and the pending file).
+writes the collected file).
 
-A number collected as MISSING always makes a Draft: when `changes.pending` names no finding for it, one
-`number-gone` finding is added to the findings of the whole Report.
+`summary/claims.checked.json`, which an earlier version kept, is never read and never written.
 
 The page is a LOCAL file. Nothing here uploads or publishes.
 """
@@ -65,7 +67,6 @@ import shlex
 from pathlib import Path
 
 from cartoagent import errors, tools
-from cartoagent.report import claims as C
 from cartoagent.notebook import layout
 from cartoagent.report import collect, shapes
 from cartoagent.report import history as H
@@ -98,8 +99,7 @@ def no_basis_lines(root, spec):
     apply --names-out` and `annotate verify --merge` are typed in the shell and write their Record beside the
     annotations, not beside the Names table (`changes.records_elsewhere`)."""
     from cartoagent.report import changes
-    find = getattr(changes, "no_recorded_basis", None)
-    found = find(root, spec.collected, spec.words) if find else {}
+    found = changes.no_recorded_basis(root, spec.collected, spec.words)
     if not found:
         return []
     ids = list(dict.fromkeys(cid for cids in found.values() for cid in cids))
@@ -109,8 +109,8 @@ def no_basis_lines(root, spec):
     shown = ", ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "")
     return [f"{len(names)} saved file(s) that {who} rest{'s' if len(parts) == 1 else ''} on have no Record of "
             "what they were made from "
-            f"({shown}). A change of such a file itself is found and makes a Draft; a change of the evidence "
-            "behind it is not found. Nothing has to be run again for this, and a file written by hand has no "
+            f"({shown}). So nothing can say when the evidence behind such a file has changed since it was "
+            "written. Nothing has to be run again for this, and a file written by hand has no "
             "Record. A Names table or a verdicts table gets its Record from the command that writes it, typed in "
             "a terminal and not in a notebook cell (names: `cartoagent annotate apply --names-out`; verdicts: "
             "`cartoagent annotate verify --merge`); keep the Record that command writes beside its other "
@@ -124,7 +124,7 @@ def no_basis_short(note, names=None):
     of the page)."""
     import re
     m = re.match(r"(\d+) saved file\(s\) that (.+?) rests? on have no Record of what they were made from "
-                 r"\((.+?)\)\. A change of such a file itself", str(note))
+                 r"\((.+?)\)\. So nothing can say when the evidence", str(note))
     if not m:
         return None
     n, who, files = int(m.group(1)), m.group(2), m.group(3)
@@ -136,8 +136,8 @@ def no_basis_short(note, names=None):
     listed = first if n == 1 else f"{first} and {n - 1} more"
     return [f"{n} saved file{'' if n == 1 else 's'} behind {who} {'has' if n == 1 else 'have'} no Record of what "
             f"{'it was' if n == 1 else 'they were'} made from.",
-            "Why it matters: a change of such a file is found and makes a Draft; a change of the evidence behind "
-            "it is not found.",
+            "Why it matters: nothing can say when the evidence behind such a file has changed since it was "
+            "written.",
             f"Nothing to do now. The file{'' if n == 1 else 's'}: {listed}."]
 
 
@@ -330,9 +330,9 @@ def clean_run(root, timeout=None, progress=None):
 
 
 def page_notes(judged):
-    """What the notebook status says that is not a substantial change, as plain lines for the page: a new tool
-    version, Free cell code, a Judgement whose basis is not where its Record names it, a file kept though it
-    cannot be made again."""
+    """What the notebook status says that is worth knowing and is not a warning, as plain lines for the page: a
+    new tool version, Free cell code, a Judgement that is older than what it was made from or whose basis is
+    not where its Record names it, a file kept though it cannot be made again."""
     out = []
     changed = [n["notebook"] for n in judged.get("notes") or [] if n.get("note") == "tool_changed"]
     if changed:
@@ -345,59 +345,46 @@ def page_notes(judged):
             out.append(f"{row['notebook']} has {cells} of code that is not a cartoagent command; that code is "
                        "not tested (see \"Notebooks, in the order of a run\" below).")
     for n in judged.get("notes") or []:
-        if n.get("note") == "judgement_basis_not_found":
+        if n.get("note") in ("judgement_basis_not_found", "judgement_older_than_basis"):
             out.append(f"{n.get('path')}: {n.get('message')}")
         elif n.get("note") == "kept, not reproducible":
             out.append(f"{n.get('path')} is kept though it cannot be made again (kept, not reproducible).")
     return out
 
 
-def _finding(kind, what, was, now, message):
-    return {"kind": kind, "what": what, "was": was, "now": now, "message": message}
+def problem_lines(problems, names, runbook=None):
+    """One plain sentence for each finding of `changes.problems`: its message, then the claims it stands
+    behind, with titles in place of ids and each command naming the Runbook (`in_plain_words`)."""
+    out = []
+    for f in problems:
+        text = str(f["message"])
+        behind = ["the Summary text" if cid == shapes.LEAD_ID else f"claim {cid}" for cid in f.get("claims") or []]
+        if behind:
+            who = behind[0] if len(behind) == 1 else ", ".join(behind[:-1]) + " and " + behind[-1]
+            text += ("" if text.endswith(".") else ".") + f" It stands behind {who}."
+        out.append(_sentence(in_plain_words(text, names, runbook)))
+    return out
 
 
-def find_pending(root, spec, numbers, judged, checks):
-    """What `changes.pending` says, checked against its shape, with one `number-gone` finding added to the
-    whole-Report list for a MISSING number that no finding names."""
-    from cartoagent.report import changes
-    pending = changes.pending(root, spec.collected, spec.words, checks, judged)
-    bad = shapes.findings_problems(pending)
-    if bad:
-        raise RuntimeError("cartoagent.report.changes.pending did not give the findings shape: " + "; ".join(bad[:5]))
-    pending = {"claims": {str(k): list(v) for k, v in pending["claims"].items()}, "report": list(pending["report"])}
-    named = {f["what"] for fs in list(pending["claims"].values()) + [pending["report"]] for f in fs
-             if f["kind"] == "number-gone"}
-    for nid, why in collect.missing_numbers(numbers).items():
-        if nid not in named:
-            pending["report"].append(_finding(
-                "number-gone", nid, None, "MISSING",
-                f"the number {nid} could not be read ({why}); the page shows MISSING for it"))
-    return pending
-
-
-def write_pending(root, pending, now):
-    """Write report.pending.json: the findings, the hashes of the two files they were judged on, and one key
-    per claim. Returns (path, the dict written)."""
+def remove_old_files(root, html=None):
+    """Remove what an earlier version of the export left (ADR 0024): the Draft report and its Record beside the
+    Report `html` (default: the Runbook's own), and the pending file in the cache. Returns the paths removed.
+    `summary/claims.checked.json` is left alone: it is a tracked file of the user's Runbook, and nothing reads
+    it."""
     f = shapes.files(root)
-    claims_sha, collected_sha = tools.sha256_file(f["claims"]), tools.sha256_file(f["collected"])
-    obj = {"format": shapes.PENDING_FORMAT, "format_version": shapes.PENDING_VERSION, "date": now,
-           "claims_sha256": claims_sha, "collected_sha256": collected_sha,
-           "claims": {cid: {"findings": fs, "key": shapes.pending_key(fs, claims_sha, collected_sha)}
-                      for cid, fs in pending["claims"].items()},
-           "report": pending["report"]}
-    bad = shapes.pending_problems(obj)
-    if bad:
-        raise RuntimeError("the pending file would not have its shape: " + "; ".join(bad[:5]))
-    layout.cache_dir(f["summary"])          # makes the cache folder and the link summary/cache
-    path = f["pending"]
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-    return path, obj
-
-
-def is_draft(pending):
-    return bool(pending["report"]) or any(pending["claims"].values())
+    old = [f["old_draft"], f["old_draft_record"], f["old_pending"]]
+    if html is not None:
+        html = Path(html)
+        old += [html.with_name(html.stem + ".draft.html"), html.with_name(html.stem + ".draft.report.provenance.json")]
+    gone = []
+    for p in dict.fromkeys(old):
+        try:
+            if p.is_file():
+                p.unlink()
+                gone.append(p)
+        except OSError:
+            pass
+    return gone
 
 
 def _stored_copies(records):
@@ -414,14 +401,12 @@ def _stored_copies(records):
     return out
 
 
-def write_copies(root, collected, records, max_image_mb, warnings, draft=False):
+def write_copies(root, collected, records, max_image_mb, warnings):
     """The small copies in summary/: `summary/<copy>` for every figure or flow whose cell says copy=. One
     is written only when it is missing or its image has another hash than the one the last export stored
-    (`records`: the Record of the Report, then the Record of the Draft). A file of that name that is there and
-    that no export wrote (it is in neither Record, and `report image` left no Record beside it) is left as it
-    is, with a warning. draft=True (a Draft export): a copy that is there is never written again, so the
-    copies stay the pictures of the last Report; its row is the stored one. Returns (rows for the Record's
-    inputs, the copies written now, every copy path)."""
+    (`records`: the Record of the Report). A file of that name that is there and that no export wrote (it is
+    not in the Record, and `report image` left no Record beside it) is left as it is, with a warning. Returns
+    (rows for the Record's inputs, the copies written now, every copy path)."""
     from cartoagent.images import write_compact
     f = shapes.files(root)
     stored = _stored_copies(records)
@@ -445,12 +430,6 @@ def write_copies(root, collected, records, max_image_mb, warnings, draft=False):
             warnings.append(f"item {fig['id']}: {shapes.SUMMARY_DIR}/{name} is there and was not written by "
                             "`cartoagent report export` or `cartoagent report image`, so it was left as it is; "
                             "to have the small copy written, move that file away or give the copy another name")
-            continue
-        if draft and dest.is_file():
-            # the copy of the last Report stays; the Record of the Draft repeats what is known about it
-            if name in stored:
-                rows.append(stored[name])
-                every.append(dest)
             continue
         if not dest.is_file() or (stored.get(name) or {}).get("sha256") != sha:
             try:
@@ -540,14 +519,6 @@ def check_lines(root, lines):
     return [line for line in lines if str(line) not in drop], False
 
 
-def _kept_date(html, past):
-    """The date of the findings a kept Report shows: the date of the newest round snapshot, else the day the
-    file was written."""
-    if past and past[-1].get("date"):
-        return str(past[-1]["date"])
-    return _dt.date.fromtimestamp(Path(html).stat().st_mtime).isoformat()
-
-
 # ------------------------------------------------------------------------------------------------ the export
 
 def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, warn_mb=None, build_cmd=None,
@@ -555,21 +526,23 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
     """Export the Report of the Runbook `root` (the module text has the steps). Returns a dict:
 
         html        the Report (`report.html`), or None when there is none on disk
-        draft       the Draft report written now, or None
-        is_draft    whether something is pending
-        pending     {"claims": {id: [finding]}, "report": [finding]}
-        pending_file, round, previous_round, size_mb, warnings, errors (the MISSING numbers), messages,
-        record, history_files, copies (written now), n_claims, n_marked, n_items, n_images,
+        problems    what is not in order behind the Report: the findings of `changes.problems`
+        problem_lines   the same as plain sentences; they are the first of `warnings`
+        what_changed    plain lines on what changed since `changed_since` (empty: nothing, or a first export)
+        changed_since   "the last export" when this export writes the same round again, else "round N"
+        round, previous_round, size_mb, warnings, errors (the MISSING numbers), messages,
+        record, history_files, copies (written now), n_claims, n_items, n_images,
         sources (summary/sources.json; not there with write_page=False)
 
-    out: another place for the Report; the Draft, the Record and the round snapshots then go beside it.
-    strict: a Draft raises UserFixableError (exit code 4) after everything was written; its message starts
-    with the `DRAFT report:` line, and the warnings are logged first. cdn, max_px,
-    max_image_mb, warn_mb: as `report build`. write_page=False: `report check` on this route. timeout: seconds
-    for one cell of the Report notebook; progress: a function that gets each progress line of its run."""
+    out: another place for the Report; the Record and the round snapshots then go beside it.
+    strict: when `problems` is not empty, raises UserFixableError (exit code 4) after everything was written;
+    the warnings are logged first. cdn, max_px, max_image_mb, warn_mb: as `report build`. write_page=False:
+    `report check` on this route. timeout: seconds for one cell of the Report notebook; progress: a function
+    that gets each progress line of its run."""
     import cartoagent
     from cartoagent import report as R
     from cartoagent.notebook import status
+    from cartoagent.report import changes
     # the package gives the name `render` to the function, so the module is fetched by its full name
     RD = importlib.import_module("cartoagent.report.render")
 
@@ -593,25 +566,20 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
                                       "written:\n  - " + "\n  - ".join(other))
 
     judged = status.judge(root)
-    checks = C.load_checked(root)
     names = plain_names(spec)
-    pending = find_pending(root, spec, numbers, judged, checks)
-    from cartoagent.report import changes
-    # figures that could not be compared because this copy came without its working files: said, not marked
-    not_compared = getattr(changes, "not_compared", None)
-    uncompared = [_sentence(in_plain_words(line, names))
-                  for line in (not_compared(root, spec.collected, spec.words, checks, judged)
-                               if not_compared else [])]
+    problems = changes.problems(root, spec.collected, spec.words, judged, missing)
+    bad = [line for i, p in enumerate(problems) for line in shapes.finding_problems(p, f"finding {i}")]
+    if bad:
+        raise RuntimeError("cartoagent.report.changes.problems did not give the finding shape: " + "; ".join(bad[:5]))
+    said = problem_lines(problems, names, _reach(root))
     built = R.now_iso()
     checked_lines, has_items = check_lines(root, pr.warnings)
-    pending_file, _ = write_pending(root, pending, built)
-    draft = is_draft(pending)
-    marked = sum(1 for c in spec.claims if pending["claims"].get(c["id"]))
+    # what the page lists at its top: what is not in order first, then what the checks said
+    page_warnings = said + checked_lines
 
     html = Path(out).resolve() if out else f["html"]
     if html.suffix.lower() not in (".html", ".htm"):
         raise errors.UserFixableError(f"the page must end in .html: {html}")
-    draft_path = f["draft"] if not out else html.with_name(html.stem + ".draft.html")
     no_basis = no_basis_lines(root, spec)
     hdir = f["history"] if not out else R.default_history_dir(html)
     past = H.load_snapshots(hdir)
@@ -620,16 +588,36 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
     rnd = H.choose_round(spec.round, snap, past)
     snap["round"] = rnd
     prev = H.previous(past, rnd)
-    warnings = checked_lines + no_basis + uncompared + early
-    result = {"html": str(html) if html.is_file() else None, "draft": None, "is_draft": draft, "pending": pending,
-              "pending_file": str(pending_file), "round": rnd, "previous_round": prev.get("round") if prev else None,
+    diff = H.diff(prev, snap)
+    # what the command prints as changed: against the same round as the last export left it when this export
+    # writes that round again (claims.yaml names the round, or nothing changed), else against the round before
+    same = next((s for s in past if s.get("round") == rnd), None)
+    since = H.diff(same, snap) if same is not None else diff
+    # the summary of the saved prompt and the result lines of the steps: they stand in the introduction of
+    # the page when the words do not give its question or its approach
+    try:
+        from cartoagent.pages import context as PC
+        saved = PC.prompt_of(root)
+        asked, prompt_saved = list(saved.get("summary") or []), bool(saved.get("files"))
+    except Exception:   # noqa: BLE001 - the introduction then holds what the words give
+        asked, prompt_saved = [], False
+    step_results = [st["result"] for st in spec.words.get("steps") or [] if st.get("result")]
+    from cartoagent.report.spec import writing_advice
+    # advice on the words, for the author: printed with the notes, not put on the page a reader opens
+    advice = writing_advice(spec, prompt_saved=bool(asked))
+    warnings = page_warnings + no_basis + advice + early
+    result = {"html": str(html) if html.is_file() else None, "problems": problems, "problem_lines": said,
+              "round": rnd, "previous_round": prev.get("round") if prev else None,
               "size_mb": None, "warnings": warnings, "errors": sorted(expected), "messages": messages,
-              "record": None, "history_files": [], "copies": [], "n_claims": len(spec.claims), "n_marked": marked,
+              "record": None, "history_files": [], "copies": [], "n_claims": len(spec.claims),
               "n_items": len(spec.items), "n_images": None, "runbook": state.name,
               "n_kinds": _counts(spec),
               "runbook_arg": _reach(root), "history_dir": str(hdir),
-              "what_changed": changed_lines(pending, names, _reach(root)), "names": names,
-              "check_warnings": checked_lines + [f"ERROR: {e}" for e in pr.errors]}
+              "what_changed": changed_lines(since, names), "names": names,
+              "changed_since": ("the last export" if same is not None
+                                else f"round {prev.get('round')}" if prev else None),
+              "diff_changes": diff["n_changes"] if diff else None,
+              "check_warnings": page_warnings, "advice": advice}
     try:        # a hint, printed with the result; it is not counted among the warnings of the page
         result["script_figures"] = [f"{file} {script_figure_text(script)}"
                                     for file, script in script_figures(root, collected)]
@@ -645,22 +633,20 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
     # written last (it links to the Report); the Report page is told that it will be there.
     front_coming = write_pages(root, warnings, before_report=True)
 
-    diff = H.diff(prev, snap)
     shown_hist = sorted([s for s in past if s.get("round") != rnd] + [snap], key=lambda s: s.get("round", 0))
-    page_path = draft_path if draft else html
     build_warnings = []
     embedded = {"dir": layout.cache_dir(f["summary"]) / shapes.EMBEDDED_DIR, "used": set()}
-    info = {"out": page_path, "embed_cache": embedded, "tables": spec.tables, "warnings": build_warnings, "diff": diff,
+    info = {"out": html, "embed_cache": embedded, "tables": spec.tables, "warnings": build_warnings, "diff": diff,
             "history": shown_hist, "history_enabled": True, "history_dir": hdir, "round": rnd, "date": date,
             "built": built, "max_px": int(max_px), "max_image_bytes": int(max_image_mb * 1e6), "cdn": cdn,
             "build_cmd": build_cmd or EXPORT_CMD,
             "version": version if version is not None else cartoagent.__version__,
             "git_commit": git_commit if git_commit is not None else tools.git_commit(),
-            "check_warnings": checked_lines + [f"ERROR: {e}" for e in pr.errors],
-            "report": {"draft": draft, "pending": pending, "checks": checks, "figures": spec.made_by,
-                       "display_items": has_items,
-                       "table_files": spec.made_by_file, "notebooks": spec.notebooks, "notes": page_notes(judged) + no_basis + uncompared,
-                       "pages": front_coming}}
+            "check_warnings": page_warnings,
+            "report": {"figures": spec.made_by, "display_items": has_items,
+                       "table_files": spec.made_by_file, "notebooks": spec.notebooks,
+                       "notes": page_notes(judged) + no_basis, "pages": front_coming,
+                       "prompt": asked, "prompt_saved": prompt_saved, "steps": step_results}}
     # two passes, as `report build`: the first measures the embedded images for the provenance line
     page, img_bytes = RD.render(spec, numbers, dict(info, log=False))
     n_images = page.count('id="img-')
@@ -668,72 +654,62 @@ def run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, w
     build_warnings.clear()
     page, img_bytes = RD.render(spec, numbers, info)
     RD.drop_unused_embedded(embedded)
-    page_path.parent.mkdir(parents=True, exist_ok=True)
-    page_path.write_text(page, encoding="utf-8")
-    size_mb = page_path.stat().st_size / 1e6
+    html.parent.mkdir(parents=True, exist_ok=True)
+    html.write_text(page, encoding="utf-8")
+    size_mb = html.stat().st_size / 1e6
     limit = R.WARN_MB if warn_mb is None else warn_mb
     if size_mb > limit:
-        build_warnings.append(f"{page_path.name} is {size_mb:.1f} MB (> {limit:g} MB): too big to e-mail; lower "
+        build_warnings.append(f"{html.name} is {size_mb:.1f} MB (> {limit:g} MB): too big to e-mail; lower "
                               "--max-px or --max-image-mb, or show fewer large figures")
-    hist_files = []
-    # the Report's Record always describes the Report on disk; a Draft has its own Record, removed with it
     report_record = Path(str(html.with_suffix("")) + ".report.provenance.json")
-    draft_record = Path(str(draft_path.with_suffix("")) + ".report.provenance.json")
-    stored_in = [p for p in (report_record, draft_record) if p.is_file()]
-    if draft:
-        if html.is_file():
-            try:
-                RD.put_newer_results(html, _kept_date(html, past), draft=draft_path.name)
-            except ValueError as e:
-                build_warnings.append(f"{html.name} is not a page written by `{EXPORT_CMD}` ({e}), so the line "
-                                      "saying that newer results exist was not put at its top; it was left as "
-                                      "it is")
-    else:
-        hist_files = H.save(hdir, snap, spec.path)
-        draft_path.unlink(missing_ok=True)
+    hist_files = H.save(hdir, snap, spec.path)
+    remove_old_files(root, html)
     # the Front page and the first cell of the Report notebook: they show the findings of the Report that was
     # just written (its round is saved above). Before the Record, which stores the checksum of the notebook.
     write_pages(root, warnings)
 
-    copy_rows, copies, every_copy = write_copies(root, collected, stored_in, max_image_mb, build_warnings,
-                                                 draft=draft)
-    if not draft:
-        draft_record.unlink(missing_ok=True)
+    copy_rows, copies, every_copy = write_copies(root, collected, [report_record] if report_record.is_file() else [],
+                                                 max_image_mb, build_warnings)
     warnings += build_warnings
     from cartoagent.report.spec import files_read
     read = [Path(p) for p in files_read(spec, build=True)]
-    read += [p for p in (f["checked"], f["notebook"]) if p.is_file()]
+    read += [f["notebook"]] if f["notebook"].is_file() else []
     record = tools.write_provenance(
-        str(page_path.with_suffix("")), kind="report",
+        str(html.with_suffix("")), kind="report",
         inputs={"claims": str(f["claims"]), "collected": {"file": str(f["collected"])},
                 "files": [{"file": str(p)} for p in dict.fromkeys(read)], "copies": copy_rows},
-        outputs=[page_path] + hist_files + every_copy + ([sources] if sources else []),
+        outputs=[html] + hist_files + every_copy + ([sources] if sources else []),
         params={"runbook": state.name, "round": rnd, "previous_round": result["previous_round"],
-                "draft": draft,
-                "pending": {"claims": {cid: [shapes.cleared(x) for x in fs]
-                                       for cid, fs in pending["claims"].items() if fs},
-                            "report": [shapes.cleared(x) for x in pending["report"]]},
+                "problems": [{k: p.get(k) for k in ("kind", "what", "now", "claims")} for p in problems],
                 "size_mb": round(size_mb, 2), "max_px": max_px, "max_image_mb": max_image_mb, "cdn": cdn},
         notes={"warnings": warnings, "errors": sorted(expected)},
         relative_to=root, argv=shlex.split(build_cmd) if build_cmd else shlex.split(EXPORT_CMD))
-    result.update(html=str(html) if html.is_file() else None, draft=str(draft_path) if draft else None,
-                  size_mb=size_mb, record=str(record) if record else None,
-                  history_files=[str(p) for p in hist_files], copies=[str(p) for p in copies], n_images=n_images,
-                  diff_changes=diff["n_changes"] if diff else None)
-    if strict and draft:
-        # the error starts with the Draft line; a notice about something else (the old report.yaml) is a warning
+    result.update(html=str(html), size_mb=size_mb, record=str(record) if record else None,
+                  history_files=[str(p) for p in hist_files], copies=[str(p) for p in copies], n_images=n_images)
+    if strict and problems:
         import logging
         for w in warnings + messages:
             logging.getLogger("cartoagent").warning("%s", w)
-        raise errors.UserFixableError("\n".join(brief_lines(dict(result, messages=[])))
-                                      + "\n(--strict: a Draft report is an error)")
+        raise errors.UserFixableError(strict_text(result))
     return result
+
+
+def strict_text(result):
+    """The message of an export that `--strict` ends with exit code 4: the page that was written, then what is
+    not in order."""
+    n = len(result["problem_lines"])
+    return (f"Report written: {result['html']}\n"
+            f"{n} thing{'' if n == 1 else 's'} behind it {'is' if n == 1 else 'are'} not in order:\n  - "
+            + "\n  - ".join(result["problem_lines"])
+            + "\n(--strict: the page was written; the exit code is 4 because of the above)")
 
 
 # ------------------------------------------------------------------------------------------------ what to print
 
 def _sentence(text):
-    return text[:1].upper() + text[1:]
+    """The text with a capital first letter, unless its first word is a file path (a path is typed as it is)."""
+    first = text.split(" ", 1)[0]
+    return text if "/" in first or "." in first.rstrip(".,;:") else text[:1].upper() + text[1:]
 
 
 def plain_names(spec):
@@ -759,7 +735,7 @@ def plain_names(spec):
 
 
 def in_plain_words(message, names, runbook=None):
-    """A finding's sentence with each id replaced by the words the pages use for it: `claim c_k31` becomes
+    """A sentence with each id replaced by the words the pages use for it: `claim c_k31` becomes
     `Claim 5 "its title"`, `the figure glom_maps` becomes `the figure "its title"`, `the number n` becomes
     `the number "its label"`. `runbook`: how a command names the Runbook; each command the sentence gives
     between backticks then names it, so that it can be typed as printed."""
@@ -777,92 +753,45 @@ def in_plain_words(message, names, runbook=None):
     return text
 
 
-def changed_lines(pending, names, runbook=None):
-    """What changed, for a person: under each marked Claim, by the number and title the pages give it, one
-    sentence for each finding, with titles in place of ids. The ids, kinds and hashes are in the result
-    (`pending`) and in the pending file."""
+def changed_lines(diff, names):
+    """What changed since an earlier export (the round before, or the same round as it was written last), for a
+    person: one line for each number that moved and for each claim
+    that is new, gone, or whose status, title or statement changed, by the number and title the pages give it;
+    figures and questions are counted. `diff`: what `history.diff` gave (None, a first round: no line). The
+    page shows the same under "Changes", with the old and the new words of a statement."""
+    if not diff or not diff.get("n_changes"):
+        return []
+    claims, numbers = names.get("claims") or {}, names.get("numbers") or {}
+
+    def claim(c):
+        return claims.get(str(c.get("id"))) or f'the claim "{c.get("title") or c.get("id")}"'
+
+    def number(n):
+        label = numbers.get(str(n.get("id"))) or n.get("label")
+        return f'"{label}" ({n.get("id")})' if label and label != n.get("id") else str(n.get("id"))
+
     out = []
-    groups = [(cid, fs) for cid, fs in pending["claims"].items() if fs] + \
-        ([(None, pending["report"])] if pending["report"] else [])
-    for cid, fs in groups:
-        if cid is None:
-            out.append("The whole Report:")
-        elif cid == shapes.LEAD_ID:
-            out.append("The Summary text:")
-        else:
-            out.append(f"{(names.get('claims') or {}).get(cid) or 'Claim ' + cid}:")
-        for f in fs:
-            text = in_plain_words(f.get("message") or finding_line(cid or "(whole Report)", f), names, runbook)
-            out.append("  - " + text[:1].upper() + text[1:] + ("" if text.endswith(".") else "."))
-    return out
+    out += [f"New: {claim(c)} ({c.get('status')})" for c in diff["claims_added"]]
+    out += [f'Taken out: the claim "{c.get("title") or c.get("id")}"' for c in diff["claims_removed"]]
+    out += [f"{claim(c)}: status {c.get('from')} -> {c.get('to')}" for c in diff["status_changed"]]
+    out += [f"{claim(c)}: the statement was reworded" for c in diff["statement_changed"]]
+    out += [f'{claim(c)}: the title was "{c.get("from")}"' for c in diff["title_changed"]]
+    out += [f"The number {number(n)}: {n.get('from_display')} -> {n.get('to_display')}"
+            for n in diff["numbers_changed"]]
+    out += [f"New number {number(n)}: {n.get('display')}" for n in diff["numbers_added"]]
+    out += [f"The number {number(n)} is no longer quoted (it was {n.get('display')})" for n in diff["numbers_removed"]]
+    for key, word in (("items_added", "new"), ("items_removed", "taken out")):
+        if diff[key]:
+            shown = ", ".join(f'"{it.get("title") or it.get("id")}"' for it in diff[key][:4])
+            more = f" and {len(diff[key]) - 4} more" if len(diff[key]) > 4 else ""
+            out.append(f"Figures and tables {word}: {shown}{more}")
+    n_q = len(diff["questions_added"]) + len(diff["questions_removed"])
+    if n_q:
+        out.append(f"Next steps: {len(diff['questions_added'])} new, {len(diff['questions_removed'])} taken out")
+    return ["  - " + line for line in out]
 
 
-def finding_line(claim_id, f):
-    """`c_inf  number-changed  inf_t48  0.412 -> 0.398`"""
-    line = f"{claim_id}  {f.get('kind')}  {f.get('what')}"
-    if f.get("was") is not None or f.get("now") is not None:
-        line += f"  {f.get('was') if f.get('was') is not None else '(none)'} -> " \
-                f"{f.get('now') if f.get('now') is not None else '(none)'}"
-    return line
-
-
-def next_commands(pending, runbook=None):
-    """The commands that take the Draft mark off, in the order to run them. `runbook`: the Runbook's name,
-    written into each command so that it can be run as printed."""
-    every = [(cid, x) for cid, fs in pending["claims"].items() for x in fs] + \
-        [(None, x) for x in pending["report"]]
-    export_cmd = for_runbook(EXPORT_CMD, runbook)
-    recheck = for_runbook("cartoagent report recheck", runbook)
-    out = []
-    if any(x["kind"] == "not-clean" for _, x in every):
-        out.append(f"{for_runbook(RUN_OUT_OF_DATE, runbook)}    (then `{export_cmd}` again)")
-    gone = sorted({x["what"] for _, x in every if x["kind"] == "number-gone"})
-    if gone:
-        out.append("reword the claims that cite " + ", ".join(gone) + f" or bring the number back, then "
-                   f"`{export_cmd}` again")
-    removed = [x["what"] for _, x in every if x["kind"] == "claim-removed"]
-    for cid in removed:
-        out.append(f'{recheck} --removed {cid} --note "..."')
-    claims = [cid for cid, fs in pending["claims"].items()
-              if fs and all(x["kind"] not in shapes.NOT_CLEARABLE for x in fs)]
-    if claims:
-        out.append(recheck + " " + " ".join(f'--claim {cid} --note "..."' for cid in claims)
-                   + "    (after reading each claim again)")
-    return out
-
-
-ASK_AGENT = "read the marked claims again and export the Report"
-USER_NOTE = "what I changed; the conclusion is unchanged"
-USER_READING = ("A reading by the user is stored and shown on the page, but it does not turn the Draft into the "
-                "Report: for that the agent reads the Claim too.")
 WARNING_EXAMPLES = 3
-
-
-def brief_lines(result):
-    """The short form: the page, one line per finding, then the commands. It is the message of a Draft under
-    --strict (it starts with the `DRAFT report:` line)."""
-    pending = result["pending"]
-    out = list(result.get("messages") or [])
-    copies = ", ".join(Path(p).name for p in result.get("copies") or [])
-    if not result["is_draft"]:
-        out.append(f"Report: {result['html']}" if result.get("html") and result.get("size_mb") is not None
-                   else "Nothing pending: the Report can be exported")
-        if copies:
-            out.append(f"Small copies written in {shapes.SUMMARY_DIR}/: {copies}")
-        return out
-    head = f"DRAFT report: {result['draft']}" if result.get("draft") else "Something is pending: a Draft report"
-    out.append(f"{head}  ({result['n_marked']} of {result['n_claims']} claims marked)")
-    if copies:
-        out.append(f"Small copies written in {shapes.SUMMARY_DIR}/, from results that have not "
-                   f"been re-checked: {copies}")
-    for cid, fs in pending["claims"].items():
-        out += [finding_line(cid, x) for x in fs]
-    out += [finding_line("(whole Report)", x) for x in pending["report"]]
-    nxt = next_commands(pending, result.get("runbook_arg") or result.get("runbook"))
-    if nxt:
-        out.append("Next:")
-        out += [f"  {c}" for c in nxt]
-    return out
 
 
 def warning_summary(warnings, full_list=None, examples=WARNING_EXAMPLES, check=None, names=None, runbook=None):
@@ -935,46 +864,6 @@ def round_text(result):
     return text
 
 
-def next_steps(pending, runbook=None):
-    """What a person does about a Draft report, as plain lines in the order to do them. `runbook`: how a
-    command names the Runbook (see `for_runbook`). No line here is a re-check to copy without `--by user`: a
-    re-check in the agent's name is the agent's to record, after it has read the Claim."""
-    every = [(cid, x) for cid, fs in pending["claims"].items() for x in fs] + \
-        [(None, x) for x in pending["report"]]
-    export_cmd = for_runbook(EXPORT_CMD, runbook)
-    out = []
-    if any(x["kind"] == "not-clean" for _, x in every):
-        out += ["First bring the results up to date, then export again:",
-                f"    {for_runbook(RUN_OUT_OF_DATE, runbook)}",
-                f"    {export_cmd}"]
-    gone = sorted({x["what"] for _, x in every if x["kind"] == "number-gone"})
-    if gone:
-        out += ["A number the Report quotes could not be read (" + ", ".join(gone) + "). Ask the agent to bring "
-                "it back or to reword the Claims that quote it, then export again:",
-                f"    {export_cmd}"]
-    removed = [x["what"] for _, x in every if x["kind"] == "claim-removed"]
-    if removed:
-        ids = ", ".join(removed)
-        out += [f"A Claim that was in the last Report is gone from claims.yaml ({ids}). If that was on purpose, "
-                "ask the agent:",
-                f"    \"{'claim ' + ids + ' was' if len(removed) == 1 else 'claims ' + ids + ' were'} taken out "
-                "on purpose; note it and export the Report\""]
-    claims = [cid for cid, fs in pending["claims"].items()
-              if fs and all(x["kind"] not in shapes.NOT_CLEARABLE for x in fs)]
-    if claims:
-        recheck = "cartoagent report recheck"
-        out += ["To turn the Draft into the Report, ask the agent:",
-                f"    \"{ASK_AGENT}\"",
-                "If you are the agent: hand this over as a Draft. Read the marked claims again only when the user "
-                "asks for the Report, one claim at a time, and tell the user that the re-checks are your own.",
-                "You can record your own reading of a marked Claim as well:",
-                "    " + for_runbook(f'{recheck} --claim {claims[0]} --by user --note "{USER_NOTE}"', runbook)]
-        if len(claims) > 1:
-            out.append("    (one such line for each marked Claim: " + ", ".join(claims) + ")")
-        out.append(f"  {USER_READING}")
-    return out
-
-
 def _counts(spec):
     """{"figures", "tables"} as the Front page counts them: a flow is a figure, and a table that only numbers
     of the Report read is a table too."""
@@ -996,57 +885,40 @@ def shown_text(result):
 
 
 def result_lines(result):
-    """The last lines of `cartoagent report export`: which page was written, and what to do next."""
-    arg = result.get("runbook_arg") or result.get("runbook")
-    if not result["is_draft"]:
-        if not (result.get("html") and result.get("size_mb") is not None):
-            return ["Nothing pending: the Report can be exported"]
-        out = [f"Report written: {result['html']}"]
-        size = f"; {result['size_mb']:.1f} MB" if result.get("size_mb") is not None else ""
-        out.append(f"  {round_text(result)}; {result.get('n_claims')} Claims, {shown_text(result)}{size}")
-        out.append("Next: open it in a web browser (double-click the file, or follow the first link of the "
-                   "Front page, index.html in the Runbook folder).")
-        return out
-    marked = f"{result['n_marked']} of {result['n_claims']} Claims marked"
-    if not result.get("draft"):
-        out = [f"Something is pending: a Draft report would be written ({marked})"]
-    else:
-        kept = (f"the last Report is kept at {result['html']}" if result.get("html")
-                else "there is no Report yet")
-        out = [f"DRAFT report written: {result['draft']} ({kept})",
-               f"  {marked}: each has to be read again (\"What changed\" above says why; the Draft page "
-               "says it under each marked Claim)."]
-    steps = next_steps(result["pending"], arg)
-    if steps:
-        out.append("What to do next:")
-        out += [f"  {line}" for line in steps]
+    """The last lines of `cartoagent report export`: the page that was written, and what to do next. Empty for
+    a result with no page (`report check`)."""
+    if not (result.get("html") and result.get("size_mb") is not None):
+        return []
+    out = [f"Report written: {result['html']}"]
+    out.append(f"  {round_text(result)}; {result.get('n_claims')} Claims, {shown_text(result)}; "
+               f"{result['size_mb']:.1f} MB")
+    n = len(result.get("problems") or [])
+    if n:
+        out.append(f"  {n} of the warnings above say{'s' if n == 1 else ''} that something behind the Report is not in "
+                   "order; each names the command that fixes it. The page shows the results as they are now.")
+    out.append("Next: open it in a web browser (double-click the file, or follow the first link of the "
+               "Front page, index.html in the Runbook folder).")
     return out
 
 
 def lines(result):
-    """What `cartoagent report export` prints for a result of `run`, after its warnings: the notices, one line
-    per finding, the small copies, then an empty line and the lines that matter (`result_lines`), so that the
-    page written and what to do next are always the last lines."""
-    pending = result["pending"]
+    """What `cartoagent report export` prints for a result of `run`, after its warnings: the notices, what
+    changed since the last export, the small copies, then an empty line and the lines that matter
+    (`result_lines`), so that the page written is always among the last lines."""
     out = list(result.get("messages") or [])
+    found = result.get("what_changed") or []
+    if found:
+        out.append(f"What changed since {result.get('changed_since') or 'the last export'}:")
+        out += found
     copies = ", ".join(Path(p).name for p in result.get("copies") or [])
-    if result["is_draft"]:
-        found = result.get("what_changed")
-        if found is None:                       # a result made without the titles: the short form with ids
-            found = [finding_line(cid, x) for cid, fs in pending["claims"].items() for x in fs]
-            found += [finding_line("(whole Report)", x) for x in pending["report"]]
-        if found:
-            out.append("What changed since each Claim was last read:")
-            out += found
     if copies:
-        out.append(f"Small copies written in {shapes.SUMMARY_DIR}/"
-                   + (", from results that have not been re-checked" if result["is_draft"] else "") + f": {copies}")
+        out.append(f"Small copies written in {shapes.SUMMARY_DIR}/: {copies}")
     out += [f"Warning: {line}" for line in result.get("script_figures") or []]
-    return out + [""] + result_lines(result)
+    last = result_lines(result)
+    return out + ([""] + last if last else [])
 
 
-__all__ = ["run", "lines", "check_route", "clean_run", "find_pending", "write_pending", "write_copies",
-           "page_notes", "next_commands", "finding_line", "is_draft", "EXPORT_CMD", "RUN_OUT_OF_DATE",
-           "for_runbook", "no_basis_lines", "no_basis_short", "write_sources", "write_pages", "brief_lines",
-           "result_lines", "next_steps", "warning_summary", "round_text", "changed_lines", "in_plain_words", "plain_names",
-           "need_outputs", "script_figures", "script_figure_text"]
+__all__ = ["run", "lines", "check_route", "clean_run", "write_copies", "page_notes", "problem_lines",
+           "remove_old_files", "strict_text", "EXPORT_CMD", "RUN_OUT_OF_DATE", "for_runbook", "no_basis_lines",
+           "no_basis_short", "write_sources", "write_pages", "result_lines", "warning_summary", "round_text",
+           "changed_lines", "in_plain_words", "plain_names", "need_outputs", "script_figures", "script_figure_text"]

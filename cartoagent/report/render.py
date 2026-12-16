@@ -20,7 +20,7 @@ from pathlib import Path
 
 from cartoagent.pages import STATUS_LABEL       # the same words as on the Front page
 from cartoagent.report.sankey import load_sankey
-from cartoagent.report.spec import REF_RE, STATUSES, dumps_json_for_html
+from cartoagent.report.spec import REF_RE, STATUSES, STRENGTHS, dumps_json_for_html, parse_crop
 
 log = logging.getLogger("cartoagent")
 
@@ -399,32 +399,33 @@ def render(spec, numbers, ctx_info):
     `ctx_info["report"]` is the one switch for the page of the Report route (`report export`). Without the key
     the page is what `report build` has always written, byte for byte. With it (a dict; every key optional):
 
-        draft       True: the Draft page. Default: whether `pending` holds a finding.
-        pending     what `changes.pending` returned: {"claims": {id: [finding]}, "report": [finding]}
-                    (the id `lead` marks the Summary text).
-        checks      claims.checked.json as a dict: the "checked" line of each claim.
         figures     {item id: {"notebook": path of the notebook that made it or None, "free_code": bool}};
                     paths as text relative to the Runbook folder. They are shown as plain text, never a link.
         notebooks   the part "Notebooks, in the order of a run": [{"path", "title", "free_code": [text or
                     {"cell", "code"}], "free_files": [path]}], in run order. Each is shown with the line that
                     opens it in JupyterLab. `spec.commands`, when there are any, follow.
-        notes       plain lines shown under the Summary (not findings).
+        notes       plain lines shown under the Summary.
         display_items   False: the Runbook has no Display item, so no figure is said to be "not
                     pixel-checked" (the sentence tells figures apart only where some are checked). Default True.
         table_files {table file a number reads, relative to the Runbook: the same facts as `figures`}, for
                     the tables the page adds by itself.
         pages       pages of the Runbook (paths relative to it) that the caller will write in the same run;
                     they are linked as if they were on the disk already.
+        prompt      the summary of the saved prompt, as a list of lines (`pages.context.prompt_of`): it stands
+                    under "The question" of the introduction when the words give no `introduction: question:`.
+        steps       the result lines of the steps (claims.yaml `steps:`), in order: they stand under "The
+                    approach" when the words give no `introduction: approach:`.
+
+    The optional parts of the page (`cartoagent.report.spec`: PAGE_KEYS, CLAIM_PAGE_KEYS, QUESTION_PAGE_KEYS)
+    are drawn only when the spec has them; a spec without them gives the page it always gave. The order of the
+    page: the summary (kicker, title, subtitle, lead, the claims at a glance, key counts, source), the
+    introduction, the claims, the sections, the figures, the tables, the limits, the next steps, and then the
+    record of the work (changes, commands or notebooks, provenance, notes).
 
     The facts of `figures` and `table_files` are the MAKER of `cartoagent.report.collect` (only "notebook" is
     needed). A notebook is never a link: "made by" names its path, cell and heading as plain text. The top bar
-    links the Front page and the Prompt page when they exist (`_Places`).
-
-    Such a page also has a marked place at its top for one line (`put_newer_results`)."""
+    links the Front page and the Prompt page when they exist (`_Places`)."""
     rep = ctx_info.get("report")
-    if rep is not None:
-        rep = dict(rep, _names=_finding_names(spec))        # how the marks name a figure, a number, a Claim
-    draft = _is_draft(rep)
     out = Path(ctx_info["out"])
     html_dir = out.parent
     places = _Places(spec, out, rep)
@@ -558,11 +559,15 @@ def render(spec, numbers, ctx_info):
     claim_html = []
     diff = ctx_info.get("diff")
     for i, c in enumerate(spec.claims, 1):
-        claim_html.append(_claim(i, c, ctx, items, numbers, diff, rep))
+        claim_html.append(_claim(i, c, ctx, items, numbers, diff, rep, _plate(i, c, items, ctx, spec)))
     counts = {s: sum(1 for c in spec.claims if c["status"] == s) for s in STATUSES}
 
     # ---- page parts
-    nav = [("summary", "Summary"), ("claims", f"Claims ({len(spec.claims)})")]
+    nav = [("summary", "Summary")]
+    intro_html = _introduction(spec, ctx, rep, places)
+    if intro_html:
+        nav.append(("introduction", "Introduction"))
+    nav.append(("claims", f"Claims ({len(spec.claims)})"))
     sec_html = []
     for j, s in enumerate(spec.sections):
         if isinstance(s, dict):
@@ -577,8 +582,11 @@ def render(spec, numbers, ctx_info):
         nav.append(("gallery", "Gallery" if rep is None else figures_name))
     if table_html:
         nav.append(("tables", "Tables"))
+    limits = getattr(spec, "limits", None) or []
+    if limits:
+        nav.append(("limits", "Limits"))
     if spec.questions:
-        nav.append(("questions", f"Questions ({len(spec.questions)})"))
+        nav.append(("questions", f"Next steps ({len(spec.questions)})"))
     listed = rep.get("notebooks") if rep is not None else None
     # the Report route: the top bar names the three pages of the Runbook (Front page, Prompt, Report) and the
     # parts of this page
@@ -594,9 +602,21 @@ def render(spec, numbers, ctx_info):
         meta.append(f"Built {esc(_when(ctx_info['built'], rep))}")
         meta.append("Local file; not published")
 
-    strip = "".join(
-        f'<div class="stat"><div class="n">{counts[s]}</div><div class="l"><span class="pill st-{s}">'
-        f'{STATUS_LABEL[s]}</span></div></div>' for s in STATUSES)
+    # the claims at a glance: one row per claim (its title and its status as a tag), a link to the claim
+    glance = ""
+    if spec.claims:
+        def words(c):       # the title, and under it the one sentence of `glance:` when the claim has one
+            title = f'<span class="g-claim">{esc(str(c["title"]))}</span>'
+            if not c.get("glance"):
+                return title
+            # the row is one link to the claim, so the sentence holds no link of its own
+            line = re.sub(r"</?a\b[^>]*>", "", inline(c["glance"], ctx))
+            return f'<span class="g-text">{title}<span class="g-line">{line}</span></span>'
+        rows = "".join(
+            f'<li><a href="#claim-{esc(c["id"])}"><span class="g-n">{"" if _own_number(c["title"]) else i}</span>'
+            f'{words(c)}{_pill(c["status"])}</a></li>'
+            for i, c in enumerate(spec.claims, 1))
+        glance = f'<div class="glance"><span class="label">Claims at a glance</span><ol>{rows}</ol></div>'
     ctx_rows = "".join(f"<tr><th>{esc(str(k))}</th><td>{inline(v, ctx)}</td></tr>" for k, v in spec.context.items())
     if rep is not None:     # where the data came from, said by runbook.yaml and not by the words of claims.yaml
         ctx_rows = _dataset_rows(spec) + ctx_rows
@@ -630,25 +650,56 @@ def render(spec, numbers, ctx_info):
         lis = []
         for q in spec.questions:
             ref = f' <span class="src">(claim: {ctx.claim(str(q["claim"]))})</span>' if q.get("claim") else ""
+            more = ""
+            if q.get("settles"):
+                more += f'<div class="settles"><span class="label">Settles</span> {inline(q["settles"], ctx)}</div>'
+            if q.get("prompt"):     # a request to paste to the agent: in a box, with a button that copies it
+                pid = f'qp-{esc(str(q["id"]))}'
+                more += (f'<div class="prompt"><code id="{pid}">{esc(str(q["prompt"]).strip())}</code>'
+                         f'<button class="copy" type="button" data-target="{pid}">Copy</button></div>')
             lis.append(f'<li id="q-{esc(str(q["id"]))}">{inline(q["text"], ctx)}{ref}'
-                       + (f'<div class="src">{inline(q["context"], ctx)}</div>' if q.get("context") else "") + "</li>")
-        questions = f'<section id="questions"><h2>Open questions</h2><ol class="qlist">{"".join(lis)}</ol></section>'
+                       + (f'<div class="src">{inline(q["context"], ctx)}</div>' if q.get("context") else "")
+                       + more + "</li>")
+        deck = ("Questions these results leave open, each a possible next request."
+                if not any(q.get("prompt") for q in spec.questions) else
+                "What could be done next. A box holds a request to paste to the agent as it is.")
+        questions = (f'<section id="questions"><h2>Next steps</h2><p class="next-deck">{deck}</p>'
+                     f'<ol class="qlist">{"".join(lis)}</ol></section>')
+    limits_html = ""
+    if limits:
+        limits_html = ('<section id="limits"><h2>What these results do not show</h2><ul class="limits">'
+                       + "".join(f"<li>{inline(x, ctx)}</li>" for x in limits) + "</ul></section>")
+    kicker = f'<p class="label kicker">{esc(spec.kicker)}</p>' if getattr(spec, "kicker", None) else ""
+    counts_html = ""
+    if getattr(spec, "key_counts", None):
+        counts_html = (f'<dl class="counts" style="--n:{min(len(spec.key_counts), 6)}">'
+                       + "".join(f'<div><dt>{inline(k["value"], ctx)}</dt><dd>{inline(k["label"], ctx)}</dd></div>'
+                                 for k in spec.key_counts) + "</dl>")
+    if getattr(spec, "source", None):
+        counts_html += f'<p class="source">{inline(" ".join(spec.source.split()), ctx)}</p>'
+    used = [s for s in STRENGTHS if any(c.get("strength") == s for c in spec.claims)]
+    strength_key = ""
+    if used:        # the key of the strength tags that the claims use, once, above them
+        strength_key = ('<p class="strength-key">Each claim also carries a strength tag (how far to trust it): '
+                        + " ".join(_strength(s) for s in used) + "</p>")
 
-    banner = _banner(rep, spec) if draft else ""
-    tag = '<span class="draft-tag">DRAFT</span> ' if draft else ""
-    lead_mark = _mark(rep, LEAD_ID, "this text") if rep is not None else ""
-    # the check of the Summary text: shown when one is stored or the text is marked, so that a Report whose
-    # Summary quotes nothing does not say "Not checked yet."
-    lead_checked = _checked_line(rep, LEAD_ID) if rep is not None and (
-        lead_mark or (((rep.get("checks") or {}).get("claims") or {}).get(LEAD_ID) or {}).get("checks")) else ""
+    long_title = ' class="long"' if len(str(spec.title)) > LONG_TITLE else ""
+    long_lead = " long" if len(str(spec.summary or "")) > LONG_LEAD else ""
+    context_fold = ""
+    if ctx_rows:
+        said = "Datasets and context" if rep is not None and _dataset_rows(spec) else "Context"
+        context_fold = (f'<details class="fold" id="context"><summary>{said}</summary><div class="fold-body">'
+                        f'<table class="ctx">{ctx_rows}</table></div></details>')
     body = [
-        banner + f'<div class="hero"><h1>{tag}{esc(spec.title)}</h1>'
+        f'<div class="hero">{kicker}<h1{long_title}>{esc(spec.title)}</h1>'
         + (f'<div class="sub">{inline(spec.subtitle, ctx)}</div>' if spec.subtitle else "")
         + f'<div class="meta-line">{"".join(f"<span>{m}</span>" for m in meta)}</div></div>',
-        f'<section id="summary"><h2>Summary</h2>{lead_mark}<div class="prose">{md(spec.summary, ctx)}</div>'
-        f'{lead_checked}<div class="strip">{strip}</div>'
-        + (f'<table class="ctx">{ctx_rows}</table>' if ctx_rows else "") + warn_html + _notes(rep) + "</section>",
-        f'<section id="claims"><h2>Key messages and evidence</h2>{_claims_kept(spec, places)}{claim_chips}{"".join(claim_html) or "<p>No claims yet.</p>"}</section>',
+        # the lead is the answer, at the top; beside it the claims at a glance; the context is folded
+        f'<section id="summary"><div class="answer-cols"><div class="answer"><h2>Summary</h2>'
+        f'<div class="prose lead{long_lead}">{md(spec.summary, ctx)}</div></div>{glance}</div>'
+        + counts_html + context_fold + warn_html + _notes(rep) + "</section>",
+        intro_html,
+        f'<section id="claims"><h2>Key messages and evidence</h2>{strength_key}{_claims_kept(spec, places)}{claim_chips}{"".join(claim_html) or "<p>No claims yet.</p>"}</section>',
         *sec_html,
     ]
     if gallery:
@@ -659,6 +710,8 @@ def render(spec, numbers, ctx_info):
                "underlined and rounded as in the text; hover over it for the full value.")
         body.append(f'<section id="tables"><h2>Tables</h2><p class="note-local">{how}</p>'
                     f'{"".join(table_html)}</section>')
+    if limits_html:
+        body.append(limits_html)
     if questions:
         body.append(questions)
     body.append(_changes(ctx_info))
@@ -666,20 +719,10 @@ def render(spec, numbers, ctx_info):
     body.append(_provenance(spec, ctx_info, html_dir))
     if spec.notes:
         body.append(f'<section id="notes"><h2>Notes</h2><div class="prose">{md(spec.notes, ctx)}</div></section>')
-    if banner:
-        body.append(_banner(rep, spec, where="above"))
     page_title = esc(spec.title)
     brand = page_title
-    main_open = "<main>"
-    if rep is not None:
-        main_open = f"<main>\n{NOTICE_OPEN}{NOTICE_CLOSE}"
-    if draft:
-        page_title = "DRAFT: " + page_title
-        brand = '<span class="draft-tag">DRAFT</span> ' + brand
 
-    css = (ASSETS / "report.css").read_text()
-    if rep is not None:
-        css += "\n" + (ASSETS / "draft.css").read_text()
+    css = report_css(rep is not None)
     js = (ASSETS / "report.js").read_text()
     if rep is not None:
         js += "\n" + (ASSETS / "links.js").read_text() + "\n" + (ASSETS / "reading.js").read_text()
@@ -688,7 +731,7 @@ def render(spec, numbers, ctx_info):
               f'onerror="CAReport.plotlyFailed()"></script>') if (has_sankey and ctx_info.get("cdn", True)) else ""
     if rep is None:
         navhtml = "".join(f'<a href="#{a}">{esc(t)}</a>' for a, t in nav)
-    else:       # a long title is cut with dots in the bar (assets/draft.css); its full words show on hover
+    else:       # a long title is cut with dots in the bar (assets/export.css); its full words show on hover
         navhtml = "".join(f'<a href="#{a}"' + (f' title="{esc(t)}"' if len(t) > 20 else "") + f'>{esc(t)}</a>'
                           for a, t in nav)
     pages_bar = places.bar_link(FRONT, "Front page") + places.bar_link(PROMPT, "Prompt")
@@ -696,6 +739,7 @@ def render(spec, numbers, ctx_info):
         pages_bar += '<a class="rb-page" href="#summary" aria-current="page">Report</a>'
     navhtml = pages_bar + navhtml
     data_json = dumps_json_for_html({"items": js_items, "round": ctx_info["round"]})
+    theme_js = (ASSETS / "theme.js").read_text().rstrip("\n")
     page = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -703,6 +747,9 @@ def render(spec, numbers, ctx_info):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="cartoagent report">
 <title>{page_title}</title>
+<script>
+{theme_js}
+</script>
 <style>
 {css}
 </style>
@@ -710,8 +757,8 @@ def render(spec, numbers, ctx_info):
 <body>
 <div class="topbar"><div class="topbar-in"><span class="brand">{brand}</span>
 <nav class="toc" aria-label="Sections">{navhtml}</nav>
-<button class="iconbtn" id="theme-btn" type="button" title="Switch theme">Theme: auto</button></div></div>
-{main_open}
+{THEME_BUTTON}</div></div>
+<main>
 {"".join(body)}
 </main>
 <div class="overlay" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
@@ -739,6 +786,22 @@ def render(spec, numbers, ctx_info):
 </html>
 """
     return page, total_img
+
+
+# A title or a lead longer than this is set smaller, so that the top of the page still fits a screen.
+LONG_TITLE = 90
+LONG_LEAD = 700
+# The theme button of the top bar (assets/theme.js): hidden until the script runs, since it needs it; its word
+# names the theme a click switches to.
+THEME_BUTTON = ('<button class="theme-btn" id="theme-btn" type="button" hidden title="Switch between the light and '
+                'the dark theme"><span class="dot" aria-hidden="true"></span><span class="w">Dark</span></button>')
+
+
+def report_css(report_route=False):
+    """The style of the page: the shared colours and type (tokens.css), the page (report.css) and, on the Report
+    route, what only that page has (export.css)."""
+    names = ["tokens.css", "report.css"] + (["export.css"] if report_route else [])
+    return "\n".join((ASSETS / n).read_text().rstrip("\n") for n in names) + "\n"
 
 
 def _card(it, spec, ctx, html_dir, ctx_info, js_items, warnings, places=None):
@@ -867,11 +930,122 @@ def _display_mark(spec, ctx_info, path):
             "</span>")
 
 
-def _claim(i, c, ctx, items, numbers, diff, rep=None):
+def _strength(s):
+    """The strength of a claim as a tag: three dots, filled 3, 2 or 1, and always its word."""
+    return (f'<span class="strength" data-strength="{esc(s)}"><span class="dots" aria-hidden="true"><i></i><i></i>'
+            f'<i></i></span>{esc(s.capitalize())}</span>')
+
+
+_FINDING = re.compile(r"\b(Findings?|Claims?) (\d+)\b")
+
+
+def link_findings(text_html, claims):
+    """HTML with each "Finding 2" or "Claim 2" made a link to the second claim of the page. Text inside a tag,
+    a link or `code` is left alone, and so is a number that no claim has."""
+    out, inside = [], 0
+    for part in re.split(r"(<[^>]+>)", text_html):
+        if part.startswith("<"):
+            if re.match(r"<(a|code)\b", part):
+                inside += 1
+            elif re.match(r"</(a|code)>", part):
+                inside = max(0, inside - 1)
+        elif not inside:
+            def one(m):
+                n = int(m.group(2))
+                if not 1 <= n <= len(claims):
+                    return m.group(0)
+                return f'<a href="#claim-{esc(claims[n - 1]["id"])}">{m.group(0)}</a>'
+            part = _FINDING.sub(one, part)
+        out.append(part)
+    return "".join(out)
+
+
+def _introduction(spec, ctx, rep, places):
+    """The introduction of the page: the question, the approach, what follows, and the terms in a fold. Each
+    part comes from `introduction:` of the words. On the Report route a part the words do not give is filled
+    from what the Runbook has: the question from the summary of the saved prompt, the approach from the result
+    lines of the steps. '' when there is nothing to show."""
+    intro = getattr(spec, "introduction", None) or {}
+    terms = getattr(spec, "terms", None) or []
+    parts = []
+    question = md(intro.get("question"), ctx)
+    asked = [str(b) for b in (rep or {}).get("prompt") or [] if str(b).strip()]
+    if not question and asked:
+        question = ('<p class="intro-from">What was asked, as the Runbook summarizes the request:</p><ul>'
+                    + "".join(f"<li>{inline(b, None)}</li>" for b in asked) + "</ul>")
+    if question:
+        # only when a prompt is saved: the Prompt page of a Runbook without one has no request to show
+        href = places.href(PROMPT) if places is not None and (rep or {}).get("prompt_saved", True) else None
+        if href:
+            question += (f'<p class="note-local">The request as it was written is on the '
+                         f'<a href="{esc(href)}">Prompt page</a>.</p>')
+        parts.append(("The question", question))
+    approach = md(intro.get("approach"), ctx)
+    steps = [str(x) for x in (rep or {}).get("steps") or [] if str(x).strip()]
+    if not approach and steps:
+        approach = ('<p class="intro-from">The steps of the analysis, with what each gave:</p><ol>'
+                    + "".join(f"<li>{inline(x, ctx)}</li>" for x in steps) + "</ol>")
+    if approach:
+        parts.append(("The approach", approach))
+    if intro.get("follows"):
+        parts.append(("What follows", md(intro["follows"], ctx)))
+    if not parts and not terms:
+        return ""
+    out = "".join(f'<div class="intro-part"><span class="label">{name}</span>'
+                  f'<div class="prose">{link_findings(text, spec.claims)}</div></div>' for name, text in parts)
+    if terms:
+        out += ('<details class="fold terms"><summary>Terms used on this page</summary><div class="fold-body"><dl>'
+                + "".join(f'<dt>{esc(t["term"])}</dt><dd>{inline(t["meaning"], ctx)}</dd>' for t in terms)
+                + "</dl></div></details>")
+    return f'<section id="introduction"><h2>Introduction</h2>{out}</section>'
+
+
+def _image_size(path):
+    """(width, height) of an image file in pixels, or None when it cannot be read (an SVG has none)."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.size
+    except Exception:       # noqa: BLE001  (the figure is then shown whole, at the width of the page)
+        return None
+
+
+def _plate(i, c, items, ctx, spec):
+    """The figure of a claim (`figure:`) at full width on a white plate under its statement, with the line
+    that says what to look at (`look:`). A click opens the whole figure in the
+    enlarged view. `crop:` shows a part of the figure's width. The image itself is the one of the Figures
+    part: the script copies it here, so it is in the file once. '' when the claim names no figure, or the
+    figure is not an image that is there."""
+    it = items.get(str(c.get("figure"))) if c.get("figure") is not None else None
+    if it is None or not (it["kind"] == "image" or (it["kind"] == "sankey" and it.get("png"))):
+        return ""
+    file = spec.resolve(it.get("path") if it["kind"] == "image" else it.get("png"))
+    if not file.exists():
+        return ""
+    iid, title = esc(it["id"]), str(it.get("title") or it["id"])
+    alt = esc(f"Figure of claim {i}: {title}")
+    img = f'<img data-ref="{iid}" alt="{alt}">'
+    size = _image_size(file)
+    crop = parse_crop(c.get("crop")) if size else None
+    span = crop[1] - crop[0] if crop else 1
+    kind = ""
+    if size:
+        w, h = size
+        wide = w * span
+        kind = " narrow small" if wide < 700 else " narrow tall" if wide / max(h, 1) < 0.75 else ""
+        if crop:
+            img = (f'<span class="crop" style="--x0:{crop[0]:g};--span:{span:g};--ar:{max(1, round(wide))}/{h}">'
+                   f"{img}</span>")
+    hint = "Click for the whole figure" if crop else "Click to enlarge"
+    legend = f'<figcaption class="legend">{inline(c["look"], ctx)}</figcaption>' if c.get("look") else ""
+    return (f'<figure class="plate{kind}"><div class="frame"><button class="zoom" type="button" '
+            f'data-open="{iid}" aria-label="Enlarge: {esc(title)}">{img}</button>'
+            f'<span class="hint">{hint}</span><noscript><a href="#item-{iid}">The figure is shown under '
+            f'Figures, below.</a></noscript></div>{legend}</figure>')
+
+
+def _claim(i, c, ctx, items, numbers, diff, rep=None, plate=""):
     st = c["status"]
-    mark = _mark(rep, c["id"], "this Claim") if rep is not None else ""
-    checked = _checked_line(rep, c["id"]) if rep is not None else ""
-    flag = ' data-draft="1"' if mark else ""
     chg = ""
     if diff:
         if any(x["id"] == c["id"] for x in diff["claims_added"]):
@@ -896,7 +1070,11 @@ def _claim(i, c, ctx, items, numbers, diff, rep=None):
             if it is None:
                 continue
             t = esc(str(it.get("title") or it["id"]))
-            if it["kind"] == "image" or (it["kind"] == "sankey" and it.get("png")):
+            if plate and str(c.get("figure")) == it["id"]:
+                # shown at full width under the statement: no small copy of it in the fold
+                if e.get("note"):
+                    evl.append(f'<li>{ctx.item(it["id"])}{note}</li>')
+            elif it["kind"] == "image" or (it["kind"] == "sankey" and it.get("png")):
                 thumbs.append(f'<button class="thumb" type="button" data-open="{esc(it["id"])}" title="{t}">'
                               f'<img data-ref="{esc(it["id"])}" alt="{t}"><span>{t}</span></button>')
                 if e.get("note"):
@@ -915,147 +1093,41 @@ def _claim(i, c, ctx, items, numbers, diff, rep=None):
         elif "text" in e:
             evl.append(f'<li>{inline(e["text"], ctx)}</li>')
     left = ""
+    folded = []             # the names of what the fold holds, for its one line
     if thumbs or evl:
+        folded.append("evidence")
         left = ("<h4>Evidence</h4>" + (f'<div class="ev-thumbs">{"".join(thumbs)}</div>' if thumbs else "")
                 + (f'<ul class="ev-list">{"".join(evl)}</ul>' if evl else ""))
     right = ""
     if c.get("interpretation"):
+        folded.append("interpretation")
         right += f'<h4>Interpretation</h4><div class="prose">{md(c["interpretation"], ctx)}</div>'
     if c["caveats"]:
+        folded.append("caveats")
         right += '<h4>Caveats</h4><ul class="caveats">' + "".join(f"<li>{inline(x, ctx)}</li>" for x in c["caveats"]) + "</ul>"
     if c["next"]:
+        folded.append("next steps")
         right += '<h4>Next</h4><ul>' + "".join(f"<li>{inline(x, ctx)}</li>" for x in c["next"]) + "</ul>"
-    return (f'<article class="claim" id="claim-{esc(c["id"])}" data-status="{st}"{flag}><header>'
-            f'<span class="pill st-{st}">{STATUS_LABEL[st]}</span><h3>{_numbered(i, c["title"])}</h3>{chg}</header>'
-            f'{mark}<div class="stmt prose">{md(c.get("statement"), ctx)}</div>'
-            f'<div class="cols"><div>{left}</div><div>{right}</div></div>{checked}</article>')
+    # The statement stays in view; the rest is folded, and opens when the claim is linked to (assets/report.js).
+    more = ""
+    if folded:
+        said = folded[0] if len(folded) == 1 else ", ".join(folded[:-1]) + " and " + folded[-1]
+        more = (f'<details class="fold claim-more"><summary>{said[:1].upper() + said[1:]}</summary>'
+                f'<div class="fold-body"><div class="cols"><div>{left}</div><div>{right}</div></div></div></details>')
+    # the number stands large in the margin on a wide screen (data-n) and in the heading otherwise (.c-no)
+    own = _own_number(c["title"])
+    number = "" if own else f' data-n="{i}"'
+    heading = esc(str(c["title"])) if own else f'<span class="c-no">{i}. </span>{esc(str(c["title"]))}'
+    tag = f'<span class="pill st-{st}">{STATUS_LABEL[st]}</span>'
+    if c.get("strength") in STRENGTHS:
+        tag = f'<span class="c-tags">{tag}{_strength(c["strength"])}</span>'
+    return (f'<article class="claim" id="claim-{esc(c["id"])}" data-status="{st}"{number}><header>'
+            f'{tag}<h3>{heading}</h3>{chg}</header>'
+            f'<div class="stmt prose">{md(c.get("statement"), ctx)}</div>'
+            f'{plate}{more}</article>')
 
 
 # ------------------------------------------------------------------ the Report route (ctx_info["report"])
-
-LEAD_ID = "lead"            # as cartoagent.report.shapes.LEAD_ID: the findings of the Summary text
-CLEARS_DRAFT = ("agent",)   # as cartoagent.report.shapes.CLEARS_DRAFT: whose re-check takes a Draft mark off
-BY_LABEL = {"agent": "the agent", "user": "the user"}
-NOTICE_OPEN, NOTICE_CLOSE = "<!--cartoagent report notice-->", "<!--/cartoagent report notice-->"
-_NOTICE = re.compile(re.escape(NOTICE_OPEN) + ".*?" + re.escape(NOTICE_CLOSE), re.S)
-DRAFT_PAGE = "report.draft.html"
-
-
-def _findings(rep, cid):
-    """The findings of one claim (or of LEAD_ID) in the switch's `pending`."""
-    return list((((rep or {}).get("pending") or {}).get("claims") or {}).get(cid) or [])
-
-
-def _report_findings(rep):
-    return list(((rep or {}).get("pending") or {}).get("report") or [])
-
-
-def _is_draft(rep):
-    if rep is None:
-        return False
-    if rep.get("draft") is not None:
-        return bool(rep["draft"])
-    pend = rep.get("pending") or {}
-    return bool(pend.get("report")) or any((pend.get("claims") or {}).values())
-
-
-def _finding_line(f):
-    """One plain line for a finding: its own message, or one made from its parts."""
-    if f.get("message"):
-        return str(f["message"])
-    line = f'{f.get("kind", "changed")}: {f.get("what", "")}'.strip()
-    if f.get("was") is not None or f.get("now") is not None:
-        line += f' (was {f.get("was")}, now {f.get("now")})'
-    return line
-
-
-def _finding_names(spec):
-    """{word before an id in a finding's sentence: {id: the words the page uses}}: `claim c_k31` is said as
-    `Claim 5 "its title"`, `the figure glom_maps` as `the figure "its title"`, `the number n` as `the number
-    "its label"`. The same names as the terminal prints (`cartoagent.report.export.plain_names`)."""
-    try:
-        from cartoagent.report.export import plain_names
-        names = plain_names(spec)
-    except Exception:                                   # noqa: BLE001  (the mark then shows the ids)
-        return {}
-    return {"claim": dict(names.get("claims") or {}),
-            "the figure": {k: f'the figure "{v}"' for k, v in (names.get("figures") or {}).items()},
-            "the number": {k: f'the number "{v}"' for k, v in (names.get("numbers") or {}).items()}}
-
-
-def _finding_html(f, names):
-    """A finding's line for the page: each id it names is replaced by the title the page shows, with the id
-    after it in small type. Without the small ids it is the sentence the terminal prints
-    (`cartoagent.report.export.in_plain_words`)."""
-    text, put = _finding_line(f), []
-    for word, table in (names or {}).items():
-        for key in sorted(table, key=len, reverse=True):
-            def said(m, s=table[key], k=key):
-                put.append(f'{esc(s)} <span class="src">({esc(k)})</span>')
-                return f"\x00{len(put) - 1}\x00"
-            text = re.sub(rf"\b{re.escape(word)} {re.escape(key)}(?![\w-])", said, text)
-    return re.sub("\x00(\\d+)\x00", lambda m: put[int(m.group(1))], esc(text))
-
-
-def _mark(rep, cid, what):
-    """The Draft mark of one claim: one line per finding. Empty when the claim has none."""
-    fs = _findings(rep, cid)
-    if not fs:
-        return ""
-    lis = "".join(f"<li>{_finding_html(f, (rep or {}).get('_names'))}</li>" for f in fs)
-    why = (f'{what[:1].upper()}{what[1:]} has not been checked against the results yet.' if _never_checked(fs)
-           else f'Results changed after {what} was last checked.')
-    return (f'<div class="draft-mark" role="note"><span class="draft-tag">DRAFT</span> '
-            f'{why} Do not quote it.<ul>{lis}</ul></div>')
-
-
-def _never_checked(findings):
-    """True when there are findings and every one says only that no check was recorded yet (a first export)."""
-    return bool(findings) and all(f.get("kind") == "never-checked" for f in findings)
-
-
-def _banner(rep, spec, where="below"):
-    """The Draft banner (shown at the top and at the bottom of the page; `where` the marks are from there)."""
-    marked = sum(1 for c in spec.claims if _findings(rep, c["id"]))
-    every = [f for cid in [c["id"] for c in spec.claims] + [LEAD_ID] for f in _findings(rep, cid)]
-    # "Claim", as the other pages say it ("4 of 6 Claims must be read again")
-    why = ("These Claims have not been checked against the results yet."
-           if _never_checked(every + _report_findings(rep))
-           else "Results changed after these Claims were last checked.")
-    text = (f'<strong>DRAFT.</strong> {why} '
-            f'{marked} of {len(spec.claims)} Claims are marked {where}. Do not quote from this page.')
-    if _findings(rep, LEAD_ID):
-        text += " The Summary text is marked too."
-    rest = _report_findings(rep)
-    extra = ""
-    if rest:
-        extra = ("<p>For the page as a whole:</p><ul>"
-                 + "".join(f"<li>{_finding_html(f, (rep or {}).get('_names'))}</li>" for f in rest) + "</ul>")
-    return f'<div class="draft-banner" role="alert"><p>{text}</p>{extra}</div>'
-
-
-def _check_text(e):
-    who = BY_LABEL.get(e.get("by"), str(e.get("by") or "someone"))
-    note = f': {code_marks(e["note"])}' if e.get("note") else ""
-    tail = ("" if e.get("by") in CLEARS_DRAFT else
-            ' <span class="src">(a check by the user is shown here; only a re-check by the agent takes a '
-            'Draft mark off)</span>')
-    return f'<div>{esc(plain_time(e.get("date") or "no date"))}, checked by {esc(who)}{note}{tail}</div>'
-
-
-def _checked_line(rep, cid):
-    """The date, note and recorder of the claim's newest check; when that one is the user's, the agent's newest
-    one is shown below it."""
-    entries = (((rep.get("checks") or {}).get("claims") or {}).get(cid) or {}).get("checks") or []
-    if not entries:
-        return '<div class="checked"><div>Not checked yet.</div></div>'
-    shown = [entries[-1]]
-    if entries[-1].get("by") not in CLEARS_DRAFT:
-        older = next((e for e in reversed(entries) if e.get("by") in CLEARS_DRAFT), None)
-        if older is not None:
-            shown.append(older)
-    return f'<div class="checked">{"".join(_check_text(e) for e in shown)}</div>'
-
 
 FRONT, PROMPT = "index.html", "prompt.html"     # as cartoagent.pages.FRONT_PAGE and PROMPT_PAGE
 REPORT_NOTEBOOK = "the Report notebook"
@@ -1459,56 +1531,12 @@ def _notebook_list(notebooks, places=None):
             f'<ol class="nblist">{"".join(lis)}</ol>')
 
 
-def newer_results_line(date, draft=DRAFT_PAGE):
-    """The one visible line put at the top of a kept Report while a Draft is the newest export."""
-    return ('<div class="newer-results" role="alert" style="margin:1rem 0 0;padding:.7rem 1rem;'
-            'border:2px solid var(--warn);border-radius:8px;background:var(--warn-bg);color:var(--warn);'
-            'font-weight:600">Newer results exist and have not been re-checked. This page shows the Claims as '
-            f'of {esc(str(date))}; see <code>{esc(str(draft))}</code>.</div>')
-
-
-def put_notice(page, line):
-    """`page` (HTML text) with `line` at its marked place; whatever was there before is replaced, so the line is
-    never there twice. An empty `line` clears the place. A page without the marked place (one written by
-    `report build`) gets it right after `<main>`."""
-    block = NOTICE_OPEN + line + NOTICE_CLOSE
-    if _NOTICE.search(page):
-        return _NOTICE.sub(lambda m: block, page, count=1)
-    if not line:
-        return page
-    if "<main>" not in page:
-        raise ValueError("not a cartoagent report page: no <main>")
-    return page.replace("<main>", "<main>\n" + block, 1)
-
-
-def put_newer_results(path, date, draft=DRAFT_PAGE):
-    """Put the "newer results exist" line at the top of the page file `path` (once, however often it is
-    called). Returns whether the file changed."""
-    return _rewrite_notice(path, newer_results_line(date, draft))
-
-
-def clear_newer_results(path):
-    """Take the "newer results exist" line off the page file `path`. Returns whether the file changed."""
-    return _rewrite_notice(path, "")
-
-
-def _rewrite_notice(path, line):
-    path = Path(path)
-    old = path.read_text(encoding="utf-8")
-    new = put_notice(old, line)
-    if new == old:
-        return False
-    path.write_text(new, encoding="utf-8")
-    return True
-
-
 _OWN_NUMBER = re.compile(r"^\s*\(?\d+[a-z]?[).:]")
 
 
-def _numbered(i, title):
-    """'3. Title', unless the title carries its own number such as '(3a) ...' or '2. ...'."""
-    t = esc(str(title))
-    return t if _OWN_NUMBER.match(str(title)) else f"{i}. {t}"
+def _own_number(title):
+    """Whether a title carries its own number, such as '(3a) ...' or '2. ...'."""
+    return bool(_OWN_NUMBER.match(str(title)))
 
 
 def _pill(s):
@@ -1688,5 +1716,5 @@ def now_iso():
 
 
 __all__ = ["render", "word_diff", "embed_image", "find_provenance", "md", "inline", "render_table", "PLOTLY_URL", "now_iso",
-           "plain_time", "round_as_text", "cell_id", "code_marks",
-           "put_newer_results", "clear_newer_results", "put_notice", "newer_results_line", "drop_unused_embedded"]
+           "plain_time", "round_as_text", "cell_id", "code_marks", "link_findings",
+           "drop_unused_embedded"]

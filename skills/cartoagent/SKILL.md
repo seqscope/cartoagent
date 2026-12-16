@@ -24,7 +24,7 @@ region".
 1. **Local outputs only.** Nothing is uploaded or published: no S3 writes, no hosted pages, shared documents,
    gists or pastes of any service (your own vendor's included), unless the user explicitly asks for that specific
    item. Findings go into the Runbook's Report, a self-contained
-   local HTML page (`cartoagent report export`; give its path, and say so when it is a Draft). In CartoScope (the user's own browser only), reads are free; ROI upload,
+   local HTML page (`cartoagent report export`, which always writes it; give its path). In CartoScope (the user's own browser only), reads are free; ROI upload,
    rename or delete, burst draw and alias upload are confirmed once per batch; each Bookmark save needs the user's
    approval for that Bookmark and is always Unlisted.
 2. **Private by default; the user states the tier.** Work happens in a Private Runbook in the Workspace: personal
@@ -98,7 +98,7 @@ region".
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
 | match Factors across Models, Datasets or platforms; which published K to use | `compare-models` |
 | make a figure / panel / display item, print size, number or assemble figures, figure legends; make an image rebuildable without an agent (designate, verify, rename, remove a display item) | `display-items` |
-| the Report: a local HTML page of the findings of a round; why it is a Draft; re-checking claims after results changed | `session-report` |
+| the Report: a local HTML page of the findings of a round; updating it after results changed; what its export warns about | `session-report` |
 
 ## Which command makes which figure or table
 
@@ -357,7 +357,7 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | the pages of a Runbook for a web browser: the Front page, the Prompt page; are they behind? | `runbook index NAME` (`--check` writes nothing and exits 4 when a page is behind); the commands that change a Runbook bring them up to date by themselves (`runbooks` skill) |
 | open a notebook in JupyterLab (for the user) | `notebook open [NOTEBOOK] --runbook NAME`, NOTEBOOK by its short name or its path in the Runbook folder (needs the extra `cartoagent[lab]`; runs until stopped, on this computer only) |
 | look at a view live, with pan and zoom, beside its static image (JupyterLab only) | in a notebook cell: `viewer.describe`, `nb.draw`, `viewer.show_map`; `viewer.to_html` for one local page (`spatial-maps` skill) |
-| the findings of a round as one local HTML page | in a Runbook with a Report notebook: `report export` (the Report, or a Draft report when results changed since the claims were last checked), then `report recheck --claim ID --note "..."` after reading each marked claim again; `notebook new --report` starts one, `report convert` changes a Runbook over from `report.yaml`. With no Runbook, or a Runbook of the earlier layout: `report init`, `report check`, `report build` (`session-report` skill) |
+| the findings of a round as one local HTML page | in a Runbook with a Report notebook: `report export` (it always writes the Report, prints what changed and warns when something behind it is not in order; `--strict` exits 4 on such a warning); `notebook new --report` starts one, `report convert` changes a Runbook over from `report.yaml`. With no Runbook, or a Runbook of the earlier layout: `report init`, `report check`, `report build` (`session-report` skill) |
 
 Every analysis command reads the Catalog where it lives, or on the fic route the Run directory's FICTURE2 output;
 ROI Extracts are cached per route, so later commands on the same ROI are fast. On a Multi-sample dataset pass `--sample` to per-Sample commands (exit 3 lists the choices);

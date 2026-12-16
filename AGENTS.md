@@ -136,6 +136,9 @@ Workspace), write them with the checkout's path in front.
 - **The interactive map** (`skills/spatial-maps/reference/cartoagent.md`) is for looking, in JupyterLab only. The static image
   is the result that is checked; never compute from the map, and never upload a page written by
   `viewer.to_html`.
+- **The Report needs no approval** (`skills/session-report/SKILL.md`; ADR 0024). `cartoagent report export`
+  always writes it; there is no draft of it. Write and update the claims yourself (wording and status) when
+  results change, export, then tell the user what you changed. Report each warning the export gives.
 - **Report honestly.** Say when something is a hypothesis, a draft or unverified. Check numbers against the source
   tables. Names of factors and clusters stay DRAFT until the user approves them; run `cartoagent names approve`
   only for the rows the user approved in their own words (`--k` with exactly those rows; `--all` only when the

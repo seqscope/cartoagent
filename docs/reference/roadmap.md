@@ -197,9 +197,8 @@ Landed:
 - The interactive map in JupyterLab for image layers, cells and outlines, with tiles from a public bucket or
   from local files, and a one-file HTML page ([The interactive map](../guides/interactive-map.md)).
 - The Report: the Report notebook (`notebook new --report`) with its cells for numbers, figures, flows, tables
-  and claims; the words in `summary/claims.yaml`; `report export`, which writes the Report or, when results
-  changed since the claims were last checked, a Draft report that lists each change; `report recheck`, which
-  records with a note that a claim was read again; `report convert`, from `report.yaml`
+  and claims; the words in `summary/claims.yaml`; `report export`, which always writes the Report, prints
+  what changed and warns when something behind the Report is not in order; `report convert`, from `report.yaml`
   ([Working with notebooks](../guides/notebooks.md#the-report), [reference](notebooks.md#the-report)). The
   `report.yaml` route (`report init / check / build`) stays for a page with no Runbook and for a Runbook of the
   earlier layout.

@@ -130,7 +130,7 @@ def test_three_items_on_one_page(fx, run_json, tmp_path):
     text = (root / PAGE).read_text()
     assert res["summary"] in text and "only on the user's word" in html.unescape(text)
     assert "<script src" not in text and "http://" not in text and "https://" not in text      # self-contained
-    assert "prefers-color-scheme: dark" in text
+    assert "color-scheme: light dark" in text and "light-dark(" in text        # light and dark, by the system
     # every image and link of the page leads to a file that is there, by relative path
     for src in srcs(text):
         assert not src.startswith(("/", "file:", "data:")) and (root / "review" / src).resolve().is_file(), src

@@ -9,10 +9,10 @@ Clean run of its Report notebook instead; the modules are imported by name, the 
 
     from cartoagent.report import collect, export
     spec, numbers, problems = collect.to_spec(root)     # from the collected file and claims.yaml
-    result = export.run(root)                           # the Report, or a Draft report; export.lines(result)
+    result = export.run(root)                           # writes the Report; export.lines(result)
 
-`build` draws the page of a `report.yaml` and never passes the Draft information to the renderer; only
-`export.run` does.
+`build` draws the page of a `report.yaml`; only `export.run` passes the renderer what the notebooks say
+(`ctx_info["report"]`).
 
 The HTML is a LOCAL file. Nothing here uploads or publishes.
 """

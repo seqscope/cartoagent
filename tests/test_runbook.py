@@ -118,7 +118,7 @@ OLD_PAGE_WARNING = ("no Summary page summary/report.html: write summary/report.y
 def _page_warnings(d):
     """The warnings of `runbook check` about the Runbook's page (the Summary page or the Report)."""
     return [(i.path, i.message) for i in runbook.check(d).warnings
-            if "report.html" in i.message or "the Report is a draft" in i.message]
+            if "report.html" in i.message or "draft" in i.message.lower()]
 
 
 @pytest.mark.parametrize("stand_in", [False, True], ids=["old-layout", "stand-in-notebook"])
@@ -143,7 +143,7 @@ def test_check_without_claims_yaml_looks_for_the_summary_page_as_before(checkout
     assert _page_warnings(d) == []
 
 
-def test_check_with_claims_yaml_looks_for_the_report_and_warns_about_a_draft(checkout, run_json):
+def test_check_with_claims_yaml_looks_for_the_report_and_says_nothing_of_a_draft(checkout, run_json):
     from cartoagent.report import shapes
     run_json("runbook", "new", "newpage")
     d = checkout.parent / "ws" / "personal" / "newpage"
@@ -160,39 +160,18 @@ def test_check_with_claims_yaml_looks_for_the_report_and_warns_about_a_draft(che
     f["html"].parent.mkdir(parents=True, exist_ok=True)
     f["html"].write_text("<html></html>")
     assert _page_warnings(d) == []
-    # a Draft is the newest export: the count comes from the export's Record
-    f["draft"].write_text("<html></html>")
-    finding = {"kind": "number-changed", "what": "n", "was": "1", "now": "2"}
-    f["record"].write_text(json.dumps({"params": {"draft": True, "pending": {
-        "claims": {"c_a": [finding, finding], "lead": [finding]}, "report": [finding]}}}))
-    (path, message), = _page_warnings(d)
-    assert path == "summary/results/report.draft.html"
-    assert message.startswith("the Report is a draft: 4 findings not re-checked. Run `cartoagent report export "
-                              "--runbook newpage`")
-    assert "report recheck" in message and "no Report yet" not in message
-    # the Draft has its own Record beside it; the Report's Record is then the one of the kept Report
-    f["draft_record"].write_text(json.dumps({"params": {"draft": True, "pending": {
-        "claims": {"c_a": [finding]}, "report": [finding]}}}))
-    f["record"].write_text(json.dumps({"params": {"draft": False, "pending": {"claims": {}, "report": []}}}))
-    assert _page_warnings(d)[0][1].startswith("the Report is a draft: 2 findings not re-checked.")
-    f["draft_record"].unlink()
-    # no Record (or one of an export that was not a Draft): the pending file in summary/cache/
-    f["record"].write_text(json.dumps({"params": {"draft": False, "pending": {"claims": {}, "report": []}}}))
-    f["pending"].parent.mkdir(parents=True, exist_ok=True)
-    f["pending"].write_text(json.dumps({"claims": {"c_a": {"findings": [finding], "key": "k"}}, "report": []}))
-    assert _page_warnings(d)[0][1].startswith("the Report is a draft: 1 finding not re-checked.")
-    # neither says how many: the warning is still given
-    f["pending"].unlink()
-    f["record"].write_text("not json")
-    assert _page_warnings(d)[0][1].startswith("the Report is a draft: findings not re-checked.")
-    # a Draft and no Report at all: one warning, which says both
+    # what an earlier version left (a Draft report, its Record, the list it kept in the cache) is not a finding:
+    # the next export removes it (ADR 0024)
+    f["old_draft"].write_text("<html></html>")
+    f["old_draft_record"].write_text(json.dumps({"params": {"draft": True, "pending": {"claims": {}, "report": []}}}))
+    f["old_pending"].parent.mkdir(parents=True, exist_ok=True)
+    f["old_pending"].write_text(json.dumps({"claims": {}, "report": []}))
+    assert _page_warnings(d) == []
+    # such a Draft and no Report: the one warning is that there is no Report
     f["html"].unlink()
     (path, message), = _page_warnings(d)
-    assert "the Report is a draft" in message and "There is no Report yet (summary/results/report.html)" in message
-    # the next export with nothing pending removes the Draft
-    f["draft"].unlink()
-    f["html"].write_text("<html></html>")
-    assert _page_warnings(d) == []
+    assert path == "summary/" and message.startswith("no Report summary/results/report.html")
+    assert "draft" not in message.lower() and "recheck" not in message
 
 
 PROMPT = "prompts/2026-11-21-question.md"
@@ -1801,13 +1780,11 @@ def test_check_names_a_number_the_report_never_shows(workspace):
     assert first[:2] == ("warning", "runbook.yaml")
     assert first[2].startswith("summary: (the answer on the Front page) quotes the numbers 6, 0.9, which the "
                                "Report does not show anywhere, so a reader cannot check them")
-    # a Draft report that waits is the newest page: it is the one read
+    # a Draft report that an earlier version left is not read: the Report is the page
+    before = said()
     (page.parent / "report.draft.html").write_text("<html><body><p>103 labels, 13 named; 4 of 6, by 0.9; F1 0.47; "
                                                    "1,234 cells.</p></body></html>")
-    assert said() == []
-    (page.parent / "report.draft.html").write_text("<html><body><p>13 named; 4 of 6, by 0.9; F1 0.47; "
-                                                   "1,234 cells.</p></body></html>")
-    assert [m for _, _, m in said()] and "which the Draft report does not show anywhere" in said()[0][2]
+    assert said() == before and "Draft" not in str(before)
 
 
 def test_a_runbook_that_breaks_the_structure_is_not_promoted(workspace, checkout, run_json):
@@ -1950,46 +1927,19 @@ def test_a_notebook_run_in_another_runbook_is_an_error(workspace):
     assert runfile.runbook_name(moved) == "toy 2"
 
 
-def test_claims_checked_in_another_runbook_are_an_error(workspace):
+def test_a_record_of_re_checks_left_by_an_earlier_version_is_not_a_finding(workspace):
+    """summary/claims.checked.json is never read (ADR 0024): whatever it holds, `runbook check` says nothing."""
     fx = _toy(workspace / "personal")
-    checked = fx.root / "summary" / "claims.checked.json"
-    checked.parent.mkdir(parents=True, exist_ok=True)
-
-    def write(*runbooks):
-        entries = [dict({"date": "2026-11-21", "by": "agent", "note": "read"}, **({"runbook": r} if r else {}))
-                   for r in runbooks]
-        checked.write_text(json.dumps({"format": "cartoagent claim checks", "format_version": 1, "removed": [],
-                                       "claims": {"c_one": {"checks": entries}, "c_old": {"checks": entries[:1]}}}))
-
-    write(None, "toy")                           # an entry without the name, then one made here
-    assert runbook.claims_checked_elsewhere(fx.root) == {}
-    write("reference", "toy")                    # copied, and c_one read again here; c_old was not
-    assert runbook.claims_checked_elsewhere(fx.root) == {"reference": ["c_old"]}
-    write(None, "reference")
-    assert runbook.claims_checked_elsewhere(fx.root) == {"reference": ["c_one"]}
-    found = []
-    runbook._check_claims_checked(fx.root, found.append)
-    assert [(i.level, i.path, i.message) for i in found] == [(
-        "error", "summary/claims.checked.json",
-        "the claims were checked in another Runbook (reference), so nobody has read them against the results of "
-        "this one: c_one. Delete summary/claims.checked.json, then run: cartoagent report export --runbook toy (it "
-        "writes a Draft that lists every claim to read again here)")]
-    checked.write_text("not json")               # a file that cannot be read is another check's finding
-    assert runbook.claims_checked_elsewhere(fx.root) == {}
-
-
-def test_recheck_entry_may_name_its_runbook():
-    from cartoagent.report import shapes
-    entry = {"date": "2026-11-21T10:00:00", "by": "agent", "note": "read again", "status": "open",
-             "wording_sha256": "0" * 64, "numbers": {}, "figures": {}, "judgements": [], "cleared": [],
-             "pending_key": "k", "tool": "cartoagent 0"}
-    obj = {"format": shapes.CHECKED_FORMAT, "format_version": shapes.CHECKED_VERSION, "removed": [],
-           "claims": {"c_one": {"checks": [entry]}}}
-    base = shapes.checked_problems(obj)
-    obj["claims"]["c_one"]["checks"] = [dict(entry, runbook="toy")]
-    assert shapes.checked_problems(obj) == base
-    obj["claims"]["c_one"]["checks"] = [dict(entry, runbook=3)]
-    assert [p for p in shapes.checked_problems(obj) if p not in base] == ["claims.c_one.checks[0]: 'runbook' must be text"]
+    left = fx.root / "summary" / "claims.checked.json"
+    left.parent.mkdir(parents=True, exist_ok=True)
+    (left.parent / "scores.tsv").write_text("a\tb\n1\t2\n")       # summary/ holds something either way
+    before = [(i.level, i.path, i.message) for i in runbook.check(fx.root).issues]
+    for text in (json.dumps({"format": "cartoagent claim checks", "format_version": 1, "removed": [],
+                             "claims": {"c_one": {"checks": [{"by": "agent", "runbook": "reference"}]}}}),
+                 "not json"):
+        left.write_text(text)
+        assert [(i.level, i.path, i.message) for i in runbook.check(fx.root).issues] == before
+    assert not hasattr(runbook, "claims_checked_elsewhere") and not hasattr(runbook, "_check_claims_checked")
 
 
 # ================================================================ what a hand-over tends to leave behind

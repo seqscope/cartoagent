@@ -1,0 +1,61 @@
+/* The colours and the type of every page cartoagent writes for a Runbook (the Report, the Front page, the Prompt
+   page). This is the one place they are set: report/render.py puts this file in front of report.css, and
+   pages/style.py in front of its own style.
+   Each colour is written once as light-dark(light, dark). The page follows the system setting; the theme
+   button (theme.js) writes data-theme="light" or "dark" on <html>, which fixes the scheme. A figure always
+   stands on a white plate (--card), in both themes. Print is always light. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfaf6, #121316);            /* the paper */
+  --surface: light-dark(#ffffff, #1b1d22);       /* controls and boxes on the paper */
+  --surface-2: light-dark(#f2f0e8, #23262c);     /* a quieter ground: hover, code, a prompt box */
+  --border: light-dark(#dcd8cc, #32343a);        /* thin rules */
+  --rule-strong: light-dark(#1b1a17, #ece9e2);   /* the rule above a section */
+  --text: light-dark(#1b1a17, #ece9e2);
+  --muted: light-dark(#57534b, #aca89f);
+  --faint: light-dark(#6f6a60, #918d84);
+  --accent: light-dark(#3538a8, #aeb3ff);
+  --accent-soft: light-dark(#e4e5fa, #272b5c);
+  --hl: light-dark(#fff1a8, #5a4b0e);            /* the row or place a link points at */
+  --ok: light-dark(#1c6b43, #7bd6a4);    --ok-bg: light-dark(#e0f0e6, #16301f);      /* Supported */
+  --warn: light-dark(#855600, #e9b95e);  --warn-bg: light-dark(#f6ead0, #382b10);    /* Partial */
+  --bad: light-dark(#a5271e, #ff9a8b);   --bad-bg: light-dark(#f8e2de, #401f1b);     /* Not supported */
+  --open: light-dark(#535a63, #b6bcc6);  --open-bg: light-dark(#e8eaed, #2a2d33);    /* Open */
+  --code-bg: light-dark(#f2f0e8, #1e2025);
+  --card: #ffffff; --card-ink: #1b1a17; --card-muted: #57534b;      /* the plate under a figure: never dark */
+  --plate-edge: light-dark(#dcd8cc, #000000);
+  --shadow: 0 1px 2px light-dark(rgba(30,25,10,.06), rgba(0,0,0,.5)),
+            0 12px 32px -18px light-dark(rgba(30,25,10,.25), rgba(0,0,0,.9));
+  --serif: "Iowan Old Style", Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font: var(--sans);
+  --page: 1176px; --gap: 24px; --pad: 32px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (max-width: 1020px) { :root { --pad: 24px; } }
+@media (max-width: 720px) { :root { --pad: 18px; --gap: 16px; } }
+@media print { :root, :root[data-theme] { color-scheme: light; --shadow: 0 0 0 transparent; } }
+
+/* the theme button of the top bar: it names the theme a click switches to; hidden until the script runs */
+.theme-btn { flex: none; font: 500 14px/1 var(--sans); color: var(--text); background: none;
+  border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px 8px 11px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.theme-btn[hidden] { display: none; }
+.theme-btn:hover { border-color: var(--muted); }
+.theme-btn .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--text);
+  background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
+
+/* the status of a claim as a tag: a colour, a sign and always its word */
+.pill, .badge.supported, .badge.partial, .badge.not-supported, .badge.open {
+  display: inline-flex; align-items: center; gap: 7px; font: 600 14px/1 var(--sans); white-space: nowrap;
+  padding: 6px 11px 6px 8px; border-radius: 999px; color: var(--tc); background: var(--tb); }
+.pill::before, .badge.supported::before, .badge.partial::before, .badge.not-supported::before, .badge.open::before {
+  content: var(--sign); display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--tc); color: var(--tb); font: 700 11px/1 var(--sans); }
+.st-supported, .badge.supported { --tc: var(--ok); --tb: var(--ok-bg); --sign: "\2713"; }
+.st-partial, .badge.partial { --tc: var(--warn); --tb: var(--warn-bg); --sign: "\00BD"; }
+.st-not-supported, .badge.not-supported { --tc: var(--bad); --tb: var(--bad-bg); --sign: "\2715"; }
+.st-open, .badge.open { --tc: var(--open); --tb: var(--open-bg); --sign: "?"; }
+@media print { .theme-btn { display: none; } .pill, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

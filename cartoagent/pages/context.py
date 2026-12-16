@@ -9,7 +9,6 @@
     names_tables(meta)               the Names tables runbook.yaml lists, relative to the Runbook
     datasets_of(meta)                the Datasets runbook.yaml lists: Alias, full address (or id), Samples
     draft_names(root, meta)          whether a Names table of the Runbook holds a name that nobody approved
-    draft_on_record(root)            whether the Draft report was written from claims.yaml as it is now
     report_by_export(root)           whether the Report page was written by `cartoagent report export`
 
 Everything here is read from files; nothing is run and nothing is written. A part that cannot be read is
@@ -20,20 +19,11 @@ same export, so a page never shows new words beside old numbers:
 
     1. When the Report was exported, both come from its newest round: the copy of claims.yaml that
        `report export` saved with it (summary/results/report/history/round-NNN.spec.yaml) and the numbers of
-       the same round (round-NNN.json). A Draft report writes no round, so while a Draft waits, and after
-       claims.yaml was edited, the pages keep showing what the Report shows.
+       the same round (round-NNN.json). So after claims.yaml was edited, and until the next export, the pages
+       keep showing what the Report shows.
     2. Before the first Report: the words of summary/claims.yaml as written, and the numbers of
        summary/sources.json (written by every export), then of the working file of the last run of the
-       Report notebook (summary/cache/summary.collected.json, never tracked), then of the last re-check of the
-       claims (summary/claims.checked.json).
-
-    3. No round on record (no Report yet, or the history folder was deleted) while a Draft report waits: the
-       words of summary/claims.yaml and the numbers of summary/sources.json, when claims.yaml is still the
-       file the Draft was written from (`draft_on_record`). Both are then those of the export that wrote the
-       Draft, and the Front page marks every finding as a draft (`Context.draft_shown`).
-    4. A Report page without its round on record while a Draft report waits that was not written from
-       claims.yaml as it is now: nothing on record says what either page says, so no words and no numbers
-       are shown (`Context.words_unknown`); the pages point to the Report and to the Draft.
+       Report notebook (summary/cache/summary.collected.json, never tracked).
 
 A number found in none of them is shown as "(see the Report)"; while the file of the Report notebook does not
 hold the outputs of a run, as "(not collected: the Report notebook has not been run)"; and beside a page that
@@ -57,21 +47,18 @@ import re
 from pathlib import Path
 
 from cartoagent.notebook import layout, parse, where
-from cartoagent.pages import DRAFT_PAGE, REPORT_NOTEBOOK, REPORT_PAGE, read_sources
+from cartoagent.pages import REPORT_NOTEBOOK, REPORT_PAGE, read_sources
 
 __all__ = ["Context", "prompt_of", "numbers_of", "report_round", "judgement_kinds", "names_tables", "datasets_of",
            "LOCAL_DATASET", "NO_ADDRESS", "draft_names",
-           "draft_on_record", "report_by_export", "replace_refs", "PROMPTS_DIR", "NOT_FOUND", "NOT_COLLECTED",
+           "report_by_export", "replace_refs", "PROMPTS_DIR", "NOT_FOUND", "NOT_COLLECTED",
            "NOT_EXPORTED",
            "REF_RE"]
 
 PROMPTS_DIR = "prompts"
 CLAIMS_FILE = "summary/claims.yaml"
-CHECKED_FILE = "summary/claims.checked.json"
 COLLECTED_NAME = "summary.collected.json"       # in the cache folder of summary/
-PENDING_NAME = "report.pending.json"            # never tracked; same place
 HISTORY_DIR = "summary/results/report/history"
-DRAFT_RECORD_FILE = "summary/results/report.draft.report.provenance.json"   # tracked; written by the export
 REPORT_RECORD_FILE = "summary/results/report.report.provenance.json"        # tracked; written with the Report
 
 
@@ -294,43 +281,6 @@ def report_round(root):
     return None
 
 
-def _sha256(path):
-    import hashlib
-    try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    except OSError:
-        return None
-
-
-def draft_on_record(root):
-    """Whether the Draft report of a Runbook folder was written from summary/claims.yaml as it is now, so that
-    the words of that file and the numbers of summary/sources.json are those of one export. False without a
-    Draft report, and after claims.yaml was edited.
-
-    The export stores the checksum of claims.yaml in the Draft's Record (tracked, so the answer is the same on
-    every computer). The pages are written during the export, before that Record: then the working file
-    summary/cache/report.pending.json, written by the same export before the Draft page, says it."""
-    root = Path(root)
-    draft = root / DRAFT_PAGE
-    if not draft.is_file():
-        return False
-    now = _sha256(root / CLAIMS_FILE)
-    if now is None:
-        return False
-    inputs = _json(root / DRAFT_RECORD_FILE).get("inputs")
-    files = inputs.get("files") if isinstance(inputs, dict) else None
-    for e in files if isinstance(files, list) else ():
-        if isinstance(e, dict) and e.get("file") == CLAIMS_FILE and e.get("sha256") == now:
-            return True
-    pending = _summary_cache(root) / PENDING_NAME
-    if _json(pending).get("claims_sha256") != now:
-        return False
-    try:        # `report check` writes the pending file too, and no page: it counts only when the Draft is newer
-        return pending.stat().st_mtime_ns <= draft.stat().st_mtime_ns
-    except OSError:
-        return False
-
-
 def _record_of_export(record):
     """Whether a Record of the Report page is one `cartoagent report export` wrote. This is the one place that
     decides it (`cartoagent runbook check` asks through `report_by_export` too). The command words are read as
@@ -354,8 +304,8 @@ def report_by_export(root):
     when there is no such page, or no Record that can be read (then nothing says who wrote the page).
 
     The export writes the pages before its Record. While it does, the Record on the disk may still be that of
-    another command; then the working file summary/cache/report.pending.json says it, which the same export
-    wrote after that Record and before the Report page."""
+    another command; then the working file of the Report notebook's run (summary/cache/summary.collected.json)
+    says it, which the same export wrote after that Record and before the Report page."""
     root = Path(root)
     page, record = root / REPORT_PAGE, root / REPORT_RECORD_FILE
     if not page.is_file():
@@ -366,8 +316,8 @@ def report_by_export(root):
     if _record_of_export(rec):
         return True
     try:
-        pending = (_summary_cache(root) / PENDING_NAME).stat().st_mtime_ns
-        return record.stat().st_mtime_ns < pending <= page.stat().st_mtime_ns
+        collected = (_summary_cache(root) / COLLECTED_NAME).stat().st_mtime_ns
+        return record.stat().st_mtime_ns < collected <= page.stat().st_mtime_ns
     except OSError:
         return False
 
@@ -403,10 +353,9 @@ def _required(root, notebooks):
     return {rel: bool(found.get(rel, True)) for rel in notebooks}
 
 
-def numbers_of(root, sources=None, only_sources=False):
+def numbers_of(root, sources=None):
     """{number id: its text} for a Runbook that has no Report yet (see the module text for the order of the
-    sources). With a Report, the numbers are those of `report_round`. `only_sources`: read summary/sources.json
-    alone (the numbers of the newest export, for the findings of a Draft report)."""
+    sources). With a Report, the numbers are those of `report_round`."""
     root = Path(root)
     sources = read_sources(root) if sources is None else sources
     out = {}
@@ -414,20 +363,10 @@ def numbers_of(root, sources=None, only_sources=False):
         if isinstance(e, dict) and e.get("kind") == "number" and e.get("id") and _text(e.get("display")) \
                 and str(e["id"]) not in out:
             out[str(e["id"])] = str(e["display"]).strip()
-    if only_sources:
-        return out
     collected = _json(_summary_cache(root) / COLLECTED_NAME).get("numbers")
     for nid, n in (collected.items() if isinstance(collected, dict) else ()):
         if str(nid) not in out and isinstance(n, dict) and n.get("error") is None and _text(n.get("display")):
             out[str(nid)] = str(n["display"]).strip()
-    checked = _json(root / CHECKED_FILE).get("claims")
-    for c in (checked.values() if isinstance(checked, dict) else ()):
-        checks = c.get("checks") if isinstance(c, dict) else None
-        for entry in checks if isinstance(checks, list) else ():
-            nums = entry.get("numbers") if isinstance(entry, dict) else None
-            for nid, n in (nums.items() if isinstance(nums, dict) else ()):
-                if str(nid) not in out and isinstance(n, dict) and _text(n.get("display")):
-                    out[str(nid)] = str(n["display"]).strip()
     return out
 
 
@@ -462,10 +401,6 @@ class Context:
     .name, .root, .meta (runbook.yaml)
     .round           the newest round of the Report, or None before the first Report (`report_round`)
     .words           the words the pages show: those saved with that round, else summary/claims.yaml as written
-    .draft_shown     True when `.words` and `.numbers` are those of the Draft report (module text, 3): there
-                     is no round on record, and the Draft was written from claims.yaml as it is now
-    .words_unknown   True when the Report's words are not on record and a Draft waits whose words are not on
-                     record either (module text, 4): `.words` and `.numbers` are then empty
     .notebooks       every notebook, relative to the Runbook, in the order of the folders
     .book(nb)        its where.Book; .unit(nb) its folder
     .title(nb)       its first heading, without marks
@@ -521,11 +456,7 @@ class Context:
             NOT_EXPORTED if self.report_by_export is False else NOT_FOUND
         self.sources = read_sources(self.root) if sources is ... else sources
         self.round = report_round(self.root)
-        self.draft_shown = self.round is None and draft_on_record(self.root)
-        self.words_unknown = self.round is None and not self.draft_shown \
-            and (self.root / REPORT_PAGE).is_file() and (self.root / DRAFT_PAGE).is_file()
-        self.words = self.round["words"] if self.round else \
-            {} if self.words_unknown else _yaml(self.root / CLAIMS_FILE)
+        self.words = self.round["words"] if self.round else _yaml(self.root / CLAIMS_FILE)
         claims = self.words.get("claims")
         self.claims = [c for c in claims if isinstance(c, dict) and c.get("id") is not None] \
             if isinstance(claims, list) else []
@@ -541,8 +472,7 @@ class Context:
             nb = _text(st.get("notebook")) if isinstance(st, dict) else None
             if nb:
                 self.steps[posixpath.normpath(nb)] = _text(st.get("result"))
-        self.numbers = dict(self.round["numbers"]) if self.round else \
-            {} if self.words_unknown else numbers_of(self.root, self.sources, only_sources=self.draft_shown)
+        self.numbers = dict(self.round["numbers"]) if self.round else numbers_of(self.root, self.sources)
         self.prompt = prompt_of(self.root, self.meta)
         self._links = None
 

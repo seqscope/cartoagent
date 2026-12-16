@@ -6,22 +6,20 @@ page may link to.
 The first part renders the page from facts written here (no kernel). The second part is a real
 `cartoagent.report.export.run` on the fixture of tests/helpers/summary.py, with the pages of the Runbook written
 by `cartoagent.pages.write.write_all`, so that every link is followed to a place that is there. As in
-tests/test_report_export.py, only `cartoagent.report.changes.pending` is replaced. No network."""
+tests/test_report_export.py, only `cartoagent.report.changes.problems` is replaced. No network."""
 
 import importlib
 import json
 import re
-import sys
 import types
 
 import pytest
 
-import cartoagent.report as R
 from cartoagent import notebook as NBK
 from cartoagent.report import shapes
 from helpers import notebooks as NB
 from helpers import summary as S
-from test_report_draft_render import FLOW_NB, PANEL_NB, TILES_NB, allowed_target, local_links, page_of
+from test_report_route_render import FLOW_NB, PANEL_NB, TILES_NB, allowed_target, local_links, page_of
 
 RD = importlib.import_module("cartoagent.report.render")
 PW = importlib.import_module("cartoagent.pages.write")
@@ -31,8 +29,9 @@ FLOW_PAGE = "common/03-flow/notebooks/03-flow.html"
 PANEL_PAGE = "items/01-panel/notebooks/01-panel.html"
 REPORT_PAGE = "summary/notebooks/summary.html"
 AUTO = "src-common-03-flow-results-flow-shares-tsv"       # the table the page adds for the number share_a
-F_NUMBER = {"kind": "number-changed", "what": "share_a", "was": "0.412", "now": "0.398",
-            "message": "the number share_a was 0.412 when this finding was last checked and is 0.398 now"}
+F_NOTEBOOK = {"kind": "not-clean", "what": FLOW_NB, "now": "is out of date", "claims": ["c_red"],
+              "message": f"the notebook {FLOW_NB} is out of date; run `cartoagent notebook run {FLOW_NB}`, then "
+                         "export again"}
 
 
 def card(page, iid):
@@ -233,20 +232,11 @@ def test_the_page_reads_without_scripts_and_the_places_on_it_are_as_before(tmp_p
 
 @pytest.fixture
 def stub(monkeypatch):
-    """`changes.pending` replaced: it gives the findings in `stub.claims` (id: [finding])."""
-    box = types.SimpleNamespace(claims={})
-
-    def pending(root, collected, claims, checks, status):
-        out = {"claims": {c["id"]: [] for c in claims["claims"]}, "report": []}
-        out["claims"][shapes.LEAD_ID] = []
-        for cid, fs in box.claims.items():
-            out["claims"][cid] = list(fs)
-        return out
-
-    fake = types.ModuleType("cartoagent.report.changes")
-    fake.pending = pending
-    monkeypatch.setitem(sys.modules, "cartoagent.report.changes", fake)
-    monkeypatch.setattr(R, "changes", fake, raising=False)
+    """`changes.problems` replaced: it gives the findings in `stub.found` (none, unless a test puts some there)."""
+    from cartoagent.report import changes
+    box = types.SimpleNamespace(found=[])
+    monkeypatch.setattr(changes, "problems",
+                        lambda root, collected, claims, status, missing=None: [dict(f) for f in box.found])
     return box
 
 
@@ -290,7 +280,7 @@ def followed(fx, page_file, page):
 
 def test_an_export_names_the_step_of_every_figure_and_table_and_links_only_pages(fx):
     first = export(fx)
-    assert first["is_draft"] is False and first["errors"] == []
+    assert first["problems"] == [] and first["errors"] == []
     report = shapes.files(fx.root)["html"]
     before = report.read_text(encoding="utf-8")
     assert before.count("made by <code>") >= 5 and "made by <a" not in before
@@ -298,7 +288,7 @@ def test_an_export_names_the_step_of_every_figure_and_table_and_links_only_pages
     wrote = write_pages(fx)
     assert {"index.html", "prompt.html"} <= set(wrote)
     again = export(fx)
-    assert again["is_draft"] is False and again["errors"] == []
+    assert again["problems"] == [] and again["errors"] == []
     page = report.read_text(encoding="utf-8")
 
     # all figure cards, the enlarged view of each, and all tables: the notebook, its cell and the heading
@@ -343,7 +333,7 @@ def test_an_export_names_the_step_of_every_figure_and_table_and_links_only_pages
 
     # the same bytes on a second export with the same pages, apart from the time the page was built
     third = export(fx)
-    assert third["is_draft"] is False
+    assert third["problems"] == []
 
     def steady(text):
         text = re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", "TIME", text)
@@ -351,20 +341,21 @@ def test_an_export_names_the_step_of_every_figure_and_table_and_links_only_pages
     assert steady(report.read_text(encoding="utf-8")) == steady(page)
 
 
-def test_the_draft_page_has_the_same_links(fx, stub):
+def test_a_report_with_a_warning_is_still_the_report_with_the_same_links(fx, stub):
     export(fx)
     write_pages(fx)
     export(fx)
     report = shapes.files(fx.root)["html"]
     kept = report.read_text(encoding="utf-8")
-    stub.claims = {"c_red": [F_NUMBER]}
+    stub.found = [F_NOTEBOOK]
     res = export(fx)
-    assert res["is_draft"] is True
-    draft_file = shapes.files(fx.root)["draft"]
-    draft = draft_file.read_text(encoding="utf-8")
-    assert "DRAFT" in draft and draft.count('class="draft-banner"') == 2
-    assert draft_file.parent == report.parent                      # so the same addresses hold
-    assert local_links(draft) == local_links(kept)
-    assert re.findall(r'<div class="origin">.*?</div>', draft, re.S) == re.findall(r'<div class="origin">.*?</div>', kept, re.S)
-    for u, target, place in followed(fx, draft_file, draft):
+    assert res["html"] == str(report) and [p["kind"] for p in res["problems"]] == ["not-clean"]
+    assert not shapes.files(fx.root)["old_draft"].exists()
+    page = report.read_text(encoding="utf-8")
+    assert "DRAFT" not in page.split("</style>", 1)[1] and "draft-banner" not in page
+    warns = page[page.index('<div class="warns"'):page.index('<section id="claims">')]
+    assert "is out of date; run <code>cartoagent notebook run" in warns and "It stands behind Claim 2" in warns
+    assert local_links(page) == local_links(kept)
+    assert re.findall(r'<div class="origin">.*?</div>', page, re.S) == re.findall(r'<div class="origin">.*?</div>', kept, re.S)
+    for u, target, place in followed(fx, report, page):
         assert (fx.root / target).is_file(), u

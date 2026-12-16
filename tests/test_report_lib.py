@@ -267,11 +267,13 @@ def test_inline_js_passes_node_check(rb, tmp_path):
     out = rb / "r.html"
     build(write_spec(rb), out, history=False)
     js = [b for t, b in parse(out.read_text()).scripts if t != "application/json" and b.strip()]
-    assert len(js) == 1 and "CAReport" in js[0]
-    f = tmp_path / "inline.js"
-    f.write_text(js[0])
-    r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+    # two scripts: the theme in the head (so the page is drawn once, in the right colours), then the page's own
+    assert len(js) == 2 and "report-theme" in js[0] and "CAReport" in js[1]
+    for i, text in enumerate(js):
+        f = tmp_path / f"inline{i}.js"
+        f.write_text(text)
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
 
 
 def test_round_history_and_diff(rb):

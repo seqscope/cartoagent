@@ -443,7 +443,7 @@ converted. Step 1 holds for both layouts.
 7. **Nothing blocks; report every warning.** `figures items`, `runbook check`, `runbook promote`, `report check`
    and `report export` warn about items that are not verified and about images the Report shows that are not
    display items. The Report marks each display item verified (with its date), unchecked, differs or failed,
-   and an item that is not verified makes the export a Draft report until it is verified (skill
+   and the export of the Report warns about an item that is not verified until it is verified (skill
    `session-report`). Tell the user about each warning rather than leaving it.
 
 **An interactive map beside an item.** An item notebook may also show the same view live (`viewer.show_map`,

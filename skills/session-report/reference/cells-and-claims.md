@@ -1,4 +1,4 @@
-# The Report notebook: cell forms, the words file, the findings of a Draft
+# The Report notebook: cell forms, the words file, what the export says
 
 For a Runbook on the Report route (it has `summary/claims.yaml`). `cartoagent notebook new --report --runbook
 <name>` writes a starter of both files; its first note shows the same forms.
@@ -26,7 +26,7 @@ Rules:
 - Put the cells of numbers, figures, flows and tables above the cells of the claims. `nb.claim` and `nb.lead`
   fail when the words cite an id that no cell above defined.
 - **The needs list.** Every file a cell reads must be on it, or the notebook counts as reading something it
-  does not declare and the Report stays a Draft:
+  does not declare and every export warns about it:
 
   | Cell | Files it reads |
   |---|---|
@@ -46,15 +46,14 @@ Rules:
   warns about it only in a Runbook that has at least one Display item.
 - Code of your own in a cell is allowed and is listed in the Report as code that is not a cartoagent command
   (not tested). A value it computes cannot be cited: only `nb.number` defines a number.
-- No cell reads `claims.checked.json`.
 
 ## The words file, `summary/claims.yaml`
 
 ```yaml
-title: "<runbook>: <one line>"       # also: subtitle, round, date
+title: "<the question, understandable alone>"       # also: subtitle, round, date
 round: 2                             # raise each round; the Report shows what changed since the previous one
 lead: |                              # a little markdown: **bold**, *italic*, `code`, [a](url), - lists
-  What was asked, what was done this round, the headline with {{num:frac_a}}.
+  The answer: one short paragraph of paper prose, **key phrases** bold, numbers as {{num:frac_a}}.
 context: {Layers: "<model>, <cell layer>"}   # the Dataset rows (Alias, address, Sample) are added from runbook.yaml
 claims:
   - id: c1
@@ -81,52 +80,112 @@ steps:                               # one per notebook, in the order of a run: 
 - A figure's caption defaults to the image's `.caption.md`.
 - A figure's `short:` is optional: the words a sentence uses for it. `{{item:maps}}` is then shown as those
   words, on the Front page and in the Report, linked to the figure. Without it the whole title is shown.
-- What a claim "cites" for the Draft check: every `{{num:}}` and `{{item:}}` in its statement, interpretation,
+- What a claim "cites" (so that a warning of the export can name the claims it stands behind): every `{{num:}}` and `{{item:}}` in its statement, interpretation,
   caveats, `next` and evidence notes, plus its `evidence` entries. The lead text, sections and questions are
-  checked the same way under the id `lead`.
+  read the same way, as "the Summary text".
 
-## The findings of a Draft
+## The optional parts of the page
 
-One printed line for each: claim, kind, what, was -> now. A finding that belongs to no claim is listed under
-"(whole Report)".
+Every key below is optional. A `claims.yaml` without them gives the page it always gave; a key that is not one
+of these or of the example above is an error ("unknown key").
+
+```yaml
+kicker: "<topic> · <tissue> · <method>"          # one line above the title
+key_counts:                                      # the few counts that size the study, under the lead text
+  - {value: "{{num:n_donors}}", label: "donors (5 control, 5 disease)"}
+  - {value: 464, label: genes}                   # a count that no table holds may be typed
+source: "Preprint: <authors, year, title>, [doi](https://doi.org/...)"    # one line under them
+introduction:
+  question: |                 # absent: the page shows the summary of the saved prompt (runbook.yaml, prompt: summary:)
+    <the background a newcomer needs, then the question that was asked>
+  approach: |                 # absent: the page lists the `result:` lines of `steps:`
+    <the data, then the steps taken, as prose>
+  follows: |                  # "Finding 2" becomes a link to the second claim; {{claim:c2}} works too
+    <the story of the findings, in order>
+terms:                        # a fold "Terms used on this page" at the end of the introduction
+  Program: "a group of genes found together in the same small spots of tissue"
+claims:
+  - id: c1
+    # ... title, status, statement, evidence as above ...
+    glance: "<one full sentence for the row of this claim at the top of the page>"
+    strength: suggestive      # solid | suggestive | exploratory, shown beside the status
+    figure: maps              # the id of one figure: shown at full width under the statement
+    look: "<what to look at in it: rows, colours, the scale bar>"
+    crop: "0-0.55"            # show this part of the figure's width (two numbers from 0 to 1); a click opens all
+limits:                       # "What these results do not show", for the whole page
+  - "**Sample size.** <one or two sentences>"
+questions:                    # shown as Next steps
+  - text: "<the open question, in one line>"
+    claim: c1
+    settles: "<what an answer would settle>"
+    prompt: "<the request as the user would type it to the agent>"      # in a box with a Copy button
+```
+
+- `terms` may also be a list of `{term, meaning}`. `limits` and every text above take `**bold**`, `` `code` ``,
+  links and `{{num:ID}}`.
+- `figure:` must be the id of a figure or of a flow that has an image; the figure is embedded once and also
+  stays in the Figures part. Its small picture leaves the claim's fold. `look` and `crop` need `figure`.
+- The numbers and figures these texts cite count as cited: by the claim for `glance`, `look` and `figure`, by
+  "the Summary text" for the rest.
+- The page order is fixed: summary, introduction, claims, your `sections:`, figures, tables, limits, next
+  steps, then changes, notebooks and provenance.
+
+## What the export says
+
+Every export writes the Report. It prints two kinds of lines before the line `Report written: <path>`.
+
+**What changed** ("What changed since round N:", or "since the last export:" when `claims.yaml` names its round
+and the export writes that round again). One line for each:
+
+| Line | What to do |
+|---|---|
+| a number: old value -> new value | read every claim that cites it: does the statement, the comparison and the status still hold? Edit `claims.yaml` if not, export again, and tell the user what you changed |
+| a new number, or one no longer quoted | nothing, when that is what you meant |
+| a claim that is new or taken out, a status that changed, a statement or title that was reworded | nothing to do; say it in your report to the user. Never take out a claim the user raised |
+| figures and tables that are new or taken out; next steps added or taken out | the same |
+
+The page shows the changes since the round before under "Changes", with the old and the new words of a
+statement.
+
+**Warnings that something behind the Report is not in order.** Each names the claims it stands behind and the
+command that fixes it. The page lists the same at its top. In the JSON result they are `problems`, each with a
+`kind`:
 
 | Kind | What happened | What to do |
 |---|---|---|
-| `never-checked` | no re-check by the agent is stored for the claim: a new claim, a renamed id, the first export, or a claim only the user re-checked | read the claim against its numbers and figures, then re-check |
-| `number-changed` | a cited number reads differently at the digits shown | look at the new value; does the statement, the comparison and the status still hold? Edit if not; re-check |
-| `number-source-changed` | same digits, read from another table, row or column | confirm the cell reads the number the claim means; re-check |
-| `quotes-changed` | the claim cites a number or figure it did not cite at its last check, or no longer cites one | read the claim with what it cites now; re-check |
-| `number-gone` | the table, column or row is missing, several rows match, or the words cite a number no cell defines (the page shows MISSING) | reword the claim or bring the number back, then export; a re-check cannot clear it |
-| `figure-data-changed` | a figure, flow or full table the claim cites was made again from different data (inputs or options other than drawing options) | Open the new image and look at it; does it still show what the claim says? Fix caption or claim if not; re-check |
-| `judgement-older` | a saved file the claim rests on (for example a Names table) is older than what it was based on | read what changed in the basis; ask the user whether the saved file should be made again, or say why the claim holds as it is; re-check. Found only when the command that made the saved file wrote its Record; without it the export warns that a change of the evidence behind the file cannot be found |
-| `judgement-changed` | the content of a saved file the claim rests on changed, or the claim started or stopped resting on it | read the file as it is now against the claim; re-check |
-| `status-by-hand` | the status in `claims.yaml` is not the one stored at the last check | say in the note what evidence stands behind the new status; re-check |
-| `claim-removed` | a claim that was checked before is no longer in `claims.yaml` | `cartoagent report recheck --removed <id> --note "..."`, only when it was taken out on purpose; never for a claim the user raised |
-| `not-clean` | a required notebook is out of date, fails or reads something it does not declare; a Display item is not verified; a result was changed by hand | run or fix it (`cartoagent notebook run --out-of-date --all --runbook <name>`, `cartoagent figures verify --runbook <name>`), then export; a re-check cannot clear it |
+| `number-gone` | the table, column or row is missing, several rows match, or the words cite a number no cell defines (the page shows MISSING) | point the cell at the right table, row and column, or reword what quotes the number; export again |
+| `not-clean` | a required notebook is out of date, fails or reads something it does not declare; a Display item is not verified; a table or image was changed by hand after its notebook made it | run or fix it (`cartoagent notebook run --out-of-date --all --runbook <name>`, `cartoagent figures verify --runbook <name>`, or the command the warning gives), then export again |
 
-What is not a finding: a change of drawing options only (colours, size, fonts, legend, title, labels, scale
-bar, output format); a reworded claim that cites what it cited; captions; the order of claims; a new
-cartoagent version; an exploration notebook.
+`cartoagent report export --strict` exits 4 when there is one (the page is still written).
+
+**Notes for the author.** The export and `report check` print a note that begins "note for the author" when
+the page has no question (no `introduction: question:` and no `prompt: summary:` in `runbook.yaml`), no
+`limits:`, a lead text of more than about 110 words, or more than 6 claims of which some have no `strength:`.
+A note is advice: it is not shown on the page, it is not one of `problems`, and `--strict` does not count it,
+neither on the export nor on `report check`.
+
+What gives no warning: a change of drawing options (colours, size, fonts, legend, title, labels, scale bar,
+output format); a reworded claim; captions; the order of claims; a new cartoagent version; an exploration
+notebook. A saved file a claim rests on (for example a Names table) that is older than what it was based on is
+a plain note on the page, when the command that made the file wrote its Record; ask the user whether the file
+should be made again.
 
 Limits to say when they matter:
 
-- Changed numbers and figures are found only after the notebooks ran again. Before that a changed input shows
-  as `not-clean`.
-- A figure made by a saved script counts as made from different data whenever the script or its command line
-  changed, also when only its drawing changed. That gives a Draft more often than needed, never less.
-- A figure or table made by code typed straight into a cell counts as changed whenever that notebook's code or
-  inputs changed, and a hand edit of it is not found. The page marks it "made by code that is not a cartoagent
-  command".
-- `claims.checked.json` is a plain tracked file. An edit of it by hand is not found; its history in version
-  control is the only trace. Never edit it.
+- Changed numbers are printed only after the notebooks ran again. Before that a changed input shows as a
+  `not-clean` warning.
+- A figure that was made again from other data is not listed among the changes: open and look at every figure
+  a claim cites after a run that changed its inputs.
+- A figure or table made by code typed straight into a cell: a hand edit of it is not found. The page marks it
+  "made by code that is not a cartoagent command".
 
 ## What the export writes
 
-| Nothing pending | Something pending |
-|---|---|
-| `summary/results/report.html` | `summary/results/report.draft.html` |
-| its Record `report.report.provenance.json` | its own Record `report.draft.report.provenance.json` |
-| the round snapshot in `summary/results/report/history/` | no snapshot |
-| removes the Draft and the Draft's Record | puts one line at the top of the kept `report.html` saying newer results exist; leaves that page's Record as it is |
+- `summary/results/report.html` and its Record `report.report.provenance.json` (the Record lists what was not
+  in order);
+- the round snapshot in `summary/results/report/history/`;
+- `summary/sources.json`, the small copies in `summary/`, the Front page and the Prompt page.
 
-`--out` gives another place for the Report; the Draft, the Records and the snapshots go beside it.
+It removes a `report.draft.html` and its Record that an earlier version of cartoagent left.
+
+`--out` gives another place for the Report; its Record and the snapshots go beside it.

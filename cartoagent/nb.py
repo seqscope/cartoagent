@@ -1739,6 +1739,9 @@ class Notebook:
         lines = [f"`{id}` · {claim.get('status')} · **{claim.get('title')}**"]
         if claim.get("statement"):
             lines += ["", self._fill(claim["statement"], words)]
+        for key, head in (("glance", "At a glance: "), ("look", "What to look at in its figure: ")):
+            if claim.get(key):
+                lines += ["", head + self._fill(claim[key], words)]
         evidence = []
         for e in claim.get("evidence") or []:
             e = e if isinstance(e, dict) else {"text": e}
@@ -1791,8 +1794,15 @@ class Notebook:
             lines += ["", self._fill(words["lead"], words)]
         if words.get("context"):
             lines += ["", *[f"- {k}: {v}" for k, v in words["context"].items()]]
+        intro = words.get("introduction") or {}
+        for key, head in (("question", "The question"), ("approach", "The approach"), ("follows", "What follows")):
+            if intro.get(key):
+                lines += ["", f"**{head}**", "", self._fill(intro[key], words)]
         for s in words.get("sections") or []:
             lines += ["", f"**{s.get('title')}**", "", self._fill(s.get("text"), words)]
+        if words.get("limits"):
+            lines += ["", "What these results do not show:"]
+            lines += [f"- {self._fill(x, words)}" for x in words["limits"]]
         if questions:
             lines += ["", "Questions:"]
             lines += [f"- {self._fill(q.get('text'), words)}" + (f" (claim {q['claim']})" if q.get("claim") else "")

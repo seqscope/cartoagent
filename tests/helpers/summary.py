@@ -28,6 +28,11 @@ fixture_summary(tmp, name="toy")
         four figures) and summary/notebooks/summary.ipynb in the cell forms (SUMMARY_CELLS): four numbers, one
         figure that is a Display item, one figure that is a result of a common group (with copy=), one flow,
         one table shown in full, one Judgement, three claims and the lead.
+Both fixtures take parts=True: the words then also hold every optional part of the page (PAGE_PARTS,
+CLAIM_PARTS, QUESTION_PARTS, put in by `with_page_parts`): kicker, key counts, source, introduction, terms,
+limits, and for the claims a glance sentence, a strength, a figure with its "look" line and a crop, and a
+question with a prompt and what it settles. Without it the words are those of a file written before these parts.
+
 fixture_spec(tmp, name="toy")
         summary/report.yaml (spec_dict(): the same numbers, claims, figures, flow, table, section and question)
         and the stand-in notebook that today's Runbooks have (a FIGURES list of image copies, `report check`,
@@ -281,6 +286,43 @@ def spec_dict():
                                          "items/*/results/*.provenance.json"]})
 
 
+# The optional parts of the page, the same in claims.yaml and in report.yaml. Neither fixture has them (the
+# saved page is that of a file without them); `with_page_parts` adds them to a copy of either dict.
+PAGE_PARTS = {
+    "kicker": "Synthetic tiles \u00b7 two colours \u00b7 a toy",
+    "key_counts": [{"value": 2, "label": "tiles"}, {"value": "{{num:size_a}}", "label": "pixels a side"}],
+    "source": "Made for the tests; see [the helper](https://example.org/helper).",
+    "introduction": {
+        "question": "Two tiles were drawn from a seed. We asked whether they can be compared.",
+        "approach": "We measured each tile and summed its red signal.",
+        "follows": "Finding 1 gives the sizes and Finding 2 the red signal; `Finding 3` is code, and "
+                   "Finding 9 is no claim. See also {{claim:c_names}}.",
+    },
+    "terms": {"Tile": "a small square image", "Red sum": "the sum of the red channel, {{num:red_a}} for tile a"},
+    "limits": ["**Sample size.** Only two tiles, of {{num:size_a}} pixels.", "**Names.** Not reviewed."],
+}
+CLAIM_PARTS = {
+    "c_size": {"glance": "Both tiles are {{num:size_a}} pixels wide.", "strength": "solid", "figure": "panel",
+               "look": "Tile a is on the **left**.", "crop": "0-0.5"},
+    "c_red": {"strength": "suggestive", "figure": "tile_a"},
+}
+QUESTION_PARTS = {"settles": "whether two tiles are enough.",
+                  "prompt": "Draw a third tile and compare its red sum\nwith <the other two> & report."}
+
+
+def with_page_parts(doc):
+    """A copy of claims_dict() or spec_dict() with every optional part of the page: PAGE_PARTS at the top,
+    CLAIM_PARTS in the claims, QUESTION_PARTS in the first question and one more question as plain text."""
+    doc = copy.deepcopy(doc)
+    doc.update(copy.deepcopy(PAGE_PARTS))
+    for c in doc["claims"]:
+        c.update(CLAIM_PARTS.get(c["id"], {}))
+    first = doc["questions"][0]
+    first = dict({"text": first} if isinstance(first, str) else first, **QUESTION_PARTS)
+    doc["questions"] = [first] + doc["questions"][1:] + ["Is the seed recorded?"]
+    return doc
+
+
 # ------------------------------------------------------------------------------------------------ the notebooks
 
 SUMMARY_NEEDS = [
@@ -417,20 +459,24 @@ def _base(tmp_path, name):
     return fx
 
 
-def fixture_summary(tmp_path, name="toy"):
-    """The Runbook on the new route (see the module text). The Report notebook has not been run."""
+def fixture_summary(tmp_path, name="toy", parts=False):
+    """The Runbook on the new route (see the module text). The Report notebook has not been run. `parts`:
+    claims.yaml also has every optional part of the page (`with_page_parts`)."""
     fx = _base(tmp_path, name)
     fx.claims = fx.summary / shapes.CLAIMS_FILE
-    fx.claims.write_text(yaml.safe_dump(claims_dict(), sort_keys=False, allow_unicode=True))
+    words = with_page_parts(claims_dict()) if parts else claims_dict()
+    fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
     NB.write_nb(fx.notebook, SUMMARY_CELLS)
     return fx
 
 
-def fixture_spec(tmp_path, name="toy"):
-    """The Runbook on today's route, with the same findings as a report.yaml (see the module text)."""
+def fixture_spec(tmp_path, name="toy", parts=False):
+    """The Runbook on today's route, with the same findings as a report.yaml (see the module text). `parts`:
+    report.yaml also has every optional part of the page (`with_page_parts`)."""
     fx = _base(tmp_path, name)
     fx.spec = fx.summary / "report.yaml"
-    fx.spec.write_text(yaml.safe_dump(spec_dict(), sort_keys=False, allow_unicode=True))
+    words = with_page_parts(spec_dict()) if parts else spec_dict()
+    fx.spec.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
     NB.write_nb(fx.notebook, STAND_IN_CELLS)
     return fx
 

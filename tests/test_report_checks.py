@@ -330,21 +330,18 @@ def test_caption_note_is_a_warning_for_the_author_and_nothing_else(tmp_path):
     assert warnings == as_built + notes == before(spec) + notes
 
 
-def test_caption_note_never_makes_a_draft(tmp_path):
-    """On the Report route the note is listed with the check warnings of the page. A Draft comes only from a
-    finding (`pending`), so the page is not a Draft, and nothing on it is marked."""
-    from test_report_draft_render import page_of, pending
+def test_caption_note_is_a_check_warning_of_the_page(tmp_path):
+    """On the Report route the note is listed with the check warnings of the page, and nothing on the page is
+    marked for it."""
+    from test_report_route_render import page_of
     fx = S.fixture_spec(tmp_path)
     rewrite(fx, lambda d: d["items"][1].update(caption="As above, for tile a alone."))
     note = LEANS.format(id="tile_a", words="As above")
-    for switch in ({}, {"pending": pending()}):
-        page = page_of(fx, switch)
-        body = page.split("</style>", 1)[1]
-        # with the two "not a display item" lines of the fixture, which are one kind; the note is a line of
-        # its own, as it was written
-        assert f'<p class="warn-one">{note.replace(chr(34), "&quot;")}</p>' in body
-        assert "3 check warnings</span> of 2 kinds</p>" in body
-        assert "DRAFT" not in body and 'class="draft-mark"' not in body and 'class="draft-banner"' not in body
-        assert not page.startswith("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
-                                   "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-                                   "<meta name=\"generator\" content=\"cartoagent report\">\n<title>DRAFT")
+    page = page_of(fx, {})
+    body = page.split("</style>", 1)[1]
+    # with the two "not a display item" lines of the fixture, which are one kind; the note is a line of
+    # its own, as it was written
+    assert f'<p class="warn-one">{note.replace(chr(34), "&quot;")}</p>' in body
+    assert "3 check warnings</span> of 2 kinds</p>" in body
+    assert "DRAFT" not in body and 'class="draft-mark"' not in body and 'class="draft-banner"' not in body
+    assert "<title>DRAFT" not in page

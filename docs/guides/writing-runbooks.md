@@ -178,8 +178,7 @@ finding, the first notebook).
 - **In JupyterLab**, the first cell of the Report notebook (`summary/notebooks/summary.ipynb`) lists the prompt in
   brief and the steps, each linked to its notebook. cartoagent keeps that cell up to date.
 
-The pages link only to each other and to result files; the notebooks link only to notebooks. Never link a
-Draft report.
+The pages link only to each other and to result files; the notebooks link only to notebooks.
 
 When a Dataset is a local Run directory, mark each output that only its FICTURE2 output can make as *local-only*
 in the note above its step (the run's further decodes, hexagon units reused by `de samples --method pois|nb` or
@@ -225,9 +224,9 @@ the fic route.
 ```bash
 cartoagent notebook status --strict --runbook kidney-glomeruli   # fails when a needed notebook is not in order
 cartoagent figures verify --runbook kidney-glomeruli # rebuild every display item and compare with the kept image
-cartoagent report export --strict --runbook kidney-glomeruli     # the Report; fails (exit code 4) when it is a Draft
+cartoagent report export --strict --runbook kidney-glomeruli     # the Report; exit code 4 when something behind it is not in order
 cartoagent runbook index kidney-glomeruli            # the Front page, the Prompt page and the Report notebook's first cell, after an edit by hand
-cartoagent runbook check kidney-glomeruli            # structure, the prompt, sizes; items not verified; a Draft; a page that is behind
+cartoagent runbook check kidney-glomeruli            # structure, the prompt, sizes; items not verified; a page that is behind
 cartoagent runbook check kidney-glomeruli --public   # also the public rules
 cartoagent runbook commit kidney-glomeruli -m "kidney-glomeruli: round 1"   # group Runbooks: a local commit
 git -C groups/<repository> push                                                # sharing it is yours to do
@@ -253,5 +252,6 @@ prompt file in `prompts/` that `prompt: file:` does not list is a warning. Every
 - **Show the evidence.** Every finding cites a figure or table and its numbers.
 - **Make a figure a display item when you want to keep it** and rebuild it without an agent (`cartoagent
   figures add`, then `figures verify`). A Runbook needs none: the example has none.
-- **Share the Report, not a Draft.** A Draft report means results changed after the findings were last checked.
+- **Share a Report whose export gave no warning.** A warning that something is not in order means the page
+  shows results that a run would change.
 - **Stay small.** The Summary is what a reader needs to see, not every intermediate.

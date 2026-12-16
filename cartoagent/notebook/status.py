@@ -115,8 +115,8 @@ The rules that are decisions of this module (the plan left them open):
       files: every output the Record names, and, with <name> the first part of the Record's file name
       (`report` for report.report.provenance.json), <name>.html, <name>.draft.html and everything under
       <name>/history/. The last three are passed over by name because the Record is written again at every
-      export and names only what that export wrote: the Report kept beside a Draft and the round snapshots of
-      earlier exports are in no Record any more.
+      export and names only what that export wrote: the round snapshots of earlier exports are in no Record
+      any more, and <name>.draft.html is a page an earlier version wrote (the next export removes it).
     - An entry of a run file that stores `reads` and an empty `needs` list (the calls of the Report notebook
       that run in the session: nb.number, nb.figure, ...) is judged like any other entry. Nothing here reads
       the needs list from an entry alone: the files a notebook needs are taken from its first cell, and an

@@ -34,9 +34,30 @@ _STATUS_ALIASES = {
     "open": "open", "pending": "open", "todo": "open", "untested": "open", "unknown": "open",
 }
 ITEM_KINDS = ("image", "sankey", "table", "text")
+# The optional parts of the page (the same keys in report.yaml and in claims.yaml; `page_part_problems`):
+#   kicker        one line above the title (topic, tissue, method)
+#   key_counts    [{value, label}]: the few counts that size the study, in a row under the lead
+#   source        one line under them (a citation or a link), Markdown
+#   introduction  {question, approach, follows}, each Markdown
+#   terms         {term: meaning} or [{term, meaning}]: a fold at the end of the introduction
+#   limits        [Markdown]: "What these results do not show", for the whole page
+# of a claim (`claim_part_problems`):
+#   glance        one sentence for the row of the claim in the strip at the top
+#   strength      solid | suggestive | exploratory: how far to trust it, beside the status
+#   figure        the id of an item: shown at full width under the statement
+#   look          what to look at in that figure, Markdown (the line under it)
+#   crop          "0-0.55": the part of the figure's width that is shown; a click opens all of it
+# and of an entry of questions: `prompt` (a request to paste to the agent) and `settles` (what it would settle).
+PAGE_KEYS = ("kicker", "key_counts", "source", "introduction", "terms", "limits")
+INTRO_KEYS = ("question", "approach", "follows")
+CLAIM_PAGE_KEYS = ("glance", "strength", "figure", "look", "crop")
+QUESTION_PAGE_KEYS = ("prompt", "settles")
+STRENGTHS = ("solid", "suggestive", "exploratory")
 TOP_KEYS = {"title", "subtitle", "runbook", "use_case", "round", "date", "base", "summary", "context", "sections",
-            "numbers", "claims", "items", "questions", "commands", "provenance", "notes"}
-CLAIM_KEYS = {"id", "title", "status", "statement", "evidence", "interpretation", "caveats", "next"}
+            "numbers", "claims", "items", "questions", "commands", "provenance", "notes", *PAGE_KEYS}
+CLAIM_KEYS = {"id", "title", "status", "statement", "evidence", "interpretation", "caveats", "next",
+              *CLAIM_PAGE_KEYS}
+QUESTION_KEYS = ("id", "text", "claim", "context", *QUESTION_PAGE_KEYS)
 ITEM_KEYS = {"id", "kind", "title", "short", "path", "png", "pdf", "spec", "caption", "group", "columns",
              "max_rows", "text", "provenance", "wide"}
 NUMBER_KEYS = {"label", "value", "tsv", "row", "col", "format", "unit", "tol", "note"}
@@ -79,6 +100,10 @@ class Spec:
         self.questions = []     # list of dicts {id, text, claim}
         self.commands = []      # list of dicts {title, path | text}
         self.provenance = [str(g) for g in _as_list(raw.get("provenance"))]
+        # the optional parts of the page, in one form (`page_parts`); empty when the file has none
+        parts = page_parts(raw)
+        self.kicker, self.key_counts, self.source = parts["kicker"], parts["key_counts"], parts["source"]
+        self.introduction, self.terms, self.limits = parts["introduction"], parts["terms"], parts["limits"]
 
     def resolve(self, p):
         """Absolute Path of a spec path (relative to base)."""
@@ -109,6 +134,133 @@ def normalize_status(s):
     return _STATUS_ALIASES.get(key)
 
 
+# ------------------------------------------------------------------ the optional parts of the page
+
+def _line(v):
+    """A value as one line of text, or None when it is empty."""
+    if v is None or isinstance(v, (dict, list)):
+        return None
+    return " ".join(str(v).split()) or None
+
+
+def parse_crop(text):
+    """"0-0.55" as (0.0, 0.55): the part of a figure's width to show. None when it is not two numbers from 0 to
+    1 with the second above the first."""
+    m = re.match(r"^\s*([0-9.]+)\s*(?:-|\u2013|to|,|\s)\s*([0-9.]+)\s*$", str(text if text is not None else ""))
+    try:
+        a, b = float(m.group(1)), float(m.group(2))
+    except (AttributeError, ValueError):
+        return None
+    return (a, b) if 0 <= a < b <= 1 else None
+
+
+def normalize_strength(s):
+    key = str(s if s is not None else "").strip().lower()
+    return key if key in STRENGTHS else None
+
+
+def _terms(v):
+    """`terms:` as [{"term", "meaning"}]: from a mapping term: meaning or a list of {term, meaning}."""
+    if isinstance(v, dict):
+        v = [{"term": k, "meaning": m} for k, m in v.items()]
+    out = []
+    for t in v if isinstance(v, list) else []:
+        if isinstance(t, dict) and t.get("term") is not None and t.get("meaning") is not None:
+            out.append({"term": str(t["term"]), "meaning": str(t["meaning"])})
+    return out
+
+
+def page_parts(raw):
+    """The optional parts of the page (PAGE_KEYS) of a report.yaml or claims.yaml in one form, whatever is
+    wrong with them (`page_part_problems` names that): kicker and source as text or None; key_counts as
+    [{"value", "label"}] (both text); introduction as {question, approach, follows} with text or None; terms as
+    [{"term", "meaning"}]; limits as a list of text."""
+    raw = raw if isinstance(raw, dict) else {}
+    counts = []
+    for c in raw.get("key_counts") if isinstance(raw.get("key_counts"), list) else []:
+        if isinstance(c, dict) and c.get("value") is not None and c.get("label") is not None:
+            counts.append({"value": str(c["value"]), "label": str(c["label"])})
+    intro = raw.get("introduction") if isinstance(raw.get("introduction"), dict) else {}
+    limits = raw.get("limits")
+    limits = [limits] if isinstance(limits, str) else limits if isinstance(limits, list) else []
+    return {"kicker": _line(raw.get("kicker")), "key_counts": counts,
+            "source": str(raw["source"]).strip() if isinstance(raw.get("source"), str) and raw["source"].strip()
+            else None,
+            "introduction": {k: (str(intro[k]) if isinstance(intro.get(k), str) and intro[k].strip() else None)
+                             for k in INTRO_KEYS},
+            "terms": _terms(raw.get("terms")),
+            "limits": [str(x) for x in limits if isinstance(x, (str, int, float)) and str(x).strip()]}
+
+
+def page_part_problems(obj):
+    """What is wrong with the optional parts of the page in a report.yaml or claims.yaml (as read from the
+    file), as plain lines; empty when they have their shape or are not there."""
+    out = []
+    for k in ("kicker", "source"):
+        if obj.get(k) is not None and not isinstance(obj[k], str):
+            out.append(f"{k} must be one line of text")
+    kc = obj.get("key_counts")
+    if kc is not None and not isinstance(kc, list):
+        out.append("key_counts must be a list of {value, label}")
+        kc = []
+    for i, c in enumerate(kc or []):
+        if not isinstance(c, dict) or c.get("value") is None or c.get("label") is None:
+            out.append(f"key_counts[{i}] needs a value and a label, such as {{value: 10, label: donors}}")
+            continue
+        out += [f"key_counts[{i}]: unknown key '{k}'" for k in c if k not in ("value", "label")]
+    intro = obj.get("introduction")
+    if intro is not None and not isinstance(intro, dict):
+        out.append(f"introduction must be a mapping with {', '.join(INTRO_KEYS)}")
+        intro = {}
+    for k, v in (intro or {}).items():
+        if k not in INTRO_KEYS:
+            out.append(f"introduction: unknown key '{k}'; known: {', '.join(INTRO_KEYS)}")
+        elif v is not None and not isinstance(v, str):
+            out.append(f"introduction.{k} must be text")
+    terms = obj.get("terms")
+    if terms is not None and not isinstance(terms, (dict, list)):
+        out.append("terms must be a mapping term: meaning, or a list of {term, meaning}")
+    elif isinstance(terms, list):
+        for i, t in enumerate(terms):
+            if not isinstance(t, dict) or t.get("term") is None or t.get("meaning") is None:
+                out.append(f"terms[{i}] needs a term and a meaning")
+            else:
+                out += [f"terms[{i}]: unknown key '{k}'" for k in t if k not in ("term", "meaning")]
+    elif isinstance(terms, dict):
+        out += [f"terms: the meaning of '{k}' must be text" for k, v in terms.items()
+                if isinstance(v, (dict, list)) or v is None]
+    limits = obj.get("limits")
+    if limits is not None and not isinstance(limits, (list, str)):
+        out.append("limits must be a list of text")
+    elif isinstance(limits, list):
+        out += [f"limits[{i}] must be text" for i, x in enumerate(limits) if isinstance(x, (dict, list)) or x is None]
+    return out
+
+
+def claim_part_problems(where, c):
+    """What is wrong with the optional keys of one claim (CLAIM_PAGE_KEYS), as plain lines."""
+    out = []
+    for k in ("glance", "look"):
+        if c.get(k) is not None and not isinstance(c[k], str):
+            out.append(f"{where}: {k} must be text")
+    if c.get("strength") is not None and normalize_strength(c["strength"]) is None:
+        out.append(f"{where}: strength {c['strength']!r} is not one of {', '.join(STRENGTHS)}")
+    if c.get("figure") is not None and (not isinstance(c["figure"], str) or not ID_RE.match(c["figure"])):
+        out.append(f"{where}: figure must be the id of one figure, got {c['figure']!r}")
+    if c.get("crop") is not None and parse_crop(c["crop"]) is None:
+        out.append(f"{where}: crop {c['crop']!r} is not two numbers from 0 to 1, such as \"0-0.55\"")
+    for k in ("look", "crop"):
+        if c.get(k) is not None and c.get("figure") is None:
+            out.append(f"{where}: {k} is given but no figure (figure: the id of the figure to show)")
+    return out
+
+
+def question_part_problems(where, q):
+    """What is wrong with the optional keys of one entry of questions (prompt, settles), as plain lines."""
+    return [f"{where}: {k} must be text" for k in QUESTION_PAGE_KEYS
+            if q.get(k) is not None and not isinstance(q[k], str)]
+
+
 def load_spec(path, base=None, problems=None):
     """Read and normalise a spec. Structural errors go to `problems` (or raise when None)."""
     path = Path(path)
@@ -132,6 +284,8 @@ def load_spec(path, base=None, problems=None):
         pr.warn(f"unknown top-level key '{k}' (ignored); known: {', '.join(sorted(TOP_KEYS))}")
     if spec.round is not None and not isinstance(spec.round, int):
         pr.error(f"round must be an integer, got {spec.round!r}")
+    for line in page_part_problems(raw):
+        pr.error(line)
     _load_numbers(spec, raw.get("numbers"), pr)
     _load_items(spec, raw.get("items"), pr)
     _load_claims(spec, raw.get("claims"), pr)
@@ -250,6 +404,10 @@ def _load_claims(spec, claims, pr):
             pr.warn(f"claim {cid}: status '{st}' but no item/number evidence")
         c["caveats"] = [str(x) for x in _as_list(c.get("caveats"))]
         c["next"] = [str(x) for x in _as_list(c.get("next"))]
+        for line in claim_part_problems(f"claim {cid}", c):
+            pr.error(line)
+        if "strength" in c:
+            c["strength"] = normalize_strength(c["strength"])
         spec.claims.append(c)
 
 
@@ -262,6 +420,8 @@ def _load_questions(spec, qs, pr):
             continue
         q = dict(q)
         q.setdefault("id", f"q{i + 1}")
+        for line in question_part_problems(f"question {q['id']}", q):
+            pr.error(line)
         spec.questions.append(q)
 
 
@@ -414,11 +574,21 @@ def _compare_written(nid, n, val, pr):
 def text_fields(spec):
     """(where, text) pairs of every Markdown-lite field that may hold {{num:..}} refs."""
     yield "summary", spec.summary
+    yield "source", getattr(spec, "source", None)
+    for k in getattr(spec, "key_counts", None) or []:
+        yield "key_counts", k["value"]
+        yield "key_counts", k["label"]
+    for k, v in (getattr(spec, "introduction", None) or {}).items():
+        yield f"introduction.{k}", v
+    for t in getattr(spec, "terms", None) or []:
+        yield f"terms {t['term']}", t["meaning"]
+    for x in getattr(spec, "limits", None) or []:
+        yield "limits", x
     for s in spec.sections:
         if isinstance(s, dict):
             yield f"section {s.get('title')}", s.get("text")
     for c in spec.claims:
-        for k in ("statement", "interpretation"):
+        for k in ("statement", "interpretation", "glance", "look"):
             yield f"claim {c['id']}.{k}", c.get(k)
         for x in c["caveats"] + c["next"]:
             yield f"claim {c['id']}", x
@@ -429,6 +599,7 @@ def text_fields(spec):
         yield f"item {it['id']}", it.get("text")
     for q in spec.questions:
         yield f"question {q['id']}", q.get("text")
+        yield f"question {q['id']}", q.get("settles")
     yield "notes", spec.notes
 
 
@@ -460,6 +631,13 @@ def check_spec(spec, pr, tables=None):
                 pr.error(f"claim {c['id']}: evidence number '{e['number']}' is not in numbers")
             if "path" in e and not spec.resolve(e["path"]).exists():
                 pr.error(f"claim {c['id']}: evidence path not found: {e['path']}")
+        if c.get("figure") is not None:
+            it = spec.item(str(c["figure"]))
+            if it is None:
+                pr.error(f"claim {c['id']}: figure '{c['figure']}' is not in items")
+            elif not (it["kind"] == "image" or (it["kind"] == "sankey" and it.get("png"))):
+                pr.warn(f"claim {c['id']}: figure '{c['figure']}' is a {it['kind']} with no image, so it is not "
+                        "shown under the claim; name a figure that is an image")
     for q in spec.questions:
         if q.get("claim") and str(q["claim"]) not in claim_ids:
             pr.error(f"question {q['id']}: claim '{q['claim']}' is not in claims")
@@ -488,7 +666,7 @@ _LEANS_ON_ANOTHER = re.compile(r"^\W*(as above|as the)\b", re.I)
 
 def _note_captions(spec, pr):
     """A caption that begins "As above" or "As the ..." leans on another figure. A note for the author among
-    the warnings; it changes nothing else (it is not a finding, so it never makes a Draft)."""
+    the warnings; it changes nothing else."""
     for it in spec.items:
         for w in check_caption_alone(it["id"], it.get("caption")):
             pr.warn(w)
@@ -634,6 +812,38 @@ def check_display_item(base, item_id, image, shown=None, items=None):
         return [f"item {item_id}: display item {d['name']} is {d.get('status', 'unchecked')} "
                 f"(`{I._cmd('verify', d)}`)"]
     return []
+
+
+LEAD_WORDS = 110          # advised: the answer at the top of the page in about this many words
+MANY_CLAIMS = 6           # advised: with more claims than this, each says how far to trust it (`strength:`)
+_WORD = re.compile(r"[\w'\u2019-]+")
+
+
+def writing_advice(spec, prompt_saved=False):
+    """Advice on the words of a Report, as notes for the author (never an error): what a reader who was not
+    there needs and the page does not have. `prompt_saved`: the Runbook has a summary of its prompt, which
+    stands in for the question of the introduction. Each line says what to add and where."""
+    out = []
+    file = Path(spec.path).name
+    intro = getattr(spec, "introduction", None) or {}
+    if not intro.get("question") and not prompt_saved:
+        out.append(f"{AUTHOR_NOTE}: the page does not say what was asked. Add `introduction:` with `question:` "
+                   f"to {file} (the background a newcomer needs, then the question), or summarize the saved "
+                   "prompt under `prompt:` in runbook.yaml")
+    if not getattr(spec, "limits", None):
+        out.append(f"{AUTHOR_NOTE}: the page does not say what the results do not show. Add `limits:` to {file} "
+                   "(a short list: sample size, what was not tested, names not yet reviewed)")
+    text = re.sub(r"[*`]", "", REF_RE.sub("1", str(spec.summary or "")))
+    n = len(_WORD.findall(text))
+    if n > LEAD_WORDS:
+        out.append(f"{AUTHOR_NOTE}: the lead text has {n} words. It is the answer at the top of the page and "
+                   f"reads best in about {LEAD_WORDS}: keep the main results and leave the rest to the claims")
+    bare = [c["id"] for c in spec.claims if not c.get("strength")]
+    if len(spec.claims) > MANY_CLAIMS and bare:
+        out.append(f"{AUTHOR_NOTE}: the page has {len(spec.claims)} claims and {len(bare)} of them have no "
+                   f"`strength:` ({', '.join(STRENGTHS)}). With this many, say for each how far to trust it, "
+                   "so that a reader can tell the main results from the tentative ones")
+    return out
 
 
 def files_read(spec, build=False):

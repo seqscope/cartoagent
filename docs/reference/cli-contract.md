@@ -113,16 +113,20 @@ does not hold the outputs of a run made in this Runbook; the result of an `--out
 (`clean.runbook`). `cartoagent notebook status --strict` exits 4 when a required notebook is not in order, or
 when any notebook does not hold the outputs of a run or was run in another Runbook (`hand_over` in its result:
 `ready`, `no_outputs`, `never_run`, `run_elsewhere`, `why`, `command`). `cartoagent runbook check` gives an error
-for the same notebooks, and for claims whose newest entry in `summary/claims.checked.json` names another Runbook
-(`report recheck` writes `runbook` into each entry). `cartoagent figures verify` exits 4 for an item of the
+for the same notebooks. `cartoagent figures verify` exits 4 for an item of the
 notebook layout that is not verified, and 3 when a step needs a decision.
 
-`cartoagent report export` exits 0 for the Report and for a Draft report alike; `--strict` exits 4 for a Draft,
-which is still written. It exits 4 or 5 and writes no page when the Report notebook fails for another reason
+`cartoagent report export` always writes the Report and exits 0, also when it warns that something behind the
+Report is not in order (a required notebook out of date or failing, a Display item that is not verified, a
+table or image changed by hand, a number that cannot be read). With `--strict` it exits 4 after such a warning;
+the page is still written, and the message starts with `Report written: <path>` and lists what is not in
+order. There is no Draft report and no `report recheck`
+(`docs/adr/0024-no-draft-report-the-export-always-writes-the-report.md`). It exits 4 or 5 and writes no page when the Report notebook fails for another reason
 than a number whose row is gone, and 4 ("no page was written: ...") when another notebook does not hold the
-outputs of a run; `cartoagent report check` without a spec path then says "nothing was checked: ...". Its `--json` result says which page was written (`is_draft`, `html`, `draft`),
-lists the findings (`pending`) and gives the commands to run next (`next`). `cartoagent report recheck` exits 4
-and stores nothing when the findings are not the ones the last export listed. `cartoagent report check` and
+outputs of a run; `cartoagent report check` without a spec path then says "nothing was checked: ...". Its `--json` result gives the page (`html`), what is not in order
+(`problems`: each with `kind` `not-clean` or `number-gone`, `what`, `now`, `message` and the `claims` it stands
+behind), what changed (`what_changed`, plain lines, against `changed_since`: "round N" or "the last export"),
+and every warning (`warnings`). `cartoagent report check` and
 `report build` with a spec path keep their exit codes: 4 on errors, and on warnings with `--strict`. `report
 init` and `report build` exit 4 and write nothing ("nothing was written: ...") when the file would land in the
 `summary/` of a Runbook that has `summary/claims.yaml`, or that has notebooks and no `summary/report.yaml`:

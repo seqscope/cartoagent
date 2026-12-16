@@ -1,10 +1,10 @@
-"""`cartoagent report export | recheck | convert`, and `report check` / `report build` in a Runbook whose words
+"""`cartoagent report export | convert`, and `report check` / `report build` in a Runbook whose words
 are in summary/claims.yaml (the command; the library is covered by test_report_export.py, test_report_changes.py
 and test_report_convert.py).
 
 The Runbook is the fixture of tests/helpers/summary.py, put into the personal folder of a Workspace so that
 `--runbook toy` finds it. Nothing is replaced: the Report notebook runs in a real session with the real cell
-helper, and the findings come from the real cartoagent.report.changes. No network.
+helper, and the warnings come from the real cartoagent.report.changes. No network.
 """
 
 import hashlib
@@ -19,8 +19,6 @@ from cartoagent.report import shapes
 from helpers import notebooks as NB
 from helpers import summary as S
 
-EXPORT_AGAIN = "report export --runbook toy` again"
-NOTE = "Read again against the tiles table; the numbers are the ones quoted and the claim stands."
 
 
 @pytest.fixture
@@ -62,11 +60,6 @@ def tree(folder, skip=()):
             for p in sorted(folder.rglob("*")) if p.is_file() and p.relative_to(folder).as_posix() not in skip}
 
 
-def checked(fx):
-    path = shapes.files(fx.root)["checked"]
-    return json.loads(path.read_text()) if path.is_file() else None
-
-
 def set_status(fx, claim_id, status):
     words = yaml.safe_load(fx.claims.read_text())
     next(c for c in words["claims"] if c["id"] == claim_id)["status"] = status
@@ -79,13 +72,33 @@ def lines_of(err):
 
 # ------------------------------------------------------------------------------------------------ help
 
-@pytest.mark.parametrize("sub", ["export", "recheck", "convert"])
+@pytest.mark.parametrize("sub", ["export", "convert"])
 def test_help(sub, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["report", sub, "--help"])
     assert e.value.code == 0
     text = capsys.readouterr().out
     assert "--runbook" in text and "claims.yaml" in text
+
+
+def test_there_is_no_recheck_command_and_the_help_asks_for_no_approval(capsys):
+    """ADR 0024: `report export` always writes the Report. `report recheck` is gone, and nothing in the help of
+    the group speaks of a Draft report, of reading claims again, or of an approval."""
+    with pytest.raises(SystemExit) as e:
+        cli.main(["report", "recheck", "--runbook", "toy", "--all", "--note", "x"])
+    assert e.value.code == 2 and "invalid choice: 'recheck'" in capsys.readouterr().err
+    said = ""
+    for args in (["report", "--help"], ["report", "export", "--help"], ["report", "check", "--help"]):
+        with pytest.raises(SystemExit):
+            cli.main(args)
+        said += " ".join(capsys.readouterr().out.split()) + " "
+    low = said.lower()
+    for word in ("recheck", "re-check", "draft report", "is a draft", "pending", "claims.checked.json", "approve"):
+        assert word not in low, word
+    assert "nothing waits for an approval" in low
+    # --strict has an honest meaning, said in its help
+    assert ("--strict exit 4 when the export warns that something behind the Report is not in order" in said
+            and "The page is still written." in said)
 
 
 # ------------------------------------------------------------------------------------------------ the route
@@ -109,10 +122,8 @@ def test_old_layout_runbook_behaves_as_before_and_export_names_convert(checkout,
     code, res, _ = run("report", "build", "--runbook", "rb-one")
     assert code == 0 and res["result"]["html"] == str(folder / "summary" / "report.html")
     assert (folder / "summary" / "report.html").is_file() and not (folder / "summary" / "results").exists()
-    for sub in ("export", "recheck"):
-        args = ["--claim", "c1", "--note", NOTE] if sub == "recheck" else []
-        code, res, _ = run("report", sub, "--runbook", "rb-one", *args)
-        assert code == 4 and "report build" in res["message"] and "report convert" in res["message"], sub
+    code, res, _ = run("report", "export", "--runbook", "rb-one")
+    assert code == 4 and "report build" in res["message"] and "report convert" in res["message"]
     assert not (folder / "summary" / "cache").exists() and not (folder / "summary" / "claims.checked.json").exists()
 
 
@@ -167,7 +178,7 @@ def test_converted_runbook_build_never_writes_into_its_summary_folder(fx, run, t
     page = tmp_path / "elsewhere" / "page.html"
     code, res, _ = run("report", "build", spec, "--out", page)
     assert code == 0 and res["result"]["html"] == str(page) and page.is_file()
-    assert not report.exists() and not shapes.files(fx.root)["pending"].exists()
+    assert not report.exists() and not shapes.files(fx.root)["old_pending"].exists()
 
 
 def test_runbook_with_notebooks_and_no_claims_file_gets_no_page_from_init_or_build(fx, run, tmp_path):
@@ -230,20 +241,9 @@ def test_export_with_a_notebook_that_was_never_run_exits_4_and_writes_no_page(fx
 
 def test_export_needs_a_runbook(checkout, run, monkeypatch):
     monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
-    for sub in (["export"], ["recheck", "--all", "--note", NOTE], ["convert"]):
+    for sub in (["export"], ["convert"]):
         code, res, _ = run("report", *sub)
         assert code == 4 and "--runbook" in res["message"], sub
-
-
-# ------------------------------------------------------------------------------------------------ recheck, no export
-
-def test_recheck_with_no_export_before_it_stores_nothing(fx, run):
-    before = tree(fx.root)
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_size", "--note", NOTE)
-    assert code == 4 and EXPORT_AGAIN in res["message"] and "nothing was stored" in res["message"]
-    code, res, _ = run("report", "recheck", "--runbook", "toy")
-    assert code == 4 and "--claim ID --note" in res["message"]
-    assert tree(fx.root) == before and checked(fx) is None
 
 
 # ------------------------------------------------------------------------------------------------ convert
@@ -281,225 +281,106 @@ def test_convert_writes_the_two_files_and_a_dry_run_writes_nothing(quiet_env, ru
 
 # ------------------------------------------------------------------------------------------------ export and recheck
 
-def test_export_draft_recheck_export_then_a_status_changed_by_hand(fx, run, session):
+def test_the_first_export_writes_the_report_and_every_later_one_updates_it(fx, run, session):
     f = shapes.files(fx.root)
 
-    # the first export: nothing was ever checked, so a Draft; --strict exits 4 after writing it
+    # the first export: the Report, with nothing to do before or after it; --strict has nothing to object to
     code, res, err = run("report", "export", "--runbook", "toy", "--strict")
-    assert code == 4 and "--strict" in res["message"]
-    # the error starts with what it is about, the Draft
-    assert res["message"].startswith(f"DRAFT report: {f['draft']}  (3 of 3 claims marked)")
-    assert f["draft"].is_file() and f["pending"].is_file() and not f["html"].exists()
-    shown = json.loads(f["pending"].read_text())
-    assert shapes.pending_problems(shown) == []
-    assert all([x["kind"] for x in c["findings"]] == ["never-checked"] for c in shown["claims"].values())
-    assert list(shown["claims"]) == ["c_size", "c_red", "c_names", shapes.LEAD_ID]
-
-    # a note is required, and each claim has its own
-    kept = tree(fx.root)
-    for args, said in ((["--claim", "c_size"], "has no note"),
-                       (["--claim", "c_size", "--claim", "c_red", "--note", NOTE], "has no note"),
-                       (["--note", NOTE], "no --claim"),
-                       (["--claim", "c_size", "--note", "  "], "empty"),
-                       (["--claim", "c_nope", "--note", NOTE], "no such claim"),
-                       (["--removed", "c_size", "--note", NOTE], "taken out"),
-                       (["--all"], "--all needs one --note")):
-        code, res, _ = run("report", "recheck", "--runbook", "toy", *args)
-        assert code == 4 and said in res["message"], (args, res["message"])
-    assert tree(fx.root) == kept and checked(fx) is None
-
-    # two commands after one export; no notebook is run (nothing but the record of re-checks changes)
-    code, res, err = run("report", "recheck", "--runbook", "toy", "--claim", "c_size", "--note", NOTE)
     assert code == 0, res
     r = res["result"]
-    assert r["file"] == str(f["checked"]) and r["by"] == "agent" and r["next"] == [
-        "cartoagent report export --runbook toy"]
-    assert [(c["claim"], c["by"], c["note"], c["status"]) for c in r["checked"]] == [
-        ("c_size", "agent", NOTE, "supported")]
-    assert r["checked"][0]["cleared"] == [{"kind": "never-checked", "what": "c_size", "was": None, "now": None}]
-    assert "c_size  re-checked by the agent: never-checked  c_size" in lines_of(err)
-    # the entry names the Runbook it was recorded in, so that a copy of the file elsewhere can be told
-    assert json.loads(f["checked"].read_text())["claims"]["c_size"]["checks"][-1]["runbook"] == "toy"
-    notes = fx.root / "notes.yaml"
-    notes.write_text(yaml.safe_dump({"c_names": "Names table read again; still open."}))
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_red", "--note", "Shares read again.",
-                       "--claim", shapes.LEAD_ID, "--note", "Lead read again.", "--notes", notes)
-    assert code == 0, res
-    assert [c["claim"] for c in res["result"]["checked"]] == ["c_red", shapes.LEAD_ID, "c_names"]
-    notes.unlink()
-    assert tree(fx.root, skip=("summary/claims.checked.json",)) == kept
-    stored = checked(fx)
-    assert shapes.checked_problems(stored) == [] and list(stored["claims"]) == ["c_size", "c_red", "lead", "c_names"]
-    entry = stored["claims"]["c_red"]["checks"][-1]
-    assert entry["pending_key"] == shown["claims"]["c_red"]["key"] and entry["status"] == "partial"
-    assert set(entry["numbers"]) == {"share_a", "red_a", "red_b"} and "flow" in entry["figures"]
-
-    # a claim already re-checked has other findings now than the export showed
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_size", "--note", NOTE)
-    assert code == 4 and EXPORT_AGAIN in res["message"] and checked(fx) == stored
-
-    # the next export is unmarked, and shows each note with who recorded it
-    code, res, err = run("report", "export", "--runbook", "toy")
-    assert code == 0, res
-    r = res["result"]
-    assert r["is_draft"] is False and r["draft"] is None and r["html"] == str(f["html"]) and r["next"] == []
-    assert r["round"] == 1 and r["size_mb"] > 0 and isinstance(r["warnings"], list)
-    assert r["pending"] == {"claims": {cid: [] for cid in shown["claims"]}, "report": []}
-    out = lines_of(err)
-    # the lines that matter are the last ones: the page, its round (no word about a round that is not kept)
-    at = out.index(f"Report written: {f['html']}")
-    assert out[at - 1] == "" and out[at + 1].strip().startswith("round 1; ") and "previous" not in out[at + 1]
-    assert out[at + 2].startswith("Next: open it") and at + 3 == len(out)
-    assert f["html"].is_file() and not f["draft"].exists()
+    assert r["html"] == str(f["html"]) and f["html"].is_file() and r["problems"] == [] and r["round"] == 1
+    assert not {"draft", "is_draft", "pending", "pending_file", "n_marked", "next", "next_steps"} & set(r)
+    assert not f["old_draft"].exists() and not f["old_pending"].exists()
+    assert not (fx.summary / "claims.checked.json").exists()
+    said = lines_of(err)
+    assert f"Report written: {f['html']}" in said and said[-1].startswith("Next: open it in a web browser")
+    low = err.lower()
+    for word in ("draft", "recheck", "re-check", "read again", "approv", "do not quote"):
+        assert word not in low, word
     page = f["html"].read_text()
-    assert NOTE in page and "Shares read again." in page and "DRAFT" not in page
+    assert "<title>toy: findings</title>" in page and "Not checked yet" not in page
 
-    # a status changed by hand after the export: the re-check is refused until an export has shown it
+    # the agent changes a claim, status and wording, and exports: the Report is updated at once, the command
+    # says what changed, and the page shows it under Changes
+    words = yaml.safe_load(fx.claims.read_text())
+    words.pop("round", None)                  # no round named: an export with other content is a new round
+    fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
+    code, res, _ = run("report", "export", "--runbook", "toy")
+    assert code == 0 and res["result"]["round"] == 1 and res["result"]["what_changed"] == []
     set_status(fx, "c_red", "supported")
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_red", "--note", NOTE)
-    assert code == 4 and EXPORT_AGAIN in res["message"] and "claims.yaml was changed" in res["message"]
-    assert checked(fx) == stored
-
+    words = yaml.safe_load(fx.claims.read_text())
+    next(c for c in words["claims"] if c["id"] == "c_red")["statement"] += " It is about half."
+    fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
     code, res, err = run("report", "export", "--runbook", "toy")
     assert code == 0, res
     r = res["result"]
-    assert r["is_draft"] is True and r["draft"] == str(f["draft"]) and r["html"] == str(f["html"])
-    assert [(x["kind"], x["was"], x["now"]) for x in r["pending"]["claims"]["c_red"]] == [
-        ("status-by-hand", "partial", "supported")]
-    assert r["next"] == ['cartoagent report recheck --runbook toy --claim c_red --note "..."    '
-                         '(after reading each claim again)']
-    out = lines_of(err)
-    at = out.index(f"DRAFT report written: {f['draft']} (the last Report is kept at {f['html']})")
-    assert out[at - 1] == "" and out[at + 1].strip().startswith("1 of 3 Claims marked")
-    last = out[at:]
-    # what to do next is what the guide says: the agent reads the marked Claims again, or the user records
-    # their own reading, which is stored and shown and does not turn the Draft into the Report
-    assert any('"read the marked claims again and export the Report"' in line for line in last)
-    assert any(line.strip() == 'cartoagent report recheck --claim c_red --by user --note "what I changed; the '
-               'conclusion is unchanged" --runbook toy' for line in last)
-    assert any("does not turn the Draft into the Report" in line for line in last)
-    # no re-check line that a person would copy and that records the reading in the agent's name
-    assert not [line for line in out if "report recheck" in line and "--by user" not in line]
-    assert any(ln.strip().startswith("- The status of Claim ") and "is 'supported' and was 'partial'" in ln for ln in out)
-    assert "c_red  status-by-hand" not in "\n".join(out)             # the ids and kinds are in --json
-    assert "Newer results exist" in f["html"].read_text()
-
-    # the user's re-check is stored and shown, and the Draft stays
-    code, res, err = run("report", "recheck", "--runbook", "toy", "--claim", "c_red", "--note", "I agree.",
-                         "--by", "user")
-    assert code == 0, res
-    assert res["result"]["checked"][0]["by"] == "user" and res["result"]["checked"][0]["cleared"] == []
-    assert "does not turn the Draft into the Report: the Draft mark stays until the agent has re-checked" in err
-    assert 'Ask the agent: "read the marked claims again and export the Report"' in err
-    assert "without --by user" not in err          # no line that sends a person to record it in the agent's name
-    assert checked(fx)["claims"]["c_red"]["checks"][-1]["by"] == "user"
-    code, res, err = run("report", "export", "--runbook", "toy")
-    assert code == 0 and res["result"]["is_draft"] is True
-    assert any(ln.strip().startswith("- The status of Claim ") and "is 'supported' and was 'partial'" in ln for ln in lines_of(err))
-
-    # `report check` here: the same findings, no page written; --strict exits 4 while something is pending
-    pages = {k: v for k, v in tree(fx.root).items() if k.startswith("summary/results/")}
-    code, res, err = run("report", "check", "--runbook", "toy", "--numbers")
-    assert code == 0, res
-    r = res["result"]
-    assert r["is_draft"] is True and r["draft"] is None and r["n_numbers"] == len(S.NUMBERS)
-    assert [x["kind"] for x in r["pending"]["claims"]["c_red"]] == ["status-by-hand"]
-    assert [n["id"] for n in r["numbers"]] == list(S.NUMBERS)
-    out = lines_of(err)
-    assert sum(line.startswith("NUMBER\t") for line in out) == len(S.NUMBERS)
-    assert any(line.startswith(f"NUMBER\tsize_a\t") and NB.TILE_TABLE in line for line in out)
-    assert any(ln.strip().startswith("- The status of Claim ") and "is 'supported' and was 'partial'" in ln for ln in out) and "No page was written" in err
-    assert {k: v for k, v in tree(fx.root).items() if k.startswith("summary/results/")} == pages
-    assert "by the user" in f["draft"].read_text() and "I agree." in f["draft"].read_text()
-    code, res, _ = run("report", "check", "--runbook", "toy", "--strict")
-    assert code == 4 and "--strict" in res["message"]
-
-    # the agent's re-check after that check, then the Report again
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--all", "--note", "Status raised on purpose.")
-    assert code == 0 and [c["claim"] for c in res["result"]["checked"]] == ["c_red"]
-    code, res, _ = run("report", "export", "--runbook", "toy", "--strict")
-    assert code == 0 and res["result"]["is_draft"] is False and not f["draft"].exists()
-    assert "Newer results exist" not in f["html"].read_text()
-    code, res, err = run("report", "recheck", "--runbook", "toy", "--all", "--note", NOTE)
-    assert code == 0 and res["result"]["checked"] == [] and "Nothing is pending" in err
+    assert r["html"] == str(f["html"]) and r["round"] == 2 and r["previous_round"] == 1 and r["problems"] == []
+    assert len(r["what_changed"]) == 2 and "status partial -> supported" in r["what_changed"][0]
+    assert "the statement was reworded" in r["what_changed"][1]
+    said = lines_of(err)
+    at = said.index("What changed since round 1:")
+    assert said[at + 1:at + 3] == r["what_changed"] and at < said.index(f"Report written: {f['html']}")
+    page = f["html"].read_text()
+    assert "It is about half." in page and "Compared with round 1" in page and "status was Partial" in page
+    # the same export once more: the same round, nothing changed since
+    code, res, _ = run("report", "export", "--runbook", "toy")
+    assert code == 0 and res["result"]["round"] == 2
+    # `report check`: no page, and no error
+    before = f["html"].read_bytes()
+    code, res, err = run("report", "check", "--runbook", "toy")
+    assert code == 0 and res["result"]["n_numbers"] == len(S.NUMBERS) and f["html"].read_bytes() == before
+    assert "No page was written" in err and "findings pending" not in err
 
 
-def test_recheck_cannot_clear_a_missing_number_or_a_file_changed_by_hand(fx, run, session):
+def test_a_missing_number_and_a_file_changed_by_hand_are_warnings_and_strict_exits_4(fx, run, session):
     f = shapes.files(fx.root)
+    # what an earlier version left in the Runbook
+    f["old_draft"].parent.mkdir(parents=True, exist_ok=True)
+    f["old_draft"].write_text("<html>an old Draft report</html>")
+    f["old_draft_record"].write_text("{}")
+    left = fx.summary / "claims.checked.json"
+    left.write_text(json.dumps({"format": "cartoagent claim checks", "format_version": 1, "removed": [],
+                                "claims": {"c_size": {"checks": [{"by": "agent", "runbook": "another-runbook"}]}}}))
     table = fx.root / NB.TILE_TABLE
     rows = table.read_text().splitlines()
     table.write_text("\n".join(r for r in rows if not r.startswith("b\t")) + "\n")      # the row of red_b is gone
     code, res, err = run("report", "export", "--runbook", "toy")
     assert code == 0, res
     r = res["result"]
-    assert r["is_draft"] is True and f["draft"].is_file() and "MISSING" in f["draft"].read_text()
-    kinds = {cid: {x["kind"] for x in fs} for cid, fs in r["pending"]["claims"].items()}
-    assert "number-gone" in kinds["c_red"] and "not-clean" in kinds["c_size"]
-    # the command as printed runs something: alone, --out-of-date only lists and exits 3
-    assert any(line.strip() == "cartoagent notebook run --out-of-date --all --runbook toy"
-               for line in lines_of(err))
-    kept = tree(fx.root)
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_red", "--note", NOTE)
-    assert code == 4 and "cannot clear" in res["message"] and "red_b" in res["message"]
-    assert "nothing was stored" in res["message"]
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_size", "--note", NOTE)
-    assert code == 4 and "cannot clear" in res["message"]
-    assert "`cartoagent notebook run --out-of-date --all --runbook toy`" in res["message"]
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--all", "--note", NOTE)
-    assert code == 4 and "nothing was stored" in res["message"]
-    assert tree(fx.root) == kept and checked(fx) is None
+    # the page is the Report, with MISSING in it; the Draft of the earlier version is gone
+    assert r["html"] == str(f["html"]) and "MISSING" in f["html"].read_text()
+    assert not f["old_draft"].exists() and not f["old_draft_record"].exists()
+    assert json.loads(left.read_text())["claims"]["c_size"]["checks"][0]["runbook"] == "another-runbook"
+    kinds = {(p["kind"], p["what"]) for p in r["problems"]}
+    assert ("number-gone", "red_b") in kinds and ("not-clean", NB.TILE_TABLE) in kinds
+    gone = next(p for p in r["problems"] if p["kind"] == "number-gone")
+    assert "c_red" in gone["claims"]
+    # each warning is printed with the command that fixes it, typed as printed
+    assert "could not be read" in err and "the page shows MISSING for it" in err
+    assert "was changed by hand after its notebook made it" in err
+    assert "cartoagent notebook run common/01-tiles/notebooks/01-tiles.ipynb --runbook toy" in err
+    said = lines_of(err)
+    assert f"Report written: {f['html']}" in said
+    assert any("of the warnings above say" in line and "is not in order" in line for line in said)
+    page = f["html"].read_text()
+    warns = page[page.index('<div class="warns"'):page.index('<section id="claims">')]
+    assert "could not be read" in warns and "changed by hand" in warns
+    # `runbook check` says nothing about the record of re-checks an earlier version kept
+    code, res, _ = run("runbook", "check", "toy")
+    text = json.dumps(res)
+    assert "claims.checked.json" not in text and "another-runbook" not in text
+
+    # --strict: the same files, then exit code 4 with the page and the list
+    f["html"].unlink()
+    code, res, err = run("report", "export", "--runbook", "toy", "--strict")
+    assert code == 4 and res["message"].startswith(f"Report written: {f['html']}")
+    # the page was written: the usual lines are printed before the message
+    assert "\n  round " in err
+    assert "4 things behind it are not in order:" in res["message"]
+    assert 'The number "tile b, red sum" could not be read' in res["message"]
+    assert f"\n  - {NB.TILE_TABLE} was changed by hand after its notebook made it; run `cartoagent" in res["message"]
+    assert res["message"].endswith("(--strict: the page was written; the exit code is 4 because of the above)")
+    assert f["html"].is_file()
     # `report check` exits 4 for a number that cannot be read
     code, res, _ = run("report", "check", "--runbook", "toy")
-    assert code == 4 and "red_b" in res["message"]
-
-
-def test_a_number_changed_after_the_export_cannot_be_recorded_as_checked(fx, run, session):
-    code, res, _ = run("report", "export", "--runbook", "toy")
-    assert code == 0 and res["result"]["is_draft"] is True
-    table = fx.root / S.FLOW_TABLE
-    text = table.read_text()
-    share = next(line.split("\t") for line in text.splitlines() if line.startswith("a\t"))
-    table.write_text(text.replace("\t".join(share), "\t".join(share[:-1] + ["0.912345"])))
-    assert table.read_text() != text
-    kept = tree(fx.root)
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--claim", "c_red", "--note", NOTE)
-    assert code == 4 and EXPORT_AGAIN in res["message"]
-    assert tree(fx.root) == kept and checked(fx) is None
-
-
-def test_a_claim_taken_out_is_noted_with_removed(fx, run, session):
-    f = shapes.files(fx.root)
-    assert run("report", "export", "--runbook", "toy")[0] == 0
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--all", "--note", NOTE)
-    assert code == 0 and len(res["result"]["checked"]) == 4
-    code, res, _ = run("report", "export", "--runbook", "toy")
-    assert code == 0 and res["result"]["is_draft"] is False
-
-    # c_names is taken out of the words and of the Report notebook
-    words = yaml.safe_load(fx.claims.read_text())
-    words["claims"] = [c for c in words["claims"] if c["id"] != "c_names"]
-    fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
-    NB.write_nb(fx.notebook, [c for i, c in enumerate(S.SUMMARY_CELLS)
-                              if i not in (S.CELL_JUDGEMENT, S.CELL_CLAIMS[2])])
-    code, res, err = run("report", "export", "--runbook", "toy")
-    assert code == 0, res
-    r = res["result"]
-    assert [(x["kind"], x["what"]) for x in r["pending"]["report"]] == [("claim-removed", "c_names")]
-    assert 'cartoagent report recheck --runbook toy --removed c_names --note "..."' in r["next"]
-    said = lines_of(err)
-    assert "The whole Report:" in said and any(ln.strip().startswith("- Claim c_names has stored re-checks") for ln in said)
-
-    code, res, _ = run("report", "recheck", "--runbook", "toy", "--removed", "c_names", "--note", "Dropped.",
-                       "--by", "user")
-    assert code == 0 and res["result"]["removed"][0]["by"] == "user"
-    code, res, _ = run("report", "export", "--runbook", "toy")
-    assert code == 0 and [x["kind"] for x in res["result"]["pending"]["report"]] == ["claim-removed"]
-
-    code, res, err = run("report", "recheck", "--runbook", "toy", "--removed", "c_names", "--note",
-                         "The names are settled elsewhere; the claim was dropped on purpose.")
-    assert code == 0, res
-    assert [(e["id"], e["by"]) for e in res["result"]["removed"]] == [("c_names", "agent")]
-    assert "c_names  noted by the agent as taken out on purpose" in lines_of(err)
-    assert [e["by"] for e in checked(fx)["removed"]] == ["user", "agent"]
-    code, res, _ = run("report", "export", "--runbook", "toy")
-    assert code == 0 and res["result"]["is_draft"] is False and f["html"].is_file() and not f["draft"].exists()
+    assert code == 4 and "number red_b" in res["message"]

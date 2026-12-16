@@ -997,7 +997,6 @@ BASELINE_OPTIONS = {
     'report export': '--max-image-mb --max-px --no-cdn --out --runbook --strict --warn-mb',
     'report image': '--max-mb',
     'report init': '--force --out --runbook --title',
-    'report recheck': '--all --by --claim --note --notes --removed --runbook',
     'roi': '',
     'roi concordance': '--anchors --min-cover --out --params --region-level --regions --rename',
     'roi detect': (

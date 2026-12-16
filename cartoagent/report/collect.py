@@ -208,6 +208,7 @@ def to_spec(root, state=None, collected=None):
            "runbook": st.name, "round": words.get("round"), "date": words.get("date"),
            "summary": words.get("lead"), "context": words.get("context") or {},
            "sections": [dict(s) for s in words.get("sections") or []],
+           **{k: words.get(k) for k in shapes.PAGE_KEYS},
            "provenance": [glob.escape(r) for r in records]}
     spec = Spec(f["claims"], raw, root)
     if spec.round is not None and (not isinstance(spec.round, int) or isinstance(spec.round, bool)):

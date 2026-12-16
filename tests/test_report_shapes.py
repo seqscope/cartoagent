@@ -1,5 +1,5 @@
-"""cartoagent.report.shapes: the shapes the Report route shares (claims.yaml, the collected file, the pending
-file, claims.checked.json, a finding), their checkers, and the fixture and saved page the other tests of this
+"""cartoagent.report.shapes: the shapes the Report route shares (claims.yaml, the collected file,
+a finding), their checkers, and the fixture and saved page the other tests of this
 route stand on (tests/helpers/summary.py, tests/data/summary/old-route.report.html)."""
 
 import copy
@@ -42,29 +42,9 @@ figures:                # words about figures, tables and flows, by the id the c
 """
 
 
-def checked_example():
-    return {"format": "cartoagent claim checks", "format_version": 1,
-            "claims": {"c_inf": {"checks": [
-                {"date": "2026-11-20T10:02:11", "by": "agent",
-                 "note": "inf_t48 went from 0.412 to 0.398 after the regions were re-detected; status kept",
-                 "status": "supported", "wording_sha256": A,
-                 "numbers": {"inf_t48": {"display": "0.398", "value": 0.3981,
-                                         "tsv": "common/04-scores/results/infiltrate.summary.tsv",
-                                         "row": {"layer": "t12-f48"}, "col": "mean_f1_cell_types"}},
-                 "figures": {"inf_dot": {"path": "common/07-flows-dotplots/results/infiltrate.dotplot.png",
-                                         "data_sha256": B, "image_sha256": C}},
-                 "judgements": [{"path": "names/kidney-sc.t12-f48.tsv", "sha256": A,
-                                 "record": "names/kidney-sc.t12-f48.provenance.json",
-                                 "basis": [{"path": "common/02-annotation-evidence/results/annotations.evidence.json",
-                                            "sha256": B}]}],
-                 "cleared": [{"kind": "number-changed", "what": "inf_t48", "was": "0.412", "now": "0.398"}],
-                 "pending_key": "0123456789abcdef", "tool": "cartoagent 0.x (commit)"}]}},
-            "removed": [{"id": "c_old", "date": "2026-11-20T10:05:00", "by": "agent", "note": "merged into c_inf"}]}
-
-
-def finding(kind="number-changed", what="inf_t48", was="0.412", now="0.398"):
-    return {"kind": kind, "what": what, "was": was, "now": now,
-            "message": f"the number {what} was {was} when this finding was last checked and is {now} now"}
+def finding(kind="not-clean", what="common/07/notebooks/07.ipynb", now="is out of date", claims=("c_inf",)):
+    return {"kind": kind, "what": what, "now": now, "claims": list(claims),
+            "message": f"the notebook {what} {now}; run it, then export again"}
 
 
 def collected_example():
@@ -135,101 +115,24 @@ def test_claims_problems_are_named():
 
 # ------------------------------------------------------------------------------------------------ findings
 
-def test_findings_and_the_pending_file():
-    f = finding()
-    assert shapes.finding_problems(f) == []
-    for kind in shapes.KINDS:
-        assert shapes.finding_problems(dict(f, kind=kind, was=None)) == []
-    assert named(shapes.finding_problems(dict(f, kind="number-moved")), "unknown kind 'number-moved'")
-    assert named(shapes.finding_problems({k: v for k, v in f.items() if k != "message"}), "no 'message'")
-    assert named(shapes.finding_problems(dict(f, now=0.398)), "'now' must be text")
-    assert set(shapes.NOT_CLEARABLE) <= set(shapes.KINDS)
-
-    result = {"claims": {"c_inf": [f], "c_names": [], shapes.LEAD_ID: []},
-              "report": [finding("claim-removed", "c_old", "supported", None)]}
-    assert shapes.findings_problems(result) == []
-    assert named(shapes.findings_problems({"claims": {"c_inf": [dict(f, kind="x")]}, "report": []}),
-                 "claims.c_inf[0]", "unknown kind")
-    assert named(shapes.findings_problems({"claims": {}}), "no 'report'")
-
-    key = shapes.pending_key([f], A, B)
-    pending = {"format": shapes.PENDING_FORMAT, "format_version": 1, "date": "2026-11-20T10:01:00",
-               "claims_sha256": A, "collected_sha256": B,
-               "claims": {"c_inf": {"findings": [f], "key": key},
-                          "c_names": {"findings": [], "key": shapes.pending_key([], A, B)}},
-               "report": []}
-    assert shapes.pending_problems(pending) == []
-    assert named(shapes.pending_problems(dict(pending, claims_sha256="abc")), "claims_sha256")
-    assert named(shapes.pending_problems(dict(pending, claims={"c_inf": {"findings": [f]}})), "c_inf", "key")
-    assert named(shapes.pending_problems(dict(pending, format="x")), "format")
+def test_a_finding_has_its_shape():
+    assert shapes.KINDS == ("number-gone", "not-clean")
+    assert shapes.finding_problems(finding()) == []
+    assert shapes.finding_problems(finding("number-gone", "inf_t48", "MISSING", ("c_inf", shapes.LEAD_ID))) == []
+    assert shapes.finding_problems(dict(finding(), now=None, claims=[])) == []
+    assert named(shapes.finding_problems(finding(kind="never-checked")), "unknown kind")
+    assert named(shapes.finding_problems(dict(finding(), was="0.4")), "unknown key 'was'")
+    assert named(shapes.finding_problems({k: v for k, v in finding().items() if k != "claims"}), "no 'claims'")
+    assert named(shapes.finding_problems(dict(finding(), claims="c_inf")), "'claims' must be a list")
+    assert named(shapes.finding_problems(dict(finding(), message="")), "'message' must be one line")
+    assert shapes.finding_problems("x") == ["finding: must be a mapping"]
 
 
-def test_pending_key():
-    f, g = finding(), finding("figure-data-changed", "inf_dot", None, None)
-    key = shapes.pending_key([f, g], A, B)
-    assert key == shapes.pending_key([g, dict(f, message="said another way")], A, B)     # order and wording
-    assert key != shapes.pending_key([f], A, B)                     # another finding
-    assert key != shapes.pending_key([dict(f, now="0.399"), g], A, B)
-    assert key != shapes.pending_key([f, g], C, B)                  # claims.yaml edited after the export
-    assert key != shapes.pending_key([f, g], A, C)                  # the notebook was run again
-    assert shapes.cleared(f) == {"kind": "number-changed", "what": "inf_t48", "was": "0.412", "now": "0.398"}
-
-
-# ------------------------------------------------------------------------------------------------ the record of checks
-
-def test_checked_example_of_the_plan_passes():
-    assert shapes.checked_problems(checked_example()) == []
-    assert shapes.checked_problems(shapes.empty_checked()) == []
-    entry = checked_example()["claims"]["c_inf"]["checks"][0]
-    assert shapes.state_problems({k: entry[k] for k in shapes.STATE_KEYS}) == []
-    # the lead entry has no status
-    lead = checked_example()
-    lead["claims"][shapes.LEAD_ID] = {"checks": [dict(entry, status=None)]}
-    assert shapes.checked_problems(lead) == []
-
-
-def test_checked_problems_are_named():
-    def problems(change):
-        obj = checked_example()
-        change(obj["claims"]["c_inf"]["checks"][0], obj)
-        return shapes.checked_problems(obj)
-
-    assert named(problems(lambda e, o: e.update(by="reviewer")), "'by' is 'reviewer'")
-    assert named(problems(lambda e, o: e.update(note="  ")), "a note is required")
-    assert named(problems(lambda e, o: e.pop("note")), "no 'note'")
-    assert named(problems(lambda e, o: e.update(status="proven")), "status 'proven'")
-    assert named(problems(lambda e, o: e["numbers"]["inf_t48"].pop("display")), "inf_t48", "no 'display'")
-    assert named(problems(lambda e, o: e["numbers"]["inf_t48"].update(tsv="/abs/x.tsv")), "relative to the Runbook")
-    assert named(problems(lambda e, o: e["figures"]["inf_dot"].update(data_sha256="x")), "data_sha256")
-    assert named(problems(lambda e, o: e["judgements"][0].pop("basis")), "no 'basis'")
-    assert named(problems(lambda e, o: e["judgements"][0]["basis"].append({"path": "x"})), "basis[1]")
-    assert named(problems(lambda e, o: e["cleared"].append({"kind": "nope", "what": "x", "was": None, "now": None})),
-                 "cleared[1]", "unknown kind")
-    assert named(problems(lambda e, o: o["removed"][0].pop("note")), "removed[0]", "no 'note'")
-    assert named(problems(lambda e, o: o.update(format="x")), "format")
-
-
-def test_a_users_recheck_is_shown_but_does_not_clear():
-    checked = checked_example()
-    entries = checked["claims"]["c_inf"]["checks"]
-    entries.append(dict(entries[0], date="2026-11-21T09:00:00", by="user", note="read it again; still right"))
-    assert shapes.checked_problems(checked) == []
-    assert shapes.CLEARS_DRAFT == ("agent",) and set(shapes.BY) == {"agent", "user"}
-    assert shapes.last_check(checked, "c_inf")["by"] == "agent"                    # findings: against this one
-    assert shapes.last_check(checked, "c_inf", clearing=False)["by"] == "user"     # the page: shows this one
-    assert shapes.last_check(checked, "c_none") is None
-    assert shapes.last_check(shapes.empty_checked(), "c_inf") is None
-    only_user = {"claims": {"c_inf": {"checks": [entries[-1]]}}}
-    assert shapes.last_check(only_user, "c_inf") is None
-    assert shapes.last_check(only_user, "c_inf", clearing=False)["by"] == "user"
-
-
-def test_wording_hash_leaves_the_status_out():
-    c = S.claims_dict()["claims"][0]
-    h = shapes.wording_sha256(c)
-    assert h == shapes.wording_sha256(dict(c, status="open"))
-    assert h != shapes.wording_sha256(dict(c, statement=c["statement"] + " More."))
-    assert h == shapes.wording_sha256(dict(c, interpretation=c["interpretation"], next=[]))
+def test_the_shapes_of_the_draft_report_and_the_re_checks_are_gone():
+    for name in ("pending_problems", "findings_problems", "checked_problems", "state_problems", "pending_key",
+                 "wording_sha256", "last_check", "removed_ids", "empty_checked", "cleared", "NOT_CLEARABLE",
+                 "CLEARS_DRAFT", "BY", "CHECK_KEYS", "STATE_KEYS", "CHECKED_FILE", "DRAFT_HTML", "PENDING_FILE"):
+        assert not hasattr(shapes, name), name
 
 
 # ------------------------------------------------------------------------------------------------ the collected file
@@ -273,7 +176,11 @@ def test_fixture_summary(tmp_path):
     assert shapes.route(fx.root) == "report"
     assert f["claims"] == fx.claims and f["notebook"] == fx.notebook
     assert f["html"] == fx.summary / "results" / "report.html"
-    assert f["draft"].name == "report.draft.html" and f["collected"].parent == layout.cache_dir(fx.summary, make=False)
+    assert f["collected"].parent == layout.cache_dir(fx.summary, make=False)
+    assert not {"draft", "draft_record", "pending", "checked"} & set(f)
+    # the files an earlier version wrote are known by name only: so that the next export can remove them
+    assert f["old_draft"].name == "report.draft.html" and f["old_pending"].name == "report.pending.json"
+    assert f["old_draft_record"].name == "report.draft.report.provenance.json"
     words = yaml.safe_load(fx.claims.read_text())
     assert shapes.claims_problems(words) == []
     # the cells of the Report notebook: a declaration, constants, and one or more calls of the cell forms each
@@ -382,16 +289,13 @@ def test_old_route_and_the_new_words_say_the_same(tmp_path):
 
 def test_signatures_are_written_down():
     doc = shapes.__doc__
-    for name in ("pending(root, collected, claims, checks, status)", "to_spec(root)", "run(root, out=None",
+    for name in ("problems(root, collected, claims, status, missing=None)", "to_spec(root)", "run(root, out=None",
                  "run(spec_path, root, figures=None, dry_run=False)", "load(path, problems=None)",
-                 "record_check(root, claim, note, by, now, state, cleared, key)", "quoted(claims, claim_id)",
+                 "quoted(claims, claim_id)",
                  "check_typed_percentages(where, text)", "check_draft_names(item_id, title, caption, records)",
                  "check_display_item(base, item_id, image, shown=None, items=None)"):
         assert name in doc, name
-    for kind in ("number-changed", "number-gone", "number-source-changed", "quotes-changed",
-                 "figure-data-changed", "judgement-older", "judgement-changed", "status-by-hand",
-                 "never-checked", "claim-removed", "not-clean"):
-        assert kind in shapes.KINDS
-    assert len(shapes.KINDS) == 11
-    assert (shapes.CLAIMS_FILE, shapes.CHECKED_FILE) == ("claims.yaml", "claims.checked.json")
-    assert shapes.DRAFT_HTML.endswith("report.draft.html")
+    for gone in ("record_check", "load_checked", "pending(root", "report recheck"):
+        assert gone not in doc, gone
+    assert shapes.CLAIMS_FILE == "claims.yaml" and shapes.OLD_CHECKED_FILE == "claims.checked.json"
+    assert shapes.OLD_DRAFT_HTML.endswith("report.draft.html")

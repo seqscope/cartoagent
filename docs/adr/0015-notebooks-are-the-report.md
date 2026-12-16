@@ -1,5 +1,12 @@
 # The notebooks are the report; unchecked substantial changes make it a draft
 
+> **Superseded in part (2026-12-15)** by [0024](0024-no-draft-report-the-export-always-writes-the-report.md):
+> there is no Draft report and no re-check any more, and `report export` always writes the Report. What this
+> page says about the Draft report, `report recheck`, `claims.checked.json` and `report.draft.html` is kept as
+> the history of the decision; the sections it concerns are marked. Everything else stands: the notebooks are
+> the report, `claims.yaml` holds the words, numbers are read by cells, and the export runs the Report notebook
+> clean.
+
 Until now a Runbook's HTML report was built from a hand-written spec (`report.yaml`): claims with a status, numbers
 re-read from tables, and images. With notebooks as the analysis ([0011](0011-notebooks-are-the-analysis.md)) that
 spec would be one more description of the same results. The user decided (2026-11-14) that the notebooks are the
@@ -17,6 +24,10 @@ report.
   the notebooks call.
 
 ## Substantial changes and the Draft report
+
+> Superseded by [0024](0024-no-draft-report-the-export-always-writes-the-report.md). The Report is always
+> written. A change of the first four kinds below is printed by the export and shown under "Changes"; the last
+> kind ("not clean") and a number whose row is gone are warnings, each with the command that fixes it.
 
 A change is substantial when any one of these holds:
 
@@ -53,6 +64,9 @@ These points were open, or were not foreseen, when the decision above was taken.
   number is repeated, and the cells fail when the two files do not agree. Words in cells were not chosen,
   because every wording edit would then be a notebook edit and so a Draft report.
 - **The values of a claim's status:** supported, partial, not-supported, open.
+- *(The six points from here to "The last Report while a Draft report is the newest export", and the names
+  `report recheck`, `claims.checked.json` and `report.draft.html` below, are superseded by
+  [0024](0024-no-draft-report-the-export-always-writes-the-report.md).)*
 - **The record of a re-check.** One command records it, in the saved file `summary/claims.checked.json`: for
   each claim the date, who recorded it, a required note, and what the claim rested on at that moment (its
   status, the numbers as displayed, a hash of the data behind each figure, the hash of each Judgement file and
@@ -95,7 +109,8 @@ These points were open, or were not foreseen, when the decision above was taken.
 - **What the export runs, exploration notebooks, results kept as not reproducible, results of free cell code:**
   see [0011](0011-notebooks-are-the-analysis.md) and [0013](0013-state-is-judged-from-disk.md).
 
-What the disk cannot show: `claims.checked.json` is a plain tracked file. An edit of it by hand makes a change
+(Superseded by [0024](0024-no-draft-report-the-export-always-writes-the-report.md): the file is no longer
+read.) What the disk cannot show: `claims.checked.json` is a plain tracked file. An edit of it by hand makes a change
 pass as checked, and only its history in version control shows it. Nothing checks that a note is true.
 
 ## Open
@@ -128,5 +143,6 @@ The reasons are the writer's summary, not the user's words.
   results) is not the Report notebook. What the Summary means in the layout of 2026-11-15 is not decided
   ([0012](0012-notebooks-share-through-files.md), Open).
 - `CLAUDE.md` said to summarize findings as an HTML report in `summary/`. With the Report notebook built, its
-  wording becomes: export the Report (`cartoagent report export`) and give its path; say so when it is a Draft.
+  wording becomes: export the Report (`cartoagent report export`) and give its path; say so when it is a Draft. (There is no Draft since
+  [0024](0024-no-draft-report-the-export-always-writes-the-report.md).)
 - The Report notebook comes last in the build order, after the notebooks and the interactive map.
