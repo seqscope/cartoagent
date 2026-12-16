@@ -209,6 +209,11 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
   no line. For images made elsewhere, `figures compose --trim` cuts every image of the page to what it shows
   before the page is laid out: a map on a plain background is then cut to its tissue too, so leave it off for a
   page with maps. `plot panel --strip-mm` items are already tight and keep their exact size.
+- A black page (figures like the maps they sit beside): `--page dark` on the same commands (or `page: dark` in a
+  figure spec) saves the figure on black, with its text, axes, frames and outlines turned light; maps, dots,
+  colour scales, bars and colour chips keep their colours, and `--trim` cuts to what differs from black. Draw
+  every panel of a page with the same `--page`, and compose them with `figures compose --background black`
+  (its letters are then white).
 - `--letters` puts A, B, C ... above the top left corner of each image, row by row (`--letters D` starts at D).
   A panel that already carries its letter needs none here: do not letter twice.
 - `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the

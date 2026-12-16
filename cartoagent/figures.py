@@ -395,7 +395,9 @@ def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, n
     Path(prefix).parent.mkdir(parents=True, exist_ok=True)
     images = [im for ax in fig.axes for im in ax.get_images()] if native_pdf_images else []
     paths = []
-    with matplotlib.rc_context({"pdf.fonttype": 42, "svg.fonttype": "none", "svg.hashsalt": SVG_SALT}):
+    from cartoagent import page as PG
+    with matplotlib.rc_context({"pdf.fonttype": 42, "svg.fonttype": "none", "svg.hashsalt": SVG_SALT}), \
+            PG.paged(fig) as bg:     # --page: white, or black with the neutral colours swapped (cartoagent.page)
         for fmt in formats:
             keep = [im.get_interpolation() for im in images]
             if fmt in ("pdf", "svg"):
@@ -404,7 +406,7 @@ def save_exact(fig, prefix, dpi=300, formats=("png", "pdf"), bbox_inches=None, n
             p = f"{prefix}.{fmt}"
             if trim:             # the PDF and SVG have a box of their own: no letter of theirs is cut (trim.box)
                 bbox_inches = T.page(trim, fmt)
-            fig.savefig(p, dpi=dpi, facecolor="white", metadata=SAVE_METADATA.get(fmt), bbox_inches=bbox_inches,
+            fig.savefig(p, dpi=dpi, facecolor=bg, metadata=SAVE_METADATA.get(fmt), bbox_inches=bbox_inches,
                         pad_inches=0)
             for im, ip in zip(images, keep):
                 im.set_interpolation(ip)

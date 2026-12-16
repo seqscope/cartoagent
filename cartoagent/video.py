@@ -21,6 +21,7 @@ differs from the given one.
     bookmark: true                      # false: no Bookmark file at the end
     voice: alloy                        # optional: true, a voice name, or {name, model, instructions, speed}
     say: In this video we look at one factor.    # spoken over the title card (needs voice)
+    pronounce: {FICTURE: fick-chur}     # how the voice says a word; captions keep the spelling
     rebuilds: saved.bookmark.json       # written by from-bookmark: the Bookmark file to compare with
     steps:
       - chapter: Open the Dataset
@@ -56,6 +57,21 @@ differs from the given one.
       - do: type                        # click a text field and type into it
         css: 'input[placeholder="Filter value"]'
         value: GENE1
+      - do: hover                       # rest the pointer on a control (as click) or at: [x, y] um of the map
+        text: Inspect
+      - do: drag                        # a control (or at:) onto another control, or by: [dx, dy] pixels
+        css: '.handle'
+        onto: {text: Factor}
+      - do: slider                      # drag a slider to a value (in a layer's row with layer:)
+        layer: "24"
+        value: 0.4
+      - do: upload                      # the control that opens the file window, and a file next to the step file
+        text: Upload
+        file: rois/region.geojson
+      - do: scroll                      # the mouse wheel over a control, else the map
+        by: [0, 360]
+      - do: press
+        key: Escape
       - do: save_bookmark               # download the Bookmark file at this point (shown with show: true)
       - do: wait
         seconds: 2
@@ -99,14 +115,16 @@ ACTIONS = {
     "factor_panel": (), "highlight": ("factors",), "reset_factors": (), "zoom_to": ("center",),
     "click": (), "type": ("css", "value"), "wait": ("seconds",), "save_bookmark": (),
     "gene_panel": (), "add_gene": ("gene",), "roi_panel": (), "draw_roi": ("points", "name"), "roi_stats": (),
+    "hover": (), "drag": (), "slider": ("value",), "upload": ("file",), "scroll": ("by",), "press": ("key",),
 }
+LOCATOR_KEYS = {"text", "role", "name", "css", "nth", "exact"}       # how a step names a control
 ROI_DATA = {"none": r"^GeoJSON.only", "level": r"^(Load data based on current level|Custom zoom level)",
             "all": r"^(Load all data immediately|Full resolution)"}      # the wording differs between sites
 STEP_KEYS = {"do", "caption", "label", "show", "wait", "chapter", "kind", "name", "mode", "to", "layer", "factors",
              "center", "width", "text", "role", "css", "exact", "seconds", "double", "title", "description", "nth",
-             "gene", "points", "data", "view", "say", "zoom", "value"}
+             "gene", "points", "data", "view", "say", "zoom", "value", "at", "onto", "by", "file", "key", "at_once"}
 TOP_KEYS = {"title", "subtitle", "dataset", "sample", "url", "site", "window", "pace", "end", "steps", "bookmark",
-            "voice", "say", "rebuilds"}
+            "voice", "say", "rebuilds", "pronounce"}
 DRAW_HEAD_POINTS = 8             # of a long ROI outline, the first clicks play at normal speed
 DRAW_FAST_S = 9.0                # and the rest plays fast, in this many seconds
 VOICE_KEYS = {"model", "name", "instructions", "speed"}
@@ -175,8 +193,10 @@ def load_steps(path):
             raise UserFixableError(f"{where} ({do}): missing {', '.join(missing)}")
         if do == "add_layer" and st["kind"] not in LAYER_KINDS:
             raise UserFixableError(f"{where}: kind must be one of {', '.join(LAYER_KINDS)}")
-        if do == "click" and not (st.get("text") or st.get("css") or (st.get("role") and st.get("name"))):
-            raise UserFixableError(f"{where} (click): give 'text', 'css', or 'role' with 'name'")
+        if do == "click" and not (st.get("text") or st.get("css") or (st.get("role") and st.get("name"))
+                                  or st.get("at") is not None):
+            raise UserFixableError(f"{where} (click): give 'text', 'css', 'role' with 'name', or 'at' (a place on "
+                                   "the map, [x, y] in um)")
         if do == "highlight":
             st["factors"] = [str(f) for f in (st["factors"] if isinstance(st["factors"], list) else [st["factors"]])]
         if do == "draw_roi":
@@ -195,7 +215,74 @@ def load_steps(path):
                 raise UserFixableError(f"{where} (zoom_to): center is [x, y] in um, with either width (um of the "
                                        "visible map) or zoom (the map zoom of a Bookmark; center is then the middle "
                                        "of the map right of the layer list)")
+        _check_new_action(do, st, where)
+    spec["_dir"] = str(path.parent.resolve())
+    apply_pronunciation(spec, path)
     return spec
+
+
+def _check_locator(st, where, what="the control"):
+    """A control is named by one of text, css, or role with name (and nth, exact)."""
+    if not (st.get("text") or st.get("css") or (st.get("role") and st.get("name"))):
+        raise UserFixableError(f"{where}: name {what} with 'text', 'css', or 'role' with 'name'")
+
+
+def _is_point(v):
+    return isinstance(v, list) and len(v) == 2 and all(_is_number(q) for q in v)
+
+
+def _check_new_action(do, st, where):
+    """The keys of hover, drag, slider, upload, scroll and press, and 'at' on click."""
+    if do in ("hover", "click", "drag") and st.get("at") is not None:
+        if not _is_point(st["at"]):
+            raise UserFixableError(f"{where} ({do}): at is a place on the map, [x, y] in um")
+    elif do in ("hover", "drag"):
+        _check_locator(st, f"{where} ({do})")
+    if do == "drag":
+        if (st.get("onto") is None) == (st.get("by") is None):
+            raise UserFixableError(f"{where} (drag): give either 'onto' (the control to drop on) or 'by' ([dx, dy] "
+                                   "in pixels of a 1920-wide window)")
+        if st.get("onto") is not None:
+            if not isinstance(st["onto"], dict) or set(st["onto"]) - LOCATOR_KEYS:
+                raise UserFixableError(f"{where} (drag): onto is a mapping with {', '.join(sorted(LOCATOR_KEYS))}")
+            _check_locator(st["onto"], f"{where} (drag, onto)")
+        elif not _is_point(st["by"]):
+            raise UserFixableError(f"{where} (drag): by is [dx, dy] in pixels")
+    if do == "slider" and not _is_number(st["value"]):
+        raise UserFixableError(f"{where} (slider): value is a number, in the units the slider shows")
+    if do == "upload":
+        _check_locator(st, f"{where} (upload)", "the control that opens the file window")
+        if not isinstance(st["file"], str):
+            raise UserFixableError(f"{where} (upload): file is a path, relative to the step file")
+    if do == "scroll" and not _is_point(st["by"]):
+        raise UserFixableError(f"{where} (scroll): by is [dx, dy] in pixels (positive dy scrolls down)")
+    if do == "press" and not isinstance(st["key"], str):
+        raise UserFixableError(f"{where} (press): key is a key name, e.g. Enter or Escape")
+
+
+def apply_pronunciation(spec, path="the step file"):
+    """`pronounce:` at the top maps a word to how the voice should say it (FICTURE: fick-chur). Every spoken
+    sentence (the top 'say', each step's 'say' or else its caption) gets the respelling; the caption on screen
+    keeps the word as written. A word matches whole, case as written, and may be followed by digits
+    (FICTURE2 -> fick-chur2); the longest word is replaced first."""
+    rules = spec.get("pronounce")
+    if rules is None:
+        return
+    if not isinstance(rules, dict) or not all(isinstance(k, str) and k and isinstance(v, str) and v
+                                              for k, v in rules.items()):
+        raise UserFixableError(f"{path}: 'pronounce' maps a word to how it is spoken, e.g. FICTURE: fick-chur")
+    words = sorted(rules, key=len, reverse=True)
+    pat = re.compile(r"(?<![A-Za-z0-9])(" + "|".join(re.escape(w) for w in words) + r")(?![A-Za-z])")
+
+    def respell(text):
+        return pat.sub(lambda m: rules[m.group(1)], text) if text else text
+
+    if spec.get("say"):
+        spec["say"] = respell(spec["say"])
+    for st in spec["steps"]:
+        spoken = st.get("say") or st.get("caption")
+        if spoken and respell(spoken) != spoken:
+            st["say"] = respell(spoken)
 
 
 def _is_number(v):
@@ -756,8 +843,15 @@ OVERLAY_JS = r"""
     '<path d="M2 1l16 12-7 1.3 4 7.4-3 1.5-3.9-7.5L3 20.5z" fill="#fff" stroke="#000" stroke-width="1.5"/></svg>';
   const rip = mk('position:absolute;box-sizing:border-box;width:' + px(44) + ';height:' + px(44) + ';margin:' + px(-22) +
     ' 0 0 ' + px(-22) + ';border-radius:50%;border:' + px(4) + ' solid #ffd21f;opacity:0');
+  // a near-invisible dot whose short animation makes the browser send frames after an overlay change, also when
+  // the page itself is still (otherwise a new caption may never reach the video)
+  const kick = mk('position:absolute;left:0;top:0;width:2px;height:2px;background:#000;opacity:0.02');
+  const nudge = () => kick.animate([{transform: 'translateX(0px)'}, {transform: 'translateX(1px)'}],
+                                   {duration: 600, iterations: 1});
   window.__cartoTour = {
     card(title, sub) {
+      nudge();
+      cur.style.opacity = 0;             // no pointer on the title and end cards (it comes back with the next move)
       card.textContent = '';
       const a = document.createElement('div'); a.textContent = title;
       a.style.cssText = 'font-size:' + px(60) + ';font-weight:700;max-width:80%;text-align:center';
@@ -765,19 +859,21 @@ OVERLAY_JS = r"""
       b.style.cssText = 'font-size:' + px(30) + ';margin-top:' + px(22) + ';opacity:.8;max-width:75%;text-align:center';
       card.appendChild(a); card.appendChild(b); card.style.opacity = 1;
     },
-    cardOff() { card.style.opacity = 0; },
+    cardOff() { card.style.opacity = 0; nudge(); },
     caption(t) {
+      nudge();
       if (!t) { cap.style.opacity = 0; return; }
-      // bottom, to the right of the overview map (a fixed 200 px box at the lower left of the map)
-      const left = Math.min(540, innerWidth * 0.3), right = 20 * scale;
+      // bottom centre of the window; at most 60% of its width, so a long caption wraps instead of
+      // reaching the overview map (lower left) or the scale bar (lower right)
       cap.textContent = t;
-      cap.style.maxWidth = (innerWidth - left - right) + 'px';
+      cap.style.maxWidth = (innerWidth * 0.6) + 'px';
       cap.style.left = '0px'; cap.style.bottom = px(40);
       const w = cap.offsetWidth;
-      cap.style.left = (left + (innerWidth - left - right - w) / 2) + 'px';
+      cap.style.left = ((innerWidth - w) / 2) + 'px';
       cap.style.opacity = 1;
     },
     callout(x, y, w, h, label) {
+      nudge();
       const p = 6 * scale;
       ring.style.left = (x - p) + 'px'; ring.style.top = (y - p) + 'px';
       ring.style.width = (w + 2 * p) + 'px'; ring.style.height = (h + 2 * p) + 'px';
@@ -785,13 +881,33 @@ OVERLAY_JS = r"""
       if (!label) { tag.style.opacity = 0; return; }
       tag.textContent = label;
       const tw = tag.offsetWidth, th = tag.offsetHeight, g = 18 * scale;
-      let tx = x + w + p + g, ty = y + h / 2 - th / 2;
-      if (tx + tw > innerWidth - 8) tx = x - p - g - tw;
-      if (tx < 8) { tx = Math.min(Math.max(8, x + w / 2 - tw / 2), innerWidth - tw - 8); ty = y + h + p + g; }
-      ty = Math.min(Math.max(8, ty), innerHeight - th - 8);
+      // the label goes beside the ring where it hides no text of the page (a list row's own name, the next chip):
+      // right, left, above, below, in that order; the first place that is on screen and free of text wins
+      const fit = (tx, ty) => [Math.min(Math.max(8, tx), innerWidth - tw - 8), Math.min(Math.max(8, ty), innerHeight - th - 8)];
+      const cands = [fit(x + w + p + g, y + h / 2 - th / 2), fit(x - p - g - tw, y + h / 2 - th / 2),
+                     fit(x + w / 2 - tw / 2, y - p - g - th), fit(x + w / 2 - tw / 2, y + h + p + g)];
+      const clear = (tx, ty) => {
+        if (tx < x + w + p && tx + tw > x - p && ty < y + h + p && ty + th > y - p) return false;   // on the ring
+        for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) {
+          const e = document.elementFromPoint(tx + tw * i / 4, ty + th * j / 2);
+          if (!e || e.tagName === 'CANVAS') continue;
+          for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return false;
+        }
+        return true;
+      };
+      const [tx, ty] = cands.find(([a, b]) => clear(a, b)) || cands[0];
       tag.style.left = tx + 'px'; tag.style.top = ty + 'px'; tag.style.opacity = 1;
     },
-    calloutOff() { ring.style.opacity = 0; tag.style.opacity = 0; },
+    calloutOff() { ring.style.opacity = 0; tag.style.opacity = 0; nudge(); },
+    labelOff() { tag.style.opacity = 0; nudge(); },
+    key(name) {
+      // a key that is pressed: a badge above the caption
+      nudge();
+      tag.textContent = '⌨ ' + name;
+      tag.style.left = ((innerWidth - tag.offsetWidth) / 2) + 'px';
+      tag.style.top = (innerHeight - 130 * scale - tag.offsetHeight) + 'px';
+      tag.style.opacity = 1;
+    },
     cursor(x, y, ms) {
       cur.style.opacity = 1;
       cur.style.transition = 'transform ' + ms + 'ms cubic-bezier(.4,0,.2,1)';
@@ -949,9 +1065,13 @@ class Session:
         gone = self.video_time() - self.video_time(t0)
         await self.sleep(max(0.0, seconds + VOICE_TAIL_S - gone), scaled=False)
 
-    async def card(self, title, sub, seconds):
+    async def card(self, title, sub, seconds, keep=False):
+        """A card over the page; keep=True (the end card) leaves it up to the last frame."""
+        await self.js("calloutOff")
         await self.js("card", title, sub or "")
         await self.sleep(seconds)
+        if keep:
+            return
         await self.js("cardOff")
         await self.sleep(0.45, scaled=False)
 
@@ -991,8 +1111,10 @@ class Session:
         else:
             await self.page.mouse.click(cx, cy)
         if shown:
-            await self.sleep(0.25)
+            # off at once: a click often moves the layout (a menu closes, a page loads), and a ring left in place
+            # would then sit on another control
             await self.js("calloutOff")
+            await self.sleep(0.25)
         return time.time()
 
     # ---- CartoScope controls --------------------------------------------------------------------------------
@@ -1094,8 +1216,8 @@ class Session:
             await self.js("ripple", cx, cy)
         await (self.page.mouse.dblclick(cx, cy) if double else self.page.mouse.click(cx, cy))
         if self.record and self.pace > 0:
-            await self.sleep(0.25)
             await self.js("calloutOff")
+            await self.sleep(0.25)
         return time.time()
 
     async def _drawer(self, name, marker, label):
@@ -1192,7 +1314,9 @@ class Session:
         except Exception:
             raise StepFailed(self.step_no, "the ROI drawer did not ask for a name after the polygon was closed")
         await self.click(name.first, "the name of the ROI", "Name the ROI")
-        await self.page.keyboard.type(str(st["name"]), delay=int(55 * self.pace))
+        if str(st["name"]).strip():          # the field holds a default '#NNNNN': replace it; a blank name keeps it
+            await self.page.keyboard.press("ControlOrMeta+a")
+            await self.page.keyboard.type(str(st["name"]), delay=int(55 * self.pace))
         await self.click(self.page.get_by_text(re.compile(ROI_DATA[st.get("data", "all")])).first, "the data option",
                          "Load its data")
         t = await self.click(self.page.locator("button", has_text=re.compile(r"^Create$")).last, "Create", "Create")
@@ -1216,7 +1340,8 @@ class Session:
             t = await self.click(btn.first, "Factor view", "Factor view")
         return t
 
-    async def do_click(self, st):
+    def locate(self, st):
+        """The control a step names: css, role with name, or text (with nth and exact). Returns (locator, what)."""
         if st.get("css"):
             loc, what = self.page.locator(st["css"]), f"the control {st['css']!r}"
         elif st.get("role"):
@@ -1224,14 +1349,180 @@ class Session:
                 f"the {st['role']} {st['name']!r}"
         else:
             loc, what = self.page.get_by_text(st["text"], exact=bool(st.get("exact", True))), f"the text {st['text']!r}"
-        return await self.click(loc.nth(int(st.get("nth", 0))), what, st.get("label"), double=bool(st.get("double")))
+        return loc.nth(int(st.get("nth", 0))), what
+
+    async def map_box(self, at):
+        """A small box around a place on the map given in um; it must be on the visible map."""
+        _, box = await self.view()
+        vx, vy, vw, vh = await self.visible_map(box)
+        x, y = await self.to_screen(float(at[0]), float(at[1]))
+        if not (vx + 4 <= x <= vx + vw - 4 and vy + 4 <= y <= vy + vh - 4):
+            raise StepFailed(self.step_no, f"[{at[0]:g}, {at[1]:g}] um is not on the visible map: add a 'zoom_to' "
+                                           "step before it")
+        r = 16 * self.scale
+        return {"x": x - r, "y": y - r, "width": 2 * r, "height": 2 * r}
+
+    async def do_click(self, st):
+        if st.get("at") is not None:
+            return await self.click_at(await self.map_box(st["at"]), st.get("label"), double=bool(st.get("double")))
+        loc, what = self.locate(st)
+        return await self.click(loc, what, st.get("label"), double=bool(st.get("double")))
+
+    async def do_hover(self, st):
+        """Rest the pointer on a control or a place of the map, so that its tooltip or preview shows."""
+        if st.get("at") is not None:
+            b = await self.map_box(st["at"])
+        else:
+            loc, what = self.locate(st)
+            b = await self.box(loc, what)
+        cx, cy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        shown = self.record and self.pace > 0
+        if shown:
+            await self.point(cx, cy)
+            await self.js("callout", b["x"], b["y"], b["width"], b["height"], st.get("label") or "")
+            await self.sleep(0.6 + len(st.get("label") or "") / 28.0)
+            await self.js("labelOff")       # the ring stays while the pointer rests; the label would hide the tooltip
+        await self.page.mouse.move(cx + 1, cy + 1)          # a last small move: hover handlers fire on movement
+        await self.page.mouse.move(cx, cy)
+        await self.sleep(float(st.get("seconds", 1.2)), scaled=False)
+        if shown:
+            await self.js("calloutOff")
+        return time.time()
+
+    async def drag_path(self, sx, sy, ex, ey, start_box, label):
+        """Press at (sx, sy), move to (ex, ey) and let go, with the callout at the start."""
+        if self.record and self.pace > 0:
+            await self.point(sx, sy)
+            await self.js("callout", start_box["x"], start_box["y"], start_box["width"], start_box["height"],
+                          label or "")
+            await self.sleep(0.45 + len(label or "") / 28.0)
+            await self.js("ripple", sx, sy)
+        else:
+            await self.page.mouse.move(sx, sy)
+        await self.page.mouse.down()
+        await self.page.mouse.move(sx + 4 * self.scale, sy + 4 * self.scale, steps=2)   # past a drag threshold
+        await self.page.wait_for_timeout(120)
+        await self.js("cursor", ex, ey, int(650 * self.pace))
+        await self.page.mouse.move(ex, ey, steps=24)
+        await self.page.wait_for_timeout(180)
+        await self.page.mouse.up()
+        if self.record and self.pace > 0:
+            await self.sleep(0.25)
+            await self.js("calloutOff")
+        return time.time()
+
+    async def do_drag(self, st):
+        """Drag a control (or a place of the map) onto another control, or by [dx, dy] pixels."""
+        if st.get("at") is not None:
+            b = await self.map_box(st["at"])
+        else:
+            loc, what = self.locate(st)
+            b = await self.box(loc, what)
+        sx, sy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        if st.get("onto") is not None:
+            loc2, what2 = self.locate(st["onto"])
+            b2 = await self.box(loc2, what2)
+            ex, ey = b2["x"] + b2["width"] / 2, b2["y"] + b2["height"] / 2
+        else:
+            ex, ey = sx + float(st["by"][0]) * self.scale, sy + float(st["by"][1]) * self.scale
+        return await self.drag_path(sx, sy, ex, ey, b, st.get("label") or "Drag")
+
+    async def do_slider(self, st):
+        """Set a slider (role slider or a range input; in a layer's row with 'layer') to a value, by dragging its
+        handle as a user does, then by the arrow keys for the last steps."""
+        scope = self.layer_row(st.get("layer")) if st.get("layer") else self.page
+        inp = scope.locator(st.get("css") or '[role="slider"], input[type="range"]').nth(int(st.get("nth", 0)))
+        try:
+            await inp.wait_for(state="attached", timeout=20000)
+        except Exception:
+            raise StepFailed(self.step_no, "did not find the slider")
+        info = await inp.evaluate("""(e) => {
+            const num = (a, b) => { const v = parseFloat(e.getAttribute(a) ?? e[b]); return isNaN(v) ? null : v; };
+            let root = e, r = e.getBoundingClientRect();
+            while (root.parentElement && r.width < 40) { root = root.parentElement; r = root.getBoundingClientRect(); }
+            return {min: num('aria-valuemin', 'min'), max: num('aria-valuemax', 'max'),
+                    now: num('aria-valuenow', 'value'), step: num('step', 'step'),
+                    box: {x: r.x, y: r.y, width: r.width, height: r.height}};
+        }""")
+        lo, hi, now, b = info["min"], info["max"], info["now"], info["box"]
+        if lo is None or hi is None or now is None or hi <= lo:
+            raise StepFailed(self.step_no, "the slider does not say its range")
+        want = min(max(float(st["value"]), lo), hi)
+        cy = b["y"] + b["height"] / 2
+        sx = b["x"] + (now - lo) / (hi - lo) * b["width"]
+        ex = b["x"] + (want - lo) / (hi - lo) * b["width"]
+        t = await self.drag_path(sx, cy, ex, cy, b, st.get("label") or "Slide")
+        step = info["step"] or (hi - lo) / 100.0
+        for _ in range(200):                                    # the arrow keys do the last steps exactly
+            got = await inp.evaluate("(e) => parseFloat(e.getAttribute('aria-valuenow') ?? e.value)")
+            if got is None or abs(got - want) <= step / 2:
+                break
+            await inp.focus()
+            await self.page.keyboard.press("ArrowRight" if got < want else "ArrowLeft")
+        return t
+
+    async def do_upload(self, st):
+        """Click the control that opens the file window and give it a file of the Runbook (nothing leaves the
+        browser unless the site sends it)."""
+        f = Path(st["file"])
+        f = f if f.is_absolute() else Path(self.spec.get("_dir", ".")) / f
+        if not f.is_file():
+            raise StepFailed(self.step_no, f"the file to open is not there: {f}")
+        loc, what = self.locate(st)
+        async with self.page.expect_file_chooser(timeout=20000) as chooser:
+            t = await self.click(loc, what, st.get("label") or "Open a file")
+        await (await chooser.value).set_files(str(f))
+        return t
+
+    async def do_scroll(self, st):
+        """Turn the mouse wheel over a control (or the middle of the map) by [dx, dy] pixels."""
+        if st.get("text") or st.get("css") or st.get("role"):
+            loc, what = self.locate(st)
+            b = await self.box(loc, what)
+            x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        else:
+            x, y = self.w * 0.6, self.h * 0.5
+            r = 30 * self.scale
+            b = {"x": x - r, "y": y - r, "width": 2 * r, "height": 2 * r}
+        shown = self.record and self.pace > 0
+        if shown:
+            await self.point(x, y)
+            await self.js("callout", b["x"], b["y"], b["width"], b["height"], st.get("label") or "Scroll")
+            await self.sleep(0.45 + len(st.get("label") or "Scroll") / 28.0)
+        else:
+            await self.page.mouse.move(x, y)
+        dx, dy = float(st["by"][0]), float(st["by"][1])
+        n = max(1, int(max(abs(dx), abs(dy)) // 120))
+        for _ in range(n):
+            await self.page.mouse.wheel(dx / n, dy / n)
+            await self.sleep(0.06)
+        if shown:
+            await self.js("calloutOff")
+        return time.time()
+
+    async def do_press(self, st):
+        shown = self.record and self.pace > 0
+        if shown:
+            await self.js("key", st.get("label") or st["key"])
+            await self.sleep(0.5 + len(st.get("label") or st["key"]) / 28.0)
+        await self.page.keyboard.press(st["key"])
+        if shown:
+            await self.sleep(0.3)
+            await self.js("calloutOff")
+        return time.time()
 
     async def do_type(self, st):
         """Click a text field and type into it (a link or an address, a name)."""
         box = self.page.locator(st["css"]).nth(int(st.get("nth", 0)))
         await self.click(box, f"the field {st['css']!r}", st.get("label"))
-        await self.page.keyboard.press("ControlOrMeta+a")
         text = str(st["value"])
+        if st.get("at_once"):
+            # a field that applies every partial value (a colour's HEX: '#' alone is black) gets the whole value
+            # in one change, then Enter
+            await box.fill(text)
+            await self.page.keyboard.press("Enter")
+            return time.time()
+        await self.page.keyboard.press("ControlOrMeta+a")
         await self.page.keyboard.type(text, delay=int(min(55, 1800 / max(len(text), 1)) * self.pace))
         return time.time()
 
@@ -1326,6 +1617,11 @@ class Session:
             await drag_to_middle()                                   # it is off screen: bring it in first
             sx, sy = await self.to_screen(ux, uy)
         await self.point(sx, sy)
+        shown = self.record and self.pace > 0
+        if shown:          # a ring at the place where the wheel turns: the map zooms about it
+            r = 30 * self.scale
+            await self.js("callout", sx - r, sy - r, 2 * r, 2 * r, st.get("label") or "Scroll to zoom")
+            await self.sleep(0.45 + len(st.get("label") or "Scroll to zoom") / 28.0)
         have = None
         for _ in range(500):
             (x0, x1, _y0, _y1), box = await self.view()
@@ -1338,6 +1634,8 @@ class Session:
             await self.page.wait_for_timeout(45 if self.record else 25)
         else:
             raise StepFailed(self.step_no, f"could not reach a visible width of {want:g} um (now {have:.0f} um)")
+        if shown:
+            await self.js("calloutOff")
         await self.page.wait_for_timeout(350)
         await drag_to_middle()
         return time.time()          # the drag and the scroll stay in the video; only the loading after them plays fast
@@ -1493,7 +1791,7 @@ async def _run(spec, url, out, record, workdir, headed=False, keep_frames=False)
                     result["bookmark_error"] = str(e)
                 s.cuts.append((t0, time.time(), 0.0))
             if record and spec.get("end"):
-                await s.card(spec["end"], "", 2.0)
+                await s.card(spec["end"], "", 2.0, keep=True)
             await s.stop()
         except StepFailed as e:
             failed = e

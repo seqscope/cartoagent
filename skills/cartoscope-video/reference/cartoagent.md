@@ -55,6 +55,7 @@ end: "<one line for the end card>"       # optional
 bookmark: true                           # false: no Bookmark file at the end
 voice: alloy                             # optional, only on the user's word (below)
 say: "<a sentence over the title card>"  # optional, needs voice
+pronounce: {FICTURE: fick-chur}          # optional: how the voice says a word; captions keep the spelling
 rebuilds: <BOOKMARK.json>                # written by from-bookmark: the Bookmark file to compare with
 steps:
   - chapter: <title of a part>
@@ -91,8 +92,14 @@ Actions:
 | `draw_roi` | `points` (at least 3 [x, y] pairs in um), `name`, `data` (all, level, none; default all) | the polygon tool, one click per point and a double-click on the last, then the name, the data option and **Create**. Every point must be on the visible map: put a `zoom_to` before it |
 | `roi_stats` | `view` (gene, factor; default gene) | **ROI Stats** in the ROI drawer, then **Factor view** when asked: what is enriched in the ROI against the rest of the tissue |
 | `zoom_to` | `center` [x, y] in um, and either `width` in um or `zoom`, not both | drags the place to the middle of the visible map and scrolls until the visible width is `width`. With `zoom` (the map zoom of a Bookmark file) the centre is the middle of the map right of the layer list, as a Bookmark stores it |
-| `click` | one of `text`, `css`, or `role` with `name`; `nth`, `double`, `exact` | clicks a control no action covers |
-| `type` | `css` (the field), `value`; `nth` | clicks a text field and types into it |
+| `click` | one of `text`, `css`, or `role` with `name`; `nth`, `double`, `exact`; or `at` [x, y] in um | clicks a control no action covers, or a place on the map (a cell in Inspect's click mode) |
+| `type` | `css` (the field), `value`; `nth`; `at_once: true` | clicks a text field and types into it; with `at_once` the whole value goes in as one change, then Enter (a colour's HEX field applies every partial value, so typed key by key it may end black) |
+| `hover` | a control (as `click`) or `at` [x, y] in um; `seconds` (default 1.2) | rests the pointer there, so a tooltip, a preview or Inspect's hover readout shows |
+| `drag` | a control (as `click`) or `at`; then `onto` (a mapping naming a control as `click` does) or `by` [dx, dy] in pixels of a 1920-wide window | presses, moves and lets go: a layer's handle onto another row, the edge of a panel |
+| `slider` | `value` (in the slider's own units), `layer` (part of a layer row's text) or `css`, `nth` | drags the handle of a slider (role slider or a range input) to the value, then the arrow keys for the last steps |
+| `upload` | `file` (a path relative to the Step file), and the control that opens the file window (as `click`) | clicks the control and gives the file window that file (an ROI file of the Runbook) |
+| `scroll` | `by` [dx, dy] in pixels (positive dy scrolls down); a control (as `click`), else the middle of the map | turns the mouse wheel over a list, a panel or the map |
+| `press` | `key` (Enter, Escape, ...) | presses a key |
 | `wait` | `seconds` | nothing; the picture stays |
 | `save_bookmark` | `title`, `description`, `show` | downloads the session as a Bookmark file; shown only with `show: true` |
 
@@ -110,6 +117,9 @@ Only when the user asks for one. `voice:` at the top of the Step file (`true`, a
 `say:` at the top is spoken over the title card. A step stays until its sentence has ended. Use `say` to spell what
 a voice reads badly: respell the word in `say:`, write letters with spaces (`M S 4 A 1`) and numbers as words, or
 put a rule in `instructions:` of `voice:`, which holds for every sentence but sends every sentence again.
+`pronounce:` at the top maps a word to its spoken form for the whole file (`FICTURE: fick-chur`): every spoken
+sentence, the title card's included, gets the respelling, whole words only (FICTURE2 becomes fick-chur2), while
+the caption on screen keeps the word as written. Only sentences that contain such a word are sent again.
 
 The spoken text, and nothing else, is sent to OpenAI's speech service: tell the user so before the first
 recording with a voice. The key comes from `OPENAI_API_KEY` or the file `~/.config/cartoagent/openai_key`; never
@@ -142,9 +152,19 @@ still of every sample before handing over, because one sample may stay empty.
 
 ## What is not covered yet
 
-The wand, brush and eraser tools, the panel that compares two ROIs, colours and other layer settings, uploading a
-Bookmark file as the start of a video. Until then: a
-`click` step for single controls, and tell the user what could not be shown.
+The wand, brush and eraser tools as named actions, the panel that compares two ROIs, colours and other layer
+settings as named actions, uploading a Bookmark file as the start of a video. Until then: `click`, `type`,
+`hover`, `drag`, `slider`, `scroll` and `press` steps for single controls, and tell the user what could not be
+shown.
+
+Captions sit at the bottom centre of the window, at most 60% of its width.
+
+Callouts: every click, hover, drag, slider, scroll and zoom shows a yellow ring with its `label` (a default when
+none is given); the label is put on the side of the ring where it hides no text of the page. The ring goes the
+moment a click lands; on a `hover` it stays while the pointer rests and only the label goes, so the tooltip shows;
+a `press` shows a key badge above the caption. The pointer is hidden on the title and end cards, and the end card
+stays to the last frame. `draw_roi` replaces CartoScope's default '#NNNNN' name with `name`; a blank name keeps
+the default.
 
 ## Places and corner points
 

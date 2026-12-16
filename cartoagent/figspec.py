@@ -830,17 +830,19 @@ def _activated(state):
 def run(parser, args, argv):
     """Run the parsed command (`args.func(args)`), with the spec options when it is a figure command that was
     given one. Without them nothing differs from a plain call."""
+    from cartoagent import page
     parsers, words = _chain(parser, args)
     used = is_figure_command(words) and (any(getattr(args, d, None) for d in OPTION_DESTS)
                                          or getattr(args, "figspec_caption_file", None) is not None)
     if not used:
-        with _activated(None):       # a command run inside a figure command does not take over its spec
+        # a command run inside a figure command does not take over its spec; --page holds while it runs
+        with _activated(None), page.paging(page.from_args(args)):
             return args.func(args)
     command = " ".join(words)
     st = resolve(parsers, command, args, argv)
     if getattr(args, "dump_spec", None):
         return _dump(st, args.dump_spec)
-    with _activated(st):
+    with _activated(st), page.paging(page.from_args(args)):     # after the spec: `page: dark` holds too
         result = args.func(args)
     return _finish(st, result)
 
@@ -1537,7 +1539,11 @@ def for_record(inputs, params):
     """(inputs, params) of a Record with what the active spec gave: `params.spec` = {files, set, values:
     {option: {value, from}}, texts: [{match, old, new, n}]} and `inputs.spec` = [{file}] (the spec files, and
     every file an option value from a spec or --set names, also as a part of `LAYER:file`; tools hashes them).
-    Unchanged without spec options. The params are also kept for the {params.NAME} fields of a caption template."""
+    Unchanged without spec options. The params are also kept for the {params.NAME} fields of a caption template.
+    A figure saved on a dark page (--page dark, cartoagent.page) gets `params.page: dark`; a light page adds nothing."""
+    from cartoagent import page
+    if page.active() == "dark" and isinstance(params, dict):
+        params = dict(params, page="dark")
     st = active()
     if st is not None and isinstance(params, dict):
         from cartoagent import tools

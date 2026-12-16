@@ -339,3 +339,80 @@ def test_a_step_with_only_a_spoken_sentence_is_held_until_it_ends(tmp_path):
     waited.clear()
     asyncio.run(s.run_step(2, {"chapter": "Next"}))
     assert waited == []
+
+
+NEW_ACTIONS = """
+title: T
+url: https://main.cartoscope.app/dataset?uri=x
+steps:
+  - do: hover
+    text: Inspect
+  - do: hover
+    at: [100, 200]
+  - do: click
+    at: [100, 200]
+  - do: drag
+    css: '.handle'
+    onto: {text: Factor, nth: 1}
+  - do: drag
+    role: slider
+    name: Opacity
+    by: [-80, 0]
+  - do: slider
+    layer: "24"
+    value: 0.4
+  - do: upload
+    text: Upload
+    file: rois/eye.geojson
+  - do: scroll
+    by: [0, 360]
+  - do: press
+    key: Escape
+"""
+
+
+def test_new_actions_are_read(tmp_path):
+    spec = V.load_steps(write(tmp_path, NEW_ACTIONS))
+    assert [st["do"] for st in spec["steps"]] == ["hover", "hover", "click", "drag", "drag", "slider", "upload",
+                                                  "scroll", "press"]
+    assert spec["_dir"] == str(tmp_path.resolve())
+
+
+@pytest.mark.parametrize("change, said", [
+    (("    text: Inspect\n", ""), "step 1 (hover): name the control"),
+    (("    at: [100, 200]\n  - do: click", "    at: [100]\n  - do: click"), "step 2 (hover): at is a place"),
+    (("    onto: {text: Factor, nth: 1}\n", ""), "step 4 (drag): give either 'onto'"),
+    (("onto: {text: Factor, nth: 1}", "onto: {colour: red}"), "step 4 (drag): onto is a mapping"),
+    (("    value: 0.4\n", "    value: half\n"), "step 6 (slider): value is a number"),
+    (("    text: Upload\n", ""), "step 7 (upload): name the control that opens the file window"),
+    (("    by: [0, 360]\n", ""), "step 8 (scroll): missing by"),
+])
+def test_new_actions_name_what_is_wrong(tmp_path, change, said):
+    with pytest.raises(UserFixableError) as e:
+        V.load_steps(write(tmp_path, NEW_ACTIONS.replace(*change)))
+    assert said in str(e.value)
+
+
+def test_pronunciation_respells_only_what_is_spoken(tmp_path):
+    text = """
+title: T
+url: https://main.cartoscope.app/dataset?uri=x
+voice: alloy
+say: Programs from FICTURE2 and FICTURE.
+pronounce: {FICTURE: fick-chur}
+steps:
+  - do: load_dataset
+    caption: Add the FICTURE layer.
+  - caption: FICTURES and NOFICTURE stay as they are.
+  - caption: Spoken differently.
+    say: The FICTURE model.
+"""
+    spec = V.load_steps(write(tmp_path, text))
+    assert spec["say"] == "Programs from fick-chur2 and fick-chur."
+    assert spec["steps"][0]["caption"] == "Add the FICTURE layer."
+    assert spec["steps"][0]["say"] == "Add the fick-chur layer."
+    assert "say" not in spec["steps"][1]
+    assert spec["steps"][2]["say"] == "The fick-chur model."
+    assert V.spoken_texts(spec)[1] == "Add the fick-chur layer."
+    with pytest.raises(UserFixableError, match="'pronounce' maps a word"):
+        V.load_steps(write(tmp_path, text.replace("{FICTURE: fick-chur}", "[FICTURE]")))
