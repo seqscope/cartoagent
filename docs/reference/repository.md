@@ -57,6 +57,7 @@ cartoagent/                       Python package
   orient.py                       image orientation of maps (--orient, --rotate-deg)
   plotting.py                     matplotlib helpers: PDF+PNG save, scale bars, legends; the figure style, mm sizes and dot matrix are cartoagent-lite's (lite/cartoagent_lite/figstyle.py)
   trim.py                         --trim: a figure saved with no blank border (measuring, cutting, an exact width kept by laying out again)
+  page.py                         --page {light,dark}: the page a figure is saved on, white or black; the colour swap is cartoagent-lite's (lite/cartoagent_lite/figstyle.py: set_page, paged)
   legend_corner.py                the keys of a figure (dot sizes, colour bar, a note) in its empty lower-left corner, measured after drawing; --legend-pos and --legend-rotate
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
