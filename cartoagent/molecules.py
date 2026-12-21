@@ -54,6 +54,14 @@ source, so `extra_columns` needs no cache key of its own.
 
 PMTiles references go to punkst as s3:// URLs and to pmpoint as their public https:// form.
 
+Two kinds of PMTiles files give the same tables (checked 2026-12-21 on Xenium Catalogs of both kinds): the files
+tippecanoe and pmpoint wrote, and the files punkst writes (cartloader --pmtiles-ficture2). Molecules of both, MVT or
+MLT tiles, come through `punkst export-pmtiles` (the count column is `count` or `ct`: RENAME; the K1 / P1 columns a
+punkst gene bin lists are empty and are no Layer). Hexagons carry their centre (lon, lat) or their place on a lattice
+(hex_q, hex_r; hexagon_centres, lattice_centre). A cells file whose tiles do not list the same attributes is read
+with cartoagent-lite (export_cells). Polygons are decoded here from MVT tiles only: a hexagon or boundaries file of
+MLT tiles stops with one sentence (refuse_mlt).
+
 genes_all completeness and decode labels (measured 2026-11-04; details in genes_all_completeness). Molecule counts
 read from genes_all are complete on every Catalog checked. Decode labels are not always: when one tile of an
 archive mixes integer and string ('NA') values in a <decode_id>_K1 column, `punkst export-pmtiles` writes that
@@ -80,6 +88,7 @@ import glob
 import hashlib
 import json
 import logging
+import math
 import os
 import secrets
 import shutil
@@ -413,6 +422,62 @@ def export_pmtiles(ds, region, ref, name=None, refresh=False, bounds=None):
 
     ok = _cached_run(cmd, prefix, refresh=refresh)
     return prefix if ok else None
+
+
+PUNKST_MIXED = "inconsistent MVT schema"   # punkst export-pmtiles: the tiles of a file do not list the same attributes
+CELLS_LITE = "lite"                        # <name>.lite.tsv: a cells PMTiles read with cartoagent-lite (export_cells)
+_PUNKST_REFUSED = set()                    # the cells files (str(ref)) punkst refused that way in this process
+
+
+def _cells_table(ref, geo=None, bounds=None):
+    """The points of a cells PMTiles as the table `punkst export-pmtiles` writes (x y and one column per attribute
+    the file lists), read with cartoagent-lite's `pmtiles_read.molecule_table` (no outside program; punkst's own
+    rule for what is inside the region file `geo` or the box `bounds`). topK is empty where a cell has no cluster
+    (no topK attribute, or a text such as NA)."""
+    import tempfile
+    t = _lite.load("pmtiles_read", needs=("molecule_table", "open_archive", "TilesError"))
+    with tempfile.TemporaryDirectory(prefix="cartoagent-cells-") as tmp:
+        out = Path(tmp) / "cells.tsv"
+        try:
+            arc = t.open_archive(https_src(ref))
+            refuse_mlt(arc, "cells")
+            t.molecule_table(arc, str(out), roi_file=None if geo is None else str(geo),
+                             boxes=None if bounds is None else [tuple(float(v) for v in bounds)])
+        except t.TilesError as e:
+            raise tools.ToolFailure(f"reading the cells failed: {e}") from None
+        df = read_tsv(out, dtype={"cell_id": str})
+    if "topK" in df.columns:   # molecule_table writes -1 for a point without a label
+        k = pd.to_numeric(df["topK"], errors="coerce")
+        df["topK"] = k.where(k >= 0).astype("Int64")
+    return df
+
+
+def export_cells(ds, region, ref, name, refresh=False, bounds=None):
+    """export_pmtiles for a cells PMTiles (one point per cell: cell_id, topK), with a second way to read it. The
+    cells files cartloader writes since 2026-12 leave out every attribute a cell has no value for (topK of a cell
+    without a cluster, the per-factor columns), so their tiles list different attributes and `punkst
+    export-pmtiles` stops with 'inconsistent MVT schema'. Such a file is then read with cartoagent-lite
+    (_cells_table) and cached as <name>.lite.tsv (no .index), said once per file in the log; a cached copy is used
+    before punkst is tried again, and punkst is tried once per file in a process (_PUNKST_REFUSED), not once per
+    region. A refresh that punkst can export removes the cached copy, so that it is not read in place of the new
+    export afterwards. Returns the prefix whose .tsv holds x, y, cell_id and (where the file has it) topK, or None
+    in a dry run."""
+    lite_prefix = region.dir(ds) / f"{name}.{CELLS_LITE}"
+    if str(ref) not in _PUNKST_REFUSED and (refresh or not _have(lite_prefix, (".tsv",))):
+        try:
+            p = export_pmtiles(ds, region, ref, name=name, refresh=refresh, bounds=bounds)
+            if p is not None:
+                Path(f"{lite_prefix}.tsv").unlink(missing_ok=True)
+            return p
+        except tools.ToolFailure as e:
+            if PUNKST_MIXED not in str(e):
+                raise
+        _PUNKST_REFUSED.add(str(ref))
+        log.warning("%s: punkst export-pmtiles cannot export it (its tiles do not list the same attributes); "
+                    "reading it with cartoagent-lite instead", ref)
+    geo = region.geojson(ds) if bounds is None else None
+    _cached_table(lambda: _cells_table(ref, geo, bounds), lite_prefix, refresh=refresh)
+    return lite_prefix
 
 
 def export_genes_all(ds, region=None, bbox=None, refresh=False, decode_ids=None):
@@ -1145,7 +1210,7 @@ def _cell_label_table(ds, layer, region, refresh, route="pmtiles"):
         raise UserFixableError(f"no cell labels for {mid} (the Catalog references no cells PMTiles)")
     bounds = region.bounds(CELL_MARGIN)
     name = f"{mid}-cells.box{int(CELL_MARGIN)}" if bounds else f"{mid}-cells"
-    p = export_pmtiles(ds, region, ref, name=name, refresh=refresh, bounds=bounds)
+    p = export_cells(ds, region, ref, name=name, refresh=refresh, bounds=bounds)
     if p is None:
         return pd.DataFrame({"cell_id": [], "K": []}), str(ref)
     df = read_tsv(f"{p}.tsv", dtype={"cell_id": str})
@@ -1201,11 +1266,15 @@ def read_cell_outlines(ref, box=None, roi=None):
     that do not touch (a SpaceRanger cell with a lone 2 µm bin) gives one row per piece, largest first, with the
     same id; pmpoint left such cells out. Each cell is read once (the first copy of the tiles it is stored in).
     box: the cells whose bounding box meets it; roi (a shapely geometry): then only the cells with a piece that
-    meets it. A failed read is a ToolFailure (exit 5)."""
+    meets it. topK is taken as the file has it: a number (tippecanoe files of cells) or a text (boundaries), 'NA' or
+    no attribute at all (a file punkst wrote) for a cell without a cluster; read_polygons makes all of them K, -1
+    without a cluster. A failed read is a ToolFailure (exit 5); a file of MLT tiles a UserFixableError
+    (refuse_mlt)."""
     import shapely
     t = _lite.load("pmtiles_read", needs=("cells", "open_archive", "TilesError", "CELL_ID_FIELDS"))
     try:
         arc = t.open_archive(https_src(ref))
+        refuse_mlt(arc, "cell outlines")
         field = next((f for f in t.CELL_ID_FIELDS if f in arc.fields()), t.CELL_ID_FIELDS[0])
         found = list(t.cells(arc, box=None if box is None else tuple(float(v) for v in box)))
     except t.TilesError as e:
@@ -1726,37 +1795,146 @@ HEX_CACHE_PMPOINT = "hex"     # <model>-hex.tsv: the pmpoint table of pieces (th
 HEX_DECIMALS = 6              # posteriors are kept with six decimals, as the pmpoint table held them
 
 
+HEX_LATTICE = ("hex_q", "hex_r")   # punkst poly2pmtiles: the place of a hexagon on its lattice, not its centre
+MLT_TILES = ("6", "mlt")          # Archive.tile_type of MapLibre tiles (PMTiles tile type 6); lite decodes MVT only
+
+
 def _tiles():
     """cartoagent-lite's reader of polygon PMTiles (Python; no outside program)."""
-    return _lite.load("pmtiles_read", needs=("hexagons", "open_archive", "TilesError"))
+    return _lite.load("pmtiles_read", needs=("hexagons", "polygons", "open_archive", "TilesError"))
+
+
+def refuse_mlt(arc, what):
+    """UserFixableError (exit 4) when an opened archive holds MLT tiles, which nothing here decodes: `what` (e.g.
+    'hexagons') are read from MVT tiles only."""
+    if arc.tile_type in MLT_TILES:
+        raise UserFixableError(f"{arc.address} holds MLT tiles (PMTiles tile type 6), which cartoagent does not "
+                               f"decode: {what} are read from MVT tiles only. Write the file again with MVT tiles, or "
+                               "read a Run directory's own tables (--source fic)")
+
+
+def hex_lattice(meta):
+    """(pitch, coord scale) of a hexagon PMTiles that punkst wrote, from its PMTiles metadata, or None when the
+    metadata describes no such lattice. pitch: the distance in µm between the centres of neighbouring hexagons
+    (polygon_source.parameters.hex_grid_dist_scaled over coord_scale_applied); coord scale: tile coordinates per
+    µm. Only the pointy lattice punkst writes is known (hex_orientation)."""
+    src = meta.get("polygon_source") if isinstance(meta, dict) else None
+    par = src.get("parameters") if isinstance(src, dict) else None
+    if not isinstance(par, dict) or src.get("family") != "hexgrid" or par.get("hex_orientation") != "pointy":
+        return None
+    try:
+        dist, scale = float(par["hex_grid_dist_scaled"]), float(par.get("coord_scale_applied", 1.0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (dist / scale, scale) if dist > 0 and scale > 0 else None
+
+
+def hexagon_pitch(ref):
+    """The pitch (µm) a hexagon PMTiles states for itself (hex_lattice), or None: no file, a dry run, a remote file
+    while offline, a file that cannot be read or one that states none (a tippecanoe file). Never raises. A file is
+    opened once per process (_stated_pitch); a failed read is not remembered."""
+    if ref is None or tools.is_dry_run() or (offline() and is_remote(str(ref))):
+        return None
+    t = _tiles()
+    try:
+        stamp = None
+        if not is_remote(str(ref)):
+            st = os.stat(ref)
+            stamp = (st.st_size, st.st_mtime_ns)
+        return _stated_pitch(str(https_src(ref)), stamp)
+    except (t.TilesError, OSError):
+        return None
+
+
+@functools.lru_cache(maxsize=64)
+def _stated_pitch(src, stamp):
+    """hexagon_pitch of one file; stamp = (size, mtime) of a local file so a rewritten one is read again, None for a
+    remote one."""
+    lat = hex_lattice(_tiles().open_archive(src).metadata())
+    return lat[0] if lat else None
+
+
+def hexagon_centres(ref):
+    """How a hexagon PMTiles gives the centre of every hexagon, which the one-row-per-hexagon reader needs besides
+    the top factor: 'stored' (the attributes lon and lat, in µm: the files tippecanoe wrote), 'lattice' (the
+    attributes hex_q and hex_r with the pitch in the metadata: the files punkst wrote, hex_lattice), or None. A
+    failed read is a ToolFailure (exit 5); a file of MLT tiles a UserFixableError (refuse_mlt)."""
+    t = _tiles()
+    try:
+        arc = t.open_archive(https_src(ref))
+        names = set(arc.fields())
+        lattice = hex_lattice(arc.metadata())
+    except t.TilesError as e:
+        raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
+    refuse_mlt(arc, "hexagons")
+    if {"lon", "lat", "topK"} <= names:
+        return "stored"
+    return "lattice" if {*HEX_LATTICE, "topK"} <= names and lattice is not None else None
 
 
 def hexagons_have_centres(ref):
-    """Whether a hexagon PMTiles stores the centre of every hexagon (the attributes lon and lat) and its top factor,
-    which the one-row-per-hexagon reader needs. A failed read is a ToolFailure (exit 5)."""
-    t = _tiles()
-    try:
-        return {"lon", "lat", "topK"} <= set(t.open_archive(https_src(ref)).fields())
-    except t.TilesError as e:
-        raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
+    """Whether a hexagon PMTiles gives the centre of every hexagon (hexagon_centres: stored, or on a lattice)."""
+    return hexagon_centres(ref) is not None
+
+
+def lattice_centre(q, r, pitch):
+    """Centre (x, y in µm) of the hexagon at the axial place (q, r) of punkst's pointy lattice (HexGrid::axial_to_cart
+    with size = pitch / sqrt(3), no offset): x = pitch * (q + r / 2), y = pitch * sqrt(3) / 2 * r. Measured on a
+    Xenium Catalog (25,726 hexagons, pitch 12): within 0.012 µm of the mean of the stored vertices (one tile unit is
+    0.037 µm) and within 0.00005 µm of the lon / lat a tippecanoe file of the same Sample stores."""
+    return pitch * (q + r / 2.0), pitch * math.sqrt(3.0) / 2.0 * r
+
+
+def _lattice_hexagons(t, arc, box, pitch, scale):
+    """`pmtiles_read.hexagons` for a hexagon file punkst wrote (no lon / lat; hex_q, hex_r): the same dict of
+    arrays, with x y from lattice_centre (exact; not a centroid of the stored, quantized pieces) and id the feature
+    id punkst gives the hexagon, uint32(q) << 32 | uint32(r) (unsigned 64-bit: above the int64 range when q < 0).
+    The pieces of a hexagon (one per tile it reaches into) share q, r; a hexagon is one row, at its first piece."""
+    factors = sorted((n for n in arc.fields() if n.isdigit()), key=int)
+    tb = None if box is None else tuple(v * scale for v in box)   # the box in tile coordinates
+    seen, ids, cols = set(), [], []
+    for p in t.polygons(arc, tb):
+        a = p["attrs"]
+        q, r = a.get("hex_q"), a.get("hex_r")
+        if q is None or r is None or (q, r) in seen:
+            continue
+        if tb is not None and not any(g[:, 0].max() >= tb[0] and g[:, 0].min() <= tb[2] and g[:, 1].max() >= tb[1]
+                                      and g[:, 1].min() <= tb[3] for g in p["rings"]):
+            continue
+        seen.add((q, r))
+        ids.append(((q & 0xFFFFFFFF) << 32) | (r & 0xFFFFFFFF))
+        k, top = a.get("topK"), a.get("topP")
+        cols.append([*lattice_centre(q, r, pitch), k if isinstance(k, (int, float)) else -1,
+                     top if isinstance(top, (int, float)) else np.nan] + [a.get(f) or 0.0 for f in factors])
+    tab = np.array(cols, dtype=np.float64) if cols else np.zeros((0, 4 + len(factors)))
+    return {"id": np.array(ids, dtype=np.uint64), "x": tab[:, 0], "y": tab[:, 1], "topK": tab[:, 2].astype(np.int32),
+            "topP": tab[:, 3].astype(np.float32), "factors": factors, "P": tab[:, 4:].astype(np.float32)}
 
 
 def read_hexagons(ref, box=None):
-    """One row per hexagon of a hexagon PMTiles, read with cartoagent-lite's `pmtiles_read.hexagons`: id (the
-    feature id; -1 when the file has none), x y (the stored centre of the whole hexagon, µm), topK, topP and one
-    column per factor the file lists ('0', '1', ..; 0 where a hexagon stores no value). box (xmin, ymin, xmax,
-    ymax): the hexagons with a piece that meets it (a superset of those with their centre inside).
+    """One row per hexagon of a hexagon PMTiles: id (the feature id; -1 when the file has none), x y (the centre of
+    the whole hexagon, µm), topK, topP and one column per factor the file lists ('0', '1', ..; 0 where a hexagon
+    stores no value). box (xmin, ymin, xmax, ymax): the hexagons with a piece that meets it (a superset of those
+    with their centre inside). Two kinds of file give the same table (hexagon_centres): one with the centre stored
+    (lon, lat) is read with cartoagent-lite's `pmtiles_read.hexagons`; one punkst wrote (hex_q, hex_r) with its
+    `pmtiles_read.polygons`, the centre from the lattice (_lattice_hexagons; there id is unsigned 64-bit).
 
     A hexagon that crosses a tile edge is stored as several pieces with one id; it is one row here. Rows follow the
     tiles from west to east and, in a column of tiles, from south to north, each hexagon at its first piece: the
     order of first appearance in the table `pmpoint export-polygon` writes. Posteriors and topP are rounded to
     HEX_DECIMALS decimals, the values the pmpoint table gave."""
     t = _tiles()
+    box = None if box is None else tuple(float(v) for v in box)
     try:
-        h = t.hexagons(https_src(ref), box=None if box is None else tuple(float(v) for v in box))
+        arc = t.open_archive(https_src(ref))
+        names = set(arc.fields())
+        lattice = hex_lattice(arc.metadata()) if set(HEX_LATTICE) <= names and "lon" not in names else None
+        refuse_mlt(arc, "hexagons")
+        h = t.hexagons(arc, box=box) if lattice is None else _lattice_hexagons(t, arc, box, *lattice)
     except t.TilesError as e:
         raise tools.ToolFailure(f"reading the hexagons failed: {e}") from None
-    df = pd.DataFrame({"id": h["id"].astype(np.int64), "x": h["x"].astype(np.float64),
+    df = pd.DataFrame({"id": h["id"] if h["id"].dtype.kind == "u" else h["id"].astype(np.int64),
+                       "x": h["x"].astype(np.float64),
                        "y": h["y"].astype(np.float64), "topK": h["topK"].astype(np.int64),
                        "topP": np.round(h["topP"].astype(np.float64), HEX_DECIMALS)})
     post = np.round(h["P"].astype(np.float64), HEX_DECIMALS)
@@ -1836,11 +2014,13 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
     fic route (source auto | fic, Run directory): `<s>.<m>.results.tsv.gz` read by column name (exact theta, one
     row per hexagon, its centre), filtered by centre. pmtiles route: the Catalog's hexagon PMTiles read with
     cartoagent-lite's reader (read_hexagons; no outside program): every hexagon once, at the centre the file stores
-    for it, also when it crosses a tile edge and is stored as several pieces; then filtered by centre. Rows are in
-    the order of first appearance in the file (read_hexagons). The table read is cached as <model>-hexagons.tsv.
-    A hexagon file without stored centres (no lon / lat attribute) is read the old way, with pmpoint
-    export-polygon and a warning: the commands that worked on such a file go on working, but a hexagon on a tile
-    edge may then be misplaced or merged with a neighbour. The hexagon PMTiles is the Catalog's pmtiles.hex, else
+    for it (lon, lat) or, in a file punkst wrote, the centre of its place on the lattice (hex_q, hex_r;
+    lattice_centre), also when it crosses a tile edge and is stored as several pieces; then filtered by centre. Rows
+    are in the order of first appearance in the file (read_hexagons). The table read is cached as
+    <model>-hexagons.tsv.
+    A hexagon file that gives no centre (neither lon / lat nor a hex_q / hex_r lattice) is read the old way, with
+    pmpoint export-polygon and a warning: the commands that worked on such a file go on working, but a hexagon on a
+    tile edge may then be misplaced or merged with a neighbour. The hexagon PMTiles is the Catalog's pmtiles.hex, else
     pmtiles.hex_coarse (said once in the log); pmtiles.hex_fine (hexagons that overlap) is never read
     (Dataset.hex_pmtiles). attrs: model, route, source (the file read), reader
     ('lite' | 'pmpoint'). Ported from miniagent molecules.py load_hexes; one row per hexagon since 2026-11-30."""
@@ -1877,8 +2057,9 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
         require_online(ref)
         if not hexagons_have_centres(ref):
             reader = "pmpoint"
-            log.warning("%s stores no centre for its hexagons (no lon / lat attribute), so it is read with pmpoint: "
-                        "a hexagon on a tile edge may count twice, be misplaced or be merged with a neighbour", ref)
+            log.warning("%s stores no centre for its hexagons (no lon / lat attribute, and no hex_q / hex_r lattice), "
+                        "so it is read with pmpoint: a hexagon on a tile edge may count twice, be misplaced or be "
+                        "merged with a neighbour", ref)
     frames = []
     for reg in regs:
         if reader == "pmpoint":
@@ -1917,7 +2098,9 @@ def _cells_route(ds, cid, source):
 def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False, source="auto"):
     """Cell centroids inside each ROI: roi cell_id x y K name. fic route (source auto | fic, Run directory): the
     `<s>.<c>.leiden.xy.tsv.gz` table (cell_id X Y topK; ds.cell_xy). pmtiles route: the cells PMTiles (punkst
-    export-pmtiles), else (square models, which have no centroid layer) the centres of the boundaries polygons.
+    export-pmtiles, or cartoagent-lite where punkst cannot export the file: export_cells; a cell without a cluster,
+    topK 'NA', empty or left out, has K -1), else (square models, which have no centroid layer) the centres of the
+    boundaries polygons.
     attrs: cell_model, route, source."""
     cid = ds.cell_entry(cell_model)["id"]   # several cell models and none given: AmbiguousError (exit 3)
     names = ds.factor_names(f"{cid}-cell")
@@ -1937,7 +2120,7 @@ def load_cells(ds, rois=None, cell_model=None, bbox=None, refresh=False, source=
     frames = []
     for reg in regions(rois, bbox):
         if ref is not None:
-            p = export_pmtiles(ds, reg, ref, name=f"{cid}-cells", refresh=refresh)
+            p = export_cells(ds, reg, ref, name=f"{cid}-cells", refresh=refresh)
             if p is None:
                 continue
             df = read_tsv(f"{p}.tsv", dtype={"cell_id": str}).rename(columns={"topK": "K"})
