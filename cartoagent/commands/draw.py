@@ -1230,10 +1230,7 @@ def draw_hex(ds, frame, out_png, model=None, top_only=True, radius=None, refresh
     """Hexagon factor map: load_hexes over the frame (+ radius margin; `source` picks its Route) -> punkst
     draw-lowres-factors."""
     mid = canonical_model_id(model) if model else hex_model(ds)
-    side = hex_side(mid)
-    radius = float(radius) if radius else (round(side * 1.01, 3) if side else None)
-    if radius is None:
-        raise UserFixableError(f"cannot infer the hexagon size of '{mid}'; pass --radius (um)")
+    radius = _hex_radius(mid, radius, ds)
     lay = laymod.resolve(ds, mid)
     ctab = _apply_override(lay.colors, color_table, mid)
     n = ds.n_factors(mid)
@@ -1294,8 +1291,11 @@ def heat_vmax(values, q=HEAT_QUANTILE, step=HEAT_STEP):
     return round(max(step, math.ceil(top / step - 1e-9) * step), 2), qs
 
 
-def _hex_radius(mid, radius=None):
-    side = hex_side(mid)
+def _hex_radius(mid, radius=None, ds=None):
+    """--radius, else 1.01 x the hexagon side: from the pitch the Dataset's hexagon file states for itself (a file
+    punkst wrote; M.hexagon_pitch), else from the 't<D>-' model id (hex_side)."""
+    pitch = M.hexagon_pitch(ds.hex_pmtiles(mid)) if ds is not None and not radius else None
+    side = pitch / math.sqrt(3) if pitch else hex_side(mid)
     radius = float(radius) if radius else (round(side * 1.01, 3) if side else None)
     if radius is None:
         raise UserFixableError(f"cannot infer the hexagon size of '{mid}'; pass --radius (um)")
@@ -1321,7 +1321,7 @@ def _hexes_in(ds, mid, frame, radius, refresh=False, source="auto"):
 def heat_values(ds, frame, k, model=None, radius=None, refresh=False, source="auto"):
     """Posterior of factor k of the hexagons whose centre lies in the frame (what heat_vmax pools per Sample)."""
     mid = canonical_model_id(model) if model else hex_model(ds)
-    hx = _hexes_in(ds, mid, frame, _hex_radius(mid, radius), refresh, source)
+    hx = _hexes_in(ds, mid, frame, _hex_radius(mid, radius, ds), refresh, source)
     if tools.is_dry_run() or not len(hx):
         return np.zeros(0)
     x, y = hx["x"].to_numpy(float), hx["y"].to_numpy(float)
@@ -1337,7 +1337,7 @@ def draw_hex_heat(ds, frame, out_png, k, vmax, model=None, radius=None, refresh=
     draw-lowres-factors (one colour per factor) cannot show."""
     from scipy.spatial import cKDTree
     mid = canonical_model_id(model) if model else hex_model(ds)
-    radius = _hex_radius(mid, radius)
+    radius = _hex_radius(mid, radius, ds)
     lay = laymod.resolve(ds, mid)
     n = ds.n_factors(mid)
     k = int(k)
