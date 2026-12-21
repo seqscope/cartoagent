@@ -917,8 +917,8 @@ def _display_mark(spec, ctx_info, path):
     if d is None:
         return ""
     if not I.image_matches(d, path):
-        return (f'<span class="ditem differs" title="{esc("the image shown was drawn again after the display item was "
-                                                          "made: the item keeps an older image")}">'
+        title = esc("the image shown was drawn again after the display item was made: the item keeps an older image")
+        return (f'<span class="ditem differs" title="{title}">'
                 f'{esc(("Display item " if ctx_info.get("report") is not None else "display item ") + d["name"] + ": image changed since")}</span>')
     st = d.get("status", "unchecked")
     tip = {"verified": "rebuilt without an agent and identical to the original",

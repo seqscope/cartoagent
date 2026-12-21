@@ -71,7 +71,7 @@ _rc = _lite.load("region_counts", needs=("counts",))
 _comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass"))
 _xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS", "read_prob_dot",
                                     "crosstab_from_prob_dot", "old_columns"))
-_rs = _lite.load("roi_sums", needs=("read", "region_file", "Sums"))
+_rs = _lite.load("roi_sums", needs=("read", "region_file", "Sums", "source_args"))
 _pr = _lite.load("punkst_run", needs=("tiles2rois_args", "prob_dot_paired_args", "has_v016"))
 
 log = logging.getLogger("cartoagent")
@@ -339,10 +339,11 @@ def roi_sums(ds, layers, regs, refresh=False):
     holes left out). The model names of the Sums are the Layer ids. None in dry-run. Runs the genes_all check and
     the label check of each ROI (molecules.check_export_labels) as the molecule table does."""
     from shapely.geometry import mapping
-    from cartoagent import molecules as M   # lazy: data layer
+    from cartoagent import layers as laymod, molecules as M   # lazy: data layer
     gall = ds.genes_pmtiles()
     if gall is None:
         raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
+    fields = laymod.molecule_fields(layers)
     M.check_genes_all(ds)
     decodes = [ly.decode_id for ly in layers]
     tag = "t2r." + "+".join(M.safe_name(d) for d in decodes)
@@ -358,8 +359,9 @@ def roi_sums(ds, layers, regs, refresh=False):
 
         def cmd(out, geo=geo):
             M.require_online(gall)
-            return ["punkst", *_pr.tiles2rois_args(M.punkst_src(gall), geo, out, decodes,
-                                                   [int(ly.n_labels) for ly in layers], threads=tools.threads())]
+            args = _pr.tiles2rois_args(M.punkst_src(gall), geo, out, decodes, [int(ly.n_labels) for ly in layers],
+                                       threads=tools.threads())
+            return ["punkst", *_rs.source_args(args, fields=fields)]
 
         if not M._cached_run(cmd, prefix, exts=T2R_EXTS, refresh=refresh):
             continue   # dry-run
@@ -432,10 +434,11 @@ def crosstab_punkst(ds, la, lb, regs, refresh=False):
     (as tiles2rois). The rows and the other columns are cartoagent-lite's (crosstab.crosstab_from_prob_dot). None
     in dry-run. An ROI without molecules has no rows."""
     from shapely.geometry import mapping
-    from cartoagent import molecules as M   # lazy: data layer
+    from cartoagent import layers as laymod, molecules as M   # lazy: data layer
     gall = ds.genes_pmtiles()
     if gall is None:
         raise UserFixableError(f"{ds.name}/{ds.sample}: the Catalog references no genes_all.pmtiles")
+    fields = laymod.molecule_fields([la, lb])
     M.check_genes_all(ds)
     tag = f"pd.{M.safe_name(la.decode_id)}+{M.safe_name(lb.decode_id)}"
     tables = {}
@@ -450,9 +453,9 @@ def crosstab_punkst(ds, la, lb, regs, refresh=False):
 
         def cmd(out, geo=geo):
             M.require_online(gall)
-            return ["punkst", *_pr.prob_dot_paired_args(M.punkst_src(gall), la.decode_id, lb.decode_id,
-                                                        int(la.n_labels), int(lb.n_labels), out, roi_file=geo,
-                                                        threads=tools.threads())]
+            args = _pr.prob_dot_paired_args(M.punkst_src(gall), la.decode_id, lb.decode_id, int(la.n_labels),
+                                            int(lb.n_labels), out, roi_file=geo, threads=tools.threads())
+            return ["punkst", *_rs.source_args(args, fields=fields)]
 
         if M._cached_run(cmd, prefix, exts=PD_EXTS, refresh=refresh):
             tables[reg.name] = _xt.read_prob_dot(prefix)
