@@ -23,10 +23,13 @@ import difflib
 import functools
 import logging
 
+from cartoagent import lite as _lite
 from cartoagent.dataset import canonical_layer_id, canonical_model_id
 from cartoagent.errors import AmbiguousError, UserFixableError
 
 log = logging.getLogger("cartoagent")
+
+_rcache = _lite.load("roi_cache", needs=("catalog_fields",))
 
 KINDS = ("decode", "cell")
 
@@ -34,6 +37,19 @@ KINDS = ("decode", "cell")
 def decode_id(ds, model):
     """Column prefix of a model's decode in genes PMTiles (`t12-f48-pixel`, `xeniumranger`), or None."""
     return ds.entry(canonical_model_id(model))["decode_id"]
+
+
+def molecule_fields(layers):
+    """{feature_field, count_field}: the names of the gene and count fields of the genes PMTiles as the Catalog
+    entries of these decode layers give them (pmtiles_feature_field, pmtiles_count_field); None for a name the
+    Catalog lacks, which punkst then finds itself (gene or feature; count or ct). UserFixableError when the entries
+    name different fields: one punkst call reads every input with the same names."""
+    found = [_rcache.catalog_fields(getattr(ly, "config", None) or {}) for ly in layers]
+    if any(f != found[0] for f in found[1:]):
+        raise UserFixableError("the Catalog entries of the selected models or Samples name different fields of the "
+                               "genes PMTiles (pmtiles_feature_field, pmtiles_count_field), so they cannot be read "
+                               "together")
+    return found[0]
 
 
 def k_cols(lid, k=3):
@@ -49,7 +65,7 @@ class Layer:
         self.ds, self.id, self.kind = ds, lid, kind
         self.model = model            # model id ('t12-f48', 'xeniumranger')
         self.decode_id = decode       # genes PMTiles column prefix (decode layers)
-        self.config = config or {}
+        self.config = config or {}    # the model's Catalog entry (decode layers; {} without one)
 
     def __repr__(self):
         return f"Layer({self.id!r}, kind={self.kind!r}, model={self.model!r}, n_labels={self.n_labels})"
@@ -135,7 +151,7 @@ def resolve(ds, layer_id):
     if not e["decode_id"]:
         hint = f"; use '{lid}-cell' for its cell labels" if e["kind"] in ("cell", "square") else ""
         raise UserFixableError(f"model '{lid}' has no per-molecule decode in {ds.name}/{ds.sample}{hint}")
-    return Layer(ds, lid, "decode", model=lid, decode=e["decode_id"])
+    return Layer(ds, lid, "decode", model=lid, decode=e["decode_id"], config=e.get("cat"))
 
 
 def _unknown(ds, raw, avail):

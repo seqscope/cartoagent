@@ -58,7 +58,7 @@ def test_no_copy_of_the_tables_is_left():
 def test_punkst_arguments_come_from_lite(monkeypatch):
     class Ly:
         decode_id, n_labels = "m-pixel", 12
-    assert DE.pmtiles_flags(Ly, "f.txt") == ["--pmtiles-feature-field", "gene", "--pmtiles-count-field", "count",
+    assert DE.pmtiles_flags(Ly, "f.txt") == ["--pmtiles-feature-field", "gene",
                                              "--pmtiles-factor-prefix", "m-pixel", "--K", 12, "--features", "f.txt"]
     ran = []
     monkeypatch.setattr(MK.tools, "run", lambda cmd: ran.append(cmd))

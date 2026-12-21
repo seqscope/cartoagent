@@ -354,8 +354,9 @@ def write_features(dss, path):
 
 
 def pmtiles_flags(ly, features):
-    """The options after `--pmtiles <file>`: cartoagent-lite's punkst_run.pixel_source_args without its first two."""
-    return _pr.pixel_source_args("", ly.decode_id, ly.n_labels, features)[2:]
+    """The options after `--pmtiles <file>`: cartoagent-lite's punkst_run.pixel_source_args without its first two,
+    with the field names the Catalog gives (layers.molecule_fields)."""
+    return _pr.pixel_source_args("", ly.decode_id, ly.n_labels, features, fields=laymod.molecule_fields([ly]))[2:]
 
 
 #: Column names of a Run directory's tiled molecules (`<s>.tiled.tsv`, header `#X Y gene count ...`) that punkst
@@ -671,6 +672,8 @@ def run_samples(args):
     if len(ks) != 1:
         raise UserFixableError(f"the Samples disagree on K for {lys[0].id}: {sorted(ks)}")
     route = choose_route(dss, lys, getattr(args, "source", "auto"))
+    if route == "pmtiles":
+        laymod.molecule_fields(lys)     # exit 4 when the Samples name different fields: punkst gets one set of names
     feats, n_genes = write_features(dss, f"{out}.features.txt")
     inps = [pixel_input(d, ly, route, feats) for d, ly in zip(dss, lys)]
     refs = [i["ref"] for i in inps]
