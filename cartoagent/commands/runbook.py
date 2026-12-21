@@ -390,7 +390,7 @@ def register(subparsers):
                                    "(what was asked, in bullets), and in summary/claims.yaml evidence for every "
                                    "claim that is not open and a result line under steps: for every notebook of "
                                    "a common group. A number written in digits in the answer or in a result line "
-                                   "that the Report (or the Draft report that waits) shows nowhere warns, also "
+                                   "that the Report shows nowhere warns, also "
                                    "under the public rules: a reader cannot check it. A guide.html, an HTML page beside a notebook, or a link from "
                                    "a notebook to an .html page also warns, and fails under the public rules: "
                                    "pages link only to pages and notebooks only to notebooks. Tracked files over 10 MB warn and over 100 MB fail. Public rules also "

@@ -292,7 +292,8 @@ def _runbook_meta(folder: Path) -> dict:
 
 
 # the names are those of cartoagent/pages (FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE) and cartoagent/report/shapes.py
-# (CLAIMS_FILE, CHECKED_FILE, DRAFT_HTML, DRAFT_RECORD_FILE, REPORT_HTML), under summary/
+# (CLAIMS_FILE, REPORT_HTML, and the files an earlier version wrote: OLD_CHECKED_FILE, OLD_DRAFT_HTML,
+# OLD_DRAFT_RECORD_FILE), under summary/
 _FRONT_PAGE, _PROMPT_PAGE = "index.html", "prompt.html"
 _REPORT_PAGE = "results/report.html"
 _RUNBOOK_PAGES = (_FRONT_PAGE, _PROMPT_PAGE, "summary/" + _REPORT_PAGE)
@@ -319,8 +320,8 @@ def _viewing_only(parts: list[str]) -> bool:
 def _summary_working_file(rel: Path) -> bool:
     """A file under a Runbook's summary/ that is never copied to the site, even when a page links to it: the
     working files of its notebook (cache/), the notebook's run file (notebooks/<name>.run.json), the words file
-    of the Report and the record of its re-checks (claims.yaml, claims.checked.json), a Draft report with its
-    Record, and the facts file of the pages (sources.json)."""
+    of the Report (claims.yaml), the facts file of the pages (sources.json), and three files an earlier version
+    wrote that a Runbook may still hold (claims.checked.json, a Draft report and its Record)."""
     return (rel.parts[0] == "cache" or (rel.parts[0] == "notebooks" and rel.name.endswith(".run.json"))
             or rel.as_posix() in _REPORT_WORKING_FILES or rel.as_posix() == _SOURCES_FILE)
 

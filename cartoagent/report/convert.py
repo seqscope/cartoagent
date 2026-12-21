@@ -479,7 +479,7 @@ def _convert(spec, root, figures, old):
         out = {"id": c["id"]}
         if not S.ID_RE.match(c["id"]) or c["id"] == shapes.LEAD_ID:
             cv.stops.append(f"claim {c['id']}: its id must match [A-Za-z0-9_.-]+ and not be '{shapes.LEAD_ID}'")
-        for k in shapes.CLAIM_KEYS:
+        for k in shapes.CLAIM_KEYS + S.CLAIM_PAGE_KEYS:
             if k == "id" or rc.get(k) is None:
                 continue
             if k == "evidence":
@@ -521,7 +521,7 @@ def _convert(spec, root, figures, old):
                 evidence.append(e)
         if evidence:
             out["evidence"] = evidence
-        out = {k: out[k] for k in shapes.CLAIM_KEYS if k in out}
+        out = {k: out[k] for k in shapes.CLAIM_KEYS + S.CLAIM_PAGE_KEYS if k in out}
         claims.append(out)
     judgement_cells = [cv.judgement_cell(rel, list(dict.fromkeys(cids))) for rel, cids in judged.items()]
 
@@ -549,8 +549,12 @@ def _convert(spec, root, figures, old):
     if spec.sections or sections:
         doc["sections"] = [dict(s) for s in spec.sections] + sections
     if raw.get("questions") is not None:
-        doc["questions"] = [q if isinstance(q, str) else {k: v for k, v in q.items() if k in ("id", "text", "claim")}
+        doc["questions"] = [q if isinstance(q, str) else
+                            {k: v for k, v in q.items() if k in ("id", "text", "claim") + S.QUESTION_PAGE_KEYS}
                             for q in S._as_list(raw["questions"])]
+    for k in S.PAGE_KEYS:                       # the optional parts of the page: the same keys in both files
+        if raw.get(k) is not None:
+            doc[k] = raw[k]
     if words:
         doc["figures"] = words
     for k in ("notes",):
@@ -708,7 +712,7 @@ def run(spec_path, root, figures=None, dry_run=False):
             "next": [f"{rel(spec_path)} was left as it is; while it and {rel(f['claims'])} are both there, the "
                      "page is made from claims.yaml (`cartoagent report export`)",
                      "the Report notebook has not been run: `cartoagent report export` runs it and writes the "
-                     "page; the first export shows every claim as never checked"],
+                     "Report"],
             "claims_yaml": text, "cells": [[k, s] for k, s in cells]}
 
 

@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from helpers import summary as S
-from test_report_draft_render import FLOW_NB, TILES_NB, page_of
+from test_report_route_render import FLOW_NB, TILES_NB, page_of
 
 RD = importlib.import_module("cartoagent.report.render")
 
@@ -290,16 +290,13 @@ def test_hostile_text_stays_escaped_where_code_is_marked(tmp_path):
     switch = facts()
     switch["notebooks"] = [{"path": TILES_NB, "title": f"01 Tiles: the `two` tiles {bad}", "command": "x"}]
     switch["notes"] = [f"run `cartoagent names approve` {bad}"]
-    switch["checks"] = {"claims": {"c_size": {"checks": [
-        {"date": "2026-11-16T03:51:21", "by": "agent", "note": f"read `tiles.tsv` again {bad}"}]}}}
     page = page_of(fx, switch)
     body = re.sub(r"<script\b.*?</script>", "", page.split("</style>", 1)[1], flags=re.S)
-    assert "<img src=x" not in body and body.count("&lt;img src=x onerror=alert(1)&gt;") >= 5
+    assert "<img src=x" not in body and body.count("&lt;img src=x onerror=alert(1)&gt;") >= 4
     assert "The <code>tile</code> is &lt;img" in body                       # the claim
     assert "A tile with <code>code</code> and &lt;img" in body              # the caption
     assert ">01 Tiles</span>: the <code>two</code> tiles &lt;img" in body   # the notebook, by its short name
     assert "run <code>cartoagent names approve</code> &lt;img" in body      # the note
-    assert "16 Nov 2026, 03:51, checked by the agent: read <code>tiles.tsv</code> again &lt;img" in body
     assert "`" not in re.sub(r"<pre.*?</pre>|data-[a-z]+=\"[^\"]*\"|title=\"[^\"]*\"", "", body, flags=re.S)
 
 

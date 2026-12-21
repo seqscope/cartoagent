@@ -10,20 +10,23 @@
     sized(html, page_rel, root)             `html` with the width and height of each picture written on it
     image_size(path)                        (width, height) of a picture file
 
-The colours are those of the Report page (cartoagent/report/assets/report.css), so the pages look like one set.
+The colours, the fonts and the theme button are those of the Report page (cartoagent/report/assets/tokens.css
+and theme.js, used by both), so the pages look like one set and share the reader's choice of theme.
 Nothing is loaded from the internet: no font, no script library, no picture, and every script is inline. A page
-is complete with scripts turned off: the copy control then stays hidden and the line is selected by hand.
+is complete with scripts turned off: the copy control and the theme button then stay hidden, the line is
+selected by hand and the page follows the system's light or dark setting.
 """
 import html as _html
 import posixpath
 import re
+from pathlib import Path
 
-from cartoagent.pages import DRAFT_PAGE, FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE
+from cartoagent.pages import FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE
 from cartoagent.pages.links import rel_href
 from cartoagent.pages.markdown import Html, escape
 
 __all__ = ["page", "top_bar", "copy_control", "copy_text", "copy_other", "foot", "masked", "index_command", "sized",
-           "image_size", "CSS", "SCRIPT", "BAR", "BAR_END"]
+           "image_size", "CSS", "SCRIPT", "THEME_SCRIPT", "THEME_BUTTON", "BAR", "BAR_END"]
 
 # The end of the top bar, as a fixed mark in the text of every page. The docs site puts its own link there on
 # its copy of a page (docs/hooks/generated_pages.py); a browser shows nothing for it.
@@ -33,76 +36,84 @@ BAR = (("front", "Front page", FRONT_PAGE, None),
        ("prompt", "Prompt", PROMPT_PAGE, None),
        ("report", "Report", REPORT_PAGE, None))
 
-CSS = """
-:root {
-  --bg: #fbfaf8; --surface: #ffffff; --surface-2: #f3f1ed; --border: #dedad3;
-  --text: #1d1c1a; --muted: #5f5b54; --faint: #8a857c;
-  --accent: #2856b8; --accent-soft: #e6ecfa; --hl: #fff3b0;
-  --ok: #1e7a3c; --ok-bg: #e2f3e7; --warn: #8a5a00; --warn-bg: #fbefd2;
-  --bad: #b3261e; --bad-bg: #fbe3e1; --open: #4a5568; --open-bg: #e9ecf1;
-  --code-bg: #f4f2ee;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
-    --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
-    --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
-    --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
-    --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
-    --code-bg: #232321; color-scheme: dark;
-  }
-}
+# The colours, the fonts, the theme button and the status tags are those of the Report page: one file
+# (cartoagent/report/assets/tokens.css) is put in front of the style of every page, and one script
+# (assets/theme.js) stands in the head of every page.
+_ASSETS = Path(__file__).resolve().parent.parent / "report" / "assets"
+TOKENS = (_ASSETS / "tokens.css").read_text(encoding="utf-8").strip()
+THEME_SCRIPT = (_ASSETS / "theme.js").read_text(encoding="utf-8").strip()
+# hidden until the script runs (it needs it); its word names the theme a click switches to
+THEME_BUTTON = ('<button class="theme-btn" id="theme-btn" type="button" hidden title="Switch between the light and '
+                'the dark theme"><span class="dot" aria-hidden="true"></span><span class="w">Dark</span></button>')
+
+CSS = TOKENS + "\n" + """
 * { box-sizing: border-box; }
 /* the top bar is sticky, so a place a link points at must stop below it (the bar is one row of three or four
    short links, also on a phone) */
 html { scroll-padding-top: 4rem; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
-  -webkit-font-smoothing: antialiased; }
-a { color: var(--accent); }
-code, pre { font-family: var(--mono); font-size: .88em; }
-code { background: var(--code-bg); padding: .05em .3em; border-radius: 4px; overflow-wrap: anywhere; }
-pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem;
+html { -webkit-text-size-adjust: 100%; }
+/* reading text is serif at 18px; labels, controls and commands are sans or mono; nothing is under 14px; a line
+   of prose is held to about 70 characters */
+body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.62 var(--serif);
+  text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+code, pre { font-family: var(--mono); font-size: max(14px, .86em); }
+code { background: var(--code-bg); padding: .08em .32em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .6rem .8rem;
   overflow-x: auto; }
 pre code { background: none; padding: 0; overflow-wrap: normal; }
-h1, h2, h3, h4 { line-height: 1.25; margin: 1.4rem 0 .5rem; }
-h1 { font-size: 1.7rem; margin-top: .6rem; }
-h2 { font-size: 1.3rem; }
-h3 { font-size: 1.08rem; }
-h4, h5, h6 { font-size: .95rem; margin: 1rem 0 .3rem; }
-p { margin: .5rem 0; }
-ul, ol { margin: .4rem 0; padding-left: 1.4rem; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.14; letter-spacing: -.012em;
+  text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(32px, 4vw, 52px); line-height: 1.07; letter-spacing: -.02em; max-width: 20em;
+  margin-top: 44px; }
+h2 { font-size: clamp(26px, 2.7vw, 34px); border-top: 2px solid var(--rule-strong); padding-top: 16px;
+  margin: 68px 0 22px; }
+h3 { font-size: 22px; line-height: 1.25; margin: 1.3rem 0 .5rem; }
+h4, h5, h6 { font: 600 16px/1.3 var(--sans); margin: 1.1rem 0 .3rem; }
+p { margin: 0 0 .8em; }
+ul, ol { margin: .4rem 0 .9rem; padding-left: 1.3rem; }
+li { margin: 0 0 .3em; }
+main p, main li, main blockquote, main h3, main h4 { max-width: 36em; }
 img { max-width: 100%; height: auto; }
-table { border-collapse: collapse; }
-th, td { text-align: left; vertical-align: top; padding: .3rem .7rem .3rem 0; border-bottom: 1px solid var(--border); }
-th { color: var(--muted); font-weight: 600; font-size: .85rem; }
-details > summary { cursor: pointer; color: var(--muted); }
-.topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
-.topbar-in { max-width: 1100px; margin: 0 auto; padding: .45rem 16px; display: flex; flex-wrap: wrap;
-  gap: .1rem .3rem; align-items: center; }
-.topbar a { color: var(--muted); text-decoration: none; padding: .25rem .55rem; border-radius: 6px;
-  font-size: .92rem; }
+main img { background: var(--card); border: 1px solid var(--plate-edge); border-radius: 6px; padding: 10px;
+  box-shadow: var(--shadow); }
+table { border-collapse: collapse; font: 400 15px/1.45 var(--sans); }
+th, td { text-align: left; vertical-align: top; padding: .4rem 1rem .4rem 0; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: 14px; }
+details > summary { cursor: pointer; color: var(--muted); font-family: var(--sans); font-size: 16px; }
+.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: calc(var(--page) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); display: flex;
+  flex-wrap: wrap; gap: 0 4px; align-items: center; min-height: 52px; }
+.topbar a { font: 500 14px/1 var(--sans); color: var(--muted); text-decoration: none; padding: 19px 10px 17px;
+  border-bottom: 2px solid transparent; }
+.topbar .theme-btn + a, .topbar .theme-btn + .off { padding-left: 0; }
 .topbar a, .topbar .off { white-space: nowrap; }
-.topbar a:hover { background: var(--surface-2); color: var(--text); }
-.topbar a[aria-current="page"] { color: var(--text); font-weight: 650; background: var(--surface-2); }
-.topbar .off { color: var(--faint); padding: .25rem .55rem; font-size: .92rem; }
-main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 32px; }
+.topbar a:hover { color: var(--text); }
+.topbar a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.topbar .off { font: 500 14px/1 var(--sans); color: var(--faint); padding: 19px 10px 17px; }
+.topbar .theme-btn { order: 99; margin-left: auto; }
+main { max-width: calc(var(--page) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad) 72px; }
 .muted, .why { color: var(--muted); }
 .why { font-size: .9em; }
 .copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
-.copyline { -webkit-user-select: all; user-select: all; padding: .2em .5em; border: 1px solid var(--border); }
-.copybtn { font: inherit; font-size: .8rem; color: var(--text); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; }
-.copybtn:hover { background: var(--surface-2); }
-.copysaid { color: var(--muted); font-size: .8rem; }
-blockquote { margin: .6rem 0; padding: .1rem 1rem; border-left: 4px solid var(--border); color: var(--text);
-  background: var(--surface); border-radius: 0 8px 8px 0; }
+.copyline { -webkit-user-select: all; user-select: all; padding: .25em .55em; border: 1px solid var(--border);
+  font-size: 14px; }
+.copybtn { font: 600 14px/1.2 var(--sans); color: var(--text); background: var(--bg);
+  border: 1px solid var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.copybtn:hover { border-color: var(--accent); color: var(--accent); }
+.copysaid { color: var(--muted); font: 400 14px/1.2 var(--sans); }
+blockquote { margin: .8rem 0; padding: .7rem 1.1rem; border-left: 3px solid var(--accent); color: var(--text);
+  background: var(--surface-2); border-radius: 0 6px 6px 0; }
+blockquote > :last-child { margin-bottom: 0; }
 :target { background: var(--hl); outline: 6px solid var(--hl); border-radius: 2px; }
-.foot { max-width: 1100px; margin: 0 auto; padding: 12px 16px 28px; border-top: 1px solid var(--border);
-  color: var(--muted); font-size: .88rem; }
-@media print { .topbar { position: static; } .copybtn { display: none; } }
+.foot { width: calc(100% - 2 * var(--pad)); max-width: var(--page); margin: 0 auto; padding: 18px 0 40px;
+  border-top: 1px solid var(--border); color: var(--muted); font: 400 14px/1.6 var(--sans); }
+@media (max-width: 720px) { body { font-size: 17px; } h2 { margin-top: 48px; }
+  .theme-btn .w { display: none; } .theme-btn { padding: 8px 10px; } }
+@media print { .topbar { position: static; } .copybtn { display: none; } body { font-size: 11pt; } }
 """.strip()
 
 # The copy control tries the browser's own way, then the older way, and says so when neither works; the line
@@ -241,20 +252,17 @@ def sized(html, page_rel, root):
 
 
 NO_REPORT = "The Report is not written yet"
-DRAFT_WORDS = "Draft report"
 
 
-def top_bar(page_rel, current=None, report=True, draft=False):
+def top_bar(page_rel, current=None, report=True):
     """The bar at the top of every page. `current`: 'front' | 'prompt' | 'report', the entry that is this page.
     `report`: False while the Runbook has no Report page; the word "Report" is then no link (a link is written
-    only when its target exists; `cartoagent report export` writes the pages again). `draft`: True on a page
-    that shows the findings of the Draft report; the last entry is then "Draft report" and links that page, so
-    that the reader lands on the numbers the page quotes."""
-    out = ['<nav class="topbar"><div class="topbar-in">']
+    only when its target exists; `cartoagent report export` writes the pages again)."""
+    # the theme button is written first and shown last (the style orders it), so that the bar still ends with
+    # its links and the mark BAR_END
+    out = [f'<nav class="topbar"><div class="topbar-in">{THEME_BUTTON}']
     for key, words, file, anchor in BAR:
-        if key == "report" and draft:
-            words, file = DRAFT_WORDS, DRAFT_PAGE
-        elif key == "report" and not report:
+        if key == "report" and not report:
             out.append(f'<span class="off" title="{escape(NO_REPORT)}">{escape(words)}</span>')
             continue
         here = ' aria-current="page"' if key == current else ""
@@ -306,7 +314,7 @@ def _comment(runbook):
     return "<!-- " + words.replace("--", "- -").replace(">", "") + " -->"
 
 
-def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None, draft=False, report=None):
+def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None, report=None):
     """One whole page as text.
 
     title      the title of the page (plain text)
@@ -317,8 +325,6 @@ def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None
     root       the Runbook folder; when given, the paths of this computer are taken out of the text, and the
                top bar links the Report only when its page is there (summary/results/report.html)
     foot_more  one more sentence for the foot
-    draft      True when the page shows the findings of the Draft report: the top bar then links the Draft
-               report in place of the Report
     report     False when the page at summary/results/report.html is not the Report (`cartoagent report export`
                did not write it): the top bar then names the Report without a link, as before the first export
 
@@ -333,10 +339,11 @@ def page(title, body, page_rel, runbook, current=None, root=None, foot_more=None
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{escape(title)}</title>",
+        f"<script>\n{THEME_SCRIPT}\n</script>",
         f"<style>\n{CSS}\n</style>",
         "</head>",
         "<body>",
-        top_bar(page_rel, current, report=has_report, draft=draft),
+        top_bar(page_rel, current, report=has_report),
         "<main>",
         str(body),
         "</main>",

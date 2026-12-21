@@ -432,14 +432,14 @@ def exported(rb, round_no, numbers, words=None):
 
 def test_words_and_numbers_come_from_the_same_export(rb):
     """Once a Report exists, the Front page and the first cell of the Report notebook show its words with its
-    numbers, whatever claims.yaml and sources.json hold now (a Draft may be waiting)."""
+    numbers, whatever claims.yaml and sources.json hold now (they may have been edited since)."""
     exported(rb, 1, {"t0_n": "0.111", "n0_0": "0.001"})
     exported(rb, 2, {"t0_n": "0.467", "n0_0": "0.001"})
     ctx = Context(rb)
     assert ctx.round["round"] == 2 and ctx.numbers == {"t0_n": "0.467", "n0_0": "0.001"}
     said = "Yes: t12-f48, with mean F1 0.467 against 0.001."
     assert said in text_of(section(front(rb), "findings"))
-    # the claim is reworded, its status changed, a step reworded and a number changed; a Draft is exported
+    # the claim is reworded, its status changed, a step reworded and a number changed, and nothing was exported since
     words = (rb / "summary" / "claims.yaml").read_text(encoding="utf-8")
     (rb / "summary" / "claims.yaml").write_text(
         words.replace("Yes: t12-f48, with", "REWORDED, t12-f48 is ahead, with")
@@ -448,14 +448,13 @@ def test_words_and_numbers_come_from_the_same_export(rb):
         .replace("'Infiltrate: mean F1", "'NEW WORDS: mean F1"), encoding="utf-8")
     entries = [dict(e, display="0.300") if e.get("id") == "t0_n" else e for e in sources()["entries"]]
     P.write_text(rb / P.SOURCES_FILE, P.sources_text({"entries": entries}))
-    (rb / "summary" / "results" / "report.draft.html").write_text("<html></html>", encoding="utf-8")
     part = section(front(rb), "findings")
     assert said in text_of(part) and "REWORDED" not in part and "0.300" not in part
     assert part.count('class="badge supported">Supported') == 4
     steps = text_of(section(front(rb), "steps"))
     assert "Infiltrate: mean F1 0.467 for t12-f48." in steps and "NEW WORDS" not in steps
     assert "NEW WORDS" not in RC.block(Context(rb)) and "mean F1 0.467 for t12-f48" in RC.block(Context(rb))
-    # a number the Report does not hold is never taken from the Draft's file
+    # a number the Report does not hold is never taken from the facts file as it is now
     exported(rb, 2, {"n0_0": "0.001"}, words=words)
     assert "with mean F1 (see the Report) against 0.001" in text_of(section(front(rb), "findings"))
     # the next Report: its words and its numbers
@@ -474,9 +473,10 @@ def test_before_the_first_report_the_numbers_come_from_the_tracked_file_then_the
     layout.cache_dir(rb / "summary")                       # <runbook>/cache/summary, reached by summary/cache
     (rb / "summary" / "cache" / "summary.collected.json").write_text(json.dumps({"numbers": {
         "t0_n": {"display": "0.5", "error": None}, "n0_0": {"display": "9", "error": "gone"}}}), encoding="utf-8")
+    # the record of re-checks that an earlier version kept is not a source of numbers
     (rb / "summary" / "claims.checked.json").write_text(json.dumps({"claims": {"c_inf": {"checks": [
         {"numbers": {"t0_n": {"display": "0.4"}, "n0_0": {"display": "0.002"}}}]}}}), encoding="utf-8")
-    assert Context(rb).numbers == {"t0_n": "0.5", "n0_0": "0.002"}
+    assert Context(rb).numbers == {"t0_n": "0.5"}
     P.write_text(rb / P.SOURCES_FILE, P.sources_text(sources()))
     assert Context(rb).numbers["t0_n"] == "0.467"
 
@@ -624,45 +624,50 @@ def test_without_a_report_there_are_no_findings_and_nothing_links_to_it(tmp_path
     assert '<code class="copyline">cartoagent report export</code>' in part
     assert "Yes: t12-f48" not in html and "badge supported" not in html and "Advantages" not in html
     assert '<span class="off" title="The Report is not written yet">Report</span>' in front(root)
-    # a Draft report that was not written from claims.yaml as it is now: its words are not on record, so they
-    # are not shown; the page links the Draft and says what to type
-    (root / "summary" / "results" / "report.draft.html").write_text("<html></html>", encoding="utf-8")
-    part = section(front(root), "findings")
-    assert 'A Draft report is waiting to be read: <a href="summary/results/report.draft.html">open it</a>' in part
-    assert "The wording of the findings was changed after the Draft report was written" in part
-    assert "Yes: t12-f48" not in part
     no_folder_names(part)
+    # a Draft report that an earlier version left is not a page of the Runbook: nothing shows or links it
+    before = front(root)
+    left_draft(root)
+    assert front(root) == before and "Draft" not in before
     # the steps still say what each notebook found
     assert "Infiltrate: mean F1 0.467 for t12-f48." in text_of(section(front(root), "steps"))
 
 
-def test_the_draft_line_appears_when_the_draft_file_exists(rb):
-    exported(rb, 1, {"t0_n": "0.467", "n0_0": "0.001"})
-    assert "report.draft.html" not in front(rb)
-    (rb / "summary" / "results" / "report.draft.html").write_text("<html></html>", encoding="utf-8")
-    part = section(front(rb), "findings")
-    assert ('A Draft report with newer results is waiting to be read: '
-            '<a href="summary/results/report.draft.html">open it</a>. Quote only the Report') in part
-    no_folder_names(part)
-    assert "Yes: t12-f48, with mean F1 0.467 against 0.001." in text_of(part)       # the findings of the Report
+def left_draft(root):
+    """What an export of an earlier version could leave in a Runbook: a Draft report, its Record and the list it
+    kept in the cache, all three as they were written then."""
+    claims = hashlib.sha256((root / "summary" / "claims.yaml").read_bytes()).hexdigest()
+    layout.cache_dir(root / "summary")
+    (root / "summary" / "cache" / "report.pending.json").write_text(
+        json.dumps({"claims_sha256": claims}), encoding="utf-8")
+    (root / "summary" / "results").mkdir(parents=True, exist_ok=True)
+    (root / "summary" / "results" / "report.draft.report.provenance.json").write_text(
+        json.dumps({"inputs": {"files": [{"file": "summary/claims.yaml", "sha256": claims}]}}), encoding="utf-8")
+    (root / "summary" / "results" / "report.draft.html").write_text(
+        report_page().replace("<body>", "<body><!-- draft -->"), encoding="utf-8")
 
 
-def test_a_report_whose_round_is_not_on_record_is_not_guessed_from_a_draft(rb):
-    """The history folder was deleted and a Draft waits: claims.yaml and sources.json hold what the Draft says,
-    and nothing says what the Report says. The page does not show the Draft's words as findings."""
-    (rb / "summary" / "results" / "report.draft.html").write_text("<html></html>", encoding="utf-8")
-    ctx = Context(rb)
-    assert ctx.words_unknown and ctx.claims == [] and ctx.numbers == {} and ctx.steps == {}
-    part = section(front(rb), "findings")
-    assert '<a href="summary/results/report.html">The Report</a> has the findings.' in part
-    assert '<a href="summary/results/report.draft.html">open it</a>' in part
-    assert "A Draft report with newer results is waiting to be read:" in part
-    assert "To write the Draft report again, type this in a terminal" in text_of(part)
-    assert '<code class="copyline">cartoagent report export</code>' in part
-    no_folder_names(part)
-    assert "Yes: t12-f48" not in part and "0.467" not in front(rb).split('<section id="asked">')[1]
-    (rb / "summary" / "results" / "report.draft.html").unlink()
-    assert not Context(rb).words_unknown and "Yes: t12-f48" in section(front(rb), "findings")
+def test_a_draft_report_left_by_an_earlier_version_changes_nothing(rb):
+    """There is no Draft report (ADR 0024). One that an earlier version left is neither shown nor linked, with
+    the round of the Report on record or without it: the findings are those of the Report."""
+    for on_record in (False, True):
+        if on_record:
+            exported(rb, 1, {"t0_n": "0.467", "n0_0": "0.001"})
+        before = front(rb)
+        left_draft(rb)
+        html = front(rb)
+        assert html == before and "report.draft.html" not in html and "Draft" not in html
+        part = section(html, "findings")
+        assert "Yes: t12-f48, with mean F1 0.467 against 0.001." in text_of(part)
+        assert 'class="badge supported">Supported' in part
+        assert '<a href="summary/results/report.html">Report</a>' in bar_of(html)
+        ctx = Context(rb)
+        assert not hasattr(ctx, "draft_shown") and not hasattr(ctx, "words_unknown")
+        no_folder_names(part)
+        for name in ("report.draft.html", "report.draft.report.provenance.json"):
+            (rb / "summary" / "results" / name).unlink()
+        (rb / "summary" / "cache" / "report.pending.json").unlink()
+    assert "Draft" not in S.top_bar("prompt.html", current="prompt")
 
 
 def no_folder_names(part):
@@ -671,82 +676,6 @@ def no_folder_names(part):
     said = text_of(part)
     for word in ("summary/", "results/", "history", "claims.yaml", "sources.json", ".json", "round-"):
         assert word not in said, word
-
-
-def drafted(root, pending=False):
-    """A Draft report as `report export` leaves it: the page, and the checksum of claims.yaml as it was read, in
-    the Draft's Record (or, with `pending`, in the working file the export writes before the page)."""
-    claims = hashlib.sha256((root / "summary" / "claims.yaml").read_bytes()).hexdigest()
-    if pending:
-        layout.cache_dir(root / "summary")
-        (root / "summary" / "cache" / "report.pending.json").write_text(
-            json.dumps({"claims_sha256": claims}), encoding="utf-8")
-    else:
-        (root / "summary" / "results" / "report.draft.report.provenance.json").write_text(
-            json.dumps({"inputs": {"files": [{"file": "summary/claims.yaml", "sha256": claims}]}}), encoding="utf-8")
-    (root / "summary" / "results" / "report.draft.html").write_text(
-        report_page().replace("<body>", "<body><!-- draft -->"), encoding="utf-8")
-
-
-@pytest.mark.parametrize("pending", [False, True])
-def test_the_findings_of_a_first_draft_are_shown_marked_as_a_draft(tmp_path, pending):
-    """No Report yet, and a Draft report written from claims.yaml as it is now: a first-time reader still learns
-    what was found. Every finding carries "Draft" in place of its status, a note says that the findings are not
-    checked, and every link goes to the Draft report."""
-    root = make(tmp_path, report=False)
-    drafted(root, pending=pending)
-    ctx = Context(root)
-    assert ctx.draft_shown and not ctx.words_unknown and ctx.round is None
-    html = front(root)
-    part = section(html, "findings")
-    said = text_of(part)
-    assert "These findings are a draft." in said and "Do not quote them yet." in said
-    assert "Yes: t12-f48, with mean F1 0.467 against 0.001." in said             # the numbers of the same export
-    assert part.count('<span class="badge">Draft</span>') == len(ctx.claims) > 0
-    assert "badge supported" not in part and "Supported:" not in said
-    assert "The last Report" not in part
-    assert '<a href="summary/results/report.draft.html">The Draft report</a> has the figures' in part
-    assert "report.html" not in below_the_bar(html)                # nothing links to a Report that is not there
-    no_folder_names(part)
-    doc = Doc(part)
-    assert doc.hrefs and all(h.split("#")[0] == "summary/results/report.draft.html" for h in doc.hrefs)
-    # the wording changes after the Draft was written: the Draft's words are no longer on record
-    words = root / "summary" / "claims.yaml"
-    words.write_text(words.read_text(encoding="utf-8").replace("Yes: t12-f48, with", "REWORDED, with"),
-                     encoding="utf-8")
-    assert not Context(root).draft_shown
-    part = section(front(root), "findings")
-    assert "REWORDED" not in part and "Yes: t12-f48" not in part and "No findings yet." in part
-    assert 'A Draft report is waiting to be read: <a href="summary/results/report.draft.html">open it</a>' in part
-
-
-def test_draft_findings_take_their_numbers_from_the_export_only(tmp_path):
-    """The numbers beside the Draft's words are those the export wrote, never those of an earlier run or check."""
-    root = make(tmp_path, report=False, with_sources=False)
-    layout.cache_dir(root / "summary")
-    (root / "summary" / "cache" / "summary.collected.json").write_text(
-        json.dumps({"numbers": {"t0_n": {"display": "0.999", "error": None}}}), encoding="utf-8")
-    drafted(root)
-    said = text_of(section(front(root), "findings"))
-    assert "0.999" not in said and "with mean F1 (see the Report) against" in said
-
-
-def test_a_draft_beside_a_report_whose_round_is_not_on_record(rb):
-    """A Report page without its round on record, and a Draft written from claims.yaml as it is now: the Draft's
-    findings are shown as a draft, and the note links the last Report."""
-    drafted(rb)
-    ctx = Context(rb)
-    assert ctx.draft_shown and not ctx.words_unknown
-    part = section(front(rb), "findings")
-    assert "These findings are a draft." in part
-    assert 'The <a href="summary/results/report.html">last Report</a> was written from older results.' in part
-    no_folder_names(part)
-    # with the Report's round on record, the Report's findings stay, and the Draft is only linked
-    exported(rb, 1, {"t0_n": "0.467", "n0_0": "0.001"})
-    assert not Context(rb).draft_shown
-    part = section(front(rb), "findings")
-    assert "These findings are a draft." not in part and 'class="badge supported">Supported' in part
-    assert "A Draft report with newer results is waiting to be read:" in part
 
 
 def bar_of(html):
@@ -947,13 +876,7 @@ def test_a_page_that_report_export_did_not_write_is_not_called_the_report(rb):
     assert "report.html" not in prompt and "The results are on <a href=\"index.html\">the Front page</a>.</p>" \
         in prompt
     assert front(rb) == html
-    # a Draft waits beside it
-    drafted(rb)
-    part = section(front(rb), "findings")
-    assert ('<a href="summary/results/report.html">A page not written by report export</a> stands where the last '
-            "Report would be.") in part and "last Report</a>" not in part
     # the next export writes the Report and its Record
-    (rb / "summary" / "results" / "report.draft.html").unlink()
     record_of(rb, "cartoagent report export", export=True)
     assert "not written by report export" not in front(rb) and "Not confirmed" not in front(rb)
     assert "summary/results/report.html" in PP.page(rb)
@@ -961,12 +884,13 @@ def test_a_page_that_report_export_did_not_write_is_not_called_the_report(rb):
 
 def test_while_an_export_writes_the_pages_the_old_record_does_not_count(rb):
     """`report export` writes the pages before its Record. The Record on the disk is then still the one
-    `report build` left; the working file the export wrote before the Report page says that this is an export."""
+    `report build` left; the working file the export wrote before the Report page (what the run of the Report
+    notebook collected) says that this is an export."""
     import os
     results = rb / "summary" / "results"
     record_of(rb, BUILD)
     layout.cache_dir(rb / "summary")
-    pending = rb / "summary" / "cache" / "report.pending.json"
+    pending = rb / "summary" / "cache" / "summary.collected.json"
     pending.write_text("{}", encoding="utf-8")
     t = 1_700_000_000
     os.utime(results / "report.report.provenance.json", (t, t))
@@ -999,37 +923,6 @@ def test_what_the_agent_delivered_never_run_and_built_by_another_command(tmp_pat
     assert text_of(part).count("(not collected: the Report notebook has not been run)") >= 2
     assert W.write_all(root)["problems"] == [] and W.check(root) == []
     assert (root / "index.html").read_text(encoding="utf-8") == front(root)
-
-
-def test_the_bar_links_the_draft_report_while_its_findings_are_shown(rb, tmp_path):
-    """The link in the bar goes to the page whose numbers the findings quote: the Draft report while the
-    findings are the Draft's, the Report otherwise."""
-    report = '<a href="summary/results/report.html">Report</a>'
-    draft = '<a href="summary/results/report.draft.html">Draft report</a>'
-    assert report in bar_of(front(rb)) and "Draft" not in bar_of(front(rb))
-    # a Draft written from claims.yaml as it is now, and no round of the Report on record: the Draft's findings
-    drafted(rb)
-    assert Context(rb).draft_shown
-    bar = bar_of(front(rb))
-    assert draft in bar and "report.html" not in bar and ">Report<" not in bar
-    # the Report's round on record: its findings are shown, and the bar links the Report again
-    exported(rb, 1, {"t0_n": "0.467", "n0_0": "0.001"})
-    bar = bar_of(front(rb))
-    assert report in bar and "Draft" not in bar
-    # no Report at all and a first Draft: the bar links the Draft, where it said that no Report is written
-    root = make(tmp_path / "first", report=False)
-    assert '<span class="off"' in bar_of(front(root))
-    drafted(root)
-    bar = bar_of(front(root))
-    assert draft in bar and '<span class="off"' not in bar
-    # the wording changed after the Draft was written: no findings are shown, and the bar is as without a Draft
-    words = root / "summary" / "claims.yaml"
-    words.write_text(words.read_text(encoding="utf-8").replace("Yes: t12-f48, with", "REWORDED, with"),
-                     encoding="utf-8")
-    bar = bar_of(front(root))
-    assert "Draft" not in bar and '<span class="off" title="The Report is not written yet">Report</span>' in bar
-    # the other pages keep their bar
-    assert "Draft" not in S.top_bar("prompt.html", current="prompt")
 
 
 def test_hostile_text_is_escaped(tmp_path):

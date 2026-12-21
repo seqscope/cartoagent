@@ -39,7 +39,8 @@ runbooks/<name>/
   it does not depend on a commit having been made. A whole Runbook is copied with rsync or tar and that list,
   not with zip or `scp -r`, which follow the links and copy the cache twice.
 - **A copy without its cache says so.** A command that needs a cache file (reviewing or accepting a rebuilt
-  image, running single cells, re-checking the Report) answers "the cache was not copied; do this on the
+  image, running single cells; until
+  [0024](0024-no-draft-report-the-export-always-writes-the-report.md) also re-checking the Report) answers "the cache was not copied; do this on the
   computer that ran the notebooks". Status and `runbook check` give the same answers with and without the cache.
 - **One layout.** An existing Runbook is moved once by a command; no re-run is needed and no hash changes.
   Until then a real folder `<unit>/cache` is left as it is and `runbook check` says in one line what to run.

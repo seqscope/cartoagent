@@ -1,6 +1,6 @@
 """The answer of the commands that need the cache, on a copy of a Runbook that came without it (ADR 0021):
-`figures review`, `figures accept`, `notebook run` (with --cells, or a run that reads a cache file it does not
-make) and `report recheck` each say that the cache was not copied and to do this on the computer that ran the
+`figures review`, `figures accept` and `notebook run` (with --cells, or a run that reads a cache file it does not
+make) each say that the cache was not copied and to do this on the computer that ran the
 notebooks, write nothing and offer no re-run. The copy is made by deleting <runbook>/cache and the units'
 links from a synthetic Runbook; no notebook session, no network."""
 
@@ -15,7 +15,6 @@ from cartoagent import notebook as NBK
 from cartoagent.notebook import layout
 from cartoagent.report import shapes
 from helpers import notebooks as NB
-from helpers import summary as SM
 
 NOT_COPIED = "was not copied with it"
 WHERE = "Do this on the computer that ran the notebooks."
@@ -188,22 +187,3 @@ def test_a_failed_run_that_stopped_at_a_cache_file_gets_the_same_answer(tmp_path
                                                    "copy.") and "cache/maps/a.png" in str(err)
     assert R._cache_failure(root, dict(failed, message="ValueError: bad value"), None) is None
     assert R._cache_failure(root, dict(failed, message="No such file: results/x.tsv"), None) is None
-
-
-def test_report_recheck(quiet, run):
-    fx = SM.fixture_summary(quiet / "personal")
-    root = fx.root
-    raw = cache_file(root, "common/01-tiles", "tiles.raw.tsv")
-    NB.write_runfile(root / "common/01-tiles/notebooks/01-tiles.ipynb",
-                     [{"cell": NB.TILES_STEP, "command": "python scripts/tiles.py",
-                       "reads": ["common/01-tiles/scripts/tiles.py"],
-                       "writes": [raw, NB.TILE_A, NB.TILE_B, NB.TILE_TABLE]}])
-    # with the cache here, but no export yet: the answer of before
-    code, out = run("report", "recheck", "--runbook", "toy", "--claim", "c_size", "--note", "Read again.")
-    assert code == 4 and "nothing was stored" in out["message"] and NOT_COPIED not in out["message"]
-    as_copy_without_cache(root)
-    before = tree(root)
-    code, out = run("report", "recheck", "--runbook", "toy", "--claim", "c_size", "--note", "Read again.")
-    msg = said_not_copied(code, out, "report recheck")
-    assert "summary/cache/report.pending.json" in msg and "summary/cache/summary.collected.json" in msg
-    assert tree(root) == before

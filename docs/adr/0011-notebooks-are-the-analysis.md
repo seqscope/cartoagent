@@ -65,7 +65,9 @@ These points were open until the Report notebook was built ([0015](0015-notebook
 
 - **What the Report export runs.** Only the Report notebook, clean. Nothing the Report notebook reads is run by
   the export. A notebook behind it that is out of date makes the export a Draft report, and the export names
-  the command that runs what is out of date. The other choice, running every notebook the Report notebook
+  the command that runs what is out of date. (Since
+  [0024](0024-no-draft-report-the-export-always-writes-the-report.md) there is no Draft report: the export
+  writes the Report and warns, with that command.) The other choice, running every notebook the Report notebook
   reads, was not taken: it can take hours and would change results at the moment of export.
 - **A clean run of the whole Runbook does not export the Report.** The Report is made on request, by its own
   command.

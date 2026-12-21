@@ -23,21 +23,16 @@ What the page shows, top to bottom, and where each part comes from:
     3. Findings                                  the claims and the sections of the Report as it was last
                                                  exported (`context.report_round`), with its numbers; a figure
                                                  is named by its short name (`figures: ID: short:`) or its
-                                                 title and linked to its place in the Report. While no Report
-                                                 is on record and a Draft report waits, the findings of the
-                                                 Draft are shown instead, each marked "Draft", with a note
-                                                 that they are not checked yet (`Context.draft_shown`); a
-                                                 reader of an unfinished Runbook then still learns what was
-                                                 found. The bar at the top then links the Draft report
-                                                 ("Draft report") in place of the Report. With neither, the
+                                                 title and linked to its place in the Report. Before the first
+                                                 export the
                                                  part says that no Report has been exported yet. The part
                                                  never names a folder of the Runbook. While a required
                                                  notebook (`Context.not_run_required`: not one that nothing
                                                  reads) does
                                                  not hold its outputs, or the page where the Report would be
                                                  was not written by `cartoagent report export`
-                                                 (`Context.report_by_export`), the findings are shown the way
-                                                 a Draft's are: each marked "Not confirmed" in place of its
+                                                 (`Context.report_by_export`), each finding is marked
+                                                 "Not confirmed" in place of its
                                                  status, under a note that says why. Such a page is linked
                                                  as "a page not written by report export", never as the
                                                  Report, with the command that writes the Report.
@@ -63,9 +58,8 @@ exception is the command of the note about notebooks that were never run: it nam
 also works when it is pasted where the agent works (the folder above).
 
 The page holds no date of writing, no path of this computer and no status of this copy, so the same files give
-the same bytes. It never links to a notebook file. Two tracked files are looked for on the disk, because the
-page says something else without them: summary/results/report.html (is there a Report to link to) and
-summary/results/report.draft.html (is a Draft report waiting). Whether a notebook holds its outputs is read
+the same bytes. It never links to a notebook file. One tracked file is looked for on the disk, because the
+page says something else without it: summary/results/report.html (is there a Report to link to). Whether a notebook holds its outputs is read
 from the notebook file and its run file, and who wrote the Report page from its Record; all are tracked, so
 this is not a status of this copy.
 
@@ -74,7 +68,7 @@ Only the Python standard library, PyYAML and the base of cartoagent are needed.
 import posixpath
 import re
 
-from cartoagent.pages import DRAFT_PAGE, FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE, STATUS_LABEL
+from cartoagent.pages import FRONT_PAGE, PROMPT_PAGE, REPORT_PAGE, STATUS_LABEL
 from cartoagent.pages import style
 from cartoagent.pages.context import LOCAL_DATASET, NO_ADDRESS, _text, datasets_of, draft_names, replace_refs
 from cartoagent.pages.links import rel_href
@@ -109,39 +103,48 @@ _TOKEN_RE = re.compile("\x00(\\d+)\x00")
 
 # The style of this page only (the shared style is in pages.style).
 CSS = """
-.sub { color: var(--muted); margin-top: 0; }
-.answer { font-size: 1.05rem; }
-.label { color: var(--muted); font-weight: 400; font-size: .95rem; }
-.small { font-size: .9rem; }
+.sub { font: 400 15px/1.5 var(--sans); color: var(--muted); margin: 18px 0 0; }
+.answer { font-size: 22px; line-height: 1.48; margin-top: 26px; }
+.answer p { max-width: 33em; }
+.answer strong { color: var(--accent);
+  background: linear-gradient(transparent 64%, var(--accent-soft) 64%, var(--accent-soft) 94%, transparent 94%); }
+.label { font: 400 16px/1.3 var(--sans); color: var(--muted); letter-spacing: 0; }
+.small { font: 400 15px/1.5 var(--sans); max-width: 46em; }
 .asked-prompt { margin: .6rem 0; }
-.finding { border-top: 1px solid var(--border); padding: .4rem 0 .2rem; }
-.finding h3 { margin: .5rem 0 .3rem; }
-.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px;
-  background: var(--open-bg); color: var(--open); margin-right: .5rem; vertical-align: .1em; white-space: nowrap; }
-.badge.supported { background: var(--ok-bg); color: var(--ok); }
-.badge.partial { background: var(--warn-bg); color: var(--warn); }
-.badge.not-supported { background: var(--bad-bg); color: var(--bad); }
-.draftnote { border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: 6px;
-  background: var(--surface); padding: .5rem .8rem; }
-.steps { list-style: none; padding-left: 0; }
-.steps li { border-top: 1px solid var(--border); padding: .55rem 0; }
-.steps li p { margin: .2rem 0; }
-.steps .n { display: inline-block; min-width: 2.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.steps .result, .steps .open { padding-left: 2.2rem; }
-.steps li.start { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  padding: .6rem .8rem; margin-bottom: .4rem; }
+.finding { border-top: 1px solid var(--border); padding: 26px 0 14px; }
+h2 + .finding, p + .finding:first-of-type { border-top: 0; padding-top: 4px; }
+.finding h3 { font-size: 24px; margin: 0 0 12px; max-width: 34em; }
+.finding h3 .badge { margin-right: 12px; vertical-align: .18em; }
+.badge { display: inline-block; font: 600 14px/1 var(--sans); padding: 6px 11px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.badge.supported, .badge.partial, .badge.not-supported, .badge.open { border: 0; display: inline-flex; }
+.draftnote { border-left: 4px solid var(--warn); border-radius: 0 6px 6px 0; background: var(--warn-bg);
+  padding: 12px 16px; font: 400 16px/1.5 var(--sans); max-width: 46em; }
+.steps { list-style: none; padding-left: 0; font: 400 16px/1.5 var(--sans); }
+.steps li { border-top: 1px solid var(--border); padding: 14px 0; max-width: none; margin: 0; }
+.steps li p { margin: .25rem 0; max-width: 46em; }
+.steps li p.open { max-width: none; }
+.steps li b { font: 700 19px/1.3 var(--serif); }
+.steps .n { display: inline-block; min-width: 2.6rem; font: 600 14px/1 var(--sans); color: var(--accent);
+  font-variant-numeric: tabular-nums; }
+.steps .result, .steps .open { padding-left: 2.6rem; }
+.steps li.start { background: var(--surface-2); border: 0; border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0; padding: 14px 18px; margin-bottom: 8px; }
 .steps li.start .result, .steps li.start .open { padding-left: 0; }
-.cmds { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1.2rem; align-items: baseline; }
-.cmds dd { margin: 0; color: var(--muted); }
-.asks li { margin: .3rem 0; }
-@media (max-width: 640px) { .cmds { grid-template-columns: 1fr; } .cmds dd { margin-bottom: .4rem; }
-  .steps .result, .steps .open { padding-left: 0; } }
+.cmds { display: grid; grid-template-columns: max-content 1fr; gap: 12px 28px; align-items: baseline;
+  font: 400 16px/1.5 var(--sans); }
+.cmds dd { margin: 0; color: var(--muted); max-width: 34em; }
+.asks { font-family: var(--sans); font-size: 16px; }
+.asks li { margin: .5rem 0; }
+@media (max-width: 720px) { .cmds { grid-template-columns: 1fr; } .cmds dd { margin-bottom: .4rem; }
+  .steps .result, .steps .open { padding-left: 0; } .answer { font-size: 20px; }
+  .finding h3 .badge { display: flex; width: max-content; margin: 0 0 10px; } }
 """.strip()
 
 # The style of the mark beside a notebook that does not hold its outputs. It is written only on a page that
 # shows such a mark, so the page of a Runbook whose notebooks all ran keeps the bytes it had.
-CSS_NOT_RUN = (".badge.notrun { background: var(--warn-bg); color: var(--warn); margin-left: .5rem; "
-               "margin-right: 0; }")
+CSS_NOT_RUN = (".badge.notrun { background: var(--warn-bg); color: var(--warn); border-color: transparent; "
+               "margin-left: .5rem; margin-right: 0; }")
 
 
 # ------------------------------------------------------------------------------------------------ small things
@@ -224,18 +227,14 @@ class _Front:
         self.ctx, self.root, self.name = ctx, ctx.root, ctx.name
         self.meta = ctx.meta
         self.has_report = (self.root / REPORT_PAGE).is_file()
-        self.has_draft = (self.root / DRAFT_PAGE).is_file()
-        # the page that shows the words this page quotes: the Draft report while its findings are shown here
-        self.words_page = DRAFT_PAGE if ctx.draft_shown else REPORT_PAGE if self.has_report else None
         # a page stands where the Report would be, and its Record says `report export` did not write it
         self.not_report = self.has_report and ctx.report_by_export is False
 
     def report_link(self, text, anchor=None):
-        """A place on the page that shows the findings (the Report, or the Draft report while its findings are
-        the ones shown here) as a link, or the words alone while there is no such page."""
-        if not self.words_page:
+        """A place on the Report as a link, or the words alone while there is no Report."""
+        if not self.has_report:
             return escape(text)
-        return f'<a href="{escape(rel_href(PAGE, self.words_page, anchor))}">{escape(text)}</a>'
+        return f'<a href="{escape(rel_href(PAGE, REPORT_PAGE, anchor))}">{escape(text)}</a>'
 
     def the_report(self, capital=True):
         """The words "The Report" as a link to it; for a page that `report export` did not write, the words
@@ -250,9 +249,6 @@ class _Front:
         return ("It stands where the Report would be, but cartoagent did not check it against the notebooks. "
                 "To write the Report, type this in a terminal, in the folder that holds this page: "
                 f"{style.copy_control(EXPORT)}")
-
-    def draft_link(self, text="open it"):
-        return f'<a href="{escape(rel_href(PAGE, DRAFT_PAGE))}">{escape(text)}</a>'
 
     def words(self, text, block=True):
         """A text of the Report's words or of runbook.yaml as HTML, with its {{num:}}, {{item:}} and {{claim:}}
@@ -300,7 +296,7 @@ class _Front:
         n, m = len(lacking), len(self.ctx.notebooks)
         one = n == 1
         it = "it" if one else "them"
-        results = bool(self.has_report or self.ctx.draft_shown)     # the page shows results further down
+        results = self.has_report                 # the page shows results further down
         # a notebook that nothing reads made nothing the Report shows: the findings stand without it
         apart = not self.ctx.not_run_required
         if len(never) == n:
@@ -412,43 +408,17 @@ class _Front:
 
     def findings(self):
         out = ['<section id="findings"><h2>Findings</h2>']
-        draft = self.ctx.draft_shown
-        edited = (" The wording of the findings was changed after the Draft report was written, so the findings "
-                  "are not repeated here. To write the Draft report again, type this in a terminal, in the folder "
-                  f"that holds this page: {style.copy_control(EXPORT)}")
-        if not self.has_report and not draft:
+        if not self.has_report:
             out.append("<p>No findings yet. No Report has been exported yet. To export it, type this in a "
                        f"terminal, in the folder that holds this page: {style.copy_control(EXPORT)}</p>")
-            if self.has_draft:
-                out.append(f'<p class="small">A Draft report is waiting to be read: {self.draft_link()}.'
-                           f"{edited}</p>")
-            out.append("</section>")
-            return "\n".join(out)
-        if self.ctx.words_unknown:
-            # neither the Report's words nor the Draft's are on record (context, 4)
-            out.append(f"<p>{self.the_report()} has the findings. A Draft report with newer results "
-                       f"is waiting to be read: {self.draft_link()}.{edited}</p>")
-            if self.not_report:
-                out.append(f"<p>{self.export_line()}</p>")
             out.append("</section>")
             return "\n".join(out)
         sections = [s for s in self.ctx.words.get("sections") or [] if isinstance(s, dict)] \
             if isinstance(self.ctx.words.get("sections"), list) else []
-        if draft:
-            last = ""
-            if self.not_report:
-                last = f" {self.the_report()} stands where the last Report would be."
-            elif self.has_report:
-                last = (f' The <a href="{escape(rel_href(PAGE, REPORT_PAGE))}">last Report</a> was written from '
-                        "older results.")
-            out.append('<p class="draftnote"><b>These findings are a draft.</b> They are the findings of the Draft '
-                       f"report ({self.draft_link()}). The agent has not read all of them again against the "
-                       "results, so the wording and the numbers may still change. Do not quote them yet."
-                       f"{last}</p>")
-        # Not settled either: findings whose results the notebooks did not make, and findings shown on a page
-        # that `report export` did not write. They are shown the way a Draft's are, without their status.
+        # Not settled: findings whose results the notebooks did not make, and findings shown on a page that
+        # `report export` did not write. They are shown without their status.
         # A notebook that nothing reads (exploration) is said at the top and leaves the findings as they are.
-        unsure = not draft and bool(self.ctx.not_run_required or self.not_report)
+        unsure = bool(self.ctx.not_run_required or self.not_report)
         if unsure:
             if self.ctx.not_run_required:
                 # "again" only when there is a Report: a page that `report export` did not write is none
@@ -464,7 +434,7 @@ class _Front:
         # what the label on a finding means, and that the names on the figures are drafts, before the first
         # finding that shows them
         seen = {str(c.get("status") or "").strip().lower() for c in self.ctx.claims}
-        notes = [] if draft or unsure else \
+        notes = [] if unsure else \
             [f"{STATUS_LABEL[s]}: {STATUS_MEANS[s]}." for s in STATUS_LABEL if s in seen]
         if (self.ctx.claims or sections) and draft_names(self.root, self.meta):
             notes.append("The names of factors and clusters on the figures are drafts: the agent wrote them from "
@@ -476,9 +446,7 @@ class _Front:
             status = str(c.get("status") or "").strip().lower()
             word = STATUS_LABEL.get(status)
             badge = f'<span class="badge {escape(status)}">{escape(word)}</span>' if word else ""
-            if draft:       # the status is settled only when the agent has read the finding again
-                badge = '<span class="badge">Draft</span>'
-            elif unsure:    # and only when the notebooks made the results and the export wrote the Report
+            if unsure:      # settled only when the notebooks made the results and the export wrote the Report
                 badge = f'<span class="badge">{escape(NOT_CONFIRMED)}</span>'
             title = _text(c.get("title")) or cid
             body = self.words(c["statement"]) if _text(c.get("statement")) else ""
@@ -492,12 +460,6 @@ class _Front:
             shown += 1
             out.append('<div class="finding">' + (f"<h3>{self.words(title, block=False)}</h3>" if title else "")
                        + (str(self.words(text)) if text else "") + "</div>")
-        if draft:
-            if not shown:
-                out.append("<p>The Draft report has no findings yet.</p>")
-            out.append(f"<p>{self.report_link('The Draft report')} has the figures and the evidence for each "
-                       "finding, and says what changed.</p></section>")
-            return "\n".join(out)
         if not shown:
             out.append("<p>The Report has no findings yet.</p>")
         if self.not_report:
@@ -505,11 +467,6 @@ class _Front:
                        f"{self.export_line()}</p>")
         else:
             out.append(f"<p>{self.the_report()} has the figures and the evidence for each finding.</p>")
-        if self.has_draft:
-            out.append('<p class="small">A Draft report with newer results is waiting to be read: '
-                       f"{self.draft_link()}."
-                       + ("" if self.not_report else " Quote only the Report until the agent has read the changed "
-                          "findings again.") + "</p>")
         out.append("</section>")
         return "\n".join(out)
 
@@ -603,9 +560,8 @@ class _Front:
                     problems.append(f"{PAGE}: the part “{name}” was left out: {type(e).__name__}: {e}")
         title = _plain(_text(self.meta.get("title")) or self.name)
         body = style.sized("\n".join(p for p in parts if p), PAGE, self.root)
-        # while the findings shown are the Draft's, the bar links the Draft report: the page with those numbers
         return style.page(title, body, PAGE, self.name, current="front", root=self.root,
-                          draft=bool(self.ctx.draft_shown and self.has_draft), report=not self.not_report)
+                          report=not self.not_report)
 
 
 def render(ctx, problems=None):

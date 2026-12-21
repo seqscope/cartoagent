@@ -39,7 +39,7 @@ Front page, Prompt, Report.
   --runbook kidney-glomeruli`.
 - **The pages are kept current by the commands.** `runbook new` writes the first Front page and Prompt page.
   After that, each command that changes what the pages show (`notebook new` and `notebook run`, the `figures`
-  commands, `report export` and `report recheck`, the commands that write names) brings them up to date when it
+  commands, `report export`, the commands that write names) brings them up to date when it
   ends.
 - **After an edit by hand** (a notebook changed in JupyterLab, a file you edited), write them again yourself:
 
@@ -435,6 +435,44 @@ runs them and checks every number against them. ...".
 
 ### Reading the Report
 
+The page goes from the answer down to the record of the work: the summary, the introduction, the claims, the
+figures and tables, what the results do not show, the next steps, and then the changes since the last round,
+the notebooks and the provenance. Some parts are there only when the agent wrote them (the list under *What
+the agent may add*, below); a Report written before those parts existed looks as it did.
+
+- **The top of the page answers the question.** Under the title stands the lead text, in large type, and beside
+  it **Claims at a glance**: one row per claim, with its title, one sentence when the agent gave one, and its
+  status as a coloured tag that always carries its word (*Supported*, *Partial*, *Not supported*, *Open*). A
+  click on a row goes to the claim. The Datasets and the context are folded under "Datasets and context".
+- **The introduction** says what was asked, how it was approached and what story the claims tell. When the
+  agent did not write the question, the page shows the summary of your saved prompt in its place; when it did
+  not write the approach, the page lists the result line of each step.
+- **Each claim** shows its number, title, status and statement. A line under the statement ("Evidence,
+  interpretation and caveats") opens the rest; it opens by itself when a link leads to the claim.
+- **Next steps** lists the questions the results leave open. A step may hold a request in a box with a **Copy**
+  button: paste it to the agent as it is, or change it first.
+
+**What the agent may add** to make the page readable for someone who was not in the session. All of it is
+optional, and you can ask for any of it by name ("add the limits", "give each claim its main figure"):
+
+| Part | Where it shows |
+|---|---|
+| a kicker (topic, tissue, method) | one line above the title |
+| key counts (donors, sections, genes) and a source line | under the lead text |
+| the introduction: the question, the approach, what follows | the part after the summary; "Finding 2" in it is a link to the second claim |
+| terms | a fold "Terms used on this page" at the end of the introduction |
+| one sentence per claim | under the claim's title in *Claims at a glance* |
+| a strength (*Solid*, *Suggestive*, *Exploratory*) | a tag with three dots beside the status of the claim: how far to trust it. A claim can be *Supported* and still *Exploratory* |
+| the main figure of a claim, with a line on what to look at | at full width under the claim's statement; a click enlarges it. It may show a part of a wide figure; the click then opens all of it |
+| limits | the part "What these results do not show", before the next steps |
+| a prompt and what it would settle, for a next step | the box with the Copy button |
+
+The page also has these parts:
+
+- **The bar at the top** lists the parts of the page and marks the one in view. Its button switches between
+  the light and the dark theme. The page starts in your system's setting, and the Front page, the Prompt page
+  and the Report share the choice. Figures stand on a white plate in both themes. The page prints in the light
+  theme with the folds open.
 - **Figures** is the part with every figure, flow and table in full. A *display item* is only a kept image that
   is compared pixel by pixel; it carries a mark (*verified* with its date, *unchecked*, *differs* or *failed*).
   In a Runbook that has at least one display item, a figure that is not one carries the sentence "Rebuilt by
@@ -452,79 +490,70 @@ runs them and checks every number against them. ...".
 - **Notebooks, in the order of a run** is the last part: each notebook with the line that runs it.
 - **Write each caption so that it stands alone.** A figure can be opened by itself, enlarged or from another
   page, so a caption that begins "As above" or "As the ..." points at something that is not on the screen. The
-  export prints a note for the author about each such caption; it never makes a Draft.
+  export prints a note for the author about each such caption.
 
 The export also writes `summary/sources.json`: for each figure, flow, table and number of the Report, the file
 it is read from and the notebook and step that made it. It is kept under version control. The Front page and
 `cartoagent notebook made-by` read it, which is why the names the Report uses are known only after an export.
 
-### When the page says DRAFT
+### What the export tells you
 
-The export compares the results as they are now with what they were when each claim was last checked. When
-something that a claim rests on changed, the page is a **Draft report**: `summary/results/report.draft.html`,
-marked DRAFT at the top, at the bottom and on each claim concerned. The export prints one sentence for each
-change, under the Claim it concerns, and then, as its last lines, the page it wrote and what to do next:
+Every export writes the Report. There is no draft of it, and nothing waits for an approval: after a run that
+changed results, export again and the page is up to date. The command says two things about the page it wrote.
+
+**What changed**, one line for each number that moved and for each claim that is new, gone, or whose status or
+statement changed. **What is not in order** behind the Report, as warnings, each with the claims it stands
+behind and the command that fixes it:
 
 ```text
-What changed since each Claim was last read:
-Claim 2 "Podocyte markers are sharpest in the pixel-level model":
-  - The number "mean F1 in glomeruli" was 0.412 when Claim 2 "Podocyte markers are sharpest in the pixel-level model" was last checked and is 0.398 now.
+1 check warning (none of them stopped the page; the page lists them at its top):
+  - The notebook common/04-scores/notebooks/04-scores.ipynb is out of date; run `cartoagent notebook run common/04-scores/notebooks/04-scores.ipynb --runbook kidney-glomeruli` (see `cartoagent notebook status --runbook kidney-glomeruli`), then export again. It stands behind Claim 2 "Podocyte markers are sharpest in the pixel-level model".
+What changed since round 1:
+  - The number "mean F1 in glomeruli" (f1): 0.412 -> 0.398
+  - Claim 2 "Podocyte markers are sharpest in the pixel-level model": the statement was reworded
 
-DRAFT report written: personal/kidney-glomeruli/summary/results/report.draft.html (the last Report is kept at personal/kidney-glomeruli/summary/results/report.html)
-  1 of 6 Claims marked: each has to be read again ("What changed" above says why; the Draft page says it under each marked Claim).
-What to do next:
-  To turn the Draft into the Report, ask the agent:
-      "read the marked claims again and export the Report"
-  You can record your own reading of a marked Claim as well:
-      cartoagent report recheck --claim c_glom --by user --note "what I changed; the conclusion is unchanged" --runbook kidney-glomeruli
-    A reading by the user is stored and shown on the page, but it does not turn the Draft into the Report: for that the agent reads the Claim too.
+Report written: personal/kidney-glomeruli/summary/results/report.html
+  round 2 (previous round kept at round 1); 6 Claims, 17 figures, 11 tables; 2.8 MB
+  1 of the warnings above says that something behind the Report is not in order; each names the command that fixes it. The page shows the results as they are now.
+Next: open it in a web browser (double-click the file, or follow the first link of the Front page, index.html in the Runbook folder).
 ```
 
-Warnings come before these lines, counted by kind with a few examples; the full list is in
-`summary/cache/report.warnings.txt`.
+Many warnings are counted by kind with a few examples; the full list is in
+`summary/cache/report.warnings.txt`. The page lists the same warnings at its top, and shows what changed since
+the round before under "Changes", with the old and the new words of a statement. When `claims.yaml` names its
+round (`round:`) and the export writes that round again, the printed lines compare with the export before
+("What changed since the last export:").
 
-What makes a Draft:
+What gives a warning that something is not in order:
 
-- a number a claim quotes reads differently at the digits shown, or its row is gone;
-- a figure behind a claim was made again from different data (new colours or a new size alone do not count);
-- a saved file a claim rests on, such as a Names table, changed, or is older than what it was based on
-  (the second needs the Record of the command that made the file, for example `annotate apply --names-out`,
-  wherever in the Runbook that command put it; when a file has none, as a file written by hand, the export
-  prints a note and the page says so: "... have no Record of what they were made from (...). A change of such
-  a file itself is found and makes a Draft; a change of the evidence behind it is not found. Nothing has to be
-  run again for this, and a file written by hand has no Record.");
-- the status of a claim was changed;
-- a claim is new and has never been checked (so the first export of every Report is a Draft);
-- something is not in order: a notebook is out of date or fails, a display item is not verified, a result was
-  changed by hand.
+- a notebook that the Report rests on is out of date or its last run failed: run it;
+- a display item is not verified: `cartoagent figures verify`;
+- a table or image was changed by hand after its notebook made it: run that notebook;
+- a number cannot be read from its table (the row is gone, or several rows match): the page shows MISSING in
+  its place; point the cell at the right row, or reword the claim.
 
-Rewording a claim, a caption or the order of the claims does not make a Draft.
+A saved file a claim rests on, such as a Names table, that is older than what it was based on is a plain note
+on the page. That needs the Record of the command that made the file (for example `annotate apply
+--names-out`); when a file has none, as a file written by hand, the export prints a note and the page says so:
+"... have no Record of what they were made from (...). So nothing can say when the evidence behind such a
+file has changed since it was written. Nothing has to be run again for this, and a file written by hand has no
+Record."
 
-The agent then reads each marked claim again against the new results. A claim that still holds as written it
-records as read again, with a note, without asking. When the wording or the status of a claim should change,
-it shows you what it proposes and waits for your word before it changes `claims.yaml`. The record of a
-re-check:
+**The claims.** When a number moved, the agent reads each claim that quotes it against the new results. A
+claim that still holds stays as written. When the wording or the status no longer fits, the agent changes
+`claims.yaml` itself, exports again, and tells you what the claim said before and what it says now. It does
+not ask first. You can always ask for another wording.
 
-```bash
-cartoagent report recheck --runbook kidney-glomeruli --claim c_glom \
-    --note "mean F1 went from 0.412 to 0.398 after the regions were detected again; still the highest of the three layers; status kept"
-cartoagent report export --runbook kidney-glomeruli
-```
+`cartoagent report export --strict` ends with exit code 4 when the export gave a warning that something is not
+in order. The page is still written. Use it in a script that must not go on with such a Report.
 
-The note is shown in the Report beside the claim, with the date and who recorded it. A re-check is accepted
-only for what the last export listed: after any further change the command stores nothing and asks for another
-export. A re-check cannot clear a notebook that is out of date or failing, a display item that is not verified
-or a number whose row is gone: those are run or fixed. You can record a re-check of your own with `--by user`.
-It is stored and shown as yours, and the page stays a Draft until the agent has re-checked the claim too.
+Limits worth knowing: a changed number is printed only after the notebooks were run again (before that, the
+changed input shows as a notebook that is out of date). A figure that was made again from other data is not
+listed: look at the figures a claim cites after such a run.
 
-While a Draft is the newest export, the last Report stays where it was, with one line at its top saying that
-newer results exist. The next export with nothing pending writes a new Report and removes the Draft. Quote and
-link only the Report.
-
-Limits worth knowing: a changed number or figure is found only after the notebooks were run again (before
-that, the changed input shows as a notebook that is out of date). The record of re-checks,
-`summary/claims.checked.json`, is a plain file under version control: nothing proves a note is true or who
-typed it, and an edit of that file by hand is seen only in its history.
+A Runbook made with an earlier version of cartoagent may hold a Draft report
+(`summary/results/report.draft.html`), which the next export removes, and a record of re-checks
+(`summary/claims.checked.json`), which is no longer read and may be deleted.
 
 A Runbook that had a `summary/report.yaml` before it got notebooks keeps working with `cartoagent report check`
 and `cartoagent report build` until it is changed over. `cartoagent report convert --runbook <name>` writes `claims.yaml` and the Report
@@ -552,8 +581,8 @@ cartoagent runbook copy-rules kidney-glomeruli --out leave-out.txt --to laptop:R
 It prints what is left out (`cache/`, `backups/` and the large `results/` of common groups), with sizes, and the
 `rsync` line to run, which uses `--exclude-from=leave-out.txt`. The `results/` of items and of `summary/`,
 `review/` and the `previews/` folders are copied, so the copy shows its figures, the Report, the review page and
-the pictures in the notebooks. A notebook that needs a cache file, `figures review`, `figures accept` and
-`report recheck` answer "the cache was not copied" on the copy and change nothing: run them on the computer that
+the pictures in the notebooks. A notebook that needs a cache file, `figures review` and `figures accept`
+answer "the cache was not copied" on the copy and change nothing: run them on the computer that
 ran the notebooks.
 
 ## Sharing
@@ -579,7 +608,7 @@ Before you commit or promote:
 ```bash
 cartoagent notebook status --strict --runbook kidney-glomeruli
 cartoagent figures verify --runbook kidney-glomeruli
-cartoagent report export --strict --runbook kidney-glomeruli     # exit code 4 when the page is a Draft
+cartoagent report export --strict --runbook kidney-glomeruli     # exit code 4 when something behind the Report is not in order
 cartoagent runbook index kidney-glomeruli                        # the pages, after any edit by hand
 cartoagent runbook check kidney-glomeruli
 ```

@@ -19,7 +19,7 @@ The files, lists and fields behind the notebooks of a Runbook. For how to work w
       scripts/  results/  cache (link)
   summary/
       notebooks/summary.ipynb        the Report notebook
-      claims.yaml  claims.checked.json
+      claims.yaml
       scripts/  results/  cache (link)
   cache/                             every unit's working files: cache/common/<NN>-<what>/, cache/items/<name>/, cache/summary/
   review/                            the review page and the difference images
@@ -439,7 +439,6 @@ and at Promotion, which applies the same rules. The rows about `claims.yaml` app
 | Finding | Kind | Message, and what to do |
 |---|---|---|
 | a notebook run in another Runbook | error | "this notebook was run in another Runbook (OTHER), so its outputs were not made here. Run: cartoagent notebook run --out-of-date --all --runbook NAME" |
-| claims checked in another Runbook | error | "the claims were checked in another Runbook (OTHER), so nobody has read them against the results of this one: c1, c2. Delete summary/claims.checked.json, then run: cartoagent report export --runbook NAME (it writes a Draft that lists every claim to read again here)". `report recheck` writes the Runbook's name into each entry of `claims.checked.json` (`runbook`); an entry without it raises nothing |
 | a `.ipynb_checkpoints` folder | warning | "left by JupyterLab; delete the folder (it holds old copies of notebooks that nothing reads)" |
 | the starter note of `notebook new` left in a notebook | warning | 'cell 0: the note still holds the text that `cartoagent notebook new` puts there ("Say here what this notebook is for. ..."). Replace it with one or two sentences that say what this notebook does' |
 | `transcripts/` is empty | note (fails nothing; not for a Public Runbook) | "no Transcript was saved; to keep the record of this session, in Claude Code run: cartoagent runbook transcript NAME  In another coding agent, export the conversation to a local file with that agent's own command, then run: cartoagent runbook transcript NAME --session FILE" |
@@ -452,8 +451,7 @@ from the Report notebook's code as it is now.
 
 Two more rules are warnings everywhere. Once `prompt.file` is set, a Markdown file in `prompts/` that it does
 not list is named, because the Prompt page does not show it. And a number written in digits in `summary:` of
-`runbook.yaml`, or in a `result:` line under `steps:`, must appear somewhere on the newest Report page (the
-Draft report when one waits, else the Report): a reader cannot check a number the Report does not show. Cite
+`runbook.yaml`, or in a `result:` line under `steps:`, must appear somewhere on the Report page: a reader cannot check a number the Report does not show. Cite
 the number as `{{num:ID}}`, or take it out of the sentence. The check compares the digits as written, so it
 can warn about a number that the Report writes in another way.
 
@@ -473,22 +471,45 @@ A Runbook whose `summary/` holds `claims.yaml` has a Report. How to work with it
 |---|---|---|---|
 | `summary/notebooks/summary.ipynb`, `summary.run.json` | the agent or you; a run | yes | the Report notebook: where each number, figure, flow and table comes from |
 | `summary/claims.yaml` | the agent, by editing it | yes | the words: `title`, `subtitle`, `round`, `date`, `lead`, `context`, `claims`, `sections`, `questions`, `figures`, `steps`. No path and no typed number. A Judgement file |
-| `summary/claims.checked.json` | `report recheck` only | yes | the record of re-checks |
 | `summary/cache/summary.collected.json` | the cells of the Report notebook | no | what the last run of the notebook found |
-| `summary/cache/report.pending.json` | `report export`, `report check` | no | the findings of the last export |
-| `summary/results/report.html` | `report export`, nothing pending | yes | the Report |
-| `summary/results/report.report.provenance.json` | the same export | yes | the record of the Report |
+| `summary/cache/report.warnings.txt` | `report export` | no | every warning of the last export, one a line |
+| `summary/results/report.html` | `report export`, every time | yes | the Report |
+| `summary/results/report.report.provenance.json` | the same export | yes | the record of the Report; `params.problems` lists what was not in order when the page was written |
 | `summary/results/report/history/round-NNN.json`, `round-NNN.spec.yaml` | the same export | yes | the snapshot of a round (the second file is a copy of `claims.yaml`); what "changed since the previous round" is worked out from |
-| `summary/results/report.draft.html` | `report export`, something pending | yes | the Draft report. Removed by the next export with nothing pending |
-| `summary/results/report.draft.report.provenance.json` | the same export | yes | the record of the Draft. Removed with the Draft |
 
-- A Draft export leaves the record of the Report as it is, so that record always describes the Report on disk.
-  It puts one line at the top of the kept `report.html` saying that newer results exist. It writes no snapshot.
+- There is no Draft report and no record of re-checks (`docs/adr/0024-no-draft-report-the-export-always-writes-the-report.md`).
+  A Runbook made with an earlier version may still hold `summary/results/report.draft.html`, its record and
+  `summary/cache/report.pending.json`: the next export removes them. It may also hold
+  `summary/claims.checked.json`: nothing reads it, and it may be deleted.
 - To keep the pages out of version control, add `summary/results/report*.html` to `untracked:` in
   `runbook.yaml`.
-- The docs site copies `summary/results/report.html`. It does not copy a Draft, `claims.yaml` or
-  `claims.checked.json`.
+- The docs site copies `summary/results/report.html`. It does not copy `claims.yaml`, nor a Draft report or a
+  `claims.checked.json` that an earlier version left.
 - The status does not list the files of an export as results no notebook makes.
+
+### Optional keys of `claims.yaml`
+
+Each is optional; a file without them gives the page it always gave, and a key that is not known is an error.
+The same keys work in a `report.yaml`.
+
+| Key | Type | On the page |
+|---|---|---|
+| `kicker` | one line of text | above the title |
+| `key_counts` | list of `{value, label}` | a row of counts under the lead text; a value may be `{{num:<id>}}` |
+| `source` | one line of text (bold, code, links) | under the key counts |
+| `introduction` | mapping with `question`, `approach`, `follows` (each text) | the part "Introduction" after the summary. Without `question`, the lines of `prompt: summary:` of `runbook.yaml` stand under "The question"; without `approach`, the `result:` lines of `steps:` stand under "The approach". In these texts "Finding 2" or "Claim 2" becomes a link to the second claim |
+| `terms` | mapping `term: meaning`, or a list of `{term, meaning}` | a fold "Terms used on this page" at the end of the introduction |
+| `limits` | list of text | the part "What these results do not show", before the next steps. An entry that begins with `**bold words.**` shows them as its heading |
+| `claims[].glance` | text, one sentence | under the claim's title in "Claims at a glance" |
+| `claims[].strength` | `solid`, `suggestive` or `exploratory` | a tag with three dots beside the status; a line above the claims names the strengths in use |
+| `claims[].figure` | the id of a figure, or of a flow that has an image | that figure at full width under the statement; a click enlarges it. It leaves the small pictures of the claim's fold |
+| `claims[].look` | text (needs `figure`) | the line under that figure |
+| `claims[].crop` | two numbers from 0 to 1, such as `"0-0.55"` (needs `figure`) | only that part of the figure's width is shown; a click opens the whole figure |
+| `questions[].prompt` | text | a box with a Copy button under the question |
+| `questions[].settles` | text, one line | a line "Settles" under the question |
+
+The page keeps one order: summary (kicker, title, subtitle, lead text, claims at a glance, key counts, source),
+introduction, claims, `sections:`, figures, tables, limits, next steps, then changes, notebooks and provenance.
 
 ### The cells of the Report notebook
 
@@ -529,20 +550,21 @@ Text cells of the Report notebook are notes for its reader and are not carried i
 1. Runs the Report notebook in a fresh session, and only that notebook. A number whose table, column or row is
    missing is shown as `MISSING` and the other cells still run. Any other failure writes no page.
 2. Runs the checks of the page on what the cells found and on `claims.yaml`.
-3. Reads the notebook status and works out the findings: what changed since each claim was last checked.
-4. Nothing pending: writes the Report, the snapshot and the record, and removes a Draft. Something pending:
-   writes the Draft report and its record.
+3. Reads the notebook status and works out what is not in order behind the Report (the table under *What is
+   not in order*, below), and compares the findings with the snapshots of earlier exports.
+4. Writes the Report, the snapshot of the round and the record, every time. It removes a Draft report that an
+   earlier version left.
 5. Prints, in this order: one line saying that the Report notebook ran (its progress lines are printed only
    under `-v` and `--json`, and the last of them when the run stops); the check warnings, counted and worded as
    the Report page does at its top (`21 check warnings of 2 kinds`), with at most three examples of each kind,
-   a figure by its title; the notes (what the page shows under "1 note" or "2 notes"), each whole; the path of the full
-   list, `summary/cache/report.warnings.txt`; under `What changed since each Claim was last read:` one sentence
-   for each finding below the number and title of its Claim, with titles in place of ids (the ids, kinds and
-   hashes are in `pending` of `--json` and in the pending file); an empty line; then, as the last lines,
-   `Report written: <path>` with its round and what it shows (`6 Claims, 17 figures, 11 tables`), or `DRAFT report written: <path> (the last Report is kept at
-   <path>)` with the number of Claims marked and what to do next. For a Draft that is: ask the agent to read
-   the marked Claims again and export the Report, or record your own reading with `report recheck --by user`,
-   which is stored and shown and does not turn the Draft into the Report. Each command is printed with the
+   a figure by its title, and first among them one sentence for each thing that is not in order, with the
+   claims it stands behind and the command that fixes it; the notes (what the page shows under "1 note" or
+   "2 notes"), each whole; the path of the full list, `summary/cache/report.warnings.txt`; under `What changed
+   since round N:` (or `since the last export:` when the export writes the same round again) one line for each
+   number that moved and each claim that is new, gone, or whose status, statement or title changed; an empty
+   line; then, as the last lines, `Report written: <path>` with its round and what it shows (`6 Claims, 17
+   figures, 11 tables`), one line when some of the warnings say that something is not in order, and how to
+   open the page. Each command is printed with the
    `--runbook` that reaches the folder the export worked on (the name, or the path that was given when the
    name alone would lead to another folder), so that it can be run as printed.
 
@@ -550,12 +572,13 @@ The images of the page are encoded once and kept in `summary/cache/embedded/`, n
 file; an export after which no image changed encodes nothing, and an entry no figure uses is removed. The
 folder can be deleted at any time: the next export writes it again.
 
-Exit code 0 for both pages; `--strict` exits 4 for a Draft, which is still written, and the error message
-starts with the `DRAFT report:` line. Under `--json` the result
-holds `runbook`, `html`, `draft`, `is_draft`, `pending` (`claims`: findings for each claim id and for `lead`;
-`report`: findings that belong to no claim), `pending_file`, `round`, `previous_round`, `warnings`, `errors`,
-`record`, `history_files`, `copies`, `n_claims`, `n_marked`, `n_items`, `n_images`, `size_mb`, `next` (the
-commands for the agent), `next_steps` (the lines printed for a person) and `warnings_file`. Under `--json`
+Exit code 0 whenever the page was written. `--strict` exits 4 when something is not in order; the page is
+still written, and the error message starts with `Report written: <path>` and lists each such thing. Under
+`--json` the result
+holds `runbook`, `html`, `problems` (what is not in order), `what_changed` (plain lines) and `changed_since`
+("round N" or "the last export"), `round`, `previous_round`, `warnings`, `errors`,
+`record`, `history_files`, `copies`, `n_claims`, `n_items`, `n_images`, `size_mb`, `script_figures` and
+`warnings_file`. Under `--json`
 every warning is logged on its own line.
 
 `cartoagent report check --runbook NAME`, with no spec path, does steps 1 to 3 and 5 and writes no page. It
@@ -578,8 +601,8 @@ page has no Record, so nothing shows that cartoagent report export wrote it. Run
 --runbook NAME".
 
 Before it runs the Report notebook, `report export` (and `report check`) looks at every other notebook of the
-Runbook, required or not. When one was never run, or does not hold the outputs of its run, no page is written,
-neither a Report nor a Draft (exit 4): "no page was written: 1 notebook was never run, so the Report would
+Runbook, required or not. When one was never run, or does not hold the outputs of its run, no page is written
+(exit 4): "no page was written: 1 notebook was never run, so the Report would
 rest on results no notebook made: ... Run: cartoagent notebook run --out-of-date --all --runbook NAME, then
 cartoagent report export --runbook NAME". `report check` says "nothing was checked: ..." and ends with
 `cartoagent report check --runbook NAME`.
@@ -590,67 +613,38 @@ and for several "2 figures were drawn by the script common/04-scores/scripts/sco
 command: glomeruli.scores.png, infiltrate.scores.png. If one of them is a dot plot, crosstab, Sankey,
 composition bar chart or map, draw it with the command instead: cartoagent agents figures lists them."
 
-### Findings
+The export and `report check` also print notes that begin "note for the author" about the words: the page has
+no question (no `introduction: question:` and no `prompt: summary:` in `runbook.yaml`), no `limits:`, a lead
+text of more than about 110 words, or more than 6 claims of which some have no `strength:`. They are advice:
+they are not shown on the page, are not among `problems`, and `--strict` does not count them (on `report export` and on `report check`).
 
-A finding is `{kind, what, was, now, message}`. What a claim cites: every `{{num:}}` and `{{item:}}` in its
-statement, interpretation, caveats, `next` and evidence notes, and its `evidence` entries. The lead text,
-sections and questions are checked the same way under the id `lead`.
+### What is not in order
 
-| Kind | Found when | A re-check clears it |
+The export never holds the page back. What it finds behind the Report is given as warnings, and under `--json`
+as `problems`: each `{kind, what, now, message, claims}`, where `claims` are the ids of the claims it stands
+behind (`lead` for the lead text, sections and questions; empty when it reaches no claim). What a claim cites:
+every `{{num:}}` and `{{item:}}` in its statement, interpretation, caveats, `next` and evidence notes, and its
+`evidence` entries.
+
+| Kind | Found when | What takes it away |
 |---|---|---|
-| `never-checked` | no re-check by the agent is stored for the claim (a new claim, a renamed id, the first export) | yes |
-| `number-changed` | the number as displayed is not the text stored at the last check. A change past the digits displayed is not a finding | yes |
-| `number-source-changed` | the same text, read from another table, row or column | yes |
-| `quotes-changed` | the claim cites a number or figure it did not cite at the last check, or no longer cites one | yes |
-| `number-gone` | the table, column or row is missing, several rows match, or the words cite a number no cell defines | no: reword the claim or bring the number back |
-| `figure-data-changed` | the data hash of a figure, flow or full table is not the one stored at the last check | yes |
-| `judgement-changed` | the content of a Judgement file the claim rests on is not the content stored at the last check, or the claim started or stopped resting on the file | yes |
-| `judgement-older` | the status says the Judgement file is older than what it was based on, and a changed basis file does not have the hash stored at the last check. It needs the Record of the command that made the Judgement file: for a file with no such Record the export prints one warning and puts the same line in the notes of the page | yes; a later change of the basis brings it back |
-| `status-by-hand` | the status in `claims.yaml` is not the one stored at the last check | yes |
-| `claim-removed` | a claim with stored re-checks is no longer in `claims.yaml` | `report recheck --removed ID --note "..."` |
-| `not-clean` | a required notebook is out of date, fails or is `undeclared`; a display item is not `verified` or its newest rebuild differs; a result a claim reads was changed by hand | no: run or fix it |
+| `number-gone` | the table, column or row is missing, several rows match, or the words cite a number no cell defines. The page shows `MISSING` | point the cell at the right table, row and column, or reword what quotes the number |
+| `not-clean` | a required notebook is out of date, fails or is `undeclared`; a display item is not `verified` or its newest rebuild differs; a result a claim reads was changed by hand | run or fix it; the message gives the command |
 
-- **The data hash** of a figure covers every file it was made from with its sha256, the Dataset entries, and
-  the options of every step behind it except the drawing options: `colors`, `cmap`, `background_color`,
-  `scale_bar_color`, `opacity`, `dpi`, `cell_mm`, `panel_mm`, `print_width_mm`, `facet_height`, `font_size`,
-  `text_pt`, `legend`, `legend_ncol`, `legend_title`, `legend_merge`, `title`, `titles`, `xlabel`, `ylabel`,
-  `letters`, `first_letter`, `scale_bar`, `scalebar`, `no_scalebar_label`, `svg`, `format`. Every other option
-  counts as data. The pixels of an image are never compared.
-- For a figure made by a saved script (`nb.script`) the hash also covers the script and its command line
-  without `--out`, so any edit of the script counts as a change of the data.
-- A file that code of your own in a cell made has no record. In place of a data hash it gets the hash of that
-  notebook's code and of every file the notebook needs, so it counts as changed whenever either changed. A hand
-  edit of such a file is not found. The page marks it "made by code that is not a cartoagent command".
+- A warning about a notebook names the claims whose numbers and figures that notebook makes, directly or
+  through other notebooks.
 - A claim rests on a Judgement file when a cell `nb.judgement(path, claims=[...])` names it, when one of its
   numbers or figures is read from the file, or when a notebook behind its numbers and figures needs the file.
-- A finding about a notebook marks the claims whose numbers and figures that notebook makes, directly or
-  through other notebooks. One that reaches no claim is listed for the whole Report.
-- Not findings, shown as plain notes on the page: a new version of the tools, code of your own in a notebook, a
-  Judgement whose basis is not found, a result kept though it cannot be made again. An exploration notebook
-  that is out of date is not a finding either (one that holds no outputs of a run stops the export, as said
-  above).
-- A changed number or figure is found only after the notebooks ran again; before that the changed input shows
-  as `not-clean`. File times are never used.
+- Shown as plain notes on the page, and never among `problems`: a new version of the tools, code of your own
+  in a notebook, a Judgement file that is older than what it was based on, a Judgement whose basis is not
+  found (the export also prints one warning that names such files), a result kept though it cannot be made
+  again. An exploration notebook that is out of date gives nothing (one that holds no outputs of a run stops
+  the export, as said above).
+- File times are never used.
 
-### `report recheck`
-
-`cartoagent report recheck [--runbook NAME] --claim ID --note TEXT [--claim ID --note TEXT ...] [--notes
-FILE.yaml] [--all] [--removed ID] [--by {agent,user}]`
-
-- Runs no notebook and never changes `claims.yaml`.
-- Stores, for each named claim, one more entry in `claims.checked.json`: `date`, `by`, `note`, `status`,
-  `wording_sha256`, `numbers` (each with `display`, `value`, `tsv`, `row`, `col`), `figures` (each with `path`,
-  `data_sha256`, `image_sha256`), `judgements` (each with `path`, `sha256`, `record`, and `basis`: each basis
-  file with its sha256), `cleared` (the findings this takes away), `pending_key` and `tool`. Older entries are
-  kept. `removed` lists the claims taken out on purpose.
-- Clears only what the last export (or `report check`) listed. When `claims.yaml`, a number, a figure or a
-  notebook changed since, nothing is stored and the command exits 4 asking for another export.
-- Cannot clear `not-clean` or `number-gone`.
-- `--claim lead` is the lead text with the sections and questions. `--notes` takes a YAML mapping of claim id
-  to note. `--all` takes every claim with something pending, with one `--note`.
-- `--by user`: the entry is stored and shown in the Report as checked by the user. Findings are still worked
-  out against the newest entry by the agent, so the Draft mark stays until the agent has re-checked.
-- The command cannot know who typed it, and nothing checks that a note is true.
+**What changed** is worked out from the round snapshots: numbers by the text displayed (a change past the
+digits displayed is not listed), claims by id (added, taken out, status, statement, title), figures and tables
+by id, next steps. A figure that was made again from other data under the same id is not listed.
 
 ### `report convert`
 
@@ -666,10 +660,10 @@ the image a small copy in `summary/` was made from when the command cannot find 
 
 `report init`, `report check SPEC` and `report build SPEC` are the route for a page with no Runbook, for a
 Runbook of the earlier layout, and for a Runbook that already had a `summary/report.yaml` (and no
-`claims.yaml`) before it got notebooks. There the page is `summary/report.html`, and there is no Draft and no
-re-check. A new `report.yaml` is never started in a Runbook that has notebooks: `report init` and `report
+`claims.yaml`) before it got notebooks. There the page is `summary/report.html`, and nothing looks at notebooks. A new `report.yaml` is never started in a Runbook that has notebooks: `report init` and `report
 build` stop there, as said under `report export` above. Both may still write to an `--out` outside the Runbook's
-`summary/`; such a page is not the Report.
+`summary/`; such a page is not the Report. A `report.yaml` takes the optional keys listed under *Optional keys
+of `claims.yaml`*; its page has an introduction only when the spec gives one.
 
 ## Not built yet
 

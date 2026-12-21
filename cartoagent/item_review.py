@@ -595,7 +595,9 @@ def render(root, rows, references=(), runbook=None, written=None, item_captions=
         f"<!-- A working page written by cartoagent ({COMMAND}). Local only: never commit, promote or upload it. -->",
         "<!doctype html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f"<title>{escape(title)}</title>", f"<style>\n{style.CSS}\n</style>", "</head>", "<body>",
+        f"<title>{escape(title)}</title>",
+        f"<script>\n{style.THEME_SCRIPT}\n</script>",       # the theme, before the page is drawn; it shows the button
+        f"<style>\n{style.CSS}\n</style>", "</head>", "<body>",
         str(style.top_bar(REVIEW_PAGE, None, report=(root / _report_page()).is_file())),
         "<main>", "\n".join(body), "</main>",
         f'<footer class="foot">cartoagent wrote this page ({escape(COMMAND)}). It is written again only by that '

@@ -49,7 +49,7 @@ def cartoagent_lines(page):
 
 
 def test_page_has_the_commands(page, cartoagent_lines):
-    assert len(cartoagent_lines) >= 15
+    assert len(cartoagent_lines) >= 13
     other = [line for line in command_lines(page) if not line.startswith("cartoagent ")]
     assert other == ["python3 fill_first_look.py personal/kidney-first-look"]
 

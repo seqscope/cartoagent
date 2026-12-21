@@ -312,8 +312,8 @@ folder, so they resolve there as they do from the item folder.
 
 Nothing ever blocks: `figures items` (miniagent also `figures status`, the same list), cartoagent's `runbook
 check`, `runbook promote`, `report check` and `report export` warn about items that are not verified. A
-cartoagent Report marks each image that is a display item (verified, unchecked, differs, failed), and a display
-item that is not verified makes `report export` write a Draft report. A page built from a `report.yaml` also
+cartoagent Report marks each image that is a display item (verified, unchecked, differs, failed), and `report export`
+warns about a display item that is not verified. A page built from a `report.yaml` also
 marks a Sankey's static image and flags an image drawn again after it became a display item.
 
 ## What differs between the two tools

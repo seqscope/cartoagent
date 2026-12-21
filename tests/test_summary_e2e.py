@@ -5,26 +5,24 @@ The walk (`test_the_walk_...`):
 
   1. the Runbook on the old route (summary/report.yaml and the stand-in notebook), its notebooks run for real;
      the old page is built;
-  2. `report convert`, `report export` (every claim never checked), `report recheck --all`, `report export`;
+  2. `report convert`, `report export`: the Report at once, with nothing to approve (ADR 0024);
   3. the Report is compared with the old page in code: the numbers and where they are read, the round
      snapshot, the words of the page, the embedded images pixel by pixel, the flow and the tables;
-  4. each kind of substantial change is made the way it really happens (a cell of an upstream notebook is
-     edited, the notebooks are run clean, the Display item is accepted, export), and the kind of each finding
-     and the claim it marks are read from the export's result:
-       - a Judgement cell is added to the Report notebook        judgement-changed
-       - a caption edited and a claim reworded                  no Draft
-       - a status edited in claims.yaml                         status-by-hand; edited again between the export
-                                                                and the re-check: "export again"
-       - a code cell of a common notebook edited, not run       not-clean; the re-check is refused
-       - that notebook run (the seed of the tiles changed)      number-changed, figure-data-changed and
-                                                                judgement-older, and no not-clean
-       - the seed changed once more                             judgement-older again
-       - a data option of the step that draws the panel         figure-data-changed on its claims only
-       - a drawing option of that step                          no Draft
+  4. each kind of change is made the way it really happens (a cell of an upstream notebook is edited, the
+     notebooks are run clean, the Display item is accepted, export). Every export writes the Report; what the
+     export says about it is read from its result:
+       - a Judgement cell is added to the Report notebook        the Report, nothing said
+       - a caption edited and a claim reworded                  the Report, with the new words
+       - a status edited in claims.yaml                         the Report; the change is printed
+       - a code cell of a common notebook edited, not run       the Report, with `not-clean` warnings that name
+                                                                the notebooks to run; --strict exits 4
+       - that notebook run (the seed of the tiles changed)      a warning for the Display item until it is
+                                                                accepted; then the changed numbers are printed
+       - a data or drawing option of the step behind the panel  the Report
 
-Two more tests change a file by hand (a result table at a displayed digit; an image replaced): the finding is
-`not-clean`, never a changed number or figure, the re-check is refused, and only running the notebook that
-makes the file clears it.
+Two more tests change a file by hand (a result table at a displayed digit; an image replaced): the export
+writes the Report and warns (`not-clean`, "changed by hand"), and running the notebook that makes the file
+takes the warning away.
 """
 
 import base64
@@ -49,10 +47,6 @@ FLOW_NB = "common/03-flow/notebooks/03-flow.ipynb"
 PANEL_NB = "items/01-panel/notebooks/01-panel.ipynb"
 REPORT_NB = f"{shapes.SUMMARY_DIR}/{shapes.NOTEBOOK_FILE}"
 WHOLE = "(whole Report)"
-FIRST_NOTE = ("converted from report.yaml, round 1; every number and figure compared with the page of round 1 "
-              "and found the same")
-NOTE = "Read again against the tables and the figures; the claim stands as worded."
-KIND_1_2 = {"number-changed", "number-gone", "number-source-changed", "quotes-changed", "figure-data-changed"}
 
 
 # ------------------------------------------------------------------------------------------------ fixtures
@@ -90,20 +84,21 @@ def ok(got):
 
 
 def found(result):
-    """{claim id or WHOLE: [(kind, what)]} of an export's result, without the entries that have no finding."""
-    pending = result["pending"]
-    out = {cid: [(f["kind"], f["what"]) for f in fs] for cid, fs in pending["claims"].items() if fs}
-    if pending["report"]:
-        out[WHOLE] = [(f["kind"], f["what"]) for f in pending["report"]]
+    """{claim id or WHOLE: [(kind, what)]} of an export's result: what is not in order, by the claim it stands
+    behind (WHOLE: behind no claim in particular)."""
+    out = {}
+    for p in result["problems"]:
+        for cid in p["claims"] or [WHOLE]:
+            out.setdefault(cid, []).append((p["kind"], p["what"]))
     return out
 
 
 def kinds(result):
-    return {kind for fs in found(result).values() for kind, _ in fs}
+    return {p["kind"] for p in result["problems"]}
 
 
 def finding(result, claim_id, kind, what):
-    return next(f for f in result["pending"]["claims"][claim_id] if f["kind"] == kind and f["what"] == what)
+    return next(p for p in result["problems"] if p["kind"] == kind and p["what"] == what and claim_id in p["claims"])
 
 
 def edit_cell(notebook, old, new):
@@ -142,11 +137,6 @@ def collected_numbers(root):
     return {nid: n["display"] for nid, n in data["numbers"].items()}
 
 
-def checked_bytes(root):
-    path = shapes.files(root)["checked"]
-    return path.read_bytes() if path.is_file() else None
-
-
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -170,29 +160,31 @@ def first_run(run):
     run_and_accept(run)
 
 
-def report_is_there(root, result, err):
+def report_is_there(root, result, err, in_order=True):
+    """The export wrote the Report (it always does), and nothing of the Draft report of earlier versions."""
     f = shapes.files(root)
-    assert result["is_draft"] is False and found(result) == {}, found(result)
-    assert result["html"] == str(f["html"]) and f["html"].is_file() and not f["draft"].exists()
+    assert result["html"] == str(f["html"]) and f["html"].is_file() and not f["old_draft"].exists()
+    assert not f["old_pending"].exists() and not (f["claims"].parent / shapes.OLD_CHECKED_FILE).exists()
     assert f"Report written: {f['html']}" in [line.rstrip() for line in err.splitlines()]
-    assert "Newer results exist" not in f["html"].read_text(encoding="utf-8")
+    page = f["html"].read_text(encoding="utf-8")
+    assert "Newer results exist" not in page and "<title>DRAFT" not in page and "draft-banner" not in page
+    if in_order:
+        assert result["problems"] == [], found(result)
+    return page
 
 
-def recheck_all_then_report(root, run, note=NOTE):
-    res, _ = ok(run("report", "recheck", "--all", "--note", note, *AT))
-    assert res["checked"], "nothing was re-checked"
-    res, err = ok(run("report", "export", *AT))
-    report_is_there(root, res, err)
-    return res
+def strict_exits_4(run):
+    code, out, _ = run("report", "export", "--strict", *AT)
+    assert code == 4 and out["message"].startswith("Report written: ") and "not in order:" in out["message"], out
 
 
 # ------------------------------------------------------------------------------------------------ reading a page
 
 LEFT_OUT_SECTIONS = ("commands", "provenance")           # the Commands part and the Records part
-# the "checked" line of a claim; the notebook behind a figure and the control that copies its path; the note under
+# the notebook behind a figure and the control that copies its path; the note under
 # "The command this step ran"; the line that says where the words of the claims are kept
 # the check warnings by kind; the line that stays in view over a table
-LEFT_OUT_CLASSES = ("checked", "madeby", "copybtn", "hownote", "claims-kept", "warns", "tbl-from")
+LEFT_OUT_CLASSES = ("madeby", "copybtn", "hownote", "claims-kept", "warns", "tbl-from")
 VOID = {"meta", "img", "input", "br", "hr", "link"}
 # words the Report says differently from the page of the old route (old: new); the rest must be the same
 RENAMED = {
@@ -339,18 +331,12 @@ def test_the_walk_from_the_old_route_to_the_report_and_through_each_change(perso
     old_round = json.loads((old.summary / "report" / "history" / "round-001.json").read_text(encoding="utf-8"))
     spec_bytes = old.spec.read_bytes()
 
-    # ---- 2. convert, export (never checked), re-check, export
+    # ---- 2. convert, export: the Report, at once
     res, _ = ok(run("report", "convert", *AT))
     assert res["written"] is True and shapes.route(root) == "report" and old.spec.read_bytes() == spec_bytes
-    res, err = ok(run("report", "export", *AT))
-    assert res["is_draft"] is True and f["draft"].is_file() and not f["html"].exists()
-    assert found(res) == {cid: [("never-checked", cid)] for cid in ("c_size", "c_red", "c_names", shapes.LEAD_ID)}
-    assert shapes.OLD_SPEC_FILE in err and "is not read" in err         # the old spec is still there, and unused
-    res, _ = ok(run("report", "recheck", "--all", "--note", FIRST_NOTE, *AT))
-    assert [c["claim"] for c in res["checked"]] == ["c_size", "c_red", "c_names", shapes.LEAD_ID]
-    assert shapes.checked_problems(json.loads(f["checked"].read_text(encoding="utf-8"))) == []
     new_export, err = ok(run("report", "export", "--strict", *AT))
     report_is_there(root, new_export, err)
+    assert shapes.OLD_SPEC_FILE in err and "is not read" in err         # the old spec is still there, and unused
     code, out, _ = run("notebook", "status", "--strict", *AT)
     assert code == 0 and out["result"]["clean"] is True, out
     assert old.spec.read_bytes() == spec_bytes and (old.summary / "report.html").is_file()   # nothing old removed
@@ -359,7 +345,6 @@ def test_the_walk_from_the_old_route_to_the_report_and_through_each_change(perso
     # ---- 3. the Report is the page the old route made
     # check 1: the numbers, their displayed text, and the table, row and column each is read from
     new_check, _ = ok(run("report", "check", "--numbers", *AT))
-    assert new_check["is_draft"] is False
     assert new_check["numbers"] == old_check["numbers"]
     assert all(n["source"] and n["source"]["tsv"] == S.NUMBERS[n["id"]][0] for n in new_check["numbers"])
     # check 2: the findings as a round snapshot
@@ -390,9 +375,8 @@ def test_the_walk_from_the_old_route_to_the_report_and_through_each_change(perso
     assert all(w.split(": ", 1)[1].split(" is not")[0] in warns for w in not_item)
     assert sum(1 for w in old_page.words if _WARNING.match(w)) == 3      # the count and the two lines
     # ... and those parts on their own
-    assert old_page.left["checked"] == [] and old_page.left["madeby"] == []
-    assert len(new_page.left["checked"]) == 4 and all(FIRST_NOTE in line and "checked by the agent" in line
-                                                      for line in new_page.left["checked"])
+    assert old_page.left["madeby"] == []
+    assert 'class="checked"' not in new_text and "checked by" not in new_text
     not_checked = "Rebuilt by its notebook; not pixel-checked."         # said of a figure that is no display item
     # the cell of each step follows its notebook, as plain text (", cell 3")
     cells = [w for w in new_page.left["madeby"] if re.fullmatch(r", cell \d+", w)]
@@ -434,123 +418,90 @@ def test_the_walk_from_the_old_route_to_the_report_and_through_each_change(perso
     # ---- 4. a Judgement cell: report.yaml could not name the names table, so the converter wrote none
     assert "nb.judgement" not in f["notebook"].read_text(encoding="utf-8")
     add_cell_before(f["notebook"], "nb.claim(", f'nb.judgement("../{S.NAMES}", claims=["c_names"])')
-    res, _ = ok(run("report", "export", *AT))
-    assert found(res) == {"c_names": [("judgement-changed", S.NAMES)]}
-    ok(run("report", "recheck", "--claim", "c_names", "--note", NOTE, *AT))
     res, err = ok(run("report", "export", *AT))
     report_is_there(root, res, err)
 
-    # ---- g (words). a caption edited and a claim reworded without touching what it quotes: no Draft
+    # ---- words. a caption edited and a claim reworded: the Report, with the new words
     def reword(words):
         words["figures"]["panel"]["caption"] = "Tile a on the left, tile b on the right."
         claim_of(words, "c_size")["interpretation"] = "Pixel by pixel, the two tiles can be compared."
     edit_words(root, reword)
     res, err = ok(run("report", "export", *AT))
-    report_is_there(root, res, err)
-    page = f["html"].read_text(encoding="utf-8")
+    page = report_is_there(root, res, err)
     assert "Tile a on the left, tile b on the right." in page and "Pixel by pixel, the two tiles" in page
 
-    # ---- d. a status edited in claims.yaml
+    # ---- a status edited in claims.yaml: the Report says it at once, and the command prints the change
     edit_words(root, lambda words: claim_of(words, "c_red").update(status="supported"))
-    res, _ = ok(run("report", "export", *AT))
-    assert found(res) == {"c_red": [("status-by-hand", "c_red")]}
-    got = finding(res, "c_red", "status-by-hand", "c_red")
-    assert (got["was"], got["now"]) == ("partial", "supported")
-    assert f["draft"].is_file() and "Newer results exist" in f["html"].read_text(encoding="utf-8")
-    ok(run("report", "recheck", "--claim", "c_red", "--note", "Raised on purpose: the share is half.", *AT))
     res, err = ok(run("report", "export", *AT))
     report_is_there(root, res, err)
-    # ... and one edited after the export and before the re-check: the re-check is refused
-    edit_words(root, lambda words: claim_of(words, "c_names").update(status="partial"))
-    res, _ = ok(run("report", "export", *AT))
-    assert found(res) == {"c_names": [("status-by-hand", "c_names")]}
-    edit_words(root, lambda words: claim_of(words, "c_names").update(status="supported"))
-    kept = checked_bytes(root)
-    code, out, _ = run("report", "recheck", "--claim", "c_names", "--note", NOTE, *AT)
-    assert code == 4 and re.search(r"Run `cartoagent report export --runbook \S+` again", out["message"])
-    assert checked_bytes(root) == kept
-    res, _ = ok(run("report", "export", *AT))
-    got = finding(res, "c_names", "status-by-hand", "c_names")
-    assert (got["was"], got["now"]) == ("open", "supported")
-    recheck_all_then_report(root, run)
+    assert res["changed_since"] == "the last export"                   # claims.yaml names its round
+    assert len(res["what_changed"]) == 1 and res["what_changed"][0].endswith("status partial -> supported")
+    assert "What changed since the last export:" in err and res["what_changed"][0] in err
+    snap = json.loads((f["history"] / "round-001.json").read_text(encoding="utf-8"))
+    assert next(c for c in snap["claims"] if c["id"] == "c_red")["status"] == "supported"
+    # ... and changed back: again the Report, again said
+    edit_words(root, lambda words: claim_of(words, "c_red").update(status="partial"))
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(root, res, err)
+    assert res["what_changed"][0].endswith("status supported -> partial")
+    res, err = ok(run("report", "export", *AT))                         # nothing changed: nothing is said
+    assert res["what_changed"] == [] and "What changed" not in err
 
-    # ---- e. not clean: a code cell of a common notebook is edited and nothing is run
+    # ---- not clean: a code cell of a common notebook is edited and nothing is run
     numbers_1 = collected_numbers(root)
     edit_cell(tiles_nb, f"SEED = {NB.SEED}", "SEED = 7")
     res, err = ok(run("report", "export", *AT))
-    assert res["is_draft"] is True and kinds(res) == {"not-clean"}
+    report_is_there(root, res, err, in_order=False)
+    assert kinds(res) == {"not-clean"}
     marks = found(res)
     assert ("not-clean", TILES_NB) in marks["c_size"] and ("not-clean", PANEL_NB) in marks["c_size"]
     assert ("not-clean", TILES_NB) in marks["c_red"] and ("not-clean", FLOW_NB) in marks["c_red"]
     assert ("not-clean", TILES_NB) in marks[shapes.LEAD_ID]
     assert "c_names" not in marks                                       # nothing it rests on is made by a notebook
     assert marks[WHOLE] == [("not-clean", REPORT_NB)]
-    assert any(line.strip().startswith("cartoagent notebook run --out-of-date") for line in err.splitlines())
-    kept = checked_bytes(root)
-    for args in (["--all", "--note", NOTE], ["--claim", "c_size", "--note", NOTE]):
-        code, out, _ = run("report", "recheck", *args, *AT)
-        assert code == 4 and "cannot clear" in out["message"] and "nothing was stored" in out["message"], out
-    assert checked_bytes(root) == kept
+    # each warning names the command that fixes it, and the page lists the same at its top
+    assert f"cartoagent notebook run {TILES_NB} --runbook toy" in err
+    page = f["html"].read_text(encoding="utf-8")
+    assert f"{TILES_NB} is out of date" in page[page.index('<div class="warns"'):page.index('<section id="claims">')]
+    strict_exits_4(run)
 
-    # ---- a, b, c. the notebooks are run: the changes the new seed caused
+    # ---- the notebooks are run: the changes the new seed caused
     res, _ = ok(run("notebook", "run", "--out-of-date", "--all", *AT))
     assert res["failed"] == []
-    # the panel was drawn again and its kept image is the old one: not clean until it is accepted
-    res, _ = ok(run("report", "export", *AT))
+    # the panel was drawn again and its kept image is the old one: a warning until it is accepted
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(root, res, err, in_order=False)
     assert ("not-clean", "items/01-panel") in found(res)["c_size"]
-    assert "number-changed" in {kind for kind, _ in found(res)["c_red"]}
-    assert "not-clean" not in {kind for kind, _ in found(res)["c_red"]}
-    code, out, _ = run("figures", "verify", "01-panel", *AT)
-    assert code == 4 and out["result"]["items"][0]["result"] == "differs"
-    ok(run("figures", "accept", "01-panel", *AT))
-    res, _ = ok(run("report", "export", *AT))
+    assert "not-clean" not in {kind for kind, _ in found(res).get("c_red", [])}
+    assert "cartoagent figures verify 01-panel" in err
     numbers_2 = collected_numbers(root)
     changed = [nid for nid in numbers_1 if numbers_1[nid] != numbers_2[nid]]
     assert "red_a" in changed and "red_b" in changed and "size_a" not in changed
-    assert "not-clean" not in kinds(res)
-    marks = found(res)
-    # a: the numbers, on the claims that quote them
-    quoted_by_c_red = [nid for nid in ("share_a", "red_a", "red_b") if nid in changed]
-    assert [x for x in marks["c_red"] if x[0] == "number-changed"] == [("number-changed", n) for n in quoted_by_c_red]
-    for nid in quoted_by_c_red:
-        got = finding(res, "c_red", "number-changed", nid)
-        assert (got["was"], got["now"]) == (numbers_1[nid], numbers_2[nid])
-    assert [x for x in marks[shapes.LEAD_ID] if x[0] == "number-changed"] == \
-           [("number-changed", "share_a")] * ("share_a" in changed)
-    # b: the figures made from the tiles, each on the claims that quote it
-    assert marks["c_size"] == [("figure-data-changed", "panel")]        # the size it quotes did not change
-    assert [x for x in marks["c_red"] if x[0] != "number-changed"] == [
-        ("figure-data-changed", "flow"), ("figure-data-changed", "tile_a"), ("figure-data-changed", "tiles")]
-    assert ("figure-data-changed", "panel") in marks[shapes.LEAD_ID]
-    # c: the names table is older than the table it was made from
-    assert marks["c_names"] == [("judgement-older", S.NAMES)]
-    older_1 = finding(res, "c_names", "judgement-older", S.NAMES)
-    assert S.FLOW_TABLE in older_1["now"] and sha(root / S.FLOW_TABLE)[:12] in older_1["now"]
-    assert WHOLE not in marks
-    draft = f["draft"].read_text(encoding="utf-8")
-    assert "DRAFT" in draft and numbers_2["red_a"] in draft
-    recheck_all_then_report(root, run)
+    # the numbers that moved are printed, each with what it was and what it is
+    for nid in changed:
+        assert any(f"({nid}): {numbers_1[nid]} -> {numbers_2[nid]}" in line for line in res["what_changed"]), nid
+    assert numbers_2["red_a"] in f["html"].read_text(encoding="utf-8")
+    code, out, _ = run("figures", "verify", "01-panel", *AT)
+    assert code == 4 and out["result"]["items"][0]["result"] == "differs"
+    ok(run("figures", "accept", "01-panel", *AT))
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(root, res, err)
+    assert res["what_changed"] == []                                    # the numbers were said by the export before
 
-    # ---- c again. the basis changes once more: the same finding comes back
+    # ---- the basis changes once more
     edit_cell(tiles_nb, "SEED = 7", "SEED = 8")
     run_and_accept(run)
-    res, _ = ok(run("report", "export", *AT))
-    assert "not-clean" not in kinds(res)
-    assert found(res)["c_names"] == [("judgement-older", S.NAMES)]
-    older_2 = finding(res, "c_names", "judgement-older", S.NAMES)
-    assert older_2["was"] == older_1["now"] and older_2["now"] != older_1["now"]
-    assert ("number-changed", "red_a") in found(res)["c_red"]
-    recheck_all_then_report(root, run)
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(root, res, err)
+    assert any("(red_a): " in line for line in res["what_changed"])
 
-    # ---- b alone. a data option of the step that draws the panel (how many micrometres a pixel is)
+    # ---- a data option of the step that draws the panel (how many micrometres a pixel is)
     edit_cell(panel_nb, 'titles="a,b"', 'titles="a,b", um_per_px=0.5')
     run_and_accept(run)
-    res, _ = ok(run("report", "export", *AT))
-    assert found(res) == {"c_size": [("figure-data-changed", "panel")],
-                          shapes.LEAD_ID: [("figure-data-changed", "panel")]}
-    recheck_all_then_report(root, run)
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(root, res, err)
 
-    # ---- g (drawing). a drawing option of that step, run clean and accepted: no Draft
+    # ---- a drawing option of that step, run clean and accepted
     image = sha(root / NB.PANEL_PNG)
     edit_cell(panel_nb, 'titles="a,b"', 'titles="left,right"')
     run_and_accept(run)
@@ -569,21 +520,12 @@ def test_the_walk_from_the_old_route_to_the_report_and_through_each_change(perso
 
 @pytest.fixture
 def report(personal, run):
-    """The Runbook on the Report route with real results, every claim re-checked and the Report exported."""
+    """The Runbook on the Report route with real results and the Report exported."""
     fx = S.fixture_summary(personal)
     first_run(run)
-    res, _ = ok(run("report", "export", *AT))
-    assert set(kinds(res)) == {"never-checked"}
-    recheck_all_then_report(fx.root, run, note=FIRST_NOTE)
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(fx.root, res, err)
     return fx
-
-
-def cannot_be_rechecked(fx, run, claim_id):
-    kept = checked_bytes(fx.root)
-    for args in (["--claim", claim_id, "--note", NOTE], ["--all", "--note", NOTE]):
-        code, out, _ = run("report", "recheck", *args, *AT)
-        assert code == 4 and "cannot clear" in out["message"] and "nothing was stored" in out["message"], out
-    assert checked_bytes(fx.root) == kept
 
 
 def test_a_result_table_edited_at_a_displayed_digit_is_not_clean_and_not_a_changed_number(report, run):
@@ -594,13 +536,15 @@ def test_a_result_table_edited_at_a_displayed_digit_is_not_clean_and_not_a_chang
     table.write_text(made.replace("\t".join(row), "\t".join(row[:-1] + ["0.912345"])))
     assert table.read_text() != made
 
-    res, _ = ok(run("report", "export", *AT))
-    assert res["is_draft"] is True and collected_numbers(fx.root)["share_a"] == "0.912"
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(fx.root, res, err, in_order=False)
+    assert collected_numbers(fx.root)["share_a"] == "0.912"            # the page shows the table as it is now
     marks = found(res)
     assert marks["c_red"] == [("not-clean", S.FLOW_TABLE)] and marks[shapes.LEAD_ID] == [("not-clean", S.FLOW_TABLE)]
     assert finding(res, "c_red", "not-clean", S.FLOW_TABLE)["now"] == "changed by hand"
-    assert not (kinds(res) & KIND_1_2) and "c_size" not in marks
-    cannot_be_rechecked(fx, run, "c_red")
+    assert kinds(res) == {"not-clean"} and "c_size" not in marks
+    assert f"cartoagent notebook run {FLOW_NB} --runbook toy" in err
+    strict_exits_4(run)
 
     # running what is out of date is not enough: the notebook that makes the table is named and must be run
     code, out, _ = run("notebook", "run", "--out-of-date", "--all", *AT)
@@ -619,13 +563,14 @@ def test_an_image_replaced_by_hand_is_not_clean_and_not_a_changed_figure(report,
     Image.new("RGB", (NB.SIZE, NB.SIZE), "red").save(image)
     assert image.read_bytes() != made
 
-    res, _ = ok(run("report", "export", *AT))
-    assert res["is_draft"] is True and kinds(res) == {"not-clean"}
+    res, err = ok(run("report", "export", *AT))
+    report_is_there(fx.root, res, err, in_order=False)
+    assert kinds(res) == {"not-clean"}
     marks = found(res)
     assert marks["c_red"] == [("not-clean", NB.TILE_A)]
     assert finding(res, "c_red", "not-clean", NB.TILE_A)["now"] == "changed by hand"
     assert marks["c_size"] == [("not-clean", PANEL_NB)]                 # the panel is drawn from that image
-    cannot_be_rechecked(fx, run, "c_red")
+    strict_exits_4(run)
 
     code, out, _ = run("notebook", "run", "--out-of-date", "--all", *AT)
     assert code == 4 and TILES_NB in out["message"] and image.read_bytes() != made

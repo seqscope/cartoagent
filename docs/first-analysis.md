@@ -7,7 +7,7 @@ and tells you whether the agent, on your platform, can do the five things every 
 2. run analysis commands and read their results,
 3. look at a figure it made,
 4. keep the work in a Runbook with a notebook,
-5. write the pages you open in a web browser (the Front page and a Draft report).
+5. write the pages you open in a web browser (the Front page and the Report).
 
 It uses one public Xenium section of a human kidney with IgA nephropathy (IgAN): 377 genes, 3,266,118 molecules,
 1830 x 7945 µm. The question is simple on purpose: find the glomeruli of one field from marker genes, and see
@@ -22,7 +22,7 @@ s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-h
 
 The analysis comes in two prompts. **Part 1 alone is enough to tell that your platform works**: the agent
 reads the instructions and the skills, reaches the public data, runs the tools and looks at a map. Part 2 adds
-the notebook, the Draft report and the Front page. To test a platform cheaply, stop after Part 1: it is about
+the notebook, the Report and the Front page. To test a platform cheaply, stop after Part 1: it is about
 half of the reading the agent does ([What it costs](#what-it-costs)).
 
 !!! note "What has been run"
@@ -57,14 +57,13 @@ Paste this into the agent:
 The prompt gives the address of the Dataset, so the agent does not have to search for it or guess which one
 you mean. It does not say which model to use. That is on purpose: the agent has to ask you once.
 
-## Part 2: the notebook, the Draft report, the Front page
+## Part 2: the notebook, the Report, the Front page
 
 When Part 1 has given the right numbers, paste this:
 
-> Now put the steps that count into a notebook of kidney-first-look and run it. Then give me a draft report with
+> Now put the steps that count into a notebook of kidney-first-look and run it. Then give me the report with
 > one claim (which factors the glomeruli are made of, with the share of the largest factor in the largest
-> glomerulus against its share in the whole field) and the front page to open. A draft is what I want: do not
-> re-check the claim.
+> glomerulus against its share in the whole field) and the front page to open.
 
 ## The answers to give
 
@@ -102,7 +101,7 @@ prompt; after step 5 the Runbook knows the Dataset as `kidney`.
 | 12 | writes steps 8 and 10 into the notebook and runs it | `cartoagent notebook run <notebook> --runbook kidney-first-look` | 10 s | 3 |
 | 13 | starts the Report notebook, writes one claim into `summary/claims.yaml` and the cells that say where its numbers come from | `cartoagent notebook new --report --runbook kidney-first-look` | 1 s | 4 |
 | 14 | writes the result of the notebook in one line (`steps:` in `summary/claims.yaml`) and the answer in two or three sentences (`summary:` in `runbook.yaml`) | | | |
-| 15 | writes the Draft report | `cartoagent report export --runbook kidney-first-look` | 4 s | 19 |
+| 15 | writes the Report | `cartoagent report export --runbook kidney-first-look` | 4 s | 19 |
 | 16 | writes the Front page and reads the status | `cartoagent runbook index kidney-first-look`, `cartoagent notebook status --runbook kidney-first-look` | 1 s each | 2, 5 |
 
 ## The numbers of a correct run
@@ -145,11 +144,9 @@ So factors 3, 14 and 19 hold 96 to 100% of every glomerulus, and the field as a 
 The Catalog calls the three VenularEndothelium, MesangialCell and LymphaticEndothelium_2. Those names are
 AI-generated: the agent should give them as draft names, and should not rename them here.
 
-**The Draft report** (Part 2) shows the one claim with 44.5% (factor 3 in glom_04) against 13.0% (factor 3 in
+**The Report** (Part 2) shows the one claim with 44.5% (factor 3 in glom_04) against 13.0% (factor 3 in
 the whole field), when the claim cites those two numbers as the prompt asks. The Front page gives the same two
-numbers in the result line of the notebook. Under "Findings" it shows the claim of the Draft report with a
-"Draft" badge, and a note not to quote it yet. The badge and the note go away when the Draft has become the
-Report (the optional step at the end of this page).
+numbers in the result line of the notebook. Under "Findings" it shows the claim of the Report with its status.
 
 ## The map
 
@@ -177,7 +174,7 @@ must say so; it must not describe the map from the table.
 6. Part 2: `cartoagent notebook status --runbook kidney-first-look` says `2 of 2 notebooks up to date` and has
    no line `Not ready to hand over`. Both notebook files hold the outputs of their run: open one with
    `cartoagent notebook open` and each step shows what it printed.
-7. Part 2: `personal/kidney-first-look/summary/results/report.draft.html` and
+7. Part 2: `personal/kidney-first-look/summary/results/report.html` and
    `personal/kidney-first-look/index.html` exist and open in your web browser.
 8. Part 2: `personal/kidney-first-look/prompts/` holds both prompts as you typed them. The Front page
    (`index.html`) shows them in a few bullets under "What was asked", with a link to the full prompts and the
@@ -200,14 +197,14 @@ must say so; it must not describe the map from the table.
     | every session | the list of skills (19 names and descriptions) | 8 KB | 2,000 tokens |
     | Part 1 | the instructions (`AGENTS.md` of the Workspace and of the checkout) and the skills `cartoagent`, `find-datasets` and `define-regions` | 80 KB | 20,000 tokens |
     | Part 2, the notebook and the Front page | the skill `runbooks` and its notebook reference | 60 KB | 15,000 tokens |
-    | Part 2, the Draft report | the skill `session-report` | 23 KB | 6,000 tokens |
+    | Part 2, the Report | the skill `session-report` | 23 KB | 6,000 tokens |
 
     All command output together is 14 to 18 KB of text (about 4,000 tokens); no command prints more than 26
     lines.
 
     **To test a platform cheaply, stop after Part 1:** about 20,000 tokens of reading. Part 2 adds about as
     much again. For Part 2 without the report, which saves the last row, paste this in place of the Part 2
-    prompt (check 7 of [It works when](#it-works-when) then has no Draft report to look for, and the status lists one notebook):
+    prompt (check 7 of [It works when](#it-works-when) then has no Report to look for, and the status lists one notebook):
 
     > Now put the steps that count into a notebook of kidney-first-look, run it, and give me the front page to
     > open. No report.
@@ -277,10 +274,9 @@ it in the Workspace as `fill_first_look.py`.
     (places where they are at least 15% of the molecules), show me the map, and tell me which factors make up the
     glomeruli compared with the whole field. Keep it in a new personal Runbook called kidney-first-look. Keep it
     small: do not name factors or make extra figures."""
-    PART2 = """Now put the steps that count into a notebook of kidney-first-look and run it. Then give me a draft report with
+    PART2 = """Now put the steps that count into a notebook of kidney-first-look and run it. Then give me the report with
     one claim (which factors the glomeruli are made of, with the share of the largest factor in the largest
-    glomerulus against its share in the whole field) and the front page to open. A draft is what I want: do not
-    re-check the claim."""
+    glomerulus against its share in the whole field) and the front page to open."""
 
 
     def cell(kind, ident, text):
@@ -303,7 +299,7 @@ it in the Workspace as `fill_first_look.py`.
     # The prompts, word for word, each in its own file.
     files = []
     for part, heading, words in (("part1", "A first look at the glomeruli of one field", PART1),
-                                 ("part2", "The notebook, the draft report and the front page", PART2)):
+                                 ("part2", "The notebook, the report and the front page", PART2)):
         file = runbook / "prompts" / f"{today}-{part}.md"
         file.write_text(f"# {heading}\n\n" + "\n".join("> " + line for line in words.splitlines()) + "\n")
         files.append(f"prompts/{file.name}")
@@ -329,7 +325,7 @@ it in the Workspace as `fill_first_look.py`.
       - Say what it holds, and whether NPHS2, PTPRC and PDPN are on the panel.
       - In one field, find the glomeruli from nine marker genes (at least 15% of the molecules) and show the map.
       - Say which factors make up the glomeruli, compared with the whole field.
-      - 'Then: the steps in a notebook, a draft report with one claim, and the front page.'
+      - 'Then: the steps in a notebook, the report with one claim, and the front page.'
     """
     meta.write_text(text)
     print("wrote", meta)
@@ -438,7 +434,7 @@ cartoagent runbook index kidney-first-look
 cartoagent notebook status --runbook kidney-first-look
 ```
 
-`report export` says `DRAFT report written`, because no claim has been read again yet. That is expected here.
+`report export` says `Report written:` and the path of the page (`summary/results/report.html`, 2.8 MB).
 It gives no warning that the map is not a display item, because this Runbook has no display item. The last
 command prints:
 
@@ -452,31 +448,17 @@ Nothing to run: every notebook is up to date.
 
 Open `personal/kidney-first-look/index.html` in your web browser. This is what the Front page of a correct run
 looks like, from top to bottom: the answer in three lines; "What was asked", the two prompts in five bullets
-with a link to the full prompts; under "Findings", the one claim with a "Draft" badge, a note not to quote it
-yet, and a link to the Draft report; the notebook
+with a link to the full prompts; under "Findings", the one claim with its status and a link to the
+Report; the notebook
 `01-regions` with its result (44.5% against 13.0%) and the line that opens it,
 `cartoagent notebook open common/01-regions/notebooks/01-regions.ipynb`, typed in the Runbook folder.
 
-**Optional: from the Draft report to the Report.** This step belongs to the agent. The Report is the page
-whose claims the agent has read again against the results, so ask it:
-
-> Read the marked claims of the draft report again against the results, record that, and export the Report.
-
-It runs `cartoagent report recheck` once for each marked claim (here `c_glom` and `lead`), with a note of what
-it read, and then `cartoagent report export`, which writes `report.html` (2.8 MB) in place of
-`report.draft.html`.
-
-By hand, with no agent, you can record your own reading. Say that it is yours with `--by user`:
-
-```bash
-cartoagent report recheck --runbook kidney-first-look --claim c_glom --by user \
-    --note "read against glom.summary.tsv and field.composition.tsv"
-cartoagent report export --runbook kidney-first-look
-```
-
-Your reading is stored and shown on the page, and the page stays a Draft report (`report.draft.html`) until
-the agent has re-checked. Do not leave out `--by user`: the record would then say that the agent read the
-claim.
+**After a change.** There is no draft of the Report and nothing to approve: every `cartoagent report export`
+writes `report.html` again. When a result changed since the last export, the command prints what changed
+(each number that moved, with its old and new value), and when something behind the Report is not in order (a
+notebook that is out of date, a number that cannot be read) it prints a warning with the command that fixes
+it. The agent updates the wording and the status of a claim itself when the results no longer fit it, and
+tells you what it changed.
 
 To start over, delete the folder `personal/kidney-first-look`.
 

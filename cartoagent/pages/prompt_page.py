@@ -35,12 +35,14 @@ PAGE = PROMPT_PAGE
 REUSE = "To ask the same of your own data, copy the prompt and change the dataset and the names in it."
 
 CSS = """
-.sub { color: var(--muted); margin-top: 0; }
-.label { color: var(--muted); font-weight: 400; font-size: 1.1rem; }
-.prompt { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .4rem 1.1rem;
-  margin: .6rem 0 1rem; }
-.fname { color: var(--muted); font-size: .85rem; margin: .8rem 0 0; }
-.reuse { margin-top: 1rem; }
+h1 { font-size: clamp(28px, 3.1vw, 40px); }
+.sub { font: 400 15px/1.5 var(--sans); color: var(--muted); margin: 14px 0 0; }
+.label { font: 400 18px/1.3 var(--sans); color: var(--muted); }
+.prompt { background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0;
+  padding: 18px 24px 10px; margin: 12px 0 22px; max-width: 46em; }
+.prompt h2 { border-top: 0; padding-top: 0; margin: 1.2rem 0 .5rem; font-size: 24px; }
+.fname { color: var(--muted); font: 400 14px/1.4 var(--sans); margin: 18px 0 0; }
+.reuse { margin-top: 26px; font: 400 16px/1.5 var(--sans); color: var(--muted); }
 """.strip()
 
 _QUOTE = re.compile(r"^ {0,3}> ?(.*)$")

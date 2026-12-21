@@ -32,8 +32,9 @@ def gp(monkeypatch):
 
 
 def test_the_hook_uses_the_file_names_of_the_report_and_the_pages(gp):
-    assert set(gp._REPORT_WORKING_FILES) == {shapes.CLAIMS_FILE, shapes.CHECKED_FILE, shapes.DRAFT_HTML,
-                                             shapes.DRAFT_RECORD_FILE}
+    # the words of the Report, and three files an earlier version wrote that a Runbook may still hold
+    assert set(gp._REPORT_WORKING_FILES) == {shapes.CLAIMS_FILE, shapes.OLD_CHECKED_FILE, shapes.OLD_DRAFT_HTML,
+                                             shapes.OLD_DRAFT_RECORD_FILE}
     assert gp._REPORT_PAGE == shapes.REPORT_HTML
     from cartoagent import pages
     assert gp._FRONT_PAGE == getattr(pages, "FRONT_PAGE", "index.html")

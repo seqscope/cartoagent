@@ -144,7 +144,7 @@ To make its results again on your computer:
 ```
 
 `report export` prints the path of the Report it wrote (`summary/results/report.html`). When a result came out
-differently on your machine, it writes a Draft report (`report.draft.html`) instead and lists what changed.
+differently on your machine, it still writes the Report, and prints what changed.
 
 ## 5. Your own investigation
 
@@ -213,8 +213,8 @@ What happens next:
 Ask the agent to **"write the Report"**: it writes the findings into `summary/claims.yaml`, says in the Report
 notebook where each number and figure comes from, and exports `summary/results/report.html` (skill
 `session-report`), a self-contained local page with the claims, the numbers from their tables and the figures.
-When results change later, the next export is a Draft report that marks the claims concerned, until the agent has
-read each of them again and recorded that with a note ([Working with notebooks](guides/notebooks.md#the-report)).
+When results change later, the next export writes the Report again and prints what changed; the agent updates
+the claims that no longer fit and tells you what it changed ([Working with notebooks](guides/notebooks.md#the-report)).
 To read the result, open `index.html` in the Runbook folder: it shows your prompt, the answer and the findings,
 and links to the Report. Then:
 

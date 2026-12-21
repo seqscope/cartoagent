@@ -229,8 +229,8 @@ an error code when the item is not verified):
   with their state.
 - `cartoagent report export` and `cartoagent report check` warn about each display item that is not verified.
   In a Runbook that has at least one display item they also warn about each image of the Report that is not
-  one; in a Runbook with none they do not. A display item that is not verified makes the
-  export a Draft report until `figures verify` passes ([Working with notebooks](notebooks.md#the-report)).
+  one; in a Runbook with none they do not. A display item that is not verified gives a warning at every
+  export until `figures verify` passes ([Working with notebooks](notebooks.md#the-report)).
 - The Report shows a small mark under each image that is a display item: *verified* with its date, *unchecked*,
   *differs* or *failed*.
 - An image that is not a display item may still be shown in the Report, and a claim may rest on it. In a

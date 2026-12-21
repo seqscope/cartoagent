@@ -62,7 +62,7 @@ def test_the_trail_clicked_in_a_browser(trail_env, run_json):
             assert all(ok for _, ok in shown), (rel, shown)
             for url in sorted(set(links)):
                 if not url.startswith("file:"):
-                    assert rel in (E.REPORT, E.DRAFT), (rel, url)      # only the Report names a web address
+                    assert rel == E.REPORT, (rel, url)      # only the Report names a web address
                     continue
                 target = _path(url)
                 assert target.is_file(), f"{rel}: {url}"

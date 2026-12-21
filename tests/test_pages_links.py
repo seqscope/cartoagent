@@ -283,7 +283,8 @@ def test_the_page_holds_nothing_of_this_computer_or_this_moment(rb):
     for word in ("@import", "url(", "fetch(", "XMLHttpRequest", "innerHTML", "eval(", "document.write",
                  "querySelector('#"):
         assert word not in html, word
-    assert html.count("<script") == 1 and '<script src="' not in html          # one inline script, nothing read
+    # two inline scripts (the theme in the head, the page's own at the end), nothing read
+    assert html.count("<script") == 2 and '<script src="' not in html
     assert "status.js" not in html
     assert "getElementById" in html
 

@@ -5,235 +5,516 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="cartoagent report">
 <title>toy: findings</title>
-<style>
-/* ma report: single-file findings report. Light/dark via tokens; no external fonts. */
-:root {
-  --bg: #fbfaf8; --surface: #ffffff; --surface-2: #f3f1ed; --border: #dedad3;
-  --text: #1d1c1a; --muted: #5f5b54; --faint: #8a857c;
-  --accent: #2856b8; --accent-soft: #e6ecfa; --hl: #fff3b0;
-  --ok: #1e7a3c; --ok-bg: #e2f3e7; --warn: #8a5a00; --warn-bg: #fbefd2;
-  --bad: #b3261e; --bad-bg: #fbe3e1; --open: #4a5568; --open-bg: #e9ecf1;
-  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.05);
-  --code-bg: #f4f2ee;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
-    --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
-    --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
-    --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
-    --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
-    --shadow: 0 1px 2px rgba(0,0,0,.4); --code-bg: #232321; color-scheme: dark;
+<script>
+/* cartoagent pages: the theme. It stands in the head of the Report, the Front page and the Prompt page, so the
+   page is drawn once, in the right colours. The page follows the system setting until the reader chooses:
+   ?theme=dark|light in the address, then the saved choice (localStorage "report-theme", shared by the pages),
+   else nothing is set and the style follows the system. The button #theme-btn names the theme a click switches
+   to. Without scripts the page still follows the system and the button stays hidden. */
+(function () {
+  "use strict";
+  var KEY = "report-theme", root = document.documentElement, t = null;
+  function ok(v) { return v === "dark" || v === "light"; }
+  try { t = new URLSearchParams(location.search).get("theme"); } catch (e) { t = null; }
+  if (!ok(t)) { try { t = localStorage.getItem(KEY); } catch (e) { t = null; } }
+  if (ok(t)) { root.setAttribute("data-theme", t); }
+  var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function now() { return root.getAttribute("data-theme") || (mq && mq.matches ? "dark" : "light"); }
+  function start() {
+    var b = document.getElementById("theme-btn");
+    if (!b) { return; }
+    var w = b.querySelector(".w") || b;
+    function show() { w.textContent = now() === "dark" ? "Light" : "Dark"; }
+    b.hidden = false;
+    show();
+    b.addEventListener("click", function () {
+      var next = now() === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem(KEY, next); } catch (e) { /* storage blocked: the choice lasts for this page */ }
+      show();
+      try { document.dispatchEvent(new Event("themechange")); } catch (e) { /* old browser */ }
+    });
+    if (mq && mq.addEventListener) { mq.addEventListener("change", show); }
   }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", start); } else { start(); }
+})();
+</script>
+<style>
+/* The colours and the type of every page cartoagent writes for a Runbook (the Report, the Front page, the Prompt
+   page). This is the one place they are set: report/render.py puts this file in front of report.css, and
+   pages/style.py in front of its own style.
+   Each colour is written once as light-dark(light, dark). The page follows the system setting; the theme
+   button (theme.js) writes data-theme="light" or "dark" on <html>, which fixes the scheme. A figure always
+   stands on a white plate (--card), in both themes. Print is always light. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfaf6, #121316);            /* the paper */
+  --surface: light-dark(#ffffff, #1b1d22);       /* controls and boxes on the paper */
+  --surface-2: light-dark(#f2f0e8, #23262c);     /* a quieter ground: hover, code, a prompt box */
+  --border: light-dark(#dcd8cc, #32343a);        /* thin rules */
+  --rule-strong: light-dark(#1b1a17, #ece9e2);   /* the rule above a section */
+  --text: light-dark(#1b1a17, #ece9e2);
+  --muted: light-dark(#57534b, #aca89f);
+  --faint: light-dark(#6f6a60, #918d84);
+  --accent: light-dark(#3538a8, #aeb3ff);
+  --accent-soft: light-dark(#e4e5fa, #272b5c);
+  --hl: light-dark(#fff1a8, #5a4b0e);            /* the row or place a link points at */
+  --ok: light-dark(#1c6b43, #7bd6a4);    --ok-bg: light-dark(#e0f0e6, #16301f);      /* Supported */
+  --warn: light-dark(#855600, #e9b95e);  --warn-bg: light-dark(#f6ead0, #382b10);    /* Partial */
+  --bad: light-dark(#a5271e, #ff9a8b);   --bad-bg: light-dark(#f8e2de, #401f1b);     /* Not supported */
+  --open: light-dark(#535a63, #b6bcc6);  --open-bg: light-dark(#e8eaed, #2a2d33);    /* Open */
+  --code-bg: light-dark(#f2f0e8, #1e2025);
+  --card: #ffffff; --card-ink: #1b1a17; --card-muted: #57534b;      /* the plate under a figure: never dark */
+  --plate-edge: light-dark(#dcd8cc, #000000);
+  --shadow: 0 1px 2px light-dark(rgba(30,25,10,.06), rgba(0,0,0,.5)),
+            0 12px 32px -18px light-dark(rgba(30,25,10,.25), rgba(0,0,0,.9));
+  --serif: "Iowan Old Style", Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font: var(--sans);
+  --page: 1176px; --gap: 24px; --pad: 32px;
 }
-:root[data-theme="dark"] {
-  --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
-  --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
-  --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
-  --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
-  --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
-  --shadow: 0 1px 2px rgba(0,0,0,.4); --code-bg: #232321; color-scheme: dark;
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (max-width: 1020px) { :root { --pad: 24px; } }
+@media (max-width: 720px) { :root { --pad: 18px; --gap: 16px; } }
+@media print { :root, :root[data-theme] { color-scheme: light; --shadow: 0 0 0 transparent; } }
+
+/* the theme button of the top bar: it names the theme a click switches to; hidden until the script runs */
+.theme-btn { flex: none; font: 500 14px/1 var(--sans); color: var(--text); background: none;
+  border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px 8px 11px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.theme-btn[hidden] { display: none; }
+.theme-btn:hover { border-color: var(--muted); }
+.theme-btn .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--text);
+  background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
+
+/* the status of a claim as a tag: a colour, a sign and always its word */
+.pill, .badge.supported, .badge.partial, .badge.not-supported, .badge.open {
+  display: inline-flex; align-items: center; gap: 7px; font: 600 14px/1 var(--sans); white-space: nowrap;
+  padding: 6px 11px 6px 8px; border-radius: 999px; color: var(--tc); background: var(--tb); }
+.pill::before, .badge.supported::before, .badge.partial::before, .badge.not-supported::before, .badge.open::before {
+  content: var(--sign); display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--tc); color: var(--tb); font: 700 11px/1 var(--sans); }
+.st-supported, .badge.supported { --tc: var(--ok); --tb: var(--ok-bg); --sign: "\2713"; }
+.st-partial, .badge.partial { --tc: var(--warn); --tb: var(--warn-bg); --sign: "\00BD"; }
+.st-not-supported, .badge.not-supported { --tc: var(--bad); --tb: var(--bad-bg); --sign: "\2715"; }
+.st-open, .badge.open { --tc: var(--open); --tb: var(--open-bg); --sign: "?"; }
+@media print { .theme-btn { display: none; } .pill, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+/* cartoagent report: one self-contained page. The colours and fonts are set in tokens.css, which stands in front
+   of this file. Reading text is serif at 18px; labels, controls and tables are sans; nothing is under 14px.
+   Prose is held to about 70 characters a line; figures and tables use the page width. */
 * { box-sizing: border-box; }
-html { scroll-padding-top: 64px; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
-  -webkit-font-smoothing: antialiased; }
-a { color: var(--accent); }
-code, pre { font-family: var(--mono); font-size: .88em; }
-code { background: var(--code-bg); padding: .05em .3em; border-radius: 4px; }
-h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
-h2 { font-size: 1.45rem; margin: 0 0 .75rem; }
-h3 { font-size: 1.1rem; }
-h4 { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-  margin: 1rem 0 .4rem; }
-p { margin: .5rem 0; }
-button { font: inherit; color: inherit; }
+html { scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.62 var(--serif);
+  text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+code, pre { font-family: var(--mono); font-size: max(14px, .86em); }
+code { background: var(--code-bg); padding: .08em .32em; border-radius: 4px; overflow-wrap: anywhere; }
+pre code { background: none; padding: 0; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.14; margin: 0; letter-spacing: -.012em;
+  text-wrap: balance; }
+h4 { font: 600 14px/1.3 var(--sans); text-transform: uppercase; letter-spacing: .09em; color: var(--muted);
+  margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .9em; }
+button, input, select { font: inherit; color: inherit; }
+img { max-width: 100%; }
 
+/* ---------- the top bar: the contents of the page; the part in view is marked (report.js) ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
-.topbar-in { max-width: 1280px; margin: 0 auto; padding: .5rem 16px; display: flex; gap: 1rem;
-  align-items: center; }
-.topbar .brand { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 34ch; }
-.toc { display: flex; gap: .15rem; overflow-x: auto; flex: 1; scrollbar-width: none; }
-.toc a { color: var(--muted); text-decoration: none; padding: .3rem .55rem; border-radius: 6px;
-  white-space: nowrap; font-size: .9rem; }
-.toc a:hover { background: var(--surface-2); color: var(--text); }
-.iconbtn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
-  padding: .3rem .6rem; cursor: pointer; font-size: .85rem; white-space: nowrap; }
-.iconbtn:hover { background: var(--surface-2); }
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: calc(var(--page) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); display: flex;
+  gap: 18px; align-items: center; min-height: 52px; }
+.topbar .brand { font: 600 14px/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 26ch; padding-right: 18px; border-right: 1px solid var(--border); }
+.toc { display: flex; gap: 4px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
+.toc::-webkit-scrollbar { display: none; }
+.toc a { font: 500 14px/1 var(--sans); color: var(--muted); text-decoration: none; white-space: nowrap;
+  padding: 19px 10px 17px; border-bottom: 2px solid transparent; }
+.toc a:hover { color: var(--text); }
+.toc a[aria-current="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.iconbtn { font: 500 14px/1 var(--sans); border: 1px solid var(--border); background: none; border-radius: 999px;
+  padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+.iconbtn:hover { border-color: var(--muted); }
 
-main { max-width: 1280px; margin: 0 auto; padding: 0 16px 6rem; }
-section { padding: 2.2rem 0 .5rem; border-bottom: 1px solid var(--border); }
-section:last-child { border-bottom: 0; }
-.hero { padding: 2rem 0 1rem; }
-.hero h1 { font-size: 1.9rem; letter-spacing: -.01em; }
-.hero .sub { color: var(--muted); font-size: 1.05rem; margin-top: .3rem; }
-.meta-line { color: var(--faint); font-size: .85rem; margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
-.prose { max-width: 78ch; }
-.prose ul, .prose ol { padding-left: 1.3rem; margin: .4rem 0; }
-.badge { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent); font-weight: 600; vertical-align: middle; }
+/* ---------- the page ---------- */
+main { max-width: calc(var(--page) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad) 96px;
+  --off: calc((100% + var(--gap)) / 6); }
+section { padding-top: 76px; }
+section > h2 { font-size: clamp(28px, 3vw, 38px); border-top: 2px solid var(--rule-strong); padding-top: 18px;
+  margin-bottom: 28px; }
+.label { font: 600 14px/1.3 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.prose { max-width: 34em; }
+.prose ul, .prose ol { padding-left: 1.2em; margin: .4em 0 .9em; }
+.prose li { margin: 0 0 .35em; }
+.prose > :last-child { margin-bottom: 0; }
+.badge { display: inline-block; font: 600 14px/1.2 var(--sans); padding: 4px 10px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); vertical-align: middle; }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
-.ditem { font-size: .75rem; padding: .02rem .4rem; border-radius: 999px; border: 1px solid var(--border); }
+.ditem { font: 600 14px/1.2 var(--sans); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
 .ditem.verified { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
 .ditem.unchecked { background: var(--open-bg); color: var(--open); border-color: transparent; }
 .ditem.differs, .ditem.failed { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
-.note-local { font-size: .82rem; color: var(--faint); }
+.note-local { font: 400 15px/1.5 var(--sans); color: var(--muted); }
+code.note-local { font-family: var(--mono); font-size: 14px; }
+.src { font: 400 14px/1.45 var(--sans); color: var(--muted); }
 
-.strip { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
-.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  padding: .55rem .9rem; min-width: 8.5rem; }
-.stat .n { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.stat .l { font-size: .8rem; color: var(--muted); }
-.ctx { border-collapse: collapse; margin: .8rem 0; font-size: .92rem; }
-.ctx th { text-align: left; color: var(--muted); font-weight: 500; padding: .2rem 1rem .2rem 0; vertical-align: top; white-space: nowrap; }
-.ctx td { padding: .2rem 0; }
+/* ---------- the head: title, subtitle; then the answer with the claims at a glance ---------- */
+.hero { padding: 44px 0 0; }
+.hero h1 { font-size: clamp(34px, 4.35vw, 58px); line-height: 1.06; letter-spacing: -.022em; max-width: 19em; }
+.hero h1.long { font-size: clamp(28px, 3.1vw, 42px); line-height: 1.12; max-width: 26em; }
+.hero .sub { font: 400 20px/1.45 var(--sans); color: var(--muted); max-width: 44em; margin-top: 18px; }
+.meta-line { font: 400 14px/1.5 var(--sans); color: var(--muted); margin-top: 16px; display: flex; flex-wrap: wrap;
+  gap: 4px 20px; }
+#summary { padding-top: 34px; }
+.answer-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap);
+  align-items: start; }
+.answer { grid-column: 1 / 7; padding-right: 20px; }
+.answer:only-child { grid-column: 1 / 10; }
+.answer > h2 { font: 600 14px/1.3 var(--sans); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 12px; }
+.lead { font-size: 23px; line-height: 1.46; max-width: none; }
+.lead.long { font-size: 19px; line-height: 1.58; }
+.answer:only-child .lead { max-width: 32em; }
+.lead strong { color: var(--accent); font-weight: 700;
+  background: linear-gradient(transparent 64%, var(--accent-soft) 64%, var(--accent-soft) 94%, transparent 94%); }
+.glance { grid-column: 7 / 13; }
+.glance .label { display: block; padding-bottom: 10px; border-bottom: 2px solid var(--rule-strong); }
+.glance ol { list-style: none; margin: 0; padding: 0; }
+.glance li { border-bottom: 1px solid var(--border); }
+.glance a { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 10px; align-items: start;
+  padding: 11px 0 12px; text-decoration: none; color: var(--text); }
+.glance a:hover .g-claim { color: var(--accent); }
+.g-n { font: 700 18px/1.35 var(--serif); color: var(--muted); font-variant-numeric: tabular-nums; }
+.g-claim { font: 700 18px/1.35 var(--serif); }
+.glance .pill { margin-top: 1px; }
+.ctx { border-collapse: collapse; margin: 4px 0 8px; font: 400 15px/1.5 var(--sans); }
+.ctx th { text-align: left; color: var(--muted); font-weight: 600; padding: 7px 28px 7px 0; vertical-align: top;
+  white-space: nowrap; }
+.ctx td { padding: 7px 0; max-width: 46em; }
 
-.pill { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .03em;
-  text-transform: uppercase; border-radius: 999px; padding: .12rem .55rem; white-space: nowrap; }
-.st-supported { color: var(--ok); background: var(--ok-bg); }
-.st-partial { color: var(--warn); background: var(--warn-bg); }
-.st-not-supported { color: var(--bad); background: var(--bad-bg); }
-.st-open { color: var(--open); background: var(--open-bg); }
-
-.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 1rem; align-items: center; }
-.chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
-  padding: .2rem .7rem; cursor: pointer; font-size: .85rem; }
-.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-.search { border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  border-radius: 8px; padding: .3rem .6rem; font: inherit; font-size: .9rem; min-width: 14rem; }
-
-.claim { background: var(--surface); border: 1px solid var(--border); border-left-width: 4px;
-  border-radius: 10px; padding: 1rem 1.2rem; margin: 0 0 1rem; box-shadow: var(--shadow); }
-.claim[data-status="supported"] { border-left-color: var(--ok); }
-.claim[data-status="partial"] { border-left-color: var(--warn); }
-.claim[data-status="not-supported"] { border-left-color: var(--bad); }
-.claim[data-status="open"] { border-left-color: var(--open); }
-.claim > header { display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap; }
-.claim .stmt { font-size: 1.02rem; max-width: 80ch; }
-.claim .chg { font-size: .75rem; color: var(--accent); }
-.claim .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 2rem; }
-@media (max-width: 860px) { .claim .cols { grid-template-columns: minmax(0, 1fr); } }
-.ev-thumbs { display: flex; flex-wrap: wrap; gap: .5rem; }
-.thumb { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 0;
-  cursor: zoom-in; width: 148px; text-align: left; overflow: hidden; }
-.thumb img { width: 100%; height: 104px; object-fit: contain; display: block; background: #000; }
-.thumb span { display: block; font-size: .74rem; padding: .25rem .4rem; color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev-list { list-style: none; padding: 0; margin: .3rem 0; }
-.ev-list li { padding: .3rem 0; border-top: 1px dashed var(--border); font-size: .94rem; }
-.ev-list li:first-child { border-top: 0; }
-.num { font-variant-numeric: tabular-nums; font-weight: 650; text-decoration: none;
-  border-bottom: 1px dotted currentColor; }
-.num.lit { color: var(--warn); border-bottom-style: dashed; }
-.src { color: var(--faint); font-size: .8rem; }
-.caveats li { color: var(--muted); }
-
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
-.card { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); }
-.card.wide { grid-column: 1 / -1; }
-.card .media { background: #0b0b0b; display: flex; align-items: center; justify-content: center;
-  height: 230px; cursor: zoom-in; }
-.card .media img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-.card figcaption { padding: .7rem .9rem .8rem; font-size: .9rem; }
-.card figcaption .t { font-weight: 650; }
-.card .cap { color: var(--muted); }
-.card .row { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: center; margin-top: .4rem;
-  font-size: .82rem; color: var(--faint); }
-.card .row label { cursor: pointer; color: var(--muted); }
-.card .group-h { grid-column: 1 / -1; }
-.group-title { grid-column: 1 / -1; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em;
-  color: var(--muted); margin-top: .6rem; }
-details.how summary { cursor: pointer; }
-details.how pre { white-space: pre-wrap; word-break: break-all; max-height: 14rem; overflow: auto;
-  background: var(--code-bg); padding: .5rem; border-radius: 6px; }
-.textcard { padding: 1rem 1.1rem; }
-
-.sankey { background: var(--surface); padding: .5rem; position: relative; }
-.sankey .sk-plot { width: 100%; min-height: 360px; }
-.sankey img.sk-png { max-width: 100%; display: block; margin: 0 auto; }
-.sankey svg text { fill: var(--text); font: 12px var(--font); }
-.sankey svg .stage { fill: var(--muted); font-weight: 600; }
-.sankey .sk-tools { display: flex; gap: .5rem; justify-content: flex-end; font-size: .8rem; color: var(--faint); align-items: center; }
-
-details.tbl { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  margin: 0 0 1rem; box-shadow: var(--shadow); }
-details.tbl > summary { padding: .7rem 1rem; cursor: pointer; font-weight: 600; }
-details.tbl > summary .src { font-weight: 400; margin-left: .5rem; }
-.tbl-body { padding: 0 1rem 1rem; }
-.tbl-tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .2rem 0 .6rem;
-  font-size: .85rem; color: var(--muted); }
-.tbl-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: 8px; }
-table.data { border-collapse: collapse; font-size: .84rem; width: max-content; min-width: 100%; }
-table.data th { position: sticky; top: 0; background: var(--surface-2); text-align: left;
-  padding: .4rem .6rem; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap;
-  user-select: none; }
-table.data th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .7em; }
-table.data th[aria-sort="descending"]::after { content: " \25BC"; font-size: .7em; }
-table.data td { padding: .3rem .6rem; border-bottom: 1px solid var(--border); white-space: nowrap;
-  max-width: 48ch; overflow: hidden; text-overflow: ellipsis; }
-table.data td.n { text-align: right; font-variant-numeric: tabular-nums; }
-table.data tr.hl td { background: var(--hl); }
-table.data td.rn { color: var(--faint); text-align: right; }
-
-.diff ul { margin: .3rem 0 .8rem; padding-left: 1.2rem; }
-.diff .old { color: var(--faint); text-decoration: line-through; }
-.wdiff { max-width: 80ch; margin: .2rem 0 .4rem; }
-.wdiff del { color: var(--bad); background: var(--bad-bg); text-decoration: line-through; }
-.wdiff ins { color: var(--ok); background: var(--ok-bg); text-decoration: none; }
-.qlist li { margin: .5rem 0; max-width: 80ch; }
-pre.code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .8rem;
-  overflow: auto; max-height: 480px; font-size: .8rem; line-height: 1.45; }
-.codebar { display: flex; gap: .6rem; align-items: center; margin: .4rem 0; font-size: .85rem; }
-details.block { margin: 0 0 1rem; }
+/* ---------- folds ---------- */
+details.fold { margin-top: 18px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+details.fold + details.fold { margin-top: -1px; }
+details.fold > summary { list-style: none; cursor: pointer; display: block; position: relative;
+  padding: 11px 0 11px 24px; font: 600 15px/1.4 var(--sans); color: var(--text); }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "+"; position: absolute; left: 0; top: 10px; width: 14px;
+  font: 400 18px/1.15 var(--sans); color: var(--accent); }
+details.fold[open] > summary::before { content: "\2212"; }
+details.fold > summary:hover { color: var(--accent); }
+.fold-body { padding: 2px 0 18px 24px; font: 400 16px/1.55 var(--sans); }
+.fold-body .prose { max-width: 40em; }
+#summary > details.fold { margin-top: 34px; }
+details.block { margin: 14px 0 0; font: 400 15px/1.5 var(--sans); }
 details.block > summary { cursor: pointer; font-weight: 600; }
 
-.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(8,8,8,.92); color: #eee;
-  display: flex; flex-direction: column; }
+/* ---------- filters ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; align-items: center; }
+.chip { font: 500 14px/1 var(--sans); border: 1px solid var(--border); background: none; border-radius: 999px;
+  padding: 8px 14px; cursor: pointer; }
+.chip:hover { border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.search { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px;
+  padding: 9px 12px; font: 400 15px/1.2 var(--sans); min-width: 16rem; }
+
+/* ---------- claims: number in the margin, heading, tag, statement; the rest in a fold ---------- */
+.claim { display: grid; grid-template-columns: var(--off) minmax(0, 1fr); padding: 44px 0 46px;
+  border-top: 1px solid var(--border); }
+.claim:first-of-type { border-top: 0; padding-top: 6px; }
+.claim::before { content: attr(data-n); grid-column: 1; grid-row: 1 / span 8; font: 700 64px/.9 var(--serif);
+  letter-spacing: -.03em; }
+.claim > * { grid-column: 2; min-width: 0; }
+.claim > header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 12px; align-items: center; }
+.claim > header h3 { grid-column: 1 / 3; grid-row: 1; font-size: clamp(24px, 2.5vw, 32px); max-width: 26em; }
+.claim[data-n] .c-no { display: none; }
+.claim > header .pill { grid-row: 2; justify-self: start; }
+.claim .chg { grid-row: 2; font: 400 15px/1.4 var(--sans); color: var(--muted); }
+.claim .stmt { margin-top: 22px; }
+.claim .stmt strong { color: var(--accent); }     /* the key phrases of a finding, as in the lead */
+.claim-more { max-width: 100%; }
+.claim .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 48px; }
+.claim .cols > div > h4:first-child { margin-top: .6rem; }
+.claim .cols .prose { max-width: none; }
+.claim .cols ul { padding-left: 1.1em; margin: .3em 0 .6em; }
+.claim .cols li { margin: 0 0 .4em; }
+.ev-thumbs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+.thumb { border: 1px solid var(--plate-edge); background: var(--card); border-radius: 6px; padding: 6px;
+  cursor: zoom-in; width: 172px; text-align: left; overflow: hidden; box-shadow: var(--shadow); }
+.thumb img { width: 100%; height: 116px; object-fit: contain; display: block; background: var(--card); }
+.thumb span { display: block; font: 500 14px/1.3 var(--sans); padding: 6px 2px 2px; color: var(--card-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.claim .cols ul.ev-list { list-style: none; padding: 0; margin: .3rem 0; }
+.ev-list li { padding: 8px 0; border-top: 1px solid var(--border); }
+.ev-list li:first-child { border-top: 0; }
+.num { font-variant-numeric: tabular-nums lining-nums; font-weight: 700; text-decoration: none;
+  border-bottom: 1px dotted var(--accent); }
+.num.lit { color: var(--warn); border-bottom: 1px dashed currentColor; }
+.caveats li { color: var(--muted); }
+
+/* ---------- own sections and next steps: the prose column ---------- */
+section[id^="sec-"] > .prose { margin-left: var(--off); }
+.qlist { list-style: none; margin: 0; padding: 0; counter-reset: q; }
+.qlist li { counter-increment: q; display: grid; grid-template-columns: var(--off) minmax(0, 34em);
+  border-top: 1px solid var(--border); padding: 20px 0 22px; }
+.qlist li:first-child { border-top: 0; padding-top: 0; }
+.qlist li::before { content: counter(q); grid-column: 1; grid-row: 1 / span 3; font: 600 14px/1.9 var(--sans);
+  color: var(--accent); }
+.qlist li > * { grid-column: 2; }
+.qlist li > .src { display: block; margin-top: 6px; }
+.next-deck { font: 400 16px/1.5 var(--sans); color: var(--muted); max-width: 44em; margin: -14px 0 26px; }
+
+/* ---------- the optional parts of the page (a spec without them has none of this on its page) ---------- */
+/* above the title, under the lead: the kicker, the key counts, the source line */
+.kicker { margin: 0 0 14px; color: var(--accent); }
+.g-text { min-width: 0; }
+.g-text .g-claim { display: block; }
+.g-line { display: block; font: 400 15px/1.4 var(--sans); color: var(--muted); margin-top: 2px; }
+.counts { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); column-gap: var(--gap);
+  margin: 38px 0 0; padding: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.counts div { padding: 16px 0 15px; }
+.counts div + div { border-left: 1px solid var(--border); padding-left: var(--gap); }
+.counts dt { font: 700 34px/1 var(--serif); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.counts dd { margin: 7px 0 0; font: 400 15px/1.35 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+.source { margin: 14px 0 0; font: 400 14px/1.5 var(--sans); color: var(--muted); max-width: 62em; }
+/* the introduction: the name of each part in the margin, its text in the prose column; the terms in a fold */
+.intro-part { display: grid; grid-template-columns: var(--off) minmax(0, 1fr); padding: 22px 0 24px;
+  border-top: 1px solid var(--border); }
+#introduction > h2 + .intro-part { border-top: 0; padding-top: 0; }
+.intro-part > .label { padding-top: 6px; }
+.intro-part .prose { max-width: 37em; }
+.intro-part .intro-from, .intro-part .note-local { font: 400 15px/1.5 var(--sans); color: var(--muted); }
+.intro-part .prose .note-local { margin-top: .8em; }
+#introduction > details.fold { margin-top: 8px; }
+details.terms dl { margin: 4px 0 2px; display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 18px; font: 400 15px/1.5 var(--sans); max-width: 62em; }
+details.terms dt { font-weight: 600; }
+details.terms dd { margin: 0; color: var(--muted); }
+/* the strength of a claim: three dots and always its word; the key of the tags stands above the claims */
+.strength { display: inline-flex; align-items: center; gap: 8px; font: 600 14px/1 var(--sans); color: var(--text);
+  padding: 5px 11px 5px 10px; border: 1px solid var(--border); border-radius: 999px; white-space: nowrap; }
+.strength .dots { display: inline-flex; gap: 3px; }
+.strength .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text); }
+.strength[data-strength="solid"] .dots i,
+.strength[data-strength="suggestive"] .dots i:nth-child(-n+2),
+.strength[data-strength="exploratory"] .dots i:first-child { background: var(--text); }
+.strength-key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -14px 0 22px;
+  font: 400 15px/1.4 var(--sans); color: var(--muted); }
+.claim > header .c-tags { grid-row: 2; justify-self: start; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 8px 10px; }
+/* the figure of a claim: at full width on a white plate; a click opens the whole figure */
+.plate { margin: 26px 0 0; }
+.plate .frame { position: relative; background: var(--card); border: 1px solid var(--plate-edge); border-radius: 6px;
+  padding: 16px; box-shadow: var(--shadow); color: var(--card-ink); }
+.plate.narrow { max-width: 880px; }
+.plate.narrow.tall { max-width: 760px; }
+.plate.narrow.small { max-width: 620px; }
+.zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 2px; }
+.zoom img { display: block; width: 100%; height: auto; }
+.zoom img:not([src]) { min-height: 3em; }
+.frame .hint { position: absolute; right: 14px; top: 14px; font: 600 14px/1 var(--sans); color: #1b1a17;
+  background: rgba(255,255,255,.92); border: 1px solid #cfcabd; border-radius: 999px; padding: 6px 11px;
+  pointer-events: none; opacity: 0; transition: opacity .15s; }
+.frame:hover .hint, .zoom:focus-visible + .hint { opacity: 1; }
+.plate figcaption.legend { margin-top: 12px; font: 400 15px/1.5 var(--sans); color: var(--muted); max-width: 62em; }
+/* a part of a wider figure: --x0 and --span are fractions of the image width, --ar the shape of the part */
+.zoom .crop { display: block; position: relative; overflow: hidden; aspect-ratio: var(--ar); }
+.zoom .crop img { position: absolute; top: 0; left: calc(-100% * var(--x0) / var(--span));
+  width: calc(100% / var(--span)); height: 100%; max-width: none; }
+.claim .plate + details.fold { margin-top: 22px; }
+.claim > .plate { grid-column: 1 / -1; }      /* the page width, as the figures of the gallery */
+.claim > .plate.narrow { grid-column: 2; }
+/* what the results do not show */
+.limits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(var(--gap) * 2); }
+.limits li { border-top: 1px solid var(--border); padding: 18px 0 20px; font-size: 17px; line-height: 1.55; }
+.limits li > strong:first-child { display: block; font-size: 20px; line-height: 1.25; margin-bottom: 6px; }
+/* a next step with a request to paste: what it would settle, then the request in a box with its Copy button */
+.qlist .settles { margin-top: 8px; font: 400 16px/1.5 var(--sans); color: var(--muted); }
+.qlist .settles .label { margin-right: 6px; }
+.prompt { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start;
+  background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0;
+  padding: 14px 14px 14px 18px; }
+.prompt code { background: none; padding: 0; font-size: 15px; font-weight: 400; line-height: 1.55; white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+.prompt button.copy { min-width: 78px; justify-content: center; }
+.qlist li:has(.prompt) { grid-template-columns: var(--off) minmax(0, 46em); }
+/* the question of such a step is its heading */
+.qlist li:has(.prompt), .qlist li:has(.settles) { font: 700 20px/1.3 var(--serif); }
+.qlist li:has(.prompt) > .src, .qlist li:has(.settles) > .src { font-weight: 400; }
+
+/* ---------- figures: always on a white plate ---------- */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 34px var(--gap); }
+.card { margin: 0; display: flex; flex-direction: column; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+.card .media { background: var(--card); border: 1px solid var(--plate-edge); border-radius: 6px; padding: 12px;
+  box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; height: 280px;
+  cursor: zoom-in; color: var(--card-ink); }
+.card.wide .media { height: auto; max-height: 640px; }
+.card .media img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.card.wide .media img { max-height: 614px; }
+.card figcaption { padding: 12px 0 0; font: 400 15px/1.5 var(--sans); color: var(--muted); }
+.card figcaption .t { font: 700 18px/1.3 var(--serif); color: var(--text); margin-bottom: 4px; }
+.card .cap p { margin: 0 0 .4em; }
+.card .row { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 8px;
+  font: 400 14px/1.4 var(--sans); color: var(--muted); }
+.card .row label { cursor: pointer; }
+.group-title { grid-column: 1 / -1; font: 600 14px/1.3 var(--sans); text-transform: uppercase; letter-spacing: .09em;
+  color: var(--muted); padding-top: 12px; border-top: 1px solid var(--border); }
+details.how { margin-top: 6px; font-size: 14px; }
+details.how summary { cursor: pointer; }
+details.how pre { white-space: pre-wrap; word-break: break-all; max-height: 14rem; overflow: auto;
+  background: var(--code-bg); padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+.textcard { padding: 4px 0 0; }
+
+.sankey { position: relative; }
+.sankey .sk-plot, .sankey img.sk-png { background: var(--card); border: 1px solid var(--plate-edge);
+  border-radius: 6px; padding: 12px; box-shadow: var(--shadow); }
+.sankey .sk-plot { width: 100%; min-height: 360px; padding: 6px 0; overflow: hidden; }
+.sankey img.sk-png { max-width: 100%; display: block; margin: 0 auto; }
+.sankey svg text { fill: var(--card-ink); font: 13px var(--sans); }
+.sankey svg .stage { fill: var(--card-muted); font-weight: 600; }
+.sankey .sk-tools { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-bottom: 8px;
+  font: 400 14px/1.3 var(--sans); color: var(--muted); }
+
+/* ---------- tables: each in its own scroll box, the column names stay at its top ---------- */
+details.tbl { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 0 0 -1px; }
+details.tbl > summary { list-style: none; cursor: pointer; position: relative; padding: 13px 0 13px 24px;
+  font: 600 16px/1.4 var(--sans); }
+details.tbl > summary::-webkit-details-marker { display: none; }
+details.tbl > summary::before { content: "+"; position: absolute; left: 0; top: 12px; width: 14px;
+  font: 400 18px/1.15 var(--sans); color: var(--accent); }
+details.tbl[open] > summary::before { content: "\2212"; }
+details.tbl > summary:hover { color: var(--accent); }
+details.tbl > summary .src { font-weight: 400; margin-left: 10px; }
+.tbl-body { padding: 0 0 26px; }
+.tbl-body > .cap { font: 400 15px/1.5 var(--sans); color: var(--muted); max-width: 46em; margin-bottom: 10px; }
+.tbl-tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 2px 0 12px;
+  font: 400 15px/1.4 var(--sans); color: var(--muted); }
+.tbl-wrap { overflow: auto; max-height: 560px; border-top: 2px solid var(--rule-strong);
+  border-bottom: 1px solid var(--border); }
+table.data { border-collapse: collapse; font: 400 15px/1.35 var(--sans); width: max-content; min-width: 100%;
+  font-variant-numeric: tabular-nums lining-nums; }
+table.data th { position: sticky; top: 0; z-index: 1; background: var(--bg); text-align: left;
+  vertical-align: bottom; padding: 10px 12px 9px; font: 600 14px/1.25 var(--sans);
+  box-shadow: inset 0 -1px 0 var(--rule-strong); cursor: pointer; white-space: nowrap; user-select: none; }
+table.data th::after { content: " \2195"; color: var(--muted); opacity: .55; font-size: 13px; }
+table.data th[aria-sort="ascending"]::after { content: " \2191"; color: var(--accent); opacity: 1; }
+table.data th[aria-sort="descending"]::after { content: " \2193"; color: var(--accent); opacity: 1; }
+table.data td { padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap;
+  max-width: 48ch; overflow: hidden; text-overflow: ellipsis; }
+table.data tbody tr:hover td { background: var(--surface-2); }
+table.data td.n { text-align: right; }
+table.data tr.hl td, table.data tbody tr.hl:hover td { background: var(--hl); }
+table.data td.rn { color: var(--muted); text-align: right; }
+
+/* ---------- changes, commands, provenance: the quiet parts ---------- */
+#changes, #commands, #provenance, #notes { font: 400 16px/1.55 var(--sans); }
+#changes .prose, #commands .prose, #provenance .prose { max-width: 44em; }
+.diff ul { margin: .3rem 0 1rem; padding-left: 1.2rem; }
+.diff .old { color: var(--muted); text-decoration: line-through; }
+.wdiff { max-width: 44em; margin: .2rem 0 .5rem; }
+.wdiff del { color: var(--bad); background: var(--bad-bg); text-decoration: line-through; }
+.wdiff ins { color: var(--ok); background: var(--ok-bg); text-decoration: none; }
+pre.code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px;
+  overflow: auto; max-height: 480px; font-size: 14px; line-height: 1.5; }
+.codebar { display: flex; gap: 10px; align-items: center; margin: 8px 0; font-size: 15px; }
+button.copy { font: 600 14px/1 var(--sans); padding: 8px 12px; border: 1px solid var(--muted); border-radius: 6px;
+  background: var(--bg); cursor: pointer; }
+button.copy:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- the enlarged view and the side-by-side view ---------- */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(10,10,12,.95); color: #f2f0ea;
+  display: flex; flex-direction: column; font: 400 15px/1.4 var(--sans); }
 .overlay[hidden] { display: none; }
-.ov-bar { display: flex; gap: .8rem; align-items: center; padding: .6rem 16px; border-bottom: 1px solid #333; }
-.ov-bar .t { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-bar button, .ov-bar a { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 7px;
-  padding: .25rem .65rem; cursor: pointer; text-decoration: none; font-size: .85rem; }
-.ov-main { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; }
-.ov-main img { max-width: 96vw; max-height: calc(100vh - 140px); cursor: zoom-in; image-rendering: auto; }
+.ov-bar { flex: none; display: flex; gap: 10px; align-items: center; padding: 10px 16px; }
+.ov-bar .t { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-bar button, .ov-bar a { font: 600 14px/1 var(--sans); color: #f2f0ea; background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 9px 14px; cursor: pointer;
+  text-decoration: none; }
+.ov-bar button:hover, .ov-bar a:hover { background: rgba(255,255,255,.2); color: #fff; }
+.ov-bar :focus-visible { outline-color: #fff; }
+.ov-main { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 0 16px; }
+.ov-main img { max-width: 96vw; max-height: calc(100vh - 150px); cursor: zoom-in; image-rendering: auto;
+  background: #fff; border-radius: 4px; padding: 10px; }
 .ov-main.zoom { align-items: flex-start; justify-content: flex-start; }
 .ov-main.zoom img { max-width: none; max-height: none; cursor: zoom-out; image-rendering: pixelated; }
-.ov-cap { padding: .5rem 16px .8rem; font-size: .88rem; color: #ccc; max-height: 22vh; overflow: auto; }
-.ov-cap pre { white-space: pre-wrap; word-break: break-all; color: #aaa; }
+.ov-cap { padding: 10px 16px 14px; font-size: 15px; color: #d6d3cb; max-height: 22vh; overflow: auto; }
+.ov-cap p { margin: 0 0 .4em; }
+.ov-cap code { background: #2a2a2a; color: #eee; }
+.ov-cap pre { white-space: pre-wrap; word-break: break-all; color: #b9b5ac; font-size: 14px; }
 .cmp-grid { flex: 1; display: grid; gap: 6px; padding: 6px; min-height: 0; }
-.cmp-cell { display: flex; flex-direction: column; min-height: 0; border: 1px solid #333; border-radius: 6px; }
-.cmp-cell .h { font-size: .8rem; padding: .25rem .5rem; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmp-cell .s { flex: 1; overflow: auto; min-height: 0; }
-.cmp-cell img { display: block; width: calc(var(--z, 100) * 1%); }
-.cmpbar { position: fixed; right: 16px; bottom: 16px; z-index: 30; background: var(--text); color: var(--bg);
-  border-radius: 999px; padding: .45rem .6rem .45rem 1rem; display: flex; gap: .5rem; align-items: center;
-  box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.cmp-cell { display: flex; flex-direction: column; min-height: 0; border: 1px solid #3a3a3a; border-radius: 6px; }
+.cmp-cell .h { font-size: 14px; padding: 6px 10px; color: #d6d3cb; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.cmp-cell .s { flex: 1; overflow: auto; min-height: 0; background: #fff; }
+.cmp-cell img { display: block; width: calc(var(--z, 100) * 1%); max-width: none; }
+.cmpbar { position: fixed; right: 18px; bottom: 18px; z-index: 30; background: var(--text); color: var(--bg);
+  border-radius: 999px; padding: 8px 10px 8px 18px; display: flex; gap: 8px; align-items: center;
+  font: 500 14px/1 var(--sans); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .cmpbar[hidden] { display: none; }
-.cmpbar button { background: var(--bg); color: var(--text); border: 0; border-radius: 999px; padding: .25rem .7rem; cursor: pointer; }
-@media (max-width: 640px) {
-  .topbar .brand { display: none; }
-  .hero h1 { font-size: 1.5rem; }
-  .search { min-width: 0; width: 100%; }
+.cmpbar button { font: 600 14px/1 var(--sans); background: var(--bg); color: var(--text); border: 0;
+  border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+
+/* ---------- narrower screens ---------- */
+@media (max-width: 1020px) {
+  main { --off: 0px; }
+  .answer, .answer:only-child, .glance { grid-column: 1 / 13; padding-right: 0; }
+  .glance { margin-top: 30px; }
+  .claim { grid-template-columns: minmax(0, 1fr); }
+  .claim::before { display: none; }
+  .claim > * { grid-column: 1; }
+  .claim[data-n] .c-no { display: inline; }
+  .qlist li { grid-template-columns: 28px minmax(0, 34em); }
+  .qlist li:has(.prompt) { grid-template-columns: 28px minmax(0, 46em); }
+  .claim .cols { grid-template-columns: minmax(0, 1fr); }
+  .intro-part { grid-template-columns: minmax(0, 1fr); }
+  .intro-part > .label { padding: 0 0 8px; }
 }
+@media (max-width: 720px) {
+  body { font-size: 17px; }
+  .topbar .brand { display: none; }
+  .hero { padding-top: 28px; }
+  .lead { font-size: 20px; } .lead.long { font-size: 18px; }
+  section { padding-top: 56px; }
+  .glance a { grid-template-columns: 22px minmax(0, 1fr); }
+  .glance .pill { grid-column: 2; justify-self: start; margin-top: 8px; }
+  .gallery { grid-template-columns: minmax(0, 1fr); }
+  .card .media { padding: 8px; }
+  .search { min-width: 0; width: 100%; }
+  .theme-btn .w { display: none; } .theme-btn { padding: 8px 10px; }
+  .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .counts div { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--border); }
+  .counts div:nth-child(even) { border-left: 1px solid var(--border) !important; padding-left: var(--gap) !important; }
+  .counts div:nth-child(-n+2) { border-top: 0; }
+  .limits { grid-template-columns: minmax(0, 1fr); }
+  .plate .frame { padding: 8px; }
+  .prompt { grid-template-columns: minmax(0, 1fr); }
+  .prompt button.copy { justify-self: start; }
+}
+
+/* ---------- print: light, folds open (report.js), controls hidden ---------- */
 @media print {
-  .topbar, .cmpbar, .chips, .tbl-tools { display: none; }
-  .claim, .card { break-inside: avoid; box-shadow: none; }
+  body { font-size: 11pt; }
+  .topbar, .cmpbar, .chips, .tbl-tools, .overlay, .sk-tools, button.copy, .card .row label { display: none !important; }
+  .tbl-wrap { max-height: none; overflow: visible; }
+  table.data th { position: static; }
+  .claim, .card, .qlist li, .plate, .limits li { break-inside: avoid; }
+  .hint { display: none !important; }
+  section { padding-top: 32px; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 </style>
 </head>
 <body>
 <div class="topbar"><div class="topbar-in"><span class="brand">toy: findings</span>
-<nav class="toc" aria-label="Sections"><a href="#summary">Summary</a><a href="#claims">Claims (3)</a><a href="#sec-1">How the tiles were made</a><a href="#gallery">Gallery</a><a href="#tables">Tables</a><a href="#questions">Questions (1)</a><a href="#changes">Changes</a><a href="#commands">Commands</a><a href="#provenance">Provenance</a></nav>
-<button class="iconbtn" id="theme-btn" type="button" title="Switch theme">Theme: auto</button></div></div>
+<nav class="toc" aria-label="Sections"><a href="#summary">Summary</a><a href="#claims">Claims (3)</a><a href="#sec-1">How the tiles were made</a><a href="#gallery">Gallery</a><a href="#tables">Tables</a><a href="#questions">Next steps (1)</a><a href="#changes">Changes</a><a href="#commands">Commands</a><a href="#provenance">Provenance</a></nav>
+<button class="theme-btn" id="theme-btn" type="button" hidden title="Switch between the light and the dark theme"><span class="dot" aria-hidden="true"></span><span class="w">Dark</span></button></div></div>
 <main>
-<div class="hero"><h1>toy: findings</h1><div class="meta-line"><span>Runbook <code>toy</code></span><span>Round 1</span><span>Date 2026-11-15</span><span>Built 2026-11-15T12:00:00</span><span>Local file; not published</span></div></div><section id="summary"><h2>Summary</h2><div class="prose"><p>Tile a carries <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> of the red signal of the two tiles. Both tiles: <a href="#item-panel" data-open="panel">Both tiles</a>.</p></div><div class="strip"><div class="stat"><div class="n">1</div><div class="l"><span class="pill st-supported">Supported</span></div></div><div class="stat"><div class="n">1</div><div class="l"><span class="pill st-partial">Partial</span></div></div><div class="stat"><div class="n">0</div><div class="l"><span class="pill st-not-supported">Not supported</span></div></div><div class="stat"><div class="n">1</div><div class="l"><span class="pill st-open">Open</span></div></div></div><table class="ctx"><tr><th>Dataset</th><td>none (two synthetic tiles)</td></tr><tr><th>Layers</th><td><code>tiles</code></td></tr></table><details class="block"><summary><span class="badge warn">2 check warnings</span></summary><ul><li>item tile_a: common/01-tiles/results/tiles.a.png is not a display item; make it one with `cartoagent figures add &lt;its source image&gt;` so that it can be rebuilt without an agent</li><li>item flow: common/03-flow/results/flow.sankey.png is not a display item; make it one with `cartoagent figures add &lt;its source image&gt;` so that it can be rebuilt without an agent</li></ul></details></section><section id="claims"><h2>Key messages and evidence</h2><div class="chips" id="claim-filter" data-active="all" role="group" aria-label="Filter claims"><button class="chip" data-v="all" aria-pressed="true">All</button><button class="chip" data-v="supported" aria-pressed="false">Supported (1)</button><button class="chip" data-v="partial" aria-pressed="false">Partial (1)</button><button class="chip" data-v="open" aria-pressed="false">Open (1)</button></div><article class="claim" id="claim-c_size" data-status="supported"><header><span class="pill st-supported">Supported</span><h3>1. The two tiles have the same size</h3></header><div class="stmt prose"><p>Tile a is <a class="num" href="#row-tiles-0" title="tile a, side in pixels (common/01-tiles/results/tiles.tsv, row 1, column size)">24</a> pixels wide, as tile b is. <a href="#item-panel" data-open="panel">Both tiles</a></p></div><div class="cols"><div><h4>Evidence</h4><div class="ev-thumbs"><button class="thumb" type="button" data-open="panel" title="Both tiles"><img data-ref="panel" alt="Both tiles"><span>Both tiles</span></button></div><ul class="ev-list"><li><a href="#item-panel" data-open="panel">Both tiles</a> <span class="src">both tiles side by side</span></li><li>tile a, side in pixels: <a class="num" href="#row-tiles-0" title="tile a, side in pixels (common/01-tiles/results/tiles.tsv, row 1, column size)">24</a> <span class="src">tiles.tsv row 1, size</span></li></ul></div><div><h4>Interpretation</h4><div class="prose"><p>The tiles can be compared pixel by pixel.</p></div><h4>Caveats</h4><ul class="caveats"><li>Only two tiles.</li></ul></div></div></article><article class="claim" id="claim-c_red" data-status="partial"><header><span class="pill st-partial">Partial</span><h3>2. Tile a carries about half of the red signal</h3></header><div class="stmt prose"><p>Its share is <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> (red sum <a class="num" href="#row-tiles-0" title="tile a, red sum (common/01-tiles/results/tiles.tsv, row 1, column red_sum)">73,316</a>; tile b: <a class="num" href="#row-tiles-1" title="tile b, red sum (common/01-tiles/results/tiles.tsv, row 2, column red_sum)">71,248</a>). <a href="#item-flow" data-open="flow">Red signal by tile</a></p></div><div class="cols"><div><h4>Evidence</h4><div class="ev-thumbs"><button class="thumb" type="button" data-open="flow" title="Red signal by tile"><img data-ref="flow" alt="Red signal by tile"><span>Red signal by tile</span></button><button class="thumb" type="button" data-open="tile_a" title="Tile a"><img data-ref="tile_a" alt="Tile a"><span>Tile a</span></button></div><ul class="ev-list"><li><a href="#item-tile_a" data-open="tile_a">Tile a</a> <span class="src">tile a alone</span></li><li>tile a, share of the red signal: <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> <span class="src">flow.shares.tsv row 1, share</span></li><li>Table: <a href="#item-tiles">The tiles table</a></li></ul></div><div><h4>Next</h4><ul><li>Draw a third tile.</li></ul></div></div></article><article class="claim" id="claim-c_names" data-status="open"><header><span class="pill st-open">Open</span><h3>3. The tile names are settled</h3></header><div class="stmt prose"><p>The names are in the names table; they follow <a href="#claim-c_size">The two tiles have the same size</a>.</p></div><div class="cols"><div></div><div></div></div></article></section><section id="sec-1"><h2>How the tiles were made</h2><div class="prose"><p>Colours are drawn from a seed; see the tiles notebook.</p></div></section><section id="gallery"><h2>Display items</h2><div class="chips" id="gallery-filter" data-active="all" role="group" aria-label="Filter display items"><button class="chip" data-v="all" aria-pressed="true">All</button><button class="chip" data-v="Tiles" aria-pressed="false">Tiles</button><button class="chip" data-v="Flows" aria-pressed="false">Flows</button><input class="search" id="gallery-q" type="search" placeholder="Search titles and captions" aria-label="Search gallery"></div><p class="note-local">Click an image to enlarge (arrow keys step, z or click zooms). Tick "compare" on two to six items to view them side by side.</p><div class="gallery"><div class="group-title" data-group="Tiles">Tiles</div><figure class="card" id="item-panel" data-item="panel" data-kind="image" data-has-png="0" data-group="Tiles" data-search="Both tiles Tile a (left) and tile b (right). items/01-panel/results/panel.panel.png Tiles"><div class="media" data-open="panel" tabindex="0" role="button" aria-label="Enlarge: Both tiles"><img id="img-panel" src="data:image/png;base64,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" alt="Both tiles"></div><figcaption><div class="t">Both tiles</div><div class="cap"><p>Tile a (left) and tile b (right).</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="panel"> compare</label><a href="../items/01-panel/results/panel.panel.png" target="_blank" rel="noopener">original</a><span class="ditem verified" title="rebuilt without an agent and identical to the original">display item 01-panel: verified 2026-11-15</span></div><details class="how"><summary>How it was made</summary><pre>cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel</pre></details></figcaption></figure><figure class="card" id="item-tile_a" data-item="tile_a" data-kind="image" data-has-png="0" data-group="Tiles" data-search="Tile a Tile a alone. common/01-tiles/results/tiles.a.png Tiles"><div class="media" data-open="tile_a" tabindex="0" role="button" aria-label="Enlarge: Tile a"><img id="img-tile_a" src="data:image/png;base64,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" alt="Tile a"></div><figcaption><div class="t">Tile a</div><div class="cap"><p>Tile a alone.</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="tile_a"> compare</label><a href="../common/01-tiles/results/tiles.a.png" target="_blank" rel="noopener">original</a></div><details class="how"><summary>How it was made</summary><pre>python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles</pre></details></figcaption></figure><div class="group-title" data-group="Flows">Flows</div><figure class="card wide" id="item-flow" data-item="flow" data-kind="sankey" data-has-png="1" data-group="Flows" data-search="Red signal by tile Each tile&#x27;s red sum.  Flows"><div class="sankey" data-spec="sk-flow" data-view="chart"><div class="sk-tools"><span class="sk-engine">static image (JavaScript off)</span><button class="iconbtn sk-toggle" type="button">Show static image</button></div><img class="sk-png" id="img-flow" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAJf0lEQVR4AQF0CYv2AP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+l1/i7Mjek3gAAAABJRU5ErkJggg==" alt="Red signal by tile (static image)"><div class="sk-plot" style="display:none"></div><script type="application/json" id="sk-flow">{"title": "Red signal by tile", "unit": "red", "stages": ["tile", "all"], "nodes": [{"id": "t:a", "label": "tile a", "stage": 0}, {"id": "t:b", "label": "tile b", "stage": 0}, {"id": "all", "label": "all tiles", "stage": 1}], "links": [{"source": 0, "target": 2, "value": 73316.0}, {"source": 1, "target": 2, "value": 71248.0}]}</script></div><figcaption><div class="t">Red signal by tile</div><div class="cap"><p>Each tile&#x27;s red sum.</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="flow"> compare</label><a href="../common/03-flow/results/flow.sankey.png" target="_blank" rel="noopener">original</a></div><details class="how"><summary>How it was made</summary><pre>python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow</pre></details></figcaption></figure></div></section><section id="tables"><h2>Tables</h2><p class="note-local">Numbers in the claims link to their source row, which is highlighted.</p><details class="tbl" id="item-tiles" open><summary>The tiles table<span class="src">common/01-tiles/results/tiles.tsv</span></summary><div class="tbl-body"><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter rows" data-table="tbl-tiles" data-count="cnt-tiles" aria-label="Filter rows"><span id="cnt-tiles">2 of 2 rows</span><span>Click a header to sort.</span><a href="../common/01-tiles/results/tiles.tsv" class="note-local">local file</a></div><div class="tbl-wrap"><table class="data" id="tbl-tiles"><thead><tr><th>#</th><th>tile</th><th>size</th><th>red_sum</th></tr></thead><tbody><tr id="row-tiles-0"><td class="rn" data-v="1">1</td><td title="a">a</td><td class="n">24</td><td class="n">73316</td></tr><tr id="row-tiles-1"><td class="rn" data-v="2">2</td><td title="b">b</td><td class="n">24</td><td class="n">71248</td></tr></tbody></table></div></div></details><details class="tbl" id="item-src-common-03-flow-results-flow-shares-tsv"><summary>flow.shares.tsv<span class="src">common/03-flow/results/flow.shares.tsv</span></summary><div class="tbl-body"><div class="cap prose"><p>Source table of numbers cited above (added automatically).</p></div><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter rows" data-table="tbl-src-common-03-flow-results-flow-shares-tsv" data-count="cnt-src-common-03-flow-results-flow-shares-tsv" aria-label="Filter rows"><span id="cnt-src-common-03-flow-results-flow-shares-tsv">2 of 2 rows</span><span>Click a header to sort.</span><a href="../common/03-flow/results/flow.shares.tsv" class="note-local">local file</a></div><div class="tbl-wrap"><table class="data" id="tbl-src-common-03-flow-results-flow-shares-tsv"><thead><tr><th>#</th><th>tile</th><th>red_sum</th><th>share</th></tr></thead><tbody><tr id="row-src-common-03-flow-results-flow-shares-tsv-0"><td class="rn" data-v="1">1</td><td title="a">a</td><td class="n">73316</td><td class="n">0.507153</td></tr><tr id="row-src-common-03-flow-results-flow-shares-tsv-1"><td class="rn" data-v="2">2</td><td title="b">b</td><td class="n">71248</td><td class="n">0.492847</td></tr></tbody></table></div></div></details></section><section id="questions"><h2>Open questions</h2><ol class="qlist"><li id="q-q1">Is a third tile needed? <span class="src">(claim: <a href="#claim-c_red">Tile a carries about half of the red signal</a>)</span></li></ol></section><section id="changes"><h2>Changes since the previous round</h2><p>First round for this report: nothing to compare yet. The next build will show what changed.</p><h4>Round history</h4><div class="tbl-wrap"><table class="data"><thead><tr><th>Round</th><th>Date</th><th>Supported</th><th>Partial</th><th>Not supported</th><th>Open</th><th>Numbers</th><th>Items</th></tr></thead><tbody><tr><td class="n">1</td><td>2026-11-15</td><td class="n">1</td><td class="n">1</td><td class="n">0</td><td class="n">1</td><td class="n">4</td><td class="n">4</td></tr></tbody></table></div><p class="note-local">Snapshots: <code>report/history</code></p></section><section id="commands"><h2>Commands</h2><details class="block" open><summary>README.md <span class="src">4 lines</span></summary><div class="codebar"><button class="iconbtn copy" type="button" data-target="cmd-1">Copy</button><code class="note-local">README.md</code></div><pre class="code" id="cmd-1"><code># toy
+<div class="hero"><h1>toy: findings</h1><div class="meta-line"><span>Runbook <code>toy</code></span><span>Round 1</span><span>Date 2026-11-15</span><span>Built 2026-11-15T12:00:00</span><span>Local file; not published</span></div></div><section id="summary"><div class="answer-cols"><div class="answer"><h2>Summary</h2><div class="prose lead"><p>Tile a carries <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> of the red signal of the two tiles. Both tiles: <a href="#item-panel" data-open="panel">Both tiles</a>.</p></div></div><div class="glance"><span class="label">Claims at a glance</span><ol><li><a href="#claim-c_size"><span class="g-n">1</span><span class="g-claim">The two tiles have the same size</span><span class="pill st-supported">Supported</span></a></li><li><a href="#claim-c_red"><span class="g-n">2</span><span class="g-claim">Tile a carries about half of the red signal</span><span class="pill st-partial">Partial</span></a></li><li><a href="#claim-c_names"><span class="g-n">3</span><span class="g-claim">The tile names are settled</span><span class="pill st-open">Open</span></a></li></ol></div></div><details class="fold" id="context"><summary>Context</summary><div class="fold-body"><table class="ctx"><tr><th>Dataset</th><td>none (two synthetic tiles)</td></tr><tr><th>Layers</th><td><code>tiles</code></td></tr></table></div></details><details class="block"><summary><span class="badge warn">2 check warnings</span></summary><ul><li>item tile_a: common/01-tiles/results/tiles.a.png is not a display item; make it one with `cartoagent figures add &lt;its source image&gt;` so that it can be rebuilt without an agent</li><li>item flow: common/03-flow/results/flow.sankey.png is not a display item; make it one with `cartoagent figures add &lt;its source image&gt;` so that it can be rebuilt without an agent</li></ul></details></section><section id="claims"><h2>Key messages and evidence</h2><div class="chips" id="claim-filter" data-active="all" role="group" aria-label="Filter claims"><button class="chip" data-v="all" aria-pressed="true">All</button><button class="chip" data-v="supported" aria-pressed="false">Supported (1)</button><button class="chip" data-v="partial" aria-pressed="false">Partial (1)</button><button class="chip" data-v="open" aria-pressed="false">Open (1)</button></div><article class="claim" id="claim-c_size" data-status="supported" data-n="1"><header><span class="pill st-supported">Supported</span><h3><span class="c-no">1. </span>The two tiles have the same size</h3></header><div class="stmt prose"><p>Tile a is <a class="num" href="#row-tiles-0" title="tile a, side in pixels (common/01-tiles/results/tiles.tsv, row 1, column size)">24</a> pixels wide, as tile b is. <a href="#item-panel" data-open="panel">Both tiles</a></p></div><details class="fold claim-more"><summary>Evidence, interpretation and caveats</summary><div class="fold-body"><div class="cols"><div><h4>Evidence</h4><div class="ev-thumbs"><button class="thumb" type="button" data-open="panel" title="Both tiles"><img data-ref="panel" alt="Both tiles"><span>Both tiles</span></button></div><ul class="ev-list"><li><a href="#item-panel" data-open="panel">Both tiles</a> <span class="src">both tiles side by side</span></li><li>tile a, side in pixels: <a class="num" href="#row-tiles-0" title="tile a, side in pixels (common/01-tiles/results/tiles.tsv, row 1, column size)">24</a> <span class="src">tiles.tsv row 1, size</span></li></ul></div><div><h4>Interpretation</h4><div class="prose"><p>The tiles can be compared pixel by pixel.</p></div><h4>Caveats</h4><ul class="caveats"><li>Only two tiles.</li></ul></div></div></div></details></article><article class="claim" id="claim-c_red" data-status="partial" data-n="2"><header><span class="pill st-partial">Partial</span><h3><span class="c-no">2. </span>Tile a carries about half of the red signal</h3></header><div class="stmt prose"><p>Its share is <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> (red sum <a class="num" href="#row-tiles-0" title="tile a, red sum (common/01-tiles/results/tiles.tsv, row 1, column red_sum)">73,316</a>; tile b: <a class="num" href="#row-tiles-1" title="tile b, red sum (common/01-tiles/results/tiles.tsv, row 2, column red_sum)">71,248</a>). <a href="#item-flow" data-open="flow">Red signal by tile</a></p></div><details class="fold claim-more"><summary>Evidence and next steps</summary><div class="fold-body"><div class="cols"><div><h4>Evidence</h4><div class="ev-thumbs"><button class="thumb" type="button" data-open="flow" title="Red signal by tile"><img data-ref="flow" alt="Red signal by tile"><span>Red signal by tile</span></button><button class="thumb" type="button" data-open="tile_a" title="Tile a"><img data-ref="tile_a" alt="Tile a"><span>Tile a</span></button></div><ul class="ev-list"><li><a href="#item-tile_a" data-open="tile_a">Tile a</a> <span class="src">tile a alone</span></li><li>tile a, share of the red signal: <a class="num" href="#row-src-common-03-flow-results-flow-shares-tsv-0" title="tile a, share of the red signal (common/03-flow/results/flow.shares.tsv, row 1, column share)">0.507</a> <span class="src">flow.shares.tsv row 1, share</span></li><li>Table: <a href="#item-tiles">The tiles table</a></li></ul></div><div><h4>Next</h4><ul><li>Draw a third tile.</li></ul></div></div></div></details></article><article class="claim" id="claim-c_names" data-status="open" data-n="3"><header><span class="pill st-open">Open</span><h3><span class="c-no">3. </span>The tile names are settled</h3></header><div class="stmt prose"><p>The names are in the names table; they follow <a href="#claim-c_size">The two tiles have the same size</a>.</p></div></article></section><section id="sec-1"><h2>How the tiles were made</h2><div class="prose"><p>Colours are drawn from a seed; see the tiles notebook.</p></div></section><section id="gallery"><h2>Display items</h2><div class="chips" id="gallery-filter" data-active="all" role="group" aria-label="Filter display items"><button class="chip" data-v="all" aria-pressed="true">All</button><button class="chip" data-v="Tiles" aria-pressed="false">Tiles</button><button class="chip" data-v="Flows" aria-pressed="false">Flows</button><input class="search" id="gallery-q" type="search" placeholder="Search titles and captions" aria-label="Search gallery"></div><p class="note-local">Click an image to enlarge (arrow keys step, z or click zooms). Tick "compare" on two to six items to view them side by side.</p><div class="gallery"><div class="group-title" data-group="Tiles">Tiles</div><figure class="card" id="item-panel" data-item="panel" data-kind="image" data-has-png="0" data-group="Tiles" data-search="Both tiles Tile a (left) and tile b (right). items/01-panel/results/panel.panel.png Tiles"><div class="media" data-open="panel" tabindex="0" role="button" aria-label="Enlarge: Both tiles"><img id="img-panel" src="data:image/png;base64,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" alt="Both tiles"></div><figcaption><div class="t">Both tiles</div><div class="cap"><p>Tile a (left) and tile b (right).</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="panel"> compare</label><a href="../items/01-panel/results/panel.panel.png" target="_blank" rel="noopener">original</a><span class="ditem verified" title="rebuilt without an agent and identical to the original">display item 01-panel: verified 2026-11-15</span></div><details class="how"><summary>How it was made</summary><pre>cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel</pre></details></figcaption></figure><figure class="card" id="item-tile_a" data-item="tile_a" data-kind="image" data-has-png="0" data-group="Tiles" data-search="Tile a Tile a alone. common/01-tiles/results/tiles.a.png Tiles"><div class="media" data-open="tile_a" tabindex="0" role="button" aria-label="Enlarge: Tile a"><img id="img-tile_a" src="data:image/png;base64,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" alt="Tile a"></div><figcaption><div class="t">Tile a</div><div class="cap"><p>Tile a alone.</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="tile_a"> compare</label><a href="../common/01-tiles/results/tiles.a.png" target="_blank" rel="noopener">original</a></div><details class="how"><summary>How it was made</summary><pre>python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles</pre></details></figcaption></figure><div class="group-title" data-group="Flows">Flows</div><figure class="card wide" id="item-flow" data-item="flow" data-kind="sankey" data-has-png="1" data-group="Flows" data-search="Red signal by tile Each tile&#x27;s red sum.  Flows"><div class="sankey" data-spec="sk-flow" data-view="chart"><div class="sk-tools"><span class="sk-engine">static image (JavaScript off)</span><button class="iconbtn sk-toggle" type="button">Show static image</button></div><img class="sk-png" id="img-flow" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAJf0lEQVR4AQF0CYv2AP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wDIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCjIKCj///////////////////////////////////////////////////////////////////////////////8AyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgoyCgo////////////////////////////////////////////////////////////////////////////////AMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKMgoKP///////////////////////////////////////////////////////////////////////////////wD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+l1/i7Mjek3gAAAABJRU5ErkJggg==" alt="Red signal by tile (static image)"><div class="sk-plot" style="display:none"></div><script type="application/json" id="sk-flow">{"title": "Red signal by tile", "unit": "red", "stages": ["tile", "all"], "nodes": [{"id": "t:a", "label": "tile a", "stage": 0}, {"id": "t:b", "label": "tile b", "stage": 0}, {"id": "all", "label": "all tiles", "stage": 1}], "links": [{"source": 0, "target": 2, "value": 73316.0}, {"source": 1, "target": 2, "value": 71248.0}]}</script></div><figcaption><div class="t">Red signal by tile</div><div class="cap"><p>Each tile&#x27;s red sum.</p></div><div class="row"><label><input type="checkbox" class="cmp" data-item="flow"> compare</label><a href="../common/03-flow/results/flow.sankey.png" target="_blank" rel="noopener">original</a></div><details class="how"><summary>How it was made</summary><pre>python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow</pre></details></figcaption></figure></div></section><section id="tables"><h2>Tables</h2><p class="note-local">Numbers in the claims link to their source row, which is highlighted.</p><details class="tbl" id="item-tiles" open><summary>The tiles table<span class="src">common/01-tiles/results/tiles.tsv</span></summary><div class="tbl-body"><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter rows" data-table="tbl-tiles" data-count="cnt-tiles" aria-label="Filter rows"><span id="cnt-tiles">2 of 2 rows</span><span>Click a header to sort.</span><a href="../common/01-tiles/results/tiles.tsv" class="note-local">local file</a></div><div class="tbl-wrap"><table class="data" id="tbl-tiles"><thead><tr><th>#</th><th>tile</th><th>size</th><th>red_sum</th></tr></thead><tbody><tr id="row-tiles-0"><td class="rn" data-v="1">1</td><td title="a">a</td><td class="n">24</td><td class="n">73316</td></tr><tr id="row-tiles-1"><td class="rn" data-v="2">2</td><td title="b">b</td><td class="n">24</td><td class="n">71248</td></tr></tbody></table></div></div></details><details class="tbl" id="item-src-common-03-flow-results-flow-shares-tsv"><summary>flow.shares.tsv<span class="src">common/03-flow/results/flow.shares.tsv</span></summary><div class="tbl-body"><div class="cap prose"><p>Source table of numbers cited above (added automatically).</p></div><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter rows" data-table="tbl-src-common-03-flow-results-flow-shares-tsv" data-count="cnt-src-common-03-flow-results-flow-shares-tsv" aria-label="Filter rows"><span id="cnt-src-common-03-flow-results-flow-shares-tsv">2 of 2 rows</span><span>Click a header to sort.</span><a href="../common/03-flow/results/flow.shares.tsv" class="note-local">local file</a></div><div class="tbl-wrap"><table class="data" id="tbl-src-common-03-flow-results-flow-shares-tsv"><thead><tr><th>#</th><th>tile</th><th>red_sum</th><th>share</th></tr></thead><tbody><tr id="row-src-common-03-flow-results-flow-shares-tsv-0"><td class="rn" data-v="1">1</td><td title="a">a</td><td class="n">73316</td><td class="n">0.507153</td></tr><tr id="row-src-common-03-flow-results-flow-shares-tsv-1"><td class="rn" data-v="2">2</td><td title="b">b</td><td class="n">71248</td><td class="n">0.492847</td></tr></tbody></table></div></div></details></section><section id="questions"><h2>Next steps</h2><p class="next-deck">Questions these results leave open, each a possible next request.</p><ol class="qlist"><li id="q-q1">Is a third tile needed? <span class="src">(claim: <a href="#claim-c_red">Tile a carries about half of the red signal</a>)</span></li></ol></section><section id="changes"><h2>Changes since the previous round</h2><p>First round for this report: nothing to compare yet. The next build will show what changed.</p><h4>Round history</h4><div class="tbl-wrap"><table class="data"><thead><tr><th>Round</th><th>Date</th><th>Supported</th><th>Partial</th><th>Not supported</th><th>Open</th><th>Numbers</th><th>Items</th></tr></thead><tbody><tr><td class="n">1</td><td>2026-11-15</td><td class="n">1</td><td class="n">1</td><td class="n">0</td><td class="n">1</td><td class="n">4</td><td class="n">4</td></tr></tbody></table></div><p class="note-local">Snapshots: <code>report/history</code></p></section><section id="commands"><h2>Commands</h2><details class="block" open><summary>README.md <span class="src">4 lines</span></summary><div class="codebar"><button class="iconbtn copy" type="button" data-target="cmd-1">Copy</button><code class="note-local">README.md</code></div><pre class="code" id="cmd-1"><code># toy
 
 A small Runbook for the notebook tests.
 </code></pre></details></section><section id="provenance"><h2>Provenance</h2><table class="ctx"><tr><th>Spec</th><td><code>report.yaml</code></td></tr><tr><th>Paths relative to</th><td><code>..</code></td></tr><tr><th>Built</th><td><code>2026-11-15T12:00:00</code></td></tr><tr><th>Build command</th><td><code>cartoagent report build</code></td></tr><tr><th>cartoagent</th><td><code>0.0.0-test (git n/a)</code></td></tr><tr><th>Images embedded</th><td><code>3 (0.0 MB; long side &lt;= 2000 px)</code></td></tr><tr><th>Interactive Sankey</th><td><code>plotly.js https://cdn.plot.ly/plotly-2.35.2.min.js if online, else built-in SVG</code></td></tr></table><details class="tbl" id="prov-files"><summary>4 provenance records</summary><div class="tbl-body"><div class="tbl-tools"><input class="search tbl-q" type="search" placeholder="Filter (file or command)" data-table="tbl-prov" data-count="cnt-prov" aria-label="Filter provenance records"><span id="cnt-prov">4 rows</span></div><div class="tbl-wrap"><table class="data" id="tbl-prov"><thead><tr><th>Record</th><th>Command</th><th>Time</th></tr></thead><tbody><tr id="prov-0"><td>common/01-tiles/results/tiles.provenance.json</td><td title="python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles">python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles</td><td></td></tr><tr id="prov-1"><td>common/02-loose/results/loose.provenance.json</td><td title="python common/02-loose/scripts/loose.py --n 3 --out common/02-loose/results/loose">python common/02-loose/scripts/loose.py --n 3 --out common/02-loose/results/loose</td><td></td></tr><tr id="prov-2"><td>common/03-flow/results/flow.provenance.json</td><td title="python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow">python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow</td><td></td></tr><tr id="prov-3"><td>items/01-panel/results/panel.panel.plot.provenance.json</td><td title="cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel">cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel</td><td></td></tr></tbody></table></div></div></details></section>
@@ -256,7 +537,7 @@ A small Runbook for the notebook tests.
 <button id="cmp-open" type="button">Compare</button><button id="cmp-clear" type="button">Clear</button></div>
 <script type="application/json" id="report-data">{"items": {"panel": {"title": "Both tiles", "kind": "image", "caption_html": "\u003cp\u003eTile a (left) and tile b (right).\u003c/p\u003e", "orig": "../items/01-panel/results/panel.panel.png", "how": "cartoagent plot panel common/01-tiles/results/tiles.a.png common/01-tiles/results/tiles.b.png --titles a,b --out items/01-panel/results/panel"}, "tile_a": {"title": "Tile a", "kind": "image", "caption_html": "\u003cp\u003eTile a alone.\u003c/p\u003e", "orig": "../common/01-tiles/results/tiles.a.png", "how": "python common/01-tiles/scripts/tiles.py --seed 1 --size 24 --out common/01-tiles/results/tiles"}, "flow": {"title": "Red signal by tile", "kind": "sankey", "caption_html": "\u003cp\u003eEach tile\u0026#x27;s red sum.\u003c/p\u003e", "orig": "../common/03-flow/results/flow.sankey.png", "how": "python common/03-flow/scripts/flow.py --table common/01-tiles/results/tiles.tsv --out common/03-flow/results/flow"}}, "round": 1}</script>
 <script>
-/* ma report: vanilla JS, no build step, works from file:// and offline. */
+/* cartoagent report: vanilla JS, no build step, works from file:// and offline. */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -265,33 +546,62 @@ A small Runbook for the notebook tests.
   try { DATA = JSON.parse(($("#report-data") || {}).textContent || "{}"); } catch (e) { DATA = {}; }
   var ITEMS = DATA.items || {};
 
-  /* ---------------- theme ---------------- */
-  var THEME_KEY = "ca-report-theme";
-  function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
-  function setTheme(t) {
-    if (t === "auto") { document.documentElement.removeAttribute("data-theme"); }
-    else { document.documentElement.setAttribute("data-theme", t); }
-    try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* storage blocked */ }
-    var b = $("#theme-btn"); if (b) { b.textContent = "Theme: " + t; }
-    renderAllSankeys();
+  /* ---------------- theme: set by theme.js in the head of the page ---------------- */
+  function initTheme() { document.addEventListener("themechange", renderAllSankeys); }
+
+  /* ---------------- contents bar: the part of the page in view is marked ---------------- */
+  function initContents() {
+    var nav = $(".toc");
+    if (!nav) { return; }
+    var pairs = [];
+    $$("a[href^='#']", nav).forEach(function (a) {
+      if (a.getAttribute("aria-current") === "page") { return; }   /* the name of this page, not a part of it */
+      var sec = document.getElementById(a.getAttribute("href").slice(1));
+      if (sec) { pairs.push([a, sec]); }
+    });
+    if (!pairs.length) { return; }
+    function mark() {
+      var line = window.innerHeight * 0.3, cur = pairs[0][0];
+      pairs.forEach(function (p) { if (p[1].getBoundingClientRect().top <= line) { cur = p[0]; } });
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        cur = pairs[pairs.length - 1][0];
+      }
+      pairs.forEach(function (p) {
+        var on = p[0] === cur;
+        if (on && p[0].getAttribute("aria-current") !== "true" && nav.scrollWidth > nav.clientWidth) {
+          nav.scrollLeft = p[0].offsetLeft - nav.offsetLeft - 16;
+        }
+        if (on) { p[0].setAttribute("aria-current", "true"); } else { p[0].removeAttribute("aria-current"); }
+      });
+    }
+    window.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    mark();
   }
-  function initTheme() {
-    var b = $("#theme-btn");
-    if (!b) { return; }
-    var t = getTheme();
-    if (t !== "auto") { document.documentElement.setAttribute("data-theme", t); }
-    b.textContent = "Theme: " + t;
-    b.addEventListener("click", function () {
-      var order = ["auto", "light", "dark"];
-      setTheme(order[(order.indexOf(getTheme()) + 1) % order.length]);
+
+  /* ---------------- folds: a place opened by its address shows what is folded in and around it ---------------- */
+  function openFor(id) {
+    var el = id ? document.getElementById(id) : null;
+    if (!el) { return null; }
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === "DETAILS") { p.open = true; } }
+    if (el.classList && el.classList.contains("claim")) {
+      if (el.style.display === "none") { showAllClaims(); }   /* a claim the status filter hides is shown again */
+      var more = $("details.claim-more", el);
+      if (more) { more.open = true; }
+    }
+    return el;
+  }
+  function initFolds() {
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest ? e.target.closest("a[href^='#']") : null;
+      if (!a) { return; }
+      var id = decodeURIComponent(a.getAttribute("href").slice(1));
+      if (id && id.indexOf("row-") !== 0) { openFor(id); }
+    });
+    window.addEventListener("beforeprint", function () {
+      $$("details.fold").forEach(function (d) { d.open = true; });
     });
   }
-  function isDark() {
-    var t = document.documentElement.getAttribute("data-theme");
-    if (t) { return t === "dark"; }
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 
   /* ---------------- images: evidence thumbnails share the gallery's embedded data ---------------- */
   function srcOf(id) { var im = document.getElementById("img-" + id); return im ? im.getAttribute("src") : null; }
@@ -433,6 +743,10 @@ A small Runbook for the notebook tests.
       });
     });
   }
+  function showAllClaims() {
+    var all = $("#claim-filter .chip[data-v='all']");
+    if (all) { all.click(); } else { $$(".claim").forEach(function (c) { c.style.display = ""; }); }
+  }
   function initClaimFilter() {
     var box = $("#claim-filter");
     if (!box) { return; }
@@ -528,8 +842,7 @@ A small Runbook for the notebook tests.
     var h = decodeURIComponent(location.hash.slice(1));
     if (!h) { return; }
     if (h.indexOf("row-") === 0) { revealRow(h); return; }
-    var el = document.getElementById(h);
-    if (el && el.tagName === "DETAILS") { el.open = true; }
+    openFor(h);
   }
 
   /* ---------------- copy buttons ---------------- */
@@ -613,7 +926,7 @@ A small Runbook for the notebook tests.
           (100 * l.value / total[l.source]).toFixed(1) + "% of " + nodes[l.source].label; }),
         hovertemplate: "%{customdata}<br>%{value}<extra></extra>" }
     }];
-    var fg = cssVar("--text") || (isDark() ? "#eee" : "#222");
+    var fg = "#1b1a17";   /* a flow chart stands on a white plate in both themes */
     var nS = (sp.stages || []).length, ann = [];
     (sp.stages || []).forEach(function (s, i) {
       if (!s) { return; }   /* keep the stage index: an unnamed stage must not shift the others */
@@ -751,7 +1064,7 @@ A small Runbook for the notebook tests.
   };
 
   function init() {
-    initTheme(); initThumbs(); initLightbox(); initCompare(); initClaimFilter(); initGalleryFilter();
+    initTheme(); initContents(); initFolds(); initThumbs(); initLightbox(); initCompare(); initClaimFilter(); initGalleryFilter();
     initTables(); initCopy(); initSankeyTools();
     if (window.Plotly) { plotlyOk = true; }
     renderAllSankeys();

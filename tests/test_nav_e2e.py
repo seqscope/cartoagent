@@ -1,15 +1,14 @@
 """The whole trail of a reader, as one test, with real commands and real runs.
 
 A new Runbook is made with `runbook new`, two notebooks and the Report notebook with `notebook new`; the cells
-are filled in as the agent would fill them; then `notebook run --all`, `report export` (a Draft report, since no
-Claim was read yet), `report recheck`, `report export` (the Report). Then a change by hand, with the lines the
-Front page prints: a value is edited, `notebook run --cells`, `notebook run --all`, `report export` (a Draft
-report), `report recheck`, `report export` (the Report).
+are filled in as the agent would fill them; then `notebook run --all` and `report export` (the Report). Then a
+change by hand, with the lines the Front page prints: a value is edited, `notebook run --cells`, `notebook run
+--all`, `report export` (the Report again, with the new numbers).
 
 After every command `walk` follows what a reader can click:
 
     - the pages are current (what `runbook index --check` compares);
-    - every link and picture of the Front page, the Prompt page and the Report (or the Draft report) names a
+    - every link and picture of the Front page, the Prompt page and the Report names a
       file that is there, and a place that is on that file;
     - every page is reached from the Front page by clicks alone, and every page leads back to the Front page
       and the Prompt page;
@@ -44,7 +43,6 @@ FLOW_NB = "common/02-flow/notebooks/02-flow.ipynb"
 REPORT_NB = "summary/notebooks/summary.ipynb"
 TILES_PAGE = TILES_NB[:-len(".ipynb")] + ".html"   # a page of an earlier version: never written, never linked
 REPORT = "summary/results/report.html"
-DRAFT = "summary/results/report.draft.html"
 TILE_A = "common/01-tiles/results/tiles.a.png"
 TILES_STEP = 3                              # the cell of the tiles notebook that draws the tiles
 HEADING = "Draw the two tiles"              # the heading above it
@@ -136,9 +134,9 @@ def read_page(text):
 
 
 def the_pages(root):
-    """Every page a reader can open, relative to the Runbook: the Front page, the Prompt page, and the Report and
-    the Draft report when they are there."""
-    return [P.FRONT_PAGE, P.PROMPT_PAGE] + [p for p in (REPORT, DRAFT) if (root / p).is_file()]
+    """Every page a reader can open, relative to the Runbook: the Front page, the Prompt page, and the Report
+    when it is there."""
+    return [P.FRONT_PAGE, P.PROMPT_PAGE] + [p for p in (REPORT,) if (root / p).is_file()]
 
 
 def follow(root, page, address):
@@ -186,7 +184,7 @@ def walk(root, early=None):
         reached[page] = set()
         for address in read[page].addresses:
             if not address or address == "#" or WEB.match(address):
-                assert page in (REPORT, DRAFT) or not re.match(r"^https?:", address or ""), (page, address)
+                assert page == REPORT or not re.match(r"^https?:", address or ""), (page, address)
                 continue
             target, place = follow(root, page, address)
             if target == REPORT and early is not None and not (root / REPORT).is_file():
@@ -209,13 +207,13 @@ def walk(root, early=None):
     # every page leads back to the Front page and to the Prompt page (the top bar)
     for page in pages:
         assert P.FRONT_PAGE in reached[page] and P.PROMPT_PAGE in reached[page], page
-        assert set(reached[page]) <= {P.FRONT_PAGE, P.PROMPT_PAGE, REPORT, DRAFT}, page
+        assert set(reached[page]) <= {P.FRONT_PAGE, P.PROMPT_PAGE, REPORT}, page
     # the pages of an earlier version are gone
     assert not (root / P.GUIDE_PAGE).exists() and not (root / P.STATUS_FILE).exists()
     assert not [p for p in root.rglob("notebooks/*.html")]
     # the pages cartoagent writes for the browser: nothing of this computer, nothing fetched, no script file
     for page in pages:
-        if page in (REPORT, DRAFT):
+        if page == REPORT:
             continue
         text = texts[page]
         for bad in (str(root), str(root.resolve()), "/Users/", "/private/", "/home/", "fetch("):
@@ -320,10 +318,7 @@ def build_trail(workspace, run_json, check=lambda root: None):
     ran = run("notebook", "run", "--all", "--runbook", NAME)
     assert [r["notebook"] for r in ran["ran"]] == [TILES_NB, FLOW_NB, REPORT_NB] and not ran["failed"]
     first = run("report", "export", "--runbook", NAME)
-    assert first["is_draft"] is True                        # no Claim has been read yet
-    run("report", "recheck", "--runbook", NAME, "--all", "--note", "Read against the tiles; it stands.")
-    second = run("report", "export", "--runbook", NAME)
-    assert second["is_draft"] is False
+    assert first["html"] == str(root / REPORT) and first["problems"] == []
     return root
 
 
@@ -391,27 +386,16 @@ def test_the_whole_trail(trail_env, run_json):
     assert [r["notebook"] for r in ran["ran"]] == [TILES_NB, FLOW_NB, REPORT_NB] and not ran["failed"]
     assert "The Report is not written yet" in seen[-1][P.FRONT_PAGE]
 
-    # ---- the first export is a Draft report: no Claim has been read yet
+    # ---- the first export writes the Report: nothing is read again or approved first
     first = run("report", "export", "--runbook", NAME)
-    assert first["is_draft"] is True and (root / DRAFT).is_file() and not (root / REPORT).is_file()
-    assert DRAFT in seen[-1] and "report.draft.html" in seen[-1][P.FRONT_PAGE]
-    # the Front page now shows the findings of the Draft, marked as a draft, and its bar links the Draft report
-    # in place of the words "Report" that led nowhere
-    front = seen[-1][P.FRONT_PAGE]
-    assert "The Report is not written yet" not in front
-    assert f'<a href="{DRAFT}">Draft report</a>' in front.split("</nav>", 1)[0]
-    assert "These findings are a draft." in text_of(front)
-    assert DRAFT in read_page(seen[-1][P.FRONT_PAGE]).addresses
+    assert first["html"] == str(root / REPORT) and first["problems"] == [] and (root / REPORT).is_file()
+    assert not (root / "summary/results/report.draft.html").exists()
     assert (root / P.SOURCES_FILE).is_file()
-
-    # ---- the Claims are read, and the next export is the Report
-    run("report", "recheck", "--runbook", NAME, "--all", "--note", "Read against the tiles; it stands.")
-    second = run("report", "export", "--runbook", NAME)
-    assert second["is_draft"] is False and (root / REPORT).is_file() and not (root / DRAFT).is_file()
     assert early == []                                       # no page linked to the Report before it was there
     pages = seen[-1]
-    assert DRAFT not in pages and "report.draft.html" not in pages[P.FRONT_PAGE]
-    assert "Draft report</a>" not in pages[P.FRONT_PAGE].split("</nav>", 1)[0]   # the bar links the Report again
+    assert "The Report is not written yet" not in pages[P.FRONT_PAGE]
+    assert "report.draft.html" not in pages[P.FRONT_PAGE] and "Draft" not in pages[P.FRONT_PAGE]
+    assert f'<a href="{REPORT}">Report</a>' in pages[P.FRONT_PAGE].split("</nav>", 1)[0]
     report = pages[REPORT]
 
     # the Front page: the findings with the numbers of the Report, a figure linked to its place in the Report
@@ -456,24 +440,15 @@ def test_the_whole_trail(trail_env, run_json):
     counted = typed(run_all)
     assert [r["notebook"] for r in counted["ran"]] == [TILES_NB, FLOW_NB, REPORT_NB]
     assert all(r["clean"] for r in counted["ran"])
-    # bring the Report up to date: a Draft report, and the last Report stays where it was
+    # bring the Report up to date: one export, and the Report and the Front page have the new numbers
     before = (root / REPORT).read_text(encoding="utf-8")
-    third = typed(export)
-    assert third["is_draft"] is True and third["pending"]["claims"]["c_red"]
-    pages = seen[-1]
-    assert REPORT in pages and DRAFT in pages
-    draft = pages[DRAFT]
-    assert "DRAFT" in draft and sorted(made_by(draft)) == sorted(steps)
-    assert OLD_SUM in before and OLD_SUM in pages[REPORT] and NEW_SUM not in pages[REPORT]   # the kept Report
-    assert NEW_SUM in draft                                          # the Draft report has the new numbers
-    # the Front page quotes the Report, not the Draft report, and says that a Draft report waits
-    assert "report.draft.html" in pages[P.FRONT_PAGE] and OLD_SUM in text_of(pages[P.FRONT_PAGE])
-    assert NEW_SUM not in text_of(pages[P.FRONT_PAGE])
-    typed(f"cartoagent report recheck --runbook {NAME} --all --note 'Seed changed; the Claims stand.'")
+    assert OLD_SUM in before and OLD_SUM in text_of(seen[-1][P.FRONT_PAGE])
     last = typed(export)
-    assert last["is_draft"] is False and not (root / DRAFT).is_file()
+    assert last["html"] == str(root / REPORT) and last["problems"] == []
+    assert not (root / "summary/results/report.draft.html").exists()
+    assert any(OLD_SUM in line and NEW_SUM in line for line in last["what_changed"]), last["what_changed"]
     pages = seen[-1]
-    assert DRAFT not in pages and "report.draft.html" not in pages[P.FRONT_PAGE]
+    assert "report.draft.html" not in pages[P.FRONT_PAGE]
     assert sorted(made_by(pages[REPORT])) == sorted(steps)
     assert NEW_SUM in pages[REPORT] and pages[REPORT] != before      # the new numbers are in it
     assert NEW_SUM in text_of(pages[P.FRONT_PAGE]) and OLD_SUM not in text_of(pages[P.FRONT_PAGE])
@@ -486,4 +461,4 @@ def test_the_whole_trail(trail_env, run_json):
     assert checked["errors"] == []
     assert not [w for w in checked["warnings"] if str(w.get("path", "")).endswith((".html", ".ipynb"))], checked
     assert early == []                                               # no link led nowhere since the first Report
-    assert len(seen) >= 16                                           # the trail was walked after every command
+    assert len(seen) >= 12                                           # the trail was walked after every command

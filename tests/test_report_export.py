@@ -1,10 +1,10 @@
 """`cartoagent.report.export.run` and `cartoagent.report.collect.to_spec` on the fixture of
-tests/helpers/summary.py: from a Clean run of the Report notebook to the Report, or to a Draft report.
+tests/helpers/summary.py: from a Clean run of the Report notebook to the Report (always the Report: ADR 0024).
 
 The Report notebook runs in a real session, with the real cell helper, the real cartoagent.report.claims and
 the real check functions of cartoagent.report.spec: nothing of those is replaced. The one thing replaced is
-`cartoagent.report.changes.pending`, which is built beside this code and has its own tests: here a stand-in
-with the signature fixed in cartoagent.report.shapes gives the findings a test asks for. No network.
+`cartoagent.report.changes.problems`, which has its own tests (test_report_changes.py): here a stand-in gives
+the findings a test asks for; one test lets the real function answer. No network.
 """
 
 import json
@@ -15,7 +15,6 @@ import types
 import pytest
 import yaml
 
-import cartoagent.report as R
 from cartoagent import errors
 from cartoagent import nb as nbmod
 from cartoagent import notebook as NBK
@@ -25,12 +24,14 @@ from cartoagent.report import shapes, spec
 from helpers import summary as S
 
 REPORT_NB = "summary/notebooks/summary.ipynb"
-NEWER = "Newer results exist and have not been re-checked."
-BANNER = "Results changed after these Claims were last checked."
-F_NUMBER = {"kind": "number-changed", "what": "share_a", "was": "0.412", "now": "0.398",
-            "message": "the number share_a was 0.412 when this finding was last checked and is 0.398 now"}
-F_REPORT = {"kind": "judgement-changed", "what": S.NAMES, "was": None, "now": None,
-            "message": "the names table was changed after the findings were last checked"}
+F_NOTEBOOK = {"kind": "not-clean", "what": "common/03-flow/notebooks/03-flow.ipynb", "now": "is out of date",
+              "claims": ["c_red"],
+              "message": "the notebook common/03-flow/notebooks/03-flow.ipynb is out of date; run `cartoagent "
+                         "notebook run common/03-flow/notebooks/03-flow.ipynb` (see `cartoagent notebook status`), "
+                         "then export again"}
+F_ITEM = {"kind": "not-clean", "what": "items/01-panel", "now": "unchecked", "claims": [],
+          "message": "the Display item 01-panel is not verified (unchecked); run `cartoagent figures verify "
+                     "01-panel`, then export again"}
 
 
 def quiet(line):
@@ -39,23 +40,20 @@ def quiet(line):
 
 @pytest.fixture
 def stub(monkeypatch):
-    """`changes.pending` replaced: it gives the findings in `stub.claims` (id: [finding]) and `stub.report`,
-    and keeps what it was called with in `stub.calls`."""
-    box = types.SimpleNamespace(claims={}, report=[], calls=[])
+    """`changes.problems` replaced: it gives the findings in `stub.found` and keeps what it was called with in
+    `stub.calls`. With `stub.found = None` the real function answers."""
+    from cartoagent.report import changes
+    box = types.SimpleNamespace(found=[], calls=[])
+    real = changes.problems
 
-    def pending(root, collected, claims, checks, status):
-        box.calls.append({"root": root, "collected": collected, "claims": claims, "checks": checks,
-                          "status": status})
-        out = {"claims": {c["id"]: [] for c in claims["claims"]}, "report": list(box.report)}
-        out["claims"][shapes.LEAD_ID] = []
-        for cid, fs in box.claims.items():
-            out["claims"][cid] = list(fs)
-        return out
+    def problems(root, collected, claims, status, missing=None):
+        box.calls.append({"root": root, "collected": collected, "claims": claims, "status": status,
+                          "missing": missing})
+        if box.found is None:
+            return real(root, collected, claims, status, missing)
+        return [dict(x) for x in box.found]
 
-    fake = types.ModuleType("cartoagent.report.changes")
-    fake.pending = pending
-    monkeypatch.setitem(sys.modules, "cartoagent.report.changes", fake)
-    monkeypatch.setattr(R, "changes", fake, raising=False)
+    monkeypatch.setattr(changes, "problems", problems)
     return box
 
 
@@ -146,102 +144,95 @@ def test_to_spec_needs_the_collected_file(tmp_path):
         collect.to_spec(fx.root)
 
 
-def test_the_lines_of_a_draft_name_each_finding_and_what_to_run():
+def test_the_printed_lines_say_what_changed_what_is_not_in_order_and_the_page():
     from cartoagent.report import export as E
-    gone = {"kind": "number-gone", "what": "red_b", "was": "7", "now": None, "message": "red_b has no row"}
-    stale = {"kind": "not-clean", "what": "common/03-flow/notebooks/03-flow.ipynb", "was": None, "now": None,
-             "message": "03-flow is out of date"}
-    result = {"is_draft": True, "draft": "summary/results/report.draft.html", "html": None, "n_marked": 2,
-              "n_claims": 3, "messages": [], "size_mb": 0.1,
-              "pending": {"claims": {"c_size": [], "c_red": [F_NUMBER], "c_names": [gone]}, "report": [stale]}}
-    # the short form (the message of a Draft under --strict)
-    out = E.brief_lines(result)
-    assert out[0] == "DRAFT report: summary/results/report.draft.html  (2 of 3 claims marked)"
-    assert "c_red  number-changed  share_a  0.412 -> 0.398" in out
-    assert "c_names  number-gone  red_b  7 -> (none)" in out
-    assert "(whole Report)  not-clean  common/03-flow/notebooks/03-flow.ipynb" in out
-    nxt = out[out.index("Next:") + 1:]
-    assert nxt[0].strip().startswith("cartoagent notebook run --out-of-date --all ")
-    assert any("red_b" in line for line in nxt)
-    # what the command prints: the findings, an empty line, then the page and what to do next as the last lines
-    said = E.lines(dict(result, runbook_arg="toy"))
-    for line in ("c_red  number-changed  share_a  0.412 -> 0.398", "c_names  number-gone  red_b  7 -> (none)",
-                 "(whole Report)  not-clean  common/03-flow/notebooks/03-flow.ipynb"):
-        assert line in said and said.index(line) < said.index("")
-    # with the titles of the pages (what `run` gives): one sentence for each finding under its Claim, and no
-    # id, kind word or hash for the reader to decode
     names = {"claims": {"c_red": 'Claim 2 "Red is rare"', "c_names": 'Claim 3 "The names"'},
              "figures": {"tile_a": "Tile a, all classes"}, "numbers": {"share_a": "share of red in tile a"}}
-    finding = dict(F_NUMBER, message="the number share_a was 0.412 when claim c_red was last checked and is "
-                                     "0.398 now")
-    figure = {"kind": "figure-data-changed", "what": "tile_a", "was": "2ee136e9984c", "now": "30dcef0767bc",
-              "message": "the figure tile_a (common/01-tiles/results/tiles.a.png) was made again from other data "
-                         "since claim c_red was last checked: an input file changed"}
-    verify = {"kind": "not-clean", "what": "items/01-panel", "was": None, "now": "unchecked",
-              "message": "the Display item 01-panel is not verified (unchecked); run `cartoagent figures verify "
-                         "01-panel`, then export again"}
-    plain = E.changed_lines({"claims": {"c_size": [], "c_red": [finding, figure], "lead": [verify]},
-                             "report": [stale]}, names, "toy")
-    assert plain == [
-        'Claim 2 "Red is rare":',
-        '  - The number "share of red in tile a" was 0.412 when Claim 2 "Red is rare" was last checked and is '
-        "0.398 now.",
-        '  - The figure "Tile a, all classes" (common/01-tiles/results/tiles.a.png) was made again from other data '
-        'since Claim 2 "Red is rare" was last checked: an input file changed.',
-        "The Summary text:",
-        "  - The Display item 01-panel is not verified (unchecked); run `cartoagent figures verify 01-panel "
-        "--runbook toy`, then export again.",
-        "The whole Report:", "  - 03-flow is out of date."]
-    assert not [ln for ln in plain if "figure-data-changed" in ln or "2ee136e9984c" in ln or "c_red" in ln]
-    shown = E.lines(dict(result, runbook_arg="toy", what_changed=plain))
-    assert shown[0] == "What changed since each Claim was last read:" and shown[1:len(plain) + 1] == plain
-    assert "c_red  number-changed  share_a  0.412 -> 0.398" not in shown
+    # what is not in order: one sentence each, titles in place of ids, every command typed as printed, and the
+    # claims the thing stands behind
+    gone = {"kind": "number-gone", "what": "share_a", "now": "MISSING", "claims": ["c_red", shapes.LEAD_ID],
+            "message": "the number share_a could not be read (row filter matches no row); the page shows MISSING "
+                       "for it"}
+    said = E.problem_lines([F_NOTEBOOK, F_ITEM, gone], names, "toy")
+    assert said == [
+        "The notebook common/03-flow/notebooks/03-flow.ipynb is out of date; run `cartoagent notebook run "
+        "common/03-flow/notebooks/03-flow.ipynb --runbook toy` (see `cartoagent notebook status --runbook toy`), "
+        'then export again. It stands behind Claim 2 "Red is rare".',
+        "The Display item 01-panel is not verified (unchecked); run `cartoagent figures verify 01-panel --runbook "
+        "toy`, then export again",
+        'The number "share of red in tile a" could not be read (row filter matches no row); the page shows '
+        'MISSING for it. It stands behind Claim 2 "Red is rare" and the Summary text.']
+    assert not [ln for ln in said if "c_red" in ln or "not-clean" in ln]
     # an id that is the start of another id is not taken for it
     assert E.in_plain_words("claim c_red2 and claim c_red", names) == 'claim c_red2 and Claim 2 "Red is rare"'
-    last = said[said.index("") + 1:]
-    assert last == E.result_lines(dict(result, runbook_arg="toy"))
-    assert last[0] == "DRAFT report written: summary/results/report.draft.html (there is no Report yet)"
-    assert last[1].strip().startswith("2 of 3 Claims marked") and last[2] == "What to do next:"
-    steps = [line.strip() for line in last[3:]]
-    assert steps.index("cartoagent notebook run --out-of-date --all --runbook toy") \
-        < steps.index("cartoagent report export --runbook toy")
-    assert any("red_b" in line for line in steps)
-    assert f'"{E.ASK_AGENT}"' in steps
-    assert ('cartoagent report recheck --claim c_red --by user --note "what I changed; the conclusion is unchanged" '
-            "--runbook toy") in steps and E.USER_READING in steps
-    assert not [line for line in said if "report recheck" in line and "--by user" not in line]
-    kept = E.result_lines(dict(result, html="summary/results/report.html"))
-    assert kept[0] == ("DRAFT report written: summary/results/report.draft.html (the last Report is kept at "
-                       "summary/results/report.html)")
-    # with the Runbook's name every command can be run as printed
-    named = E.next_commands(result["pending"], "toy")
-    assert named[0].startswith("cartoagent notebook run --out-of-date --all --runbook toy ")
-    assert named[0].endswith("(then `cartoagent report export --runbook toy` again)")
-    assert named[-1].startswith('cartoagent report recheck --runbook toy --claim c_red --note "..."')
-    # c_names holds a finding no re-check can clear, so only c_red is offered for a re-check
-    assert [line.strip() for line in nxt if "recheck" in line] == [
-        'cartoagent report recheck --claim c_red --note "..."    (after reading each claim again)']
-    done = {"is_draft": False, "html": "summary/results/report.html", "size_mb": 0.1, "round": 2,
-            "previous_round": None, "n_claims": 3, "n_items": 4, "n_images": 2,
-            "pending": {"claims": {}, "report": []}}
-    assert E.brief_lines(done) == ["Report: summary/results/report.html"]
-    said = E.lines(done)
-    assert said[:2] == ["", "Report written: summary/results/report.html"] and said[-1].startswith("Next: open it")
-    # the round: nothing in brackets unless a previous round is kept
-    assert said[2].strip() == "round 2; 3 Claims, 4 figures and tables; 0.1 MB"
-    assert "index.html" in said[-1] and "Front page" in said[-1]
+
+    # what changed since the last round: from the difference of two round snapshots
+    from cartoagent.report import history as H
+    old = {"round": 1, "date": "2026-11-01", "title": "t",
+           "claims": [{"id": "c_red", "title": "Red is rare", "status": "partial", "statement": "Red is rare."},
+                      {"id": "c_old", "title": "An old one", "status": "open", "statement": "x"}],
+           "numbers": {"share_a": {"label": "share of red in tile a", "value": 0.412, "display": "0.412"}},
+           "items": {"tile_a": "Tile a, all classes"}, "questions": ["Why?"]}
+    new = {"round": 2, "date": "2026-11-20", "title": "t",
+           "claims": [{"id": "c_red", "title": "Red is rare", "status": "supported",
+                       "statement": "Red is rare. It is about half."},
+                      {"id": "c_names", "title": "The names", "status": "open", "statement": "y"}],
+           "numbers": {"share_a": {"label": "share of red in tile a", "value": 0.398, "display": "0.398"}},
+           "items": {"tile_a": "Tile a, all classes", "flow": "The flow"}, "questions": ["Why?", "How?"]}
+    changed = E.changed_lines(H.diff(old, new), names)
+    assert changed == [
+        '  - New: Claim 3 "The names" (open)',
+        '  - Taken out: the claim "An old one"',
+        '  - Claim 2 "Red is rare": status partial -> supported',
+        '  - Claim 2 "Red is rare": the statement was reworded',
+        '  - The number "share of red in tile a" (share_a): 0.412 -> 0.398',
+        '  - Figures and tables new: "The flow"',
+        "  - Next steps: 1 new, 0 taken out"]
+    assert E.changed_lines(None, names) == [] and E.changed_lines(H.diff(new, new), names) == []
+
+    # what the command prints: what changed, an empty line, then the page as the last lines
+    done = {"html": "summary/results/report.html", "size_mb": 0.1, "round": 2, "previous_round": 1,
+            "n_claims": 3, "n_items": 4, "n_images": 2, "problems": [], "problem_lines": [],
+            "what_changed": changed, "changed_since": "round 1", "messages": []}
+    out = E.lines(done)
+    assert out[0] == "What changed since round 1:" and out[1:len(changed) + 1] == changed
+    last = out[out.index("") + 1:]
+    assert last == E.result_lines(done) and last[0] == "Report written: summary/results/report.html"
+    assert last[1].strip() == "round 2 (previous round kept at round 1); 3 Claims, 4 figures and tables; 0.1 MB"
+    assert last[-1].startswith("Next: open it") and "index.html" in last[-1] and "Front page" in last[-1]
+    assert len(last) == 3
+    # a first round: nothing changed, nothing in brackets
+    first = E.lines(dict(done, previous_round=None, what_changed=[]))
+    assert first[:2] == ["", "Report written: summary/results/report.html"]
+    assert first[2].strip() == "round 2; 3 Claims, 4 figures and tables; 0.1 MB"
     # with the kinds known, the words of the Front page (no "items", which the pages use for Display items)
-    counted = E.result_lines(dict(done, n_kinds={"figures": 3, "tables": 1}))
+    counted = E.result_lines(dict(done, n_kinds={"figures": 3, "tables": 1}, previous_round=None))
     assert counted[1].strip() == "round 2; 3 Claims, 3 figures, 1 table; 0.1 MB"
     assert E.round_text(dict(done, previous_round=1, history_dir="summary/history", diff_changes=1)) == \
         "round 2 (previous round kept at summary/history/round-001.json; 1 change since)"
+    # something is not in order: the page is still "Report written", with one more line that says so
+    warned = E.result_lines(dict(done, problems=[F_NOTEBOOK], problem_lines=said[:1]))
+    assert warned[0] == "Report written: summary/results/report.html" and len(warned) == 4
+    assert warned[2].strip().startswith("1 of the warnings above says that something behind the Report is not in "
+                                        "order; each names the command that fixes it.")
+    # under --strict the same is the message of exit code 4, and it says the page was written
+    text = E.strict_text(dict(done, problems=[F_NOTEBOOK], problem_lines=said[:1]))
+    assert text.splitlines()[0] == "Report written: summary/results/report.html"
+    assert text.splitlines()[1] == "1 thing behind it is not in order:" and said[0] in text
+    assert text.endswith("(--strict: the page was written; the exit code is 4 because of the above)")
+    # a result with no page (`report check`): no last lines
+    assert E.result_lines(dict(done, size_mb=None)) == [] and "" not in E.lines(dict(done, size_mb=None))
+    # nothing anywhere asks for an approval, a re-check or a Draft
+    everything = "\n".join(out + warned + said + [text]).lower()
+    for word in ("draft", "recheck", "re-check", "approve", "read again"):
+        assert word not in everything, word
 
 
 def test_the_warnings_are_counted_by_kind_with_a_few_examples():
     from cartoagent.report import export as E
     assert E.warning_summary([]) == []
     same = [f"item fig_{i}: results/p{i}.png is not a display item of this Runbook" for i in range(16)]
-    other = ["report.draft.html is 31.2 MB (> 25 MB): too big to e-mail", "claim c_a: the caption cites no number"]
+    other = ["report.html is 31.2 MB (> 25 MB): too big to e-mail", "claim c_a: the caption cites no number"]
     out = E.warning_summary(same + other, full_list="summary/cache/report.warnings.txt")
     # counted and worded as the Report page does at its top (one count, one sentence for each kind)
     assert out[0] == "18 check warnings of 3 kinds (none of them stopped the page; the page lists them at its top):"
@@ -274,20 +265,20 @@ def test_the_warnings_are_counted_by_kind_with_a_few_examples():
     # three short lines in the terminal: what, why it matters, nothing to do now
     stored = ("12 saved file(s) that claim c_names and the Summary text rest on have no Record of what they were "
               "made from (common/02-evidence/results/a.diff.tsv, common/02-evidence/results/b.tsv, "
-              "common/02-evidence/results/c.tsv, common/02-evidence/results/d.tsv and 8 more). A change of such "
-              "a file itself is found and makes a Draft; a change of the evidence behind it is not found. For "
+              "common/02-evidence/results/c.tsv, common/02-evidence/results/d.tsv and 8 more). So nothing can "
+              "say when the evidence behind such a file has changed since it was written. For "
               "that, the command that made the file must have written its Record (for names: `cartoagent "
               "annotate apply --names-out`).")
     short = E.warning_summary([stored], check=[], names={"claims": {"c_names": 'Claim 4 "a long title"'}})
     assert short == [
         "1 note:",
         "  - 12 saved files behind Claim 4 and the Summary text have no Record of what they were made from.",
-        "    Why it matters: a change of such a file is found and makes a Draft; a change of the evidence behind "
-        "it is not found.",
+        "    Why it matters: nothing can say when the evidence behind such a file has changed since it was "
+        "written.",
         "    Nothing to do now. The files: common/02-evidence/results/a.diff.tsv and 11 more."]
     assert max(len(line) for line in short) < 130
     one = E.no_basis_short("1 saved file(s) that claim c_a rests on have no Record of what they were made from "
-                           "(names/a.tsv). A change of such a file itself is found")
+                           "(names/a.tsv). So nothing can say when the evidence behind it changed")
     assert one[0] == "1 saved file behind claim c_a has no Record of what it was made from." and \
         one[2] == "Nothing to do now. The file: names/a.tsv."
     assert E.no_basis_short("a file " + "x" * 40) is None
@@ -298,7 +289,7 @@ def test_the_warnings_are_counted_by_kind_with_a_few_examples():
 
 # ------------------------------------------------------------------------------------------------ the Report
 
-def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
+def test_an_export_writes_the_report_a_snapshot_and_a_record(fx, stub):
     from cartoagent.report import export as E
     f = files(fx)
     # a collected file left by an older run: never read
@@ -314,14 +305,21 @@ def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
     assert len(stub.calls) == 1 and call["claims"] == C.load(fx.claims)
     assert shapes.collected_problems(call["collected"]) == [] and call["collected"]["clean"] is True
     assert "ghost_number" not in call["collected"]["numbers"] and list(call["collected"]["numbers"]) == list(S.NUMBERS)
-    assert call["checks"] == shapes.empty_checked() and NBK.status_problems(call["status"]) == []
-    assert len(res["warnings"]) == 2 and all("is not a display item" in w for w in res["warnings"])
+    assert call["missing"] == {} and NBK.status_problems(call["status"]) == []
+    advice = [w for w in res["warnings"] if w.startswith(spec.AUTHOR_NOTE + ": the page does not say")]
+    rest = [w for w in res["warnings"] if w not in advice]
+    assert len(rest) == 2 and all("is not a display item" in w for w in rest)
+    # advice on the words, for the author (no question, no limits): printed as notes, never put on the page
+    assert len(advice) == 2 and not [w for w in advice if w in res["check_warnings"]]
+    assert "does not say" not in f["html"].read_text(encoding="utf-8")
 
-    # the Report, no Draft
-    assert res["is_draft"] is False and res["draft"] is None and res["html"] == str(f["html"])
-    assert f["html"].is_file() and not f["draft"].exists()
+    # the Report; none of the files an earlier version wrote, and no key of theirs in the result
+    assert res["problems"] == [] and res["what_changed"] == [] and res["html"] == str(f["html"])
+    assert not {"draft", "is_draft", "pending", "pending_file", "n_marked"} & set(res)
+    assert f["html"].is_file() and not f["old_draft"].exists() and not f["old_pending"].exists()
+    assert not (fx.summary / shapes.OLD_CHECKED_FILE).exists()           # never written
     page = links_stay_inside(fx, f["html"])
-    assert "ghost_number" not in page and BANNER not in page and NEWER not in page
+    assert "ghost_number" not in page and "DRAFT" not in page.split("</style>", 1)[1]
     assert "<title>toy: findings</title>" in page and "MISSING" not in page
     share = call["collected"]["numbers"]["share_a"]["display"]                      # as the cell displayed it
     assert re.fullmatch(r"0\.\d{3}", share) and re.search(rf'<a class="num" href="#row-[^"]+"[^>]*>{share}</a>', page)
@@ -329,7 +327,7 @@ def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
         assert f'id="claim-{cid}"' in page
     for fid in ("panel", "tile_a", "flow", "tiles"):
         assert f'id="item-{fid}"' in page
-    assert "Not checked yet." in page
+    assert "Not checked yet." not in page and "checked by" not in page
 
     # the Commands part lists the notebooks, as plain paths in run order; the Records part is not empty
     commands = section(page, "commands")
@@ -355,10 +353,10 @@ def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
     assert snap["numbers"]["share_a"]["display"] == share
     assert set(snap["items"]) == {"panel", "tile_a", "flow", "tiles"}
 
-    # the Record, the pending file
+    # the Record
     rec = json.loads(f["record"].read_text())
     assert res["record"] == str(f["record"]) and rec["argv"] == ["cartoagent", "report", "export"]
-    assert rec["params"]["draft"] is False and rec["params"]["pending"] == {"claims": {}, "report": []}
+    assert rec["params"]["problems"] == [] and "draft" not in rec["params"] and "pending" not in rec["params"]
     assert rec["inputs"]["claims"] == "summary/claims.yaml"
     assert rec["inputs"]["collected"]["file"] == "cache/summary/summary.collected.json"
     assert rec["inputs"]["collected"]["sha256"] == S.sha256(f["collected"])
@@ -395,11 +393,6 @@ def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
         asked = made_by.answer(fx.root, entry["file"], sources=sources, asked=nid)["report"][0]
         assert asked["id"] == nid and int(in_cell.group(1)) == entry["row"] == asked["row"] >= 1, nid
     share = call["collected"]["numbers"]["share_a"]["display"]
-
-    pend = json.loads(f["pending"].read_text())
-    assert shapes.pending_problems(pend) == [] and pend["report"] == []
-    assert set(pend["claims"]) == {"c_size", "c_red", "c_names", shapes.LEAD_ID}
-    assert pend["claims_sha256"] == S.sha256(fx.claims) and pend["collected_sha256"] == S.sha256(f["collected"])
 
     # the small copy for the README: written once, and not again while its image is unchanged
     copy = fx.summary / S.COPY
@@ -452,123 +445,111 @@ def test_nothing_pending_writes_the_report_a_snapshot_and_a_record(fx, stub):
     assert shapes.ENV_COLLECT not in __import__("os").environ
 
 
-def test_a_finding_writes_a_draft_and_marks_the_kept_report(fx, stub):
+def test_a_warning_still_writes_the_report_and_strict_exits_4_after_it(fx, stub):
     from cartoagent.report import export as E
     f = files(fx)
     first = export(fx)
-    assert first["is_draft"] is False
-    kept = f["html"].read_text()
-    record_text, record_before = f["record"].read_text(), json.loads(f["record"].read_text())
+    assert first["problems"] == []
+    # what an earlier version left: a Draft report with its Record, the pending file, the record of re-checks
+    f["old_draft"].write_text("<html>an old Draft report</html>")
+    f["old_draft_record"].write_text("{}")
+    f["old_pending"].write_text("{}")
+    left = fx.summary / shapes.OLD_CHECKED_FILE
+    left.write_text("this is not even JSON: nothing reads it")
 
-    stub.claims = {"c_red": [F_NUMBER]}
-    stub.report = [F_REPORT]
+    stub.found = [F_NOTEBOOK, F_ITEM]
     res = export(fx)
-    assert res["is_draft"] is True and res["draft"] == str(f["draft"]) and res["html"] == str(f["html"])
-    assert res["n_marked"] == 1 and res["n_claims"] == 3 and res["history_files"] == []
-    draft = links_stay_inside(fx, f["draft"])
-    assert draft.count(BANNER) == 2 and "<title>DRAFT: toy: findings</title>" in draft
-    # the mark names the number by its label, with the id in small type after it
-    assert "1 of 3 Claims are marked below" in draft
-    assert ('<span class="src">(share_a)</span>' + F_NUMBER["message"].split("share_a", 1)[1]) in draft
-    assert F_NUMBER["message"] not in draft
-    assert F_REPORT["message"] in draft
-    marked = re.findall(r'<article class="claim" id="claim-([^"]+)"[^>]*data-draft="1"', draft)
-    assert marked == ["c_red"]
-    # no snapshot for a Draft; the kept Report gets its line, once
-    assert sorted(p.name for p in f["history"].iterdir()) == ["round-001.json", "round-001.spec.yaml"]
-    now = f["html"].read_text()
-    assert now.count(NEWER) == 1 and f"as of {S.DATE}" in now and "report.draft.html" in now
-    assert now.replace(re.search(r"<!--cartoagent report notice-->.*?<!--/cartoagent report notice-->", now,
-                                 re.S).group(0), "<!--cartoagent report notice--><!--/cartoagent report notice-->") \
-        == kept
-    # the pending file: the findings and one key per claim
-    pend = json.loads(f["pending"].read_text())
-    assert shapes.pending_problems(pend) == []
-    assert pend["claims"]["c_red"]["findings"] == [F_NUMBER] and pend["report"] == [F_REPORT]
-    assert pend["claims"]["c_red"]["key"] == shapes.pending_key([F_NUMBER], pend["claims_sha256"],
-                                                                pend["collected_sha256"])
-    assert pend["claims"]["c_red"]["key"] != pend["claims"]["c_size"]["key"]
-    # the Draft has its own Record; the Record of the kept Report is as it was
-    assert f["record"].read_text() == record_text and res["record"] == str(f["draft_record"])
-    rec = json.loads(f["draft_record"].read_text())
-    assert rec["params"]["draft"] is True and rec["time"] >= record_before["time"]
-    assert rec["params"]["pending"] == {"claims": {"c_red": [shapes.cleared(F_NUMBER)]},
-                                        "report": [shapes.cleared(F_REPORT)]}
-    assert "summary/results/report.draft.html" in rec["outputs"]
-    # a Draft export writes the facts file too (the same facts here), and its Record lists it
-    assert "summary/sources.json" in rec["outputs"] and res["sources"] == first["sources"] == str(f["sources"])
+    # the page is the Report: same file, same Record, a round, and no Draft anywhere
+    assert res["html"] == str(f["html"]) and res["record"] == str(f["record"])
+    assert [p["what"] for p in res["problems"]] == [F_NOTEBOOK["what"], F_ITEM["what"]]
+    assert not f["old_draft"].exists() and not f["old_draft_record"].exists() and not f["old_pending"].exists()
+    assert left.read_text() == "this is not even JSON: nothing reads it"       # ignored, and left alone
+    page = links_stay_inside(fx, f["html"])
+    body = page.split("</style>", 1)[1]
+    assert "<title>toy: findings</title>" in page and "DRAFT" not in body and "Do not quote" not in body
+    assert 'data-draft' not in page and "Newer results exist" not in page
+    # the warnings are first in the list of the result, and in the warnings block at the top of the page
+    assert res["warnings"][:2] == res["problem_lines"] == res["check_warnings"][:2]
+    assert res["problem_lines"][0].endswith('It stands behind Claim 2 "Red is rarer in tile b".') or \
+        "It stands behind Claim 2" in res["problem_lines"][0]
+    warns = page[page.index('<div class="warns"'):page.index('<section id="claims">')]
+    assert "is out of date; run <code>cartoagent notebook run common/03-flow/notebooks/03-flow.ipynb --runbook toy" \
+        in warns
+    assert "run <code>cartoagent figures verify 01-panel --runbook toy</code>" in warns
+    rec = json.loads(f["record"].read_text())
+    assert rec["params"]["problems"] == [{k: p[k] for k in ("kind", "what", "now", "claims")}
+                                         for p in (F_NOTEBOOK, F_ITEM)]
+    assert rec["notes"]["warnings"][:2] == res["problem_lines"]
     out = E.lines(res)
-    assert f"DRAFT report written: {f['draft']} (the last Report is kept at {f['html']})" in out
-    assert E.brief_lines(res)[0] == f"DRAFT report: {f['draft']}  (1 of 3 claims marked)"
-    assert "c_red  number-changed  share_a  0.412 -> 0.398" not in out
-    assert out[0] == "What changed since each Claim was last read:"
-    assert out[1].startswith("Claim 2") and out[1].endswith(":")
-    assert out[2].startswith("  - The number ") and out[2].endswith(" was last checked and is 0.398 now.")
-    assert "The whole Report:" in out
-    # neither page is a stray result for the status
+    assert f"Report written: {f['html']}" in out
+    assert any(line.strip().startswith("2 of the warnings above say that something behind the Report is not in "
+                                       "order") for line in out)
+    counted = E.warning_summary(res["warnings"], check=res["check_warnings"], names=res["names"], runbook="toy")
+    assert counted[0].startswith("4 check warnings") and counted[1] == "  - " + res["problem_lines"][0]
+    # the page is no stray result for the status
     assert not [r for r in status.judge(fx.root)["results"] if r["category"] == "no-notebook"]
 
-    # --strict: a Draft is an error, after the files were written; the line is still there once
+    # --strict: exit code 4 after everything was written; the notice about the old report.yaml is not its text
     f["old_spec"].write_text("title: an old file that is not read\n")
-    with pytest.raises(errors.UserFixableError, match="DRAFT report") as strict:
+    f["html"].unlink()
+    with pytest.raises(errors.UserFixableError) as strict:
         export(fx, strict=True)
-    # the error is about the Draft: the notice about the old report.yaml is not part of its text
-    assert str(strict.value).startswith(f"DRAFT report: {f['draft']}") and "is still there" not in str(strict.value)
+    text = str(strict.value)
+    assert text.startswith(f"Report written: {f['html']}\n2 things behind it are not in order:")
+    assert "is still there" not in text and "--strict: the page was written" in text
+    assert f["html"].is_file() and json.loads(f["record"].read_text())["params"]["problems"]
     f["old_spec"].unlink()
-    assert f["draft"].is_file() and f["html"].read_text().count(NEWER) == 1
+    # with nothing to warn about, --strict changes nothing (the other check warnings do not count)
+    stub.found = []
+    plain = export(fx, strict=True)
+    assert plain["problems"] == [] and plain["warnings"]
 
-    # nothing pending again, in a second round: a new Report, the Draft is gone, and the page shows the
-    # changes since the first round
-    stub.claims, stub.report = {}, []
+    # a second round: the claims were changed, the export says what changed and the page shows it
     words = yaml.safe_load(fx.claims.read_text())
     words["round"] = 2
     words["claims"][1]["status"] = "supported"
     words["claims"][1]["statement"] += " It is about half."
     fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
     second = export(fx)
-    assert second["is_draft"] is False and second["round"] == 2 and second["previous_round"] == 1
-    assert not f["draft"].exists() and not f["draft_record"].exists()
-    assert second["record"] == str(f["record"]) and json.loads(f["record"].read_text())["params"]["draft"] is False
+    assert second["round"] == 2 and second["previous_round"] == 1 and second["diff_changes"] == 2
+    assert [line.split(": ", 1)[1] for line in second["what_changed"]] == [
+        "status partial -> supported", "the statement was reworded"]
+    assert all(line.startswith("  - Claim 2 ") for line in second["what_changed"])
     page = f["html"].read_text()
-    assert NEWER not in page and BANNER not in page
     changes = section(page, "changes")
     assert "Compared with round 1" in changes and "Status changes" in changes and "Edited statements" in changes
     assert "<ins>" in changes and "status was Partial" in page
     assert sorted(p.name for p in f["history"].iterdir()) == ["round-001.json", "round-001.spec.yaml",
                                                               "round-002.json", "round-002.spec.yaml"]
     assert (f["history"] / "round-002.spec.yaml").read_bytes() == fx.claims.read_bytes()
-    assert E.brief_lines(second) == [f"Report: {f['html']}"]
     said = E.lines(second)
+    assert said[0] == "What changed since round 1:" and said[1:3] == second["what_changed"]
     # the figures a script drew are named before the result, which stays last
-    assert second["script_figures"] and said[0] == "Warning: " + second["script_figures"][0]
-    said = said[len(second["script_figures"]):]
+    assert second["script_figures"] and said[3] == "Warning: " + second["script_figures"][0]
+    said = said[3 + len(second["script_figures"]):]
     assert said[:2] == ["", f"Report written: {f['html']}"]
     assert said[2].strip().startswith(f"round 2 (previous round kept at {f['history'] / 'round-001.json'}; ")
 
 
 def test_a_picture_the_export_did_not_write_is_left_as_it_is(fx, stub):
-    from cartoagent.report import export as E
     f = files(fx)
     copy = fx.summary / S.COPY
     copy.write_bytes(b"my own picture")
-    stub.claims = {"c_red": [F_NUMBER]}                             # a Draft
     res = export(fx)
-    assert res["is_draft"] is True and res["copies"] == [] and copy.read_bytes() == b"my own picture"
+    assert res["copies"] == [] and copy.read_bytes() == b"my own picture"
     (said,) = [w for w in res["warnings"] if S.COPY in w]
     assert "left as it is" in said and "report export" in said
-    rec = json.loads(f["draft_record"].read_text())
+    rec = json.loads(f["record"].read_text())
     assert rec["inputs"]["copies"] == [] and not any(o.endswith(S.COPY) for o in rec["outputs"])
     assert export(fx)["copies"] == [] and copy.read_bytes() == b"my own picture"       # also the next time
-    # moved away: a copy that is missing is written also by a Draft, the lines say so, and from then on the
-    # export keeps it up to date
+    # moved away: the copy is written, and from then on the export keeps it up to date, also when the export
+    # has something to warn about
     copy.unlink()
+    stub.found = [F_NOTEBOOK]
     res = export(fx)
     assert res["copies"] == [str(copy)] and copy.read_bytes() != b"my own picture"
-    assert any(S.COPY in line and "have not been re-checked" in line for line in E.lines(res))
-    stub.claims = {}
-    done = export(fx)                # the Report: the Draft's Record is gone and the Report's Record has the copy
-    assert done["is_draft"] is False and done["copies"] == [] and not f["draft_record"].exists()
     assert [r["copy"] for r in json.loads(f["record"].read_text())["inputs"]["copies"]] == [S.COPY]
+    assert export(fx)["copies"] == []
     # a copy `report image` wrote (its Record is beside it) is the tool's own, and is written again
     other = S.fixture_summary(fx.root.parent / "other")
     theirs = other.summary / S.COPY
@@ -577,82 +558,33 @@ def test_a_picture_the_export_did_not_write_is_left_as_it_is(fx, stub):
     assert export(other)["copies"] == [str(theirs)]
 
 
-def test_a_draft_leaves_the_small_copies_of_the_last_report_alone(fx, stub):
-    """The README shows the small copies. While a Draft is waiting they stay the pictures of the last Report;
-    they are written again when the Report is written."""
-    from PIL import Image
-    from cartoagent.report import export as E
+def test_a_report_at_another_place_has_its_record_and_rounds_beside_it(fx, stub):
     f = files(fx)
-    copy = fx.summary / S.COPY
-    first = export(fx)
-    assert first["is_draft"] is False and first["copies"] == [str(copy)]
-    of_the_report = copy.read_bytes()
-    row, = json.loads(f["record"].read_text())["inputs"]["copies"]
-    # the image is made again from other values, and a Claim is marked: a Draft
-    with Image.open(fx.root / S.NB.TILE_A) as im:
-        size = im.size
-    (fx.root / S.NB.TILE_A).write_bytes(S.png_bytes(size, bytes([9, 9, 9]) * (size[0] * size[1])))
-    assert S.sha256(fx.root / S.NB.TILE_A) != row["sha256"]
-    stub.claims = {"c_red": [F_NUMBER]}
-    for _ in range(2):                                              # also a second Draft export
-        res = export(fx)
-        assert res["is_draft"] is True and res["copies"] == [] and copy.read_bytes() == of_the_report
-        assert not any(S.COPY in line for line in E.lines(res))
-        rec = json.loads(f["draft_record"].read_text())
-        assert rec["inputs"]["copies"] == [row]                     # what is known about the copy on disk
-    assert json.loads(f["record"].read_text())["inputs"]["copies"] == [row]
-    # the Claim was read again: the Report is written, and the copy with it
-    stub.claims = {}
-    done = export(fx)
-    assert done["is_draft"] is False and done["copies"] == [str(copy)] and copy.read_bytes() != of_the_report
-    now, = json.loads(f["record"].read_text())["inputs"]["copies"]
-    assert now["sha256"] == S.sha256(fx.root / S.NB.TILE_A)
-    assert export(fx)["copies"] == []
-
-
-def test_a_change_that_is_taken_back_leaves_the_small_copy_untouched(fx, stub):
-    from PIL import Image
-    copy = fx.summary / S.COPY
-    export(fx)
-    good = (fx.root / S.NB.TILE_A).read_bytes()
-    copy.write_bytes(b"the copy as the Report left it")              # a marker: any write would replace it
-    with Image.open(fx.root / S.NB.TILE_A) as im:
-        size = im.size
-    (fx.root / S.NB.TILE_A).write_bytes(S.png_bytes(size, bytes([9, 9, 9]) * (size[0] * size[1])))
-    stub.claims = {"c_red": [F_NUMBER]}
-    assert export(fx)["is_draft"] is True
-    (fx.root / S.NB.TILE_A).write_bytes(good)                        # the change is taken back
-    stub.claims = {}
-    back = export(fx)
-    assert back["is_draft"] is False and back["copies"] == []
-    assert copy.read_bytes() == b"the copy as the Report left it"
-
-
-def test_a_page_of_another_tool_at_out_is_not_marked_and_the_draft_is_still_reported(fx, stub):
-    from cartoagent.report import export as E
     page = fx.summary / "results" / "page.html"
-    page.write_text("<html><body>not a cartoagent page</body></html>")
-    stub.claims = {"c_red": [F_NUMBER]}
+    page.with_name("page.draft.html").write_text("<html>a Draft an earlier version left beside it</html>")
+    stub.found = [F_NOTEBOOK]
     res = export(fx, out=page)
-    assert res["is_draft"] is True and res["draft"] == str(page.with_name("page.draft.html"))
-    assert page.read_text() == "<html><body>not a cartoagent page</body></html>"
-    (said,) = [w for w in res["warnings"] if "page.html" in w]
-    assert "was not put at its top" in said and "left as it is" in said
-    assert res["record"] == str(page.with_name("page.draft.report.provenance.json"))
-    assert "c_red  number-changed  share_a  0.412 -> 0.398" in E.brief_lines(res)
-    assert "What changed since each Claim was last read:" in E.lines(res)
+    assert res["html"] == str(page) and "cartoagent report" in page.read_text()[:400]
+    assert res["record"] == str(page.with_name("page.report.provenance.json"))
+    assert not page.with_name("page.draft.html").exists() and not f["html"].exists()
+    assert all(str(page.parent) in p for p in res["history_files"]) and res["history_files"]
+    with pytest.raises(errors.UserFixableError, match="must end in .html"):
+        export(fx, out=fx.summary / "results" / "page.txt")
 
 
-def test_a_missing_number_gives_a_draft_and_the_status_does_not_call_the_run_clean(fx, stub):
+def test_a_missing_number_is_a_warning_and_the_status_does_not_call_the_run_clean(fx, stub):
+    from cartoagent.report import export as E
+    stub.found = None                                                    # the real `changes.problems`
     f = files(fx)
     table = fx.root / S.FLOW_TABLE
     table.write_text(table.read_text().replace("\na\t", "\nz\t"))          # the row of share_a is gone
-    # `report check` on this route: the notebook runs, the pending file is written, no page
+    # `report check` on this route: the notebook runs, no page
     checked = export(fx, write_page=False)
-    assert checked["is_draft"] is True and checked["html"] is None and checked["draft"] is None
-    assert f["pending"].is_file() and not f["html"].exists() and not f["draft"].exists()
+    assert checked["html"] is None and [p["kind"] for p in checked["problems"]].count("number-gone") == 1
+    assert not f["html"].exists() and not f["old_draft"].exists() and not f["old_pending"].exists()
     assert not f["record"].exists() and not f["history"].exists() and not (fx.summary / S.COPY).exists()
     assert not f["sources"].exists() and "sources" not in checked            # a check writes no facts file
+    assert E.result_lines(checked) == []
 
     res = export(fx)
     from cartoagent import pages
@@ -660,15 +592,23 @@ def test_a_missing_number_gives_a_draft_and_the_status_does_not_call_the_run_cle
     gone_number, = pages.entries_of(pages.read_sources(fx.root), id="share_a")
     assert (gone_number["file"], gone_number["row"], gone_number["column"]) == (S.FLOW_TABLE, collect.ROW_NOT_FOUND,
                                                                                 "share")
-    assert res["is_draft"] is True and res["html"] is None and len(res["errors"]) == 1
+    # the page is the Report, with MISSING where the number would be and the warning at its top
+    assert res["html"] == str(f["html"]) and len(res["errors"]) == 1
     assert res["errors"][0].startswith("number share_a: row filter")
-    gone = [x for x in res["pending"]["report"] if x["kind"] == "number-gone"]
+    gone = [x for x in res["problems"] if x["kind"] == "number-gone"]
     assert [x["what"] for x in gone] == ["share_a"] and shapes.finding_problems(gone[0]) == []
-    assert not f["html"].exists() and not f["history"].exists()
-    draft = links_stay_inside(fx, f["draft"])
-    assert "MISSING" in draft and draft.count(BANNER) == 2 \
-        and '<span class="src">(share_a)</span> could not be read' in draft
-    assert "ERROR: number share_a" in draft
+    assert "c_red" in gone[0]["claims"]
+    assert f["html"].is_file() and f["history"].is_dir() and not f["old_draft"].exists()
+    page = links_stay_inside(fx, f["html"])
+    assert "MISSING" in page and "DRAFT" not in page.split("</style>", 1)[1]
+    warns = page[page.index('<div class="warns"'):page.index('<section id="claims">')]
+    assert "could not be read" in warns and "the page shows MISSING for it" in warns
+    assert "Point its cell at the right table, row and column, or reword what quotes it" in warns
+    line, = [w for w in res["problem_lines"] if "could not be read" in w]
+    assert line.startswith("The number ") and "It stands behind Claim 2" in line
+    # the table was changed by hand after its notebook made it: one more warning, with the command
+    by_hand = [x for x in res["problems"] if x["kind"] == "not-clean" and x["what"] == S.FLOW_TABLE]
+    assert by_hand and "was changed by hand after its notebook made it" in by_hand[0]["message"]
     # the other cells ran: every claim and figure is there
     c = json.loads(f["collected"].read_text())
     assert c["clean"] is True and c["claims"] == ["c_size", "c_red", "c_names"] and c["lead"] is True
@@ -678,17 +618,13 @@ def test_a_missing_number_gives_a_draft_and_the_status_does_not_call_the_run_cle
     assert row["run_clean"] is False and row["out_of_date"] is True
     assert REPORT_NB in judged["out_of_date"] and judged["clean"] is False
     assert shapes.ENV_COLLECT not in __import__("os").environ
-
-    # a finding of `changes.pending` for the number: no second one is added
-    stub.claims = {"c_red": [{"kind": "number-gone", "what": "share_a", "was": "0.412", "now": None,
-                              "message": "share_a has no row any more"}]}
-    again = export(fx)
-    assert again["pending"]["report"] == [] and again["n_marked"] == 1
+    with pytest.raises(errors.UserFixableError, match="--strict: the page was written"):
+        export(fx, strict=True)
 
 
 def test_a_notebook_that_was_never_run_writes_no_page_at_all(fx, stub):
-    """Neither the Report nor a Draft: the page would rest on results no notebook made. The Report notebook is
-    not run either. A notebook that ran and is out of date still gives a Draft (the test above)."""
+    """No page: it would rest on results no notebook made. The Report notebook is not run either. A notebook
+    that ran and is out of date is only a warning, and the Report is written."""
     f = files(fx)
     tiles = fx.root / "common/01-tiles/notebooks/01-tiles.ipynb"
     run_file = tiles.with_name("01-tiles.run.json")
@@ -702,7 +638,7 @@ def test_a_notebook_that_was_never_run_writes_no_page_at_all(fx, stub):
         "no page was written: 1 notebook was never run, so the Report would rest on results no notebook made: "
         "common/01-tiles/notebooks/01-tiles.ipynb. Run: cartoagent notebook run --out-of-date --all --runbook toy, "
         "then cartoagent report export --runbook toy")
-    for name in ("html", "draft", "pending", "record", "draft_record", "collected", "sources"):
+    for name in ("html", "record", "collected", "sources"):
         assert not f[name].exists(), name
     assert fx.notebook.read_bytes() == before and stub.calls == []
     # `report check` on this route stops the same way
@@ -721,7 +657,7 @@ def test_a_notebook_that_was_never_run_writes_no_page_at_all(fx, stub):
     with pytest.raises(errors.UserFixableError) as e:
         export(fx)
     assert "cartoagent notebook run --out-of-date --all --runbook toy, then" in str(e.value)
-    assert not f["html"].exists() and not f["draft"].exists()
+    assert not f["html"].exists()
 
 
 def test_the_figures_a_script_drew_are_named_in_the_printed_lines(fx, stub):
@@ -749,7 +685,7 @@ def test_another_failure_of_the_report_notebook_writes_no_page(fx, stub):
     text = str(e.value)
     assert "did not run through (cell 10)" in text and "{{num:not_defined}} is not defined" in text
     assert "No page was written" in text and str(fx.root) not in text
-    for name in ("html", "draft", "pending", "record", "collected"):
+    for name in ("html", "record", "collected"):
         assert not f[name].exists(), name
     assert stub.calls == [] and not (fx.summary / S.COPY).exists()
 
@@ -771,7 +707,7 @@ def test_the_record_names_the_report_notebook_as_it_is_on_disk(fx, stub, monkeyp
     monkeypatch.delenv("CARTOAGENT_PAGES", raising=False)
     nb_rel = f"{shapes.SUMMARY_DIR}/{shapes.NOTEBOOK_FILE}"
     first = export(fx)
-    assert first["is_draft"] is False and (fx.root / "index.html").is_file()
+    assert first["problems"] == [] and (fx.root / "index.html").is_file()
     assert _sha_in_record(first, nb_rel) == tools.sha256_file(fx.notebook)
 
     # a bullet of the prompt changes: known before the notebook runs, so the notebook is written once
@@ -791,15 +727,15 @@ def test_the_record_names_the_report_notebook_as_it_is_on_disk(fx, stub, monkeyp
                        "result": "Tile a is {{num:size_a}} pixels wide."}]
     fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
     third = export(fx)
-    assert third["is_draft"] is False and not report_cell.behind(fx.root)
+    assert third["problems"] == [] and not report_cell.behind(fx.root)
     assert re.search(r"Tile a is \d+ pixels wide\.", fx.notebook.read_text())
     assert _sha_in_record(third, nb_rel) == tools.sha256_file(fx.notebook)
     assert status.judge(fx.root)["clean"] is True          # a note is no part of what the status compares
 
 
-def test_the_front_page_shows_the_words_and_numbers_of_the_report_while_a_draft_waits(fx, stub, monkeypatch):
-    """After a claim is reworded and a Draft is exported, the Front page still says what the Report says: the
-    words and the numbers of one export, never the new words beside the old numbers."""
+def test_the_front_page_shows_the_words_of_the_report_until_the_next_export(fx, stub, monkeypatch):
+    """After a claim is reworded, the Front page still says what the Report says (the words and the numbers of
+    one export, never new words beside old numbers); the next export writes both again, with no step between."""
     from cartoagent.pages import front_page
     monkeypatch.delenv("CARTOAGENT_PAGES", raising=False)
     export(fx)
@@ -808,15 +744,23 @@ def test_the_front_page_shows_the_words_and_numbers_of_the_report_while_a_draft_
     words["claims"][0]["statement"] = "REWORDED. " + words["claims"][0]["statement"]
     words["claims"][0]["status"] = "open"
     fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
-    stub.claims = {words["claims"][0]["id"]: [{"kind": "quotes-changed", "what": words["claims"][0]["id"],
-                                               "was": None, "now": None, "message": "the wording changed"}]}
+    before = re.sub(r"<[^>]+>", "", front_page.page(fx.root).split('<section id="findings">')[1].split("</section>")[0])
+    assert before == said and "REWORDED" not in before
     res = export(fx)
-    assert res["is_draft"] is True and files(fx)["draft"].is_file()
+    assert res["html"] == str(files(fx)["html"]) and not files(fx)["old_draft"].exists()
     front = (fx.root / "index.html").read_text()
     after = re.sub(r"<[^>]+>", "", front.split('<section id="findings">')[1].split("</section>")[0])
-    assert "REWORDED" not in front and "REWORDED" in files(fx)["draft"].read_text()
-    assert after.startswith(said.split("The Report has the figures")[0]) and "A Draft report with newer results" in after
-    assert "REWORDED" not in fx.notebook.read_text().split("cartoagent:end")[0]
+    assert "REWORDED" in after and "REWORDED" in files(fx)["html"].read_text()
+    assert "Draft" not in after and "The Report has the figures and the evidence for each finding." in after
+    # the fixture names its round (`round: 1`), so this export wrote the same round again: what changed is said
+    # against that round as the export before left it
+    assert res["previous_round"] is None and res["round"] == 1 and res["changed_since"] == "the last export"
+    assert [line.split(": ", 1)[1] for line in res["what_changed"]] == ["status supported -> open",
+                                                                         "the statement was reworded"]
+    from cartoagent.report import export as E
+    assert "What changed since the last export:" in E.lines(res)
+    again = export(fx)
+    assert again["what_changed"] == [] and not [x for x in E.lines(again) if x.startswith("What changed")]
 
 
 def test_a_runbook_without_display_items_has_no_warning_for_figures_that_are_not_one(fx, stub, monkeypatch):
@@ -842,6 +786,37 @@ def test_a_runbook_without_display_items_has_no_warning_for_figures_that_are_not
     assert "pixel-checked" not in page and "made by <code>" in page
     record = json.loads(open(res["record"], encoding="utf-8").read())
     assert not [w for w in record["notes"]["warnings"] if "is not a display item" in w]
+
+
+def test_an_export_draws_the_optional_parts_and_fills_the_introduction_from_the_runbook(fx, stub):
+    words = S.with_page_parts(S.claims_dict())
+    del words["introduction"]["question"], words["introduction"]["approach"]
+    words["steps"] = [{"notebook": "common/01-tiles/notebooks/01-tiles.ipynb",
+                       "result": "Two tiles of {{num:size_a}} pixels."},
+                      {"notebook": "common/03-flow/notebooks/03-flow.ipynb"}]
+    fx.claims.write_text(yaml.safe_dump(words, sort_keys=False, allow_unicode=True))
+    meta = yaml.safe_load((fx.root / "runbook.yaml").read_text())
+    meta["prompt"] = {"summary": ["Are the two tiles the same size?"]}
+    (fx.root / "runbook.yaml").write_text(yaml.safe_dump(meta, sort_keys=False))
+    res = export(fx)
+    assert res["problems"] == [] and res["errors"] == []
+    assert not [w for w in res["warnings"] if w.startswith(spec.AUTHOR_NOTE + ": the page")]   # nothing to advise
+    page = files(fx)["html"].read_text(encoding="utf-8")
+    main = page[page.index("<main>"):page.index("</main>")]
+    assert re.findall(r'<section id="([^"]+)"', main) == [
+        "summary", "introduction", "claims", "sec-1", "gallery", "tables", "limits", "questions", "changes",
+        "commands", "provenance"]
+    intro = section(main, "introduction")
+    assert "<li>Are the two tiles the same size?</li>" in intro                 # the summary of the saved prompt
+    assert re.search(r'<ol><li>Two tiles of <a class="num"[^>]*>24</a> pixels.</li></ol>', intro)     # the steps
+    assert '<a href="#claim-c_size">Finding 1</a>' in intro and "Terms used on this page" in intro
+    assert 'class="label kicker"' in main and 'class="counts"' in main and 'class="strength-key"' in main
+    assert re.search(r'<figure class="plate[^>]*>.*?data-open="panel".*?class="crop"', main, re.S)
+    assert '<div class="prompt"><code id="qp-q1">Draw a third tile' in main
+    # the figure a claim shows counts as quoted by it (summary/sources.json)
+    src = json.loads(files(fx)["sources"].read_text(encoding="utf-8"))
+    tile = next(r for r in src["entries"] if r.get("id") == "tile_a")
+    assert "c_red" in tile["claims"]
 
 
 def test_the_note_about_untested_code_points_at_a_part_that_is_on_the_page():

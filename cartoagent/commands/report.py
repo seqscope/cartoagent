@@ -23,11 +23,10 @@ lies; any other file outside the page's folder is named, not linked.
 A Runbook whose words are in `summary/claims.yaml` has a Report notebook, and its page is made another way
 (`cartoagent.report.shapes` has the files):
 
-  cartoagent report export  --runbook NAME      # run the Report notebook clean, write the Report or a Draft report
-  cartoagent report recheck --runbook NAME --claim c1 --note "..."   # record that a claim was read again
+  cartoagent report export  --runbook NAME      # run the Report notebook clean and write the Report
   cartoagent report convert --runbook NAME      # from summary/report.yaml to claims.yaml and the Report notebook
 
-There `report check` with no SPEC runs the Report notebook and lists what is pending without writing a page, and
+There `report check` with no SPEC runs the Report notebook and lists the warnings without writing a page, and
 `report build` stops and names `report export` whenever its page would go into that Runbook's summary/. A
 Runbook that has notebooks and neither `summary/claims.yaml` nor `summary/report.yaml` is kept the same way:
 `init` and `build` write nothing into its summary/ and name `notebook new --report`. `report check SPEC`, a
@@ -59,13 +58,27 @@ SUMMARY_DIR = "summary"
 TEMPLATE = """\
 # Report spec for `cartoagent report build`: the Runbook's Summary. Rewrite it each round.
 # Paths are relative to `base:` (relative to this file; here: the Runbook folder).
+# The title is the question that was asked, understandable alone; `summary:` is the answer. Write for a
+# scientist who was not in the session, in the plain past tense of a paper's Results.
 title: {title}
+# subtitle: "One sentence: what was compared with what."
+# kicker: "Topic · tissue · method"          # one line above the title
 runbook: {name}
 round: 1                       # bump each round; the build diffs against the previous round
 # date: YYYY-MM-DD             # default: today
 base: {base}
 summary: |
-  One paragraph: what was asked, what was done this round, the headline finding.
+  The answer to the question of the title, in one short paragraph (about 110 words): what was found, with
+  **the key phrases** in bold. No list of the steps; the introduction and the claims carry the rest.
+# key_counts:                  # the few counts that size the study, under the summary
+#   - {{value: 10, label: donors}}
+# source: "The study or the data this is about, with a [link](https://...)"
+# introduction:                # for a reader who was not in the session
+#   question: "The background a newcomer needs, then the question that was asked."
+#   approach: "The data, then the steps taken, as prose."
+#   follows: "The story of the findings, in order (Finding 1 ... becomes a link to the first claim)."
+# terms:                       # words a biologist outside the group would not know; a fold in the introduction
+#   Program: "a group of genes found together ..."
 context:
 {context}
 numbers:
@@ -77,9 +90,14 @@ numbers:
     format: ".1%"
 claims:
   - id: c1
-    title: "Key message, as the user phrased it"
+    title: "A heading that states the result"
     status: open               # supported | partial | not-supported | open
-    statement: "What the evidence says, with numbers like {{{{num:example_cov}}}}."
+    # strength: suggestive     # optional: solid | suggestive | exploratory (how far to trust it)
+    # glance: "One full sentence for the strip at the top of the page."
+    # figure: composition      # optional: this item is shown at full width under the statement
+    # look: "What to look at in that figure."
+    # crop: "0-0.55"           # show this part of the figure's width; a click opens all of it
+    statement: "What the evidence says, in two to four sentences, with numbers like {{{{num:example_cov}}}}."
     evidence:
       - item: composition
       - number: example_cov
@@ -95,8 +113,13 @@ items:
     caption: "What the figure shows."
   # - {{id: flow, kind: sankey, spec: results/<roi>.sankey.json, png: results/<roi>.sankey.png}}
   # - {{id: table, kind: table, path: results/<roi>.composition.tsv, max_rows: 50}}
-questions:
+# limits:                      # what these results do not show, for the whole page
+#   - "**Sample size.** ..."
+questions:                     # shown as Next steps
   - "What the user must decide next."
+  # - text: "The open question, in one line."
+  #   settles: "What an answer would settle."
+  #   prompt: "The request to paste to the agent, as it would be typed."
 commands:
   - {{title: run.sh, path: run.sh}}
 provenance:
@@ -315,9 +338,7 @@ def run_build(args):
             "errors": list(res["errors"])}
 
 
-# ---------------------------------------------------------------- the Report route: export, check, recheck, convert
-
-RECHECK_CMD = "cartoagent report recheck"
+# ---------------------------------------------------------------- the Report route: export, check, convert
 
 
 def _written_from(folder):
@@ -393,12 +414,10 @@ def _need_runbook(args, near=None):
 def _export_result(res, name):
     """The JSON result of `report export` and of `report check` on the Report route."""
     from cartoagent.report import export as E
-    keys = ("html", "draft", "is_draft", "pending", "pending_file", "round", "previous_round", "warnings", "errors",
-            "record", "history_files", "copies", "n_claims", "n_marked", "n_items", "n_images", "script_figures")
+    keys = ("html", "problems", "what_changed", "changed_since", "round", "previous_round", "warnings", "errors",
+            "record", "history_files", "copies", "n_claims", "n_items", "n_images", "script_figures")
     out = {k: res.get(k) for k in keys}
     out.update(runbook=name, size_mb=round(res["size_mb"], 3) if res.get("size_mb") is not None else None,
-               next=E.next_commands(res["pending"], res.get("runbook_arg") or name) if res["is_draft"] else [],
-               next_steps=E.next_steps(res["pending"], res.get("runbook_arg") or name) if res["is_draft"] else [],
                warnings_file=res.get("warnings_file"))
     return out
 
@@ -410,7 +429,8 @@ def run_export(args):
     ran = []                # the progress lines of the Report notebook's run: one line for a person, all with -v
     started = time.monotonic()
     try:
-        res = E.run(folder, out=args.out, strict=args.strict, cdn=not args.no_cdn, max_px=args.max_px,
+        # --strict is applied below, after the usual lines are printed: the page is written either way
+        res = E.run(folder, out=args.out, strict=False, cdn=not args.no_cdn, max_px=args.max_px,
                     max_image_mb=args.max_image_mb, warn_mb=args.warn_mb, progress=ran.append if quiet else None,
                     build_cmd=shlex.join(tools.command_line()), version=__version__,
                     git_commit=tools.git_commit())
@@ -437,6 +457,8 @@ def run_export(args):
             cli.echo(line)
     for line in E.lines(res):
         cli.echo(line)
+    if args.strict and res["problems"]:
+        raise UserFixableError(E.strict_text(res))
     return _export_result(res, name)
 
 
@@ -477,198 +499,20 @@ def _check_report(args, name, folder):
             cli.echo(f"NUMBER\t{nid}\t{n['display']}\t{where}")
     for line in E.lines(res):
         cli.echo(line)
-    n_findings = sum(len(v) for v in res["pending"]["claims"].values()) + len(res["pending"]["report"])
     cli.echo(f"{folder / SUMMARY_DIR / 'claims.yaml'}: {res['n_claims']} claims, {res['n_items']} items, "
              f"{len(nums)} numbers; {len(res['errors'])} errors, {len(res['warnings'])} warnings, "
-             f"{n_findings} findings pending. No page was written (`{E.EXPORT_CMD}{_opt(folder, name)}` writes it).")
-    if res["errors"] or (args.strict and (res["warnings"] or res["is_draft"])):
+             f"{len(res['problems'])} of them about results that are not in order. No page was written (`{E.EXPORT_CMD}{_opt(folder, name)}` writes it).")
+    # a "note for the author" is advice on the words: it stops nothing, also under --strict
+    counted = [w for w in res["warnings"] if w not in (res.get("advice") or [])]
+    if res["errors"] or (args.strict and counted):
         raise UserFixableError(
             f"the Report of Runbook {name} has {len(res['errors'])} error(s)"
-            + (f", {len(res['warnings'])} warning(s) and {n_findings} finding(s) pending (--strict)"
+            + (f" and {len(counted)} warning(s) (--strict)"
                if args.strict else "")
             + (":\n  - " + "\n  - ".join(res["errors"]) if res["errors"] else ""))
     out = _export_result(res, name)
     out.update(numbers=nums, n_numbers=len(nums), claims=str(folder / SUMMARY_DIR / "claims.yaml"))
     return out
-
-
-class _InOrder(argparse.Action):
-    """Keeps --claim, --removed and --note in the order they were typed, so that each note goes with the id
-    just before it."""
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        namespace.typed = list(getattr(namespace, "typed", None) or []) + [(self.dest, values)]
-
-
-def _recheck_targets(args, pending):
-    """[(kind, id, note)] with kind 'claim' or 'removed', from --claim/--removed/--note, --notes and --all.
-    `pending`: {claim id: [finding]} as worked out now (for --all)."""
-    targets, all_note = [], None
-    for dest, value in getattr(args, "typed", None) or []:
-        if dest != "note":
-            if targets and targets[-1][2] is None:
-                raise UserFixableError(f"--{targets[-1][0]} {targets[-1][1]} has no note: each --claim and each "
-                                       "--removed is followed by its own --note")
-            targets.append([dest, value, None])
-        elif targets and targets[-1][2] is None:
-            targets[-1][2] = value
-        elif args.all and all_note is None:
-            all_note = value
-        else:
-            raise UserFixableError("a --note with no --claim or --removed before it: write "
-                                   '`--claim ID --note "..."` once for each claim'
-                                   + ("" if args.all else ' (or `--all --note "..."`)'))
-    if targets and targets[-1][2] is None:
-        raise UserFixableError(f"--{targets[-1][0]} {targets[-1][1]} has no note: say in one or two plain sentences "
-                               "what changed and why the claim still stands, or why its status or wording was changed")
-    if args.notes:
-        import yaml
-        try:
-            notes = yaml.safe_load(Path(args.notes).read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError) as e:
-            raise UserFixableError(f"cannot read --notes {args.notes}: {e}") from e
-        if not isinstance(notes, dict) or not all(isinstance(v, str) for v in notes.values()):
-            raise UserFixableError(f"--notes {args.notes} must be a mapping of claim id to note (text)")
-        targets += [["claim", str(k), v] for k, v in notes.items()]
-    if args.all:
-        if all_note is None:
-            raise UserFixableError('--all needs one --note "..." of its own (use it only when every claim really '
-                                   "was read again)")
-        named = {t[1] for t in targets if t[0] == "claim"}
-        targets += [["claim", cid, all_note] for cid, fs in pending.items() if fs and cid not in named]
-    seen = set()
-    for kind, cid, note in targets:
-        if (kind, cid) in seen:
-            raise UserFixableError(f"{cid} is named twice")
-        seen.add((kind, cid))
-        if not str(note or "").strip():
-            raise UserFixableError(f"the note of {cid} is empty")
-    return [tuple(t) for t in targets]
-
-
-def _stale(folder, why):
-    return UserFixableError(f"the findings are not the ones the last export showed ({why}); nothing was stored. "
-                            f"Run `cartoagent report export{_opt(folder)}` again, read what it lists, then record "
-                            "the re-check.")
-
-
-def _same(finding):
-    from cartoagent.report import shapes
-    return json.dumps(shapes.cleared(finding), sort_keys=True, ensure_ascii=False, default=str)
-
-
-def run_recheck(args):
-    from cartoagent import report as R
-    from cartoagent.notebook import status
-    from cartoagent.report import changes, collect, shapes
-    from cartoagent.report import claims as C
-    from cartoagent.report import export as E
-    name, folder = _need_runbook(args)
-    root = Path(folder).resolve()
-    f = shapes.files(root)
-    E.check_route(root)
-    if not (getattr(args, "typed", None) or args.notes or args.all):
-        raise UserFixableError('say which claim was read again: --claim ID --note "..." (the id of the lead text is '
-                               f"'{shapes.LEAD_ID}'), --notes FILE.yaml, --all --note \"...\", or --removed ID "
-                               '--note "..." for a claim taken out on purpose')
-
-    # what the last export showed, and whether the disk is still what it judged. Both are working files in the
-    # cache: on a copy that came without it, they are not here, and the check belongs to the computer that ran
-    # the notebooks
-    if not (f["pending"].is_file() and f["collected"].is_file()) and layout.copy_has_no_cache(root):
-        raise layout.cache_not_copied(
-            root, "report recheck",
-            why=(f"what the last export listed and what the Report notebook found are in it "
-                 f"({shapes.SUMMARY_DIR}/{shapes.PENDING_FILE}, {shapes.SUMMARY_DIR}/{shapes.COLLECTED_FILE})"))
-    if not f["pending"].is_file():
-        raise _stale(folder, "no export has listed the findings of this Runbook yet")
-    try:
-        shown = json.loads(f["pending"].read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise _stale(folder, f"{shapes.SUMMARY_DIR}/{shapes.PENDING_FILE} cannot be read: {e}") from e
-    if shapes.pending_problems(shown):
-        raise _stale(folder, f"{shapes.SUMMARY_DIR}/{shapes.PENDING_FILE} does not have its shape")
-    if not f["collected"].is_file():
-        raise _stale(folder, "what the Report notebook found is no longer on disk")
-    collected = collect.read_collected(root)
-    if collected["clean"] is not True:
-        raise _stale(folder, "what the Report notebook found was written by cells run by hand, not by a Clean run")
-    claims_sha, collected_sha = tools.sha256_file(f["claims"]), tools.sha256_file(f["collected"])
-    if claims_sha != shown["claims_sha256"]:
-        raise _stale(folder, f"{shapes.SUMMARY_DIR}/{shapes.CLAIMS_FILE} was changed after the last export")
-    if collected_sha != shown["collected_sha256"]:
-        raise _stale(folder, "the Report notebook has run again since the last export")
-
-    # the findings worked out again from the disk; no notebook is run
-    spec, numbers, pr = collect.to_spec(root, state=status.load(root), collected=collected)
-    expected = {f"number {nid}: {why}" for nid, why in collect.missing_numbers(numbers).items()}
-    other = [e for e in pr.errors if e not in expected]
-    if other:
-        raise _stale(folder, "; ".join(other[:3]))
-    now = E.find_pending(root, spec, numbers, status.judge(root), C.load_checked(root))
-    was_report = {_same(x) for x in shown["report"]}
-    new = [x for x in now["report"] if _same(x) not in was_report]
-    if new:
-        raise _stale(folder, "new since the export: " + "; ".join(E.finding_line("(whole Report)", x) for x in new[:3]))
-
-    targets = _recheck_targets(args, now["claims"])
-    if not targets:
-        cli.echo("Nothing is pending on any claim: nothing to record.")
-        return {"runbook": name, "checked": [], "removed": [], "by": args.by, "file": None, "next": []}
-    plan, problems = [], []
-    for kind, cid, note in targets:
-        if kind == "removed":
-            if not any(x["kind"] == "claim-removed" and x["what"] == cid for x in now["report"]):
-                problems.append(f"{cid}: the last export does not list it as a claim that was taken out "
-                                "(a claim still in claims.yaml is re-checked with --claim)")
-            continue
-        if cid not in shown["claims"] or cid not in now["claims"]:
-            problems.append(f"{cid}: no such claim in {shapes.SUMMARY_DIR}/{shapes.CLAIMS_FILE} (known: "
-                            + ", ".join(shown["claims"]) + ")")
-            continue
-        found = now["claims"][cid]
-        if shapes.pending_key(found, claims_sha, collected_sha) != shown["claims"][cid]["key"]:
-            raise _stale(folder, f"what is pending on {cid} has changed")
-        stuck = [x for x in found if x["kind"] in shapes.NOT_CLEARABLE]
-        for x in stuck:
-            problems.append(f"{cid}: {x['message']}" + (
-                f". A re-check cannot clear this: run `{E.RUN_OUT_OF_DATE}{_opt(folder, name)}`, then "
-                f"`{E.EXPORT_CMD}{_opt(folder, name)}`"
-                if x["kind"] == "not-clean" else
-                f". A re-check cannot clear this: reword the claim so that it no longer quotes {x['what']}, or "
-                f"bring the number back, then `{E.EXPORT_CMD}{_opt(folder, name)}`"))
-        if not stuck:
-            plan.append((cid, note, found, shown["claims"][cid]["key"],
-                         changes.state(root, collected, spec.words, cid)))
-    if problems:
-        raise UserFixableError("nothing was stored:\n  - " + "\n  - ".join(problems))
-
-    date = R.now_iso()
-    who = "the agent" if args.by == "agent" else "the user"
-    checked, removed = [], []
-    from cartoagent.notebook import runfile
-    here = runfile.runbook_name(root)       # kept in each entry: a file copied to another Runbook still names this one
-    for cid, note, found, key, state in plan:
-        entry = C.record_check(root, cid, note, args.by, date, state, found, key, runbook=here)
-        cleared = [E.finding_line(cid, x).split("  ", 1)[1] for x in found] if args.by in shapes.CLEARS_DRAFT else []
-        cli.echo(f"{cid}  re-checked by {who}" + (": " + "; ".join(cleared) if cleared else ""))
-        checked.append({"claim": cid, "date": entry["date"], "by": entry["by"], "note": entry["note"],
-                        "status": entry["status"], "cleared": entry["cleared"]})
-    for kind, cid, note in targets:
-        if kind == "removed":
-            entry = C.record_removed(root, cid, note, args.by, date)
-            cli.echo(f"{cid}  noted by {who} as taken out on purpose")
-            removed.append(entry)
-    nxt = [E.EXPORT_CMD + _opt(folder, name)]
-    cli.echo(f"Stored in {f['checked']}")
-    if args.by not in shapes.CLEARS_DRAFT:
-        cli.echo("The page will show it as read by the user. A reading by the user does not turn the Draft into "
-                 f"the Report: the Draft mark stays until the agent has re-checked. Ask the agent: \"{E.ASK_AGENT}\"")
-        cli.echo(f"To see your note on the Draft page: {nxt[0]}")
-    else:
-        cli.echo(f"Next: {nxt[0]}")
-    return {"runbook": name, "checked": checked, "removed": removed, "by": args.by, "file": str(f["checked"]),
-            "next": nxt}
 
 
 def run_convert(args):
@@ -787,6 +631,16 @@ The spec's top-level keys:
   wide}`; kind is image, sankey (`spec` JSON and/or `png`), table (a TSV) or text
 - `questions` (text, or `{text, claim}`), `commands` (`{title, path}` or `{title, text}`), `provenance`
   (globs of `*.provenance.json` files)
+- optional, for a reader who was not in the session (the same keys in claims.yaml): `kicker` (one line above
+  the title), `key_counts` (list of `{value, label}`), `source` (one line), `introduction` (`{question,
+  approach, follows}`), `terms` (term: meaning), `limits` (list of text: what the results do not show); in a
+  claim `glance` (one sentence for the strip at the top), `strength` (solid, suggestive or exploratory),
+  `figure` (the id of an item, shown at full width under the statement) with `look` (what to look at) and
+  `crop` (such as "0-0.55": the part of its width to show); in a question `prompt` (a request to paste to the
+  agent, shown with a Copy button) and `settles` (what it would settle)
+
+The page keeps one order: summary, introduction, claims, sections, items, tables, limits, next steps
+(`questions`), then changes, commands and provenance.
 
 Text fields take a little markdown (`` `code` ``, `**bold**`, `*italic*`, `[text](url)`, lists) and the
 references `{{num:ID}}`, `{{item:ID}}` and `{{claim:ID}}`.
@@ -795,10 +649,11 @@ A round: `report init --runbook NAME` once, edit summary/report.yaml, `report ch
 bump `round:` for the next round and the HTML shows what changed.
 
 A Runbook with a Report notebook keeps its words in summary/claims.yaml instead, and the cells of the notebook
-say where each number and figure comes from. Its round: edit claims.yaml, `report export`; when the page is a
-DRAFT, read each listed claim again, then `report recheck --claim ID --note "..."` and `report export`.
+say where each number and figure comes from. Its round: edit claims.yaml, `report export`. The export always
+writes the Report; it prints what changed since the last export, and warns when something behind the Report is
+not in order (a notebook out of date, a number that cannot be read), with the command that fixes it.
 `report convert` changes a Runbook over from report.yaml. There `report check` (no SPEC) runs the Report
-notebook and lists what is pending. `report build` never writes into the summary/ folder of such a Runbook, with
+notebook and lists the warnings. `report build` never writes into the summary/ folder of such a Runbook, with
 or without a SPEC: its Report is written only by `report export`. The same holds for `report init` and
 `report build` in a Runbook that has notebooks and neither file yet: `notebook new --report` starts its Report."""
 
@@ -806,7 +661,7 @@ or without a SPEC: its Report is written only by `report export`. The same holds
 def register(subparsers):
     sub = cli.add_group(subparsers, "report",
                         help="a Runbook's Summary as a local, self-contained interactive HTML "
-                             "(init/check/build/image; export/recheck/convert with a Report notebook)",
+                             "(init/check/build/image; export/convert with a Report notebook)",
                         description=_DESCRIPTION)
     subparsers.choices["report"].formatter_class = argparse.RawDescriptionHelpFormatter   # keep the spec layout
 
@@ -832,9 +687,8 @@ def register(subparsers):
                                    "of read from a table. Exit 4 on errors (or on warnings with --strict). "
                                    "In a Runbook with summary/claims.yaml and no SPEC given, the check is another "
                                    "one: it runs the Report notebook clean (so it rewrites that notebook's run "
-                                   "file and stored outputs), lists the warnings and what is pending as `report "
-                                   "export` would, and writes no page; --strict then also exits 4 when "
-                                   "something is pending.")
+                                   "file and stored outputs), lists the warnings as `report "
+                                   "export` would, and writes no page.")
     c.add_argument("spec", nargs="?", metavar="SPEC", help=_SPEC_HELP)
     c.add_argument("--runbook", type=cli.stripped, default=None, help=_RUNBOOK_HELP)
     c.add_argument("--base", help=_BASE_HELP)
@@ -878,35 +732,36 @@ def register(subparsers):
 
     rb_help = ("the Runbook, by name or folder (default: $CARTOAGENT_RUNBOOK, else the Runbook the current "
                "folder lies in)")
-    x = sub.add_parser("export", help="run the Report notebook clean and write the Report, or a Draft report when "
-                                      "results changed since the claims were last checked",
+    x = sub.add_parser("export", help="run the Report notebook clean and write the Report",
                        description="For a Runbook whose words are in summary/claims.yaml. Runs the Report notebook "
                                    "(summary/notebooks/summary.ipynb) clean, only that notebook, and writes one "
-                                   "local, self-contained HTML file from what its cells found. When nothing changed "
-                                   "since each claim was last checked: summary/results/report.html and a snapshot "
-                                   "of the round. Otherwise: summary/results/report.draft.html, marked DRAFT at the "
-                                   "top, the bottom and on each claim concerned, and one printed line for each "
-                                   "finding (claim, kind, what, was -> now) followed by the commands that clear "
-                                   "them. A Draft has its own Record, report.draft.report.provenance.json; the "
-                                   "kept report.html gets one line saying newer results exist, and its Record "
-                                   "(report.report.provenance.json) is left as it is. The next export with "
-                                   "nothing pending removes the Draft and its Record. The export of the Report "
-                                   "writes the small copies in summary/ (only when a figure's cell still has the old copy= option) that are "
-                                   "missing or whose image changed; a Draft leaves them as the last Report wrote "
-                                   "them and writes only one that is missing; a file of that name that no Record "
-                                   "shows cartoagent wrote is left as it is, with a warning. A number whose row is gone is shown "
-                                   "as MISSING in a Draft; any other failure of the notebook writes no page. "
-                                   "Exit code 0 for both pages. Exit code 4 and no page at all, neither the "
-                                   "Report nor a Draft, when a notebook that the Report rests on was never run "
-                                   "or holds no stored outputs: the message lists them and the command that "
-                                   "runs them. Never uploads.")
+                                   "local, self-contained HTML file from what its cells found: "
+                                   "summary/results/report.html, with its Record "
+                                   "(report.report.provenance.json), a snapshot of the round, and the Front page "
+                                   "and Prompt page of the Runbook. The page is always the Report: nothing waits "
+                                   "for an approval. The command prints what changed since the last export "
+                                   "(numbers that moved, claims that are new or whose status or words changed); "
+                                   "the page shows the changes since the round before under Changes. It warns, in "
+                                   "the terminal and at the "
+                                   "top of the page, when something behind the Report is not in order, and names "
+                                   "the command that fixes it: a notebook that is out of date or fails, a Display "
+                                   "item that fails its check, a table or image changed by hand, a number whose "
+                                   "row is gone (shown as MISSING). Any other failure of the notebook writes no "
+                                   "page. The small copies in summary/ (only when a figure's cell still has the "
+                                   "old copy= option) are written when missing or when their image changed; a "
+                                   "file of that name that no Record shows cartoagent wrote is left as it is, "
+                                   "with a warning. A report.draft.html left by an earlier version is removed. "
+                                   "Exit code 0 when the page was written. Exit code 4 and no page when a "
+                                   "notebook that the Report rests on was never run or holds no stored outputs: "
+                                   "the message lists them and the command that runs them. Never uploads.")
     x.add_argument("--runbook", type=cli.stripped, default=None, help=rb_help)
     x.add_argument("--out", "-o", help="another place for the Report (default: <runbook>/summary/results/"
-                                       "report.html); the Draft report, the Record and the round snapshots go "
-                                       "beside it")
+                                       "report.html); the Record and the round snapshots go beside it")
     x.add_argument("--strict", action="store_true",
-                   help="exit 4 when the page is a Draft report (it is still written): for scripts that must not "
-                        "go on with a Draft")
+                   help="exit 4 when the export warns that something behind the Report is not in order (a "
+                        "notebook out of date or failing, a Display item failing its check, a table or image "
+                        "changed by hand, a number that cannot be read). The page is still written. For "
+                        "scripts that must not go on with such a Report")
     x.add_argument("--no-cdn", action="store_true",
                    help="do not reference plotly.js from the CDN (Sankeys use the built-in SVG renderer, so the "
                         "HTML works offline)")
@@ -918,40 +773,6 @@ def register(subparsers):
                    help="warn when the HTML exceeds this many MB (default 10, the Runbook size warning for "
                         "tracked Summary files)")
     x.set_defaults(func=run_export)
-
-    r = sub.add_parser("recheck", help="record that a claim was read again after results changed, with a note "
-                                       "(takes the Draft mark off at the next export)",
-                       description="Record in summary/claims.checked.json that a claim was read again against "
-                                   "the results as they are now. Runs no notebook and never changes claims.yaml: "
-                                   "change wording or status first, export, then record. A re-check clears only "
-                                   "what the last `report export` (or `report check`) listed: when claims.yaml, "
-                                   "a number, a figure or a notebook changed since, nothing is stored and the "
-                                   "command exits 4 asking for another export. It cannot clear a notebook that "
-                                   "is out of date or failing, a Display item that fails its check, or a quoted "
-                                   "number that has no row: run or fix those. Each note is shown in the Report "
-                                   "beside its claim, with the date and who recorded it. It reads two working "
-                                   "files of the last export from the cache, so on a copy of the Runbook that "
-                                   "came without its cache it says so and is done on the computer that ran the "
-                                   "notebooks.")
-    r.add_argument("--runbook", type=cli.stripped, default=None, help=rb_help)
-    r.add_argument("--claim", action=_InOrder, metavar="ID",
-                   help="a claim that was read again (repeatable; `lead` is the lead text with the sections and "
-                        "questions); follow each with its --note")
-    r.add_argument("--note", action=_InOrder, metavar="TEXT",
-                   help="one or two plain sentences on what changed and why the claim still stands, or why its "
-                        "status or wording was changed; goes with the --claim or --removed just before it")
-    r.add_argument("--notes", metavar="FILE.yaml", help="a YAML mapping of claim id to note, in place of many "
-                                                        "--claim/--note pairs")
-    r.add_argument("--all", action="store_true",
-                   help="every claim with something pending, with one --note; only when every one of them really "
-                        "was read again")
-    r.add_argument("--removed", action=_InOrder, metavar="ID",
-                   help="a claim that was taken out of claims.yaml on purpose (repeatable); follow each with its "
-                        "--note")
-    r.add_argument("--by", choices=("agent", "user"), default="agent",
-                   help="who read the claim again (default agent). A re-check by the user is stored and shown in "
-                        "the Report, and the Draft mark stays until the agent has re-checked")
-    r.set_defaults(func=run_recheck, typed=[])
 
     v = sub.add_parser("convert", help="change a Runbook over from summary/report.yaml to claims.yaml and a "
                                        "Report notebook",

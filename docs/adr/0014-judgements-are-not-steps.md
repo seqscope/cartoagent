@@ -23,7 +23,9 @@ decided (2026-11-14) that Judgements are not runnable steps.
   questions) and no file path and no typed number. The Report notebook shows each claim read-only from it; the
   agent changes it by editing the file when asked.
 - **The record of re-checks is a second saved file,** `summary/claims.checked.json`, written only by the
-  re-check command ([0015](0015-notebooks-are-the-report.md)).
+  re-check command ([0015](0015-notebooks-are-the-report.md)). (Removed by
+  [0024](0024-no-draft-report-the-export-always-writes-the-report.md): there is no re-check, and the file is no
+  longer read.)
 - **A claim rests on a Judgement** when a cell of the Report notebook says so, when one of its numbers or figures
   is read from the Judgement file, or when a notebook behind its numbers and figures needs the file. A
   Judgement older than its basis that no claim rests on is listed for the whole Report.
@@ -48,6 +50,8 @@ The reasons are the writer's summary, not the user's words.
 - A clean run never calls an Annotator and never changes a Names table or a Labels store.
 - A Judgement older than its basis is a substantial change for the Report
   ([0015](0015-notebooks-are-the-report.md)): the affected claims are marked until the agent has re-checked them.
-  So is a Judgement file whose own content changed since the claim was last re-checked.
+  So is a Judgement file whose own content changed since the claim was last re-checked. (Since
+  [0024](0024-no-draft-report-the-export-always-writes-the-report.md) nothing is marked and nothing is
+  re-checked: the Report says in a plain note that the Judgement is older than what it was based on.)
 - The Names table and the Labels store keep their formats; they become inputs that notebooks
   declare under "needs" ([0012](0012-notebooks-share-through-files.md)).

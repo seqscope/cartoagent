@@ -1,7 +1,5 @@
-"""cartoagent.report.claims: the words file of a Report (summary/claims.yaml) and the record of its re-checks
-(summary/claims.checked.json)."""
+"""cartoagent.report.claims: the words file of a Report (summary/claims.yaml)."""
 
-import json
 
 import pytest
 import yaml
@@ -13,8 +11,6 @@ from cartoagent.report.spec import _STATUS_ALIASES, STATUSES, Problems
 from helpers import summary as S
 
 A, B = "a" * 64, "b" * 64
-NOW = "2026-11-20T10:02:11"
-TOOL = "cartoagent 0.0.0-test"
 
 
 def write_claims(tmp_path, obj):
@@ -27,19 +23,6 @@ def one_claim(**over):
     c = {"id": "c1", "title": "One", "status": "open", "statement": "Words."}
     c.update(over)
     return {"title": "t", "claims": [c]}
-
-
-def state_of(fx, claims, claim_id, basis=True):
-    """A state as `report recheck` will hand it over, with real hashes of the fixture."""
-    c = C.claim(claims, claim_id)
-    j = {"path": S.NAMES, "sha256": S.sha256(fx.root / S.NAMES), "record": S.NAMES_RECORD}
-    if basis is not True:
-        j["basis"] = basis
-    return {"status": c["status"], "wording_sha256": shapes.wording_sha256(c),
-            "numbers": {"share_a": {"display": "0.500", "value": 0.5, "tsv": S.FLOW_TABLE, "row": {"tile": "a"},
-                                    "col": "share"}},
-            "figures": {"flow": {"path": S.FLOW_JSON, "data_sha256": A, "image_sha256": None}},
-            "judgements": [j]}
 
 
 # ------------------------------------------------------------------------------------------------ loading
@@ -68,7 +51,8 @@ def test_load_agrees_with_the_stand_in(tmp_path):
     for cid in ["c_size", "c_red", "c_names", shapes.LEAD_ID]:
         assert C.quoted(real, cid) == S.claims_quoted(stand_in, cid)
     for a, b in zip(real["claims"], stand_in["claims"]):
-        assert shapes.wording_sha256(a) == shapes.wording_sha256(b)
+        assert {k: a.get(k) for k in shapes.CLAIM_KEYS if a.get(k) not in (None, "", [])} == \
+            {k: b.get(k) for k in shapes.CLAIM_KEYS if b.get(k) not in (None, "", [])}
 
 
 def test_load_fills_what_is_left_out(tmp_path):
@@ -202,175 +186,25 @@ def test_an_id_with_no_cell_is_named(tmp_path):
     assert C.unmatched(got, [], [], claim_id="c_names") == []
 
 
-# ------------------------------------------------------------------------------------------------ re-checks
+# ------------------------------------------------------------------------------------------------ no re-checks
 
-def test_no_file_reads_as_empty(tmp_path):
+def test_nothing_reads_or_writes_a_record_of_re_checks(tmp_path):
+    """ADR 0024: claims are written and updated by the agent with no approval step, so there is no record of
+    claims read again. The functions are gone, and loading the words never looks at the file."""
+    for name in ("load_checked", "record_check", "record_removed", "_write_checked"):
+        assert not hasattr(C, name), name
     fx = S.fixture_summary(tmp_path)
-    assert C.load_checked(fx.root) == shapes.empty_checked()
-    assert not shapes.files(fx.root)["checked"].exists()
+    left = fx.summary / shapes.OLD_CHECKED_FILE
+    left.write_text("{ this is not JSON")
+    assert [c["id"] for c in C.load(fx.claims)["claims"]] == ["c_size", "c_red", "c_names"]
+    assert left.read_text() == "{ this is not JSON"
 
 
-def test_an_entry_is_written_and_read_back(tmp_path):
+def test_the_basis_of_a_judgement_file_is_read_from_its_record(tmp_path):
     fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    finding = {"kind": "number-changed", "what": "share_a", "was": "0.412", "now": "0.500",
-               "message": "share_a was 0.412 and is 0.500"}
-    entry = C.record_check(fx.root, "c_red", "  The share moved; partial is still right.  ", "agent", NOW,
-                           state_of(fx, claims, "c_red"), [finding], "0123456789abcdef", tool=TOOL)
-    assert tuple(entry) == shapes.CHECK_KEYS
-    assert entry["by"] == "agent" and entry["date"] == NOW and entry["tool"] == TOOL
-    assert entry["note"] == "The share moved; partial is still right."
-    assert entry["status"] == "partial" and entry["pending_key"] == "0123456789abcdef"
-    assert entry["cleared"] == [{"kind": "number-changed", "what": "share_a", "was": "0.412", "now": "0.500"}]
-    # the basis files of the Judgement's Record, with the hash each has now
-    assert entry["judgements"] == [{"path": S.NAMES, "sha256": S.sha256(fx.root / S.NAMES),
-                                    "record": S.NAMES_RECORD,
-                                    "basis": [{"path": S.FLOW_TABLE, "sha256": S.sha256(fx.root / S.FLOW_TABLE)}]}]
-    path = shapes.files(fx.root)["checked"]
-    on_disk = json.loads(path.read_text())
-    assert shapes.checked_problems(on_disk) == []
-    assert on_disk == C.load_checked(fx.root)
-    assert on_disk["claims"]["c_red"]["checks"] == [entry] and on_disk["removed"] == []
-    assert shapes.last_check(on_disk, "c_red") == entry
-    assert not list(path.parent.glob("*.tmp"))
-    assert str(tmp_path) not in path.read_text()
-
-
-def test_the_basis_is_as_it_is_at_the_check(tmp_path):
-    fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    before = S.sha256(fx.root / S.FLOW_TABLE)
-    assert C.judgement_basis(fx.root, S.NAMES_RECORD) == [{"path": S.FLOW_TABLE, "sha256": before}]
-    table = fx.root / S.FLOW_TABLE
-    table.write_text(table.read_text() + "c\t1\t0.000001\n")
-    after = S.sha256(table)
-    assert after != before
-    entry = C.record_check(fx.root, "c_names", "Names read again.", "agent", NOW, state_of(fx, claims, "c_names"),
-                           [], "k1", tool=TOOL)
-    assert entry["judgements"][0]["basis"] == [{"path": S.FLOW_TABLE, "sha256": after}]
-    # a basis that is given is stored as given; a file that is gone has no hash to store
-    given = [{"path": "common/x.json", "sha256": B}]
-    entry = C.record_check(fx.root, "c_names", "Again.", "agent", NOW,
-                           state_of(fx, claims, "c_names", basis=given), [], "k2", tool=TOOL)
-    assert entry["judgements"][0]["basis"] == given
-    table.unlink()
-    assert C.judgement_basis(fx.root, S.NAMES_RECORD) == []
+    basis = C.judgement_basis(fx.root, S.NAMES_RECORD)
+    assert [b["path"] for b in basis] == [S.FLOW_TABLE] and len(basis[0]["sha256"]) == 64
     assert C.judgement_basis(fx.root, None) == [] and C.judgement_basis(fx.root, "names/none.json") == []
-    state = state_of(fx, claims, "c_names")
-    state["judgements"][0]["record"] = None
-    entry = C.record_check(fx.root, "c_names", "No Record.", "agent", NOW, state, [], "k3", tool=TOOL)
-    assert entry["judgements"][0] == {"path": S.NAMES, "sha256": state["judgements"][0]["sha256"],
-                                      "record": None, "basis": []}
-
-
-def test_older_entries_are_kept_and_the_user_does_not_clear(tmp_path):
-    fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    first = C.record_check(fx.root, "c_red", "First.", "agent", "2026-11-20T10:00:00",
-                           state_of(fx, claims, "c_red"), [], "k1", tool=TOOL)
-    other = C.record_check(fx.root, "c_size", "Other claim.", "agent", "2026-11-20T10:30:00",
-                           state_of(fx, claims, "c_size"), [], "k2", tool=TOOL)
-    second = C.record_check(fx.root, "c_red", "Read by me.", "user", "2026-11-21T09:00:00",
-                            state_of(fx, claims, "c_red"), [], "k3", tool=TOOL)
-    lead = C.record_check(fx.root, shapes.LEAD_ID, "Lead read again.", "agent", "2026-11-21T09:30:00",
-                          dict(state_of(fx, claims, "c_red"), status=None), [], "k4", tool=TOOL)
-    removed = C.record_removed(fx.root, "c_old", " Folded into c_red. ", "agent", "2026-11-22T08:00:00")
-    assert removed == {"id": "c_old", "date": "2026-11-22T08:00:00", "by": "agent", "note": "Folded into c_red."}
-    got = C.load_checked(fx.root)
-    assert shapes.checked_problems(got) == []
-    assert got["claims"]["c_red"]["checks"] == [first, second]            # oldest first
-    assert got["claims"]["c_size"]["checks"] == [other] and got["claims"]["lead"]["checks"] == [lead]
-    assert got["removed"] == [removed]
-    assert second["by"] == "user" and second["note"] == "Read by me."
-    assert shapes.last_check(got, "c_red", clearing=False) == second     # what the page shows
-    assert shapes.last_check(got, "c_red") == first                      # what the Draft is judged against
-    again = C.record_removed(fx.root, "c_gone", "Dropped.", "user", "2026-11-23T08:00:00")
-    assert again["by"] == "user"
-    got2 = C.load_checked(fx.root)
-    assert shapes.checked_problems(got2) == []
-    assert got2["removed"] == [removed, again]
-    assert got2["claims"] == got["claims"]
-    # a removed entry by the user is stored and shown, and does not clear the finding `claim-removed`
-    assert shapes.removed_ids(got2) == ["c_old"]
-    assert shapes.removed_ids(got2, clearing=False) == ["c_old", "c_gone"]
-    # the agent notes the same id later: now it clears
-    C.record_removed(fx.root, "c_gone", "Dropped, as the user said.", "agent", "2026-11-24T08:00:00")
-    assert shapes.removed_ids(C.load_checked(fx.root)) == ["c_old", "c_gone"]
-
-
-def test_a_check_by_the_user_stores_no_cleared_list(tmp_path):
-    fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    finding = {"kind": "number-changed", "what": "share_a", "was": "0.412", "now": "0.398", "message": "changed"}
-    by_user = C.record_check(fx.root, "c_red", "Read by me.", "user", "2026-11-21T09:00:00",
-                             state_of(fx, claims, "c_red"), [finding], "k1", tool=TOOL)
-    by_agent = C.record_check(fx.root, "c_red", "Read again.", "agent", "2026-11-21T10:00:00",
-                              state_of(fx, claims, "c_red"), [finding], "k1", tool=TOOL)
-    assert by_user["cleared"] == []
-    assert by_agent["cleared"] == [{"kind": "number-changed", "what": "share_a", "was": "0.412", "now": "0.398"}]
-    assert shapes.checked_problems(C.load_checked(fx.root)) == []
-
-
-def test_the_tool_line_names_the_version(tmp_path):
-    from cartoagent import __version__
-    fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    entry = C.record_check(fx.root, "c_red", "Read.", "agent", NOW, state_of(fx, claims, "c_red"), [], "k")
-    assert entry["tool"].startswith(f"cartoagent {__version__}")
-
-
-def test_what_is_not_stored(tmp_path):
-    fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    path = shapes.files(fx.root)["checked"]
-    good = state_of(fx, claims, "c_red")
-
-    def refused(match, claim="c_red", note="Read.", by="agent", now=NOW, state=good, cleared=(), key="k"):
-        with pytest.raises(UserFixableError, match=match):
-            C.record_check(fx.root, claim, note, by, now, state, list(cleared), key, tool=TOOL)
-        assert not path.exists()
-
-    refused("a note is required", note="  ")
-    refused("a note is required", note=None)
-    refused("not one of agent, user", by="reviewer")
-    refused("must match", claim="c red")
-    refused("date", now="")
-    refused("no key", key="")
-    refused("status 'proven'", state=dict(good, status="proven"))
-    refused("no 'figures'", state={k: v for k, v in good.items() if k != "figures"})
-    refused("must be a mapping", state=None)
-    refused("cannot clear 'not-clean'",
-            cleared=[{"kind": "not-clean", "what": "common/03-flow/notebooks/flow.ipynb", "was": None, "now": None}])
-    refused("cannot clear 'number-gone'",
-            cleared=[{"kind": "number-gone", "what": "share_a", "was": "0.500", "now": None}])
-    refused("unknown kind", cleared=[{"kind": "something", "what": "x", "was": None, "now": None}])
-    with pytest.raises(UserFixableError, match="a note is required"):
-        C.record_removed(fx.root, "c_old", "", "agent", NOW)
-    with pytest.raises(UserFixableError, match="not one of agent, user"):
-        C.record_removed(fx.root, "c_old", "Gone.", "someone", NOW)
-    assert not path.exists()
-
-
-def test_a_file_that_was_changed_by_hand_is_not_written_over(tmp_path):
-    fx = S.fixture_summary(tmp_path)
-    claims = C.load(fx.claims)
-    C.record_check(fx.root, "c_red", "First.", "agent", NOW, state_of(fx, claims, "c_red"), [], "k1", tool=TOOL)
-    path = shapes.files(fx.root)["checked"]
-    obj = json.loads(path.read_text())
-    obj["claims"]["c_red"]["checks"][0]["by"] = "nobody"
-    broken = json.dumps(obj)
-    path.write_text(broken)
-    with pytest.raises(UserFixableError, match="'by' is 'nobody'"):
-        C.load_checked(fx.root)
-    with pytest.raises(UserFixableError, match="report recheck"):
-        C.record_check(fx.root, "c_red", "Second.", "agent", NOW, state_of(fx, claims, "c_red"), [], "k2",
-                       tool=TOOL)
-    with pytest.raises(UserFixableError):
-        C.record_removed(fx.root, "c_old", "Gone.", "agent", NOW)
-    assert path.read_text() == broken
-    path.write_text("{not json")
-    with pytest.raises(UserFixableError, match="cannot read"):
-        C.load_checked(fx.root)
 
 
 def test_a_figure_may_have_a_short_name_for_use_inside_a_sentence(tmp_path):

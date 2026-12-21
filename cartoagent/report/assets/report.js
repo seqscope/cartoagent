@@ -1,4 +1,4 @@
-/* ma report: vanilla JS, no build step, works from file:// and offline. */
+/* cartoagent report: vanilla JS, no build step, works from file:// and offline. */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -7,33 +7,62 @@
   try { DATA = JSON.parse(($("#report-data") || {}).textContent || "{}"); } catch (e) { DATA = {}; }
   var ITEMS = DATA.items || {};
 
-  /* ---------------- theme ---------------- */
-  var THEME_KEY = "ca-report-theme";
-  function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
-  function setTheme(t) {
-    if (t === "auto") { document.documentElement.removeAttribute("data-theme"); }
-    else { document.documentElement.setAttribute("data-theme", t); }
-    try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* storage blocked */ }
-    var b = $("#theme-btn"); if (b) { b.textContent = "Theme: " + t; }
-    renderAllSankeys();
+  /* ---------------- theme: set by theme.js in the head of the page ---------------- */
+  function initTheme() { document.addEventListener("themechange", renderAllSankeys); }
+
+  /* ---------------- contents bar: the part of the page in view is marked ---------------- */
+  function initContents() {
+    var nav = $(".toc");
+    if (!nav) { return; }
+    var pairs = [];
+    $$("a[href^='#']", nav).forEach(function (a) {
+      if (a.getAttribute("aria-current") === "page") { return; }   /* the name of this page, not a part of it */
+      var sec = document.getElementById(a.getAttribute("href").slice(1));
+      if (sec) { pairs.push([a, sec]); }
+    });
+    if (!pairs.length) { return; }
+    function mark() {
+      var line = window.innerHeight * 0.3, cur = pairs[0][0];
+      pairs.forEach(function (p) { if (p[1].getBoundingClientRect().top <= line) { cur = p[0]; } });
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        cur = pairs[pairs.length - 1][0];
+      }
+      pairs.forEach(function (p) {
+        var on = p[0] === cur;
+        if (on && p[0].getAttribute("aria-current") !== "true" && nav.scrollWidth > nav.clientWidth) {
+          nav.scrollLeft = p[0].offsetLeft - nav.offsetLeft - 16;
+        }
+        if (on) { p[0].setAttribute("aria-current", "true"); } else { p[0].removeAttribute("aria-current"); }
+      });
+    }
+    window.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    mark();
   }
-  function initTheme() {
-    var b = $("#theme-btn");
-    if (!b) { return; }
-    var t = getTheme();
-    if (t !== "auto") { document.documentElement.setAttribute("data-theme", t); }
-    b.textContent = "Theme: " + t;
-    b.addEventListener("click", function () {
-      var order = ["auto", "light", "dark"];
-      setTheme(order[(order.indexOf(getTheme()) + 1) % order.length]);
+
+  /* ---------------- folds: a place opened by its address shows what is folded in and around it ---------------- */
+  function openFor(id) {
+    var el = id ? document.getElementById(id) : null;
+    if (!el) { return null; }
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === "DETAILS") { p.open = true; } }
+    if (el.classList && el.classList.contains("claim")) {
+      if (el.style.display === "none") { showAllClaims(); }   /* a claim the status filter hides is shown again */
+      var more = $("details.claim-more", el);
+      if (more) { more.open = true; }
+    }
+    return el;
+  }
+  function initFolds() {
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest ? e.target.closest("a[href^='#']") : null;
+      if (!a) { return; }
+      var id = decodeURIComponent(a.getAttribute("href").slice(1));
+      if (id && id.indexOf("row-") !== 0) { openFor(id); }
+    });
+    window.addEventListener("beforeprint", function () {
+      $$("details.fold").forEach(function (d) { d.open = true; });
     });
   }
-  function isDark() {
-    var t = document.documentElement.getAttribute("data-theme");
-    if (t) { return t === "dark"; }
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 
   /* ---------------- images: evidence thumbnails share the gallery's embedded data ---------------- */
   function srcOf(id) { var im = document.getElementById("img-" + id); return im ? im.getAttribute("src") : null; }
@@ -175,6 +204,10 @@
       });
     });
   }
+  function showAllClaims() {
+    var all = $("#claim-filter .chip[data-v='all']");
+    if (all) { all.click(); } else { $$(".claim").forEach(function (c) { c.style.display = ""; }); }
+  }
   function initClaimFilter() {
     var box = $("#claim-filter");
     if (!box) { return; }
@@ -270,8 +303,7 @@
     var h = decodeURIComponent(location.hash.slice(1));
     if (!h) { return; }
     if (h.indexOf("row-") === 0) { revealRow(h); return; }
-    var el = document.getElementById(h);
-    if (el && el.tagName === "DETAILS") { el.open = true; }
+    openFor(h);
   }
 
   /* ---------------- copy buttons ---------------- */
@@ -355,7 +387,7 @@
           (100 * l.value / total[l.source]).toFixed(1) + "% of " + nodes[l.source].label; }),
         hovertemplate: "%{customdata}<br>%{value}<extra></extra>" }
     }];
-    var fg = cssVar("--text") || (isDark() ? "#eee" : "#222");
+    var fg = "#1b1a17";   /* a flow chart stands on a white plate in both themes */
     var nS = (sp.stages || []).length, ann = [];
     (sp.stages || []).forEach(function (s, i) {
       if (!s) { return; }   /* keep the stage index: an unnamed stage must not shift the others */
@@ -493,7 +525,7 @@
   };
 
   function init() {
-    initTheme(); initThumbs(); initLightbox(); initCompare(); initClaimFilter(); initGalleryFilter();
+    initTheme(); initContents(); initFolds(); initThumbs(); initLightbox(); initCompare(); initClaimFilter(); initGalleryFilter();
     initTables(); initCopy(); initSankeyTools();
     if (window.Plotly) { plotlyOk = true; }
     renderAllSankeys();

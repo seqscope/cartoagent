@@ -9,15 +9,15 @@ hands that to today's renderer. Nothing here reads a notebook or writes a page.
 Files, all under `<runbook>/summary/` (`files(root)` gives their paths):
 
     claims.yaml                      the words: CLAIMS_KEYS, checked by `claims_problems`
-    claims.checked.json              the record of re-checks: `checked_problems`
     cache/summary.collected.json     (cache is the link to <runbook>/cache/summary; `files(root)` gives the real place)
                                      what the cells of the Report notebook found: `collected_problems`
-    cache/report.pending.json        the findings of the last export and their keys: `pending_problems`
     results/report.html              the Report
-    results/report.draft.html        the Draft report
     results/report.report.provenance.json    the export's Record of the Report
-    results/report.draft.report.provenance.json    the export's Record of the Draft report; removed with it
     results/report/history/          the round snapshots
+
+Files that an earlier version wrote and that are no longer part of the route (ADR 0024):
+`results/report.draft.html` with its Record and `cache/report.pending.json` are removed by the next export;
+`claims.checked.json` is never read and never written, and a copy left in a Runbook is not a problem.
 
 Every path stored in these files is relative to the Runbook folder, with `/`.
 
@@ -46,13 +46,33 @@ claims.yaml (same key names as report.yaml wherever the meaning is the same; no 
       - notebook: common/04-scores/notebooks/04-scores.ipynb
         result: "Infiltrate: mean marker F1 {{num:inf_t48}} for t12-f48."    # optional
 
+Optional parts of the page, the same keys as in report.yaml (`cartoagent.report.spec`: PAGE_KEYS,
+CLAIM_PAGE_KEYS, QUESTION_PAGE_KEYS). A file without them gives the page it always gave.
+
+    kicker: "Kidney · IgA nephropathy · Xenium"            # one line above the title
+    key_counts: [{value: 10, label: donors}]                # the few counts that size the study
+    source: "Preprint: ..., [doi](https://doi.org/...)"     # one line under them
+    introduction:           # each is text; `question` absent: the summary of the saved prompt stands there;
+      question: "..."       # `approach` absent: the result lines of `steps`; in `follows`, "Finding 2" is a link
+      approach: "..."
+      follows: "..."
+    terms: {Program: "a group of genes found together ..."}     # or a list of {term, meaning}
+    limits: ["**Sample size.** ..."]                        # "What these results do not show"
+    claims:
+      - glance: "one sentence for the strip at the top"
+        strength: solid     # solid | suggestive | exploratory
+        figure: inf_dot     # the id of one figure: shown at full width under the statement
+        look: "what to look at in it"
+        crop: "0-0.55"      # the part of its width that is shown; a click opens the whole figure
+    questions: [{text: "...", settles: "what it would settle", prompt: "the request to paste to the agent"}]
+
 The collected file:
 
     {"format": "cartoagent report collected", "format_version": 1,
      "notebook": "summary/notebooks/summary.ipynb",
      "code_sha256": "...",              # cartoagent.notebook.hashing.code_sha256 of the notebook that wrote it
      "clean": true,                     # whether a Clean run wrote it; false: cells run by hand in an open
-                                        # session, which may hold only a part (`report recheck` refuses it)
+                                        # session, which may hold only a part (the export refuses it)
      "run_date": "2026-11-20T10:00:03", # when the session that wrote it made its first entry
      "claims_sha256": "...",            # of claims.yaml as nb.claim / nb.lead read it; null when neither ran
      "numbers": {"inf_t48": NUMBER},    # in the order of their cells
@@ -83,47 +103,14 @@ The collected file:
                was found. The export asks `cartoagent.notebook.status.made_from` (kind 'free-cell-code').
     JUDGEMENT  {"path", "sha256", "record" (or null), "claims": [ids] or null (all claims)}
 
-A finding (`finding_problems`), and what `changes.pending` returns (`findings_problems`):
+A finding (`finding_problems`): something that is not in order behind the Report, which the export prints as
+a warning and shows in the warnings block of the page (`cartoagent.report.changes.problems`):
 
-    {"kind": one of KINDS, "what": the id or path it is about, "was": text or null, "now": text or null,
-     "message": one plain line}
-    {"claims": {"c_inf": [finding, ...], "lead": [...]}, "report": [finding, ...]}
+    {"kind": one of KINDS, "what": the id or path it is about, "now": text or null,
+     "message": one plain line with the command that fixes it, "claims": [the ids it stands behind]}
 
-`claims` has an entry for every claim of claims.yaml and for LEAD_ID (the lead text, sections and questions,
-checked like a claim with no status); an empty list means nothing pending. `report` holds the findings that
-belong to no claim. NOT_CLEARABLE names the kinds a re-check cannot clear.
-
-The pending file:
-
-    {"format": "cartoagent report pending", "format_version": 1, "date": "...",
-     "claims_sha256": "...", "collected_sha256": "...",      # the two files the findings were judged on
-     "claims": {"c_inf": {"findings": [finding], "key": "..."}}, "report": [finding]}
-
-`key` is `pending_key(findings, claims_sha256, collected_sha256)`. A re-check of a claim is stored only when
-the key worked out again is the key in this file.
-
-claims.checked.json (written only by `cartoagent report recheck`):
-
-    {"format": "cartoagent claim checks", "format_version": 1,
-     "claims": {"c_inf": {"checks": [
-       {"date": "2026-11-20T10:02:11", "by": "agent", "note": "...",
-        "status": "supported", "wording_sha256": "...",
-        "numbers": {"inf_t48": {"display": "0.398", "value": 0.3981, "tsv": "common/04-scores/results/x.tsv",
-                                "row": {"layer": "t12-f48"}, "col": "mean_f1_cell_types"}},
-        "figures": {"inf_dot": {"path": "common/07/results/x.png", "data_sha256": "...", "image_sha256": "..."}},
-        "judgements": [{"path": "names/x.tsv", "sha256": "...", "record": "names/x.provenance.json",
-                        "basis": [{"path": "common/02/results/x.json", "sha256": "..."}]}],
-        "cleared": [{"kind": "number-changed", "what": "inf_t48", "was": "0.412", "now": "0.398"}],
-        "pending_key": "...",
-        "tool": "cartoagent 0.x (commit)"}]}},
-     "removed": [{"id": "c_old", "date": "...", "by": "agent", "note": "..."}]}
-
-Entries are kept oldest first. `by` is one of BY. A re-check recorded by the user is stored and shown on the
-page ("checked by the user" with the note) but does not clear the Draft: findings are worked out against the
-newest entry whose `by` is in CLEARS_DRAFT (`last_check(checked, claim_id)`), and the page shows the newest
-entry of any `by` (`last_check(checked, claim_id, clearing=False)`). The same holds for `removed`: the finding
-`claim-removed` is cleared only by an entry whose `by` is in CLEARS_DRAFT (`removed_ids(checked)`). An entry
-recorded by the user clears nothing, so its `cleared` list is stored empty.
+`claims` may hold LEAD_ID (the lead text, sections and questions). A finding never stops the page and never
+changes its name; `report export --strict` exits 4 when there is one.
 
 Signatures (the modules are built side by side; these are fixed here and imported, not re-decided):
 
@@ -138,13 +125,6 @@ Signatures (the modules are built side by side; these are fixed here and importe
             what a claim quotes: every {{num:}}, {{item:}} and {{claim:}} in its statement, interpretation,
             caveats, next and evidence notes, plus its evidence entries; `claim_id` LEAD_ID gives the same for
             the lead text, sections and questions. Each id once, in the order met.
-        load_checked(root) -> dict
-            claims.checked.json, or `empty_checked()` when there is none.
-        record_check(root, claim, note, by, now, state, cleared, key) -> the entry written
-            adds one entry for the claim `claim` (an id) to claims.checked.json. `state` is {"status",
-            "wording_sha256", "numbers", "figures", "judgements"} as in the shape above; `cleared` a list of
-            findings without their message; `key` the pending key; `now` the date as text.
-        record_removed(root, claim, note, by, now) -> the entry written
     cartoagent.report.spec (each returns a list of warning texts, today's wording; check_spec calls them too)
         check_typed_percentages(where, text) -> [text]
             `where` is the start of the warning, e.g. "claim c_inf.statement", "summary", "question q1".
@@ -155,9 +135,9 @@ Signatures (the modules are built side by side; these are fixed here and importe
             `base` the Runbook folder, `image` the image file, `shown` the path as the warning prints it
             (default: relative to `base`), `items` the list `cartoagent.items.list_items(base)` gave.
     cartoagent.report.changes
-        pending(root, collected, claims, checks, status) -> {"claims": {...}, "report": [...]}
-            `collected` the collected file as a dict, `claims` what claims.load gave, `checks` what
-            claims.load_checked gave, `status` what cartoagent.notebook.status.judge(root) gave.
+        problems(root, collected, claims, status, missing=None) -> [finding]
+            `collected` the collected file as a dict, `claims` what claims.load gave, `status` what
+            cartoagent.notebook.status.judge(root) gave, `missing` what collect.missing_numbers gave.
     cartoagent.report.collect
         to_spec(root) -> (spec, numbers, problems)
             today's spec.Spec, the resolved numbers (the dict render.render takes) and a spec.Problems, from
@@ -165,7 +145,7 @@ Signatures (the modules are built side by side; these are fixed here and importe
     cartoagent.report.export
         run(root, out=None, strict=False, cdn=True, max_px=2000, max_image_mb=2.5, warn_mb=None,
             build_cmd=None, version=None, git_commit=None, write_page=True) -> dict
-            steps 2 to 5 of the export; the dict has html, draft, pending, round, size_mb, warnings.
+            steps 2 to 5 of the export; the dict has html, problems, round, size_mb, warnings.
             `write_page=False` is `report check` on this route (no page, no snapshot, no copies).
     cartoagent.report.convert
         run(spec_path, root, figures=None, dry_run=False) -> dict
@@ -173,40 +153,39 @@ Signatures (the modules are built side by side; these are fixed here and importe
             stand-in notebook's FIGURES list.
 """
 
-import hashlib
-import json
 from pathlib import Path
 
 from cartoagent.notebook import layout
-from cartoagent.report.spec import ID_RE, STATUSES, normalize_status
+from cartoagent.report.spec import (CLAIM_PAGE_KEYS, ID_RE, PAGE_KEYS, QUESTION_PAGE_KEYS, STATUSES,
+                                    claim_part_problems, normalize_status, page_part_problems,
+                                    question_part_problems)
 
 SUMMARY_DIR = "summary"
 CLAIMS_FILE = "claims.yaml"
-CHECKED_FILE = "claims.checked.json"
 OLD_SPEC_FILE = "report.yaml"
 NOTEBOOK_FILE = "notebooks/summary.ipynb"
 COLLECTED_NAME = "summary.collected.json"      # in the cache folder of summary/
-PENDING_NAME = "report.pending.json"
 EMBEDDED_DIR = "embedded"
 COLLECTED_FILE = "cache/" + COLLECTED_NAME     # as the cells and messages name it, from summary/
-PENDING_FILE = "cache/" + PENDING_NAME
 REPORT_HTML = "results/report.html"
-DRAFT_HTML = "results/report.draft.html"
 RECORD_FILE = "results/report.report.provenance.json"
-DRAFT_RECORD_FILE = "results/report.draft.report.provenance.json"
 HISTORY_DIR = "results/report/history"
+# written by an earlier version (ADR 0024): the first three are removed by the next export; the last is
+# never read or written, and is only named so that a copy left in a Runbook is kept off the docs site
+OLD_DRAFT_HTML = "results/report.draft.html"
+OLD_DRAFT_RECORD_FILE = "results/report.draft.report.provenance.json"
+OLD_PENDING_NAME = "report.pending.json"      # in the cache folder of summary/
+OLD_CHECKED_FILE = "claims.checked.json"
 SOURCES_FILE = "sources.json"                 # tracked: what made each figure, flow, table and number of the Report
                                               # (its shape is in cartoagent.pages; `report export` writes it)
 
 COLLECTED_FORMAT, COLLECTED_VERSION = "cartoagent report collected", 1
-PENDING_FORMAT, PENDING_VERSION = "cartoagent report pending", 1
-CHECKED_FORMAT, CHECKED_VERSION = "cartoagent claim checks", 1
 
 ENV_COLLECT = "CARTOAGENT_REPORT_COLLECT"     # "1": a cell that cannot read its number notes it as missing and goes on
 
 LEAD_ID = "lead"                              # the entry for the lead text, sections and questions
 CLAIMS_KEYS = ("title", "subtitle", "round", "date", "lead", "context", "claims", "sections", "questions",
-               "figures", "steps")
+               "figures", "steps", *PAGE_KEYS)
 STEP_KEYS = ("notebook", "result")
 CLAIM_KEYS = ("id", "title", "status", "statement", "evidence", "interpretation", "caveats", "next")
 EVIDENCE_KEYS = ("item", "number", "text", "note")
@@ -221,24 +200,8 @@ JUDGEMENT_KEYS = ("path", "sha256", "record", "claims")
 COLLECTED_KEYS = ("format", "format_version", "notebook", "code_sha256", "clean", "run_date", "claims_sha256",
                   "numbers", "figures", "judgements", "claims", "lead", "warnings", "errors")
 
-KINDS = ("number-changed", "number-gone", "number-source-changed", "quotes-changed",       # 1 a quoted number
-         "figure-data-changed",                                                           # 2 a figure's data
-         "judgement-older", "judgement-changed",                                          # 3 a Judgement
-         "status-by-hand", "never-checked", "claim-removed",                              # 4 a status
-         "not-clean")                                                                     # 5 the notebooks
-NOT_CLEARABLE = ("not-clean", "number-gone")
-FINDING_KEYS = ("kind", "what", "was", "now", "message")
-CLEARED_KEYS = ("kind", "what", "was", "now")
-
-BY = ("agent", "user")
-CLEARS_DRAFT = ("agent",)                     # whose re-check takes the Draft mark off a claim
-# `runbook`: the name of the Runbook the re-check was recorded in (entries written before it was kept have none)
-CHECK_OPTIONAL_KEYS = ("runbook",)
-CHECK_KEYS = ("date", "by", "note", "status", "wording_sha256", "numbers", "figures", "judgements", "cleared",
-              "pending_key", "tool")
-STATE_KEYS = ("status", "wording_sha256", "numbers", "figures", "judgements")
-CHECKED_NUMBER_KEYS = ("display", "value", "tsv", "row", "col")
-CHECKED_FIGURE_KEYS = ("path", "data_sha256", "image_sha256")
+KINDS = ("number-gone", "not-clean")
+FINDING_KEYS = ("kind", "what", "now", "message", "claims")
 
 
 # ------------------------------------------------------------------------------------------------ files and route
@@ -247,10 +210,11 @@ def files(root):
     """The paths of this route's files in the Runbook `root`, by short name."""
     s = Path(root) / SUMMARY_DIR
     cache = layout.cache_dir(s, make=False)       # the real place of summary/cache; nothing is made here
-    return {"summary": s, "cache": cache, "embedded": cache / EMBEDDED_DIR, "claims": s / CLAIMS_FILE, "checked": s / CHECKED_FILE, "old_spec": s / OLD_SPEC_FILE,
-            "notebook": s / NOTEBOOK_FILE, "collected": cache / COLLECTED_NAME, "pending": cache / PENDING_NAME,
-            "html": s / REPORT_HTML, "draft": s / DRAFT_HTML, "record": s / RECORD_FILE,
-            "draft_record": s / DRAFT_RECORD_FILE, "history": s / HISTORY_DIR, "sources": s / SOURCES_FILE}
+    return {"summary": s, "cache": cache, "embedded": cache / EMBEDDED_DIR, "claims": s / CLAIMS_FILE, "old_spec": s / OLD_SPEC_FILE,
+            "notebook": s / NOTEBOOK_FILE, "collected": cache / COLLECTED_NAME,
+            "html": s / REPORT_HTML, "record": s / RECORD_FILE,
+            "old_draft": s / OLD_DRAFT_HTML, "old_draft_record": s / OLD_DRAFT_RECORD_FILE,
+            "old_pending": cache / OLD_PENDING_NAME, "history": s / HISTORY_DIR, "sources": s / SOURCES_FILE}
 
 
 def route(root):
@@ -260,56 +224,6 @@ def route(root):
     if f["claims"].is_file():
         return "report"
     return "spec" if f["old_spec"].is_file() else None
-
-
-# ------------------------------------------------------------------------------------------------ small shared code
-
-def empty_checked():
-    return {"format": CHECKED_FORMAT, "format_version": CHECKED_VERSION, "claims": {}, "removed": []}
-
-
-def last_check(checked, claim_id, clearing=True):
-    """The newest entry of a claim in claims.checked.json, or None. With `clearing` (what findings are worked
-    out against) only entries whose `by` is in CLEARS_DRAFT count; without it (what the page shows) any."""
-    entries = ((checked or {}).get("claims") or {}).get(claim_id, {}).get("checks") or []
-    for e in reversed(entries):
-        if not clearing or e.get("by") in CLEARS_DRAFT:
-            return e
-    return None
-
-
-def removed_ids(checked, clearing=True):
-    """The ids of the claims noted in claims.checked.json as taken out on purpose. With `clearing` (what the
-    finding `claim-removed` is worked out against) only entries whose `by` is in CLEARS_DRAFT count; without it
-    (what the page shows) any. Each id once, in the order noted."""
-    out = []
-    for e in (checked or {}).get("removed") or []:
-        if isinstance(e, dict) and e.get("id") not in out and (not clearing or e.get("by") in CLEARS_DRAFT):
-            out.append(e.get("id"))
-    return out
-
-
-def _canonical(obj):
-    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
-
-
-def wording_sha256(claim):
-    """The hash of a claim's words as claims.load gives them (every key of CLAIM_KEYS but the status)."""
-    words = {k: claim.get(k) for k in CLAIM_KEYS if k != "status" and claim.get(k) not in (None, "", [])}
-    return hashlib.sha256(_canonical(words).encode("utf-8")).hexdigest()
-
-
-def pending_key(findings, claims_sha256, collected_sha256):
-    """The short key of one claim's findings: it changes when the findings, claims.yaml or the collected file
-    change. The order of the findings does not matter."""
-    rows = sorted(_canonical({k: f.get(k) for k in CLEARED_KEYS}) for f in findings or [])
-    text = _canonical([rows, claims_sha256, collected_sha256])
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-
-
-def cleared(finding):
-    """A finding as stored under `cleared` of a check entry (no message)."""
-    return {k: finding.get(k) for k in CLEARED_KEYS}
 
 
 # ------------------------------------------------------------------------------------------------ checkers
@@ -356,6 +270,7 @@ def claims_problems(obj):
                           " (the cells of the Report notebook say where numbers and figures come from)"))
         elif k not in CLAIMS_KEYS:
             out.append(f"unknown key '{k}'; known: {', '.join(CLAIMS_KEYS)}")
+    out += page_part_problems(obj)
     if obj.get("round") is not None and (not isinstance(obj["round"], int) or isinstance(obj["round"], bool)):
         out.append(f"round must be a whole number, got {obj['round']!r}")
     if obj.get("lead") is not None and not _is_text(obj["lead"]):
@@ -380,8 +295,9 @@ def claims_problems(obj):
                 out.append(f"{where}: id used twice")
             seen.add(c["id"])
         for k in c:
-            if k not in CLAIM_KEYS:
+            if k not in CLAIM_KEYS and k not in CLAIM_PAGE_KEYS:
                 out.append(f"{where}: unknown key '{k}'")
+        out += claim_part_problems(where, c)
         if not c.get("title"):
             out.append(f"{where}: no title")
         if c.get("status") is None:
@@ -421,8 +337,10 @@ def claims_problems(obj):
             continue
         if not isinstance(q, dict) or not q.get("text"):
             out.append(f"questions[{i}] needs text")
-        elif q.get("claim") is not None and str(q["claim"]) not in seen:
+            continue
+        if q.get("claim") is not None and str(q["claim"]) not in seen:
             out.append(f"questions[{i}]: claim '{q['claim']}' is not in claims")
+        out += question_part_problems(f"questions[{i}]", q)
     steps = obj.get("steps")
     if steps is not None and not isinstance(steps, list):
         out.append("steps must be a list of {notebook, result}")
@@ -453,82 +371,6 @@ def claims_problems(obj):
                 out.append(f"figures {fid}: unknown key '{k}'"
                            + (" (the cell of the figure names its file)" if k in ("path", "png", "pdf", "spec",
                                                                                   "kind") else ""))
-    return out
-
-
-def finding_problems(obj, where="finding", keys=FINDING_KEYS):
-    """What is wrong with one finding."""
-    if not isinstance(obj, dict):
-        return [f"{where}: must be a mapping"]
-    out = [f"{where}: no '{k}'" for k in keys if k not in obj]
-    out += [f"{where}: unknown key '{k}'" for k in obj if k not in keys]
-    if "kind" in obj and obj["kind"] not in KINDS:
-        out.append(f"{where}: unknown kind {obj['kind']!r}; known: {', '.join(KINDS)}")
-    if "what" in obj and (not _is_text(obj["what"]) or not obj["what"]):
-        out.append(f"{where}: 'what' must be text")
-    for k in ("was", "now"):
-        if k in obj and not _text_or_none(obj[k]):
-            out.append(f"{where}: '{k}' must be text or null")
-    if "message" in keys and "message" in obj and (not _is_text(obj["message"]) or not obj["message"]):
-        out.append(f"{where}: 'message' must be one line of text")
-    return out
-
-
-def _finding_list(value, where, keys=FINDING_KEYS):
-    if not isinstance(value, list):
-        return [f"{where}: must be a list"]
-    out = []
-    for i, f in enumerate(value):
-        out += finding_problems(f, f"{where}[{i}]", keys)
-    return out
-
-
-def findings_problems(obj):
-    """What is wrong with the result of changes.pending."""
-    if not isinstance(obj, dict):
-        return ["the findings must be a mapping with 'claims' and 'report'"]
-    out = [f"no '{k}'" for k in ("claims", "report") if k not in obj]
-    out += [f"unknown key '{k}'" for k in obj if k not in ("claims", "report")]
-    if "claims" in obj:
-        if not isinstance(obj["claims"], dict):
-            out.append("claims: must be a mapping id: list of findings")
-        else:
-            for cid, fs in obj["claims"].items():
-                out += _finding_list(fs, f"claims.{cid}")
-    if "report" in obj:
-        out += _finding_list(obj["report"], "report")
-    return out
-
-
-def pending_problems(obj):
-    """What is wrong with the content of report.pending.json."""
-    if not isinstance(obj, dict):
-        return ["the pending file must be a mapping"]
-    keys = ("format", "format_version", "date", "claims_sha256", "collected_sha256", "claims", "report")
-    out = [f"no '{k}'" for k in keys if k not in obj]
-    out += [f"unknown key '{k}'" for k in obj if k not in keys]
-    if obj.get("format", PENDING_FORMAT) != PENDING_FORMAT:
-        out.append(f"format is {obj.get('format')!r}, not {PENDING_FORMAT!r}")
-    if "format_version" in obj and obj["format_version"] != PENDING_VERSION:
-        out.append(f"format_version is {obj['format_version']!r}, not {PENDING_VERSION}")
-    if "date" in obj and not _is_text(obj["date"]):
-        out.append("date: must be text")
-    for k in ("claims_sha256", "collected_sha256"):
-        if k in obj and not _is_sha(obj[k]):
-            out.append(f"{k}: not a sha256")
-    if "claims" in obj:
-        if not isinstance(obj["claims"], dict):
-            out.append("claims: must be a mapping id: {findings, key}")
-        else:
-            for cid, c in obj["claims"].items():
-                if not isinstance(c, dict) or set(c) != {"findings", "key"}:
-                    out.append(f"claims.{cid}: must have 'findings' and 'key' and nothing else")
-                    continue
-                out += _finding_list(c["findings"], f"claims.{cid}.findings")
-                if not _is_text(c["key"]) or not c["key"]:
-                    out.append(f"claims.{cid}.key: must be text")
-    if "report" in obj:
-        out += _finding_list(obj["report"], "report")
     return out
 
 
@@ -655,131 +497,20 @@ def collected_problems(obj):
     return out
 
 
-def state_problems(obj, where="state"):
-    """What is wrong with the state of a claim at a check: the part of a check entry that
-    claims.record_check is given (STATE_KEYS)."""
+def finding_problems(obj, where="finding"):
+    """What is wrong with one finding of `changes.problems`."""
     if not isinstance(obj, dict):
         return [f"{where}: must be a mapping"]
-    out = [f"{where}: no '{k}'" for k in STATE_KEYS if k not in obj]
-    if "status" in obj and obj["status"] is not None and obj["status"] not in STATUSES:
-        out.append(f"{where}: status {obj['status']!r} is not one of {', '.join(STATUSES)}")
-    if "wording_sha256" in obj and not _is_sha(obj["wording_sha256"]):
-        out.append(f"{where}.wording_sha256: not a sha256")
-    nums = obj.get("numbers", {})
-    if not isinstance(nums, dict):
-        out.append(f"{where}.numbers: must be a mapping id: number")
-        nums = {}
-    for nid, n in nums.items():
-        w = f"{where}.numbers.{nid}"
-        if not isinstance(n, dict):
-            out.append(f"{w}: must be a mapping")
-            continue
-        out += [f"{w}: no '{k}'" for k in CHECKED_NUMBER_KEYS if k not in n]
-        out += [f"{w}: unknown key '{k}'" for k in n if k not in CHECKED_NUMBER_KEYS]
-        if "display" in n and not _is_text(n["display"]):
-            out.append(f"{w}: 'display' must be text")
-        if "tsv" in n:
-            out += _rel_problem(f"{w}.tsv", n["tsv"])
-    figs = obj.get("figures", {})
-    if not isinstance(figs, dict):
-        out.append(f"{where}.figures: must be a mapping id: figure")
-        figs = {}
-    for fid, f in figs.items():
-        w = f"{where}.figures.{fid}"
-        if not isinstance(f, dict):
-            out.append(f"{w}: must be a mapping")
-            continue
-        out += [f"{w}: no '{k}'" for k in CHECKED_FIGURE_KEYS if k not in f]
-        out += [f"{w}: unknown key '{k}'" for k in f if k not in CHECKED_FIGURE_KEYS]
-        out += _rel_problem(f"{w}.path", f.get("path"))
-        for k in ("data_sha256", "image_sha256"):
-            if f.get(k) is not None and not _is_sha(f[k]):
-                out.append(f"{w}.{k}: not a sha256 (or null)")
-    js = obj.get("judgements", [])
-    if not isinstance(js, list):
-        out.append(f"{where}.judgements: must be a list")
-        js = []
-    for i, j in enumerate(js):
-        w = f"{where}.judgements[{i}]"
-        if not isinstance(j, dict):
-            out.append(f"{w}: must be a mapping")
-            continue
-        out += [f"{w}: no '{k}'" for k in ("path", "sha256", "record", "basis") if k not in j]
-        out += _rel_problem(f"{w}.path", j.get("path"))
-        if "sha256" in j and not _is_sha(j["sha256"]):
-            out.append(f"{w}.sha256: not a sha256")
-        if j.get("record") is not None:
-            out += _rel_problem(f"{w}.record", j["record"])
-        basis = j.get("basis", [])
-        if not isinstance(basis, list):
-            out.append(f"{w}.basis: must be a list")
-            basis = []
-        for k, b in enumerate(basis):
-            if not isinstance(b, dict) or set(b) != {"path", "sha256"}:
-                out.append(f"{w}.basis[{k}]: must be {{path, sha256}}")
-                continue
-            out += _rel_problem(f"{w}.basis[{k}].path", b["path"])
-            if not _is_sha(b["sha256"]):
-                out.append(f"{w}.basis[{k}].sha256: not a sha256")
-    return out
-
-
-def checked_problems(obj):
-    """What is wrong with the content of claims.checked.json."""
-    if not isinstance(obj, dict):
-        return ["claims.checked.json must be a mapping"]
-    keys = ("format", "format_version", "claims", "removed")
-    out = [f"no '{k}'" for k in keys if k not in obj]
-    out += [f"unknown key '{k}'" for k in obj if k not in keys]
-    if obj.get("format", CHECKED_FORMAT) != CHECKED_FORMAT:
-        out.append(f"format is {obj.get('format')!r}, not {CHECKED_FORMAT!r}")
-    if "format_version" in obj and obj["format_version"] != CHECKED_VERSION:
-        out.append(f"format_version is {obj['format_version']!r}, not {CHECKED_VERSION}")
-    claims = obj.get("claims", {})
-    if not isinstance(claims, dict):
-        out.append("claims: must be a mapping id: {checks}")
-        claims = {}
-    for cid, c in claims.items():
-        out += _id_problem(f"claims.{cid}", cid)
-        if not isinstance(c, dict) or not isinstance(c.get("checks"), list):
-            out.append(f"claims.{cid}: must have a list 'checks'")
-            continue
-        for i, e in enumerate(c["checks"]):
-            where = f"claims.{cid}.checks[{i}]"
-            if not isinstance(e, dict):
-                out.append(f"{where}: must be a mapping")
-                continue
-            out += [f"{where}: no '{k}'" for k in CHECK_KEYS if k not in e]
-            out += [f"{where}: unknown key '{k}'" for k in e if k not in CHECK_KEYS + CHECK_OPTIONAL_KEYS]
-            out += _who_problems(where, e)
-            out += state_problems(e, where)
-            if "cleared" in e:
-                out += _finding_list(e["cleared"], f"{where}.cleared", CLEARED_KEYS)
-            for k in ("pending_key", "tool") + CHECK_OPTIONAL_KEYS:
-                if k in e and not _is_text(e[k]):
-                    out.append(f"{where}: '{k}' must be text")
-    removed = obj.get("removed", [])
-    if not isinstance(removed, list):
-        out.append("removed: must be a list")
-        removed = []
-    for i, r in enumerate(removed):
-        where = f"removed[{i}]"
-        if not isinstance(r, dict):
-            out.append(f"{where}: must be a mapping")
-            continue
-        out += [f"{where}: no '{k}'" for k in ("id", "date", "by", "note") if k not in r]
-        out += [f"{where}: unknown key '{k}'" for k in r if k not in ("id", "date", "by", "note")]
-        out += _id_problem(where, r.get("id"))
-        out += _who_problems(where, r)
-    return out
-
-
-def _who_problems(where, e):
-    out = []
-    if "date" in e and (not _is_text(e["date"]) or not e["date"]):
-        out.append(f"{where}: 'date' must be text")
-    if "by" in e and e["by"] not in BY:
-        out.append(f"{where}: 'by' is {e['by']!r}, not one of {', '.join(BY)}")
-    if "note" in e and (not _is_text(e["note"]) or not e["note"].strip()):
-        out.append(f"{where}: a note is required")
+    out = [f"{where}: no '{k}'" for k in FINDING_KEYS if k not in obj]
+    out += [f"{where}: unknown key '{k}'" for k in obj if k not in FINDING_KEYS]
+    if "kind" in obj and obj["kind"] not in KINDS:
+        out.append(f"{where}: unknown kind {obj['kind']!r}; known: {', '.join(KINDS)}")
+    if "what" in obj and (not _is_text(obj["what"]) or not obj["what"]):
+        out.append(f"{where}: 'what' must be text")
+    if "now" in obj and not _text_or_none(obj["now"]):
+        out.append(f"{where}: 'now' must be text or null")
+    if "message" in obj and (not _is_text(obj["message"]) or not obj["message"]):
+        out.append(f"{where}: 'message' must be one line of text")
+    if "claims" in obj and not (isinstance(obj["claims"], list) and all(map(_is_text, obj["claims"]))):
+        out.append(f"{where}: 'claims' must be a list of claim ids")
     return out

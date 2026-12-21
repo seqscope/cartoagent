@@ -57,6 +57,7 @@ cartoagent/                       Python package
   orient.py                       image orientation of maps (--orient, --rotate-deg)
   plotting.py                     matplotlib helpers: PDF+PNG save, scale bars, legends; the figure style, mm sizes and dot matrix are cartoagent-lite's (lite/cartoagent_lite/figstyle.py)
   trim.py                         --trim: a figure saved with no blank border (measuring, cutting, an exact width kept by laying out again)
+  page.py                         --page {light,dark}: the page a figure is saved on, white or black; the colour swap is cartoagent-lite's (lite/cartoagent_lite/figstyle.py: set_page, paged)
   legend_corner.py                the keys of a figure (dot sizes, colour bar, a note) in its empty lower-left corner, measured after drawing; --legend-pos and --legend-rotate
   figures.py                      print-size figures: fonts (Arial > Liberation Sans > DejaVu Sans), panel letters, Pillow pages with live PDF text, mm pages with byte-stable saves, the figures manifest (numbering, build record, pypdf print checks, assembly, legends)
   panel_print.py                  print additions of `plot panel`: empty space of a map, legend inside the map, scale bar in print units, inset and its box, connectors to both sides, letter-and-title strip
@@ -78,7 +79,7 @@ cartoagent/                       Python package
   pages/                          the pages of a Runbook for a web browser: front_page.py (index.html), prompt_page.py (prompt.html), report_cell.py (the first cell of the Report notebook), context.py (the notebooks, prompt and claims of one Runbook, read once), write.py (writes them and removes the files of earlier versions)
   transcript.py                   a Runbook's Transcript: a Claude Code session or another agent's JSON-lines log -> Markdown; any other export is kept as it is
   lambda_handler.py               AWS Lambda entry point (one command per invocation)
-  report/                         `cartoagent report` library. The page: spec.py (the report.yaml spec and the checks both routes share), render.py, history.py (round snapshots), sankey.py, assets/. The Report of a Runbook with notebooks: shapes.py (the files and their shapes), claims.py (claims.yaml and the record of re-checks, claims.checked.json), collect.py (from what the Report notebook's cells found to a page), changes.py (what changed since each claim was last checked), export.py (`report export`: the Report or a Draft report), convert.py (`report convert`, from report.yaml)
+  report/                         `cartoagent report` library. The page: spec.py (the report.yaml spec and the checks both routes share), render.py, history.py (round snapshots), sankey.py, assets/. The Report of a Runbook with notebooks: shapes.py (the files and their shapes), claims.py (claims.yaml), collect.py (from what the Report notebook's cells found to a page), changes.py (what is not in order behind the Report, and the claims it stands behind), export.py (`report export`: the Report, what changed, the warnings), convert.py (`report convert`, from report.yaml)
   annotate/                       factor annotation: scheme.py (cartloader's joint.v2 and candidates.v1 scheme, verbatim),
                                   evidence.py (the evidence of every label of a Layer, and the annotator's prompt),
                                   context.py (spatial additions to the evidence: ROI shares, cell context, neighbours,
@@ -174,7 +175,7 @@ cartoagent/                       Python package
     align.py                      `align search|apply`: rigid transform of a moving Sample onto a fixed one; move ROIs
     plot.py                       `plot composition|crosstab|markers|de|similarity|panel`: PDF + PNG figures
                                   (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours)
-    report.py                     `report export|recheck|convert`: the Report of a Runbook with notebooks (or a Draft report), the record of re-checks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
+    report.py                     `report export|convert`: the Report of a Runbook with notebooks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
     bookmark.py                   `bookmark write|check|read|script`: Bookmark files from settings, checked against the analysis, read back; upload / download steps
     annotate.py                   `annotate <subcommand>`: name every Factor of a Layer jointly from its evidence

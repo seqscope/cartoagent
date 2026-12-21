@@ -621,59 +621,44 @@ _Avoid_: auto-fix, migration
 Something decided by the agent or the user, not computed: the agent's Annotation of Factors, the user's verdicts on
 reviewed cells (review sheets), an approved name, the wording and status of a Claim. It is kept as a saved file
 that notebooks read and show, and re-running a notebook never re-makes it. The files stay where they are today
-(names in the Runbook's `names/`, review sheets beside the results they refer to; the words of the Report and the
-record of re-checks in `summary/`). The Verifier's Verdicts are Judgements too.
+(names in the Runbook's `names/`, review sheets beside the results they refer to; the words of the Report in
+`summary/claims.yaml`). The Verifier's Verdicts are Judgements too.
 _Avoid_: manual step, decision (alone), choice (alone)
 
 **Claim**:
 One finding of a Report: a title, a statement, a status (supported, partial, not-supported or open), the numbers
 it quotes and the figures and tables behind it. A number is never typed into a Claim; it is read from a result
-table. The wording and the status of a Claim are a Judgement: they are changed by asking the agent, and no run
-re-makes them. A figure behind a Claim should be a Display item; one that is not may be shown, and the Report
+table. The wording and the status of a Claim are a Judgement: the agent writes them and updates them when
+the results change, and tells the user what it changed; no run re-makes them and nobody has to approve them. A figure behind a Claim should be a Display item; one that is not may be shown, and the Report
 says so beside it.
+A Claim may also carry a strength (solid, suggestive or exploratory): how far to trust it, judged by
+independent donors, samples or sections. The strength is not the status: a Claim can be supported and still
+exploratory.
 _Avoid_: result (alone), conclusion
 
 **Report**:
 The local HTML file with the findings of a Runbook, made on request by exporting the Report notebook after a
-Clean run of that notebook alone. It shows each Claim with its status, its numbers, the figures behind it, and
-the date and note of its last re-check. Its section of figures is called Figures (a Display item is only a kept
+Clean run of that notebook alone. It shows each Claim with its status, its numbers and the figures behind it. Every
+export writes it: there is no draft of it and nothing to approve first. The export prints what changed since
+the last export (numbers that moved, Claims that are new or gone, a status or a statement that changed), and
+the page shows the changes since the round before under "Changes". When something behind the Report is not in
+order (a Required notebook Out of date or failing, a Display item failing its check, a result changed by hand,
+a number whose row is gone), the page is still written, and the export gives a warning for each, in the
+terminal and at the top of the page, with the command that fixes it; `report export --strict` then ends with
+exit code 4. Its section of figures is called Figures (a Display item is only a kept
 image that is checked pixel by pixel), and its list of notebooks "Notebooks, in the order of a run"; under each
 figure and table a line "made by" names, as plain text, the notebook, the cell and the heading of the Step that
 made it. It is never uploaded. It is
 tracked by default; the user can opt out. A Clean run of the whole Runbook does not make it.
-_Avoid_: summary (alone), report spec, write-up
-
-**Substantial change**:
-A change since a Claim was last re-checked that could alter what the Claim says: a number it quotes changed at
-the digits shown, or its row is gone; a figure or table behind it was re-made from different data; a Judgement
-it rests on changed, or is older than what it was based on; its status was changed; or something is not clean (a
-Required notebook Out of date or failing, a Display item failing its check, a result changed by hand). A Claim
-that was never re-checked counts as having one. A change of drawing options only, a wording edit that leaves
-status and quoted numbers alone, and edits to notes, captions or order are not substantial; nor is a new tool
-version, an exploration notebook, or a result the user chose to keep though it cannot be made again (the Report
-notes that last one). A re-check is the agent reading the Claim again against the results as they are, recorded
-with a note that the Report shows; it clears every Substantial change except "not clean" and a number whose row
-is gone, which are cleared only by running or fixing.
-_Avoid_: breaking change, major change, diff (alone)
-
-**Draft report**:
-What an export gives in place of the Report while a Substantial change is pending and the agent has not
-re-checked the Claims it affects: it carries a warning at the top and the bottom, a mark on each affected Claim
-saying what changed, and "draft" in its file name. The first export of a Report is always a Draft report. The
-last Report is kept beside it, with one line saying that newer results exist. A re-check recorded by the user is
-kept and shown, and the Draft report stays until the agent has re-checked too. ("Draft" here is about unchecked
-Claims, not about draft names.)
-_Avoid_: preliminary report, unverified report, draft (alone)
+_Avoid_: summary (alone), report spec, write-up, draft report, final report
 
 **Front page**:
 The page `index.html` at the top of a Runbook folder, written by cartoagent and opened by double-click in a web
 browser. It says what the Runbook found and how: the answer in two or three sentences, what was asked, the
 findings of the last Report with their numbers, each notebook in the order of a run with its result in one line
 and the command that opens it, the commands that run the analysis again, and things to ask the agent. Before
-the first Report, while a Draft report waits, it shows the findings of the Draft, each marked "Draft", with a
-note not to quote them yet. When the wording of the findings changed after the Draft was written, it shows no
-findings and links the Draft. With no Report and no Draft it says that there are no findings yet. It links only
-to the Prompt page, the Report, the Draft report and result files, never to a notebook. It holds no date other than the date of the prompt, no machine path, and
+the first Report it says that there are no findings yet. It links only
+to the Prompt page, the Report and result files, never to a notebook. It holds no date other than the date of the prompt, no machine path, and
 nothing about what is out of date. It is a local file and is never published.
 _Avoid_: home page, dashboard, index (alone)
 

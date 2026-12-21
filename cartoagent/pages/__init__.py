@@ -52,7 +52,6 @@ from pathlib import Path
 FRONT_PAGE = "index.html"
 PROMPT_PAGE = "prompt.html"
 REPORT_PAGE = "summary/results/report.html"
-DRAFT_PAGE = "summary/results/report.draft.html"
 REPORT_NOTEBOOK = "summary/notebooks/summary.ipynb"
 SOURCES_FILE = "summary/sources.json"       # tracked; written by `report export`
 GUIDE_PAGE = "guide.html"                   # of earlier versions: taken away by `write.write_all`

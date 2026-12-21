@@ -26,9 +26,8 @@ material for people is in `docs/guides/notebooks.md` and `docs/reference/noteboo
       notebooks/summary.ipynb      the Report notebook: where each number and figure comes from; its first
                                    cell (the prompt in brief and the steps) is written by cartoagent
       claims.yaml                  the words of the Report (a saved file)
-      claims.checked.json          the record of re-checks (written by `cartoagent report recheck`)
       sources.json                 what made each figure, flow, table and number (written by `report export`; tracked)
-      results/report.html          the Report; report.draft.html while it is a Draft
+      results/report.html          the Report (written by every `report export`)
   cache/                     the working files of every unit: cache/common/<NN>-<what>/, cache/items/<name>/,
                              cache/summary/ (never tracked; a copy to another computer leaves it out)
   review/                    the review page, its image copies and the difference images (copied, never tracked)
@@ -185,9 +184,7 @@ cartoagent notebook run <notebook> --threads 2 --runbook <name>   # every step's
   name into the run file. When the name is another Runbook's (the folder was copied), `notebook status` and
   `runbook check` say "this notebook was run in another Runbook (NAME), so its outputs were not made here. Run:
   cartoagent notebook run --out-of-date --all --runbook <name>", and `--strict` exits 4. Run that command; never
-  edit the run file. `runbook check` says the same of claims ("the claims were checked in another Runbook
-  (NAME), so nobody has read them against the results of this one"): delete `summary/claims.checked.json`, run
-  `cartoagent report export`, and read each claim again here.
+  edit the run file.
 - **A file that is gone and that nothing needs any more** (only an old run record names it) does not stop a
   run. When a run is refused with "nothing was run: FILE (missing: it is not there, made by no notebook)", the
   message gives the two ways out: put the file back, or take it off the needs list of the notebook it names.
@@ -310,7 +307,7 @@ what is out of date.
    puts back `notebooks/`, `scripts/` and `results/` of that unit as they were; the cache and `previews/` are left as they are.
    Other units are not touched, so the notebooks that read its results are now out of date.
 4. `cartoagent notebook run --out-of-date --all --runbook <name>`, then `figures verify`, `report export`, and
-   the re-check of each claim a Draft marks, as after any change. Report what was put back (the lines before
+   a reading of each claim that quotes a changed number, as after any change. Report what was put back (the lines before
    and after), what ran, and where to look.
 
 ## 8. From exploring to a notebook
@@ -393,8 +390,8 @@ the outermost command, never from a command a notebook step runs, and never unde
 
 **Captions stand alone.** A figure can be opened by itself (enlarged, or from another page), so a caption says
 what its own figure shows. One that begins "As above" or "As the ..." gets a "note for the author" among the
-warnings of `report export`; it never makes a Draft. Propose a full sentence to the user; the caption is in
-`summary/claims.yaml`, a Judgement.
+warnings of `report export`. Write a full sentence in its place; the caption is in
+`summary/claims.yaml`.
 
 ## Not built yet
 
@@ -416,8 +413,8 @@ cartoagent runbook copy-rules <name> --out leave-out.txt --to laptop:Runbooks/
 It prints what is left out (the cache, `backups/`, the large `results/` of common groups) with sizes, and the
 `rsync` line to run. The line uses `--exclude-from=leave-out.txt`; `results/` of items and of `summary/`,
 `review/` and the `previews/` folders are copied. On the copy, notebooks show their pictures and the review
-page shows its images, but nothing that needs the cache can run: `notebook run`, `figures review`, `figures
-accept` and `report recheck` say "the cache was not copied" and do nothing. Run those on the computer that ran
+page shows its images, but nothing that needs the cache can run: `notebook run`, `figures review` and `figures
+accept` say "the cache was not copied" and do nothing. Run those on the computer that ran
 the notebooks.
 
 ## An older Runbook: move its cache

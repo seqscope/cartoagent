@@ -258,7 +258,7 @@ def _log_command(argv):
 PAGE_COMMANDS = frozenset({
     "notebook new", "notebook run", "notebook backup",
     "figures add", "figures remove", "figures rename", "figures accept", "figures verify", "figures refresh",
-    "report recheck", "report convert",
+    "report convert",
     "annotate apply", "names approve", "roi review merge",
 })
 # (a `notebook run` that stops at a cell has still run the cells before it, so what the pages show may have changed;
