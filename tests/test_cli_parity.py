@@ -568,14 +568,16 @@ BASELINE_OPTIONS = {
         '--source --spatial --top-genes --transform'
     ),
     'composition': (
-        '--bbox --cell-model --dataset --draft-names --from-molecules --gene-set --gene-sets --genes '
-        '--groups --hard --layers --model --names --out --per --refresh --roi --runbook --sample '
-        '--seg-metrics --soft --source --top-factors --with-genes'
+        '--bbox --by --cell-model --count-overlaps --dataset --draft-names --exclude-labels '
+        '--from-molecules --gene-set --gene-sets --genes --groups --hard --layers --list-min --mask '
+        '--mask-not --model --names --out --per --pool --pool-samples --refresh --roi --runbook --sample '
+        '--sample-fields --sample-sheet --samples --seg-metrics --soft --source --top-factors '
+        '--with-genes --within'
     ),
     'crosstab': (
-        '--a --b --bbox --cell-model --dataset --draft-names --genes --groups --hard --model --names '
-        '--no-pvalue --out --pool --pool-samples --refresh --roi --runbook --sample --samples --source '
-        '--top'
+        '--a --b --bbox --by --cell-model --count-overlaps --dataset --draft-names --genes --groups --hard '
+        '--mask --mask-not --model --names --no-pvalue --out --pool --pool-samples --refresh --roi '
+        '--runbook --sample --sample-fields --sample-sheet --samples --source --top'
     ),
     'da': '',
     'da samples': (
@@ -689,6 +691,10 @@ BASELINE_OPTIONS = {
         '--refresh --resample --rigid --roi --rotate-deg --rotate-smooth --runbook --sample --scale '
         '--scale-bar --scale-bar-pt --scalebar --scalebar-pt --set --spec --text --zoom'
     ),
+    'explained': (
+        '--contrast --dataset --genes --group-by --layer --min-molecules --out --params --profiles '
+        '--pseudocount --runbook --sample-sheet --samples --totals'
+    ),
     'extract': (
         '--background --bbox --cell-model --cells --dataset --draft-names --extra-columns --genes --gz --hex '
         '--layers --model --names --no-molecules --out --pad --raster --refresh --roi --runbook --sample '
@@ -703,9 +709,10 @@ BASELINE_OPTIONS = {
     'figures collect': '--flat --manifest --out --runbook',
     'figures compose': (
         '--background --caption-file --caption-hide --caption-text --dpi --dump-spec --format '
-        '--gap-mm --hide-text --letter-pt --letters --list-caption --list-caption-fields '
-        '--list-texts --max-height-mm --out --pdf --pdf-compression --row --set --spec --text --trim '
-        '--trim-margin-mm --width-mm'
+        '--gap-mm --hide-text --letter-place --letter-pt --letters --list-caption '
+        '--list-caption-fields --list-texts --margin-mm --max-height-mm --out --page-size '
+        '--panel-size --pdf --pdf-compression --row --row-gap-mm --set --spec --stack-gap-mm --tag '
+        '--tag-style --text --trim --trim-margin-mm --width-mm'
     ),
     'figures items': '--manifest --runbook',
     'figures label': '--manifest --runbook',
@@ -801,8 +808,8 @@ BASELINE_OPTIONS = {
     'plot ceiling': (
         '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
         '--dump-spec --font-size --hide-text --label-mode --layer-label --list-caption '
-        '--list-caption-fields --list-texts --max-members --name-genes --names --out --runbook --sample '
-        '--set --spec --text --title --trim --trim-margin-mm --unit --width'
+        '--list-caption-fields --list-texts --max-members --name-genes --names --out --page --runbook '
+        '--sample --set --spec --text --title --trim --trim-margin-mm --unit --width'
     ),
     'plot coexp': (
         '--caption --caption-file --caption-hide --caption-text --cell-mm --col-labels --col-rotation '
@@ -810,8 +817,8 @@ BASELINE_OPTIONS = {
         '--estimate-only --focus --font-size --groups --hide-text --label-mode --list-caption '
         '--list-caption-fields --list-texts --mark-clear --mark-color --mark-label --mark-size-mm '
         '--mark-width-pt --max-members --min-estimated --na-color --na-label --name-genes --names '
-        '--no-call --no-call-color --no-call-label --out --print-width-mm --rows --runbook --sample --set '
-        '--spec --style --text --title --transpose --trim --trim-margin-mm --width'
+        '--no-call --no-call-color --no-call-label --out --page --print-width-mm --rows --runbook '
+        '--sample --set --spec --style --text --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot coloc': (
         '--caption --caption-file --caption-hide --caption-text --cell-mm --col-labels --col-rotation '
@@ -819,16 +826,16 @@ BASELINE_OPTIONS = {
         '--estimate-only --focus --font-size --groups --hide-text --label-mode --list-caption '
         '--list-caption-fields --list-texts --mark-clear --mark-color --mark-label --mark-size-mm '
         '--mark-width-pt --max-members --min-estimated --na-color --na-label --name-genes --names '
-        '--no-call --no-call-color --no-call-label --out --print-width-mm --rows --runbook --sample --set '
-        '--spec --style --text --title --transpose --trim --trim-margin-mm --width'
+        '--no-call --no-call-color --no-call-label --out --page --print-width-mm --rows --runbook '
+        '--sample --set --spec --style --text --title --transpose --trim --trim-margin-mm --width'
     ),
     'plot composition': (
         '--bar-labels --caption-file --caption-hide --caption-text --colors --dataset --dpi '
         '--draft-names --dump-spec --font-size --group-by --groups --hide-text --keep --label-mode '
         '--layers --legend-pos --legend-title --list-caption --list-caption-fields --list-texts '
-        '--max-members --min-fraction --missing --name-genes --names --no-coverage --out --rois '
-        '--runbook --sample --segment-labels --segment-order --set --spec --text --title --top '
-        '--trim --trim-margin-mm --width --xlabel'
+        '--max-members --min-fraction --missing --name-genes --names --no-coverage --out --page '
+        '--relative --rois --runbook --sample --segment-labels --segment-order --set --spec --text '
+        '--title --top --trim --trim-margin-mm --width --xlabel'
     ),
     'plot crosstab': (
         '--annot --bar-labels --bar-titles --bars --caption-file --caption-hide --caption-text '
@@ -836,29 +843,29 @@ BASELINE_OPTIONS = {
         '--composition --coverage --dataset --dot-max-mm --dpi --draft-names --dump-spec --font-size '
         '--grid --groups --hide-text --label-mode --layer-a --layer-b --legend-below --legend-pos '
         '--legend-rotate --list-caption --list-caption-fields --list-texts --max-members --min-cell '
-        '--min-share --name-genes --names --no-row-share --order --others --out --print-width-mm '
-        '--right-bar-mm --roi --row-mm --row-share --rows --runbook --same-order --sample --set --size '
-        '--size-ref --size-s0 --size-scale --size-title --spec --style --text --title --titles '
+        '--min-share --name-genes --names --no-row-share --order --others --out --page '
+        '--print-width-mm --right-bar-mm --roi --row-mm --row-share --rows --runbook --same-order '
+        '--sample --set --size --size-ref --size-s0 --size-scale --size-title --spec --style --text --title --titles '
         '--top-cols --top-rows --trim --trim-margin-mm --value --vlim --vmax --width'
     ),
     'plot da': (
         '--caption-file --caption-hide --caption-text --colors --contrast --dataset --dpi --draft-names '
         '--dump-spec --factors --font-size --hide-text --label-mode --list-caption --list-caption-fields '
-        '--list-texts --log-y --max-members --name-genes --names --ncol --out --pairs --runbook --sample '
-        '--set --spec --text --title --top --trim --trim-margin-mm --width'
+        '--list-texts --log-y --max-members --name-genes --names --ncol --out --page --pairs --runbook '
+        '--sample --set --spec --text --title --top --trim --trim-margin-mm --width'
     ),
     'plot de': (
         '--caption-file --caption-hide --caption-text --cell-mm --colors --contrast --dataset --dpi '
         '--draft-names --dump-spec --factors --fdr --font-size --genes --hide-text --keep-low-n --label-mode '
         '--label-top --layer --list-caption --list-caption-fields --list-texts --max-factors --max-members '
-        '--name-genes --names --ncol --out --panel-mm --runbook --sample --set --spec --style --text --title '
-        '--top --trim --trim-margin-mm --vmax --width --ymax'
+        '--name-genes --names --ncol --out --page --panel-mm --runbook --sample --set --spec --style --text '
+        '--title --top --trim --trim-margin-mm --vmax --width --ymax'
     ),
     'plot dotplot': (
         '--block --block-title-align --caption-file --caption-hide --caption-text --cell-mm --colors '
         '--dataset --dpi --draft-names --dump-spec --font-size --genes --genes-tsv --groups --hide-text '
         '--label-mode --list-caption --list-caption-fields --list-texts --max-members --name-genes '
-        '--names --others-name --out --published --rows --runbook --sample --set --size-ref '
+        '--names --others-name --out --page --published --rows --runbook --sample --set --size-ref '
         '--size-scale --spec --text --theme-font-pt --theme-headings --theme-valign --theme-wrap --tidy '
         '--title --top --trim --trim-margin-mm --vlim'
     ),
@@ -866,22 +873,23 @@ BASELINE_OPTIONS = {
         '--caption-file --caption-hide --caption-text --colors --dataset --dots --dpi '
         '--draft-names --dump-spec --font-size --groups --hide-text --highlight --highlight-label '
         '--label-mode --layers --legend-ncol --list-caption --list-caption-fields --list-texts '
-        '--match --max-genes --max-members --min-fraction --name-genes --names --out --runbook '
-        '--sample --set --sets --spec --text --title --trim --trim-margin-mm --width --xlabel'
+        '--match --max-genes --max-members --min-fraction --name-genes --names --out --page '
+        '--runbook --sample --set --sets --spec --text --title --trim --trim-margin-mm --width '
+        '--xlabel'
     ),
     'plot markers': (
         '--caption-file --caption-hide --caption-text --cell-mm --colors --dataset --dpi --draft-names '
         '--dump-spec --factors --font-size --hide-text --keep-low-n --label-mode --layer --list-caption '
         '--list-caption-fields --list-texts --max-members --name-genes --names --no-transpose --orient '
-        '--out --pseudobulk --runbook --sample --set --size --size-scale --spec --style --text --title '
-        '--top --transpose --trim --trim-margin-mm --vmax --width'
+        '--out --page --pseudobulk --runbook --sample --set --size --size-scale --spec --style --text '
+        '--title --top --transpose --trim --trim-margin-mm --vmax --width'
     ),
     'plot neighbors': (
         '--band --by-roi --caption-file --caption-hide --caption-text --cell-mm --cluster-metric '
         '--cluster-on --colors --cols --dataset --diagonal --dot-max-mm --dpi --draft-names '
         '--dump-spec --font-size --hide-text --label-mode --layout --legend-pos --legend-rotate '
         '--list-caption --list-caption-fields --list-texts --lower --mark --max-members --min-regions '
-        '--min-share --name-genes --names --order --out --panel-cols --print-width-mm --roi '
+        '--min-share --name-genes --names --order --out --page --panel-cols --print-width-mm --roi '
         '--row-share --rows --runbook --sample --set --share-of --size-max --size-s0 --size-scale '
         '--spec --style --summary --text --title --trim --trim-margin-mm --vlim --width'
     ),
@@ -890,9 +898,10 @@ BASELINE_OPTIONS = {
         '--cluster-on --colors --cols --dataset --diagonal --dot-max-mm --dpi --draft-names '
         '--dump-spec --font-size --hide-text --label-mode --layout --legend-pos --legend-rotate '
         '--list-caption --list-caption-fields --list-texts --lower --mark --max-members '
-        '--min-regions --min-share --name-genes --names --order --out --panel-cols --print-width-mm '
-        '--roi --row-share --rows --runbook --sample --set --share-of --size-max --size-s0 '
-        '--size-scale --spec --style --summary --text --title --trim --trim-margin-mm --vlim --width'
+        '--min-regions --min-share --name-genes --names --order --out --page --panel-cols '
+        '--print-width-mm --roi --row-share --rows --runbook --sample --set --share-of --size-max '
+        '--size-s0 --size-scale --spec --style --summary --text --title --trim --trim-margin-mm '
+        '--vlim --width'
     ),
     'plot panel': (
         '--absent-note --background --caption-file --caption-hide --caption-text --colors --connectors '
@@ -902,7 +911,7 @@ BASELINE_OPTIONS = {
         '--legend-inside-weight --legend-inside-where --legend-merge --legend-ncol --legend-no-title '
         '--legend-pad-mm --legend-shares --legend-title --letter --letters --list-caption --list-caption-fields --list-texts '
         '--max-members --name-genes --names --ncol --one-letter --orient --out --overlay --overview '
-        '--overview-box --overview-connectors --overview-mm --overview-scale-bar --panel-mm '
+        '--overview-box --overview-connectors --overview-mm --overview-scale-bar --page --panel-mm '
         '--print-width-mm --roi --roi-colors --roi-highlight --roi-label-color --roi-label-pt '
         '--roi-labels --roi-style --rotate-deg --runbook --same-scale --sample --scale-bar '
         '--scale-bar-color --scale-bar-label --scale-bar-pt --scale-bar-where --set --spec --strip-mm '
@@ -911,27 +920,113 @@ BASELINE_OPTIONS = {
     ),
     'plot presence': (
         '--caption-file --caption-hide --caption-text --dpi --dump-spec --enrich --font-size '
-        '--hide-text --list-caption --list-caption-fields --list-texts --out --pair --params '
+        '--hide-text --list-caption --list-caption-fields --list-texts --out --page --pair --params '
         '--ref-line --set --spec --text --title --trim --trim-margin-mm'
     ),
     'plot profile': (
         '--breaks --caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
         '--dump-spec --facet-height --font-size --groups --heatmap --hide-text --keep --label-mode '
-        '--layers --list-caption --list-caption-fields --list-texts --max-members --min-count '
-        '--name-genes --names --others --out --runbook --sample --set --smooth --spec --stacked --text '
-        '--title --top --trim --trim-margin-mm --value --vmax --width --xlabel'
+        '--layers --line-color --lines --list-caption --list-caption-fields --list-texts --max-members '
+        '--median --min-count --name-genes --names --ncol --others --out --page --panels --runbook '
+        '--sample --set --share-y --smooth --spec --stacked --text --title --top --trim '
+        '--trim-margin-mm --value --vmax --width --xlabel'
     ),
     'plot similarity': (
         '--annot --caption-file --caption-hide --caption-text --cell-mm --colors --cols --dataset '
         '--dpi --draft-names --dump-spec --font-size --hide-text --label-mode --list-caption '
         '--list-caption-fields --list-texts --max-members --min-col-value --name-genes --names '
-        '--no-box --order --out --rows --runbook --sample --set --spec --text --title --trim '
+        '--no-box --order --out --page --rows --runbook --sample --set --spec --text --title --trim '
         '--trim-margin-mm --value --vmax --vmin --width'
+    ),
+    'plot table': '',
+    'plot table bars': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --font-size --group --height-mm --hide-text --high --horizontal --label '
+        '--label-mode --layer --layer-col --list-caption --list-caption-fields --list-texts --low '
+        '--name-genes --names --order --out --page --print-width-mm --runbook --sample --set --sort '
+        '--spec --spread --svg --text --title --trim --trim-margin-mm --value --vertical --where '
+        '--x-label --y-label'
+    ),
+    'plot table box': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --font-size --group --height-mm --hide-text --label-mode --layer --layer-col '
+        '--list-caption --list-caption-fields --list-texts --name-genes --names --order --out --page '
+        '--print-width-mm --runbook --sample --set --sort --spec --svg --text --title --trim '
+        '--trim-margin-mm --value --where --x-label --y-label --ylim'
+    ),
+    'plot table forest': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --estimate --font-size --group --height-mm --hide-text --high --label '
+        '--label-mode --layer --layer-col --list-caption --list-caption-fields --list-texts '
+        '--log-x --low --name-genes --names --no-ref --order --out --page --print-width-mm --ref '
+        '--runbook --sample --set --sort --spec --svg --text --title --trim --trim-margin-mm '
+        '--where --x-label --xlim --y-label'
+    ),
+    'plot table heatmap': (
+        '--annotate --caption-file --caption-hide --caption-text --center --cmap --col '
+        '--col-order --colors --columns --dataset --dpi --draft-names --dump-spec --font-size '
+        '--height-mm --hide-text --label-mode --layer --layer-col --list-caption '
+        '--list-caption-fields --list-texts --name-genes --names --order --out --page '
+        '--print-width-mm --row --runbook --sample --set --spec --svg --text --title --trim '
+        '--trim-margin-mm --value --value-label --vmax --vmin --where --x-label --y-label'
+    ),
+    'plot table lines': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --font-size --group --height-mm --hide-text --high --label-mode --layer '
+        '--layer-col --list-caption --list-caption-fields --list-texts --low --name-genes --names '
+        '--order --out --page --print-width-mm --runbook --sample --set --spec --spread --svg '
+        '--text --title --trim --trim-margin-mm --where --x --x-label --xlim --y --y-label --ylim'
+    ),
+    'plot table points': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --font-size --height-mm --hide-text --label --label-mode --layer --layer-col '
+        '--list-caption --list-caption-fields --list-texts --name-genes --names --order --out '
+        '--page --point-size --print-width-mm --runbook --sample --set --show-n --sort --spec '
+        '--svg --text --title --trim --trim-margin-mm --value --vline --where --x-label --xlim '
+        '--y-label'
+    ),
+    'plot table ridge': (
+        '--bandwidth --caption-file --caption-hide --caption-text --colors --dataset --dpi '
+        '--draft-names --dump-spec --font-size --group --height-mm --hide-text --label-mode --layer '
+        '--layer-col --list-caption --list-caption-fields --list-texts --median --name-genes '
+        '--names --order --out --page --print-width-mm --runbook --sample --set --sort --spec --svg '
+        '--text --title --trim --trim-margin-mm --value --weight --where --x-label --xlim --y-label'
+    ),
+    'plot table scatter': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --diagonal --dpi '
+        '--draft-names --dump-spec --font-size --genes --group --height-mm --hide-text --hline '
+        '--label --label-mode --layer --layer-col --list-caption --list-caption-fields '
+        '--list-texts --log-x --log-y --max-labels --name-genes --names --order --out --page '
+        '--print-width-mm --runbook --sample --set --size --size-label --size-max --size-scale '
+        '--spec --svg --text --title --trim --trim-margin-mm --vline --where --x --x-label --xlim '
+        '--y --y-label --ylim'
+    ),
+    'plot table upset': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --font-size --height-mm --hide-text --label-mode --layer --layer-col '
+        '--list-caption --list-caption-fields --list-texts --max-bars --member --name-genes --names '
+        '--order --out --page --print-width-mm --runbook --sample --set --set-col --sets --spec '
+        '--svg --text --title --trim --trim-margin-mm --where --x-label --y-label'
+    ),
+    'plot table violin': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --dpi --draft-names '
+        '--dump-spec --font-size --group --height-mm --hide-text --label-mode --layer --layer-col '
+        '--list-caption --list-caption-fields --list-texts --name-genes --names --order --out '
+        '--page --print-width-mm --runbook --sample --set --sort --spec --svg --text --title '
+        '--trim --trim-margin-mm --value --where --x-label --y-label --ylim'
+    ),
+    'plot table volcano': (
+        '--caption-file --caption-hide --caption-text --colors --dataset --down-label --dpi '
+        '--draft-names --dump-spec --effect --font-size --genes --group --height-mm --hide-text '
+        '--hline --label --label-mode --layer --layer-col --list-caption --list-caption-fields '
+        '--list-texts --min-effect --name-genes --names --order --out --p --p-is-log --p-max '
+        '--page --print-width-mm --runbook --sample --set --spec --svg --text --title --top '
+        '--trim --trim-margin-mm --up-label --vline --where --x-label --xlim --y-label --ylim'
     ),
     'plot verdicts': (
         '--caption-file --caption-hide --caption-text --cell-mm --dpi --dump-spec --font-size '
-        '--hide-text --list-caption --list-caption-fields --list-texts --out --set --spec --text '
-        '--title --trim --trim-margin-mm --vs'
+        '--hide-text --list-caption --list-caption-fields --list-texts --out --page --set --spec '
+        '--text --title --trim --trim-margin-mm --vs'
     ),
     'profile': '',
     'profile axis': (
@@ -959,11 +1054,19 @@ BASELINE_OPTIONS = {
         '--structure-min-area --structure-min-count --structure-min-density '
         '--structure-min-fraction --structure-sigma --units'
     ),
+    'profile edge': (
+        '--bbox --bins --blocks --cell-model --compare --dataset --draft-names --draws --exclude-labels '
+        '--grid --layers --mask --min-count --model --names --out --params --refresh --roi --runbook '
+        '--sample --seed --source --structure-factors --structure-file --structure-genes '
+        '--structure-labels --structure-min-area --structure-min-fraction --structure-sigma '
+        '--tissue-min-density --units --weight --within --zones'
+    ),
     'profile meta': '--donor-field --far --min-units --out --params --rim --sample-sheet',
     'pseudobulk': (
-        '--bbox --cell-model --dataset --draft-names --factors --genes --hard --layer --layers --long '
-        '--min-count --model --names --out --pool --refresh --roi --runbook --sample --source --verify '
-        '--write-punkst'
+        '--bbox --by --cell-model --count-overlaps --dataset --draft-names --factors --genes --hard '
+        '--layer --layers --long --mask --mask-not --min-count --model --names --out --pool '
+        '--pool-samples --refresh --roi --runbook --sample --sample-fields --sample-sheet --samples '
+        '--source --verify --write-punkst'
     ),
     'qc': '',
     'qc artefact': (
@@ -1013,8 +1116,8 @@ BASELINE_OPTIONS = {
     'roi from-bookmark': '--out --title-prefix --titles',
     'roi from-cells': (
         '--bbox --boundaries --catalog-id --cell-model --color --dataset --draft-names --exclude '
-        '--exclude-distance --factors --max-rois --model --names --out --params --prefix --roi '
-        '--runbook --sample'
+        '--exclude-distance --factors --margin --max-rois --model --names --one-file --out --params '
+        '--prefix --roi --runbook --sample'
     ),
     'roi from-hex': (
         '--bbox --catalog-id --cell-model --color --dataset --draft-names --factors --label-col '
@@ -1059,8 +1162,8 @@ BASELINE_OPTIONS = {
         '--font-size --footer-size --genes --group-headers --group-mode --groups --hard --height --hide-text '
         '--label-collide --label-mode --layers --list-caption --list-caption-fields --list-texts '
         '--max-members --min-label --min-node --model --name-genes --names --no-html --no-label-box '
-        '--no-title --node-gap-mm --node-outline --node-outline-color --order --out --pool --refresh --roi '
-        '--runbook --sample --set --source --spec --text --title --titles --total-width-mm --trim '
+        '--no-title --node-gap-mm --node-outline --node-outline-color --order --out --page --pool --refresh '
+        '--roi --runbook --sample --set --source --spec --text --title --titles --total-width-mm --trim '
         '--trim-margin-mm --width'
     ),
     'sc': '',
@@ -1105,6 +1208,10 @@ BASELINE_OPTIONS = {
     ),
     'tissue-domains status': '--regions',
     'uninstall': '--bin-dir --workspace',
+    'video': '',
+    'video check': '--headed --out --site --window',
+    'video from-bookmark': '--max-points --out --site',
+    'video record': '--headed --keep-frames --no-bookmark --no-voice --out --pace --site --window',
     'workspace': '',
     'workspace cache': '--clear --dataset --region --runbook --sample',
     'workspace init': '--copy-skills --no-copy-skills --no-offline --offline --runbook --threads',

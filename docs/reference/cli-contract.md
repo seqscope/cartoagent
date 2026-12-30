@@ -144,7 +144,7 @@ and fields: [Notebooks reference](notebooks.md#the-report).
 
 ## Subcommand plugins
 
-A command group (`cartoagent plot`, `roi`, `de`, `draw`, `annotate`, `notebook`, `figures`) loads extra subcommands from its plugin
+A command group (`cartoagent plot`, `roi`, `de`, `draw`, `annotate`, `notebook`, `figures`, `profile`) loads extra subcommands from its plugin
 package `cartoagent/commands/_<group>/`. The rule is one file per subcommand:
 
 ```python

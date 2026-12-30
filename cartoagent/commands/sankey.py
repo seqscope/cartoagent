@@ -778,24 +778,11 @@ def _layer_summary(lays, res, nodes):
     return out
 
 
-POOL_KEY = ["x", "y", "gene"]   # identifies a molecule across the per-ROI extracts
-
-
 def pool_rois(df, name):
-    """Merge the per-ROI rows of a molecule table into one ROI `name`, counting each molecule once.
-    load_molecules repeats a molecule once per ROI that contains it (overlapping or nested ROIs); a row
-    of a later ROI is dropped when an earlier ROI already has that molecule (x, y, gene). Repeats within
-    one ROI are kept: the n-th copy in one ROI matches only the n-th copy in another. Returns
-    (pooled table, number of duplicate rows dropped)."""
-    if df.empty or df["roi"].nunique() < 2:
-        return df.assign(roi=name), 0
-    key = df[POOL_KEY].copy()
-    key["_n"] = key.groupby([df["roi"].astype(str)] + [key[c] for c in POOL_KEY], sort=False,
-                            observed=True).cumcount()
-    keep = ~key.duplicated(keep="first")
-    out = df[keep.to_numpy()].assign(roi=name).reset_index(drop=True)
-    out.attrs.update(df.attrs)
-    return out, int((~keep).sum())
+    """Merge the per-ROI rows of a molecule table into one ROI `name`, counting each molecule once (lite
+    molecules.pool_regions, as `crosstab --pool` does). Returns (pooled table, number of duplicate rows dropped)."""
+    out, dropped, _shared = S._lm.pool_regions(df, name)
+    return out, dropped
 
 
 def run(args):

@@ -49,6 +49,21 @@ Molecule tables come from either Route (molecules.choose_source): the Catalog's 
 FICTURE2 output. load_for takes --source (add_molecule_args) and records the concrete Route in the provenance
 (dataset_inputs: Dataset.provenance_record under inputs.dataset).
 
+Chosen molecules, parts and several Samples (composition, crosstab, pseudobulk): add_part_args and load_parts
+(--mask, --mask-not, --by, on the molecule table, the molecules inside a hole of an ROI left out), add_samples_args,
+for_sample and sample_fields (--samples, --pool-samples, --sample-fields), and relative_spec / add_relative
+(composition --exclude-labels, --within). The steps on the tables are cartoagent-lite's (`cartoagent_lite.molecules`
+restrict, split, outside_holes, pool_regions; `cartoagent_lite.composition` stack, pool_samples, share_names,
+add_relative). Which Samples go together is checked by commands.crosstab.open_samples.
+
+Reads that take the molecules inside a hole out load the ROI files with holes="left_out" (load_rois), so that the
+warning that these molecules are counted is not printed.
+
+Regions put together (--pool, --pool-samples): merge_rois counts a molecule in several ROIs of one Sample once, or with
+--count-overlaps once per ROI, and says how many there are, in a warning and in the Record (notes `overlap`:
+molecules_in_several_regions, counted). punkst's own sums of pooled ROIs do not tell that number; there say_overlap
+gives the area in more than one ROI (shared_area_um2). Nothing is said when no ROIs overlap.
+
 The hard counts of pseudobulk (each molecule counted once, for its top label) are `cartoagent_lite.region_counts.
 counts`, the weights (slots), the composition table and its summary are `cartoagent_lite.composition`, and the
 joint mass and the crosstab table (joint_matrix, crosstab) are `cartoagent_lite.crosstab`, kept once in
@@ -68,7 +83,10 @@ from cartoagent import lite as _lite, tools
 from cartoagent.errors import UserFixableError
 
 _rc = _lite.load("region_counts", needs=("counts",))
-_comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass"))
+_lm = _lite.load("molecules", needs=("parse_masks", "parse_by", "outside_holes", "restrict", "split", "merge_parts",
+                                     "add_parts", "pool_regions", "overlap_text"))
+_comp = _lite.load("composition", needs=("slots", "composition", "summary", "in_cell", "gene_mass", "add_relative",
+                                         "stack", "pool_samples", "label_lists", "add_regions"))
 _xt = _lite.load("crosstab", needs=("joint_matrix", "crosstab", "PSEUDO", "CROSSTAB_COLS", "read_prob_dot",
                                     "crosstab_from_prob_dot", "old_columns"))
 _rs = _lite.load("roi_sums", needs=("read", "region_file", "Sums", "source_args"))
@@ -331,13 +349,26 @@ def roi_sums_unavailable(ds, layers, regs, route):
     return None
 
 
+def pooled_region(regs, name):
+    """One Region `name` for the union of several Regions with an outline; with more than one it keeps their ROIs as
+    `pieces` for roi_sums."""
+    from cartoagent import molecules as M, roi as roimod   # lazy: data layer
+    if len(regs) == 1:
+        return M.Region(name, regs[0].roi)
+    reg = M.Region(name, roimod.union([r.roi for r in regs], name))
+    reg.pieces = [r.roi for r in regs]
+    return reg
+
+
 def roi_sums(ds, layers, regs, refresh=False):
     """cartoagent-lite's roi_sums.Sums (genes per ROI; hard counts, posterior-weighted mass and totals per ROI,
     Layer and label, and per gene) of decode Layers over Regions with an outline, from `punkst tiles2rois` on the
     Sample's genes_all.pmtiles: one call per Region, cached in the Region's cache folder as t2r.<decode ids>.*.
     punkst decides which molecules are inside (corners and molecules on a 0.01 µm grid, the outline included,
     holes left out). The model names of the Sums are the Layer ids. None in dry-run. Runs the genes_all check and
-    the label check of each ROI (molecules.check_export_labels) as the molecule table does."""
+    the label check of each ROI (molecules.check_export_labels) as the molecule table does. A Region with `pieces`
+    (pooled_region) is given to punkst as its ROIs with --roi-pool-id: each molecule once, and faster than one outline
+    with the corners of all of them (files t2rp.<decode ids>.*)."""
     from shapely.geometry import mapping
     from cartoagent import layers as laymod, molecules as M   # lazy: data layer
     gall = ds.genes_pmtiles()
@@ -350,17 +381,20 @@ def roi_sums(ds, layers, regs, refresh=False):
     genes, fac, gf, files = {}, [], [], {}
     for reg in regs:
         d = reg.dir(ds)
-        prefix, geo = d / tag, d / "t2r.roi.geojson"
+        pieces = getattr(reg, "pieces", None)
+        t2r = "t2rp" if pieces else "t2r"
+        prefix, geo = d / tag.replace("t2r", t2r, 1), d / f"{t2r}.roi.geojson"
         if not tools.is_dry_run() and not geo.exists():
             try:
-                _rs.region_file([("roi", {"geometry": mapping(reg.roi.geom)})], geo)
+                _rs.region_file([(r.name, {"geometry": mapping(r.geom)}) for r in pieces] if pieces else
+                                [("roi", {"geometry": mapping(reg.roi.geom)})], geo)
             except _rs.SumsError as e:
                 raise UserFixableError(f"ROI {reg.name}: {e}") from None
 
-        def cmd(out, geo=geo):
+        def cmd(out, geo=geo, pool_id="roi" if pieces else None):
             M.require_online(gall)
             args = _pr.tiles2rois_args(M.punkst_src(gall), geo, out, decodes, [int(ly.n_labels) for ly in layers],
-                                       threads=tools.threads())
+                                       pool_id=pool_id, threads=tools.threads())
             return ["punkst", *_rs.source_args(args, fields=fields)]
 
         if not M._cached_run(cmd, prefix, exts=T2R_EXTS, refresh=refresh):
@@ -383,13 +417,16 @@ def roi_sums(ds, layers, regs, refresh=False):
                     pd.concat(gf, ignore_index=True), "tiles2rois", files)
 
 
-def composition_tiles2rois(ds, layers, regs, hard=False, refresh=False):
+def composition_tiles2rois(ds, layers, regs, hard=False, refresh=False, add_as=None):
     """Composition (COMPOSITION_COLS + total_count labeled_mass sample dataset) of decode Layers over ROIs from
     roi_sums, without a molecule table; None in dry-run. An ROI without molecules has no rows. attrs: n_genes
-    {roi: genes with molecules}, sources {layer: 'punkst tiles2rois'}, layers."""
+    {roi: genes with molecules}, sources {layer: 'punkst tiles2rois'}, layers. add_as: add the sums of all ROIs up as
+    one region of that name (a molecule in several ROIs counts once per ROI)."""
     sums = roi_sums(ds, layers, regs, refresh=refresh)
     if sums is None:
         return None
+    if add_as:
+        sums = _comp.add_regions(sums, add_as)
     comp = _comp.composition_from_sums(sums, [_LiteLayer(ly) for ly in layers], hard=hard, identity=_identity(ds),
                                        note=log.warning)
     comp.attrs.update(sources={ly.id: TILES2ROIS for ly in layers}, layers=[ly.id for ly in layers])
@@ -783,7 +820,7 @@ def parse_factors(spec, n=None):
     return ks
 
 
-def pseudobulk_long(ds, df, layer, hard=False, factors=None, min_count=0, pbs=None, rois=None):
+def pseudobulk_long(ds, df, layer, hard=False, factors=None, min_count=0, pbs=None, rois=None, p1s=None):
     """Long pseudobulk: DataFrame roi K gene count (+ p1_sum with hard=True), one row per (roi, K, gene) with
     count > 0. Rows sorted by roi, K, count descending, gene (CartoScope Compare > Conditional order). Each
     ROI is counted on its own rows of the molecule table (load_molecules repeats a molecule once per ROI
@@ -791,12 +828,17 @@ def pseudobulk_long(ds, df, layer, hard=False, factors=None, min_count=0, pbs=No
     a requested label without molecules in an ROI is one explicit row (gene '', count 0). min_count: drop
     genes whose ROI total over all labels is below it (as filter_min_count). pbs: precomputed
     pseudobulk(ds, df, layer, hard) to reuse. rois: every requested ROI name; with factors, an ROI without
-    molecules also gets its explicit empty rows."""
-    (ly,) = _layers(ds, df, [layer])
-    pbs = pbs if pbs is not None else pseudobulk(ds, df, ly, hard=hard)
-    p1s = pseudobulk(ds, df, ly, hard=True, p1=True) if hard else {}
+    molecules also gets its explicit empty rows. p1s: with pbs and hard, the pseudobulk(..., p1=True) that goes with
+    them; df is then not read (None: tables already added up over Samples)."""
     cols = PSEUDOBULK_LONG_COLS + (["p1_sum"] if hard else [])
-    n_all = _n_labels(ly, [k for k, _ in slots(df, ly.id)])
+    if df is None:
+        p1s = p1s or {}
+        n_all = max((t.shape[1] - 1 for t in pbs.values()), default=0)
+    else:
+        (ly,) = _layers(ds, df, [layer])
+        pbs = pbs if pbs is not None else pseudobulk(ds, df, ly, hard=hard)
+        p1s = pseudobulk(ds, df, ly, hard=True, p1=True) if hard else {}
+        n_all = _n_labels(ly, [k for k, _ in slots(df, ly.id)])
     empty = pd.DataFrame({"gene": pd.Series(dtype=str), **{str(k): pd.Series(dtype=float) for k in range(n_all)}})
     pbs = dict(pbs)
     if factors is not None:
@@ -1017,13 +1059,14 @@ def dataset_inputs(ds, route, regs=None, genes=None, files=None):
     return inputs
 
 
-def load_for(args, layers, ds=None, rois=None, source=None):
+def load_for(args, layers, ds=None, rois=None, source=None, extra=None):
     """(ds, molecule table, provenance inputs) for a summary command; df is None in dry-run.
     ds: an opened Dataset (default: open_from_args(args)); rois: ROI specs in place of args.roi (e.g. one
     Sample's ROI when a command reads several Samples). --genes (args.genes) is checked against the
     Dataset's gene list (unknown genes exit 4) and filters the table. source: the Route (default args.source,
     else 'auto'; molecules.choose_source); the concrete Route is df.attrs['route'] and inputs['route'], and
-    inputs['dataset'] is the Dataset's provenance record (dataset_inputs)."""
+    inputs['dataset'] is the Dataset's provenance record (dataset_inputs). extra: further columns of the platform's
+    molecule table to keep (molecules.load_molecules extra_columns)."""
     from cartoagent import molecules as M
     from cartoagent.dataset import open_from_args
     # the options of cli.add_dataset_args: DATASET or --dataset, --sample, --model, --runbook, and --out (a
@@ -1033,6 +1076,419 @@ def load_for(args, layers, ds=None, rois=None, source=None):
     roi_objs = [r.roi for r in regs if r.roi is not None] or None
     genes = M._check_genes(ds, parse_genes(getattr(args, "genes", None)))
     source = source or getattr(args, "source", None) or "auto"
-    df = M.load_molecules(ds, rois=roi_objs, layers=layers, genes=genes, refresh=args.refresh, source=source)
+    more = {"extra_columns": extra} if extra else {}
+    df = M.load_molecules(ds, rois=roi_objs, layers=layers, genes=genes, refresh=args.refresh, source=source, **more)
     inputs = dataset_inputs(ds, df.attrs.get("route"), regs, genes)
     return ds, (None if tools.is_dry_run() else df), inputs
+
+
+# ---------------------------------------------------------------- chosen molecules, parts of a region, several Samples
+
+def add_part_args(p):
+    """--mask, --mask-not and --by of composition / crosstab / pseudobulk (load_parts reads them)."""
+    p.add_argument("--mask", action="append", default=[], metavar="LAYER:K,K",
+                   help="keep only the molecules whose top label (K1) in LAYER is one of K, e.g. --mask "
+                        "xeniumranger-cell:2 (molecules in cells of cluster 2). LAYER may be any layer of the Sample, "
+                        "also one that is not in the table. Every total, fraction and coverage is then over the kept "
+                        "molecules. Repeatable: a molecule must pass every --mask and --mask-not. K are the layer's own "
+                        "labels, also with --groups")
+    p.add_argument("--mask-not", action="append", default=[], metavar="LAYER:K,K",
+                   help="leave out the molecules whose top label (K1) in LAYER is one of K, e.g. --mask-not "
+                        "xeniumranger-cell:2. Molecules without a label in LAYER are kept. Repeatable")
+    p.add_argument("--by", metavar="COLUMN[:CUT,CUT]", type=str.strip,
+                   help="split every region by a property of the molecule: one block of rows per region and part. "
+                        "COLUMN is in_cell (yes / no: the molecule has a cell id), gene (needs --genes), or a further "
+                        "column of the platform's molecule table, e.g. overlaps_nucleus or nucleus_distance of a Xenium "
+                        "Run directory (`extract --extra-columns` reads the same ones). Give cut points for a measured "
+                        "value: nucleus_distance:0,5 makes the parts <0, 0..5 and >=5 (a value equal to a cut goes to "
+                        "the upper part). Molecules without a value are the part NA. The `roi` of a block names region "
+                        "and part; the columns region, by and part hold them apart. With --mask, --mask-not or --by the "
+                        "molecules inside a hole of an ROI are left out; with --bbox the holes of a region are not "
+                        "kept, on any route")
+
+
+SAMPLES_HELP = ("several Samples of a Multi-sample dataset in one call: a comma list, or all. The rows of each Sample "
+                "follow each other in one table (column `sample`). Give ROIs as -r SAMPLE=roi.geojson, or none for "
+                "whole Samples")
+POOL_SAMPLES_HELP = ("with --samples: add the Samples up into one table whose `sample` is NAME; the ROIs of all Samples "
+                     "become one region, and a molecule in several ROIs of its Sample is counted once. Every layer used "
+                     "must be fitted jointly over the Samples, or be the same external model in each (else exit 3)")
+
+
+def add_samples_args(p, pool_help=None, samples_help=None):
+    """--samples, --pool-samples, --count-overlaps, --sample-fields and --sample-sheet of composition / crosstab /
+    pseudobulk."""
+    p.add_argument("--samples", metavar="A,B|all", type=str.strip, help=samples_help or SAMPLES_HELP)
+    p.add_argument("--pool-samples", metavar="NAME", type=str.strip, help=pool_help or POOL_SAMPLES_HELP)
+    p.add_argument("--count-overlaps", action="store_true",
+                   help="with --pool or --pool-samples: count a molecule that lies in several ROIs of one Sample once in "
+                        "every ROI that holds it, so that the counts are the sum over the ROIs (default: once). When ROIs "
+                        "overlap, the command says how much and which way was used")
+    p.add_argument("--sample-fields", metavar="FIELD[,FIELD]",
+                   help="with --samples: add these columns of the Sample sheet to every row, e.g. condition,donor. The "
+                        "sheet is runbook.yaml `samples:` of the Dataset's Alias, or --sample-sheet")
+    p.add_argument("--sample-sheet", metavar="TSV",
+                   help="Sample sheet TSV (sample, fields..., basis) for --sample-fields, instead of runbook.yaml "
+                        "`samples:`")
+
+
+def _lite_user(fn, *a, **k):
+    """fn(...) with the sentence of a lite stop (MoleculesError, CompositionError) as a UserFixableError."""
+    try:
+        return fn(*a, **k)
+    except (_lm.MoleculesError, _comp.CompositionError) as e:
+        raise UserFixableError(str(e)) from None
+
+
+def selecting(args):
+    """True when one of --mask, --mask-not and --by is given: the molecule table is read by load_parts."""
+    return bool(getattr(args, "mask", None) or getattr(args, "mask_not", None) or getattr(args, "by", None))
+
+
+def check_part_args(args):
+    """The stops of add_part_args that need no Dataset: a text that cannot be read, and --by gene without --genes."""
+    _lite_user(_lm.parse_masks, args.mask, args.mask_not)
+    column, _ = _lite_user(_lm.parse_by, args.by)
+    if column == _lm.GENE and not getattr(args, "genes", None):
+        raise UserFixableError("--by gene makes one part per gene: name the genes with --genes")
+
+
+def selection_options(args):
+    """The options of add_part_args that are given, by name (for 'cannot be combined' and for the method text)."""
+    return [o for o, v in (("--mask", getattr(args, "mask", None)), ("--mask-not", getattr(args, "mask_not", None)),
+                           ("--by", getattr(args, "by", None))) if v]
+
+
+def sample_options(args):
+    """The options of add_samples_args that are given, by name."""
+    return [o for o, v in (("--samples", args.samples), ("--pool-samples", args.pool_samples),
+                           ("--sample-fields", args.sample_fields), ("--sample-sheet", args.sample_sheet)) if v]
+
+
+def check_sample_args(args, pool=None):
+    """The stops of add_samples_args that need no Dataset. pool: the value of the command's --pool."""
+    if args.pool_samples and not args.samples:
+        raise UserFixableError("--pool-samples adds up the --samples: give --samples A,B or all; for one Sample use "
+                               "--sample")
+    if args.sample_fields and not args.samples:
+        raise UserFixableError("--sample-fields needs --samples")
+    if args.sample_sheet and not args.sample_fields:
+        raise UserFixableError("--sample-sheet is read for --sample-fields: name the columns to add")
+    if args.sample_fields and args.pool_samples:
+        raise UserFixableError("--sample-fields is not used with --pool-samples: a pooled row belongs to no single "
+                               "Sample")
+    if pool and args.pool_samples:
+        raise UserFixableError("--pool merges the ROIs of one Sample; with --pool-samples the ROIs of the pooled "
+                               "Samples are already merged into one table: drop --pool")
+    if args.count_overlaps and not (pool or args.pool_samples):
+        raise UserFixableError(f"{_lm.COUNT_OVERLAPS} {_lm.COUNT_OVERLAPS_NEEDS}: add --pool (or --samples with "
+                               "--pool-samples NAME)")
+
+
+def pool_option(args):
+    """The option by which the ROIs are put together, as the user gave it: '--pool' or '--pool-samples'."""
+    return getattr(args, "pooled_by", None) or ("--pool-samples" if getattr(args, "pool_samples", None) else "--pool")
+
+
+def say_overlap(args, sample=None, molecules=0, area=0):
+    """Warn that ROIs put together overlap, and how the molecules in several of them were counted. molecules: how many
+    lie in more than one ROI; or area: the µm² in more than one ROI, where the number is not known. Returns the Record
+    note `overlap`, None without an overlap. sample: the Sample, for one of several (default: the one of for_sample)."""
+    if molecules:
+        what = int(molecules) if float(molecules).is_integer() else molecules
+        note = {"molecules_in_several_regions": what}
+    elif area:
+        size = f"{area:,.0f}" if area >= 10 else f"{area:.2g}"
+        what, note = f"an area of {size} µm²", {"shared_area_um2": round(area, 4)}
+    else:
+        return None
+    sample = sample or getattr(args, "in_sample", None)
+    log.warning("%s%s", f"Sample {sample}, " if sample else "",
+                _lm.overlap_text(pool_option(args), what, args.count_overlaps))
+    return {**note, "counted": "once per region" if args.count_overlaps else "once"}
+
+
+def merge_rois(df, name, args, sample=None):
+    """(table, rows left out): the ROIs of one Sample's molecule table as one region `name`, for --pool and
+    --pool-samples (lite molecules.pool_regions): a molecule in several ROIs once, or with --count-overlaps once per
+    ROI. When ROIs overlap, say_overlap says so and attrs['overlap'] keeps it."""
+    out, dropped, shared = _lm.pool_regions(df, name, per_region=args.count_overlaps)
+    said = say_overlap(args, sample, molecules=shared)
+    if said:
+        out.attrs["overlap"] = said
+    return out, dropped
+
+
+def shared_area(regs):
+    """The area in µm² that lies in more than one of the Regions (molecules.regions). Less than one square of punkst's
+    0.01 µm grid is no overlap: outlines that touch."""
+    import shapely
+    geoms = np.array([r.roi.geom for r in regs if r.roi is not None], dtype=object)
+    if len(geoms) < 2:
+        return 0.0
+    a, b = shapely.STRtree(geoms).query(geoms, predicate="intersects")
+    both = shapely.intersection(geoms[a[a < b]], geoms[b[a < b]])
+    area = float(shapely.union_all(both[shapely.area(both) > 0]).area)
+    return area if area >= 1e-4 else 0.0
+
+
+def load_rois(files, holes="counted"):
+    """The Rois of ROI files (or Roi objects) for molecules.regions. holes="left_out": for a read that takes the
+    molecules inside a hole out, so without the warning that they are counted (roi.load_rois)."""
+    from cartoagent import roi as roimod   # lazy: data layer
+    return [r for f in files or [] for r in ([f] if isinstance(f, roimod.Roi) else roimod.load_rois(f, holes=holes))]
+
+
+def with_holes(files):
+    """Whether one of the ROI files (or Roi objects) has a hole."""
+    from cartoagent import roi as roimod   # lazy: data layer
+    return any(roimod.has_holes(r.geom) for r in load_rois(files, holes="left_out"))
+
+
+def holed_rois(rois, bbox=None):
+    """The Rois with a hole, for a read that takes the molecules inside a hole out. With a bbox (a clip keeps the outer
+    outline only) none, and a warning that these molecules are counted."""
+    from cartoagent import roi as roimod   # lazy: data layer
+    holed = [r for r in rois if roimod.has_holes(r.geom)]
+    if holed and bbox:
+        log.warning("%s: with --bbox the holes of a region are not kept, so the molecules inside them are counted",
+                    ", ".join(r.name for r in holed))
+        return []
+    return holed
+
+
+def mask_layers(ds, args):
+    """[(layer id, {K}, keep)] of --mask and --mask-not with the ids of ds, and the Layers they name."""
+    from cartoagent import layers as laymod   # lazy: data layer
+    masks, lays = [], {}
+    for name, ks, keep in _lite_user(_lm.parse_masks, getattr(args, "mask", None), getattr(args, "mask_not", None)):
+        ly = laymod.resolve(ds, name)
+        lays.setdefault(ly.id, ly)
+        masks.append((ly.id, ks, keep))
+    return masks, list(lays.values())
+
+
+def _parse_by(ds, args):
+    """(column, cuts, extra columns to read, order of the parts) of --by, checked against ds."""
+    from cartoagent import molecules as M
+    from cartoagent.dataset import canonical_layer_id
+    column, cuts = _lite_user(_lm.parse_by, getattr(args, "by", None))
+    if column is None:
+        return None, [], None, None
+    ids = ds.layer_ids()
+    if column in ids or canonical_layer_id(column) in ids:
+        raise UserFixableError(f"--by {column}: that is a layer. Cross two layers with cartoagent crosstab, or keep some "
+                               f"of its labels with --mask {column}:K,K")
+    if column == _lm.GENE:      # check_part_args: --genes is given
+        return column, cuts, None, parse_genes(args.genes)
+    return column, cuts, None if column == _lm.IN_CELL else M.parse_extra_columns([column]), None
+
+
+class NothingKept(UserFixableError):
+    """No molecule passes the masks (load_parts): a stop for one Sample, a Sample without rows for several."""
+
+
+def _check_mask_labels(df, masks, lays, labels=None):
+    """Stop for a K that is not a label of its layer; warn for a label no molecule has. labels: {layer id: the largest
+    number of labels a Sample states} for one of several Samples, where an unknown K is a warning too."""
+    n = {ly.id: (labels or {}).get(ly.id) or ly.n_labels or 0 for ly in lays}
+    for lid, ks, keep in masks:
+        k1 = df[f"{lid}_K1"].to_numpy()
+        for k in sorted(ks):
+            if (k1 == k).any() and k >= 0:
+                continue
+            text = _lm.mask_text(lid, {k}, keep)
+            if 0 <= k < n[lid]:
+                log.warning("%s: no molecule read has this label", text)
+            elif k >= 0 and labels:     # another Sample's molecules may carry a label that no Catalog states
+                log.warning("%s: no Sample states this label of %s (0..%d), and no molecule read here has it", text, lid,
+                            n[lid] - 1)
+            else:
+                raise UserFixableError(f"{text}: not a label of {lid} (0..{n[lid] - 1})")
+
+
+def load_parts(args, layers, ds=None, pool=None):
+    """load_for for a table of chosen molecules: (ds, molecule table, inputs), the table None in dry-run. In this
+    order: read the layers and the layers of the masks (and the column of --by); leave out the molecules inside a hole
+    of an ROI, by the rule of `punkst tiles2rois` (lite molecules.outside_holes); keep the molecules that pass --mask
+    and --mask-not; with `pool`, merge the ROIs into one region of that name (merge_rois: each molecule once, or with
+    --count-overlaps once per ROI); split every region by --by. A clip by --bbox drops the holes of a region before
+    this (molecules.regions), as everywhere.
+    df.attrs: `layers` = the ids of `layers` only, `parts` {roi: (region, by, part)}, `empty_parts`, `empty_rois`
+    (ROIs asked for that hold no kept molecule), `selection` {step: molecules}, `holes_left_out` (molecules; None when
+    no region has a hole to test), `pool_duplicates_dropped`, `pooled_rois`, `overlap` (say_overlap's note)."""
+    from cartoagent import layers as laymod, molecules as M, roi as roimod
+    from cartoagent.dataset import open_from_args
+    ds = ds if ds is not None else open_from_args(args)
+    lays = laymod.resolve_many(ds, layers)
+    masks, mlays = mask_layers(ds, args)
+    column, cuts, extra, order = _parse_by(ds, args)
+    rois = load_rois(args.roi, holes="left_out")
+    holed = holed_rois(rois, args.bbox)
+    ids = [ly.id for ly in lays]
+    ds, df, inputs = load_for(args, ids + [ly.id for ly in mlays if ly.id not in ids], ds=ds, rois=rois, extra=extra)
+    if df is None:
+        return ds, None, inputs
+    require_molecules(ds, df, inputs)
+    attrs = dict(df.attrs)
+    left = None
+    if holed:
+        keep, roi = np.ones(len(df), dtype=bool), df["roi"].astype(str).to_numpy()
+        for r in holed:
+            at = np.flatnonzero(roi == r.name)
+            polys = [[np.asarray(ring.coords)[:, :2] for ring in (p.exterior, *p.interiors)]
+                     for p in roimod.polygons(r.geom)]
+            keep[at] = _lm.outside_holes(df["x"].to_numpy()[at], df["y"].to_numpy()[at], polys)
+        left = float(df["count"].to_numpy(dtype=float)[~keep].sum())
+        log.info("%s: %s molecules inside a hole left out", ", ".join(r.name for r in holed), f"{left:,.0f}")
+        df = df[keep].reset_index(drop=True)
+    _check_mask_labels(df, masks, mlays, getattr(args, "mask_labels", None))
+    df, steps = _lite_user(_lm.restrict, df, masks)
+    for step, n in steps.items() if masks else ():
+        log.info("%s: %s molecules", step, f"{n:,.0f}")
+    if not len(df):
+        names = ", ".join(r["name"] for r in inputs.get("rois", [])) or "all"
+        given = " ".join(_lm.mask_text(*m) for m in masks)
+        raise NothingKept(f"no molecule of ROI(s) {names} passes {given}: nothing to sum" if masks else
+                          f"every molecule of ROI(s) {names} lies in a hole: nothing to sum")
+    empty = missing_rois(inputs, df["roi"].unique()) if rois else []
+    dups, pooled = 0, None
+    if pool:
+        pooled = [str(r) for r in dict.fromkeys(df["roi"].astype(str))]
+        df, dups = merge_rois(df, pool, args)
+        attrs["overlap"] = df.attrs.get("overlap")
+    parts, empty_parts = {}, []
+    if column:
+        df, parts, empty_parts = _lite_user(_lm.split, df, column, cuts, order)
+        for part in empty_parts:
+            log.info("%s holds no molecule: no rows for it", part)
+    df.attrs = {**attrs, "layers": ids, "parts": parts, "empty_parts": empty_parts, "empty_rois": empty,
+                "selection": steps, "holes_left_out": left, "pool_duplicates_dropped": dups, "pooled_rois": pooled}
+    return ds, df, inputs
+
+
+def merge_parts(args, tables):
+    """The parts of several Samples as one {roi: (region, by, part)} in order (lite molecules.merge_parts)."""
+    column, cuts = _lite_user(_lm.parse_by, getattr(args, "by", None))
+    return _lm.merge_parts(tables, cuts, parse_genes(getattr(args, "genes", None)) if column == _lm.GENE else None)
+
+
+def add_parts(table, parts):
+    """The columns region, by and part at the end of a result table (lite molecules.add_parts)."""
+    return _lm.add_parts(table, parts or {})
+
+
+def selection_params(args):
+    """The Record params of the options of add_part_args and of --count-overlaps: only those given."""
+    out = {k: list(getattr(args, k)) for k in ("mask", "mask_not") if getattr(args, k, None)}
+    if getattr(args, "by", None):
+        out["by"], out["cuts"] = _lm.parse_by(args.by)
+    if getattr(args, "count_overlaps", None):
+        out["count_overlaps"] = True
+    return out
+
+
+def selection_notes(df):
+    """The Record notes of a table: for one of load_parts the molecules after each step, the holes and the parts; for
+    any table whose ROIs were put together and overlap, how many molecules lie in several ROIs and how they were
+    counted (`overlap`, say_overlap)."""
+    if df is None:
+        return {}
+    a, out = df.attrs, {}
+    if "selection" in a:
+        if len(a["selection"]) > 1:
+            out["selection"] = a["selection"]
+        if a["holes_left_out"] is not None:
+            out["holes_left_out"] = a["holes_left_out"]
+        if a["parts"]:
+            out.update(parts=list(a["parts"]), empty_parts=a["empty_parts"])
+    if a.get("overlap"):
+        out["overlap"] = a["overlap"]
+    return out
+
+
+def sample_params(args):
+    """The Record params of --sample-fields and --sample-sheet: only those given."""
+    return {k: getattr(args, k) for k in ("sample_fields", "sample_sheet") if getattr(args, k)}
+
+
+def stack_samples(tables, shared):
+    """The composition tables of several Samples one after the other (lite composition.stack); shared: the layers whose
+    labels mean the same in every Sample."""
+    return _comp.stack(tables, shared)
+
+
+def pool_samples(tables, name, shared, rois=None):
+    """The composition tables of several Samples added up (lite composition.pool_samples)."""
+    return _comp.pool_samples(tables, name, shared, rois)
+
+
+def share_names(df, k, name, color):
+    """One name and colour per label over several Samples (lite composition.share_names)."""
+    return _comp.share_names(df, k, name, color)
+
+
+def for_sample(args, key, rois, route, labels=None):
+    """The arguments of a run on one Sample of --samples: its key, its ROIs (None: the whole Sample) and the Route all
+    Samples are read by. labels: {layer id: number of labels} over all Samples, for the K of a mask. in_sample and
+    pooled_by are for the words of say_overlap."""
+    import argparse
+    return argparse.Namespace(**{**vars(args), "sample": key, "roi": rois or None, "source": route, "samples": None,
+                                 "pool_samples": None, "sample_fields": None, "sample_sheet": None,
+                                 "mask_labels": labels, "in_sample": key, "pooled_by": pool_option(args)})
+
+
+def sample_fields(ds, keys, fields, sheet=None):
+    """{Sample key: {field: value}} of the Sample sheet (dataset.sample_metadata) for --sample-fields; exit 4 when one
+    of the Samples asked for has no value of a field."""
+    from cartoagent.dataset import sample_metadata   # lazy: data layer
+    want = list(dict.fromkeys(f.strip() for f in str(fields).split(",") if f.strip()))
+    if not want:
+        raise UserFixableError("--sample-fields names no field")
+    meta = sample_metadata(ds, sheet)
+    if not meta:
+        raise UserFixableError(f"{ds.name}: no Sample sheet for --sample-fields: add `samples:` to the Dataset's Alias "
+                               "in runbook.yaml, or give --sample-sheet TSV (sample, fields..., basis)")
+    for f in want:
+        lacking = [k for k in keys if meta.get(k, {}).get(f) is None]
+        if lacking:
+            have = sorted(set.intersection(*({g for g, v in meta.get(k, {}).items() if v is not None} for k in keys))
+                          - {"basis"})
+            raise UserFixableError(f"Sample(s) {', '.join(lacking)} have no value of {f} in the Sample sheet (fields "
+                                   f"every Sample asked for has: {', '.join(have) or 'none'})")
+    return {k: {f: meta[k][f] for f in want} for k in keys}
+
+
+def add_sample_fields(table, values):
+    """The columns of sample_fields at the end of a table with a `sample` column; None: the table as it is."""
+    if not values:
+        return table
+    table = table.copy()
+    for f in next(iter(values.values())):
+        if f in table.columns:
+            raise UserFixableError(f"--sample-fields {f}: the table already has a column of that name; rename the "
+                                   "field")
+        table[f] = [values[str(s)][f] for s in table["sample"]]
+    return table
+
+
+def relative_spec(ds, args, lays):
+    """{layer id: (option, {K})} of --exclude-labels and --within, with the ids of ds. lays: the Layers of the table;
+    another layer is a stop."""
+    from cartoagent import layers as laymod   # lazy: data layer
+    named = {}
+    for opt, specs in (("--exclude-labels", args.exclude_labels), ("--within", args.within)):
+        for lid, ks in ((m[0], m[1]) for m in _lite_user(_lm.parse_masks, specs, (), (opt, opt))):
+            lid = laymod.resolve(ds, lid).id
+            if lid not in {ly.id for ly in lays}:
+                raise UserFixableError(f"{opt} {lid}:..: {lid} is not one of the layers of the table "
+                                       f"({', '.join(ly.id for ly in lays)}); add it to --layers")
+            named.setdefault(opt, []).append(f"{lid}:{','.join(map(str, sorted(ks)))}")
+    return _lite_user(_comp.parse_relative, named.get("--exclude-labels", []), named.get("--within", []))
+
+
+def add_relative(comp, spec, groups=None, maps=None):
+    """The columns fraction_rel and fraction_rel_of of a composition table (lite composition.add_relative). groups,
+    maps: the label groups of the table and {layer: {K: group}}."""
+    gm = {lid: {k: groups.index(g) for k, g in mp.items()} for lid, mp in (maps or {}).items()} if groups else None
+    return _lite_user(_comp.add_relative, comp, spec, gm)

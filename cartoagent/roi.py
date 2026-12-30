@@ -256,7 +256,7 @@ def iter_features(path):
 polygons = _polygons   # public name: flat list of the Polygons in any geometry
 
 
-def load_rois(path, merge=True):
+def load_rois(path, merge=True, holes="counted"):
     """Load ROIs from a GeoJSON file in any supported shape. Returns a list of Roi.
 
     Accepted: the CartoScope wrapper (or a list of them), a Feature, a FeatureCollection (including the browser
@@ -269,6 +269,10 @@ def load_rois(path, merge=True):
     merge=False is for drawing outlines: every feature stays an ROI of its own, in file order, also when two share
     a name, and a feature whose title or name is empty or only spaces gets the name '' (nothing to write beside
     it). A feature with no title or name at all is named from its id or the file, as with merge.
+
+    holes: what the caller does with the molecules inside a hole of an ROI. "counted" (default): a warning per ROI with
+    a hole says that a molecule table counts them. "left_out": the caller takes them out and says so itself, so no
+    warning. The ROIs returned are the same.
     """
     path = Path(path)
     if not path.exists():
@@ -311,7 +315,7 @@ def load_rois(path, merge=True):
         # geometry (pmpoint needs a Feature), and has no holes (pmpoint aborts; punkst export-pmtiles reads the
         # outer outline only).
         r.tool_ok = r.tool_ok and single and not bare and not has_holes(r.geom) and punkst_ok(r.geom)
-        if has_holes(r.geom):
+        if has_holes(r.geom) and holes != "left_out":
             log.warning(HOLE_WARNING, r.name)
     cid = {r.props.get("catalogId") for r in out} - {None, ""}
     log.debug("loaded %d ROI(s) from %s%s", len(out), path,

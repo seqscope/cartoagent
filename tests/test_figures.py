@@ -377,6 +377,57 @@ def test_build_stale_assemble_legends(tmp_path, run_json):
     assert "## Figure 2\n\n(legend not written yet)" in text
 
 
+def _two(tmp_path, page=None, **fig):
+    """The bytes of the PDF, the proofs and the result of `figures assemble` of a 100 x 40 mm part."""
+    p = _manifest(tmp_path, [{"id": "a", "kind": "main", "parts": [{"source": "external", "file": "part.pdf"}], **fig}],
+                  **({"page": page} if page else {}))
+    man = F.load(p)
+    res = F.assemble(man, tmp_path / "out.pdf", proof_dir=tmp_path / "proof")
+    return (tmp_path / "out.pdf").read_bytes(), Image.open(res["proofs"][0]).convert("RGB"), man
+
+
+def test_assemble_page_keys(tmp_path):
+    _pdf(tmp_path / "part.pdf", 100, 40)
+    raw, proof, _ = _two(tmp_path)
+    same, proof2, _ = _two(tmp_path, {"margin_mm": {s: 5.25 for s in F.SIDES}, "header_place": "edge"})
+    assert same == raw and proof2.tobytes() == proof.tobytes()            # the defaults written out
+    # the header of one figure, and its colours
+    _, colour, _ = _two(tmp_path, {"header_fill": "#102030"}, header="Panel {num}")
+    assert colour.getpixel((colour.width - 2, 1)) == (16, 32, 48)
+    assert "Panel 1" in pypdf.PdfReader(str(tmp_path / "out.pdf")).pages[0].extract_text()
+    # letter, the tag inside the margins, in the PDF and in the proof
+    page = {"size": "letter", "margin_mm": "10,top=4", "header_place": "margin", "header_gap_mm": 1}
+    _, im, man = _two(tmp_path, page)
+    r = pypdf.PdfReader(str(tmp_path / "out.pdf")).pages[0]
+    assert [float(r.mediabox.width), float(r.mediabox.height)] == pytest.approx([612, 792], abs=1e-3)
+    tag = next(s for s in F.measure_pdf(tmp_path / "out.pdf")["spans"] if s["text"].startswith("Figure"))
+    assert tag["size"] == pytest.approx(8, abs=0.05) and (215.9 - 10 - 20) * F.MM_PT < tag["x"] < (215.9 - 10) * F.MM_PT
+    assert (4 + 3.75) * F.MM_PT > 792 - tag["y"] > 4 * F.MM_PT
+    k = 150 / 25.4
+    grey = (np.asarray(im) == (217, 217, 217)).all(2)
+    right, top = round(205.9 * k), round(4 * k)
+    assert not grey[:, right:].any()                                      # the last column of the box
+    assert np.flatnonzero(grey[:, right - 1]).tolist() == list(range(top, top + round(3.75 * k)))
+    rects, scale = F.layout(man, [{"w": 100.0, "h": 50.0}])
+    assert scale == 1 and rects[0][1] == pytest.approx((4 + 3.75 + 1) * F.MM_PT)
+    # no header: no box, and its room is not kept; a width written beside the size wins
+    _, im, man = _two(tmp_path, {"size": "a4", "width_mm": 200, "header_place": "none"})
+    assert man["page"]["width_mm"] == 200 and man["page"]["height_mm"] == 297
+    assert "Figure" not in pypdf.PdfReader(str(tmp_path / "out.pdf")).pages[0].extract_text()
+    assert F.layout(man, [{"w": 100.0, "h": 50.0}], F._tagged(man, man["figures"][0]))[0][0][1] == \
+        pytest.approx(5.25 * F.MM_PT)
+
+
+@pytest.mark.parametrize("page, message", [({"size": "legal"}, "page: size takes letter"),
+                                           ({"margin_mm": "x"}, "page: margin_mm takes MM"),
+                                           ({"header_place": "left"}, "header_place is one of edge, margin, none"),
+                                           ({"header_fill": "nocolour"}, "header_fill 'nocolour' is not a colour")])
+def test_manifest_page_is_checked(tmp_path, page, message):
+    with pytest.raises(Exception, match=message) as e:
+        F.load(_manifest(tmp_path, [], page=page))
+    assert e.value.exit_code == 4
+
+
 def test_build_rejects_shell_syntax():
     with pytest.raises(Exception) as e:
         F.build_commands({"build": "python make.py > out.pdf"})

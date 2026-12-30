@@ -197,7 +197,8 @@ class Region:
             # written under a per-writer name, then renamed: a run starting at the same time never reads half a file
             tmp = d / f"roi.geojson.tmp-{writer_tag()}"
             try:
-                roimod.write_roi(tmp, self.roi.geom, self.roi.name, self.roi.color,
+                # without its holes, as the tools need it; what a hole means for the counts is said where they are made
+                roimod.write_roi(tmp, roimod.exterior_only(self.roi.geom), self.roi.name, self.roi.color,
                                  self.roi.props.get("catalogId", ""))
                 os.replace(tmp, d / "roi.geojson")
             finally:

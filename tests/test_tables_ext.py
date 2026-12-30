@@ -370,8 +370,9 @@ def test_crosstab_pool_samples_refusals(run_json, store, multi):
                        "--b", "xr-cell", "-o", out)
     assert code == 3 and p["choices"] == ["a", "b"] and "each Sample alone" in p["message"]
     assert "t12-f5" in p["message"] and not multi["calls"]["molecules"]
-    code, p = run_json("crosstab", "-d", "toy-multi", "--samples", "a,b", "--a", "t12-f3", "--b", "t12-f5", "-o", out)
-    assert code == 4 and "--pool-samples" in p["message"]
+    # 2026-12-30: --samples alone now stacks the Samples (tests/test_parts.py); --pool-samples still needs --samples
+    code, p = run_json("crosstab", "-d", "toy-multi", "--pool-samples", "x", "--a", "t12-f3", "--b", "t12-f5", "-o", out)
+    assert code == 4 and "--samples" in p["message"]
     code, p = run_json("crosstab", "-d", "toy-multi", "-s", "a", "--samples", "a,b", "--pool-samples", "x",
                        "--a", "t12-f3", "--b", "t12-f5", "-o", out)
     assert code == 4 and "--sample" in p["message"]

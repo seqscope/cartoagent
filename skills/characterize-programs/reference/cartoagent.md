@@ -145,6 +145,10 @@ cartoagent plot coloc <out>.calls.tsv -d <ds> [--groups 'replicated:K,K;not repl
 
 - One result block per ROI of the file (`OUT.pairs.tsv`: fold = observed / expected, 95% interval, windows,
   shares). Radii are disks; the rings between them (`ring:15-30`) are added.
+- **Several Samples:** one run of `coloc` per Sample, then one `coloc calls` with comma lists, `<A>.soft.pairs.tsv,<B>.soft.pairs.tsv
+  <A>.hard.pairs.tsv,<B>.hard.pairs.tsv`. Regions that share a name (whole Samples are all called `all`) become
+  SAMPLE/REGION. Only for one joint fit or the same external model; each region counts once, whichever Sample or
+  patient it is from ([cartoagent/neighbours.md](cartoagent/neighbours.md), *Calls*).
 - **The null.** Expected counts are fitted inside 250 µm windows over the full table of labels: each label keeps
   its own number of neighbours, and its own clumping is left out. **Keep `-k all`**: a shorter list merges the
   other labels into one `other` label, which is another null and changes the expected counts.

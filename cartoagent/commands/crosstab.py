@@ -23,10 +23,12 @@ an ROI only, so for an ROI with a hole it also counts the molecules inside the h
 joint can differ by a few molecules on the outline. both_coverage = fraction
 of the ROI's count labeled in both layers. color_a / color_b: the label colours.
 
---pool NAME: the ROIs are merged into one ROI NAME before the table is made (sankey.pool_rois, the meaning --pool
+--pool NAME: the ROIs are merged into one ROI NAME before the table is made (summaries.merge_rois, the meaning --pool
 has in `cartoagent sankey`): a molecule in several ROIs counts once, so with ROIs that do not overlap every joint is
 the sum of the per-ROI joints, and expected, log2oe, the shares, total, both_coverage and log10p are those of the
-merged molecules.
+merged molecules. --count-overlaps counts a molecule once per ROI that holds it, with --pool and with --pool-samples,
+so that every joint is that sum also when ROIs overlap. When ROIs overlap a warning says how many molecules lie in more
+than one and how they were counted; the Record keeps it (notes `overlap`; with --pool-samples `molecules`, per Sample).
 
 Agreement numbers: the JSON result and the log give, per ROI, `nmi` and `ari` (stats.table_agreement on the ROI's
 joint table: normalized mutual information and adjusted Rand index over the molecules labelled in both layers;
@@ -38,7 +40,8 @@ are computed on groups; K_a/K_b = group numbers, name_a/name_b = groups, plus a 
 colours, members_a/members_b (each layer's own K in the group, 'K,K'; `plot crosstab --label-mode members:name`
 reads them) and background_a/background_b.
 
---samples a,b|all --pool-samples NAME (a Multi-sample dataset): one crosstab of several Samples pooled. The
+--samples a,b|all --pool-samples NAME (a Multi-sample dataset): one crosstab of several Samples pooled. The ROIs of one
+Sample are merged first, each molecule once (until 2026-12-30 once per ROI, which --count-overlaps still gives). The
 joints are summed over the Samples, and expected, log2oe (pseudocount 0.5), frac_of_a and frac_of_b are
 recomputed on the pooled joint (summaries.pool_crosstab; the same as a crosstab of the concatenated
 molecules, which is checked: provenance `pool_check`); log10p comes from punkst prob-dot rerun on the
@@ -51,6 +54,21 @@ with the Samples as choices (run crosstab per Sample). Regions: -r SAMPLE=roi.ge
 (whole Samples); --bbox and --sample are refused (each Sample has its own frame). The pooled Samples share one
 Route: with --source auto, fic only when every Sample has it, else pmtiles for all.
 
+--samples a,b|all alone: the rows a run on each Sample gives, one Sample after the other in one table (column
+`sample`). A label of a layer the Samples share takes its name and colour from the first Sample that has one; a layer
+fitted on each Sample alone gives a warning, since its label K means something else in each. --sample-fields adds
+columns of the Sample sheet. All Samples are read by one Route.
+
+--mask LAYER:K,K, --mask-not LAYER:K,K and --by COLUMN[:CUT,CUT] (summaries.load_parts): only the molecules with
+(without) these top labels K1 of a layer, and every region split into parts by a property of the molecule (`roi` =
+'<region> <part>', and the columns region, by and part at the end). The mask is always by top label, also when the
+joint is weighted by probabilities; joint, total and both_coverage are then those of the kept molecules. These options
+read the molecule table and take the molecules inside a hole of an ROI out of it, by the rule of `punkst tiles2rois`,
+so the parts of a split add up to punkst's own sums up to the few molecules on an outline or on the edge of a PMTiles
+tile. (--pool alone, a '-cell' layer and the other reasons for the molecule table count the molecules in a hole, as
+said above; with --bbox the holes of a region are not kept, on any route.) They work with --pool, --samples and
+--pool-samples; the pooled parts stay apart.
+
 --source auto|pmtiles|fic picks the molecule Route (docs/adr/0010; summaries.add_molecule_args): on a local Run
 directory 'auto' reads its FICTURE2 output when the files are there, 'pmtiles' reproduces the public numbers. The
 provenance records the Route taken (inputs.dataset, inputs.route).
@@ -59,6 +77,7 @@ provenance records the Route taken (inputs.dataset, inputs.route).
 import logging
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -67,7 +86,6 @@ from cartoagent import groups as G, layers as laymod, summaries as S, tools
 from cartoagent import figure_commands as FC
 from cartoagent.cli import add_dataset_args, add_output_args, echo
 from cartoagent.commands.composition import num, warn_stored_names
-from cartoagent.commands.sankey import pool_rois
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.stats import table_agreement
 from cartoagent.summaries import missing_rois, require_molecules
@@ -101,15 +119,15 @@ def register(subparsers):
                    help="pool all ROIs into one table whose `roi` is NAME (as `cartoagent sankey --pool`): the "
                         "molecules of every ROI are put together, so the joint of a pair of labels is the sum over "
                         "the ROIs, and expected, log2oe, the shares and the p-values are those of the pooled "
-                        "molecules; a molecule in several (overlapping or nested) ROIs is counted once")
-    p.add_argument("--samples", metavar="A,B|all", type=str.strip,
-                   help="Samples of a Multi-sample dataset to pool (needs --pool-samples); 'all' = every Sample. "
-                        "Give ROIs as -r SAMPLE=roi.geojson, or none for whole Samples")
-    p.add_argument("--pool-samples", metavar="NAME", type=str.strip,
-                   help="pool the --samples into one crosstab whose `sample` column is NAME: joints summed, "
-                        "expected / log2oe recomputed, punkst prob-dot rerun on the concatenated molecules. Both "
-                        "layers must be jointly fitted (or the same external model) in every Sample; otherwise "
-                        "exit 3")
+                        "molecules; a molecule in several (overlapping or nested) ROIs is counted once "
+                        "(--count-overlaps: once per ROI)")
+    S.add_part_args(p)
+    S.add_samples_args(
+        p, pool_help="pool the --samples into one crosstab whose `sample` column is NAME: joints summed, "
+                     "expected / log2oe recomputed, punkst prob-dot rerun on the concatenated molecules. The ROIs of a "
+                     "Sample are one region; a molecule in several of them is counted once (--count-overlaps: once per "
+                     "ROI). Both layers must be jointly fitted (or the same external model) in every Sample; otherwise "
+                     "exit 3")
     p.set_defaults(func=run)
 
 
@@ -234,59 +252,131 @@ def pooled_route(dss, lays, source):
     return routes[0]
 
 
-def run_pooled(args, out, t0):
-    """crosstab of several Samples pooled (--samples + --pool-samples); see the module doc."""
+def open_samples(args, spec, pool, command):
+    """The Samples of --samples for composition, crosstab and pseudobulk, as a namespace: dss (Datasets), keys (Sample
+    keys), lays ([the Layers of `spec`] per Sample), rois {key: [ROI path]}, route, scopes {layer id: 'joint',
+    'external' or None} (layer_scope) and labels {layer id: the largest number of labels of any Sample}. The layers of
+    --mask and --mask-not are checked too, and are in scopes and labels. pool: the Samples are added up, so every
+    layer must mean the same in each (else exit 3); otherwise a layer fitted on each Sample alone gives a warning.
+    Every Sample is read by one Route (pooled_route)."""
     from cartoagent.dataset import open_from_args   # lazy: data layer
     if args.sample:
-        raise UserFixableError("--samples pools several Samples; --sample picks one (drop one of them)")
+        raise UserFixableError("--samples pools several Samples; --sample picks one (drop one of them)" if pool else
+                               "--samples reads several Samples; --sample picks one (drop one of them)")
     if args.bbox:
         raise UserFixableError("--bbox is not used with --samples: each Sample has its own frame; give "
                                "-r SAMPLE=roi.geojson per Sample")
     keys = _sample_keys(args)
     dss = [open_from_args(args, sample=k) for k in keys]
     if not dss[0].is_multi_sample or len({d.catalog_url for d in dss}) != 1:
-        raise UserFixableError("--samples pools Samples of one Multi-sample dataset; independent Datasets have "
-                               "unrelated labels")
+        raise UserFixableError(f"--samples {'pools' if pool else 'reads'} Samples of one Multi-sample dataset; "
+                               "independent Datasets have unrelated labels")
     keys = [d.sample for d in dss]
     if len(set(keys)) != len(keys):
         raise UserFixableError(f"--samples names one Sample twice ({args.samples} -> {', '.join(keys)})")
-    lays = [laymod.resolve_many(d, [args.a, args.b]) for d in dss]
-    if len(lays[0]) != 2:
+    lays = [laymod.resolve_many(d, spec) for d in dss]
+    if command == "crosstab" and len(lays[0]) != 2:
         raise UserFixableError("--a and --b must be different layers")
+    every = [list({ly.id: ly for ly in ls + S.mask_layers(d, args)[1]}.values()) for d, ls in zip(dss, lays)]
     scopes = {}
-    for side in (0, 1):
-        lid = lays[0][side].id
-        sc = {layer_scope(d, ly[side]) for d, ly in zip(dss, lays)}
-        ks = {int(ly[side].n_labels) for ly in lays}
+    for side in range(len(every[0])):
+        lid = every[0][side].id
+        sc = {layer_scope(d, ly[side]) for d, ly in zip(dss, every)}
+        ks = {int(ly[side].n_labels) for ly in every}
         if sc != {"joint"} and sc != {"external"}:
+            if not pool:
+                log.warning("%s is fitted on each Sample alone: its label K means something else in each Sample", lid)
+                scopes[lid] = None
+                continue
             joint = joint_layers(dss[0])
             raise AmbiguousError(
                 f"layer {lid} is fitted on each Sample alone: its label K means different things in different "
-                f"Samples, so pooling would add unrelated labels. Run crosstab on one Sample (--sample, one of "
+                f"Samples, so pooling would add unrelated labels. Run {command} on one Sample (--sample, one of "
                 f"{', '.join(keys)}), or pool jointly fitted layers ({', '.join(joint) or 'none in this Dataset'})",
                 choices=keys)
-        if len(ks) != 1:
-            raise UserFixableError(f"the Samples disagree on the number of labels of {lid}: {sorted(ks)}")
         scopes[lid] = sc.pop()
-        if scopes[lid] == "external":
+        if len(ks) != 1:
+            if pool and (command == "crosstab" or scopes[lid] == "external"):
+                raise UserFixableError(f"the Samples disagree on the number of labels of {lid}: {sorted(ks)}")
+            if scopes[lid] == "external":
+                log.warning("%s is an external model with different numbers of labels in the Samples (%s): its label K "
+                            "may mean something else in each", lid, ", ".join(map(str, sorted(ks))))
+                scopes[lid] = None
+                continue
+            log.warning("the Samples state different numbers of labels of %s (%s): label K is taken as the same label in "
+                        "every Sample, and a Sample without it counts 0", lid, ", ".join(map(str, sorted(ks))))
+        if pool and scopes[lid] == "external":
             log.warning("%s is an external model: pooling assumes the same projection (same reference and "
                         "labels) was run on every Sample", lid)
     rois = _sample_rois(args.roi, keys, dss[0])
-    route = pooled_route(dss, lays, args.source)
+    route = pooled_route(dss, every, args.source)
+    labels = {ly.id: max(int(e[i].n_labels) for e in every) for i, ly in enumerate(every[0])}
+    return SimpleNamespace(dss=dss, keys=keys, lays=lays, rois=rois, route=route, scopes=scopes, labels=labels)
+
+
+def each_sample(args, many, one):
+    """{key: one(arguments of a run on that Sample, its Dataset)} for the Samples of open_samples. A Sample none of
+    whose molecules passes the masks is left out with a warning; when that is every Sample, exit 4."""
+    out, last = {}, None
+    for d, k in zip(many.dss, many.keys):
+        try:
+            out[k] = one(S.for_sample(args, k, many.rois.get(k), many.route, many.labels), d)
+        except S.NothingKept as e:
+            last = e
+            log.warning("Sample %s: %s; it has no rows", k, e)
+    if not out:
+        raise UserFixableError(f"no Sample has a molecule to sum: {last}")
+    return out
+
+
+def read_rois(rois, keys, holes="counted"):
+    """{key: [Roi]} of _sample_rois' paths, each file read once, and the name of the region they make together when
+    the Samples are pooled: 'all' for whole Samples, else the ROI names joined by '+'. holes: summaries.load_rois."""
+    from cartoagent import molecules as M   # lazy: data layer
+    out = {k: [r.roi for r in M.regions(S.load_rois(rois[k], holes))] for k in keys if rois.get(k)}
+    return out, "+".join(dict.fromkeys(r.name for k in keys for r in out.get(k, []))) or "all"
+
+
+def samples_inputs(ds, dss, keys, route, per_sample):
+    """The Record inputs of a run on several Samples: the Multi-sample dataset, and per Sample what a run on it
+    records."""
+    return {"dataset": S.dataset_record(ds, route), "samples": keys, "sample_ids": [d.sample_id() for d in dss],
+            "route": route, "per_sample": per_sample}
+
+
+def run_pooled(args, out, t0):
+    """crosstab of several Samples pooled (--samples + --pool-samples); see the module doc."""
+    many = open_samples(args, [args.a, args.b], True, "crosstab")
+    dss, keys, lays, rois, route, scopes = many.dss, many.keys, many.lays, many.rois, many.route, many.scopes
     frames, inputs = [], {"samples": keys, "sample_ids": [d.sample_id() for d in dss], "route": route,
                           "per_sample": {}}
+    chosen, names = S.selecting(args), []
+    if chosen:
+        many.rois, roi_name = read_rois(rois, keys, "left_out")
+        got = each_sample(args, many, lambda one, d: S.load_parts(one, [args.a, args.b], ds=d, pool=roi_name))
+        dss, keys = [d for d, k in zip(dss, keys) if k in got], list(got)
     for d, k in zip(dss, keys):
-        _, df_k, inp = S.load_for(args, [args.a, args.b], ds=d, rois=rois.get(k, []), source=route)
+        _, df_k, inp = got[k] if chosen else S.load_for(args, [args.a, args.b], ds=d, rois=rois.get(k, []),
+                                                        source=route)
         inputs["per_sample"][k] = inp
         if df_k is not None:
             require_molecules(d, df_k, inp)
+            if rois and not chosen:            # load_parts did it: the ROIs of a Sample as one, each molecule once
+                names += [str(r) for r in df_k["roi"].unique()]
+                df_k, _ = S.merge_rois(df_k, args.pool_samples, args, sample=k)
             frames.append(df_k.assign(_sample=k))
     if tools.is_dry_run():
         return {"dry_run": True, "dataset": dss[0].name, "samples": keys}
     a, b = frames[0].attrs["layers"]
-    roi_name = "all" if not rois else "+".join(dict.fromkeys(str(r) for f in frames for r in f["roi"].unique()))
+    parts = S.merge_parts(args, [f.attrs["parts"] for f in frames]) if chosen else {}
+    if not chosen:
+        roi_name = "+".join(dict.fromkeys(names)) or "all"
     cat = pd.concat(frames, ignore_index=True)
-    cat["roi"] = roi_name
+    if parts:                              # the parts of --by stay apart, in one order for all Samples
+        cat["roi"] = pd.Categorical(cat["roi"].astype(str), categories=list(parts))
+        cat = cat.sort_values("roi", kind="stable").reset_index(drop=True)
+    else:
+        cat["roi"] = roi_name
     cat.attrs.update(frames[0].attrs)
     ds = dss[0]
     maps, groups = None, None
@@ -296,9 +386,11 @@ def run_pooled(args, out, t0):
         cat, (la, lb), maps = G.remap_table(cat, [la, lb], groups)
     # per-Sample tables (roi = the Sample key) and their pool: the check that pooling = concatenating
     per = S.crosstab(ds, cat.assign(roi=cat["_sample"]), la, lb, hard=args.hard)
-    pooled = S.pool_crosstab([per.assign(roi=roi_name)], sample=args.pool_samples)
+    pooled = S.pool_crosstab([S.crosstab(ds, cat[cat["_sample"] == k], la, lb, hard=args.hard) for k in keys]
+                             if parts else [per.assign(roi=roi_name)], sample=args.pool_samples)
     ct = S.crosstab(ds, cat.drop(columns="_sample"), la, lb, hard=args.hard)
-    m = ct.merge(pooled[["K_a", "K_b", "joint", "log2oe"]], on=["K_a", "K_b"], how="outer", suffixes=("", "_pool"))
+    on = ["roi", "K_a", "K_b"] if parts else ["K_a", "K_b"]
+    m = ct.merge(pooled[on + ["joint", "log2oe"]], on=on, how="outer", suffixes=("", "_pool"))
     pool_check = {"max_abs_joint_diff": num(np.nanmax(np.abs(m["joint"].fillna(0) - m["joint_pool"].fillna(0)))
                                             if len(m) else 0.0),
                   "max_abs_log2oe_diff": num(np.nanmax(np.abs(m["log2oe"] - m["log2oe_pool"])) if len(m) else 0.0),
@@ -312,6 +404,7 @@ def run_pooled(args, out, t0):
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
+    ct = S.add_parts(ct, parts)
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
     per_sample = [{"sample": str(k), "total": num(g["total"].iloc[0]), "both_coverage": num(g["both_coverage"].iloc[0])}
@@ -328,17 +421,19 @@ def run_pooled(args, out, t0):
               "pool_samples": args.pool_samples, "layer_scope": scopes, "pseudocount_log2oe": S.PSEUDO,
               "genes": next(iter(inputs["per_sample"].values())).get("genes"),
               "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot on the concatenated molecules",
-              "elapsed_s": round(time.time() - t0, 2)}
+              "elapsed_s": round(time.time() - t0, 2), **S.selection_params(args)}
     inputs = {"dataset": S.dataset_record(ds, route), **inputs}   # the Multi-sample dataset; per_sample: each Sample
+    more = {k: S.selection_notes(f) for k, f in zip(keys, frames)}
+    more = {"molecules": more} if chosen or any(more.values()) else {}
     prov = tools.write_provenance(out, kind="crosstab", inputs=inputs, outputs=[path], params=params,
                                   notes={"joins": {k: f.attrs.get("joins") for k, f in zip(keys, frames)},
                                          "probdot_check": check, "pool_check": pool_check, "per_sample": per_sample,
-                                         "group_map": maps})
+                                         "group_map": maps, **more})
     echo(str(path))
     return {"dataset": ds.name, "samples": keys, "route": route, "pool_samples": args.pool_samples, "a": a, "b": b,
             "hard": args.hard, "groups": args.groups, "outputs": [str(path)],
             "provenance": str(prov) if prov else None, "probdot_check": check, "pool_check": pool_check,
-            "per_sample": per_sample, "summary": summary}
+            "per_sample": per_sample, "summary": summary, **S.selection_params(args), **more}
 
 
 def _echo_summary(summary):
@@ -352,17 +447,19 @@ def _echo_summary(summary):
                          for t in s["top"]))
 
 
-def _punkst_crosstab(args, out, t0):
-    """The result of `crosstab` for two decode Layers over ROIs on the pmtiles Route, made by punkst itself
-    (summaries.crosstab_punkst: one `tile-op --prob-dot --prob-dot-paired` call per ROI, no molecule table), or
-    None when the molecule table is summed instead: --hard, --groups, --pool, --genes, --no-pvalue, a dry run, the
-    whole Sample, a '-cell' Layer, the fic Route or a punkst older than v0.1.6. The test is the one the molecule
-    table route runs (`tile-op --prob-dot`), on the same joint mass."""
-    if any((args.hard, args.groups, args.pool, getattr(args, "genes", None), args.no_pvalue, tools.is_dry_run())):
+def _punkst_table(args, ds=None):
+    """(Dataset, crosstab table, inputs, ROIs without molecules, the two Layers) for two decode Layers over ROIs on the
+    pmtiles Route, made by punkst itself (summaries.crosstab_punkst: one `tile-op --prob-dot --prob-dot-paired` call
+    per ROI, no molecule table), or None when the molecule table is summed instead: --hard, --groups, --pool, --genes,
+    --no-pvalue, --mask, --mask-not, --by, a dry run, the whole Sample, a '-cell' Layer, the fic Route or a punkst
+    older than v0.1.6. The test is the one the molecule table route runs (`tile-op --prob-dot`), on the same joint
+    mass."""
+    if any((args.hard, args.groups, args.pool, getattr(args, "genes", None), args.no_pvalue, S.selecting(args),
+            tools.is_dry_run())):
         return None
     from cartoagent import molecules as M   # lazy: data layer
     from cartoagent.dataset import open_from_args
-    ds = open_from_args(args)
+    ds = ds if ds is not None else open_from_args(args)
     lays = laymod.resolve_many(ds, [args.a, args.b])
     if len(lays) != 2 or lays[0].id == lays[1].id:
         return None   # the molecule table route says what is wrong
@@ -378,7 +475,16 @@ def _punkst_crosstab(args, out, t0):
     if not len(ct):
         require_molecules(ds, ct, inputs)
     miss = missing_rois(inputs, ct["roi"].unique())
-    ct = add_colors(ct, la, lb)
+    return ds, add_colors(ct, la, lb), inputs, miss, (la, lb)
+
+
+def _punkst_crosstab(args, out, t0):
+    """The result of `crosstab` on the route of _punkst_table, or None when that route does not serve the call."""
+    got = _punkst_table(args)
+    if got is None:
+        return None
+    ds, ct, inputs, miss, (la, lb) = got
+    route = inputs["route"]
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
     names_warning = warn_stored_names(ds, [la.id, lb.id])
@@ -399,34 +505,29 @@ def _punkst_crosstab(args, out, t0):
             "summary": summary, "names_warning": names_warning}
 
 
-def run(args):
-    t0 = time.time()
-    out = tools.ensure_parent(args.out)
-    if bool(args.samples) != bool(args.pool_samples):
-        raise UserFixableError("--samples and --pool-samples go together: --samples a,b --pool-samples NAME pools "
-                               "Samples; for one Sample use --sample")
-    if args.samples:
-        if args.pool:
-            raise UserFixableError("--pool merges the ROIs of one Sample; with --samples the ROIs of the pooled "
-                                   "Samples are already merged into one table: drop --pool")
-        return run_pooled(args, out, t0)
-    fast = _punkst_crosstab(args, out, t0)
-    if fast is not None:
-        return fast
-    ds, df, inputs = S.load_for(args, [args.a, args.b])
+def _molecule_table(args, out, ds=None):
+    """The crosstab of one Sample summed from the molecule table, as a namespace: ds, ct (the table, None in dry-run),
+    df (the molecule table), inputs, a, b (layer ids), miss (ROIs without molecules), pooled (the ROIs --pool merged)
+    and pool_dups, maps (the label groups) and check (punkst's joint against ours). With --mask, --mask-not or --by the
+    table is summaries.load_parts'."""
+    chosen = S.selecting(args)
+    if chosen:
+        ds, df, inputs = S.load_parts(args, [args.a, args.b], ds=ds, pool=args.pool)
+    else:
+        ds, df, inputs = S.load_for(args, [args.a, args.b], ds=ds)
     if df is None:   # --dry-run
-        return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
+        return SimpleNamespace(ds=ds, ct=None, df=None, inputs=inputs)
     if len(df.attrs["layers"]) != 2:
         raise UserFixableError("--a and --b must be different layers")
     require_molecules(ds, df, inputs)
     a, b = df.attrs["layers"]
-    miss = missing_rois(inputs, df["roi"].unique())
+    miss = df.attrs["empty_rois"] if chosen else missing_rois(inputs, df["roi"].unique())
     pooled, pool_dups = None, 0
-    if args.pool:
+    if chosen:
+        pooled, pool_dups = df.attrs["pooled_rois"], df.attrs["pool_duplicates_dropped"]
+    elif args.pool:
         pooled = [str(r) for r in dict.fromkeys(df["roi"].astype(str))]
-        df, pool_dups = pool_rois(df, args.pool)
-        if pool_dups:
-            log.warning("--pool: %d molecules lie in more than one ROI; each is counted once", pool_dups)
+        df, pool_dups = S.merge_rois(df, args.pool, args)
     maps, groups = None, None
     if args.groups:
         groups = G.load_groups(args.groups)
@@ -440,9 +541,90 @@ def run(args):
     ct = add_colors(ct, la, lb)
     if groups is not None:   # groups, group colours, members_a/_b ('K,K'), background_a/_b
         ct = G.annotate_crosstab(ct, groups, maps)
+    ct = S.add_parts(ct, df.attrs.get("parts"))
+    return SimpleNamespace(ds=ds, ct=ct, df=df, inputs=inputs, a=a, b=b, miss=miss, pooled=pooled, pool_dups=pool_dups,
+                           maps=maps, check=check)
+
+
+def run_stacked(args, out, t0):
+    """crosstab of several Samples in one table (--samples alone): per Sample the rows a run on it gives, one Sample
+    after the other; a label of a layer the Samples share takes its name from the first Sample that has one."""
+    many = open_samples(args, [args.a, args.b], False, "crosstab")
+    dss, keys, route, scopes = many.dss, many.keys, many.route, many.scopes
+    fields = S.sample_fields(dss[0], keys, args.sample_fields, args.sample_sheet) if args.sample_fields else None
+
+    def one(a, d):
+        """(table or None, inputs, notes) of one Sample."""
+        fast = _punkst_table(a, ds=d)
+        if fast is not None:
+            return fast[1], fast[2], {"method": S.PROBDOT_PAIRED, "empty_rois": fast[3]}
+        t = _molecule_table(a, out, ds=d)
+        if t.ct is None:   # --dry-run
+            return None, t.inputs, {}
+        return t.ct, t.inputs, {
+            "method": "molecule table", "empty_rois": t.miss, "joins": t.df.attrs.get("joins"), "probdot_check": t.check,
+            "group_map": t.maps, **S.selection_notes(t.df),
+            **({"pool_duplicates_dropped": t.pool_dups} if args.pool else {})}
+
+    got = each_sample(args, many, one)
+    if tools.is_dry_run():
+        return {"dry_run": True, "dataset": dss[0].name, "samples": keys}
+    inputs, notes = {k: g[1] for k, g in got.items()}, {k: g[2] for k, g in got.items()}
+    ds, (a, b) = dss[0], [ly.id for ly in many.lays[0]]
+    ct = pd.concat([g[0] for g in got.values()], ignore_index=True)
+    if not args.groups:
+        for side, lid in (("a", a), ("b", b)):
+            if scopes[lid]:
+                ct = S.share_names(ct, f"K_{side}", f"name_{side}", f"color_{side}")
+    ct = S.add_sample_fields(ct, fields)
+    path = write_tsv(ct, f"{out}.crosstab.tsv")
+    names_warning = None if args.groups else warn_stored_names(ds, [a, b])
+    echo(f"crosstab  {ds.name}  Samples {', '.join(keys)}  {a} x {b}  ("
+         f"{'hard K1' if args.hard else 'posterior-weighted K1..K3'}" + (f", groups {args.groups}" if args.groups else "")
+         + ")")
+    summary = []
+    for k in got:
+        rows = summarize(ct[ct["sample"] == k], args.top)
+        echo(f"  Sample {k}")
+        _echo_summary(rows)
+        summary += [{"sample": k, **r} for r in rows]
+    params = {"a": a, "b": b, "hard": args.hard, "groups": args.groups, "samples": keys, "source": args.source,
+              "route": route, "layer_scope": scopes, "pseudocount_log2oe": S.PSEUDO,
+              "genes": next(iter(inputs.values())).get("genes"),
+              "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot, per Sample",
+              **({"pool": args.pool} if args.pool else {}), **S.selection_params(args), **S.sample_params(args),
+              "elapsed_s": round(time.time() - t0, 2)}
+    prov = tools.write_provenance(out, kind="crosstab", inputs=samples_inputs(ds, dss, keys, route, inputs),
+                                  outputs=[path], params=params, notes={"per_sample": notes})
+    echo(str(path))
+    return {"dataset": ds.name, "samples": keys, "route": route, "a": a, "b": b, "hard": args.hard,
+            "groups": args.groups, "pool": args.pool, "layer_scope": scopes, "outputs": [str(path)],
+            "provenance": str(prov) if prov else None,
+            "samples_without_rows": [k for k in keys if k not in got],
+            "empty_rois": {k: n["empty_rois"] for k, n in notes.items() if n["empty_rois"]}, "summary": summary,
+            "names_warning": names_warning, **S.selection_params(args), **S.sample_params(args)}
+
+
+def run(args):
+    t0 = time.time()
+    out = tools.ensure_parent(args.out)
+    S.check_sample_args(args, args.pool)
+    S.check_part_args(args)
+    if args.pool_samples:
+        return run_pooled(args, out, t0)
+    if args.samples:
+        return run_stacked(args, out, t0)
+    fast = _punkst_crosstab(args, out, t0)
+    if fast is not None:
+        return fast
+    t = _molecule_table(args, out)
+    if t.ct is None:   # --dry-run
+        return {"dry_run": True, "dataset": t.ds.name, "sample": t.ds.sample}
+    ds, ct, df, inputs, a, b, miss, pooled, pool_dups, maps, check = (
+        t.ds, t.ct, t.df, t.inputs, t.a, t.b, t.miss, t.pooled, t.pool_dups, t.maps, t.check)
     path = write_tsv(ct, f"{out}.crosstab.tsv")
     summary = summarize(ct, args.top)
-    names_warning = None if groups is not None else warn_stored_names(ds, [a, b])
+    names_warning = None if args.groups else warn_stored_names(ds, [a, b])
     if pooled:
         echo(f"pooled {len(pooled)} ROIs ({', '.join(pooled)}) into '{args.pool}'")
     echo(f"crosstab  {ds.name}  sample {ds.sample}  {a} x {b}  ("
@@ -455,12 +637,13 @@ def run(args):
               "pool_duplicates_dropped": pool_dups,
               "pseudocount_log2oe": S.PSEUDO,
               "log10p": "none" if args.no_pvalue else "punkst tile-op --prob-dot on merged indexed TSV",
-              "elapsed_s": round(time.time() - t0, 2)}
+              "elapsed_s": round(time.time() - t0, 2), **S.selection_params(args)}
+    more = S.selection_notes(df)
     prov = tools.write_provenance(out, kind="crosstab", inputs=inputs, outputs=[path], params=params,
                                   notes={"joins": df.attrs.get("joins"), "probdot_check": check,
-                                         "group_map": maps, "empty_rois": miss})
+                                         "group_map": maps, "empty_rois": miss, **more})
     echo(str(path))
     return {"dataset": ds.name, "sample": ds.sample, "route": inputs.get("route"), "a": a, "b": b, "hard": args.hard,
             "groups": args.groups, "pool": args.pool, "pooled_rois": pooled,
             "outputs": [str(path)], "provenance": str(prov) if prov else None, "probdot_check": check,
-            "empty_rois": miss, "summary": summary, "names_warning": names_warning}
+            "empty_rois": miss, "summary": summary, "names_warning": names_warning, **S.selection_params(args), **more}

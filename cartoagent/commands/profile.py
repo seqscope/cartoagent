@@ -83,6 +83,9 @@ profile axis-options / axis-pick: candidate centre lines through a factor mask, 
                                                        chain options for the user to pick
     cartoagent profile axis-pick PREFIX --link 600 --chains 1,3 [--section S] [--reverse] -o AXIS.geojson
                                                     -> a LineString for `profile axis --axis-file` (+ AXIS.png)
+
+profile edge: shares of labels by the signed distance from the edge of a structure (nuclei, a drawn region, a region
+made of cell clusters), inside and outside. It is a plugin: commands/_profile/edge.py (module doc).
 """
 
 import json
@@ -98,6 +101,7 @@ from cartoagent import figure_commands as FC
 from cartoagent import layers as laymod, molecules as M, params, profile as PR, roi as roimod, summaries as S, tools
 from cartoagent.cli import add_dataset_args, add_group, add_output_args, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
+from cartoagent.plugins import register_subcommands
 from cartoagent.tsv import read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
@@ -115,6 +119,8 @@ def register(subparsers):
                                 "shuffled-structure null). `band`: depth and arc coordinates along a curved band. "
                                 "`meta`: combine `distance` tables across Samples and donors. `axis-options` / "
                                 "`axis-pick`: trace candidate axes through a factor mask and write the chosen one. "
+                                "`edge`: shares of labels by the signed distance from the edge of a structure, inside "
+                                "and outside, with named zones and their ratios (no test). "
                                 "Draw profile tables with `cartoagent plot profile`.")
     _register_axis(sub)
     _register_distance(sub)
@@ -122,6 +128,7 @@ def register(subparsers):
     _register_meta(sub)
     _register_axis_options(sub)
     _register_axis_pick(sub)
+    register_subcommands(sub, "cartoagent.commands._profile")   # edge, ...
 
 
 # ================================================================ profile axis
@@ -198,11 +205,11 @@ def _depth(args):
     return -float(args.band), float(args.band)
 
 
-def _rois(args):
-    """ROIs of -r (each file's ROIs), clipped to --bbox; --bbox alone becomes the ROI."""
+def _rois(args, holes="counted"):
+    """ROIs of -r (each file's ROIs), clipped to --bbox; --bbox alone becomes the ROI. holes: as roi.load_rois."""
     rois = []
     for r in args.roi:
-        rois += roimod.load_rois(r)
+        rois += roimod.load_rois(r, holes=holes)
     if args.bbox:
         box = roimod.rect(*S.parse_bbox(args.bbox))
         rois = rois or [roimod.Roi("bbox", box)]

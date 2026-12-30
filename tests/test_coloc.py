@@ -500,7 +500,7 @@ def hand_tables():
     def add(roi, b, fold, lo, hi, hard=None, ring=None, **kw):
         S.append(pairs_row(roi, b, fold, lo, hi, **kw))
         if hard is not None:
-            H.append(pairs_row(roi, b, hard, hard * 0.8, hard * 1.2, mode="hard"))
+            H.append(pairs_row(roi, b, hard, hard * 0.8, hard * 1.2, mode="hard", a=kw.get("a", "7")))
         if ring is not None:
             S.append(pairs_row(roi, b, ring[0], ring[1], ring[2], radius="ring:15-30"))
 

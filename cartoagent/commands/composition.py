@@ -34,6 +34,34 @@ every layer (zero mass included, so layers align).
 
 --genes G1,G2|@FILE keeps only those genes: masses, fractions and coverage are then over them alone.
 
+--mask LAYER:K,K, --mask-not LAYER:K,K and --by COLUMN[:CUT,CUT] (summaries.load_parts) read the molecule table. A
+mask keeps (leaves out) the molecules whose top label K1 in a layer is one of K. It is always by top label, also when
+the table is weighted by probabilities: the sums are the formulas above on the kept molecules, so total_count is
+their count and coverage their labelled share. A layer of the masks need not be in --layers. --by splits every region
+into parts by a property of the molecule: `roi` = '<region> <part>', and the columns region, by and part follow at the
+end; the parts add up to the region. --pool NAME makes one region of all ROIs: punkst's own sums of the ROIs read as one
+where they serve (one tiles2rois call), else the molecule table. A molecule in several ROIs counts once, or with
+--count-overlaps once per ROI (then punkst sums each ROI and the sums are added). When ROIs overlap a warning and the
+Record (notes `overlap`) say so and how it was counted: from the molecule table the number of such molecules, from
+punkst's sums the area that lies in more than one ROI. Whenever one of these options reads the molecule table, the
+molecules inside a hole of an ROI are taken out of it by the rule of `punkst tiles2rois`, so the numbers agree with punkst's sums up to the few molecules on an outline or on the edge of a PMTiles tile. Without
+them (a '-cell' layer, --groups) the table still counts the molecules inside a hole, as said above; with --bbox the
+holes of a region are not kept, on any route.
+
+--exclude-labels LAYER:K,K and --within LAYER:K,K add a relative share beside the absolute one: fraction_rel = mass /
+the mass of the labels that stay (empty for the labels left out), and fraction_rel_of says what it is a share of.
+`fraction` stays the share of all labelled mass. `cartoagent plot composition --relative` draws it.
+
+--samples a,b|all (a Multi-sample dataset): the rows of each Sample, one Sample after the other. For a layer fitted
+jointly, or the same external model, every Sample gets a row for every label any Sample has, and a label that one
+Sample's Catalog only numbers takes its name from another. --sample-fields adds columns of the Sample sheet.
+--pool-samples NAME adds the Samples up instead (mass, n_molecules, total_count and labeled_mass; the shares are
+taken again): the composition of all their molecules together, with the ROIs of all Samples as one region; ROIs of one
+Sample that overlap are counted as with --pool. All Samples are read by one Route.
+
+--list-min SHARE also writes <out>.lists.tsv (name ks n): the labels whose fraction is at least SHARE, largest first,
+as the named lists that `plot crosstab --rows @FILE:NAME` reads.
+
 --top-factors N also writes <out>.summary.tsv, one row per (roi, layer): top_factors = the N labels with the
 most mass as 'K:name=pct%' (pct = 100 * fraction, a share of the classified mass, the same number as the
 composition table), classified_pct (100 * coverage) and unassigned_pct (the share of the ROI's count the
@@ -60,6 +88,7 @@ with --groups (shares of label groups). Draw it with `cartoagent plot marker-sha
 import logging
 import math
 import time
+from types import SimpleNamespace
 
 import pandas as pd
 
@@ -80,8 +109,8 @@ def register(subparsers):
                     "Sample when omitted), summed from the molecule table extracted from the Dataset's Catalog. "
                     "Writes <out>.composition.tsv (roi layer K name color mass n_molecules fraction coverage "
                     "total_count labeled_mass sample dataset) and its provenance. Coverage = labeled mass / total "
-                    "count: report it next to every fraction. On a Multi-sample dataset run once per Sample "
-                    "(--sample) and concatenate the tables; the factors mean the same in every Sample. "
+                    "count: report it next to every fraction. On a Multi-sample dataset --samples A,B or all gives the "
+                    "rows of several Samples in one table. "
                     "--top-factors N adds <out>.summary.tsv (top labels as 'K:name=pct%', classified and "
                     "UNASSIGNED shares); --seg-metrics adds <out>.seg_metrics.tsv (share of molecules in no "
                     "cell, cells per mm2, per top pixel factor).",
@@ -98,6 +127,22 @@ def register(subparsers):
                         "column; the masses are the same)")
     p.add_argument("--groups", metavar="GROUPS.tsv",
                    help="report label groups instead of labels (a groups file; see `cartoagent groups draft`)")
+    S.add_part_args(p)
+    p.add_argument("--pool", metavar="NAME", type=str.strip,
+                   help="put all ROIs together as one region NAME; a molecule in several (overlapping or nested) ROIs is "
+                        "counted once (--count-overlaps: once per ROI)")
+    p.add_argument("--exclude-labels", action="append", default=[], metavar="LAYER:K,K",
+                   help="also give each label's share after leaving these labels of LAYER out: the column fraction_rel "
+                        "(mass / mass of the labels that stay; empty for the labels left out), with fraction_rel_of "
+                        "saying what it is a share of. `fraction` stays the share of all labelled mass. Repeatable, "
+                        "once per layer. K are the layer's own labels; with --groups a group stays or goes whole")
+    p.add_argument("--within", action="append", default=[], metavar="LAYER:K,K",
+                   help="as --exclude-labels, but keep only these labels: their shares among themselves")
+    S.add_samples_args(p)
+    p.add_argument("--list-min", type=float, metavar="SHARE",
+                   help="also write <out>.lists.tsv: per layer the labels whose fraction is at least SHARE (e.g. 0.005), "
+                        "largest first, as a named list that --rows / --cols @FILE:NAME read. SHARE is your choice; "
+                        "there is no default")
     p.add_argument("--top-factors", type=int, metavar="N",
                    help="also write <out>.summary.tsv: per ROI and layer the N labels with the most mass as "
                         "'K:name=pct%%' (pct of the classified mass) and the classified / UNASSIGNED shares")
@@ -182,6 +227,13 @@ def summarize(comp, top=3):
     return out
 
 
+def _echo_rows(summary):
+    for s in summary:
+        cov = "NA" if s["coverage"] is None else f"{s['coverage']:.3f}"
+        echo(f"  {s['roi']:<12} {s['layer']:<20} coverage {cov}  top: "
+             + ", ".join(f"{t['K']}:{t['name']} {t['fraction']:.1%}" for t in s["top"] if t["fraction"] is not None))
+
+
 def _areas(ds, inputs):
     """{roi: area in µm²}: each ROI's own area; the whole Sample ('all') its bbox area (None if unknown)."""
     out = {}
@@ -233,7 +285,10 @@ def run_marker_shares(args, t0, out):
     from cartoagent import markershares as MS
     bad = [f for f, on in (("--top-factors", args.top_factors), ("--with-genes", args.with_genes is not None),
                            ("--seg-metrics", args.seg_metrics), ("--genes", args.genes),
-                           ("--hard with --soft", args.hard and args.soft)) if on]
+                           ("--hard with --soft", args.hard and args.soft), ("--pool", args.pool),
+                           ("--exclude-labels", args.exclude_labels), ("--within", args.within),
+                           ("--list-min", args.list_min is not None), ("--count-overlaps", args.count_overlaps)) if on]
+    bad += S.selection_options(args) + S.sample_options(args)
     if bad:
         raise UserFixableError(f"{', '.join(bad)} cannot be combined with --gene-sets / --gene-set (marker shares "
                                "are hard by default; --soft weights by P; the genes are those of the sets)")
@@ -293,26 +348,36 @@ PROBDOT = "punkst tile-op --prob-dot marginals"
 MOLECULES = "molecule table"
 
 
-def _punkst_composition(args):
+def _punkst_composition(args, ds=None, pool=None):
     """(ds, comp, inputs, method) of the fic Route through summaries.composition_punkst, or (ds, None, None, method)
     when the molecule table is summed instead (method['punkst_skipped'] says why; ds None when no Dataset was
-    opened). Off with --groups, --hard, --genes, --seg-metrics, --from-molecules and in a dry run. Ported from
-    miniagent commands/composition.py _run_punkst."""
+    opened). Off with --groups, --hard, --genes, --seg-metrics, --from-molecules, --mask, --mask-not, --by and in a
+    dry run. pool: merge the ROIs into one region of that name (the pmtiles Route only). Ported from miniagent
+    commands/composition.py _run_punkst."""
     off = [o for o, on in (("--groups", args.groups), ("--genes", args.genes),
                            ("--seg-metrics", args.seg_metrics), ("--from-molecules", args.from_molecules),
-                           ("--dry-run", tools.is_dry_run())) if on]
+                           ("--dry-run", tools.is_dry_run())) if on] + S.selection_options(args)
     if off:
-        return None, None, None, {"method": MOLECULES, "punkst_skipped": f"{', '.join(off)} given"}
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": f"{', '.join(off)} given"}
     from cartoagent import molecules as M   # lazy: data layer
     from cartoagent.dataset import open_from_args
-    ds = open_from_args(args)
+    ds = ds if ds is not None else open_from_args(args)
     lays = laymod.resolve_many(ds, args.layers)
     if args.hard and M.choose_source(ds, lays, args.source) == "fic":   # prob-dot marginals are weighted sums
         return ds, None, None, {"method": MOLECULES, "punkst_skipped": "--hard given"}
     route = M.choose_source(ds, lays, args.source)   # exit 4 when --source fic cannot be met
-    regs = M.regions(args.roi, S.parse_bbox(args.bbox))
+    # with --pool the molecules inside a hole are left out on every route
+    rois = S.load_rois(args.roi, "left_out" if pool else "counted")
+    regs = M.regions(rois, S.parse_bbox(args.bbox))
     if route != "fic":
-        return _tiles2rois_composition(args, ds, lays, regs, route)
+        ds, comp, inputs, method = _tiles2rois_composition(args, ds, lays, regs, route, pool)
+        if pool and comp is not None:
+            holed = S.holed_rois(rois, args.bbox)
+            if holed:
+                log.info("%s: the molecules inside a hole are left out", ", ".join(r.name for r in holed))
+        return ds, comp, inputs, method
+    if pool:
+        return ds, None, None, {"method": MOLECULES, "punkst_skipped": "the ROIs are pooled molecule by molecule"}
     why = S.punkst_composition_unavailable(ds, lays, regs)
     if why:
         log.info("composition from the molecule table: %s", why)
@@ -329,20 +394,175 @@ def _punkst_composition(args):
     return ds, comp, inputs, {"method": PROBDOT}
 
 
-def _tiles2rois_composition(args, ds, lays, regs, route):
+def _tiles2rois_composition(args, ds, lays, regs, route, pool=None):
     """(ds, comp, inputs, method) of the pmtiles Route through summaries.composition_tiles2rois (one `punkst
     tiles2rois` call per ROI, no molecule table), or (ds, None, None, method) when the molecule table is summed
     instead: the whole Sample, a '-cell' Layer, a punkst older than v0.1.6 (method['punkst_skipped'] says why).
-    --hard is served (hard counts are punkst's too)."""
+    --hard is served (hard counts are punkst's too). pool: one call for the ROIs as one region, named `pool`
+    (summaries.pooled_region), or with --count-overlaps a call per ROI and the sums added; the inputs still list the
+    ROIs given, and attrs['overlap'] of comp holds what say_overlap said."""
     why = S.roi_sums_unavailable(ds, lays, regs, route)
     if why:
         log.info("composition from the molecule table: %s", why)
         return ds, None, None, {"method": MOLECULES, "punkst_skipped": why}
-    comp = S.composition_tiles2rois(ds, lays, regs, hard=args.hard, refresh=args.refresh)
+    each = bool(pool) and args.count_overlaps
+    summed = [S.pooled_region(regs, pool)] if pool and not each else regs
+    comp = S.composition_tiles2rois(ds, lays, summed, hard=args.hard, refresh=args.refresh,
+                                    add_as=pool if each else None)
     inputs = S.dataset_inputs(ds, route, regs)
     if not len(comp):
         S.require_molecules(ds, comp, inputs)
+    if pool:
+        comp.attrs["overlap"] = S.say_overlap(args, area=S.shared_area(regs))
     return ds, comp, inputs, {"method": S.TILES2ROIS}
+
+
+def _table(args, ds=None, pool=None):
+    """The composition of one Sample as a namespace: ds, comp (the table, None in dry-run), df (the molecule table, None
+    when punkst summed the ROIs itself), inputs, method, layers (ids), groups and maps (--groups) and miss (the ROIs
+    without molecules). pool: merge the ROIs into one region of that name. The molecule table is
+    summaries.load_parts' with --mask, --mask-not, --by or pool, else load_for's."""
+    ds, comp, inputs, method = _punkst_composition(args, ds, pool)
+    if comp is not None:   # punkst's own sums (fic: prob-dot; pmtiles with ROIs: tiles2rois), no molecule table
+        miss = [] if pool else missing_rois(inputs, comp["roi"].unique() if len(comp) else [])
+        return SimpleNamespace(ds=ds, comp=comp, df=None, inputs=inputs, method=method,
+                               layers=list(comp.attrs["layers"]), groups=None, maps=None, miss=miss)
+    chosen = S.selecting(args) or bool(pool)
+    if chosen:
+        ds, df, inputs = S.load_parts(args, args.layers, ds=ds, pool=pool)
+    else:
+        ds, df, inputs = S.load_for(args, args.layers, ds=ds)
+    if df is None:   # --dry-run: the extraction commands were printed
+        return SimpleNamespace(ds=ds, comp=None, df=None, inputs=inputs, method=method)
+    require_molecules(ds, df, inputs)
+    groups = maps = None
+    if args.groups:
+        groups = G.load_groups(args.groups)
+        gdf, glays, maps = G.remap_table(df, laymod.resolve_many(ds, df.attrs["layers"]), groups)
+        comp = G.annotate_composition(S.composition(ds, gdf, glays, hard=args.hard), groups, maps)
+    else:
+        comp = S.composition(ds, df, df.attrs["layers"], hard=args.hard)
+    miss = df.attrs["empty_rois"] if chosen else missing_rois(inputs, comp["roi"].unique() if len(comp) else [])
+    return SimpleNamespace(ds=ds, comp=comp, df=df, inputs=inputs, method=method, layers=df.attrs["layers"],
+                           groups=groups, maps=maps, miss=miss)
+
+
+def _finish(comp, t, relative, parts):
+    """The columns the new options add at the end of a composition table: fraction_rel and fraction_rel_of
+    (--exclude-labels / --within), then region, by and part (--by). t: a namespace of _table."""
+    attrs = dict(comp.attrs)
+    comp = S.add_parts(S.add_relative(comp, relative, t.groups, t.maps), parts)
+    comp.attrs = attrs
+    return comp
+
+
+def _notes(t):
+    """The Record notes of a namespace of _table: summaries.selection_notes of the molecule table, or of punkst's own
+    sums (which hold the overlap of pooled ROIs)."""
+    return S.selection_notes(t.df if t.df is not None else t.comp)
+
+
+def _new_params(args):
+    """The Record params of the options that choose, pool or relate: only those given."""
+    out = {**S.selection_params(args), **S.sample_params(args)}
+    for k in ("pool", "exclude_labels", "within", "list_min"):
+        if getattr(args, k) not in (None, []):
+            out[k] = getattr(args, k)
+    return out
+
+
+def _write_lists(comp, args, out):
+    """--list-min: <out>.lists.tsv, the named lists of labels that --rows / --cols @FILE:NAME read."""
+    lists = S._comp.label_lists(comp, args.list_min)
+    for r in lists.itertuples():
+        echo(f"  list {r.name}: {r.n} label(s) with a fraction of at least {args.list_min:g}")
+    return write_tsv(lists, f"{out}.lists.tsv")
+
+
+def run_samples(args, t0, out):
+    """composition of several Samples (--samples): one table with the rows of each Sample, one after the other, or with
+    --pool-samples the Samples added up."""
+    from cartoagent.commands.crosstab import each_sample, open_samples, read_rois, samples_inputs   # lazy: imports us
+    many = open_samples(args, args.layers, bool(args.pool_samples), "composition")
+    dss, keys, scopes = many.dss, many.keys, many.scopes
+    ds = dss[0]
+    fields = S.sample_fields(ds, keys, args.sample_fields, args.sample_sheet) if args.sample_fields else None
+    relative = S.relative_spec(ds, args, many.lays[0])
+    pool = args.pool
+    if args.pool_samples:
+        many.rois, pool = read_rois(many.rois, keys, "left_out")
+    got = each_sample(args, many, lambda one, d: _table(one, ds=d, pool=pool if one.roi or args.pool else None))
+    if tools.is_dry_run():
+        return {"dry_run": True, "dataset": ds.name, "samples": keys}
+    first = next(iter(got.values()))
+    parts = S.merge_parts(args, [t.df.attrs.get("parts") or {} for t in got.values() if t.df is not None])
+    shared = [lid for lid in first.layers if scopes[lid]]
+    comps = [t.comp for t in got.values()]
+    comp = S.pool_samples(comps, args.pool_samples, shared, list(parts) or None) if args.pool_samples else \
+        S.stack_samples(comps, shared)
+    comp = S.add_sample_fields(_finish(comp, first, relative, parts), fields)
+    outputs = [write_tsv(comp, f"{out}.composition.tsv")]
+    names_warning = None if args.groups else warn_stored_names(ds, first.layers)
+    summ = None
+    if args.top_factors:           # only with --pool-samples
+        genes = _top_genes(ds, first.layers, args.with_genes) if args.with_genes else None
+        summ = S.composition_summary(comp, None, top=args.top_factors, genes=genes, n_genes=args.with_genes or 5)
+        outputs.append(write_tsv(summ, f"{out}.summary.tsv"))
+    how = f"pooled as {args.pool_samples}" if args.pool_samples else "one after the other"
+    echo(f"composition  {ds.name}  Samples {', '.join(keys)} ({how})  ("
+         f"{'hard K1' if args.hard else 'decode layers posterior-weighted over K1..K3'}"
+         + (f", groups {args.groups}" if args.groups else "") + f"; route {many.route})")
+    summary = []
+    for smp, g in comp.groupby("sample", sort=False):
+        rows = summarize(g)
+        echo(f"  Sample {smp}")
+        _echo_rows(rows)
+        summary += [{"sample": str(smp), **r} for r in rows]
+    if args.list_min is not None:
+        outputs.append(_write_lists(comp, args, out))
+    notes = {k: {**t.method, "empty_rois": t.miss, "layer_sources": t.comp.attrs.get("sources"), "group_map": t.maps,
+                 "joins": t.df.attrs.get("joins") if t.df is not None else None,
+                 **({"pool_duplicates_dropped": t.df.attrs["pool_duplicates_dropped"]}
+                    if t.df is not None and t.df.attrs.get("pooled_rois") else {}), **_notes(t)}
+             for k, t in got.items()}
+    inputs = {k: t.inputs for k, t in got.items()}
+    params = {"layers": first.layers, "hard": args.hard, "groups": args.groups, "samples": keys,
+              **({"pool_samples": args.pool_samples} if args.pool_samples else {}), "layer_scope": scopes,
+              "genes": next(iter(inputs.values())).get("genes"), "top_factors": args.top_factors,
+              "with_genes": args.with_genes, "source": args.source, "route": many.route,
+              "weights": "count" if args.hard else "count*P over K1..K3", **_new_params(args),
+              "elapsed_s": round(time.time() - t0, 2)}
+    prov = tools.write_provenance(out, kind="composition", inputs=samples_inputs(ds, dss, keys, many.route, inputs),
+                                  outputs=outputs, params=params, notes={"per_sample": notes})
+    for o in outputs:
+        echo(str(o))
+    per = [{"sample": k, "total_count": num(t.comp.drop_duplicates("roi")["total_count"].sum()),
+            "coverage": {lid: num(g["labeled_mass"].sum() / max(g["total_count"].sum(), 1e-300)) for lid, g in
+                         t.comp.drop_duplicates(["roi", "layer"]).groupby("layer", sort=False)}} for k, t in got.items()]
+    return {"dataset": ds.name, "samples": keys, "layers": first.layers, "hard": args.hard, "groups": args.groups,
+            "route": many.route, "layer_scope": scopes, "pool_samples": args.pool_samples,
+            "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
+            "samples_without_rows": [k for k in keys if k not in got],
+            "empty_rois": {k: t.miss for k, t in got.items() if t.miss}, "per_sample": per, "summary": summary,
+            "names_warning": names_warning, **_new_params(args)}
+
+
+def _check_options(args):
+    """The stops for options that do not go together, before anything is read."""
+    S.check_sample_args(args, args.pool)
+    S.check_part_args(args)
+    S._lite_user(S._comp.parse_relative, args.exclude_labels, args.within)
+    given = S.selection_options(args) + S.sample_options(args) + (["--pool"] if args.pool else [])
+    if args.seg_metrics and given:
+        raise UserFixableError(f"--seg-metrics cannot be combined with {', '.join(given)}: it measures every molecule of "
+                               "an ROI")
+    if args.samples and not args.pool_samples:
+        bad = [o for o, on in (("--top-factors", args.top_factors), ("--list-min", args.list_min is not None)) if on]
+        if bad:
+            raise UserFixableError(f"{', '.join(bad)} cannot be combined with --samples alone: they are lists of one "
+                                   "table; add --pool-samples NAME, or run them on one Sample")
+    if args.list_min is not None and not 0 <= args.list_min <= 1:
+        raise UserFixableError("--list-min is a share between 0 and 1")
 
 
 def run(args):
@@ -359,23 +579,21 @@ def run(args):
         raise UserFixableError("--top-factors must be at least 1")
     if args.with_genes is not None and args.groups:
         raise UserFixableError("--with-genes names the marker genes of labels, not of label groups; drop one")
-    ds, comp, inputs, method = _punkst_composition(args)
-    df, maps = None, None
-    if comp is not None:   # punkst's own sums (fic: prob-dot; pmtiles with ROIs: tiles2rois), no molecule table
-        layer_ids = list(comp.attrs["layers"])
-    else:
-        ds, df, inputs = S.load_for(args, args.layers, ds=ds)
-        if df is None:   # --dry-run: the extraction commands were printed
-            return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
-        require_molecules(ds, df, inputs)
-        layer_ids = df.attrs["layers"]
-        if args.groups:
-            groups = G.load_groups(args.groups)
-            gdf, glays, maps = G.remap_table(df, laymod.resolve_many(ds, df.attrs["layers"]), groups)
-            comp = G.annotate_composition(S.composition(ds, gdf, glays, hard=args.hard), groups, maps)
-        else:
-            comp = S.composition(ds, df, df.attrs["layers"], hard=args.hard)
-    miss = missing_rois(inputs, comp["roi"].unique() if len(comp) else [])
+    _check_options(args)
+    if args.samples:
+        return run_samples(args, t0, out)
+    ds, relative = None, {}
+    if args.exclude_labels or args.within:      # their layers are checked before anything is read
+        from cartoagent.dataset import open_from_args   # lazy: data layer
+        ds = open_from_args(args)
+        relative = S.relative_spec(ds, args, laymod.resolve_many(ds, args.layers))
+    t = _table(args, ds, args.pool)
+    ds, comp, df, inputs, method = t.ds, t.comp, t.df, t.inputs, t.method
+    if comp is None:   # --dry-run
+        return {"dry_run": True, "dataset": ds.name, "sample": ds.sample}
+    layer_ids, maps, miss = t.layers, t.maps, t.miss
+    if relative or S.selecting(args):
+        comp = _finish(comp, t, relative, df.attrs.get("parts") if df is not None else None)
     path = write_tsv(comp, f"{out}.composition.tsv")
     names_warning = None if args.groups else warn_stored_names(ds, layer_ids)
     outputs = [path]
@@ -391,10 +609,7 @@ def run(args):
     summary = summarize(comp)
     echo(f"composition  {ds.name}  sample {ds.sample}  ({'hard K1' if args.hard else 'decode layers posterior-weighted over K1..K3'}"
          + (f", groups {args.groups}" if args.groups else "") + f"; route {inputs['route']}, {method['method']})")
-    for s in summary:
-        cov = "NA" if s["coverage"] is None else f"{s['coverage']:.3f}"
-        echo(f"  {s['roi']:<12} {s['layer']:<20} coverage {cov}  top: "
-             + ", ".join(f"{t['K']}:{t['name']} {t['fraction']:.1%}" for t in s["top"] if t["fraction"] is not None))
+    _echo_rows(summary)
     for r in (summ.itertuples() if summ is not None else []):
         echo(f"  summary {r.roi:<12} {r.layer:<20} classified {r.classified_pct:.1f}%  UNASSIGNED "
              f"{r.unassigned_pct:.1f}%  {r.top_factors}")
@@ -404,17 +619,23 @@ def run(args):
     params = {"layers": layer_ids, "hard": args.hard, "bbox": args.bbox, "groups": args.groups,
               "genes": inputs.get("genes"), "top_factors": args.top_factors, "with_genes": args.with_genes,
               "seg_metrics": args.seg_metrics, "source": args.source, "route": inputs["route"], **method,
-              "weights": "count" if args.hard else "count*P over K1..K3", "elapsed_s": round(time.time() - t0, 2)}
+              "weights": "count" if args.hard else "count*P over K1..K3", "elapsed_s": round(time.time() - t0, 2),
+              **_new_params(args)}
+    more = _notes(t)
+    if args.pool and df is not None:
+        more["pool_duplicates_dropped"] = df.attrs["pool_duplicates_dropped"]
+    if args.list_min is not None:
+        outputs.append(_write_lists(comp, args, out))
     prov = tools.write_provenance(out, kind="composition", inputs=inputs, outputs=outputs, params=params,
                                   notes={"joins": df.attrs.get("joins") if df is not None else None,
                                          "layer_sources": comp.attrs.get("sources"), "group_map": maps,
-                                         "empty_rois": miss})
+                                         "empty_rois": miss, **more})
     for o in outputs:
         echo(str(o))
     res = {"dataset": ds.name, "sample": ds.sample, "layers": layer_ids, "hard": args.hard,
            "groups": args.groups, "route": inputs["route"], "method": method["method"],
            "outputs": [str(o) for o in outputs], "provenance": str(prov) if prov else None,
-           "empty_rois": miss, "summary": summary, "names_warning": names_warning}
+           "empty_rois": miss, "summary": summary, "names_warning": names_warning, **_new_params(args), **more}
     if summ is not None:
         res["top_factors"] = [{k: (num(v) if isinstance(v, float) else v) for k, v in r.items()}
                               for r in summ.to_dict("records")]

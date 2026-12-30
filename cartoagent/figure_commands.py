@@ -66,7 +66,8 @@ ROWS = [
      "skill": "compare-annotations",
      "example": "cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT"},
     {"id": "composition-bars",
-     "ask": "stacked bars of composition, per region and layer",
+     "ask": "stacked bars of composition, per region and layer; or of a crosstab, one bar per label of the first "
+            "layer",
      "steps": ["composition", "plot composition"],
      "skill": "compare-annotations",
      "example": "cartoagent plot composition OUT.composition.tsv -d DS --missing -o OUT"},
@@ -114,11 +115,24 @@ ROWS = [
      "steps": ["da samples", "plot da"],
      "skill": "compare-conditions",
      "example": "cartoagent plot da OUT.da.tsv -o OUT"},
+    {"id": "explained",
+     "ask": "how much of the gene changes between two regions, or two groups of Samples, the label composition "
+            "explains: a table, and a figure of the observed against the predicted change, one dot per gene",
+     "steps": ["pseudobulk --samples", "explained", "plot table scatter"],
+     "skill": "compare-conditions",
+     "example": "cartoagent plot table scatter OUT.explained.genes.tsv --x log2fc --y log2fc_predicted "
+                "--size molecules --label gene --where layer=LAYER --diagonal -o OUT"},
     {"id": "profiles",
      "ask": "profile lines: how labels or genes change along an axis in the tissue",
      "steps": ["profile axis", "plot profile"],
      "skill": "gradient-profiles",
      "example": "cartoagent plot profile OUT.profile.tsv -d DS --smooth 3 -o OUT"},
+    {"id": "edge-profile",
+     "ask": "how labels change with the distance from an edge (nuclei, a tumour border, a drawn region), inside and "
+            "outside: shares per distance, and log2 ratios between named zones",
+     "steps": ["profile edge", "plot profile"],
+     "skill": "gradient-profiles",
+     "example": "cartoagent plot profile OUT.edge.tsv -d DS -k MODEL:9,16 --median -o OUT"},
     {"id": "map-factors",
      "ask": "map of factors or clusters, pixel by pixel",
      "steps": ["draw factors"],
@@ -161,10 +175,18 @@ ROWS = [
      "skill": "display-items",
      "example": "cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' -o OUT"},
     {"id": "page",
-     "ask": "one page from finished panels: rows, stacked panels, letters, a height limit, PNG / TIFF / PDF",
+     "ask": "one page from finished panels: rows, stacked panels, letters, US letter or another page size, margins, "
+            "a figure tag, PNG / TIFF / PDF",
      "steps": ["figures compose"],
      "skill": "display-items",
-     "example": "cartoagent figures compose --row A.png,B.png --row C.png --letters --width-mm 180 -o OUT"},
+     "example": "cartoagent figures compose --row A.png,B.png --row C.png --letters -o OUT"},
+    {"id": "result-table",
+     "ask": "a chart of any result table that no other row draws: bars, lines, forest, heatmap, volcano, box, "
+            "violin, ridge, UpSet, scatter, or a dot per replicate with the median",
+     "steps": ["plot table"],
+     "skill": "display-items",
+     "example": "cartoagent plot table points OUT.tsv --label K --value share --layer LAYER "
+                "--names LAYER:NAMES.tsv -o OUT"},
     {"id": "roi-review",
      "ask": "review map of regions (ROIs) on the tissue",
      "steps": ["roi show"],
@@ -201,10 +223,13 @@ DOTPLOT_NOTE = (
 
 EXAMPLES = {
     "pseudobulk": {
-        "lines": ["cartoagent pseudobulk -d DS -r ROIS.geojson -l LAYER --hard --pool -o OUT"],
-        "note": "Writes OUT.pseudobulk.tsv: one gene counts table for all the ROIs together (--pool), each "
-                "molecule counted for its top label (--hard). `cartoagent markers --pseudobulk` and `cartoagent "
-                "plot dotplot --block` read it. " + DS_NOTE},
+        "lines": ["cartoagent pseudobulk -d DS -r ROIS.geojson -l LAYER --hard --pool -o OUT",
+                  "cartoagent pseudobulk -d DS --samples all -l LAYER --hard -o OUT"],
+        "note": "The first line writes OUT.pseudobulk.tsv: one gene counts table for all the ROIs together (--pool), "
+                "each molecule counted for its top label (--hard). `cartoagent markers --pseudobulk` and `cartoagent "
+                "plot dotplot --block` read it. The second writes one table per Sample, OUT.SAMPLE.pseudobulk.tsv, "
+                "which `cartoagent explained --layer 'NAME=OUT.{sample}.pseudobulk.tsv'` reads; --pool-samples NAME "
+                "adds the Samples up into one table. " + DS_NOTE},
     "markers": {
         "lines": ["cartoagent markers -d DS -l LAYER -r ROI.geojson --top 10 -o OUT",
                   "cartoagent markers -d DS -l LAYER --pseudobulk OUT.pseudobulk.tsv --top 0 -o OUT"],
@@ -215,11 +240,15 @@ EXAMPLES = {
         "lines": ["cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B -o OUT",
                   "cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B --hard --pool NAME -o OUT.pooled",
                   "cartoagent plot crosstab OUT.pooled.crosstab.tsv -d DS --style dot --bars top --coverage "
-                  "--titles 'NAME_A,NAME_B' -o OUT.pooled"],
+                  "--titles 'NAME_A,NAME_B' -o OUT.pooled",
+                  "cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B --hard --genes GENE1,GENE2 "
+                  "--by gene -o OUT.genes"],
         "note": "The first line writes OUT.crosstab.tsv with one block per ROI. The second puts all the ROIs "
-                "together under the name NAME, each molecule counted for its top label (--hard). The third draws "
-                "it, with plain names for the two layers. Each run also prints two agreement numbers of the two "
-                "layers per ROI (NMI and ARI; `nmi` and `ari` in the JSON result). " + DS_NOTE},
+                "together under the name NAME, each molecule counted for its top label (--hard), and once also when "
+                "ROIs overlap (--count-overlaps: once per ROI). The third draws it, with plain names for the two "
+                "layers. The last makes one block per gene: --by splits every region by a property of the molecule "
+                "(gene, in_cell, or a measured column with cut points). Each run also prints two agreement numbers "
+                "of the two layers per ROI (NMI and ARI; `nmi` and `ari` in the JSON result). " + DS_NOTE},
     "sankey": {
         "lines": ["cartoagent sankey -d DS -r ROI.geojson -l LAYER_A,LAYER_B --titles 'Cells,Pixel programs' -o OUT",
                   "cartoagent sankey -d DS -r ROIS.geojson -l LAYER_A,LAYER_B,LAYER_C --hard --pool NAME -o OUT"],
@@ -229,9 +258,14 @@ EXAMPLES = {
     "composition": {
         "lines": ["cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT",
                   "cartoagent plot composition OUT.composition.tsv -d DS --missing -o OUT",
-                  "cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B --gene-sets SETS.tsv -o OUT"],
+                  "cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B --gene-sets SETS.tsv -o OUT",
+                  "cartoagent composition -d DS -r ROIS.geojson -l MODEL --mask CELL_MODEL-cell:2 --pool NAME "
+                  "-o OUT.masked",
+                  "cartoagent composition -d DS --samples all -l MODEL --sample-fields condition -o OUT.samples"],
         "note": "The first line writes OUT.composition.tsv and the second draws its stacked bars. The third "
                 "writes the marker shares, OUT.marker-shares.tsv, which `cartoagent plot marker-shares` draws. "
+                "The fourth counts only the molecules in cells of cluster 2, for all the ROIs together. The last "
+                "puts the rows of several Samples into one table, with a column of the Sample sheet. "
                 + DS_NOTE},
     "marker-ceiling": {
         "lines": ["cartoagent marker-ceiling DS -r ROIS.geojson --gene-sets SETS.tsv --layer LAYER -o OUT",
@@ -256,9 +290,15 @@ EXAMPLES = {
     "coloc calls": {
         "lines": ["cartoagent coloc calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
                   "--ring 15-30 -o OUT",
+                  "cartoagent coloc calls A.soft.pairs.tsv,B.soft.pairs.tsv A.hard.pairs.tsv,B.hard.pairs.tsv "
+                  "--focus 12 --radius 15 -o OUT",
                   "cartoagent plot coloc OUT.calls.tsv -d DS -o OUT"],
         "note": "12 is the id of the focus label. Writes OUT.calls.tsv (focus x partner x region) and "
-                "OUT.replication.tsv (focus x partner: regions with a clear call / testable regions)."},
+                "OUT.replication.tsv (focus x partner: regions with a clear call / testable regions). The second line "
+                "takes two Samples in one run: a comma list of their soft tables and one of their hard tables. When "
+                "they share a region name (a whole Sample is always 'all'), the regions are called SAMPLE/REGION. "
+                "Combine only Samples of one joint fit or of the same external model: label K must be the same label "
+                "in all."},
     "plot coloc": {
         "lines": ["cartoagent coloc calls OUT.soft.pairs.tsv OUT.hard.pairs.tsv --focus 12 --radius 15 "
                   "--ring 15-30 -o OUT",
@@ -284,7 +324,9 @@ EXAMPLES = {
                 "entry of their own ('no clear call'), so that only the clear calls are coloured; the caption "
                 "counts the cells of each group and gives the rule of a clear call. To keep every testable cell "
                 "coloured and set the clear calls apart instead, give --mark-clear outline (a frame inside the "
-                "cell) or dot, with --mark-label for its key entry."},
+                "cell) or dot, with --mark-label for its key entry. For several Samples make one calls table of all "
+                "of them (`cartoagent coloc calls` with comma lists); --col-labels 'S1/all=S1,S2/all=S2' shortens "
+                "the column names."},
     "plot neighbours": {
         "lines": ["cartoagent coloc -d DS -m MODEL -r ROIS.geojson -k all --radii 7,15,30 --contacts-table -o OUT",
                   "cartoagent plot neighbours OUT.contacts.tsv -d DS -o OUT",
@@ -322,6 +364,38 @@ EXAMPLES = {
         "lines": ["cartoagent profile axis -d DS --axis-file AXIS.geojson --band 150 -o OUT",
                   "cartoagent plot profile OUT.profile.tsv -d DS --smooth 3 -o OUT"],
         "note": DS_NOTE},
+    "profile edge": {
+        "lines": ["cartoagent roi from-cells -d DS --boundaries NUCLEI.parquet --cell-model CELL_MODEL -r ROIS.geojson "
+                  "--margin 20 --one-file -o OUT",
+                  "cartoagent profile edge -d DS --structure-file OUT.rois.geojson -l MODEL -r ROIS.geojson "
+                  "--bins=-3:16:1 --zones in=-3:0,rim=1:4 --compare in/rim -o OUT",
+                  "cartoagent profile edge -d DS --structure-labels CELL_MODEL-cell:4 --params RULE.yaml -l MODEL "
+                  "--units hexagons --bins=-150:400:25 --zones core=-150:-50,edge=-50:50 --compare edge/core "
+                  "--exclude-labels MODEL:4,21 -o OUT",
+                  "cartoagent profile edge -d DS --structure-file OUT.edge.structure.geojson --grid 6.25 -l MODEL "
+                  "--units hexagons --bins=-150:400:25 --zones core=-150:-50,edge=-50:50 --compare edge/core "
+                  "--exclude-labels MODEL:4,21 -o OUT2",
+                  "cartoagent plot profile OUT.edge.tsv -d DS -k MODEL:9,16 --median -o OUT"],
+        "note": "The first line turns the platform's nucleus outlines into structures: give the same regions to it "
+                "and to the second line. The third makes the structure from the cells of one cluster: the four values "
+                "of its rule (--structure-sigma, --structure-min-fraction, --tissue-min-density, "
+                "--structure-min-area) have no default, so give them or a Parameter file and look at the map "
+                "OUT.edge.map.png. The fourth gives the outlines of the third back, after a correction by hand; give "
+                "--grid the value that the third printed. The numbers in --bins and --zones are examples too. "
+                "Absolute shares (of all labels) are always written; --exclude-labels or --within adds the relative "
+                "ones beside them. "
+                + DS_NOTE},
+    "explained": {
+        "lines": ["cartoagent explained --layer 'programs=OUT.{sample}.{region}.pseudobulk.tsv' --samples S1,S2,S3 "
+                  "--contrast A,B --min-molecules 10 -o OUT",
+                  "cartoagent explained --layer 'programs=OUT.{sample}.pseudobulk.tsv' --sample-sheet SHEET.tsv "
+                  "--group-by condition --contrast control,disease --min-molecules 10 -o OUT",
+                  "cartoagent plot table scatter OUT.explained.genes.tsv --x log2fc --y log2fc_predicted "
+                  "--size molecules --label gene --max-labels 6 --where layer=programs --where contrast=A_vs_B "
+                  "--diagonal -o OUT"],
+        "note": "The first line compares regions in several Samples, the second groups of Samples; `cartoagent "
+                "pseudobulk --samples` writes the tables. 10 is an example: --min-molecules has no default. Read "
+                "the log2 change left first: explained is squared, so half of a change left reads 75 %."},
     "draw factors": {
         "lines": ["cartoagent draw factors -d DS -r ROI.geojson --pad 40 --outline -l LAYER_A,LAYER_B -o OUT",
                   "cartoagent draw factors -d DS -l LAYER --bbox X0 Y0 X1 Y1 --mask-roi ROI.geojson "
@@ -363,8 +437,12 @@ EXAMPLES = {
                 + DS_NOTE},
     "plot composition": {
         "lines": ["cartoagent composition -d DS -r ROIS.geojson -l LAYER_A,LAYER_B -o OUT",
-                  "cartoagent plot composition OUT.composition.tsv -d DS --missing --label-mode name -o OUT"],
-        "note": None},
+                  "cartoagent plot composition OUT.composition.tsv -d DS --missing --label-mode name -o OUT",
+                  "cartoagent plot composition OUT.crosstab.tsv -d DS -o OUT.crosstab",
+                  "cartoagent plot composition OUT.composition.tsv -d DS --relative -o OUT.relative"],
+        "note": "A crosstab table gives one bar per label of its first layer. --relative draws the shares that "
+                "`cartoagent composition --exclude-labels` or `--within` wrote; the axis says what they are shares "
+                "of."},
     "plot crosstab": {
         "lines": ["cartoagent crosstab -d DS -r ROIS.geojson -a LAYER_A -b LAYER_B -o OUT",
                   "cartoagent plot crosstab OUT.crosstab.tsv -d DS -o OUT",
@@ -394,14 +472,23 @@ EXAMPLES = {
         "note": None},
     "figures compose": {
         "lines": ["cartoagent figures compose --row A.png,B.png+C.png --row D.png --letters --width-mm 180 "
-                  "--max-height-mm 240 --dpi 600 --format png,tiff -o OUT"],
-        "note": "Each --row is a row of the page; B.png+C.png is one cell with B above C. The images are "
-                "finished panels of other commands: they are resized only, never redrawn. So that --gap-mm "
-                "alone sets every gap, draw the panels with --trim (`cartoagent plot ... --trim`, `cartoagent "
-                "sankey --trim`); for images made elsewhere, add --trim here: each one is first cut to the "
-                "box of what it shows. With pdf in --format, the PDF is the PNG page stored without loss; "
-                "add --pdf vector for a PDF put together from the PDFs saved beside the images (A.pdf beside "
-                "A.png), in which text stays text."},
+                  "--max-height-mm 240 --dpi 600 --format png,tiff -o OUT",
+                  "cartoagent figures compose --panel-size own --letter-place corner --tag 'TAG TEXT' "
+                  "--row '2:A.png|letter=A,B.png|letter=B' --row 'C.png|letter=C' --format png,pdf --pdf vector "
+                  "-o OUT",
+                  "cartoagent figures compose --row A.png,B.png --tag 'First line\\nsecond line' "
+                  "--tag-style 'place=bottom-left,fill=none,border=black,weight=normal' -o OUT"],
+        "note": "Each --row is a row of the page; B.png+C.png is one cell with B above C. The page of the first line "
+                "is as large as its panels, because a width is given; without --width-mm and --max-height-mm it is US "
+                "letter, unless --page-size names another one (the second line, with a tag at the top right and "
+                "every panel at its printed size). --tag-style moves the tag to another corner and sets its box, "
+                "border, font and colours (the third line). A page style shared by many figures goes in a figure "
+                "spec under `figures compose:`. The images are finished panels of other commands: "
+                "they are resized only, never redrawn. So that --gap-mm alone sets every gap, draw the panels with "
+                "--trim (`cartoagent plot ... --trim`, `cartoagent sankey --trim`); for images made elsewhere, add "
+                "--trim here: each one is first cut to the box of what it shows. With pdf in --format, the PDF is "
+                "the PNG page stored without loss; add --pdf vector for a PDF put together from the PDFs saved "
+                "beside the images (A.pdf beside A.png), in which text stays text."},
     "plot panel": {
         "lines": ["cartoagent plot panel A.png B.png DAPI.png --titles 'Programs,Cells,DAPI' --scale-bar 50 -o OUT"],
         "note": "The images come from `cartoagent draw`, whose files beside each image give its scale. An "
@@ -434,8 +521,28 @@ EXAMPLES = {
         "note": None},
     "plot profile": {
         "lines": ["cartoagent profile axis -d DS --axis-file AXIS.geojson --band 150 -o OUT",
-                  "cartoagent plot profile OUT.profile.tsv -d DS -k LAYER:12,31 --smooth 3 -o OUT"],
-        "note": None},
+                  "cartoagent plot profile OUT.profile.tsv -d DS -k LAYER:12,31 --smooth 3 -o OUT",
+                  "cartoagent plot profile OUT.edge.tsv -d DS -k LAYER:12,31 --value frac-rel --median -o OUT"],
+        "note": "The last line draws a table of `cartoagent profile edge`: one small panel per label with a line "
+                "per region, here the relative shares, and the median of the regions."},
+    "plot table": {
+        "lines": ["cartoagent plot table points OUT.tsv --label K --value share --layer LAYER "
+                  "--names LAYER:NAMES.tsv --show-n -o OUT",
+                  "cartoagent plot table forest OUT.tsv --label K --estimate log2_ratio --low low --high high "
+                  "--layer LAYER --sort down -o OUT",
+                  "cartoagent plot table volcano OUT.tsv --effect log2fc --p p --label gene --group class -o OUT"],
+        "note": "The options name the columns of the table, which must already hold the statistics. --where COL=V,V "
+                "keeps rows. --layer says that the labels are label numbers of that layer: they get its names and "
+                "colours. One chart per run: join several with `cartoagent figures compose`; --xlim and --ylim give "
+                "them the same axes. The --help of each kind has its own example. A forest plot draws the interval "
+                "of a row only when both of its ends are there; `cartoagent profile edge` writes intervals only with "
+                "--blocks."},
+    "plot table scatter": {
+        "lines": ["cartoagent plot table scatter OUT.explained.genes.tsv --x log2fc --y log2fc_predicted "
+                  "--size molecules --label gene --genes GENE1,GENE2 --where layer=LAYER --diagonal "
+                  "--print-width-mm 60 -o OUT"],
+        "note": "Reads the genes table of `cartoagent explained`; --diagonal draws the line where the predicted "
+                "change equals the observed one."},
     "spec keys": {
         "lines": ["cartoagent spec keys \"plot coloc\" --grep title",
                   "cartoagent spec check SPEC.yaml --for \"plot coloc\"",

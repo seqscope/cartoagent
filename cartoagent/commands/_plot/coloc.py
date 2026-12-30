@@ -103,7 +103,8 @@ def register(sub):
                     "writes the .pdf, the table it drew (OUT.coloc.tsv) and a caption. `plot coexp` is the earlier "
                     "name of this command; it still works and writes OUT.coexp.* as before.",
         **FC.help_example("plot coloc"))
-    PL._common(p, KIND, in_help="OUT.calls.tsv from `cartoagent coloc calls`",
+    PL._common(p, KIND, in_help="OUT.calls.tsv from `cartoagent coloc calls` (several: different focus labels or "
+                                "different regions)",
                out_help="output prefix; writes <out>.coloc.pdf/.png/.tsv/.caption.md and "
                         "<out>.coloc.plot.provenance.json (default: the input without .calls.tsv)")
     for a in p._actions:                       # say which label mode gives the 'K name' of the other print figures

@@ -91,8 +91,24 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
   the Catalog and do not match the figures (the command warns: "the Runbook has draft names for ..., but this
   table is written with the names stored in the Catalog").
 - **Several ROIs as one region:** `crosstab --pool <region>` puts the molecules of all the ROIs into one table
-  (a molecule in several ROIs counts once); never sum per-ROI tables in a script of your own. Not with
-  `--samples`.
+  (a molecule in several ROIs counts once); never sum per-ROI tables in a script of your own.
+  `composition --pool <region>` and `pseudobulk --pool` do the same, and `--samples ... --pool-samples <name>` does it
+  for the ROIs of each Sample. When ROIs overlap, the command says how many molecules (or what area) lie in more than
+  one and how they were counted: pass that on. `--count-overlaps` counts such a molecule once per ROI, so that the
+  counts are the sum over the ROIs; use it only when that sum is wanted.
+- **Only some molecules, or parts of a region:** `--mask LAYER:K,K` (keep), `--mask-not LAYER:K,K` (leave out) and
+  `--by COLUMN[:CUT,CUT]` (split) work on `composition`, `crosstab` and `pseudobulk`: the programs inside the cells of
+  one cluster, the molecules in and outside cells (`--by in_cell`), one block per gene (`--genes <G,G> --by gene`), or
+  a measured column of a Run directory cut at given values. A mask goes by the top label, also when the table is
+  weighted by probabilities; totals, shares and coverage are then over the kept molecules. The parts of `--by` add up
+  to the region. Molecules inside a hole of an ROI are left out (with `--bbox` holes are not kept).
+- **Shares after leaving labels out:** `composition --exclude-labels LAYER:K,K`, or `--within LAYER:K,K` for the
+  shares among a few labels, adds `fraction_rel` beside `fraction`; `plot composition --relative` draws it and says
+  what it is a share of. Report both, and say which one a claim rests on.
+- **Several Samples in one table:** `--samples <S1>,<S2>` or `all` on `composition`, `crosstab` and `pseudobulk`
+  (`pseudobulk` writes one table per Sample); `--sample-fields <field>` adds columns of the Sample sheet, and
+  `--pool-samples <name>` adds the Samples up into one.
+- **One bar per label of layer A:** `plot composition <out>.xt.crosstab.tsv` draws a crosstab as stacked bars.
 - **Agreement numbers:** each ROI of `summary` in the crosstab's JSON result carries `nmi` and `ari` (the log
   line reads "agreement NMI ... ARI ..."); take them from there, with `--hard` (without it ARI is an
   approximation, and you say so). Do not write a script for them.
@@ -161,7 +177,8 @@ cartoagent plot crosstab <out>.xt.crosstab.tsv --style dot --bars top,right --ba
 - Marker genes by label, for one or several layers: skill `marker-dotplot` (section 1c).
 - **Multi-sample dataset with jointly fitted layers:** `crosstab <ds> --samples all --pool-samples <name> -a
   <joint model> -b <joint model> -o <out>` gives one crosstab of all Samples (joints summed, log10p from punkst
-  on the concatenated molecules); it exits 3 when a layer is fitted per Sample: run crosstab per Sample instead.
+  on the concatenated molecules); it exits 3 when a layer is fitted per Sample. `--samples` without `--pool-samples`
+  then gives the rows of each Sample in one table.
 
 ## 1b. Where do the markers go? Marker shares, the ceiling, what segmentation misses
 

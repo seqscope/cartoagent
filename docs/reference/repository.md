@@ -28,6 +28,8 @@ cartoagent/                       Python package
   profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
   profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
   axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString
+  profile_edge.py                 `profile edge`: molecules, hexagons (with their transcript counts) or cells as units, and the structures (outline files, with the Sample, region and tissue they name); the distances, sums, ratios and check map are cartoagent-lite's (lite/cartoagent_lite/edge_profile.py)
+  outlines.py                     the platform's own cell and nucleus outline tables (.parquet, .csv.gz) for `roi from-cells --boundaries`
   markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share (cartoagent-lite's marker_shares.py)
   ceiling.py                      marker ceiling: per-unit majority oracle on cells or square bins vs a Layer's actual share
   hosts.py                        where a Factor's signal sits in one Layer: whole-signal hosts, compartment means, gene hosts
@@ -120,7 +122,7 @@ cartoagent/                       Python package
   R/                              R scripts run through an external Rscript (optional): de_cells.R (edgeR / limma
                                   pseudobulk), seurat_findmarkers.R (Seurat FindMarkers) for `de cells`
   commands/                       one module per command or group, each with register(subparsers);
-                                  a group (plot, roi, de, draw, annotate) also loads one file per extra
+                                  a group (plot, roi, de, draw, annotate, profile) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
     agents.py                     `agents check|skills|figures`: what a folder gives each coding agent; every skill with one line and its path; which command makes which figure
     doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
@@ -163,18 +165,19 @@ cartoagent/                       Python package
                                   Cell matrix), genes (label-free gene DE between two regions)
     da.py                         `da samples`: differential abundance of every Factor between groups of Samples (Sample sheet);
                                   blocks, pairs, replicate ICC, --descriptive
+    explained.py                  `explained`: how much of the gene changes between two regions or groups of Samples the label composition explains (cartoagent-lite's explained.py)
     samples.py                    `samples profile`: per-Sample marker levels, enriched genes, Sample similarity, XIST / Y-gene sex check
     compare_models.py             `compare-models`: correspondence between two Models (no p-values)
     models.py                     `models qc`: per-Model quality and what each step to a larger K buys; an accepted K with reasons, or None
-    profile.py                    `profile axis` (label and gene profiles along an Axis, s x d bins, Zone ROIs), `profile distance` / `meta` (gene trends with the distance to a structure, across donors), `profile band` (depth and arc along a curved band), `profile axis-options` / `axis-pick` (choose an Axis through a factor mask)
+    profile.py                    `profile axis` (label and gene profiles along an Axis, s x d bins, Zone ROIs), `profile distance` / `meta` (gene trends with the distance to a structure, across donors), `profile band` (depth and arc along a curved band), `profile axis-options` / `axis-pick` (choose an Axis through a factor mask); plugin in _profile/: edge (labels by the signed distance from the edge of a structure)
     marker_ceiling.py             `marker-ceiling`: upper bound on marker molecules in the matching class, one label per cell or bin
     hosts.py                      `hosts`: Factors hosting a Factor's signal (hexagons) or a gene's counts (pseudobulk)
-    coloc.py                      `coloc` (formerly `coexp`, kept as an alias): label pairs within a radius per region against a spatial null, `--self` for a label's pairs with itself; `coloc calls`: calls and replication for one focus label (`plot coloc` in _plot/coloc.py, `plot neighbours` in _plot/neighbours.py)
+    coloc.py                      `coloc` (formerly `coexp`, kept as an alias): label pairs within a radius per region against a spatial null, `--self` for a label's pairs with itself; `coloc calls`: calls and replication for one focus label, over the regions of one or several Samples (`plot coloc` in _plot/coloc.py, `plot neighbours` in _plot/neighbours.py)
     genes.py                      `genes count|score|enrich`: gene counts per Dataset, localization, surrogate markers, ROI enrichment
     genesets.py                   `genesets ora`: hypergeometric over-representation of a ranked gene table in local gene sets; `genesets fetch msigdb`: public MSigDB GMT downloads
     align.py                      `align search|apply`: rigid transform of a moving Sample onto a fixed one; move ROIs
     plot.py                       `plot composition|crosstab|markers|de|similarity|panel`: PDF + PNG figures
-                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours)
+                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours, table: a chart of any result table, drawn by cartoagent-lite's plots.py)
     report.py                     `report export|convert`: the Report of a Runbook with notebooks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
     bookmark.py                   `bookmark write|check|read|script`: Bookmark files from settings, checked against the analysis, read back; upload / download steps
@@ -182,7 +185,7 @@ cartoagent/                       Python package
                                   (plugins in _annotate/: evidence, call, run, candidates, apply, verify, ingest,
                                   reference, markers-ref, packets, gate, view, status / round / stop, combine,
                                   subfactorize)
-    _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
+    _<group>/                     plugin packages of plot, roi, de, draw, annotate, profile: one file per extra subcommand
 skills/<name>/SKILL.md            skills for the agent (+ reference/, scripts/); linked into .claude/skills/,
                                   .agents/skills/ and .github/skills/ (scripts/link-skills.sh); the skills listed in
                                   scripts/shared-skills.txt (section-identification, cartoscope-bookmark, marker-dotplot,

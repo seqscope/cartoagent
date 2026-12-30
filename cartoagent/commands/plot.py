@@ -64,7 +64,7 @@ from cartoagent.cli import add_dataset_args, add_group, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.orient import Orient, Placement
 from cartoagent.plugins import register_subcommands
-from cartoagent.tsv import read_tsv
+from cartoagent.tsv import read_header, read_tsv
 
 log = logging.getLogger("cartoagent")
 
@@ -170,7 +170,12 @@ def register(subparsers):
                                    "--missing), coverage printed at the right. Labels beyond --top or below "
                                    "--min-fraction are lumped into a grey 'other' segment.",
                        **FC.help_example("plot composition"))
-    _common(p, "composition")
+    _common(p, "composition", in_help="<out>.composition.tsv file(s) from `cartoagent composition` (several are "
+                                      "concatenated), or `cartoagent crosstab` tables: one bar per label of layer A")
+    p.add_argument("--relative", action="store_true",
+                   help="draw the relative shares of the table (its column fraction_rel, made by `cartoagent composition` "
+                        "--exclude-labels or --within) in place of the shares of all labelled mass; the x-axis title says "
+                        "what they are shares of, and the coverage column the share of all molecules a bar stands for")
     p.add_argument("--rois", help="comma list of ROIs to show, in order (full `sample/roi` label or bare ROI "
                                   "name; default: all)")
     p.add_argument("--layers", "-l", help="comma list of layers to show, in order (default: all)")
@@ -1108,9 +1113,56 @@ def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, so
                                                            sort_k=sort_k, order=order, last=last, note=log.warning)
 
 
+def _read_composition(args):
+    """The tables of `plot composition`: composition tables, or crosstab tables read as one bar per label of layer A
+    (cartoagent-lite's crosstab.as_composition). A crosstab has no coverage to print, and --missing nothing to show."""
+    from cartoagent import lite as _lite
+    heads = [set(read_header(p)) if Path(p).exists() else set() for p in args.inputs]
+    cross = [set(COLUMNS["crosstab"]) <= h for h in heads]
+    if not any(cross):
+        return _read(args.inputs, "composition")
+    if not all(cross):
+        raise UserFixableError("give composition tables or crosstab tables, not both")
+    if args.missing:
+        raise UserFixableError("--missing needs a composition table: a crosstab holds only molecules labelled in both "
+                               "layers")
+    ct = _read(args.inputs, "crosstab")
+    log.info("each bar is a row label of %s: shares of its molecules that are labelled in both layers",
+             ", ".join(dict.fromkeys(ct["layer_a"].astype(str))))
+    args.no_coverage = True
+    df = _lite.load("crosstab", needs=("as_composition",)).as_composition(ct)
+    df.attrs["files"] = ct.attrs["files"]
+    return df
+
+
+def _relative_shares(args, df):
+    """--relative: (the table with fraction_rel as its fraction, the axis title). The labels left out have no row, and
+    coverage becomes the share of all molecules the bar stands for. Without the option (df, None)."""
+    if not getattr(args, "relative", False):
+        return df, None
+    if args.missing:
+        raise UserFixableError("--relative cannot be combined with --missing: its bars leave labels out")
+    if "fraction_rel" not in df.columns:
+        raise UserFixableError("--relative draws the column fraction_rel: make the table with `cartoagent composition` "
+                               "--exclude-labels LAYER:K,K or --within LAYER:K,K")
+    df = df[df["layer"].isin(_csv(args.layers) or set(df["layer"]))]
+    lacking = [lay for lay, g in df.groupby("layer", sort=False) if g["fraction_rel"].isna().all()]
+    if lacking:
+        raise UserFixableError(f"--relative: the table has no relative share of {', '.join(lacking)}; name the layers "
+                               "that have one with --layers")
+    keys = [c for c in ("_file", "dataset", "sample", "roi", "layer") if c in df.columns]
+    df = df[df["fraction_rel"].notna()].copy()
+    df["coverage"] *= df.groupby(keys, dropna=False)["fraction"].transform("sum")
+    df["fraction"] = df["fraction_rel"]
+    texts = list(dict.fromkeys(df["fraction_rel_of"].astype(str)))
+    for text in texts:
+        log.info("relative shares: of the %s", text)
+    return df, f"% of {texts[0]}" if len(texts) == 1 else "% of the labelled mass that stays"
+
+
 def run_composition(args):
     _start(args)
-    df = _read(args.inputs, "composition")
+    df, relative = _relative_shares(args, _read_composition(args))
     bar_values = _bar_label_values(args, df)      # --bar-labels: from the table as read (before --groups)
     df, grouped = _apply_groups(df, args, "composition")
     if args.top is None:
@@ -1228,7 +1280,7 @@ def run_composition(args):
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0", "25", "50", "75", "100"])
     xlabel = getattr(args, "xlabel", None)
     if xlabel is None:
-        xlabel = "% of molecules" if args.missing else "% of labeled mass"
+        xlabel = relative or ("% of molecules" if args.missing else "% of labeled mass")
     if xlabel.strip():
         ax.set_xlabel(xlabel)
     ax.spines["left"].set_visible(False)
@@ -1280,7 +1332,8 @@ def run_composition(args):
     # the looks added later: recorded only when given, so that the Record of a call without them is as before
     for key, val in (("segment_order", seg_order), ("legend_pos", getattr(args, "legend_pos", None)),
                      ("legend_title", titles), ("coverage", False if args.no_coverage else None),
-                     ("xlabel", getattr(args, "xlabel", None)), ("bar_labels", getattr(args, "bar_labels", None))):
+                     ("xlabel", getattr(args, "xlabel", None)), ("bar_labels", getattr(args, "bar_labels", None)),
+                     ("relative", relative)):
         if val is not None:
             params[key] = val
     _finish(fig, prefix, args, {"tables": args.inputs}, params,

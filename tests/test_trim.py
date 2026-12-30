@@ -9,6 +9,7 @@ from the PDF, and text sizes from the matplotlib figure as it is saved.
 process, and compares the PNGs pixel for pixel. It needs CARTOAGENT_BEFORE: a folder that holds that copy
 (`<folder>/cartoagent/`); it is skipped without it."""
 
+import argparse
 import json
 import os
 import subprocess
@@ -210,13 +211,22 @@ def test_trim_margin_needs_trim_and_cannot_be_negative(inputs, tmp_path, caplog)
         run(*argv["composition"], "-o", tmp_path / "n", "--trim", "--trim-margin-mm", "-1")
 
 
+def plot_commands(group):
+    """[(name, parser)] of every `plot` subcommand; one that is itself a group (`plot table KIND`) gives its own."""
+    out = []
+    for name, p in next(a for a in group._actions if isinstance(a, argparse._SubParsersAction)).choices.items():
+        inner = any(isinstance(a, argparse._SubParsersAction) for a in p._actions)
+        out += [(f"{name} {n}", q) for n, q in plot_commands(p)] if inner else [(name, p)]
+    return out
+
+
 def test_every_figure_command_takes_trim():
     """Every `plot` subcommand and `sankey` have --trim and --trim-margin-mm (one adder: trim.add_options)."""
     parser = build_parser()
     subs = next(a for a in parser._actions if getattr(a, "choices", None) and "plot" in a.choices).choices
-    plot = next(a for a in subs["plot"]._actions if getattr(a, "choices", None)).choices
+    plot = plot_commands(subs["plot"])
     assert len(plot) >= 14
-    for name, p in list(plot.items()) + [("sankey", subs["sankey"]), ("figures compose", next(
+    for name, p in plot + [("sankey", subs["sankey"]), ("figures compose", next(
             a for a in subs["figures"]._actions if getattr(a, "choices", None)).choices["compose"])]:
         opts = {o for a in p._actions for o in a.option_strings}
         assert {"--trim", "--trim-margin-mm"} <= opts, name
@@ -787,8 +797,7 @@ def dark_borders(png):
 def test_every_trim_command_takes_page_and_a_spec_may_set_it():
     parser = build_parser()
     subs = next(a for a in parser._actions if getattr(a, "choices", None) and "plot" in a.choices).choices
-    plot = next(a for a in subs["plot"]._actions if getattr(a, "choices", None)).choices
-    for name, p in list(plot.items()) + [("sankey", subs["sankey"])]:
+    for name, p in plot_commands(subs["plot"]) + [("sankey", subs["sankey"])]:
         page = [a for a in p._actions if "--page" in a.option_strings]
         assert page and page[0].default == "light" and tuple(page[0].choices) == ("light", "dark"), name
     from cartoagent import figspec

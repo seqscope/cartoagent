@@ -151,6 +151,14 @@ items:                                   # display items, kept by `figures add |
     figure: overview                     # optional: the figure it belongs to (its number is shown beside it)
 ```
 
+Further keys of `page:`: `size: letter`, `a4` or `WIDTHxHEIGHT` (in place of `width_mm` and `height_mm`); `margin_mm`
+(one number, `"5,top=3"`, or a mapping of sides); `header_place: edge` (default, flush with the corner of the page),
+`margin` (inside the margins) or `none` (no box and no room for it); `header_gap_mm`, `header_color` and `header_fill`.
+A figure may have a `header:` of its own; with `header_place: margin` a `\n` in it starts a new line (then set
+`header_mm`, the height of the box). The tag of a composed page has more keys (`figure-spec.md`). Pages made with `figures compose` are joined into one PDF at full size with
+`page: {size: letter, margin_mm: 0, header_place: none}`; then also set the `limits:` `max_width_mm` and
+`max_height_mm` to the page, or `figures check` fails a part larger than 180 x 243 mm.
+
 | Key | Meaning |
 |---|---|
 | `kind` / `of` | main, or supp of a main figure id |

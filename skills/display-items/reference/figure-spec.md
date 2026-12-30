@@ -36,6 +36,57 @@ plot <command>:            # the command as typed; a key it does not have is an 
   files is not kept), a comment after each line says where the value came from (the file's full path, `--set`,
   `command line`), so lines are long. It draws nothing.
 
+## A page style
+
+What every composed page of a Runbook shares, in one file passed as `--spec house.yaml`:
+
+```yaml
+cartoagent-spec: 1
+figures compose:
+  page-size: letter
+  margin-mm: "6,top=3"
+  tag-style: "pt=9,height=5,fill=#dddddd"
+  panel-size: own
+  letter-place: corner
+  format: png,pdf
+  pdf: vector
+```
+
+Put a value that holds `=` or `#` in quotes. `--row`, `--out` and the `--tag` text of a figure stay on the command line.
+
+### The tag of a page
+
+`figures compose --tag '<text>'` writes a text of any wording in a box on a fixed page; `\n` (or a real line break)
+starts a new line. `--tag-style KEY=VALUE,...`, or `tag-style:` in a spec, sets the keys below; a key that is not named
+keeps its default. Lengths are in mm.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `pt` | 11 | text size in points |
+| `font` | the figure font | a font family; one that is not installed is replaced by the figure font, with a warning |
+| `weight` | bold | `bold` or `normal` |
+| `color` | #262626 | text colour |
+| `align` | center | `left`, `center` or `right`: the lines in the box |
+| `fill` | #d9d9d9 | colour of the box, or `none` |
+| `border` | none | colour of the border, or `none`; it lies inside the box |
+| `border-pt` | 0.5 | width of the border in points (give `border` too) |
+| `width` | as the text needs | width of the box |
+| `height` | 6.5 for one line; more for a large text and for each further line | height of the box |
+| `pad` | 2.5 | room left and right of the text |
+| `place` | top-right | `top-right`, `top-left`, `bottom-right` or `bottom-left` |
+| `offset-x`, `offset-y` | 0 | from that corner of the margins into the page; below 0 into the margin |
+| `gap` | 2.25 | room between the tag and the panels |
+
+- The panels start below a tag at the top and end above a tag at the bottom, over the whole width of the page.
+- The text is never wrapped or made smaller. When it does not fit a `width` or `height` that was given, the command
+  exits 4 and says the size it needs.
+- A style that sits in a spec does nothing on a page without a tag; typed on the command line it gives a warning there.
+
+```bash
+cartoagent figures compose --row <a>.png,<b>.png --tag 'First line\nsecond line' \
+    --tag-style 'place=bottom-left,align=left,fill=none,border=black,weight=normal,pt=9' -o <out>
+```
+
 ## Rewording text
 
 - `match` is an id from `--list-texts`, else the exact drawn text, else the text as typed in its option; `*` stands

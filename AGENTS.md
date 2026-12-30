@@ -167,7 +167,7 @@ Workspace), write them with the checkout's path in front.
   `viewer/js/`). Tests that start a notebook session begin with `pytest.importorskip("nbclient")`.
 - A new command is a module in `cartoagent/commands/` with `register(subparsers)`; its argparse help strings are
   the CLI reference. Commands return a dict and print with `cli.echo()`; raise `errors.*` for exit codes 3–5.
-- A new subcommand of a group (plot, roi, de, draw, annotate, notebook, figures) is one file in `cartoagent/commands/_<group>/` with
+- A new subcommand of a group (plot, roi, de, draw, annotate, notebook, figures, profile) is one file in `cartoagent/commands/_<group>/` with
   `register(sub)`; do not edit the group module (`docs/reference/cli-contract.md`, Subcommand plugins).
 - A threshold tuned on one dataset has no code default (`docs/adr/0006-parameter-files.md`): it comes from a flag
   whose help says where such values came from, or from a Parameter file (`--params`), read through
@@ -207,7 +207,10 @@ Workspace), write them with the checkout's path in front.
   and the reading of hexagons and cell outlines (`pmtiles_read.py`), and the structures, units, bands and trend test
   of `profile distance` (`distance_profile.py`, `stat_tests.py`), and the window sums of `roi detect --shape window`
   (`sample_views.py`), and the sums per ROI that punkst makes itself for `composition`, `pseudobulk`, `markers --roi`
-  and `crosstab` (`roi_sums.py`, `crosstab.py`; punkst v0.1.6). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
+  and `crosstab` (`roi_sums.py`, `crosstab.py`; punkst v0.1.6), and masks, parts of a region, holes, overlapping regions
+  put together, relative shares and the tables of several Samples of these commands (`molecules.py`, `composition.py`), and the distances, shares, zones,
+  notes and label panels of `profile edge` (`edge_profile.py`), and `explained` (`explained.py`), and the charts of
+  `plot table` (`plots.py`). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
   `shell_surface.py`: cartoagent has no command of its own for it.
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into

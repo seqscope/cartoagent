@@ -94,7 +94,7 @@ region".
 | Layers of one Sample in the same ROIs (also when the user calls them "models" or "projections"): segmentation vs pixel decode vs external labels; crosstabs, Sankey flows, composition; marker shares and the marker ceiling | `compare-annotations` |
 | dot plot of marker genes by label, for one layer or several: the whole Sample from the tables the Catalog publishes (`plot dotplot --published`), or counts in regions | `marker-dotplot` |
 | ROI vs ROI, Sample vs Sample, condition vs condition; DE | `compare-conditions` |
-| how labels or genes change along a line through the tissue, across a layered band, or with the distance to a structure; zones along an axis | `gradient-profiles` |
+| how labels or genes change along a line through the tissue, across a layered band, across an edge (inside and outside), or with the distance to a structure; zones along an axis | `gradient-profiles` |
 | Visium HD / SpaceRanger Datasets: 2 µm bin records, square-bin and SpaceRanger cell layers, H&E, jittered molecule maps, pixel-mode vs single-molecule decodes, coverage below 1 | `visium-hd` |
 | match Factors across Models, Datasets or platforms; which published K to use | `compare-models` |
 | make a figure / panel / display item, print size, number or assemble figures, figure legends; make an image rebuildable without an agent (designate, verify, rename, remove a display item) | `display-items` |
@@ -114,7 +114,7 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | crosstab figure: heatmap, or dot plot with share bars | `crosstab`, then `plot crosstab --style dot` | `compare-annotations` |
 | flows between the labels of two or three layers (Sankey): one figure per region, or one for several regions together | `sankey` | `compare-annotations` |
 | composition: the share of each label in a region, with the coverage | `composition` | `compare-annotations` |
-| stacked bars of composition, per region and layer | `composition`, then `plot composition` | `compare-annotations` |
+| stacked bars of composition, per region and layer; or of a crosstab, one bar per label of the first layer | `composition`, then `plot composition` | `compare-annotations` |
 | marker shares: which labels receive the molecules of known marker genes | `composition --gene-sets`, then `plot marker-shares` | `compare-annotations` |
 | marker ceiling: the largest marker share any labelling could reach | `marker-ceiling`, then `plot ceiling` | `compare-annotations` |
 | do two labels sit next to each other (co-localize, neighbourhood): a table of label pairs within a radius, per region, against a spatial null | `coloc` | `characterize-programs` |
@@ -123,7 +123,9 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | similarity heatmap between the factors of two models | `compare-models`, then `plot similarity` | `compare-models` |
 | differential expression between two regions or two Samples: volcano or dot plot | `de region` or `de samples`, then `plot de` | `compare-conditions` |
 | abundance of each factor across Samples: test and strip plot | `da samples`, then `plot da` | `compare-conditions` |
+| how much of the gene changes between two regions, or two groups of Samples, the label composition explains: a table, and a figure of the observed against the predicted change, one dot per gene | `pseudobulk --samples`, then `explained`, then `plot table scatter` | `compare-conditions` |
 | profile lines: how labels or genes change along an axis in the tissue | `profile axis`, then `plot profile` | `gradient-profiles` |
+| how labels change with the distance from an edge (nuclei, a tumour border, a drawn region), inside and outside: shares per distance, and log2 ratios between named zones | `profile edge`, then `plot profile` | `gradient-profiles` |
 | map of factors or clusters, pixel by pixel | `draw factors` | `spatial-maps` |
 | map of chosen genes, one colour each | `draw genes` | `spatial-maps` |
 | stain image of a region (DAPI, H&E) | `draw raster` | `spatial-maps` |
@@ -132,7 +134,8 @@ the left column, run the commands in the middle one, and read the recipe in the 
 | hexagon map of a whole Sample, or one factor as a heat map | `draw hex` | `spatial-maps` |
 | several layers in one picture: DAPI or H&E under factors, hexagons, genes or cells; the view of a Bookmark | `draw overlay` | `spatial-maps` |
 | several images side by side at one scale, with titles, a scale bar and legends | `plot panel` | `display-items` |
-| one page from finished panels: rows, stacked panels, letters, a height limit, PNG / TIFF / PDF | `figures compose` | `display-items` |
+| one page from finished panels: rows, stacked panels, letters, US letter or another page size, margins, a figure tag, PNG / TIFF / PDF | `figures compose` | `display-items` |
+| a chart of any result table that no other row draws: bars, lines, forest, heatmap, volcano, box, violin, ridge, UpSet, scatter, or a dot per replicate with the median | `plot table` | `display-items` |
 | review map of regions (ROIs) on the tissue | `roi show` | `define-regions` |
 
 A figure or table on this list is made with its command. A saved script is only for work that no command does. The `--help` of each command ends with an example; put your own names in place of DS and OUT. `cartoagent agents figures` prints this list with one example for each row.
@@ -320,7 +323,7 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | where is the region? | `roi make` (coordinates, copy, buffer, ring), `roi detect` (structures, fixed-size fields), `roi show` (review); `roi from-cells`, `roi from-hex`, `roi pack`, `roi concordance`; `roi review` (cells by eye), `roi export` (collaborator package); `roi from-bookmark` (a saved Bookmark's ROIs, opt-in) |
 | how many Tissue sections does this Sample hold? one ROI per section | `sections detect` (then `sections pin`, `sections catalog`) |
 | give me the molecules, hexagons, cells or image crops of a region | `extract`, `raster show`, `raster crop` |
-| which Factors make up this region, and how much is labelled? | `composition` (report coverage) |
+| which Factors make up this region, and how much is labelled? only the molecules of some labels, or several Samples at once? | `composition` (report coverage); `--mask`, `--by`, `--pool`, `--samples` (`compare-annotations` skill) |
 | which label does each Layer give to known marker genes? how far could one label per cell go? | `composition --gene-sets`, `marker-ceiling`; `plot marker-shares`, `plot ceiling` |
 | how do two Layers relate here? | `crosstab`, `sankey`; `groups` to align labels across Layers first |
 | marker genes of a Factor (published, or within an ROI) | `markers` |
@@ -332,6 +335,8 @@ example (put your own names in place of DS and OUT). Never invent an option.
 | which labels sit next to which, all labels at once (the co-localization matrix, a label x label picture of the neighbourhoods)? | `coloc --contacts-table`, then `plot neighbours` (`characterize-programs` skill, section 2a) |
 | which Factors carry a Factor's signal or a gene? how localized is a gene? surrogate markers for an off-panel gene? | `hosts`, `genes count / score / enrich`; `genesets ora` for gene sets in a ranked table (`genesets fetch msigdb` downloads MSigDB collections) |
 | how do labels and genes change along a line through the tissue? with the distance to a structure? across a curved band? | `profile axis`, `plot profile`; `profile axis-options` / `axis-pick` to choose the line; `profile distance` (then `profile meta` across donors); `profile band` (`gradient-profiles` skill) |
+| how do the labels change across an edge, inside and outside: around nuclei, at a tumour border, in and out of a drawn region? | `profile edge`, then `plot profile` (`gradient-profiles` skill); `roi from-cells --one-file` for the platform's outlines |
+| how much of the gene changes between two regions or groups of Samples does the label composition explain? | `pseudobulk` for the tables, then `explained` (`compare-conditions` skill) |
 | tissue domains from a model's hexagons (no new fit) | `domains partition`, then `domains subfloor`, `domains tree`, `domains compose` (`tissue-domains` skill) |
 | a new topic-model fit from Catalog data (local, or a SLURM job file) | `fit prep`, `fit lda`, `fit transform`, `fit sbatch` (CLI only, not in Lambda) |
 | the resumable tissue-domain pipeline on new seed fits of a small-K domain model | `tissue-domains init`, `dry-run`, `run`, `status`, `figures` (CLI only, not in Lambda; exit 3 stops for Tissue sections to review, a descended kit, a tree λ choice or a stale stage; `tissue-domains` skill); `plot presence` for the home check's enriched pairs |

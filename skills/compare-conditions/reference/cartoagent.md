@@ -11,8 +11,9 @@ call per ROI (punkst v0.1.6; no molecule table; the Record's `params.method` is 
 decides which molecules are inside an ROI (corners and molecules on a 0.01 µm grid, the outline included, holes
 left out). This count is correct. The molecule table (`--from-molecules`, `--groups`, `--genes`, `--seg-metrics`, a
 `-cell` layer, the whole Sample, and every table made before 2026-12-02) reads the outer outline of an ROI only: for
-an ROI with a hole it also counts the molecules inside the hole, and for an ROI without one a count can differ by a
-few molecules on the outline.
+an ROI with a hole it also counts the molecules inside the hole (not with `--mask`, `--mask-not`, `--by`,
+`composition --pool | --pool-samples` or `pseudobulk --pool-samples`, which leave them out), and for an ROI without one a count can differ by a few
+molecules on the outline.
 `pseudobulk` and `markers --roi` take their counts the same way. `plot composition` chooses its bar segments (`--top`, `--min-fraction`, `--keep`) with
 lite's rule and draws them itself, with keys, coverage, Figure specs and label groups. Cell-cluster layers
 (`<cell model>-cell`) are joined with the same code as in lite. Label groups (`--groups`) and marker shares of gene
@@ -36,8 +37,9 @@ profile` gives evidence for it), "the profile of every Sample" is `samples profi
 `de samples` with `-r SAMPLE=roi.geojson` or `--contrast`,
 "composition of regions" is `composition` and `plot composition`, "genes that differ within each factor" is
 `de region` (two regions) / `de samples`, "the volcano figure" is `plot de`, "a quick screen" is
-`markers --compare`, "with no model" is `de genes`, "abundance across Samples" is `da samples`, and "one cell type
-between groups of Samples" is `sc mex` with `de cells`.
+`markers --compare`, "with no model" is `de genes`, "abundance across Samples" is `da samples`, "how much of a gene's
+change the composition explains" is `explained` (the lite script `explained.py` writes the same tables), and "one cell
+type between groups of Samples" is `sc mex` with `de cells`.
 
 **Scope in full.** Compare two regions of one Sample, or the Samples of a Multi-sample dataset, with cartoagent:
 which punkst test to use when; composition with coverage; DE within each factor (`de region`, `de samples`,
@@ -98,10 +100,13 @@ cartoagent samples profile <ds> --source raw -o <out>.profile.raw           # ev
 ## 2. What is there: composition
 
 ```bash
-cartoagent composition -d <ds> -s <S1> -m <model> [-r <S1 rois>.geojson] -l <model> -o <out>.<S1>    # one table per Sample
-cartoagent composition -d <ds> -s <S2> -m <model> [-r <S2 rois>.geojson] -l <model> -o <out>.<S2>
-cartoagent plot composition <out>.<S1>.composition.tsv <out>.<S2>.composition.tsv -d <ds> --missing --top 20 -k <K,K> -o <out>.samples
+cartoagent composition -d <ds> --samples <S1>,<S2> [-r <S1>=<S1 rois>.geojson -r <S2>=<S2 rois>.geojson] -l <model> [--sample-fields <field>] -o <out>
+cartoagent plot composition <out>.composition.tsv -d <ds> --missing --top 20 -k <K,K> -o <out>
 ```
+`--samples all` takes every Sample; `--sample-fields` adds columns of the Sample sheet to each row; `--pool-samples
+NAME` adds the Samples up into one (a molecule in several ROIs of its Sample counts once; `--count-overlaps`: once per
+ROI). `--mask`, `--by`, `--pool` and relative shares (`--exclude-labels`, `--within`):
+skill `compare-annotations`, section 1.
 Report fractions with coverage per condition; name labels that appear, vanish or change > ~2-fold with a share
 ≥ ~2%. `--top 10` lumps the rest into "other" (often half a K=48 bar): raise `--top`, keep labels with `-k`.
 Prefer pixel layers across Samples: a `-cell` layer's coverage can differ between Samples and bias fractions.
@@ -226,6 +231,36 @@ cartoagent de cells -d <ds> --mex <out>.mex --groups 'A:<s1>,<s2>;B:<s3>,<s4>' -
   contamination); they flag, never filter. The eligibility filter (`--min-pct`, `--min-count`,
   `--min-cells-per-sample`) is shared by every method; its sensitivity columns (`pass_pct*`, `pass_count*`) show
   how much a hit depends on it.
+
+## 3c. How much of a gene's change the composition explains (`explained`)
+
+One command and one method, for two regions or for two groups of Samples. It predicts each gene from the label shares
+alone, with one gene profile per label, and gives the log2 change left.
+```bash
+# regions in several Samples: one table per Sample and region, then the comparison
+cartoagent pseudobulk -d <ds> --samples <S1>,<S2>,<S3> -r <S1>=<rois 1>.geojson -r <S2>=<rois 2>.geojson -r <S3>=<rois 3>.geojson -l <model> --hard -o <out>
+cartoagent explained --layer '<layer>=<out>.{sample}.{region}.pseudobulk.tsv' --samples <S1>,<S2>,<S3> --contrast <A>,<B> --min-molecules <N> -o <out>
+# groups of Samples (whole Samples): the groups come from the Sample sheet
+cartoagent pseudobulk -d <ds> --samples all -l <model> --hard -o <out>
+cartoagent explained --layer '<layer>=<out>.{sample}.pseudobulk.tsv' -d <ds> --group-by <field> --contrast <a>,<b> --min-molecules <N> -o <out>
+# observed against predicted, one dot per gene; one dot per Sample
+cartoagent plot table scatter <out>.explained.genes.tsv --x log2fc --y log2fc_predicted --size molecules --label gene --max-labels 6 --where layer=<layer> --where contrast=<A>_vs_<B> --diagonal -o <out>
+cartoagent plot table points <out>.explained.tsv --label layer --value explained --where contrast=<A>_vs_<B> --where sample=<S1>,<S2>,<S3> --show-n -o <out>
+```
+- `{sample}` and `{region}` are filled in by the command: quote the path. The regions must have the same names in
+  every Sample. Give several `--layer` (cell types, programs) to compare how much each explains. `-d` reads the
+  groups from the Alias in `runbook.yaml`; `--sample-sheet FILE` reads them from a table. Every Sample of the two
+  groups needs its count table: for some of the Samples only, give a sheet that lists those.
+- **Quote the log2 change left first**, then `explained` = 1 - left² / change², which is squared like R²: half of a
+  change left reads 75 %.
+- **The label profiles come from the other Samples** in the two groups compared. With one Sample, tables that are already
+  pooled, or `--profiles own`, they come from all tables of these two groups: then read `explained` beside
+  `explained_random`. A further `--contrast` does not change the profiles of another.
+- When amounts and rates change together the change left is too small; with few Samples per group it is a little too
+  large. **No test is made**: which genes differ within a factor is `de region` / `de samples`.
+- `--totals` (the table of `cartoagent genes count`) counts the molecules without a label as one more label;
+  `--genes` also writes which labels carry the predicted change. `--min-molecules` has no default: ask.
+- In the figure per Sample name the Samples in `--where sample=`: the table also has a row `all`.
 
 ## 4. Read the results (details in the reference)
 

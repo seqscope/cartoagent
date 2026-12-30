@@ -287,8 +287,15 @@ _Avoid_: genuine, verified, present (alone), home (for the label)
 
 **Structure**:
 In a distance profile, a connected piece of tissue marked by a gene or Factor signal (an islet, a glomerulus, a
-follicle) to which distances are measured; smaller marked pieces are "small components".
-_Avoid_: object, ROI (a Structure is found from the signal, not drawn)
+follicle) to which distances are measured; smaller marked pieces are "small components". It can also be given as
+outlines (nuclei, cells, a drawn region). `profile edge` writes the ones it finds as outlines
+(`<out>.edge.structure.geojson`).
+_Avoid_: object, ROI (an ROI is where we look; a Structure is what distances are measured to)
+
+**Signed distance**:
+In `profile edge`, the distance of a molecule, hexagon or cell to the nearest edge of a Structure in µm: below 0
+inside, above 0 outside. A distance zone is a named range of it.
+_Avoid_: depth (that is along a curved band), Zone (alone: that is a part of an Axis band)
 
 **Extract**:
 The molecules (with the requested Layers), hexagons, cells or raster crops of an ROI or a whole Sample, pulled from
