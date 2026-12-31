@@ -188,18 +188,6 @@ def test_an_id_with_no_cell_is_named(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ no re-checks
 
-def test_nothing_reads_or_writes_a_record_of_re_checks(tmp_path):
-    """ADR 0024: claims are written and updated by the agent with no approval step, so there is no record of
-    claims read again. The functions are gone, and loading the words never looks at the file."""
-    for name in ("load_checked", "record_check", "record_removed", "_write_checked"):
-        assert not hasattr(C, name), name
-    fx = S.fixture_summary(tmp_path)
-    left = fx.summary / shapes.OLD_CHECKED_FILE
-    left.write_text("{ this is not JSON")
-    assert [c["id"] for c in C.load(fx.claims)["claims"]] == ["c_size", "c_red", "c_names"]
-    assert left.read_text() == "{ this is not JSON"
-
-
 def test_the_basis_of_a_judgement_file_is_read_from_its_record(tmp_path):
     fx = S.fixture_summary(tmp_path)
     basis = C.judgement_basis(fx.root, S.NAMES_RECORD)

@@ -7,7 +7,8 @@ ends with a check. Plan about 30 minutes; the first build of the tools takes a f
 ## What you need
 
 - **macOS or Linux.**
-- **Access to the repository** on GitHub (`seqscope/cartoagent`) and git.
+- **git.** The repository is public ([github.com/seqscope/cartoagent](https://github.com/seqscope/cartoagent)): no
+  account or access is needed to install it.
 - **A coding agent** that can run shell commands and edit files: Claude Code, Codex, Antigravity, Copilot (in
   VS Code or its CLI), Cursor or Gemini CLI, installed and signed in as its vendor describes.
   [Using your coding agent](coding-agents.md) says what each one needs and what has been run so far. (Claude Code: if
@@ -46,7 +47,8 @@ bash scripts/setup.sh
 
 `setup.sh` does everything once, and is safe to run again:
 
-1. fetches the C++ tools (`extern/punkst`, `extern/pmpoint`, `extern/spatula`) and builds the ones not yet built;
+1. fetches the C++ tools (`extern/punkst`, `extern/pmpoint`, `extern/spatula`) and builds the ones not yet built,
+   and fetches `lite/` (cartoagent-lite, the package cartoagent builds on) when that folder is empty;
 2. downloads go-pmtiles into `extern/pmtiles/bin/`;
 3. creates `.venv` with uv and installs cartoagent into it. Without uv on PATH it first installs uv into
    `extern/.uv/` (plain pip can take a very long time to work out the package versions);
@@ -77,18 +79,20 @@ cartoagent doctor
 ```text
 cartoagent 0.1.0  python 3.12.14  Darwin arm64
 checkout: /path/to/cartoagent
-cache:    /path/to/cartoagent/cache
 Workspace: none (personal and group Runbooks need one: cartoagent workspace init <folder>)
-punkst   /path/to/cartoagent/extern/punkst/bin/punkst  [v0.1.2-47-g0294f8d]
+cache:    /path/to/cartoagent/cache
+punkst   /path/to/cartoagent/extern/punkst/bin/punkst  [v0.1.6]
 pmpoint  /path/to/cartoagent/extern/pmpoint/bin/pmpoint  [v1.0.0-33-ge4960de]
-spatula  /path/to/cartoagent/extern/spatula/bin/spatula  [v1.2.0-36-g1eabdb7]
+spatula  /path/to/cartoagent/extern/spatula/bin/spatula  [v1.2.0-38-g7123765]
 pmtiles  /path/to/cartoagent/extern/pmtiles/bin/pmtiles  [pmtiles 1.31.2, …]
 CartoScope bookmark read: not configured (opt-in; …)
+notebooks can run here: yes
 CartoStore: reachable (HTTP 200)
 ```
 
-**Check:** all four tools have a path (none says `MISSING`) and CartoStore is reachable. There is no Workspace
-until the next step; the Bookmark read is optional.
+**Check:** all four tools have a path (none says `MISSING`), notebooks can run, and CartoStore is reachable.
+There is no Workspace until the next step; the Bookmark read is optional. A `note:` line, if there is one, says
+what to change and how (for example, to keep the venv's Python inside the checkout).
 
 ## 3. Your Workspace
 
@@ -108,7 +112,7 @@ cartoagent workspace init ~/carto-work      # links the skills, writes the agent
 ```
 
 **If you work with a group**, clone its repository (a private GitHub repository the group shares, for example
-`seqscope/cartoagent-seqscope`) into the Workspace's `groups/` yourself; cartoagent never clones, pulls or pushes:
+`<your-org>/lab-runbooks`) into the Workspace's `groups/` yourself; cartoagent never clones, pulls or pushes:
 
 ```bash
 cd ~/carto-work
@@ -174,7 +178,7 @@ what the agent should ask and do, and the numbers a correct run gives. Use it on
 
 Start with the Dataset and the question, and ask for a Runbook:
 
-> Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
+> Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 >
 > Start a personal Runbook called igan-glomeruli. Find the glomeruli and show which t12-f48 factors mark them.
 
@@ -191,7 +195,7 @@ one, ask "which kidney Datasets are there, with their Catalog URLs?" and copy th
 What happens next:
 
 - **The agent creates the Runbook** where you said: "personal Runbook" → `personal/igan-glomeruli/`, "group Runbook in
-  cartoagent-seqscope" → `groups/cartoagent-seqscope/runbooks/igan-glomeruli/`. If you do not say and the Workspace
+  lab-runbooks" → `groups/lab-runbooks/runbooks/igan-glomeruli/`. If you do not say and the Workspace
   has a group repository, the agent asks; without one, the Runbook is personal and it tells you how to move it to
   a group later (`cartoagent runbook share`). It saves your prompt verbatim in `prompts/` and gives the Dataset a
   short Alias.
@@ -239,7 +243,7 @@ A group Runbook is committed when you ask: *"commit igan-glomeruli"* runs
 `cartoagent runbook commit igan-glomeruli -m "igan-glomeruli: round 1"`, a local commit. You share it with the group
 yourself: `git -C groups/<repository> push` (and `git -C groups/<repository> pull --ff-only` brings in the others'
 work). A personal Runbook stays on your machine (track `personal/` in git yourself if you like); *"share
-igan-glomeruli with cartoagent-seqscope"* moves it into the group.
+igan-glomeruli with lab-runbooks"* moves it into the group.
 
 Your next prompt continues the same Runbook ("In igan-glomeruli, now compare …"). For a group Runbook, commit
 each round when you ask; earlier rounds then stay in the group repository's history.
@@ -307,7 +311,7 @@ checkout and are left alone.
 | `runbook new` exits 3 asking `--personal` or `--group` | say which: a personal Runbook, or a group Runbook in which repository |
 | `ModuleNotFoundError: No module named 'cartoagent'`, or `doctor` warns that a terminal runs another `cartoagent` | an older `cartoagent` comes earlier on PATH, often in a virtual environment that VS Code activates in every terminal (`python.defaultInterpreterPath`). Remove it: `<that environment>/bin/python -m pip uninstall cartoagent`, then `hash -r`; `which cartoagent` should print `~/.local/bin/cartoagent` |
 | `cartoagent` uses the wrong checkout (a test copy) | run `bash scripts/setup.sh` in the right one and `cartoagent workspace init` in your Workspace; see section 7 |
-| Claude Code also lists `carto-ops:*` skills (`/skills`) | the carto-ops plugin is installed too; its skills overlap cartoagent's (e.g. `tissue-domains`). Name the cartoagent skill in your prompt, or `claude plugin disable carto-ops` while you work with cartoagent |
+| Claude Code also lists `cartoagent-lite:*` skills (`/skills`) | the cartoagent-lite plugin is installed too; its skills have the same names as cartoagent's (e.g. `tissue-domains`, `define-regions`). Name the cartoagent skill in your prompt, or disable that plugin (`claude plugin disable cartoagent-lite`) while you work in a Workspace |
 | a command fails with exit code 5 and a network error under an agent, but works in your terminal | the agent runs commands in a sandbox without network: allow network access in the agent's settings ([Using your coding agent](coding-agents.md)) |
 
 ## Running the commands yourself
@@ -387,7 +391,10 @@ on this ROI (`crosstab`, `draw factors`, `markers`, …) is fast. The
 [Analysis commands](guides/analysis-commands.md) guide shows where to go next, and
 [Datasets and Catalogs](concepts/datasets.md) explains what is downloaded and cached.
 
-## Read the docs locally
+## Read the docs
+
+The site is at [seqscope.github.io/cartoagent](https://seqscope.github.io/cartoagent/). To read the docs of
+your own checkout, for example after an update that is not published yet:
 
 ```bash
 make docs-serve            # http://127.0.0.1:8000
@@ -413,6 +420,13 @@ All optional.
 | `CARTOAGENT_CMDLOG` | append every `cartoagent` command line to this file | unset |
 | `CARTOAGENT_BIN_DIR` | where `setup.sh` links the `cartoagent` command; empty skips the link | `~/.local/bin` |
 | `CARTOAGENT_CARTLOADER` | a local cartloader checkout, only read: warns when cartloader's annotation prompt version moves; used by `scripts/refresh-annotate-goldens.py` and the live parity test | unset |
+| `CARTOAGENT_PYTHON_IN_CHECKOUT` | `1`: `setup.sh` keeps the venv's Python inside the checkout, for machines where commands run in a sandbox that hides the home folder (`cartoagent doctor` suggests it when needed) | unset |
+| `CARTOAGENT_RSCRIPT` | the Rscript with edgeR and limma, for the pseudobulk methods of `de cells` (like `--rscript`) | `Rscript` on `PATH` |
+| `CARTOAGENT_SEURAT_RSCRIPT` | the Rscript whose R has Seurat, for the `seurat-wilcox` method of `de cells` (like `--seurat-rscript`) | the edgeR one |
+| `CARTOAGENT_FONT`, `CARTOAGENT_FONT_BOLD` | a font file for the text of figures (regular, bold) | Arial, else Liberation Sans, else DejaVu Sans |
+| `CARTOAGENT_FFMPEG` | the ffmpeg (with H.264) that `cartoagent video` uses | the one of the `video` extra, else `ffmpeg` on `PATH` |
+| `OPENAI_API_KEY`, `CARTOAGENT_OPENAI_KEY_FILE` | only for a Help video with a voice-over: the key of OpenAI's speech service, or a file that holds it ([Help videos](guides/help-videos.md)) | `~/.config/cartoagent/openai_key` |
+| `CARTOAGENT_APPSYNC_ENDPOINT`, `CARTOAGENT_COGNITO_IDENTITY_POOL` | only for the opt-in read of saved CartoScope Bookmarks (`roi from-bookmark`): `https://<api-id>.appsync-api.<region>.amazonaws.com/graphql` and `<region>:<uuid>` | not configured; also read from `~/.config/cartoagent/cartoscope.json` |
 | `CARTOAGENT_DOCS_PRIVATE` | include the personal and group Runbooks of `CARTOAGENT_WORKSPACE` in a docs build (forced into its `site/`) | unset |
 | `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) | only for API-mode annotation (`annotate call`, `annotate run --api`, `annotate candidates --api`); read by the Anthropic SDK (`pip install -e '.[llm]'`), never by cartoagent | unset |
 | `CARTOAGENT_LLM_TESTS` | `1` runs the tests marked `llm` (they call the Claude API and spend credit; also need `ANTHROPIC_API_KEY`) | unset |

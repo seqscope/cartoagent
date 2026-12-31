@@ -2,9 +2,15 @@ import json
 import os
 import subprocess
 
-import pytest
+# One BLAS / OpenMP thread per test process, set before numpy is imported: the tests run in parallel workers
+# (`pytest -n auto`, pytest-xdist), and numbers that depend on the thread count stay the same in a serial run.
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+             "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
 
-from cartoagent import cli
+import pytest  # noqa: E402
+
+from cartoagent import cli  # noqa: E402
 
 
 def pytest_sessionstart(session):
@@ -14,11 +20,17 @@ def pytest_sessionstart(session):
 
 
 def pytest_collection_modifyitems(config, items):
-    """Opt-in markers: `llm` tests need ANTHROPIC_API_KEY and CARTOAGENT_LLM_TESTS=1 (they spend API credit);
+    """Opt-in markers: `network` tests (CartoStore and other live services) need CARTOAGENT_NETWORK_TESTS=1;
+    `slow` tests (whole walks through notebooks and Reports, long pipelines) need CARTOAGENT_SLOW_TESTS=1; run
+    both before a release. `llm` tests need ANTHROPIC_API_KEY and CARTOAGENT_LLM_TESTS=1 (they spend API credit);
     `browser` tests need CARTOAGENT_BROWSER_TESTS=1; `appsync` tests (a live CartoScope Bookmark read) need
     CARTOAGENT_APPSYNC_ENDPOINT, CARTOAGENT_COGNITO_IDENTITY_POOL and CARTOAGENT_TEST_BOOKMARK; `localdata` tests
-    (a real local Run directory, ADR 0010) need CARTOAGENT_TEST_RUN_DIR naming one. Without them those tests are
+    (a real local Run directory) need CARTOAGENT_TEST_RUN_DIR naming one. Without them those tests are
     skipped."""
+    network_on = os.environ.get("CARTOAGENT_NETWORK_TESTS") == "1"
+    slow_on = os.environ.get("CARTOAGENT_SLOW_TESTS") == "1"
+    skip_network = pytest.mark.skip(reason="network test: set CARTOAGENT_NETWORK_TESTS=1 to run")
+    skip_slow = pytest.mark.skip(reason="slow test: set CARTOAGENT_SLOW_TESTS=1 to run")
     llm_on = bool(os.environ.get("ANTHROPIC_API_KEY")) and os.environ.get("CARTOAGENT_LLM_TESTS") == "1"
     browser_on = os.environ.get("CARTOAGENT_BROWSER_TESTS") == "1"
     appsync_on = all(os.environ.get(v) for v in ("CARTOAGENT_APPSYNC_ENDPOINT", "CARTOAGENT_COGNITO_IDENTITY_POOL",
@@ -32,6 +44,10 @@ def pytest_collection_modifyitems(config, items):
     skip_localdata = pytest.mark.skip(reason="localdata test: set CARTOAGENT_TEST_RUN_DIR to a local Run directory "
                                              "(fic/ and cartl/) to run")
     for item in items:
+        if item.get_closest_marker("network") and not network_on:
+            item.add_marker(skip_network)
+        if item.get_closest_marker("slow") and not slow_on:
+            item.add_marker(skip_slow)
         if item.get_closest_marker("localdata") and not localdata_on:
             item.add_marker(skip_localdata)
         if item.get_closest_marker("llm") and not llm_on:
@@ -109,3 +125,23 @@ def run_json(capsys):
         assert len(out) == 1, f"--json must print exactly one line on stdout, got: {out}"
         return e.value.code, json.loads(out[0], parse_constant=_reject)  # strict JSON: no NaN/Infinity
     return _run
+
+
+# ================================================================ shared builds, once per test process
+
+@pytest.fixture(scope="session")
+def tissue_run_one(tmp_path_factory):
+    """The synthetic Sample (one Tissue section) run through home, built once per test process:
+    helpers.tissue.finished_run(d) -> {d, cfg, run, cp, fit} (paths as text). Shared by many tests: never change
+    its files; a test that changes the run copies it first (shutil.copytree(tissue_run_one["run"], tmp_path /
+    "run"))."""
+    from helpers import tissue as TH
+    return TH.finished_run(tmp_path_factory.mktemp("tissue_run_one"))
+
+
+@pytest.fixture(scope="session")
+def tissue_run_two(tmp_path_factory):
+    """The same with two Tissue sections (helpers.tissue.finished_run(d, copies=2), its detected sections
+    accepted), built once per test process. Never change its files; copy it first."""
+    from helpers import tissue as TH
+    return TH.finished_run(tmp_path_factory.mktemp("tissue_run_two"), copies=2)

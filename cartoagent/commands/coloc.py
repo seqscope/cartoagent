@@ -16,7 +16,7 @@ notebook written with the old names runs and stays up to date. Under the new nam
 The run reads the molecules of each region with their labels (the same Extracts as `composition` and `crosstab`,
 both Routes), puts them on 2 um pixels, counts pairs of labels in different pixels closer than each radius, and
 compares the counts with a null fitted inside 250 um windows (cartoagent/coloc.py: tokens, counts, null, pooling,
-window bootstrap; ported from miniagent `ma coexp run`, PROVENANCE.tsv). Outputs:
+window bootstrap; ported from the earlier `coexp run`, PROVENANCE.tsv). Outputs:
   OUT.pairs.tsv     roi a b name_a name_b radius band r_in r_out obs exp fold log2fold ci_lo ci_hi n_windows
                     windows_used supported ci_reliable share_a share_b mode expect layer sample dataset
                     one row per region x pair of labels x disk radius ('15') or ring ('ring:15-30')
@@ -208,7 +208,7 @@ def register(subparsers):
                    help="a window with fewer tokens (pixel x label entries) is not used [20]")
     g.add_argument("--min-window-area", type=float, default=CX.MIN_WINDOW_AREA,
                    help="a window with less than this share of its area inside the region polygon is not used [0.1]")
-    g = p.add_argument_group("interval and support (defaults of the earlier analyses; miniagent coexp)")
+    g = p.add_argument_group("interval and support (defaults of the earlier analyses; the earlier coexp)")
     g.add_argument("--boot", type=int, default=CX.N_BOOT, help="resamples of the windows for the interval [1000]")
     g.add_argument("--seed", type=int, default=CX.SEED, help="seed of the resampling [1]")
     g.add_argument("--min-ci-windows", type=int, default=CX.MIN_CI_WINDOWS,
@@ -264,7 +264,12 @@ def register(subparsers):
     c = sub.add_parser("calls", help="calls and replication for one focus label from a soft and a hard pairs table",
                        description=CALLS_DESCRIPTION, **FC.help_example("coloc calls"))
     c.add_argument("soft", metavar="SOFT.pairs.tsv",
-                   help="OUT.pairs.tsv of `cartoagent coloc --soft` (several files: a comma list)")
+                   help="OUT.pairs.tsv of `cartoagent coloc --soft` (several files: a comma list; when one region "
+                        "name, such as 'all' of a whole Sample, is in the tables of several Samples, the regions are "
+                        "named SAMPLE/REGION). Each region counts once, also several regions of one Sample or several "
+                        "sections of one patient; replicated means repeated over these regions. Samples fitted one "
+                        "by one can share a layer id and still have other labels: combine only a joint fit or the "
+                        "same external model")
     c.add_argument("hard", nargs="?", metavar="HARD.pairs.tsv",
                    help="OUT.pairs.tsv of `cartoagent coloc --hard` on the same regions; without it no pair is "
                         "testable (every row is 'estimate only')")
@@ -464,6 +469,8 @@ def run_calls(args):
     try:
         soft = CX.read_pairs(args.soft)
         hard = CX.read_pairs(args.hard) if args.hard else None
+        (soft, hard), renamed = CX.regions_apart([soft, hard])
+        CX.one_layer([soft, hard])
     except FileNotFoundError as e:
         raise UserFixableError(f"no such pairs table: {e.filename}") from e
     except CX.ColocInputError as e:
@@ -474,6 +481,11 @@ def run_calls(args):
                                    f"the table of `cartoagent coloc --{want}` there")
     if hard is None:
         log.warning("no hard-label table: no pair is testable, every row is 'estimate only'")
+    if renamed:
+        log.info("a region name stands for several Samples: shown as %s", ", ".join(renamed))
+        alone = [r for r in dict.fromkeys(soft["roi"]) if hard is not None and r not in set(hard["roi"])]
+        if alone:
+            log.warning("the hard table has no region %s: its pairs are 'estimate only'", ", ".join(alone))
     disks = sorted({r for r in soft["radius"] if not r.startswith("ring:")}, key=float)
     rings = sorted({r for r in soft["radius"] if r.startswith("ring:")})
     try:
@@ -514,20 +526,25 @@ def run_calls(args):
     params = {"focus": str(args.focus), "radius": radius, "ring": ring, "rules": rules}
     if names_note:
         params["names_note"] = names_note
+    if renamed:
+        params["regions_by_sample"] = renamed
+    n_samples = len(CX.sample_ids(soft))        # 0: the tables do not say
     # the pairs tables read, as every command names its input files (inputs.files: each one hashed in the Record)
     prov = tools.write_provenance(out, kind=OLD_CALLS_KIND if old else CALLS_KIND,
                                   inputs={"files": [{"file": f} for f in tables]},
                                   outputs=outputs, params=params, notes={"rules": CALLS_DESCRIPTION})
     n_rep = int(rep["replicated"].sum())
     echo(f"focus {args.focus}, {radius} um disk" + (f", {ring[5:]} um ring" if ring else "") + f": {len(rep)} "
-         f"partners in {calls['roi'].nunique()} regions; replicated: {n_rep}")
+         f"partners in {calls['roi'].nunique()} regions"
+         + (f" ({n_samples} Sample{'' if n_samples == 1 else 's'})" if n_samples else "") + f"; replicated: {n_rep}")
     for r in rep[rep["replicated"]].itertuples(index=False):
         ring_txt = f"; ring {r.ring_text}" if ring else ""
         echo(f"  {r.partner} {r.partner_name}: {r.disk_text} (median fold x{r.median_fold_testable:.2f}){ring_txt}")
     for o in outputs:
         echo(str(o))
     return {"focus": str(args.focus), "radius": radius, "ring": ring, "rules": rules, "partners": int(len(rep)),
-            "regions": int(calls["roi"].nunique()), "replicated": [str(p) for p in rep[rep["replicated"]]["partner"]],
+            "regions": int(calls["roi"].nunique()), "samples": n_samples or None, "regions_by_sample": renamed or None,
+            "replicated": [str(p) for p in rep[rep["replicated"]]["partner"]],
             "status_counts": {k: int(v) for k, v in calls["status"].value_counts().items()},
             "names_note": names_note, "outputs": [str(o) for o in outputs],
             "provenance": str(prov) if prov else None}

@@ -373,12 +373,12 @@ def test_skill_is_generic(skill):
     assert not _old_route_options(text), _old_route_options(text)
 
 
-# ADR 0010: one --source auto|pmtiles|fic; miniagent's sub-route values and its --remote flag stay out of the skills.
+# ADR 0010: one --source auto|pmtiles|fic; the earlier analysis's sub-route values and its --remote flag stay out of the skills.
 OLD_SOURCE_VALUES = {"bin", "tsv", "tiled"}
 
 
 def _old_route_options(text):
-    """miniagent route options a skill must not name: --remote, and --source with a bin, tsv or tiled value."""
+    """the earlier route options a skill must not name: --remote, and --source with a bin, tsv or tiled value."""
     bad = [m.group(0) for m in re.finditer(r"(?<![\w-])--remote\b(?!-)", text)]
     for m in re.finditer(r"--source(?:=|\s+)`?([\w|,{}]+)", text):
         values = {v for v in re.split(r"[|,{}]", m.group(1)) if v}

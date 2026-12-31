@@ -3,8 +3,8 @@
     cartoagent cartoscope url -d DATASET [-s SAMPLE] [--host test.cartoscope.app] [--bookmark ID]
     cartoagent cartoscope stage -d DATASET -r rois.geojson [--group TOKEN] --playwright review1 --runbook NAME
     cartoagent cartoscope script review-session -d DATASET --rois .playwright-mcp/review1 \\
-        --layers-under bg:dapi --layers-under 'factor:t18-f192,mode=RAW_PIXEL,subset=42+48,hide' \\
-        --genes-over 'Osteoclast=Ctsk+Acp5:#FFE598' --first-roi ROI1 -o .playwright-mcp/review1/session.js
+        --layers-under bg:dapi --layers-under 'factor:t12-f48,mode=RAW_PIXEL,subset=3+7,hide' \\
+        --genes-over 'Bcell=MS4A1+CD79A:#FFE598' --first-roi ROI1 -o .playwright-mcp/review1/session.js
     cartoagent cartoscope script save-bookmark --title T --description D --rois .playwright-mcp/review1 \\
         -o .playwright-mcp/review1/save.js
     cartoagent cartoscope script alias-upload -d DATASET -m MODEL --aliases names/<alias>.<model>.tsv \\

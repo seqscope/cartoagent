@@ -128,13 +128,6 @@ def test_a_finding_has_its_shape():
     assert shapes.finding_problems("x") == ["finding: must be a mapping"]
 
 
-def test_the_shapes_of_the_draft_report_and_the_re_checks_are_gone():
-    for name in ("pending_problems", "findings_problems", "checked_problems", "state_problems", "pending_key",
-                 "wording_sha256", "last_check", "removed_ids", "empty_checked", "cleared", "NOT_CLEARABLE",
-                 "CLEARS_DRAFT", "BY", "CHECK_KEYS", "STATE_KEYS", "CHECKED_FILE", "DRAFT_HTML", "PENDING_FILE"):
-        assert not hasattr(shapes, name), name
-
-
 # ------------------------------------------------------------------------------------------------ the collected file
 
 def test_collected_example_passes():

@@ -3,7 +3,7 @@
 How to run cartloader and FICTURE2 on chips that carry more than one species (a barnyard reference, or two species'
 tissue on one chip) and on chips that carry many Tissue sections, without the failures that finish with exit 0.
 
-It was written from a Stereo-seq run (SAW `count`, cartloader `feature_run_together`, FICTURE2) on four chips with
+It was written from Stereo-seq runs (SAW `count`, cartloader `feature_run_together`, FICTURE2) on chips with
 two species, and is organised around what went wrong, because on this pipeline almost nothing fails loudly: the
 expensive mistakes returned exit 0, wrote plausible outputs and were caught only by an independent check. Nothing
 here depends on the biology or on Stereo-seq; it is all tool behaviour. §1 applies to any cartloader run on a
@@ -23,18 +23,12 @@ This is the most important point of the guide.
 `bgi_stereoseq` this is hard-coded, for a good reason: gene symbols are what CartoScope shows, and the
 exclude-feature patterns (`Gm[0-9]`, `mt-`, `Rps`, `Rpl`) are written for symbols.
 
-That is right for one species. With two, **orthologous genes are summed into one feature**. Measured on a human
-(GENCODE) plus quail (NCBI RefSeq) barnyard:
-
-| | count |
-|---|---|
-| gene ids in the GEF | 74,787 (all unique) |
-| unique gene names | 61,151 |
-| **keys shared by both species** | **13,116** |
-| share of counts on shared keys | **70%** of a whole chip; 56–72% of single-species crops |
+That is right for one species. With two, **orthologous genes are summed into one feature**. In a barnyard
+reference with two species the gene ids are all unique, but the gene names are not: **the keys shared by both
+species** are far fewer than the genes, yet they carry most of the counts of a chip.
 
 A second effect: **NCBI RefSeq GTFs often have no `gene_name` attribute**, so those genes are keyed by `gene_id`. The
-feature list then mixes symbols for one species (`TSPAN6`) with ids for the other (`LOC146757432`), and a collision
+feature list then mixes symbols for one species (`TSPAN6`) with ids for the other (`LOC100000001`), and a collision
 happens wherever one species' name equals the other's id.
 
 ### What you will see
@@ -68,7 +62,7 @@ C   run_together ...                                 # make skips ingest (its mk
   plan. Both are one-line checks, and both have been wrong.
 - Phase B must **stop with an error if nothing maps**. A rename that maps nothing is exactly the case where ingest
   fell back to `gene_name`; a silent no-op there costs the whole run.
-- Prefixing to `human.SOX2` / `quail.LOC146757432` also shows the species in every factor's top genes, turns the
+- Prefixing to `speciesA.SOX2` / `speciesB.LOC100000001` also shows the species in every factor's top genes, turns the
   FICTURE2 feature filter into a prefix match instead of a 60,000-line list, and keeps a later reader from confusing
   the two. **Prefix the include list too**: an unprefixed list against prefixed features gives the silent zero
   again.
@@ -91,8 +85,7 @@ by `gene_id` alone and has no species column. If two species share an id, the al
 call downstream is wrong, with no error anywhere.
 
 One build passed only by luck of naming conventions: GENCODE uses versioned accessions (`ENSG00000000003.16`),
-RefSeq bare symbols (`ARMC4`). Two RefSeq annotations would collide outright, and the gene *names* of those same two
-species already collide 12,750 times.
+RefSeq bare symbols (`ARMC4`). Two RefSeq annotations would collide outright, and their gene *names* can collide too.
 
 - **Check the ids before building the index.** Extract `gene_id` per species prefix and stop on any overlap. It takes
   seconds and runs before an index build of several hours.
@@ -117,13 +110,13 @@ Three masks are available, and each fails in its own way:
 
 | Mask | Failure |
 |---|---|
-| matrix tissue cut (count density) | a diffuse background lawn **joins** Tissue sections: on one chip 43% of bins had at least one count, and all sections merged into one blob at every threshold |
+| matrix tissue cut (count density) | a diffuse background lawn **joins** Tissue sections: with a background of counts most bins hold at least one count, so sections merge at every threshold |
 | nucleus or cell-bin centroids | a morphological opening on sparse points **cuts thin parts off** sections |
 | the vendor's tissue-cut image mask | correct outlines, but **joins sections that touch** |
 
-No single threshold fixes both directions. On one chip, neighbouring Tissue sections were at least 846 µm apart while
-fragments sat 56–177 µm from their parent; on another, real neighbours were only about 200 µm apart. **The
-distributions overlap between chips**, so a global distance or area cut that fixes one chip breaks another.
+No single threshold fixes both directions. Neighbouring Tissue sections can be far apart on one chip and close
+together on another, while fragments sit close to their parent. **The distributions overlap between chips**, so a
+global distance or area cut that fixes one chip breaks another.
 
 The recipe that worked:
 
@@ -142,19 +135,18 @@ The recipe that worked:
    constant. Single linkage, because a section broken into a chain of six pieces rejoins without any one gap
    spanning the whole section.
 
-Checked against a hand-curated grouping of one chip: **1770 of 1770 pairwise agreements**, every group identical,
-not only the same count. The per-chip thresholds came out 430, 205, 58 and 50 µm: a five-fold spread, which is the
-case against a global constant. (`cartoagent sections pin` keeps such a reviewed grouping as a test.)
+Checked against a hand-curated grouping: every pairwise agreement held and every group was identical, not only the
+same count. The per-chip thresholds can differ several-fold, which is the case against a global constant. (`cartoagent sections pin` keeps such a reviewed grouping as a test.)
 
 Checks that caught real errors:
 
-- **Report the share of counts inside Tissue sections.** It rose from 78% to 91% and from 67% to 77% when the mask
+- **Report the share of counts inside Tissue sections.** It rose when the mask
   improved. A segmentation that looks cleaner while dropping tissue is worse.
 - **A Tissue section can have tissue and nuclei and no transcripts.** Give it a third class, `undetermined`, rather
   than a forced yes or no; folding it into the majority invents a section and biases what you compute from the
   class.
-- **Check the count against an independent source.** The collaborator's own count of mounted sections was about half
-  what detection reported, which is how the over-segmentation was found. Detection agreeing with itself is not
+- **Check the count against an independent source.** A count of mounted sections from an independent source can be
+  well below what detection reports, which is how an over-segmentation is found. Detection agreeing with itself is not
   evidence.
 - **Know which ids you compare.** Detection order and the reordered ids of a plot are different numberings. An early
   analysis paired them wrongly and produced a plausible, entirely artefactual statistic. cartoagent keeps detection
@@ -166,36 +158,32 @@ Checks that caught real errors:
   unspliced reads: those loci are about 0% exonic and can make up most of the apparent cross-species signal on a chip
   without the second species. Restricting to exons removes that annotation artefact without changing the reference,
   and leaves the conserved-CDS floor that really has to be subtracted.
-- **Chips without the second species give the cross-mapping floor, but check that they really lack it.** One
-  designated negative control carried two Tissue sections of the other species, found by per-section assignment and
-  confirmed independently. Its chip-level average as the floor would have folded real signal into the floor,
+- **Chips without the second species give the cross-mapping floor, but check that they really lack it.** A
+  designated negative control can carry Tissue sections of the other species, which per-section assignment finds and
+  an independent check confirms. Its chip-level average as the floor would fold that real signal into the floor,
   silently.
 - **Take the floor from the Tissue sections assigned to the expected species**, not from a chip average: a chip
   average assumes the annotation is complete, and segmentation lets you check that.
 - **Report the margin, not only the call.** A cut at 0.5 inside an empty gap 0.5 wide is a different claim from one on
   a knife edge; plot it so a reader can see which.
-- A check that does **not** separate the classes, recorded so nobody repeats it: the exonic fraction of the
-  cross-species signal itself is about 0.87–0.90 in both classes. It shows the floor is conserved CDS rather than an
-  intronic artefact, and says nothing about tissue against artefact. Gene identity does: a hot spot is a handful of
+- **Gene identity separates tissue from artefact; the exonic fraction does not.** A hot spot is a handful of
   conserved housekeeping genes; real tissue is thousands of genes, and its top list matches a known positive
   section's rather than the same chip's background.
 
 ## 5. Runtime: measure each stage
 
-A runtime estimator projected about 33 h for a sweep that took about **95 min**, 20 times less. Its main anchor was a
-fixed per-cohort cost taken from a 30-section cohort that never scaled down to a 2-section one, and it had no term
-at all for tiling, which turned out to be the largest cost.
+A runtime estimator can be off by a large factor: one anchored on a fixed per-cohort cost from a large cohort did
+not scale down to a small one, and it had no term for tiling, which turned out to be the largest cost.
 
 Anchor on the `mk/*.done` marker times of a real run instead: they give each stage's wall-clock time for free, and
-they are the same markers that let a run resume. Measured for one cohort (2 chips, one hexagon width, four factor
-counts):
+they are the same markers that let a run resume. What each stage grows with:
 
-| Stage | Wall time | Grows with |
-|---|---|---|
-| ingest (`gef2gem` → `sge_convert`) | 55 min | chips × counts |
-| FICTURE2 multi (prepare + train) | 71 min | the cohort's data volume × widths |
-| FICTURE2 cells | 15 min | cohort |
-| `run_cartload2` (PMTiles and Catalog) | 127 min | chips × models |
+| Stage | Grows with |
+|---|---|
+| ingest (`gef2gem` → `sge_convert`) | chips × counts |
+| FICTURE2 multi (prepare + train) | the cohort's data volume × widths |
+| FICTURE2 cells | cohort |
+| `run_cartload2` (PMTiles and Catalog) | chips × models |
 
 Name what each stage grows with rather than scaling the total. Widths and factor counts do not scale alike:
 `multi_prepare` runs once per (cohort, width), so more factor counts are nearly free and another width is not.
@@ -220,8 +208,8 @@ General rules; each one cost time on this run.
   tmux layers returned success, created no session and wrote no log. Copy a script file and give the launcher one
   path.
 - **Pin the working directory in the script, per job.** Every path given to `saw count` was absolute, but snakemake
-  creates its work directory relative to the current directory: a run launched from an inherited directory died
-  after 28 s with `PermissionError`, after about 40 min of data staging. With `--nolock`, two jobs that share a work
+  creates its work directory relative to the current directory: a run launched from an inherited directory failed
+  with `PermissionError` only after the data staging had finished. With `--nolock`, two jobs that share a work
   directory have nothing stopping them colliding.
 - **Move failed builds aside; do not delete them.** A superseded build is the comparison that shows what a fix
   bought.
@@ -263,14 +251,14 @@ General rules; each one cost time on this run.
 
 ```bash
 cartoagent info /path/to/run/cartl/<sample-id>
-cartoagent info /path/to/run/cartl/<sample-id> -g human.SOX2,quail.SOX2   # both species' copies are separate features
+cartoagent info /path/to/run/cartl/<sample-id> -g speciesA.SOX2,speciesB.SOX2   # both species' copies are separate features
 ```
 
 On this machine, point `-d` at the Run directory itself (`/path/to/run`, which holds `fic/` and `cartl/`) to use the
 fic route: commands read the FICTURE2 output directly, which is faster, and `--source pmtiles` reads the Catalog
 instead ([Which input allows what](../concepts/datasets.md#which-input-allows-what)).
 
-Uploading the Catalog to S3 is not a step of this guide: cartoagent never writes to S3
-(`docs/adr/0001-public-catalogs-only.md`). If you publish it, you do so yourself, with your own credentials.
+Uploading the Catalog to S3 is not a step of this guide: cartoagent never writes to S3; it
+writes only local files. If you publish it, you do so yourself, with your own credentials.
 
 To split the Sample into Tissue sections, follow `skills/section-identification/SKILL.md`.

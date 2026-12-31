@@ -127,8 +127,8 @@ words, unless the entry names the user or a research note.
 - The Runbook entry of the glossary changes: notebooks, not a script, reproduce a Runbook.
 - The Display item rule in `CLAUDE.md` and the shared format page `docs/reference/display-items-format.md`
   still describe the earlier Item folder (`scripts/`, `<name>.reproduce.md`, `inputs/`); they change when the
-  layout is built. cartoagent's Item folders then differ from miniagent's on purpose (the user confirmed,
-  2026-11-15), and the format page's "kept identical with miniagent" sentence is to be removed at that point. The
+  layout is built. cartoagent's Item folders then differ from the earlier toolkit's on purpose (the user confirmed,
+  2026-11-15), and the format page's "kept identical with the earlier toolkit" sentence is to be removed at that point. The
   page is not edited before, because it describes the code as it is.
 - The agent keeps working in the shell with commands; skills stay command chains.
 - Build order: groundwork (the Record fix, and the tunnel tests named in

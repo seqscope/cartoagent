@@ -29,7 +29,7 @@ The review queue is ordered by doubt (tier_of): 0 verifier-corrected, class disa
 another label, or an inherited verdict the audit disagreed with; 1 a former Unresolved label (or an inherited one
 without a name); 2 low confidence; 3 the rest. Within a tier, heavier labels come first.
 
-Page order (ported from carto-ops docs/review_prose.md): the decision object first (the name and verdict under
+Page order (ported from the earlier analysis code): the decision object first (the name and verdict under
 review, who last touched it, the Verifier's issue before the annotator's rationale it may undercut, both quoted
 verbatim), the discriminating evidence second (company, container, genes with lift-only genes flagged, maps, local
 probes), context last and labelled as context. Uncertainty is kept and verdicts are shown as written: a NOISE
@@ -75,11 +75,11 @@ ordering precomputed by an alluvial-ordering tool such as wompwomp), peel rounds
 coordinates, CartoScope ROI format) and queues it in VIEW_DIR/handoff.json; nothing is uploaded: `cartoagent
 cartoscope stage --roi` takes it from there, under the browser consent rules.
 
-Ported from carto-ops cartoops/annotview.py (page, notes and serve: _strict JSON, the loopback-only server with its
+Ported from the earlier analysis code (page, notes and serve: _strict JSON, the loopback-only server with its
 Host check, the PUT size cap; region mode: layers, region evidence, fine domains, bed rounds, the alluvial ordering
-check, the hand-off queue, and the page's map, compare, alluvial and ROI views), carto-ops
-scripts/factor_review_site.py (strict / lenient TSV reader, priority tiers, card order, lift-only flag, neighbours
-as links, probe section, CartoScope panel) and carto-ops-custom scripts/ms_review_site.py (tier reasons, one
+check, the hand-off queue, and the page's map, compare, alluvial and ROI views), the earlier analysis
+an earlier review-site script (strict / lenient TSV reader, priority tiers, card order, lift-only flag, neighbours
+as links, probe section, CartoScope panel) and the earlier analysis code (tier reasons, one
 embedded page, accept / rename / flag decisions); see PROVENANCE.tsv.
 """
 
@@ -109,12 +109,12 @@ REVIEW_STATE = "review_state.tsv"
 TEMPLATE = paths.PACKAGE_DIR / "templates" / "annotate" / "annotate.html"
 DATA_TOKEN = "__VIEW_DATA__"
 REGION_SLOT = "<!--__REGION_PANELS__-->"
-NOTES_MAX_BYTES = 4 << 20        # one PUT body (carto-ops annotview NOTES_MAX_BYTES)
+NOTES_MAX_BYTES = 4 << 20        # one PUT body (the earlier annotview NOTES_MAX_BYTES)
 MAX_EMBED_MB = 24.0              # CONVENTION: embedded map bytes per page; the rest are linked files
-PROBE_TOP = 8                    # CONVENTION: carto-ops probe section, a probe without an index shows on the cards
+PROBE_TOP = 8                    # CONVENTION: the earlier probe section, a probe without an index shows on the cards
                                  # of the labels in its top 8 by fraction
 PROBE_GENES = 15                 # display count: genes of the label listed per probe
-DEFAULT_PORT = 8765              # CONVENTION: carto-ops annotview serve
+DEFAULT_PORT = 8765              # CONVENTION: the earlier annotview serve
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 IMAGE_EXT = (".png", ".webp", ".jpg", ".jpeg")
 _JSON_ESCAPES = {"<": "\\u003c", ">": "\\u003e", "&": "\\u0026", " ": "\\u2028", " ": "\\u2029"}
@@ -125,11 +125,11 @@ REGION_DATA_ID = "region-data"
 REGIONS_NPZ = "regions.npz"      # the frame arrays the hand-off outlines regions from
 HANDOFF_NAME = "handoff.json"    # the hand-off queue
 HANDOFF_DIR = "handoff"
-HANDOFF_POST_MAX = 4096          # one POST body (carto-ops annotview)
+HANDOFF_POST_MAX = 4096          # one POST body (the earlier annotview)
 HANDOFF_MAX_BYTES = 400_000      # CONVENTION: one CartoScope Bookmark item (`cartoscope stage` flags larger files)
-HANDOFF_TOL_PITCH = 1.0          # CONVENTION: carto-ops annotview handoff: outlines simplified at one pitch
-REGION_GENES = 25                # display count: region-specific genes kept per region (carto-ops annotview)
-COMP_TOP = 5                     # display count: top factors / programs listed per region (carto-ops annotview)
+HANDOFF_TOL_PITCH = 1.0          # CONVENTION: the earlier annotview handoff: outlines simplified at one pitch
+REGION_GENES = 25                # display count: region-specific genes kept per region (the earlier annotview)
+COMP_TOP = 5                     # display count: top factors / programs listed per region (the earlier annotview)
 SKIP_UNIT_KINDS = ("satellite", "background")   # thin-unit kinds the home check leaves out (its own vocabulary)
 LAYER_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 #: A CartoScope Bookmark link: https on a CartoScope host (cartoscope.app or carto-scope.org, or a subdomain such as
@@ -158,7 +158,7 @@ UNIT_TEXT = {
 }
 
 
-# ---------------------------------------------------------------- TSV reader (carto-ops factor_review_site.tsv)
+# ---------------------------------------------------------------- TSV reader (the earlier review-site TSV)
 
 def tsv(path, strict=True):
     """Rows of a TSV as dicts. strict=True (machine-written tables): a short or long row refuses (exit 4) naming
@@ -271,7 +271,7 @@ def _sha(path):
 
 def read_verdicts(path):
     """{K: row} of a verdicts table, checked as a strict TSV first (a shifted row refuses) and then read by
-    annotate.verify.read_verdicts (this package's OUT.verdicts.tsv, carto-ops' verdicts_<arm>.tsv)."""
+    annotate.verify.read_verdicts (this package's OUT.verdicts.tsv, the earlier analysis's verdicts_<arm>.tsv)."""
     from cartoagent.annotate import verify as V
     tsv(path, strict=True)
     return {r["K"]: {k: unquote(v) for k, v in r.items()} for r in V.read_verdicts(path)}
@@ -349,7 +349,7 @@ def _evidence_block(evi, k):
 
 
 def _samples_block(evi, ev, ext):
-    """Presence of one label in each Sample of a Multi-sample dataset (carto-ops-custom ms_review_site's 'Presence
+    """Presence of one label in each Sample of a Multi-sample dataset (the earlier multi-sample review site's 'Presence
     by sample' and hosts table, from what `annotate evidence` records): the within-Sample share (the "samples"
     addition), whether cartloader's found_in lists the Sample, and the label's top genes within that Sample
     (markers_by_sample). None for a single Sample."""

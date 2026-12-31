@@ -1,4 +1,4 @@
-"""`cartoagent roi review build | merge` and cartoagent.review (ported from carto-ops percell_rois._selftest).
+"""`cartoagent roi review build | merge` and cartoagent.review (ported from the cartoagent-lite percell_rois selftest).
 
 Offline: a synthetic local Catalog (tests/helpers) supplies the catalogId; cell polygons come from small GeoJSON
 files or boundaries frames written here.
@@ -19,11 +19,11 @@ from helpers.frames import fake_boundaries
 
 def _fc(tmp_path, name="cells.geojson"):
     fc = {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"cell": "c1", "call": "osteoclast-type", "envclass": "bone-embedded",
+        {"type": "Feature", "properties": {"cell": "c1", "call": "type-A", "envclass": "edge",
                                            "depth": 300},
          "geometry": {"type": "MultiPolygon", "coordinates": [[[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]],
                                                               [[[20, 20], [21, 20], [21, 21], [20, 20]]]]}},
-        {"type": "Feature", "properties": {"cell": "c2", "call": "septoclast-like", "envclass": "mixed", "depth": 200},
+        {"type": "Feature", "properties": {"cell": "c2", "call": "type-B", "envclass": "mixed", "depth": 200},
          "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [5, 0], [5, 5], [0, 5]]]}}]}
     p = tmp_path / name
     p.write_text(json.dumps(fc))
@@ -36,9 +36,9 @@ def _sel(tmp_path, text, name="sel.tsv"):
     return p
 
 
-SEL = "cell\ttitle\treason\nc1\tOCB_spill_01\tmost matrix RNA\nc2\tSCL_hyp_01\tclean\n"
+SEL = "cell\ttitle\treason\nc1\tCLA_spill_01\thighest score\nc2\tCLB_ref_01\tclean\n"
 COLS = ["call", "envclass", "depth"]
-COLORS = {"OCB": "#3399FF", "SCL": "#FF9900"}
+COLORS = {"CLA": "#3399FF", "CLB": "#FF9900"}
 
 
 def _build(tmp_path, gj, sel, out, **kw):
@@ -60,7 +60,7 @@ def test_build_writes_rois_sheet_and_largest_fragment(tmp_path):
     gj, sel = _fc(tmp_path), _sel(tmp_path, SEL)
     rois, sheet, outputs = _build(tmp_path, gj, sel, tmp_path / "o", stage_js=True)
     assert [r["list_order"] for r in sheet] == [0, 1]
-    assert [r["title"] for r in rois] == ["OCB_spill_01", "SCL_hyp_01"] and rois[0]["color"] == "#3399FF"
+    assert [r["title"] for r in rois] == ["CLA_spill_01", "CLB_ref_01"] and rois[0]["color"] == "#3399FF"
     assert rois[0]["catalogId"] == "cat-x" and rois[0]["zoomLevel"] == 18
     ring = _ring(rois[0])
     assert len(ring) == 5 and ring[0] == ring[-1] and {tuple(p) for p in ring} == {(0, 0), (10, 0), (10, 10), (0, 10)}
@@ -70,30 +70,30 @@ def test_build_writes_rois_sheet_and_largest_fragment(tmp_path):
     assert sheet[1]["n_fragments"] == 1
     o = tmp_path / "o"
     assert (o / "stage_rois.js").read_text().startswith("window._roiUploadData = ")
-    assert sorted(p.name for p in (o / "per_roi").iterdir()) == ["00_OCB_spill_01.geojson", "01_SCL_hyp_01.geojson"]
+    assert sorted(p.name for p in (o / "per_roi").iterdir()) == ["00_CLA_spill_01.geojson", "01_CLB_ref_01.geojson"]
     assert json.loads((o / "rois_native.json").read_text()) == json.loads(json.dumps(rois))
     rows = _read(o / "verification_sheet.tsv")
     assert list(rows[0]) == R.SHEET_HEAD + COLS + R.SHEET_TAIL
-    assert rows[0]["envclass"] == "bone-embedded" and rows[0]["cell"] == "c1"
+    assert rows[0]["envclass"] == "edge" and rows[0]["cell"] == "c1"
     # each per-ROI file is a single-ROI wrapper cartoagent (and so punkst/pmpoint/CartoScope) reads
     from cartoagent import roi as roimod
-    r = roimod.load_roi(o / "per_roi" / "00_OCB_spill_01.geojson")
-    assert r.name == "OCB_spill_01" and r.area == pytest.approx(100.0)
+    r = roimod.load_roi(o / "per_roi" / "00_CLA_spill_01.geojson")
+    assert r.name == "CLA_spill_01" and r.area == pytest.approx(100.0)
 
 
 def test_group_prefix_keeps_class_colour(tmp_path):
     gj, sel = _fc(tmp_path), _sel(tmp_path, SEL)
     g, gsheet, _ = _build(tmp_path, gj, sel, tmp_path / "g", group="pv")
-    assert [r["title"] for r in g] == ["pv/OCB_spill_01", "pv/SCL_hyp_01"] and g[0]["color"] == "#3399FF"
-    assert gsheet[0]["title"] == "pv/OCB_spill_01"
+    assert [r["title"] for r in g] == ["pv/CLA_spill_01", "pv/CLB_ref_01"] and g[0]["color"] == "#3399FF"
+    assert gsheet[0]["title"] == "pv/CLA_spill_01"
     assert sorted(p.name for p in (tmp_path / "g" / "per_roi").iterdir()) == [
-        "00_pv_OCB_spill_01.geojson", "01_pv_SCL_hyp_01.geojson"]
+        "00_pv_CLA_spill_01.geojson", "01_pv_CLB_ref_01.geojson"]
     assert not (tmp_path / "g" / "stage_rois.js").exists()
 
 
 def test_selection_colour_wins_and_fallback(tmp_path):
     gj = _fc(tmp_path)
-    sel = _sel(tmp_path, "cell\ttitle\treason\tcolor\nc1\tOCB_a\t\t#123456\nc2\tXYZ_b\t\t\n")
+    sel = _sel(tmp_path, "cell\ttitle\treason\tcolor\nc1\tCLA_a\t\t#123456\nc2\tXYZ_b\t\t\n")
     rois, _, _ = _build(tmp_path, gj, sel, tmp_path / "o")
     assert rois[0]["color"] == "#123456" and rois[1]["color"] == R.FALLBACK_COLOR
 
@@ -105,23 +105,23 @@ def test_abut_order_is_deterministic_and_given_keeps_order(tmp_path):
         for k, x in (("a", 0), ("b", 100), ("c", 10))]}
     gj = tmp_path / "cells3.geojson"
     gj.write_text(json.dumps(fc))
-    sel = _sel(tmp_path, "cell\ttitle\treason\na\tOCB_x_01\t\nb\tOCB_x_02\t\nc\tOCB_x_03\t\n")
+    sel = _sel(tmp_path, "cell\ttitle\treason\na\tCLA_x_01\t\nb\tCLA_x_02\t\nc\tCLA_x_03\t\n")
     r3, s3, _ = _build(tmp_path, gj, sel, tmp_path / "o3", sheet_cols=[])
-    assert [r["title"] for r in r3] == ["OCB_x_01", "OCB_x_03", "OCB_x_02"]
+    assert [r["title"] for r in r3] == ["CLA_x_01", "CLA_x_03", "CLA_x_02"]
     assert [x["list_order"] for x in s3] == [0, 1, 2]
     assert sorted(p.name for p in (tmp_path / "o3" / "per_roi").iterdir()) == [
-        "00_OCB_x_01.geojson", "01_OCB_x_03.geojson", "02_OCB_x_02.geojson"]
+        "00_CLA_x_01.geojson", "01_CLA_x_03.geojson", "02_CLA_x_02.geojson"]
     again, _, _ = _build(tmp_path, gj, sel, tmp_path / "o3b", sheet_cols=[])
     assert [r["title"] for r in again] == [r["title"] for r in r3]
     r3g, _, _ = _build(tmp_path, gj, sel, tmp_path / "o3g", sheet_cols=[], order="given")
-    assert [r["title"] for r in r3g] == ["OCB_x_01", "OCB_x_02", "OCB_x_03"]
+    assert [r["title"] for r in r3g] == ["CLA_x_01", "CLA_x_02", "CLA_x_03"]
 
 
 def test_rebuild_removes_stale_per_roi_files(tmp_path):
     gj = _fc(tmp_path)
     _build(tmp_path, gj, _sel(tmp_path, SEL), tmp_path / "o", stage_js=True)
-    _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc2\tSCL_hyp_01\tclean\n", "sel1.tsv"), tmp_path / "o")
-    assert sorted(p.name for p in (tmp_path / "o" / "per_roi").iterdir()) == ["00_SCL_hyp_01.geojson"]
+    _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc2\tCLB_ref_01\tclean\n", "sel1.tsv"), tmp_path / "o")
+    assert sorted(p.name for p in (tmp_path / "o" / "per_roi").iterdir()) == ["00_CLB_ref_01.geojson"]
     assert not (tmp_path / "o" / "stage_rois.js").exists()
 
 
@@ -130,18 +130,18 @@ def test_numeric_ids_match_text_and_duplicates_refused(tmp_path):
         "type": "Polygon", "coordinates": [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]]}}]}
     gjn = tmp_path / "cells_num.geojson"
     gjn.write_text(json.dumps(fcn))
-    rn, sn, _ = _build(tmp_path, gjn, _sel(tmp_path, "cell\ttitle\treason\n7\tOCB_n_01\t\n"), tmp_path / "on",
+    rn, sn, _ = _build(tmp_path, gjn, _sel(tmp_path, "cell\ttitle\treason\n7\tCLA_n_01\t\n"), tmp_path / "on",
                        sheet_cols=[])
-    assert [r["title"] for r in rn] == ["OCB_n_01"] and sn[0]["cell"] == "7"
+    assert [r["title"] for r in rn] == ["CLA_n_01"] and sn[0]["cell"] == "7"
     gj = _fc(tmp_path)
     with pytest.raises(UserFixableError, match="c1"):
-        _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc1\tOCB_d_01\t\nc1\tOCB_d_02\t\n", "d.tsv"),
+        _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc1\tCLA_d_01\t\nc1\tCLA_d_02\t\n", "d.tsv"),
                tmp_path / "od")
     with pytest.raises(UserFixableError, match="unique"):
-        _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc1\tOCB_t\t\nc2\tOCB_t\t\n", "t.tsv"),
+        _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc1\tCLA_t\t\nc2\tCLA_t\t\n", "t.tsv"),
                tmp_path / "ot")
     with pytest.raises(UserFixableError, match="c9"):
-        _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc9\tOCB_t\t\n", "m.tsv"), tmp_path / "om")
+        _build(tmp_path, gj, _sel(tmp_path, "cell\ttitle\treason\nc9\tCLA_t\t\n", "m.tsv"), tmp_path / "om")
 
 
 def test_sheet_columns_required_empty_and_clash(tmp_path):
@@ -162,10 +162,10 @@ def test_sheet_columns_required_empty_and_clash(tmp_path):
 
 
 def test_parse_colors():
-    assert R.parse_colors("OCB=#3399FF, SCL=#ff9900") == {"OCB": "#3399FF", "SCL": "#ff9900"}
+    assert R.parse_colors("CLA=#3399FF, CLB=#ff9900") == {"CLA": "#3399FF", "CLB": "#ff9900"}
     assert R.parse_colors(None) == {}
     with pytest.raises(UserFixableError):
-        R.parse_colors("OCB:#3399FF")
+        R.parse_colors("CLA:#3399FF")
 
 
 def test_build_from_boundaries_frame(tmp_path):
@@ -235,7 +235,7 @@ def _filled(tmp_path, verdict="spillover"):
     _build(tmp_path, gj, sel, tmp_path / "o")
     rows = _read(tmp_path / "o" / "verification_sheet.tsv")
     for r in rows:
-        r["verdict"], r["note"] = verdict, "osteoblast next door"
+        r["verdict"], r["note"] = verdict, "neighbour's signal"
     filled = tmp_path / "filled.tsv"
     with open(filled, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter="\t")
@@ -247,12 +247,12 @@ def _filled(tmp_path, verdict="spillover"):
 def test_merge_by_cell_id(tmp_path):
     filled = _filled(tmp_path)
     cells = tmp_path / "cells.tsv"
-    cells.write_text("cell_id\tcall\nc1\tosteoclast-type\nc2\tseptoclast-like\nc3\tx\n")
+    cells.write_text("cell_id\tcall\nc1\ttype-A\nc2\ttype-B\nc3\tx\n")
     res = R.merge(filled, cells, tmp_path / "out.tsv")
     assert res["n_merged"] == 2 and res["verdicts"] == {"spillover": 2} and res["absent_from_table"] == []
     rows = _read(tmp_path / "out.tsv")
-    assert rows[0]["verdict"] == "spillover" and rows[2]["verdict"] == "" and rows[1]["roi_title"] == "SCL_hyp_01"
-    assert rows[0]["note"] == "osteoblast next door"
+    assert rows[0]["verdict"] == "spillover" and rows[2]["verdict"] == "" and rows[1]["roi_title"] == "CLB_ref_01"
+    assert rows[0]["note"] == "neighbour's signal"
 
 
 def test_merge_custom_id_col_numeric_ids_and_gz(tmp_path):

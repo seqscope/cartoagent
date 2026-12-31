@@ -126,7 +126,7 @@
         "cartloader_commit": "a8ca14b",
         "date": "2026-11-04"
       },
-      "ported_via": "miniagent/annotate.py (section 'cartloader port')"
+      "ported_via": "earlier analysis code (section 'cartloader port')"
     },
     "n_usable": 31,
     "family": "external",
@@ -466,7 +466,7 @@
   "output_checksums": [
     {
       "path": "common/02-annotation-evidence/results/scres1.evidence.json",
-      "sha256": "b50b58a2267223a66e4c27821588d3b3f0293713a3eb47e1eaa9ed92d638a74c",
+      "sha256": "8658d23c2302d6c1bf1f511116234836de627a9f5744785419d7ee8dc22f0f63",
       "size": 481318
     },
     {

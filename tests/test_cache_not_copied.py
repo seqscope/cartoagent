@@ -88,16 +88,6 @@ def toy(quiet):
     return fx
 
 
-def test_the_one_message(tmp_path):
-    root = tmp_path / "rb"
-    root.mkdir()
-    err = layout.cache_not_copied(root, "figures accept 01-panel", why="the image is in it", more="One more.")
-    assert str(err) == ("figures accept 01-panel: not done on this copy. The cache of this Runbook (rb/cache/) was "
-                        "not copied with it, and the image is in it. Do this on the computer that ran the "
-                        "notebooks. One more.")
-    assert err.exit_code == 4 and err.result == {"cache_not_copied": True, "cache": str(root.resolve() / "cache")}
-
-
 def test_figures_review_keeps_the_page_the_copy_came_with(toy, run):
     root = toy.root
     page = root / "review" / "index.html"

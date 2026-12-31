@@ -21,11 +21,11 @@ Why Python and not punkst (checked on punkst 0294f8d, 2026-11-03):
   reported beside it, both from cartoagent/stats.py (docs/adr/0002). Proposed to the punkst developers: write the
   union slice of conditional-de-region-pixel (one row per gene, all factors pooled); this command then wraps it.
 
-Method (carto-ops-custom scripts/roi_story.py de, scripts/roi_bins.py, scripts/roi_de.py):
+Method (from the earlier analysis code):
   - molecules: molecules.load_molecules without labels, on the Route of --source (docs/adr/0010): the Sample's
     genes_all PMTiles, or a local Run directory's tiled molecules (auto: those when present); a molecule counts in an
     ROI when it lies inside the polygon (edge points count, as punkst counts them). Control probes (Blank,
-    NegControl, ..., the roi_de.py pattern) are dropped from the genes and the library sizes unless
+    NegControl, ..., the earlier pattern) are dropped from the genes and the library sizes unless
     --keep-control-probes.
   - blocks: --block-um squares of the Sample's global grid (floor(x / block), floor(y / block)); each region's
     molecules are summed per block (an ROI's edge blocks hold only the molecules inside the ROI). Blocks are kept
@@ -34,11 +34,11 @@ Method (carto-ops-custom scripts/roi_story.py de, scripts/roi_bins.py, scripts/r
   - background (--background sampled): an area-weighted random sample of the tissue. The Sample's bbox is cut into
     --bg-box-um squares on the block grid (the side rounded to a whole number of blocks, so every block of a box
     is whole); the squares are visited in a seeded random order and the first --bg-boxes that hold molecules
-    outside ROI A are kept (rejection sampling of glass, as roi_bins.py draws zoom-18 tiles). Molecules inside ROI
-    A are left out of the background, so no molecule is in both groups (roi_de.py kept them; for a large ROI that
+    outside ROI A are kept (rejection sampling of glass, as the earlier code draws zoom-18 tiles). Molecules inside ROI
+    A are left out of the background, so no molecule is in both groups (the earlier code kept them; for a large ROI that
     biases the test towards no difference).
   - two ROIs that overlap: molecules in both are left out of both when there are at most max(10, 1e-4 x the
-    smaller region's molecules) of them (a shared edge); more is an error (roi_story.py).
+    smaller region's molecules) of them (a shared edge); more is an error (the earlier code).
   - tests, per gene with count_a + count_b >= --min-total: block = quasi-Poisson rate ratio over the blocks of both
     regions (exposure = the block's total count; Pearson dispersion pooled over both regions, floored at 1), so
     neighbouring molecules do not count as independent evidence; pooled = two-sided binomial test of count_a given
@@ -77,11 +77,11 @@ TIDY_COLS = ["gene", "count_a", "count_b", "cpm_a", "cpm_b", "log2fc", "dispersi
              "direction"]
 EXTRA_COLS = ["test", "log10p_block", "fdr_block", "log10p_pooled", "fdr_pooled"]
 TESTS = ("block", "pooled")
-#: Control probes (carto-ops-custom scripts/roi_de.py CONTROL): not genes, dropped from genes and library sizes.
+#: Control probes (the earlier analysis code CONTROL): not genes, dropped from genes and library sizes.
 CONTROL = re.compile(r"^(blank|negcontrol|negprb|neg_|sys|unassigned|deprecated|antisense|intergenic|"
                      r"falsecode|negative)", re.I)
 BG_LABEL = "background"
-SIG_FDR, SIG_LOG2FC = 0.05, 1.0   # the summary's count of strong genes (roi_story.py de_summary: q < 0.05, |log2fc| >= 1)
+SIG_FDR, SIG_LOG2FC = 0.05, 1.0   # the summary's count of strong genes (the earlier de_summary: q < 0.05, |log2fc| >= 1)
 
 
 def register(sub):
@@ -103,18 +103,18 @@ def register(sub):
                    help="compare the one -r ROI with an area-weighted random sample of the rest of the tissue")
     g.add_argument("--block-um", type=float, default=50.0,
                    help="block side in µm: the unit over which the dispersion is measured [50; INHERITED: the "
-                        "carto-ops-custom roi_story.py default, an author setting, not calibrated on a dataset]")
+                        "the earlier analysis code default, an author setting, not calibrated on a dataset]")
     g.add_argument("--test", choices=TESTS, default="block",
                    help="which test gives log10p, fdr and the summary [block]; the other is reported beside it")
     g.add_argument("--min-total", type=float, default=10.0,
-                   help="test a gene when count_a + count_b reaches this [10; INHERITED: the carto-ops-custom "
-                        "roi_story.py default, an author setting, not calibrated on a dataset]")
+                   help="test a gene when count_a + count_b reaches this [10; INHERITED: the earlier "
+                        "the earlier default, an author setting, not calibrated on a dataset]")
     g.add_argument("--bg-boxes", type=int, default=120,
-                   help="--background sampled: number of tissue boxes drawn [120; INHERITED: the carto-ops-custom "
-                        "roi_bins.py --bg-tiles default, a sampling size, not calibrated on a dataset]")
+                   help="--background sampled: number of tissue boxes drawn [120; INHERITED: the earlier "
+                        "the earlier code --bg-tiles default, a sampling size, not calibrated on a dataset]")
     g.add_argument("--bg-box-um", type=float, default=150.0,
                    help="--background sampled: box side in µm, rounded to a whole number of blocks [150; "
-                        "CONVENTION: about one zoom-18 PMTiles tile (152.9 µm), the unit roi_bins.py drew]")
+                        "CONVENTION: about one zoom-18 PMTiles tile (152.9 µm), the unit the earlier code drew]")
     g.add_argument("--seed", type=int, default=0, help="--background sampled: seed of the box order [0]")
     g.add_argument("--bg-label", default=BG_LABEL, help=f"name of the background group [{BG_LABEL}]")
     g.add_argument("--keep-control-probes", action="store_true",
@@ -252,7 +252,7 @@ def gene_tests(blocks_a, blocks_b, genes, label_a, label_b, min_total=10.0, test
 
 
 def drop_overlap(in_b_of_a, in_a_of_b, n_a, n_b, label_a, label_b):
-    """roi_story.py rule for two ROIs: molecules in both are left out of both when they are few (a shared edge),
+    """the earlier rule for two ROIs: molecules in both are left out of both when they are few (a shared edge),
     else an error. in_b_of_a: mask over A's molecules inside B (and in_a_of_b the reverse). Returns the counts."""
     overlap = int(max(in_b_of_a.sum(), in_a_of_b.sum()))
     if overlap > max(10, 1e-4 * min(n_a, n_b)):
@@ -292,7 +292,7 @@ def _blocks_table(groups, block_um):
 
 def _summary(t, label_a, label_b, test, top=12):
     """Totals, the number of strong genes (fdr < SIG_FDR, |log2fc| >= SIG_LOG2FC) by each test, and the top genes
-    of each side by the block z (roi_story.py de_summary)."""
+    of each side by the block z (the earlier de_summary)."""
     def strong(col, sign):
         return t[(t[f"fdr_{col}"] < SIG_FDR) & (sign * t["log2fc"] >= SIG_LOG2FC)]
 

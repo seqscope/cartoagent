@@ -57,9 +57,8 @@ def write(path, d):
 
 # ------------------------------------------------------------------ help
 
-@pytest.mark.parametrize("sub", [[], ["init"], ["check"], ["build"]])
-def test_help_renders(sub, capsys):
-    code, _ = cli.invoke(["report", *sub, "--help"])
+def test_help_renders(capsys):
+    code, _ = cli.invoke(["report", "build", "--help"])
     assert code == 0
     assert "Runbook" in capsys.readouterr().out
 

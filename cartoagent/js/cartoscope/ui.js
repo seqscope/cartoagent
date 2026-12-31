@@ -22,8 +22,8 @@
  * No dependencies: load before or after fiber.js (roi_io.js and flows.js need
  * both).
  *
- * Provenance: carto-ops js/cartoscope_ui.js @ 30c9b63 (itself consolidated from
- * the ficture2-spatial-analysis CartoScope skills); see PROVENANCE.tsv.
+ * Provenance: earlier analysis code by the same author (not distributed) (itself consolidated from
+ * earlier CartoScope skills by the same author (not distributed); see PROVENANCE.tsv.
  */
 (function () {
   'use strict';

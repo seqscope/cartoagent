@@ -71,8 +71,8 @@ fit_id, k, seeds and children [{id, factor, share, top, specific, n_seeds, stabl
 Values: GENES_SHOWN (specific genes listed per entry) is a display cut; persist (anatomy_gate passes) is read by
 the command from --persist or the Parameter file (INHERITED 2, as `annotate gate run`). No dataset value lives here.
 
-Ported from carto-ops cartoops/factor_catalog.py (lights, status, diff, rounds, stop, release) and the combine and
-stale parts of cartoops/subfactor.py; see PROVENANCE.tsv.
+Ported from the earlier analysis code (lights, status, diff, rounds, stop, release) and the combine and
+stale parts of the earlier analysis code; see PROVENANCE.tsv.
 """
 
 import csv

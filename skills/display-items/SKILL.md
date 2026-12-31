@@ -12,7 +12,7 @@ description: >
 **Scope in full.** Make figures, panels and tables in a Runbook from cartoagent draw / plot outputs, manage a set
 of figures at print size, and keep the images the user designates as display items that anyone can rebuild without
 an agent. Covers the panel plan first, one model per item, consistent names, colours and frames, legends from the
-data (`k_lists.py`), locators, the manuscript dot plot (`plot dotplot`, `plot crosstab --style dot`, `plot
+data (`k_lists.py`), locators, the multi-method dot plot (`plot dotplot`, `plot crosstab --style dot`, `plot
 marker-shares`), grouped maps and Sankeys, the file set (`.png/.pdf[.svg]`, `.caption.md`, `.message.md`), print
 size (`plot panel --print-width-mm`), the figures manifest (`figures status | check | build | assemble | legends`)
 and display items (`figures add | verify | accept | items`, never `python -c`). Use for "make a figure / panel /
@@ -110,6 +110,13 @@ never draw one with your own plotting code:
 - `plot marker-shares`: the share of each marker set's molecules in its matching labels per layer, from
   `composition --gene-sets`.
 
+**Any other result table** that already holds its numbers: `cartoagent plot table KIND TABLE` (bars, lines, forest,
+heatmap, volcano, box, violin, ridge, upset, scatter, points = a dot per replicate with the median), in place of a
+plotting script. The options name the columns: `cartoagent plot table points <table>.tsv --label K --value <column>
+--layer <layer> -d <ds> --show-n --print-width-mm 85 -o <out>`. `--where COL=V,V` keeps rows; `--layer` with `-d`, `--names` or `--colors LAYER:TSV` gives label numbers their names
+and colours; `--sort`, `--order`, `--xlim`, `--ylim` set the order and the axes. A volcano needs `--group` or
+`--p-max`: it never picks a cut-off itself. One chart per run; join them with `figures compose`. Nothing is tested.
+
 ## 5. Grouped maps and Sankeys
 
 For a method comparison with different label sets, agree a groups file with the user (skill
@@ -198,11 +205,27 @@ figures compose`, never with a layout script of your own:
 
 ```bash
 cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
-    --letters --width-mm 180 --max-height-mm 240 --dpi 600 --format png,tiff -o <out>
+    --letters --format png,pdf --pdf vector -o <out>
 ```
 
 - Each `--row` is one row, left to right; `<b>.png+<c>.png` is one cell with b above c. The cells of a row get
   one height and fill the page width. Images are resized only: nothing is stretched or redrawn.
+- **The page is US letter** (margins 5.08 mm, 2.54 mm at the top) unless `--page-size a4|WIDTHxHEIGHT` names another
+  one. It always has its full size: panels start at the top margin and are made smaller when they are too tall. For a
+  strip or panel that goes on another page give `--width-mm` (180 for a journal page): with `--width-mm` or
+  `--max-height-mm` and no `--page-size` the file is as large as its panels.
+- `--tag '<text>'` writes any text (`\n` starts a new line) in a box at a corner of the page, shaded and at the top
+  right unless `--tag-style` says otherwise (`reference/figure-spec.md`, *The tag of a page*); the panels keep clear
+  of it. `--margin-mm 5,top=3` sets the margins.
+- `--panel-size own` keeps every panel at its printed size, so its text keeps its size (the image needs a dpi, or
+  `|width=MM`); `own-fill` then resizes each row as a whole to the page width.
+- In `--row`, `2:<a>.png,<b>.png` sets the gap of that row; after an image `|letter=X` gives it its own letter,
+  `|letter=` none (a panel that brings its own), and with `own` or `own-fill` `|left=MM`, `|right=MM` keep room beside
+  it. Quote a row that holds `|`. `--letter-place corner` draws the letters on the corners of the images.
+- With `--pdf vector` on a fixed page the command says how small the smallest text is and warns below 5 pt: draw
+  that panel larger or with larger text.
+- One page style for all figures of a Runbook goes in a Figure spec under `figures compose:`
+  (`reference/figure-spec.md`, *A page style*).
 - Draw the panels with `--trim` (every `cartoagent plot ...` and `cartoagent sankey`; `--trim-margin-mm` keeps a
   margin), so that no panel brings a blank border of its own and `--gap-mm` alone sets every gap. A set width
   (`--print-width-mm`, `--total-width-mm`) is still met, text sizes stay as given, and a blank `--title ''` takes
@@ -216,7 +239,7 @@ cartoagent figures compose --row <a>.png,<b>.png+<c>.png --row <d>.png \
   (its letters are then white).
 - `--letters` puts A, B, C ... above the top left corner of each image, row by row (`--letters D` starts at D).
   A panel that already carries its letter needs none here: do not letter twice.
-- `--max-height-mm` makes a page that is too tall narrower until it fits. The result lists each image with the
+- `--max-height-mm` makes panels that are too tall narrower until they fit. The result lists each image with the
   pixels per inch at which it is shown, and warns when an image is enlarged: then draw that panel larger or
   finer, do not lower the page's quality silently.
 - `--format png,pdf,tiff` names the files written. The PDF is by default the PNG page as one image, stored

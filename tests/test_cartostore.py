@@ -9,6 +9,7 @@ import pytest
 
 from cartoagent import cartostore, dataset as D
 from cartoagent.errors import UserFixableError
+from helpers import live
 from test_dataset import _skip_network, env, store  # noqa: F401  (fixtures)
 
 
@@ -73,7 +74,7 @@ def test_remote_index_cache_and_offline(store, monkeypatch, caplog):
 
 @pytest.mark.network
 def test_network_index(env):
-    kind, row = cartostore.lookup("xenium-human-kidney-igan-healthy-multisample-20260717")
+    kind, row = cartostore.lookup(live.MULTISAMPLE)
     assert kind == "multisample" and row["multisample"].endswith("multi-catalog.yaml")
     hits = cartostore.search("kidney igan", multisample=True)
-    assert "xenium-human-kidney-igan-healthy-multisample-20260717-igan" in set(hits["id"])
+    assert live.MULTISAMPLE_IGAN in set(hits["id"])

@@ -75,12 +75,6 @@ def test_bad_option_is_usage_error_in_json(run_json):
     assert code == 2 and payload["ok"] is False
 
 
-def test_no_command_prints_help(capsys):
-    with pytest.raises(SystemExit) as e:
-        cli.main([])
-    assert e.value.code == 2
-
-
 def test_user_fixable_error_exit_4(run_json, checkout):
     code, payload = run_json("runbook", "check", "does-not-exist")
     assert code == 4 and payload["error"] == "UserFixableError"

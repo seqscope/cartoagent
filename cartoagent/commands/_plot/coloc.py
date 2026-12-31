@@ -40,7 +40,7 @@ Writes OUT.coloc.pdf/.png, OUT.coloc.tsv (the cells and the counts it drew), OUT
 OUT.coloc.plot.provenance.json. The earlier name `plot coexp` is an alias: it draws the same figure and writes
 OUT.coexp.* as it always did, so that a notebook written with it stays up to date.
 
-Layout ported from miniagent results/fig3/round5/script/items/figS3_nmj_cooccurrence.py (panel b); PROVENANCE.tsv.
+Layout ported from the earlier analysis code (panel b); PROVENANCE.tsv.
 """
 
 import logging
@@ -103,7 +103,8 @@ def register(sub):
                     "writes the .pdf, the table it drew (OUT.coloc.tsv) and a caption. `plot coexp` is the earlier "
                     "name of this command; it still works and writes OUT.coexp.* as before.",
         **FC.help_example("plot coloc"))
-    PL._common(p, KIND, in_help="OUT.calls.tsv from `cartoagent coloc calls`",
+    PL._common(p, KIND, in_help="OUT.calls.tsv from `cartoagent coloc calls` (several: different focus labels or "
+                                "different regions)",
                out_help="output prefix; writes <out>.coloc.pdf/.png/.tsv/.caption.md and "
                         "<out>.coloc.plot.provenance.json (default: the input without .calls.tsv)")
     for a in p._actions:                       # say which label mode gives the 'K name' of the other print figures

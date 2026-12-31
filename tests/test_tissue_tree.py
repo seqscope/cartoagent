@@ -1,18 +1,14 @@
 """cartoagent.tissue.tree on synthetic data (offline; numpy default_rng with fixed seeds).
 
-Ported from carto-ops tests/test_tree_regions.py (13 tests) with the carto-ops `pup_xenium5k` profile replaced by a
+Ported from the earlier analysis code (13 tests) with the earlier `pup_xenium5k` profile replaced by a
 Parameter file written here (the profile's tree_regions values plus the kit gap-rule keys and peel.dense_frac, marked
 INHERITED); no dataset values ship in the package. The tree_route checks are rewritten against run_tree's output
 contract (the pipeline does the config rewriting): files, chosen-lambda lookup, region files in hex-file order, one
 seed, refusals before any output, NO-CLEAN-CUT as a result, exit 3 with choices, determinism.
 
-  - ward_tree: with every pair linked its merge heights are scipy's Ward heights and the sum of d^2 / 2 is the total
-    sum of squares; two strips 3 pitch apart give two fragments, every merge joins clusters sharing an edge, a 2-row
-    fragment has no merges
-  - prune_path: full coverage at every lambda, some lambda gives the two tissues, regions nest, small fragments are
-    one region each
-  - sym_match / rand_index; class_cut on serial near-copies; consensus alignment; harmonize statuses; choose_lambda
-  - build on two offset copies of a 6 x 6-block slide (24 tissues, K = 25 seeds, factor 24 technical in copy 2 only)
+The algorithm (ward_tree, prune_path, sym_match, class_cut, consensus alignment, choose_lambda, build on two
+sections) is tested in lite (lite/tests/test_tree_regions.py); the tests here cover run_tree's contract, its
+refusals and the Parameter file (exit 4 for a missing value).
 """
 import json
 import os
@@ -21,7 +17,7 @@ import numpy as np
 import pytest
 
 from cartoagent import hexgrid, params as PM
-from cartoagent.errors import AmbiguousError, UserFixableError
+from cartoagent.errors import UserFixableError
 from cartoagent.tissue import tree as TR
 
 QUIET = lambda m: None  # noqa: E731
@@ -29,7 +25,7 @@ NB, BS, PITCH, KF, NT = 6, 9, 18.0, 25, 24       # blocks per side, hexagons per
 NG = 60                                          # tissue genes g0..g59; then the technical genes
 TECH = ["Rpl1", "Rpl2", "Rpl3", "Rps1", "Rps2", "mt-Co1", "mt-Nd1", "Rplp9"]
 
-SRC = "carto-ops data/profiles/pup_xenium5k (test fixture, not a cartoagent default)"
+SRC = "the earlier analysis code (test fixture, not a cartoagent default)"
 import copy  # noqa: E402
 
 from helpers.tissue import TREE_PUP  # noqa: E402  (shared with the other tissue tests)
@@ -62,11 +58,6 @@ def PS(pup):
 
 
 @pytest.fixture(scope="module")
-def LAMS(PS):
-    return PS["lams"]
-
-
-@pytest.fixture(scope="module")
 def TECHS(pup):
     return TR.tech_settings(pup)
 
@@ -77,155 +68,9 @@ def lattice(n, pitch=PITCH):
 
 
 # ------------------------------------------------------------------ ward_tree --------------------------------------
-def test_ward_matches_scipy():
-    from scipy.cluster.hierarchy import ward
-    rng = np.random.default_rng(0)
-    X = np.r_[rng.normal(0, 0.3, (20, 4)), rng.normal(1, 0.3, (20, 4))]
-    xy = rng.random((40, 2))
-    frags = TR.ward_tree(X, xy, 10.0)
-    assert len(frags) == 1
-    rows, ch, d = frags[0]
-    assert ch.shape == (39, 2) and d.shape == (39,)
-    Z = ward(X[rows])
-    assert np.allclose(np.sort(d), np.sort(Z[:, 2]), rtol=1e-9)
-    sse = ((X - X.mean(0)) ** 2).sum()
-    assert abs((d ** 2 / 2).sum() - sse) < 1e-9 * sse
-    assert set(ch.ravel().tolist()) == set(range(2 * 40 - 2)), "every node but the root is merged exactly once"
-
-
-def test_ward_connectivity():
-    from scipy.spatial import cKDTree
-    rng = np.random.default_rng(0)
-    x, y, ii, jj = lattice(12)
-    keep = (jj < 4) | (jj >= 7)                       # two strips ~3 pitch apart
-    xy = np.column_stack([x, y])[keep]
-    xy = np.r_[xy, [[1000.0, 1000.0], [1000.0 + PITCH, 1000.0]]]     # a 2-row fragment far away
-    X = rng.random((len(xy), 3))
-    frags = TR.ward_tree(X, xy, TR.LINK * PITCH)
-    assert sorted(len(f[0]) for f in frags) == [2, 48, 60]
-    edges = set(map(tuple, cKDTree(xy).query_pairs(r=TR.LINK * PITCH, output_type="ndarray").tolist()))
-    for rows, ch, d in frags:
-        if len(rows) == 2:
-            assert ch.shape == (0, 2) and d.shape == (0,), "a 2-row fragment has no merges"
-            continue
-        m = len(rows)
-        members = {i: {int(rows[i])} for i in range(m)}
-        for s, (a, b) in enumerate(ch):
-            A, B = members.pop(int(a)), members.pop(int(b))
-            assert any((min(p, q), max(p, q)) in edges for p in A for q in B), f"merge {s} joins clusters with no edge"
-            members[m + s] = A | B
-        assert len(members) == 1
-
-
 # ------------------------------------------------------------------ prune_path -------------------------------------
-def test_prune_path(LAMS):
-    rng = np.random.default_rng(0)
-    n = 60
-    X = np.r_[rng.normal(0, .05, (30, 3)), rng.normal(1, .05, (30, 3))]
-    xy = np.column_stack([np.arange(n) * PITCH, np.zeros(n)])
-    frags = TR.ward_tree(X, xy, TR.LINK * PITCH)
-    assert len(frags) == 1 and len(frags[0][1]) == n - 1
-    frags = frags + [(np.array([n]), np.zeros((0, 2), np.int64), np.zeros(0)),
-                     (np.array([n + 1, n + 2]), np.zeros((0, 2), np.int64), np.zeros(0))]
-    lab, rr = TR.prune_path(frags, 1.0, LAMS)
-    L = len(LAMS)
-    assert lab.shape == (L, n + 3) and (lab >= 0).all(), "coverage at every lambda"
-    lab = lab[:, np.argsort(rr)]
-    two = [li for li in range(L) if len(np.unique(lab[li, :n])) == 2]
-    assert two, "some lambda gives exactly the two tissues"
-    T = lab[two[0], :n]
-    assert len(np.unique(T[:30])) == 1 and len(np.unique(T[30:])) == 1 and T[0] != T[-1]
-    for li in range(1, L):
-        fine, coarse = lab[li - 1], lab[li]
-        for r in np.unique(fine):
-            assert len(np.unique(coarse[fine == r])) == 1, f"lambda {li}: a finer region spans two coarser ones"
-    for li in range(L):
-        assert lab[li, n + 1] == lab[li, n + 2] and lab[li, n] != lab[li, n + 1]
-        assert not np.isin(lab[li, n:], lab[li, :n]).any()
-    R = TR.region_path({0: frags[:1], 1: frags[1:]}, n + 4, 1.0, LAMS)   # row n + 3 is in no tree
-    assert R.shape == (L, n + 4) and (R[:, :n + 3] >= 0).all() and (R[:, n + 3] == -1).all()
-    assert all(not np.isin(R[li, n:n + 3], R[li, :n]).any() for li in range(L)), "sections get disjoint region ids"
-
-
-def test_section_trees_skip(PS):
-    rng = np.random.default_rng(0)
-    x, y, _, _ = lattice(10)
-    xy = np.r_[np.column_stack([x, y]), np.column_stack([x[:10], y[:10]]) + 5000.0]
-    sec = np.r_[np.zeros(100, int), np.ones(10, int)]
-    C = rng.dirichlet(np.ones(5), len(xy))
-    intis = np.ones(len(xy), bool)
-    intis[5] = False
-    trees, skipped = TR.section_trees(C, xy, sec, intis, PITCH, min_rows=PS["min_section_rows"])
-    assert list(trees) == [0] and skipped == {1: 10}
-    rows = np.concatenate([f[0] for f in trees[0]])
-    assert sorted(rows.tolist()) == [i for i in range(100) if i != 5], "tree rows = the section's in-tissue rows"
-
-
 # ------------------------------------------------------------------ sym_match / rand_index ---------------------------
-def test_sym_match_rand():
-    L = np.r_[np.zeros(30, int), np.ones(30, int)]
-    assert TR.sym_match(L, L) == (1.0, 1.0)
-    assert TR.sym_match(L, np.zeros(60, int))[0] < 1
-    s, cov = TR.sym_match(np.array([0, 0, -1]), np.array([-1, 0, 0]))
-    assert abs(s - 1 / 3) < 1e-9 and abs(cov - 1 / 3) < 1e-9
-    big = np.r_[np.zeros(45, int), np.ones(15, int)]
-    small = np.full(60, -1)
-    small[:10] = 0
-    s, cov = TR.sym_match(big, small)
-    assert s < 0.3 and abs(cov - 10 / 60) < 1e-12
-    assert np.isnan(TR.sym_match(np.full(4, -1), np.zeros(4, int))[0])
-    rng = np.random.default_rng(0)
-    a = rng.integers(0, 5, 200)
-    perm = rng.permutation(5) + 10
-    assert TR.rand_index(a, perm[a]) == 1.0
-    assert TR.rand_index(a, rng.integers(0, 5, 200)) < 0.9
-    a, b = np.array([0, 0, 1, 1, 2]), np.array([0, 0, 0, 1, 1])
-    pairs = [(i, j) for i in range(5) for j in range(i + 1, 5)]
-    want = sum((a[i] == a[j]) == (b[i] == b[j]) for i, j in pairs) / len(pairs)
-    assert abs(TR.rand_index(a, b) - want) < 1e-12
-
-
 # ------------------------------------------------------------------ class_cut ----------------------------------------
-def serial_profiles():
-    rng = np.random.default_rng(0)
-    T, S, U = 30, 3, 10
-    base = rng.gamma(0.3, 1.0, (T, 24))
-    base = 0.3 * base.mean(0) + 0.7 * base
-    P = np.vstack([np.vstack([base * np.exp(0.1 * rng.standard_normal(base.shape)), rng.gamma(0.3, 1.0, (U, 24))])
-                   for _ in range(S)])
-    return P, np.repeat(np.arange(S), T + U), T, S, U
-
-
-def test_class_cut_serial_collapse():
-    P, s, T, S, U = serial_profiles()
-    w, C = TR.gap_cut(P, GAP, sections=s)
-    c, _ = TR.class_cut(P, s, GAP)
-    nw = len(np.unique(TR.kit_classes(C, w)))
-    nc = len(np.unique(TR.kit_classes(C, c)))
-    assert abs(nc - (T + S * U)) <= 2 and nw < nc - 10, (w, nw, c, nc)
-    c2, _, info = TR.class_cut(P, s, GAP, detail=True)
-    assert c2 == c and info["rule"] == "cross-section" and info["own_cut"] == w and info["cross_cut"] == c, info
-    assert info["own_band"] > 0 and info["cross_band"] > 0
-    # the own-section rule finds no cut (6 tissues x 3 copies + 9 one-section regions): the cross-section rule's cut
-    rng = np.random.default_rng(0)
-    b6 = rng.gamma(0.3, 1.0, (6, 24))
-    b6 = 0.3 * b6.mean(0) + 0.7 * b6
-    P6 = np.vstack([b6 * np.exp(0.1 * rng.standard_normal(b6.shape)) for _ in range(3)] + [rng.gamma(0.3, 1.0, (9, 24))])
-    s6 = np.r_[np.repeat(np.arange(3), 6), np.zeros(9, int)]
-    c6, _, i6 = TR.class_cut(P6, s6, GAP, detail=True)
-    assert TR.gap_cut(P6, GAP, sections=s6)[0] is None and c6 is not None, (c6, i6)
-    assert i6["rule"] == "cross-section" and i6["own_cut"] is None and i6["cross_cut"] == c6
-
-
-def test_class_cut_single_section_unchanged():
-    P, _, T, _, U = serial_profiles()
-    P1 = P[:T + U]
-    s1 = np.zeros(len(P1), int)
-    assert TR.class_cut(P1, s1, GAP)[0] == TR.gap_cut(P1, GAP, sections=s1)[0]
-    info = TR.class_cut(P1, s1, GAP, detail=True)[2]
-    assert info["cross_cut"] is None and info["cross_band"] is None and info["rule"] in ("own-section", None)
-
-
 def test_gap_rule_hand_case():
     """The kit gap rule on a hand-built nearest-neighbour list: a wide gap between 0.95 and 0.70 with even spacing
     elsewhere is the cut; fewer than band_min regions in the band is no cut."""
@@ -237,94 +82,7 @@ def test_gap_rule_hand_case():
 
 
 # ------------------------------------------------------------------ consensus ----------------------------------------
-def test_consensus_alignment():
-    rng = np.random.default_rng(0)
-    N, K, G = 500, 8, 40
-    M1 = rng.gamma(0.5, 1.0, (K, G))
-    M1 /= M1.sum(1, keepdims=True)
-    P1 = rng.dirichlet(np.ones(K) * 0.5, N)
-    P, M, perms = [P1], [M1], []
-    for _ in range(2):
-        pm = rng.permutation(K)
-        Pk = np.zeros_like(P1)
-        Pk[:, pm] = P1 + rng.normal(0, 0.01, P1.shape)
-        Mk = np.zeros_like(M1)
-        Mk[pm] = M1 * np.exp(rng.normal(0, 0.05, M1.shape))
-        P.append(Pk)
-        M.append(Mk)
-        perms.append(pm)
-    C, got = TR.consensus(P, M)
-    assert np.array_equal(got[0], np.arange(K))
-    for k in (1, 2):
-        assert np.array_equal(got[k], perms[k - 1])
-    assert np.abs(C - P1).max() < 0.05
-    with pytest.raises(AssertionError):
-        TR.consensus([P1, P1[:10]], [M1, M1])
-    # one seed: the consensus is that seed and seed agreement is not measured
-    C1, p1 = TR.consensus([P1], [M1])
-    assert np.array_equal(C1, P1) and len(p1) == 1
-    assert TR.seed_agreement([P1], [M1], p1, floor=0.8, refuse=0.6) == TR.NOT_MEASURED_ONE_SEED
-
-
 # ------------------------------------------------------------------ harmonize ----------------------------------------
-def region_fixture(rng, T=24, per=3, sections=2, rows=12):
-    base = np.ones((T, T)) + 6 * np.eye(T)
-    reg, sec, comp = [], [], []
-    rid = 0
-    for q in range(sections):
-        for t in range(T):
-            for _ in range(per if t < T // 2 else 1):
-                p = base[t] * np.exp(rng.normal(0, 0.12, T))
-                comp.append(np.tile(p / p.sum(), (rows, 1)))
-                reg += [rid] * rows
-                sec += [q] * rows
-                rid += 1
-    return np.array(reg), np.array(sec), np.vstack(comp)
-
-
-def test_harmonize_status(PS):
-    rng = np.random.default_rng(0)
-    reg, sec, comp = region_fixture(rng)
-    cls, st = TR.harmonize(reg, sec, comp, 10, maxreg=5, gap=GAP)
-    assert st.startswith("too many regions (") and (cls == -1).all()
-    m = reg < 15
-    cls, st = TR.harmonize(reg[m], sec[m], comp[m], 10, maxreg=PS["maxreg"], gap=GAP)
-    assert st == "no clean cut" and (cls == -1).all(), st
-    cls, st = TR.harmonize(reg, sec, comp, 10, maxreg=PS["maxreg"], gap=GAP)
-    assert st.startswith("cut 0.") and st.endswith(f"{len(np.unique(cls[cls >= 0]))} classes"), st
-    cls2, st2 = TR.harmonize(reg, sec, comp, 13, maxreg=PS["maxreg"], gap=GAP)   # every region below min_hex
-    assert st2 == "no clean cut" and (cls2 == -1).all()
-
-
-def test_choose_lambda_refuses():
-    rows = [dict(lam=10.0, regions=500, kept_regions=30, cut=0.9, classes=12, status="cut 0.900, 12 classes"),
-            dict(lam=100.0, regions=40, kept_regions=30, cut=None, classes=0, status="no clean cut")]
-    assert TR.choose_lambda(rows, 10) == 10.0
-    with pytest.raises(TR.LambdaChoice) as ei:
-        TR.choose_lambda(rows, 40)
-    e = ei.value
-    assert "lambda 10:" in str(e) and "lambda 100:" in str(e) and "no clean cut" in str(e)
-    assert isinstance(e, AmbiguousError) and e.exit_code == 3 and e.choices == ["--lam 10 (12 classes)"]
-
-    def r(lam, ncl, cut=0.5):
-        return dict(lam=lam, regions=ncl * 3, kept_regions=ncl * 2, cut=cut, classes=ncl, status=f"{ncl} classes")
-    rows = [r(10.0, 160), r(100.0, 80), r(1000.0, 40), r(10000.0, 20), r(100000.0, 60, cut=None)]
-    assert TR.choose_lambda(rows, target_classes=60) == 100.0
-    assert TR.choose_lambda(rows, target_classes=1000) == 10.0
-    assert TR.choose_lambda(rows, 500, target_classes=20) == 10000.0
-    assert TR.choose_lambda([r(10.0, 20), r(100.0, 80)], target_classes=40) == 100.0
-    assert TR.choose_lambda([r(10.0, 9), r(100.0, 4)], target_classes=6) == 100.0      # an exact tie
-    fine_side = [r(10.0, 75), r(100.0, 160), r(1000.0, 114), r(10000.0, 54), r(100000.0, 30)]
-    assert TR.choose_lambda(fine_side, target_classes=80) == 1000.0, "picked the fine-side collapse"
-    assert TR.choose_lambda(fine_side, target_classes=200) == 100.0
-    coarse_up = [r(100.0, 160), r(1000.0, 78), r(10000.0, 33), r(100000.0, 15), r(1e6, 20), r(1e7, 34)]
-    assert TR.choose_lambda(coarse_up, target_classes=40) == 10000.0, "picked the coarse-end uptick"
-    wiggle = [r(100.0, 160), r(1000.0, 112), r(10000.0, 114), r(100000.0, 54), r(1e6, 30)]
-    assert TR.choose_lambda(wiggle, target_classes=60) == 100000.0, "a wiggle cut the branch short"
-    with pytest.raises(TR.TreeError, match="lambda 10:"):
-        TR.choose_lambda([r(10.0, 0, cut=None)], target_classes=40)
-
-
 # ------------------------------------------------------------------ the synthetic slide -----------------------------
 def write_slide(d, seed=0, copies=2, drop_seed3=0.0, seeds=(1, 2, 3)):
     """Offset copies of a 6 x 6-block slide (BS x BS hexagons per block) as a `fit prep` directory (hex.txt, hex.json,
@@ -413,127 +171,6 @@ def slide(tmp_path_factory):
 def built(slide, pup):
     d, S = slide
     return build(d, f"{d}/tree", pup)
-
-
-def test_build_two_sections(slide, built, pup, PS, LAMS, TECHS):
-    d, S = slide
-    r = built
-    n = len(S["x"])
-    rep = json.load(open(r["report"]))
-    assert r["outcome"] == rep["outcome"] == "chosen"
-    assert r["excluded_factors"] == [NT] and rep["excluded_factors"] == [NT]
-    assert rep["seed_alignment"].keys() == {"seed2", "seed3"} and rep["sections_skipped"] == {}
-    rows = r["lambda_rows"]
-    ok = [x["lam"] for x in rows if x["cut"] is not None and x["classes"] >= 20]
-    assert r["lam"] == max(ok) and np.isclose(LAMS, r["lam"]).any()
-    # target_classes: the lambda choose_lambda picks for that target, recorded in tree_report.json
-    rt = build(d, f"{d}/tree_target", pup, target_classes=10)
-    assert rt["lam"] == TR.choose_lambda(rt["lambda_rows"], target_classes=10)
-    assert json.load(open(rt["report"]))["settings"]["target_classes"] == 10
-    with pytest.raises(TR.TreeError, match="needs lam='auto'"):
-        build(d, f"{d}/tree_bad", pup, lam=float(LAMS[5]), target_classes=10)
-    lp = [ln.rstrip("\n").split("\t") for ln in open(f"{d}/tree/lambda_path.tsv")]
-    assert lp[0] == list(TR.LAMBDA_COLS) and lp[0][:6] == ["lam", "regions", "kept_regions", "cut", "classes", "status"]
-    assert len(lp) == len(LAMS) + 1 and all(len(ln) == len(TR.LAMBDA_COLS) for ln in lp)
-    ch = [ln for ln in lp[1:] if np.isclose(float(ln[0]), r["lam"], rtol=1e-5)][0]
-    assert ch[6] in ("own-section", "cross-section") and rep["cut_rule"]["rule"] == ch[6]
-    # region files: every hex row in file order, the peel format
-    z = np.load(r["rows"])
-    assert set(z.files) == {"x", "y", "bed", "intissue", "round"} and len(z["bed"]) == n
-    assert np.allclose(z["x"], S["x"] + 0.3 * PITCH, atol=1e-2) and z["bed"].dtype == np.int32
-    assert (z["round"] == 0).all() and z["intissue"].mean() > 0.95
-    beds = [ln.rstrip("\n").split("\t") for ln in open(r["beds"])]
-    assert beds[0] == ["bed", "stable", "n_hex", "n_rows", "n_sections", "top_factors", "top_genes"]
-    ids = [int(b[0]) for b in beds[1:]]
-    assert ids == sorted(np.unique(z["bed"][z["bed"] >= 0]).tolist())
-    assert all(b[1] == "1" and int(b[2]) > 0 for b in beds[1:])
-    # 24 classes, one per tissue, each spanning both copies
-    assert r["classes"] == NT and len(ids) == NT
-    bed = z["bed"]
-    for b in ids:
-        m = bed == b
-        t = np.bincount(S["tis"][m]).argmax()
-        assert (S["tis"][m] == t).mean() > 0.95
-        assert set(np.unique(S["copy"][m]).tolist()) == {0, 1}, f"class {b} in one copy only"
-    assert len({np.bincount(S["tis"][bed == b]).argmax() for b in ids}) == NT
-    assert (bed >= 0).mean() > 0.9
-    # top genes include the tissue's markers
-    for b in beds[1:]:
-        m = bed == int(b[0])
-        t = np.bincount(S["tis"][m]).argmax()
-        top = b[6].split(", ")
-        mk = {S["feats"][j] for j in S["markers"][t]}
-        assert len(top) == 6 and len(mk & set(top)) >= 5, (top, mk)
-        assert int(b[4]) == 2 and b[5].startswith("F")
-    cl = [ln.rstrip("\n").split("\t") for ln in open(r["classes_tsv"])]
-    assert cl[0] == ["class", "n_hex", "n_regions", "n_sections", "sections", "top_factors", "top_genes"]
-    assert len(cl) == NT + 1 and all(c[4] == "0,1" for c in cl[1:])
-    for j in rep["neighbour_lams"]:
-        assert os.path.exists(f"{d}/tree/tree_{TR.lam_tag(j)}_rows.npz")
-        assert os.path.exists(f"{d}/tree/classes_{TR.lam_tag(j)}.tsv")
-    # the technical factor: found on two sections, nothing on one; a gene list without enough hits finds nothing
-    _, hx, hy, _ = TR.read_hex_index(f"{d}/hex.txt")
-    res, mod = seed_files(d)
-    P, M, genes = TR.load_seeds(res, mod, hx, hy, TR.RESULTS_JOIN * PITCH, k=KF, missing_max=PS["missing_max"])
-    C, _ = TR.consensus(P, M)
-    assert genes == S["feats"]
-    assert TR.technical_factors(C, S["copy"], genes, M[0], **TECHS) == [NT]
-    assert TR.technical_factors(C, np.zeros(n, int), genes, M[0], **TECHS) == []
-    assert TR.technical_factors(C, S["copy"], genes, M[0], **dict(TECHS, regex=r"^mt-", extra=())) == []
-    Ce = C.copy()                                    # used evenly by both sections: not enriched -> kept
-    Ce[:, NT] = C[S["copy"] == 1, NT].mean()
-    tids, info = TR.technical_factors(Ce, S["copy"], genes, M[0], detail=True, **TECHS)
-    assert tids == [] and not info[NT]["excluded"] and info[NT]["usage_shares"][0] >= 0.49
-    assert abs(info[NT]["enrichment"] - 1) < 0.05 and info[NT]["hits"] >= TECHS["min_hits"]
-    big = np.r_[np.flatnonzero(S["copy"] == 1), np.flatnonzero(S["copy"] == 0)[::4]]   # confined to ~80 % of rows
-    tids, info = TR.technical_factors(C[big], S["copy"][big], genes, M[0], detail=True, **TECHS)
-    assert tids == [NT] and info[NT]["row_shares"][1] > 0.75 and info[NT]["enrichment"] < TECHS["min_enrich"]
-    assert rep["technical_candidates"][str(NT)]["excluded"] and rep["technical_candidates"][str(NT)]["section"] == 1
-    # seed alignment recorded per matched factor; a seed whose model is another seed's refuses
-    sa = rep["seed_alignment"]["seed2"]
-    assert len(sa["perm"]) == len(sa["cos"]) == len(sa["r"]) == KF and min(sa["cos"]) > 0.9 and sa["below"] == []
-    _, perms = TR.consensus(P, M)
-    with pytest.raises(TR.TreeError, match="seed 2.*order of the results"):
-        TR.seed_agreement([P[0], P[1]], [M[0], M[2]], [perms[0], perms[2]], floor=PS["align_min"],
-                          refuse=PS["align_refuse"])
-    D = TR.drop_factors(C, [NT])
-    assert (D[:, NT] == 0).all() and np.allclose(D.sum(1)[C.sum(1) > 0], 1)
-    # a lambda on the grid given by its tag (the finer neighbour): the same classes; a lambda off the grid refuses
-    fine = TR.lam_tag(LAMS[np.flatnonzero(np.isclose(LAMS, r["lam"]))[0] - 1])
-    rf = build(d, f"{d}/tree_fine", pup, lam=fine)
-    assert rf["tag"] == fine and rf["classes"] == NT
-    zc = np.load(f"{d}/tree_fine/tree_{fine}_rows.npz")
-    assert TR.adjusted_rand(zc["bed"], z["bed"]) > 0.99
-    with pytest.raises(TR.TreeError, match="not on the grid"):
-        build(d, f"{d}/tree_bad", pup, lam=1234.0)
-
-
-def test_load_seeds_missing(tmp_path, PS):
-    d = str(tmp_path / "miss")
-    write_slide(d, seed=1, copies=1, drop_seed3=0.03)
-    _, hx, hy, _ = TR.read_hex_index(f"{d}/hex.txt")
-    MM = PS["missing_max"]
-    P, M, genes = TR.load_seeds(*seed_files(d, (1, 2)), hx, hy, TR.RESULTS_JOIN * PITCH, k=KF, missing_max=MM)
-    assert len(P) == 2 and P[0].shape == (len(hx), KF) and M[0].shape == (KF, len(genes))
-    assert (P[0].sum(1) == 0).sum() == (np.arange(len(hx)) % 199 == 5).sum()
-    P1, _, _ = TR.load_seeds(*seed_files(d, (1,)), hx, hy, TR.RESULTS_JOIN * PITCH, missing_max=MM)
-    assert P1[0].shape[1] == KF, "k None: seed 1's factor count"
-    with pytest.raises(TR.TreeError, match="have no result row"):
-        TR.load_seeds(*seed_files(d, (1, 3)), hx, hy, TR.RESULTS_JOIN * PITCH, k=KF, missing_max=MM)
-    with pytest.raises(TR.TreeError, match="not a K=24 fit"):
-        TR.load_seeds(*seed_files(d, (1,)), hx, hy, TR.RESULTS_JOIN * PITCH, k=24, missing_max=MM)
-    rl = open(f"{d}/k25_s1.results.tsv").read().splitlines()           # one result row twice
-    with open(f"{d}/dup.results.tsv", "w") as fh:
-        fh.write("\n".join(rl + rl[1:2]) + "\n")
-    with pytest.raises(TR.TreeError, match="dup.results.tsv.*one hex"):
-        TR.load_seeds([f"{d}/dup.results.tsv"], [f"{d}/k25_s1.model.tsv"], hx, hy, TR.RESULTS_JOIN * PITCH, k=KF,
-                      missing_max=MM)
-    lines = open(f"{d}/k25_s1.model.tsv").read().splitlines()          # one factor too many
-    with open(f"{d}/wide.model.tsv", "w") as fh:
-        fh.write(lines[0] + f"\t{KF}\n" + "".join(ln + "\t0.5\n" for ln in lines[1:]))
-    with pytest.raises(TR.TreeError, match=f"not a K={KF} model"):
-        TR.load_seeds([f"{d}/k25_s1.results.tsv"], [f"{d}/wide.model.tsv"], hx, hy, TR.RESULTS_JOIN * PITCH, k=KF,
-                      missing_max=MM)
 
 
 def test_no_params(slide, tmp_path, pup, TECHS):

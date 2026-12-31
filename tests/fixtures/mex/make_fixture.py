@@ -1,7 +1,7 @@
 """Write the synthetic MEX fixture of tests/test_de_cells.py: one folder per Sample, laid out as `cartoagent sc mex`
 writes them (barcodes / features / matrix, cells.tsv.gz, sc_mex.provenance.json).
 
-Design (from miniagent tests/test_de_cells.py): groups A (a1, a2) and B (b1, b2, b3; b3 has only 5 cells of
+Design (from the earlier analysis code): groups A (a1, a2) and B (b1, b2, b3; b3 has only 5 cells of
 label 0, so --min-cells-per-sample 20 drops it); labels 0 (tested), 1 (neighbour) and 2. Genes:
   UPB   : higher in B within label 0 (Poisson rate 1 -> 4)
   FLAT  : the same rate everywhere

@@ -64,7 +64,7 @@ References:
 - **Parameter file.** Every gate value (floors, bands, bars, K, gene lists) comes from `<pf>`, modules `domains`
   (quick route), `sections`, `kit`, `peel`, `tree_regions`, `thin_tier`, `home_check`, `tissue_domains` and `fit`
   (full route). A missing value exits 4 and names `module.key`. Ask the user where the values come from: their own
-  choice, or another Parameter file or carto-ops profile directory copied in with `cartoagent params init --from
+  choice, or another Parameter file or profile directory copied in with `cartoagent params init --from
   <file|dir> -o <pf>` (every value INHERITED: review each with the user). `cartoagent params show <pf>` prints them.
   Never make up a value to get past exit 4, and never borrow another Dataset's values silently.
 

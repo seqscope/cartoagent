@@ -50,7 +50,7 @@ def rb(checkout, tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- reading
 
-def test_five_column_miniagent_table_loads(tmp_path):
+def test_five_column_table_loads(tmp_path):
     p = _table(tmp_path / "kid.t12-f3.tsv", [[0, "PT (GATM+)", "DRAFT", "GATM NAT8", ""],
                                               [1, "Immune", "Approved", "PTPRC", "one program"]],
                header=["K", "name", "status", "evidence_top_genes", "note"])

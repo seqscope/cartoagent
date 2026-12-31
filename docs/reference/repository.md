@@ -9,7 +9,7 @@ cartoagent/                       Python package
   agents.py                       the coding agents cartoagent is set up for: where each reads its instructions and skills, the skill index, the name recorded for the agent
   tools.py                        locate and run punkst > spatula > pmpoint and go-pmtiles; record provenance
   dataset.py                      Dataset resolver (Alias, Run directory, local Catalog, URL, CartoStore id -> files); Access mode, public copy, provenance record; Model families
-  fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (ADR 0010)
+  fic.py                          a Run directory's FICTURE2 output: discovery, Sample mapping, manifest rebasing, punkst index headers (the local FICTURE2 route: read when the files are there; `--source pmtiles` gives the public numbers)
   cartostore.py                   the CartoStore index (metadb/ parquet files, cached)
   roi.py                          ROI geometry I/O (CartoScope GeoJSON), circles/rects, rings, hashing, auto-detection; the detection steps, the punkst ring check and the ROI writers are cartoagent-lite's (lite/cartoagent_lite/regions.py), called with cartoagent's shapely outline
   roi_build.py                    ROIs from cell boundaries and hexagon labels, bookmark upload packs, anchor concordance
@@ -28,6 +28,8 @@ cartoagent/                       Python package
   profile.py                      gradient profiles along an Axis: s, d projection, band and Zone polygons, per-bin label mass
   profile_distance.py             distance-to-structure profiles: structure mask and distance fields, units, quasi-Poisson trend tests, shuffled null, band shapes, meta-analysis; curved-band depth/arc coordinates
   axis_options.py                 axis options: candidate centre lines (chains) through a point mask per link distance and section; the chosen chains as one LineString
+  profile_edge.py                 `profile edge`: molecules, hexagons (with their transcript counts) or cells as units, and the structures (outline files, with the Sample, region and tissue they name); the distances, sums, ratios and check map are cartoagent-lite's (lite/cartoagent_lite/edge_profile.py)
+  outlines.py                     the platform's own cell and nucleus outline tables (.parquet, .csv.gz) for `roi from-cells --boundaries`
   markershares.py                 marker shares: gene-sets files (set, gene, match, class), shares of marker molecules per label, match share (cartoagent-lite's marker_shares.py)
   ceiling.py                      marker ceiling: per-unit majority oracle on cells or square bins vs a Layer's actual share
   hosts.py                        where a Factor's signal sits in one Layer: whole-signal hosts, compartment means, gene hosts
@@ -120,7 +122,7 @@ cartoagent/                       Python package
   R/                              R scripts run through an external Rscript (optional): de_cells.R (edgeR / limma
                                   pseudobulk), seurat_findmarkers.R (Seurat FindMarkers) for `de cells`
   commands/                       one module per command or group, each with register(subparsers);
-                                  a group (plot, roi, de, draw, annotate) also loads one file per extra
+                                  a group (plot, roi, de, draw, annotate, notebook, figures, profile) also loads one file per extra
                                   subcommand from commands/_<group>/, each with register(sub):
     agents.py                     `agents check|skills|figures`: what a folder gives each coding agent; every skill with one line and its path; which command makes which figure
     doctor.py                     `doctor`: check tools, paths, Workspace and group repositories, CartoStore reachability, Bookmark read set up
@@ -154,6 +156,7 @@ cartoagent/                       Python package
     spec.py                       `spec check|keys`: check a figure spec; list the options of a figure command that a spec may set
     figures.py                    `figures status|check|build|record|assemble|legends|label`: a Runbook's figures from figures.yaml;
                                   `figures add|remove|rename|verify|refresh|items`: display items
+                                  (plugins in _figures/: compose, review, accept, collect)
     groups.py                     `groups draft|show`: label groups across Layers
     names.py                      `names show|approve|reject|check|export|merge|release`: a Runbook's Names tables and the Label release
     colors.py                     `colors`: colour tables (K name hex) for the labels of a Layer
@@ -163,18 +166,19 @@ cartoagent/                       Python package
                                   Cell matrix), genes (label-free gene DE between two regions)
     da.py                         `da samples`: differential abundance of every Factor between groups of Samples (Sample sheet);
                                   blocks, pairs, replicate ICC, --descriptive
+    explained.py                  `explained`: how much of the gene changes between two regions or groups of Samples the label composition explains (cartoagent-lite's explained.py)
     samples.py                    `samples profile`: per-Sample marker levels, enriched genes, Sample similarity, XIST / Y-gene sex check
     compare_models.py             `compare-models`: correspondence between two Models (no p-values)
     models.py                     `models qc`: per-Model quality and what each step to a larger K buys; an accepted K with reasons, or None
-    profile.py                    `profile axis` (label and gene profiles along an Axis, s x d bins, Zone ROIs), `profile distance` / `meta` (gene trends with the distance to a structure, across donors), `profile band` (depth and arc along a curved band), `profile axis-options` / `axis-pick` (choose an Axis through a factor mask)
+    profile.py                    `profile axis` (label and gene profiles along an Axis, s x d bins, Zone ROIs), `profile distance` / `meta` (gene trends with the distance to a structure, across donors), `profile band` (depth and arc along a curved band), `profile axis-options` / `axis-pick` (choose an Axis through a factor mask); plugin in _profile/: edge (labels by the signed distance from the edge of a structure)
     marker_ceiling.py             `marker-ceiling`: upper bound on marker molecules in the matching class, one label per cell or bin
     hosts.py                      `hosts`: Factors hosting a Factor's signal (hexagons) or a gene's counts (pseudobulk)
-    coloc.py                      `coloc` (formerly `coexp`, kept as an alias): label pairs within a radius per region against a spatial null, `--self` for a label's pairs with itself; `coloc calls`: calls and replication for one focus label (`plot coloc` in _plot/coloc.py, `plot neighbours` in _plot/neighbours.py)
+    coloc.py                      `coloc` (formerly `coexp`, kept as an alias): label pairs within a radius per region against a spatial null, `--self` for a label's pairs with itself; `coloc calls`: calls and replication for one focus label, over the regions of one or several Samples (`plot coloc` in _plot/coloc.py, `plot neighbours` in _plot/neighbours.py)
     genes.py                      `genes count|score|enrich`: gene counts per Dataset, localization, surrogate markers, ROI enrichment
     genesets.py                   `genesets ora`: hypergeometric over-representation of a ranked gene table in local gene sets; `genesets fetch msigdb`: public MSigDB GMT downloads
     align.py                      `align search|apply`: rigid transform of a moving Sample onto a fixed one; move ROIs
     plot.py                       `plot composition|crosstab|markers|de|similarity|panel`: PDF + PNG figures
-                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours)
+                                  (plugins in _plot/: dotplot, marker-shares, ceiling, da, profile, verdicts, presence, coloc, neighbours, table: a chart of any result table, drawn by cartoagent-lite's plots.py)
     report.py                     `report export|convert`: the Report of a Runbook with notebooks, the change-over from report.yaml; `report init|check|build`: a page from a report.yaml spec; `report image`: compact copies of images. All local self-contained HTML
     cartoscope.py                 `cartoscope url|stage|script|serve`: Launch URL, ROI upload set, Playwright scripts, loopback server
     bookmark.py                   `bookmark write|check|read|script`: Bookmark files from settings, checked against the analysis, read back; upload / download steps
@@ -182,7 +186,7 @@ cartoagent/                       Python package
                                   (plugins in _annotate/: evidence, call, run, candidates, apply, verify, ingest,
                                   reference, markers-ref, packets, gate, view, status / round / stop, combine,
                                   subfactorize)
-    _<group>/                     plugin packages of plot, roi, de, draw, annotate: one file per extra subcommand
+    _<group>/                     plugin packages of plot, roi, de, draw, annotate, notebook, figures, profile: one file per extra subcommand
 skills/<name>/SKILL.md            skills for the agent (+ reference/, scripts/); linked into .claude/skills/,
                                   .agents/skills/ and .github/skills/ (scripts/link-skills.sh); the skills listed in
                                   scripts/shared-skills.txt (section-identification, cartoscope-bookmark, marker-dotplot,
@@ -193,10 +197,14 @@ runbooks/<name>/                  Public Runbooks: common/<group>/ = the noteboo
                                   results; items/<name>/ = one display item each, with its notebook
                                   (docs/guides/notebooks.md, docs/guides/reproducible-display-items.md); cache/ and
                                   backups/ at any depth are untracked
-private/                          left by versions before Workspaces held private work (ignored here); see ADR 0009
-docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = decision records (not on the site);
+private/                          left by versions before Workspaces held private work (ignored here); private work
+                                  now lives in a Workspace, outside the checkout
+docs/                             MkDocs sources; docs/hooks/ = generated pages; docs/adr/ = notes for maintainers (not on the site);
                                   docs/reference/params/ = example Parameter files (starting values, not shipped in the package)
 extern/                           punkst, pmpoint, spatula (submodules); pmtiles/ (installer for go-pmtiles)
+lite/                             cartoagent-lite (submodule): the Python code both packages share, loaded by
+                                  cartoagent/lite.py (no second install), and the shared skills that
+                                  scripts/build-skills.py copies into skills/
 docker/                           entrypoint, smoke test, Lambda local test
 scripts/                          setup.sh, build-tools.sh, link-skills.sh; refresh-annotate-goldens.py (rebuild
                                   tests/fixtures/annotate/goldens/ and llm/ from a cartloader checkout, $CARTOAGENT_CARTLOADER)
@@ -206,7 +214,7 @@ tests/                            pytest; tests/helpers/ = synthetic Catalogs an
 CONTEXT.md                        the glossary (also the docs Glossary page)
 AGENTS.md                         rules for agents working in this repository, read by every coding agent
 CLAUDE.md                         one line, `@AGENTS.md`: how Claude Code reads the same rules
-PROVENANCE.tsv                    where ported code came from (carto-ops, carto-ops-custom, miniagent, cartloader)
+PROVENANCE.tsv                    where ported code came from (earlier analysis code, cartloader)
 Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 ```
 
@@ -224,8 +232,16 @@ Dockerfile  Makefile  mkdocs.yml  pyproject.toml
 | `extern/pmtiles/bin/` | no | downloaded per machine |
 | `.claude/skills/`, `.agents/skills/`, `.github/skills/` | yes (relative symlinks) | each coding agent finds the skills where it looks, from a fresh clone |
 | `.claude/settings.local.json` | no | per machine |
+| `.mcp.json` | no | the browser tool settings of one machine |
+| `lite/` | yes (a submodule: the commit is recorded here) | cartoagent cannot run without it; `git submodule update --init lite` fetches it |
 
 ## Where ported code came from
 
-`PROVENANCE.tsv` lists each file ported from carto-ops, carto-ops-custom, miniagent or cartloader, with the source
-path and commit and how it was changed. Everything here is under the MIT licence.
+`PROVENANCE.tsv` lists each file ported from earlier analysis code (not distributed) or from cartloader, with the source
+path and commit and how it was changed.
+
+## Licences
+
+cartoagent's own code is under the MIT licence. The submodules and the tools it downloads keep their own licences:
+punkst is CC BY-NC 4.0 (non-commercial use only), pmpoint and spatula are Apache-2.0, go-pmtiles is BSD-3-Clause,
+and cartoagent-lite (`lite/`) is MIT. `THIRD_PARTY_NOTICES.md` in the repository lists them with their notices.

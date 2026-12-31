@@ -45,9 +45,9 @@
  * opts.catalogId, throws on a mismatch with window._cartoCatalog, and stamps every
  * uploaded ROI with the session's catalogId and zoomLevel.
  *
- * Provenance: carto-ops js/cartoscope_burst.js @ 30c9b63 (itself consolidated
- * from the ficture2-spatial-analysis cartoscope-burst-draw skill); the exact
- * transform follows the Web-Mercator framing in carto-ops
+ * Provenance: earlier analysis code by the same author (not distributed) (itself consolidated
+ * from earlier CartoScope skills by the same author (not distributed); the exact
+ * transform follows the Web-Mercator framing in the earlier analysis
  * js/playwright_percell_verify_setup.js. See PROVENANCE.tsv.
  */
 (function () {

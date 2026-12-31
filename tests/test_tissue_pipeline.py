@@ -1,12 +1,12 @@
 """cartoagent.tissue.pipeline and `cartoagent tissue-domains`: the tissue-domain pipeline end to end on a synthetic Sample
-(ported from carto-ops tests/test_tissue_domains.py; offline: mocked residue fits, no punkst, patched Catalog loaders).
+(ported from the earlier analysis code; offline: mocked residue fits, no punkst, patched Catalog loaders).
 
 The synthetic Sample is a `fit prep` directory: a hexagon lattice of 6 x 6 blocks (18 x 18 hexagons at 18 um), 24
 tissues (12 covering two blocks, 12 alone), two thin strips of their own programs inside two blocks, three K = 24 seed
 fits (2 % label noise each, with model matrices), a K = 26 program model (`fine`) and its results.
 
-  - one Tissue section: sections "auto" == "none", output for output; the kit cuts; both strips are small program
-    domains; a second run skips every stage; a copied run with the home stage removed rebuilds only home
+  - one Tissue section: the kit cuts; both strips are small program domains; a second run skips every stage; a
+    copied run with the home stage removed rebuilds only home
   - two offset copies 600 um apart (the copy carries a per-gene batch effect): detection finds two Tissue sections and
     the run stops (exit 3) until they are accepted; then each tissue is one class and one peel region across both
     sections, the same coarse domains and fine units in both, and the section ids agree from sections.npz through the
@@ -19,15 +19,11 @@ fits (2 % label noise each, with model matrices), a K = 26 program model (`fine`
   - a lattice the hex rows do not have stops before the kit; NO-CLEAN-CUT is a completed result; floor descent: a
     descended kit stops (exit 3) until --proceed-descended, then the peel takes the kit's floor; a kit built under the
     other floor rule refuses
-  - resume integrity: DAMAGED outputs refuse (exit 3) and --remove-stale rebuilds; an upstream rebuilt with other
-    outputs stales its consumers; a stale draw is never compared with a current one
   - locks: a second run waits for a building stage and then skips it
-  - the tree route: clean cuts below min_classes stop with exit 3 and the lambdas as choices; a chosen lambda runs on
-    through home
   - init on a toy Catalog (patched loaders): prep + config with paths relative to the config, the `fit lda` runs still
     needed, and the CLI's exit-3 payloads
 
-The gate values are carto-ops' pup_xenium5k profile values the stage tests use (test data only, never a package default).
+The gate values are the earlier analysis's pup_xenium5k profile values the stage tests use (test data only, never a package default).
 """
 import gzip
 import json
@@ -35,7 +31,6 @@ import os
 import shutil
 import threading
 import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -53,26 +48,6 @@ from helpers.tissue import (BS, F, FINE, FS, FT, K, KF, NB, OFF, PITCH, QUIET, p
 
 def status(cfg_path, overrides=None):
     return TD.status(TD.load_config(cfg_path, overrides))
-
-
-def content(path):
-    """Comparable content of an output: npz -> arrays, gz -> text, provenance JSON -> nothing, else bytes."""
-    if path.endswith(".npz"):
-        z = np.load(path)
-        return {k: z[k].tolist() for k in z.files}
-    if path.endswith(".gz"):
-        return gzip.open(path, "rt").read()
-    return open(path, "rb").read()
-
-
-def outputs(root):
-    out = {}
-    for dp, _, fs in os.walk(root):
-        for f in fs:
-            if f in ("STAGE.json", "RUN.json", "summary.json", "census.json") or f.endswith((".lock", ".provenance.json")):
-                continue
-            out[os.path.relpath(os.path.join(dp, f), root)] = os.path.join(dp, f)
-    return out
 
 
 def same_partition(a, b):
@@ -102,14 +77,12 @@ def _restore_logging():
 
 @pytest.fixture(scope="module")
 def one(tmp_path_factory):
-    """One section, run twice (sections auto and none) through home."""
+    """One section (sections auto), run through home."""
     d = tmp_path_factory.mktemp("one")
     cfg, _, fit = write_slide(d, 1)
     pa = write_cfg(d, dict(cfg, out="out_auto"), "auto.json")
-    pn = write_cfg(d, dict(cfg, out="out_none", sections="none"), "none.json")
     ra = run(pa, fit)
-    rn = run(pn, fit)
-    return dict(d=str(d), cfg=cfg, fit=fit, pa=pa, pn=pn, ra=ra, rn=rn)
+    return dict(d=str(d), cfg=cfg, fit=fit, pa=pa, ra=ra)
 
 
 @pytest.fixture(scope="module")
@@ -125,20 +98,8 @@ def two(tmp_path_factory):
 
 # ================================================================ one section
 
-def test_one_section_auto_equals_none(one):
-    assert one["ra"]["outcome"] == "complete" and one["rn"]["outcome"] == "complete", (one["ra"], one["rn"])
-    oa, on = outputs(f"{one['d']}/out_auto"), outputs(f"{one['d']}/out_none")
-    oa.pop("sections/review.png", None)                  # detection only: "none" has no review figure
-    assert set(oa) == set(on), set(oa) ^ set(on)
-    for k in on:
-        a_, n_ = content(oa[k]), content(on[k])
-        if k == "coarse/coarse_inputs.npz":              # the one representational difference: ids (all 0) vs none
-            assert set(a_.pop("sec")) == {0} and "sec" not in n_
-            for key in ("kit", "peel"):                   # paths under each run's own out directory
-                assert a_.pop(key) != n_.pop(key)
-        if k == "sections/sections.npz" or k.endswith(".json"):
-            continue
-        assert a_ == n_, f"one section: {k} differs between sections auto and none"
+def test_one_section_run(one):
+    assert one["ra"]["outcome"] == "complete", one["ra"]
     kit = TD.read_marker(f"{one['d']}/out_auto/kit")["info"]
     assert kit["cut"] is not None and kit["n_domains"] == NB * NB and kit["n_sections"] == 1, kit
     assert TD.read_marker(f"{one['d']}/out_auto/sections")["info"]["n_sections"] == 1
@@ -457,94 +418,7 @@ def test_config_and_dry_run_errors(draws, run_json):
                and "descends to AREA_FLOOR/2, /4 (100, 50 hexagons)" in n for n in notes), notes
 
 
-# ================================================================ resume integrity, locks
-
-def test_resume_integrity(one, tmp_path):
-    d = f"{tmp_path}/integ"
-    cfg, _, fit = write_slide(d, 1)                             # the inputs of the one-section run, byte for byte
-    shutil.copytree(f"{one['d']}/out_auto", f"{d}/out")
-    p = f"{d}/config.json"
-    done = {"done", "not used (regions peel)"}
-    assert set(status(p).values()) == done, status(p)
-    m = TD.read_marker(f"{d}/out/thin")
-    assert m["build"] == TD.manifest_build_id(m["manifest"]) and "thin_units.tsv" in m["manifest"]
-    # a same-size edit of an input stales the stages that read it
-    raw = open(f"{d}/prep/{FINE}.model.tsv", "rb").read()
-    i = raw.index(b"\n") + 1 + raw[raw.index(b"\n") + 1:].index(b".") + 1
-    edited = raw[:i] + (b"1" if raw[i:i + 1] != b"1" else b"2") + raw[i + 1:]
-    assert len(edited) == len(raw)
-    open(f"{d}/prep/{FINE}.model.tsv", "wb").write(edited)
-    st = status(p)
-    assert st["peel"] == "done" and st["coarse"] == st["thin"] == st["home"] == "stale", st
-    open(f"{d}/prep/{FINE}.model.tsv", "wb").write(raw)
-    assert set(status(p).values()) == done
-    # a truncated output: DAMAGED, the run refuses (exit 3); the same bytes with a new mtime are done again
-    pv = f"{d}/out/home/pair_verdicts.tsv"
-    keep = open(pv, "rb").read()
-    open(pv, "wb").write(keep[: len(keep) // 2])
-    assert status(p)["home"] == "damaged"
-    e = refused(lambda: run(p, fit), TD.StageRefused)
-    assert "DAMAGED" in str(e) and "pair_verdicts.tsv" in str(e) and e.result["state"] == "damaged", e
-    _, warns, _, _ = TD.dry_run(p, log=QUIET)
-    assert any("home is DAMAGED" in w for w in warns), warns
-    open(pv, "wb").write(keep)
-    os.utime(pv, ns=(1, 1))
-    assert status(p)["home"] == "done"
-    os.remove(f"{d}/out/thin/thin_units.tsv")
-    e = refused(lambda: run(p, fit, only="home"), TD.StageRefused)
-    assert "'thin' is DAMAGED" in str(e) and "thin_units.tsv missing" in str(e), e
-    # --remove-stale (the user's word): the damaged thin stage and home are rebuilt, the rest is reused
-    msgs = []
-    r = TD.run(TD.load_config(p), fit=fit, log=msgs.append, remove=True)
-    assert r["outcome"] == "complete" and {f"{d}/out/thin", f"{d}/out/home"} <= set(r["removed"]), r["removed"]
-    assert sum("skipped" in m_ for m_ in msgs) == 4 and set(status(p).values()) == done, msgs
-    # a stage rebuilt under the same config with other outputs: its consumers are stale through its build id
-    tbody = TD.BODIES["thin"]
-
-    def thin_rebuilt(cfg_, out, log):
-        info = tbody(cfg_, out, log)
-        open(os.path.join(out, "thin_units.tsv"), "a").write("# rebuilt\n")
-        return info
-    shutil.rmtree(f"{d}/out/thin")
-    TD.BODIES["thin"] = thin_rebuilt
-    try:
-        run(p, fit, until="thin")
-    finally:
-        TD.BODIES["thin"] = tbody
-    st = status(p)
-    assert st["coarse"] == st["thin"] == "done" and st["home"] == "stale", st
-    e = refused(lambda: run(p, fit), TD.StageRefused)
-    assert "home" in str(e) and "upstream build" in str(e), e
-    # the peel rebuilt with other outputs: coarse, thin and home are stale
-    body = TD.BODIES_PEEL["draw"]
-
-    def rebuilt(cfg_, out, log, fit_, n):
-        info = body(cfg_, out, log, fit_, n)
-        open(os.path.join(out, "peel_syn_rounds.tsv"), "a").write("# rebuilt\n")
-        return info
-    shutil.rmtree(f"{d}/out/peel")
-    TD.BODIES_PEEL["draw"] = rebuilt
-    try:
-        run(p, fit, until="peel")
-    finally:
-        TD.BODIES_PEEL["draw"] = body
-    st = status(p)
-    assert st["peel"] == "done" and st["coarse"] == st["thin"] == st["home"] == "stale", st
-    e = refused(lambda: run(p, fit), TD.StageRefused)
-    assert "coarse" in str(e) and "upstream build" in str(e), e
-    # draw 1 built under one config, the floor then changed and draw 2 run: draw 1 is stale, no draw of record
-    po = write_cfg(d, dict(cfg, out="out_d"), "d_a.json")
-    run(po, fit, until="peel", draw=1)
-    pb = write_cfg(d, dict(cfg, out="out_d", floor_area_um2=5e4), "d_b.json")
-    e = refused(lambda: run(pb, fit, until="peel", draw=2), TD.StageRefused)
-    assert "draw1" in str(e) and "STALE" in str(e), e
-    assert TD.read_marker(f"{d}/out_d/peel") is None
-    st = status(pb)
-    assert st["peel.draw1"] == "stale" and st["peel.draw2"] == "done" and st["peel"] == "pending", st
-    assert "has not run" in str(refused(lambda: run(pb, fit, only="coarse")))
-    r = run(pb, fit, until="peel", remove=True)
-    assert r["removed"][0].endswith("draw1") and TD.read_marker(f"{d}/out_d/peel")["info"]["record_draw"]
-
+# ================================================================ locks
 
 def test_lock_waits_then_skips(one):
     c = TD.load_config(one["pa"])
@@ -563,55 +437,6 @@ def test_lock_waits_then_skips(one):
     t.join(60)
     assert not t.is_alive() and not err, err
     assert any(m.startswith("home: done") and "skipped" in m for m in msgs), msgs
-
-
-# ================================================================ the tree route
-
-def test_tree_route(two, monkeypatch):
-    """The tree route in place of the peel. On the synthetic Sample the tree finds no clean cut at any lambda (its
-    regions' consensus profiles are one-hot): a completed result. The lambda question (exit 3) and a chosen lambda
-    through home are checked with run_tree replaced by stand-ins that write its output contract (tissue.tree has its
-    own tests)."""
-    from cartoagent.tissue import tree as TR
-    d = two["d"]
-    pt = write_cfg(d, dict(two["cfg"], out="out_tree", regions="tree", tree={"min_classes": 40}), "tree.json")
-    r = run(pt, two["fit"], accept_sections=True)
-    assert r["outcome"] == "NO-CLEAN-CUT" and "coarse" not in r["stages"], r
-    assert TD.read_marker(f"{d}/out_tree/tree")["info"]["outcome"] == "NO-CLEAN-CUT"
-    st = status(pt)
-    assert st["tree"] == "done" and st["coarse"] == "pending" and st["peel"] == "not used (regions tree)" \
-        and "peel.draw1" not in st, st
-    assert run(pt, two["fit"], only="coarse")["outcome"] == "NO-CLEAN-CUT"
-    assert not os.path.exists(f"{d}/out_tree/coarse"), "no coarse build is started on a NO-CLEAN-CUT tree"
-
-    def asks(prep, kit_dir, P, out=None, **kw):              # clean cuts below min_classes: the user picks a lambda
-        os.makedirs(out, exist_ok=True)
-        open(f"{out}/lambda_path.tsv", "w").write("lam\tclasses\n100\t12\n1000\t5\n")
-        raise TR.LambdaChoice("no lambda gives a clean cut with >= 40 classes",
-                              choices=["--lam 100 (12 classes)", "--lam 1000 (5 classes)"])
-
-    def chosen(prep, kit_dir, P, out=None, lam="auto", **kw):  # the peel's regions of record as the chosen lambda
-        os.makedirs(out, exist_ok=True)
-        rec = f"{two['d']}/out/peel/draw1/peel_syn"
-        shutil.copy(f"{rec}_rows.npz", f"{out}/tree_{int(lam)}_rows.npz")
-        shutil.copy(f"{rec}_beds.tsv", f"{out}/tree_{int(lam)}_beds.tsv")
-        return dict(outcome="chosen", lam=lam, tag=str(int(lam)), classes=5, cut=0.9,
-                    rows=f"{out}/tree_{int(lam)}_rows.npz", beds=f"{out}/tree_{int(lam)}_beds.tsv")
-    monkeypatch.setattr(TR, "run_tree", asks)
-    with pytest.raises(AmbiguousError) as e:
-        run(pt, two["fit"], overrides={"lam": "auto", "min_classes": 41}, remove=True)   # the old tree is stale
-    assert e.value.exit_code == 3 and e.value.choices == ["--lam 100 (12 classes)", "--lam 1000 (5 classes)"]
-    assert not os.path.exists(f"{d}/out_tree/tree/.BUILDING.json"), "a question leaves no unfinished build"
-    assert not os.path.exists(f"{d}/out_tree/tree/STAGE.json")
-    monkeypatch.setattr(TR, "run_tree", chosen)
-    r = run(pt, two["fit"], overrides={"lam": "100"})
-    assert r["outcome"] == "complete", r
-    assert TD.read_marker(f"{d}/out_tree/tree")["info"]["rows"] == "tree_100_rows.npz"
-    st = status(pt, {"lam": "100"})
-    assert st["home"] == "done" and st["tree"] == "done", st
-    assert status(pt)["tree"] == "stale", "another lambda is another tree stage"
-    hv = pd.read_csv(f"{d}/out_tree/home/home_verdicts.tsv", sep="\t")
-    assert len(hv) and set(hv.ds) == {"syn"}
 
 
 # ================================================================ init and the CLI

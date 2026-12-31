@@ -7,8 +7,7 @@ topK topP 0..K-1, one posterior column per Factor) and the Catalog's per-Sample 
 
 Hexagons hold neighbouring cells, so a host is co-location within a hexagon, not the same cell.
 
-Sources: carto-ops-custom scripts/ms_hosts.py (whole-signal hosts), ms_hex_compartments.py (compartment means),
-ms_gene_hosts.py (gene hosts); see PROVENANCE.tsv.
+Sources: the earlier analysis code (whole-signal hosts, compartment means, gene hosts); see PROVENANCE.tsv.
 """
 
 import functools

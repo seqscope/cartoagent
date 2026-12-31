@@ -69,12 +69,12 @@ def register(sub):
                    help="who answers the verify prompts: agent (the agent of the session, no API key; default) or api "
                         "(the Claude API with ANTHROPIC_API_KEY)")
     p.add_argument("--batch", type=int, default=V.BATCH_SIZE, metavar="N",
-                   help=f"factors per verify prompt; 0 = all in one [{V.BATCH_SIZE}, the carto-ops convention]")
+                   help=f"factors per verify prompt; 0 = all in one [{V.BATCH_SIZE}, the earlier convention]")
     p.add_argument("--merge", action="store_true",
                    help="merge the answers OUT.batchNN.review.json into OUT.verdicts.tsv (agent mode, after every "
                         "batch is answered); API mode merges by itself")
     p.add_argument("--inherited", metavar="VERDICTS.tsv",
-                   help="with the merge: a prior verdicts table (this command's, carto-ops' verdicts_<arm>.tsv or a "
+                   help="with the merge: a prior verdicts table (this command's, the earlier analysis's verdicts_<arm>.tsv or a "
                         "prior verdict table); its verdict per factor is recorded as inherited_verdict and "
                         "OUT.agreement.tsv is written. It never reaches the prompts")
     g = p.add_argument_group("Claude API (--annotator api; needs ANTHROPIC_API_KEY)")

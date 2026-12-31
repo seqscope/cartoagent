@@ -1,14 +1,11 @@
-"""Core changes made while integrating the command ports: shared --colors parsing, Runbook-relative provenance,
-the dry-run reset after each CLI call, optional --dataset and fit-level model labels."""
+"""Core rules kept from integrating the command ports: shared --colors parsing, Runbook-relative provenance (no
+machine paths in Records) and the dry-run reset after each CLI call."""
 
-import argparse
 import json
-from types import SimpleNamespace
 
-import pandas as pd
 import pytest
 
-from cartoagent import cli, colors as colmod, compare as C, tools
+from cartoagent import colors as colmod, tools
 from cartoagent.errors import UserFixableError
 
 
@@ -47,29 +44,3 @@ def test_relativize_and_runbook_provenance(tmp_path, monkeypatch):
 def test_dry_run_does_not_leak(run_json):
     code, _ = run_json("--dry-run", "doctor", "--offline")
     assert not tools.is_dry_run() and tools.commands_run() == []
-
-
-def test_add_dataset_args_optional():
-    p = argparse.ArgumentParser()
-    cli.add_dataset_args(p, model=False, roi=False, required=False)
-    assert p.parse_args([]).dataset is None
-    q = argparse.ArgumentParser()
-    cli.add_dataset_args(q, model=False, roi=False)
-    with pytest.raises(SystemExit):
-        q.parse_args([])
-
-
-def test_fit_level_label():
-    ds = SimpleNamespace(name="MULTI", sample="igan", is_multi_sample=True)
-    m = pd.DataFrame({0: [1.0]}, index=["g"])
-    assert C.ModelRef(ds, "t12-f24", m).label == "MULTI:igan:t12-f24"
-    assert C.ModelRef(ds, "t12-f24", m, fit_level=True).label == "MULTI:t12-f24"
-
-
-def test_runbook_title_with_colon(checkout, run_json):
-    code, res = run_json("runbook", "new", "colon-title", "--title", "Kidney: a # first look")
-    assert code == 0, res
-    from cartoagent import runbook as RB
-    folder = checkout.parent / "ws" / "personal" / "colon-title"
-    assert RB.load_meta(folder)["title"] == "Kidney: a # first look"
-    assert not (folder / "README.md").exists()

@@ -18,11 +18,12 @@ from cartoagent import molecules as M, raster as rastmod, roi as roimod
 from cartoagent.commands import raster as RC, roi as R
 from cartoagent.errors import UserFixableError
 from cartoagent.tsv import read_tsv
+from helpers import live
 
 from test_molecules import cache, online  # noqa: F401  (fixtures)
 
-BULL = "xenium-human-kidney-igan-bull2024-20260516"
-MULTI = "xenium-human-kidney-igan-healthy-multisample-20260717"
+BULL = live.BULL2024
+MULTI = live.MULTISAMPLE
 
 
 # ---------------------------------------------------------------- synthetic Catalog

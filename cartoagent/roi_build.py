@@ -15,7 +15,7 @@ files load in CartoScope, punkst and pmpoint like any other ROI file. Coordinate
    A cell is kept when its centroid lies inside the parent ROI (holes are subtracted: a cell in a hole is outside)
    and, with an exclusion set, when no existing ROI centroid lies closer than the exclusion distance (strictly
    less than it counts as overlap). The exclusion distance has no default: it was tuned on one dataset in
-   carto-ops (Parameter file key xr_boundaries.exclude_distance).
+   the earlier (Parameter file key xr_boundaries.exclude_distance).
 
 2. Hexagon labels -> one ROI per label (`label_codes`, `hex_rois`): exact outlines on the hexagon lattice
    (cartoagent.hexgrid.layer_outlines), pieces with fewer than `min_hex` hexagons dropped, rings simplified at
@@ -60,7 +60,7 @@ _polygons = roimod.polygons   # flat polygon list of any geometry
 
 
 class RoiBuildError(UserFixableError, ValueError):
-    """An input the user can fix (exit 4); also a ValueError, as the carto-ops readers raised."""
+    """An input the user can fix (exit 4); also a ValueError, as the earlier readers raised."""
 
 
 def catalog_meta(ds=None, catalog_id=None, zoom=None):
@@ -337,7 +337,7 @@ def hex_rois(x, y, labels, pitch, names=None, prefix="region", tol_pitch=0.0, mi
 # ======================================================================== 3. upload pack
 
 ITEM_LIMIT_KB = 400.0     # PHYSICAL: DynamoDB's item limit; a bookmark save stores the whole session in one item
-TOL_START = 5.0           # CONVENTION (carto-ops partition_payloads.py): first simplification tolerance, µm
+TOL_START = 5.0           # CONVENTION (the earlier analysis code): first simplification tolerance, µm
 TOL_FACTOR = 1.6          # CONVENTION (same source): tolerance growth per step
 TOL_CAP = 200.0           # CONVENTION (same source): the last rung, µm
 PACK_DIGITS = 1           # CONVENTION (same source): payload coordinates rounded to 0.1 µm

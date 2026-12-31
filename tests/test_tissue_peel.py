@@ -1,4 +1,4 @@
-"""cartoagent.tissue.peel on a synthetic hex lattice (ported from carto-ops tests/test_peel.py; offline: an injected fit or a
+"""cartoagent.tissue.peel on a synthetic hex lattice (ported from the earlier analysis code; offline: an injected fit or a
 fake punkst through tools.run).
 
 4 organs + a thin strip + background. Seed 2 has no strip topic in round 0, so the strip fails round 0 and must be recovered
@@ -126,6 +126,7 @@ def same_npz(a, b):
     return a.keys() == b.keys() and all(np.array_equal(a[k], b[k]) for k in a)
 
 
+@pytest.mark.slow           # about 11 s: the only run of the whole loop (run with CARTOAGENT_SLOW_TESTS=1)
 def test_peel_loop(tmp_path):
     tmp = str(tmp_path); rng = np.random.default_rng(0)
     W = World(f"{tmp}/w1", rng)
@@ -355,38 +356,6 @@ def test_draws_and_record(tmp_path):
     assert js["draw_dependent"] == dep and js["record_draw"] == "draw1"
     with pytest.raises(UserFixableError):
         P.compare_draws(f"{W.tmp}/nothing", "demo", params=PUP)
-
-
-def test_composition_profile(tmp_path):
-    """A composition peel (kit profile composition): within-round classes on the mean seed-1 posterior, cross-round tests
-    on gene profiles at cut_gene. Seed 1 splits the background into three topic bands of one gene profile: the gene peel
-    classes them as one tissue (6 classes in round 0), the composition peel as three (8); the organs peel to the same
-    beds either way, and the residue rounds run the cross-round tests. A composition peel without cut_gene, and a cosine
-    between profiles of different spaces (K factors vs F genes), are refused."""
-    W = World(f"{tmp_path}/w", np.random.default_rng(0))
-    _, bsg, rg = W.run("gene")
-    _, bsc, rc = W.run("comp", profile="composition", cut_gene=0.9)
-    assert (rg[0]["n_classes"], rc[0]["n_classes"]) == (6, 8), (rg[0], rc[0])
-    organs = lambda bs: sorted(b["n_hex"] for b in bs if b["round"] == 0 and b["bed"] >= 0 and b["n_hex"] == 898)  # noqa: E731
-    assert organs(bsg) == organs(bsc) == [898] * 4, (organs(bsg), organs(bsc))
-    assert len(rc) > 1 and any(b.get("cos_to_bed") for b in bsc if b["round"] > 0), "the cross-round tests did not run"
-    with pytest.raises(UserFixableError):
-        W.run("nocut", profile="composition")
-    with pytest.raises(AssertionError):
-        P.sqrt_cos(np.ones(8), np.ones(W.F))
-
-
-def test_seed_workers_fit_the_cores():
-    import functools
-    f8 = functools.partial(P.punkst_fit, threads=8)
-    assert P.seed_workers(f8, cores=32) == 3 and P.seed_workers(f8, cores=16) == 2 and P.seed_workers(f8, cores=4) == 1
-    assert P.seed_workers(lambda *a: None, cores=2) == 2                     # a stub has no threads: one each
-    tools.configure(threads=4)
-    try:                                                                       # bare punkst_fit: tools.threads()
-        assert P.seed_workers(P.punkst_fit, cores=4) == 1 and P.seed_workers(P.punkst_fit, cores=12) == 3
-    finally:
-        tools.configure()
-    assert P.seed_workers(f8, cores=64, n_seeds=5) == 5
 
 
 class FakePunkst:

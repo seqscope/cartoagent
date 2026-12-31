@@ -9,7 +9,7 @@ read raster PMTiles (DAPI, H&E basemaps).
 Statistical tests come from punkst whenever punkst can do them: it is faster and often more accurate than a Python
 re-implementation (its conditional DE, for example, corrects for inflation). A test punkst lacks may be implemented in
 Python, kept in one place, and, when it has good use cases, proposed to the punkst developers so it can
-move upstream; the exact hypergeometric gene-set tail and the Poisson count tail ported from carto-ops are the first
+move upstream; the exact hypergeometric gene-set tail and the Poisson count tail ported from earlier analysis code are the first
 such tests.
 
 **Where a test written in Python lives** (amended 2026-12-02). A statistical test comes from punkst when punkst has

@@ -61,8 +61,8 @@ def register(subparsers):
                    help="a compartment: hexagons whose lead Factor (k excluded) is one of these Factors. Repeatable; "
                         "the first group listing a lead wins; every other hexagon is 'other'")
     p.add_argument("--high", type=float, default=None,
-                   help="posterior at or above which a hexagon counts in n_hex_high (default 0.3, as carto-ops "
-                        "ms_hex_compartments reported it; or hosts.high_posterior in --params)")
+                   help="posterior at or above which a hexagon counts in n_hex_high (default 0.3, as the earlier analysis "
+                        "the earlier compartments script reported it; or hosts.high_posterior in --params)")
     p.add_argument("--refresh", action="store_true", help="re-extract the hexagons even when cached")
     S.add_source_arg(p, "hexagon Route of --factors: auto (a Run directory's <s>.<m>.results.tsv.gz when it has one, "
                         "else the hexagon PMTiles), pmtiles (the Catalog route; reproduces the public numbers), fic "
@@ -183,7 +183,7 @@ def run(args):
     high = None
     if factors and args.group:
         high = float(P.get("hosts", "high_posterior", flag="--high", default=0.3,
-                           provenance="INHERITED: carto-ops-custom ms_hex_compartments n_hex_ge_0.3 column"))
+                           provenance="INHERITED: the earlier compartments script n_hex_ge_0.3 column"))
     if args.roi and genes and not factors:
         log.warning("--roi does not apply to gene hosts (the Catalog's pseudobulk covers the whole Sample)")
     host_rows, group_rows, gene_rows = [], [], []

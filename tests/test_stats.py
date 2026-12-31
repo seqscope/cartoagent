@@ -1,8 +1,8 @@
 """cartoagent/stats.py: the Python statistical tests (offline, synthetic inputs).
 
-Ported cases: carto-ops tests/test_catalog.py (hyper_tail), tests/test_home_check.py (poisson_upper, the exact_rare
-boundaries, bh), miniagent tests/test_de_cells.py (wilcox, lognorm, seurat_log2fc, eligibility, specificity) and
-carto-ops-custom tests/test_roi_story.py (quasi-Poisson dispersion, pooled test). New: cross-checks against scipy,
+Ported cases: the earlier analysis code (hyper_tail), tests/test_home_check.py (poisson_upper, the exact_rare
+boundaries, bh), the earlier analysis code (wilcox, lognorm, seurat_log2fc, eligibility, specificity) and
+the earlier analysis code (quasi-Poisson dispersion, pooled test). New: cross-checks against scipy,
 extreme tails, BH properties, bh_from_log10p = de.bh_fdr, DerSimonian-Laird by hand, ICC on a donor design and
 permutation reproducibility.
 """
@@ -125,7 +125,7 @@ def test_poisson_tail_known_and_decimal():
 
 
 def test_poisson_tail_exact_rare_boundaries():
-    """The exact rare-gene rule (carto-ops exact_rare) at its boundaries: count n, section-rate expectation n / fold,
+    """The exact rare-gene rule (the earlier exact_rare) at its boundaries: count n, section-rate expectation n / fold,
     admitted when P(X >= n) < 1e-6."""
     assert S.poisson_tail(30, 30 / 4.0) < 1e-6                 # 30 at fold 4: mu 7.5, p 4.9e-10
     assert abs(S.poisson_tail(30, 7.5) / 4.9e-10 - 1) < 0.02
@@ -360,7 +360,7 @@ def test_perm_ranksum_same_draws_as_source():
 
 
 def _icc_source(y, g):
-    """ms_replicates.py icc, verbatim logic."""
+    """the earlier icc, verbatim logic."""
     groups = sorted(set(g))
     k, n, m = len(groups), len(y), np.mean(y)
     ns = np.array([sum(1 for x in g if x == u) for u in groups])

@@ -163,7 +163,8 @@ def register(sub):
              "the row label's neighbours, colour = log2 fold over chance, for a disk or a ring",
         description=DESCRIPTION, **FC.help_example("plot neighbours"))
     PL._common(p, KIND, in_help="OUT.contacts.tsv from `cartoagent coloc --contacts-table` (several are "
-                                "concatenated: they must hold different regions of one run mode); with --style "
+                                "concatenated: they must hold different regions of one run mode; a region name that "
+                                "several Samples share, such as 'all', becomes SAMPLE/REGION); with --style "
                                 "heatmap also OUT.pairs.tsv",
                out_help="output prefix; writes <out>.neighbours.pdf/.png/.tsv/.caption.md and "
                         "<out>.neighbours.plot.provenance.json (default: the input without .contacts.tsv)")
@@ -347,7 +348,8 @@ def read_contacts(paths, heatmap=False, diagonal="blank"):
     frames, kinds = [], []
     for f in paths:
         try:
-            t = pd.read_csv(f, sep="\t", dtype={"a": str, "b": str, "roi": str, "radius": str})
+            t = pd.read_csv(f, sep="\t", dtype={"a": str, "b": str, "roi": str, "radius": str, "sample": str,
+                                                "dataset": str})
         except FileNotFoundError as e:
             raise UserFixableError(f"no such contacts table: {e.filename}") from e
         kind = table_kind(t.columns)
@@ -371,6 +373,14 @@ def read_contacts(paths, heatmap=False, diagonal="blank"):
         raise UserFixableError("the tables are of two kinds (a contacts table and a pairs table): give tables of "
                                "one kind")
     t = pd.concat(frames, ignore_index=True)
+    try:
+        (t,), renamed = CX.regions_apart([t])     # several whole Samples: each is its own region, SAMPLE/all
+        if renamed:
+            CX.one_layer([t])
+    except CX.ColocInputError as e:
+        raise UserFixableError(str(e)) from e
+    if renamed:
+        log.info("a region name stands for several Samples: shown as %s", ", ".join(renamed))
     for c, default in (("exp", np.nan), ("supported", np.nan), ("n_windows", 0), ("share_a", np.nan),
                        ("share_b", np.nan), ("mode", ""), ("expect", "qi"), ("ci_lo", np.nan), ("ci_hi", np.nan),
                        ("windows_used", np.nan)):

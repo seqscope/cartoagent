@@ -61,7 +61,7 @@ which puts genes with one or two molecules first. The Comparison flows of the mo
 `test.cartoscope.app` is used only when the user says so. A Bookmark of one site does not open on the other.
 Bookmark files have their own site setting (`--site` of the `cartoagent bookmark` commands, or
 `$CARTOAGENT_LITE_CARTOSCOPE_SITE`;
-the test site for now).
+the main site by default).
 
 ## Choose the driver
 

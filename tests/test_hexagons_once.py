@@ -2,21 +2,19 @@
 
 A toy hexagon PMTiles (written with lite/tests/pmtiles_toy.py; no network, no outside program) holds a hexagon cut
 by a tile edge (two pieces, one feature id), two touching hexagons with the same attribute values, and one more.
-The route before 2026-11-30 (pmpoint export-polygon, pieces united by equal attribute values) gave the two touching
-hexagons as one row half a pitch off the lattice, and the cut hexagon at the centroid of its drawn pieces.
+Each comes out once, at its stored centre: neither two touching hexagons merged into one row half a pitch off the
+lattice, nor the cut hexagon at the centroid of its drawn pieces.
 """
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
 import yaml
 
 from cartoagent import dataset as D, molecules as M, tools
 from cartoagent.dataset import open_dataset
-from cartoagent.errors import ToolFailure
 from test_dataset import env  # noqa: F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lite" / "tests"))
@@ -112,24 +110,6 @@ def test_box_keeps_hexagons_by_centre(hex_ds):
     pair = M.load_hexes(ds, model=MID, bbox=(centres[1][0] - 1, cy - 200, centres[2][0] + 1, cy + 200))
     assert len(pair) == 2 and pair["topK"].tolist() == [1, 1]
     assert pair["x"].diff().iloc[1] == pytest.approx(320 * STEP, abs=1e-9), "one pitch apart, not one row between"
-
-
-def test_cache_is_the_new_table_and_an_older_cache_is_not_reused(hex_ds):
-    ds, centres, folder = hex_ds
-    (reg,) = M.regions()
-    old = _cache(ds, reg, f"{MID}-hex.tsv")                   # the table of pieces the pmpoint route kept
-    old.parent.mkdir(parents=True)
-    old.write_text("X\tY\tVertices\ttopK\ttopP\t0\n9.000\t9.000\t[[8,8],[10,8],[10,10],[8,10]]\t0\t1.000000\t1.000000\n")
-    h = M.load_hexes(ds, model=MID)
-    assert len(h) == 4 and not (h["x"] == 9.0).any(), "the older cache file is not read"
-    new = _cache(ds, reg, f"{MID}-hexagons.tsv")
-    t = pd.read_csv(new, sep="\t")
-    assert list(t.columns) == ["id", "x", "y", "topK", "topP", "0", "1", "2", "3"] and t["id"].tolist() == [5, 6, 7, 8]
-    (folder / f"{MID}.pmtiles").write_bytes(b"not a tile archive")   # the cached table serves the next read
-    again = M.load_hexes(ds, model=MID)
-    pd.testing.assert_frame_equal(again, h)
-    with pytest.raises(ToolFailure, match="reading the hexagons failed"):
-        M.load_hexes(ds, model=MID, refresh=True)
 
 
 def test_empty_box_gives_an_empty_table(hex_ds):

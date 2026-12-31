@@ -24,7 +24,7 @@ Additions (keys under "cartoagent"):
                    published profiles, else of its pseudobulk in the context region), never as its names.
   neighbours       self: the factor's own share of its co-occurrence in --neighbor-um squares, each molecule's pairing
                    with itself removed; squares: the most enriched other factors in the same squares (share, fold over
-                   their overall share); hotspots (carto-ops factor_evidence): the factors whose mean share in the
+                   their overall share); hotspots (the earlier analysis code): the factors whose mean share in the
                    factor's top --hotspot-frac squares is highest over their mean share in all squares (folds above
                    1; squares with less than half the median labelled mass are left out); cited_by: the
                    attractor baseline, how many other factors list this one among their hotspot neighbours. A factor
@@ -33,8 +33,8 @@ Additions (keys under "cartoagent"):
                    the PMTiles pseudobulk of the context region, ranked like marker_genes; genes already in
                    marker_genes are left out. Writes <out>.decoded.pseudobulk.tsv and <out>.decoded.dechisq.tsv.
 
-Ported from miniagent/annotate.py ("miniagent additions: spatial context" and _additions / NOTE_* / AGENT_RULES) and
-carto-ops scripts/factor_evidence.py (hotspot neighbours and attractor counts). hotspot_neighbours and
+Ported from the earlier analysis code ("the earlier additions: spatial context" and _additions / NOTE_* / AGENT_RULES) and
+the earlier analysis code (hotspot neighbours and attractor counts). hotspot_neighbours and
 attractor_counts take any unit x factor posterior matrix, so hexagon posteriors can use them too.
 """
 
@@ -56,9 +56,9 @@ REGIONS = ("auto", "sample", "rois", "none")
 DEFAULTS = {"context_region": "auto", "neighbor_um": 20.0, "hotspot_frac": 0.01, "neighbours": 5,
             "molecule_limit": 50_000_000, "decoded_markers": False, "min_fc": 1.5, "max_pval": 1e-3,
             "min_count": 10.0, "min_gene_total": 100.0}
-CONTEXT_TOP = 3            # context labels shown per factor and layer (miniagent)
+CONTEXT_TOP = 3            # context labels shown per factor and layer (the earlier analysis)
 TAG_GENES = 3              # marker genes that stand for a context label
-MIN_NEIGHBOUR_SHARE = 0.02  # a co-occurring factor below this share of the neighbourhood is not listed (miniagent)
+MIN_NEIGHBOUR_SHARE = 0.02  # a co-occurring factor below this share of the neighbourhood is not listed (the earlier analysis)
 MIN_UNIT_MASS = 0.5        # hotspot squares: at least this fraction of the median labelled mass of a square
 
 AGENT_RULES = [
@@ -432,10 +432,10 @@ def unit_posteriors(Mx, min_mass=MIN_UNIT_MASS):
 
 
 def hotspot_neighbours(P, frac=0.01, n_nb=5, active=None, min_fold=1.0):
-    """carto-ops factor_evidence neighbours on a unit x factor posterior matrix P (squares, or hexagons): for each
+    """the earlier analysis code's neighbours on a unit x factor posterior matrix P (squares, or hexagons): for each
     factor k, its hotspots are the top max(1, round(frac x units)) units by P[:, k]; the enrichment of factor j is its
     mean posterior in those units over its mean in all units; k's neighbours are the n_nb most enriched j != k with
-    enrichment above min_fold (carto-ops listed the top n_nb whatever their fold: min_fold=None). active: factors
+    enrichment above min_fold (the earlier analysis listed the top n_nb whatever their fold: min_fold=None). active: factors
     that get a list (default: those with any posterior). Returns {k: [(j, enrichment)]}."""
     N, K = P.shape
     out = {}

@@ -2,7 +2,7 @@
 
 This module sits on top of cartoagent.annotate.scheme (cartloader's joint.v2 scheme, verbatim). It finds the inputs
 cartloader would read for a Layer, hands them to scheme.build_profiles, and writes the prompts with
-scheme.build_request. Ported from miniagent/annotate.py (sections "model family, sources of evidence" and
+scheme.build_request. Ported from the earlier analysis code (sections "model family, sources of evidence" and
 "evidence"); the source of every input is a Catalog key instead of a local registry.
 
 Profiles by model family (dataset.model_family):
@@ -22,7 +22,7 @@ PMTiles, 'fic' from a local Run directory's FICTURE2 output (the single-molecule
 pixel when every Sample publishes `post`, else fic when every Sample has the fic Route, else pmtiles. The source
 is recorded per Sample, and the kinds are never mixed within one statistic. A Layer without published profiles
 uses the same molecule pseudobulk, on the Route --source picks (auto: fic when available). Ported in part from
-miniagent annotate.py sample_matrix (the 'bin' source, here 'fic').
+the earlier analysis code sample_matrix (the 'bin' source, here 'fic').
 
 cartoagent's additions to a prompt (agent mode) are fenced as scheme.build_request's `ext`: one block under
 scheme.EXT_HEADING after cartloader's evidence notes, one trailing scheme.EXT_KEY key per factor line, and a

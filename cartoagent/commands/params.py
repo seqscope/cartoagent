@@ -1,6 +1,6 @@
 """`cartoagent params show|init`: read and start Parameter files (tuned gate values with their provenance).
 
-show  prints every value of one or more Parameter files or carto-ops profile directories, merged in order (a later
+show  prints every value of one or more Parameter files or profile directories, merged in order (a later
       one wins per value): module, key, value, class, source.
           cartoagent params show runbooks/<name>/params/sections.yaml [--module sections]
 init  copies the values of a Parameter file or profile directory into a new Parameter file, marking each one
@@ -31,20 +31,20 @@ def register(subparsers):
 
     p = sub.add_parser("show", help="print the values of Parameter files: module, key, value, class, source",
                        description="Print the merged values of one or more Parameter files (YAML or JSON) or "
-                                   "carto-ops profile directories; a later one overrides an earlier one per value.")
-    p.add_argument("paths", nargs="+", metavar="FILE|DIR", help="Parameter file or carto-ops profile directory")
+                                   "profile directories; a later one overrides an earlier one per value.")
+    p.add_argument("paths", nargs="+", metavar="FILE|DIR", help="Parameter file or profile directory")
     p.add_argument("--module", "-M", action="append", default=[],
                    help="show only this module (repeatable)")
     p.set_defaults(func=run_show)
 
     p = sub.add_parser("init", help="start a Parameter file from another one, every value marked INHERITED",
-                       description="Copy the values of a Parameter file or carto-ops profile directory into a new "
+                       description="Copy the values of a Parameter file or profile directory into a new "
                                    "Parameter file. Each value is marked INHERITED with source 'copied from <path>'; "
                                    "its original class, source, provenance text and note are kept in its note. "
                                    "Review each value before "
                                    "relying on it: a value tuned on another dataset is not calibrated here.")
     p.add_argument("--from", dest="src", action="append", required=True, metavar="FILE|DIR",
-                   help="Parameter file or carto-ops profile directory to copy (repeatable; a later one wins)")
+                   help="Parameter file or profile directory to copy (repeatable; a later one wins)")
     p.add_argument("--out", "-o", required=True,
                    help="the new Parameter file: .yaml / .yml (default form) or .json")
     p.add_argument("--module", "-M", action="append", default=[], help="copy only this module (repeatable)")

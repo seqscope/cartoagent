@@ -25,7 +25,7 @@ the full label or the bare ROI name.
 
 Dot plots (markers, de): colour = log2 enrichment (or DE beta), diverging and centred at 0; dot area =
 share of the gene's molecules in the label (markers) or -log10 p (de), never scaled across methods.
-`plot crosstab --style dot` (the manuscript crosstab style): dot area = frac_of_a (radius ~ sqrt), colour =
+`plot crosstab --style dot` (the dot-plot crosstab style): dot area = frac_of_a (radius ~ sqrt), colour =
 log2oe clipped at +-4, rows by mass with their share of the joint mass, columns beside their best row partner,
 optional stacked share bars, an 'All other' row/column (--others) and 'Labelled in both'.
 
@@ -33,7 +33,7 @@ Panels (`plot panel`): images at one mm per µm from their `cartoagent draw` sid
 every image, one scale bar per row). --overview IMG adds a locator row above the panels: a whole-section image
 drawn by `cartoagent draw raster|molecules --density` (sidecar with µm bounds), a white box around the panels'
 field placed through the overview's µm -> pixel map, dashed lines from the box to the panel row, and its own
-scale bar. Print size (ported from carto-ops-custom figure_composite.py): --print-width-mm lays the figure out at
+scale bar. Print size (ported from the earlier analysis code): --print-width-mm lays the figure out at
 exactly that width (one mm per µm kept, the widest row fills it), --text-pt sizes every text in points at that width,
 Print additions (cartoagent/panel_print.py): --strip-mm (a letter-and-title strip of fixed height, the figure at exactly
 its size), --legend-inside / --legend-shares (a legend in the map's empty space), --scale-bar-where (a 0.5 mm bar in
@@ -64,7 +64,7 @@ from cartoagent.cli import add_dataset_args, add_group, echo
 from cartoagent.errors import AmbiguousError, UserFixableError
 from cartoagent.orient import Orient, Placement
 from cartoagent.plugins import register_subcommands
-from cartoagent.tsv import read_tsv
+from cartoagent.tsv import read_header, read_tsv
 
 log = logging.getLogger("cartoagent")
 
@@ -81,7 +81,7 @@ K_LIST_FILE_HELP = ("@FILE reads the list from a file (tab-separated): one K per
                     "line 'NAME<TAB>K,K,K' of a table of named lists. The file (with its checksum) is kept in the "
                     "Record, e.g. --rows @results/lists.tsv:chosen")
 
-# crosstab --style dot: the manuscript dot-plot convention (display only: colour limit and size-legend steps)
+# crosstab --style dot: the dot-plot defaults (display only: colour limit and size-legend steps)
 DOT_VLIM = 4.0                       # log2oe colour clipped at +-4
 DOT_SIZE_REF = (1, 5, 20, 50)        # size legend, % of the row label
 OTHER_K = -2                         # the lumped 'All other <layer> labels' row / column (--others)
@@ -170,7 +170,12 @@ def register(subparsers):
                                    "--missing), coverage printed at the right. Labels beyond --top or below "
                                    "--min-fraction are lumped into a grey 'other' segment.",
                        **FC.help_example("plot composition"))
-    _common(p, "composition")
+    _common(p, "composition", in_help="<out>.composition.tsv file(s) from `cartoagent composition` (several are "
+                                      "concatenated), or `cartoagent crosstab` tables: one bar per label of layer A")
+    p.add_argument("--relative", action="store_true",
+                   help="draw the relative shares of the table (its column fraction_rel, made by `cartoagent composition` "
+                        "--exclude-labels or --within) in place of the shares of all labelled mass; the x-axis title says "
+                        "what they are shares of, and the coverage column the share of all molecules a bar stands for")
     p.add_argument("--rois", help="comma list of ROIs to show, in order (full `sample/roi` label or bare ROI "
                                   "name; default: all)")
     p.add_argument("--layers", "-l", help="comma list of layers to show, in order (default: all)")
@@ -297,7 +302,7 @@ def register(subparsers):
                    help="dot size value: frac_of_a = share of the row label's mass in the column label (default), "
                         "frac_of_b = share of the column label's mass (area scale: --size-scale)")
     g.add_argument("--size-scale", choices=P.DOT_SIZE_SCALES, default="sqrt",
-                   help="dot area ~ sqrt(value) (default, the manuscript convention), ~ value (linear), or ~ "
+                   help="dot area ~ sqrt(value) (default), ~ value (linear), or ~ "
                         "log(1 + value / s0) (log1p, s0 = --size-s0): a log scale for tables where a few shares "
                         "are far larger than the rest (e.g. a label next to itself), so the small ones stay "
                         "readable. A log scale hides how much larger a big share is: the size legend is drawn in "
@@ -310,7 +315,7 @@ def register(subparsers):
                         "(default); frac_of_a / frac_of_b: sequential 0-100%%")
     g.add_argument("--vlim", type=float, default=DOT_VLIM,
                    help=f"log2oe colour limit: values beyond +-vlim get the end colours (default {DOT_VLIM:g}, the "
-                        "manuscript dot-plot convention)")
+                        "dot-plot default)")
     g.add_argument("--size-ref", default=None, metavar="P,P,..",
                    help="dot sizes shown in the size legend, in %% (default "
                         + ",".join(f"{v:g}" for v in DOT_SIZE_REF) + "; with --size-scale log1p: round values "
@@ -387,7 +392,7 @@ def register(subparsers):
                    help="dot size: share = count/gene_total (fraction of the gene's molecules in K), "
                         "or count (default share)")
     p.add_argument("--size-scale", choices=P.SIZE_SCALES, default="sqrt",
-                   help="dot area ~ sqrt(size) (default, the manuscript convention) or ~ size (linear)")
+                   help="dot area ~ sqrt(size) (default) or ~ size (linear)")
     p.add_argument("--pseudobulk", help="1-vs-rest tables only: a gene x factor <out>.pseudobulk.tsv to fill "
                                         "values that are not in the markers table (otherwise they are blank) "
                                         "and missing counts; filled fold changes are the same pseudocounted "
@@ -1108,9 +1113,56 @@ def composition_bars(df, layers, rois, top, min_fraction, missing, keep=None, so
                                                            sort_k=sort_k, order=order, last=last, note=log.warning)
 
 
+def _read_composition(args):
+    """The tables of `plot composition`: composition tables, or crosstab tables read as one bar per label of layer A
+    (cartoagent-lite's crosstab.as_composition). A crosstab has no coverage to print, and --missing nothing to show."""
+    from cartoagent import lite as _lite
+    heads = [set(read_header(p)) if Path(p).exists() else set() for p in args.inputs]
+    cross = [set(COLUMNS["crosstab"]) <= h for h in heads]
+    if not any(cross):
+        return _read(args.inputs, "composition")
+    if not all(cross):
+        raise UserFixableError("give composition tables or crosstab tables, not both")
+    if args.missing:
+        raise UserFixableError("--missing needs a composition table: a crosstab holds only molecules labelled in both "
+                               "layers")
+    ct = _read(args.inputs, "crosstab")
+    log.info("each bar is a row label of %s: shares of its molecules that are labelled in both layers",
+             ", ".join(dict.fromkeys(ct["layer_a"].astype(str))))
+    args.no_coverage = True
+    df = _lite.load("crosstab", needs=("as_composition",)).as_composition(ct)
+    df.attrs["files"] = ct.attrs["files"]
+    return df
+
+
+def _relative_shares(args, df):
+    """--relative: (the table with fraction_rel as its fraction, the axis title). The labels left out have no row, and
+    coverage becomes the share of all molecules the bar stands for. Without the option (df, None)."""
+    if not getattr(args, "relative", False):
+        return df, None
+    if args.missing:
+        raise UserFixableError("--relative cannot be combined with --missing: its bars leave labels out")
+    if "fraction_rel" not in df.columns:
+        raise UserFixableError("--relative draws the column fraction_rel: make the table with `cartoagent composition` "
+                               "--exclude-labels LAYER:K,K or --within LAYER:K,K")
+    df = df[df["layer"].isin(_csv(args.layers) or set(df["layer"]))]
+    lacking = [lay for lay, g in df.groupby("layer", sort=False) if g["fraction_rel"].isna().all()]
+    if lacking:
+        raise UserFixableError(f"--relative: the table has no relative share of {', '.join(lacking)}; name the layers "
+                               "that have one with --layers")
+    keys = [c for c in ("_file", "dataset", "sample", "roi", "layer") if c in df.columns]
+    df = df[df["fraction_rel"].notna()].copy()
+    df["coverage"] *= df.groupby(keys, dropna=False)["fraction"].transform("sum")
+    df["fraction"] = df["fraction_rel"]
+    texts = list(dict.fromkeys(df["fraction_rel_of"].astype(str)))
+    for text in texts:
+        log.info("relative shares: of the %s", text)
+    return df, f"% of {texts[0]}" if len(texts) == 1 else "% of the labelled mass that stays"
+
+
 def run_composition(args):
     _start(args)
-    df = _read(args.inputs, "composition")
+    df, relative = _relative_shares(args, _read_composition(args))
     bar_values = _bar_label_values(args, df)      # --bar-labels: from the table as read (before --groups)
     df, grouped = _apply_groups(df, args, "composition")
     if args.top is None:
@@ -1228,7 +1280,7 @@ def run_composition(args):
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0", "25", "50", "75", "100"])
     xlabel = getattr(args, "xlabel", None)
     if xlabel is None:
-        xlabel = "% of molecules" if args.missing else "% of labeled mass"
+        xlabel = relative or ("% of molecules" if args.missing else "% of labeled mass")
     if xlabel.strip():
         ax.set_xlabel(xlabel)
     ax.spines["left"].set_visible(False)
@@ -1280,7 +1332,8 @@ def run_composition(args):
     # the looks added later: recorded only when given, so that the Record of a call without them is as before
     for key, val in (("segment_order", seg_order), ("legend_pos", getattr(args, "legend_pos", None)),
                      ("legend_title", titles), ("coverage", False if args.no_coverage else None),
-                     ("xlabel", getattr(args, "xlabel", None)), ("bar_labels", getattr(args, "bar_labels", None))):
+                     ("xlabel", getattr(args, "xlabel", None)), ("bar_labels", getattr(args, "bar_labels", None)),
+                     ("relative", relative)):
         if val is not None:
             params[key] = val
     _finish(fig, prefix, args, {"tables": args.inputs}, params,
@@ -4154,7 +4207,7 @@ def _panel_saver(args, W_mm, H_mm, size, below=False):
 
 
 # ---------------------------------------------------------------- panel --overview
-# Ported from miniagent results/fig1/script/make_display_items.py fig_maps (the Fig. 1e layout: whole-section
+# Ported from the earlier analysis code fig_maps (the overview layout: whole-section
 # overview, white box around the field, dashed zoom lines to the outer top corners of the panel row). The overview
 # now comes from a `cartoagent draw` image with a sidecar (the Catalog's raster PMTiles or the molecule density),
 # not a local GDAL TIFF, and the box is placed through the overview's µm -> pixel map (oriented images too).

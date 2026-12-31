@@ -18,10 +18,11 @@ import yaml
 from cartoagent import tools
 from cartoagent.commands import de as DE, markers as MK
 from cartoagent.errors import UserFixableError
+from helpers import live
 from test_dataset import _skip_network  # noqa: F401  (autouse fixture: skips network tests offline)
 
-BULL = "xenium-human-kidney-igan-bull2024-20260516"
-MULTI = "xenium-human-kidney-igan-healthy-multisample-20260717"
+BULL = live.BULL2024
+MULTI = live.MULTISAMPLE
 HAVE_PUNKST = tools.find_binary("punkst") is not None
 
 

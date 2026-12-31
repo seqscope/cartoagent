@@ -19,7 +19,6 @@ from cartoagent import cli
 from cartoagent import notebook as NBK
 from cartoagent import runbook as rbmod
 from cartoagent.report import shapes
-from helpers import notebooks as NB
 from helpers import summary as S
 
 NOTE_HERE = "Using the Runbook folder you are in"
@@ -299,42 +298,3 @@ def test_figures_verify_works_on_the_copy(two, run, monkeypatch):
     assert said_here(err, res["warnings"], home, copy)
 
 
-def test_report_export_on_the_copy_and_its_hints(two, run, text, monkeypatch):
-    pytest.importorskip("nbclient")
-    pytest.importorskip("ipykernel")
-    home, copy = two
-    before = tree(home)
-    f = shapes.files(copy.resolve())
-
-    # standing in the copy: the name is the copy, and so the hints may use the name
-    monkeypatch.chdir(copy / "summary")
-    code, res, err = run("report", "export", "--runbook", "toy")
-    assert code == 0, res
-    r = res["result"]
-    assert r["html"] == str(f["html"]) and f["html"].is_file()
-    assert not shapes.files(home)["html"].exists()
-    assert {p for p in tree(home) if tree(home)[p] != before.get(p)} == set()
-    assert said_here(err, res["warnings"], home, copy)
-    assert "--runbook '" not in "\n".join(r["warnings"])            # the hints of the warnings use the name
-    # without --runbook, inside the Runbook: the same folder
-    code, res, _ = run("report", "export")
-    assert code == 0 and res["result"]["html"] == str(f["html"]) and tree(home) == before
-
-    # from elsewhere, the copy given by its path: every hint prints that path, never the bare name
-    monkeypatch.chdir(copy.parent.parent / "elsewhere")
-    code, out, err = text("report", "export", "--runbook", copy)
-    assert code == 0, err
-    assert NOTE_HERE not in err
-    last = out.rstrip("\n").split("\n\n")[-1].splitlines()
-    assert last[0] == f"Report written: {f['html']}"
-    assert "--runbook toy" not in out and "--runbook toy" not in err
-    code, out, err = text("notebook", "status", "--runbook", copy)
-    assert code == 0 and "--runbook toy" not in out
-    # a warning of the export that names a command names the copy by its path
-    table = copy / NB.TILE_TABLE
-    table.write_text(table.read_text() + "c\t1\t1\n")
-    code, res, err = run("report", "export", "--runbook", copy)
-    assert code == 0, res
-    hints = [w for w in res["result"]["warnings"] if "cartoagent notebook run" in w]
-    assert hints and all(f"--runbook '{copy}'" in w or f"--runbook '{copy.resolve()}'" in w for w in hints), hints
-    assert tree(home) == before

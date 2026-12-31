@@ -128,6 +128,20 @@ each other. Two checks answer this, and both belong in every claim:
 - A region too small for 8 windows gives estimates only. Say how many regions were testable ("9 of 14"), and show
   the others as estimates rather than dropping them.
 
+**Several Samples.** Run `coloc` once per Sample (soft and hard), then make one calls table of all of them, with a comma
+list of the soft tables and one of the hard tables:
+```bash
+cartoagent coloc calls <A>.soft.pairs.tsv,<B>.soft.pairs.tsv <A>.hard.pairs.tsv,<B>.hard.pairs.tsv --focus <K> --radius 15 -o <out>
+cartoagent plot coloc <out>.calls.tsv -d <ds> [--col-labels '<A>/all=<A>,<B>/all=<B>'] -o <out>
+```
+- When Samples share a region name (a whole Sample is always `all`), the regions are called SAMPLE/REGION, or
+  DATASET/SAMPLE/REGION when one sample id is in two Datasets. `plot neighbours` takes several contacts tables and
+  names the regions the same way.
+- **Combine only Samples of one joint fit, or of the same external model**: label K must be the same label in all.
+  The command stops when the tables name different layers, but Samples fitted one by one can share a layer id.
+- **Each region counts once**, also several regions of one Sample or several sections of one patient. "Replicated"
+  means repeated over these regions, not over patients: say how many Samples and patients they come from.
+
 ## Choosing the regions
 
 The regions decide the answer, so choose them by a rule that does not use the partner you are testing:
@@ -323,6 +337,7 @@ Notes on some of them:
 
 - Hexagon-level co-location is `cartoagent hosts`; the same-molecule overlap of two layers is `cartoagent
   crosstab`. Neither is a neighbourhood test.
-- One Sample per run. For several Samples run each and compare the calls.
+- `coloc` counts one Sample per run. For several Samples run each and join them in `coloc calls` (*Several Samples*,
+  above).
 - Whole-section runs are possible (no `-r`), but then one null covers very different tissues; regions are better.
 - `--expect nbr` is the null of earlier analyses, for hard labels only; use it only to compare with old results.

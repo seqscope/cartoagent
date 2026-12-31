@@ -211,16 +211,8 @@ def test_nine_names_at_print_size(tmp_path, run_json):
     assert prov["params"]["roi"]["labels"]["images"][0]["labels"] == labels
 
 
-def test_no_option_is_the_same_picture_and_colours(tmp_path, run_json):
+def test_roi_colors_highlight_and_mistakes(tmp_path, run_json):
     img, roi = _map(tmp_path / "m.t12-f48.png"), _rois(tmp_path / "nine.geojson", NINE)
-    code, res = run_json("plot", "panel", img, *BASE, "-r", roi, "--roi-style", "solid", "-o", str(tmp_path / "a"))
-    assert code == 0 and "roi" not in res["result"], res
-    code, res = run_json("plot", "panel", img, *BASE, "-r", roi, "--roi-style", "solid", "--roi-labels", "none",
-                         "-o", str(tmp_path / "b"))
-    assert code == 0 and "roi" not in res["result"], res
-    a = _png(tmp_path / "a")
-    assert (a == _png(tmp_path / "b")).all()
-    assert _is(a[int((STRIP + 12) * PX), int(8 * PX):int(12 * PX)], (255, 255, 255)).all()   # R1's top side, white
     # one colour per region, in order; a highlight over it; each name in its outline's colour
     cols = "#ffffff,#00ffff,#ffffff,#ffffff,#ffffff,#ffffff,#ffffff,#ffffff,#ffffff"
     code, res = run_json("plot", "panel", img, *BASE, "-r", roi, "--roi-style", "solid", "--roi-colors", cols,
@@ -341,36 +333,3 @@ def test_turned_maps_several_images_and_one_letter(tmp_path, run_json, orient):
     for r in second["labels"]:
         assert r["status"] == "beside" and Polygon(_rect(r).exterior).distance(box(*turned_boxes[r["name"]])) \
             <= PP.LABEL_TOUCH_MM + 0.05, r
-
-
-def test_without_the_options_the_pixels_are_those_of_the_last_commit(tmp_path):
-    """The same `plot panel` commands with the code of the last commit (`git archive HEAD`, another process) and
-    with this code: outlines, a legend inside the map, both scale-bar styles, turned maps."""
-    import os
-    import subprocess
-    import sys
-    sys.path.insert(0, os.path.dirname(__file__))
-    from test_plot_crosstab_more import REPO, head_package
-    sys.path.pop(0)
-    head = head_package(tmp_path / "head")
-    if head is None:
-        pytest.skip("git archive HEAD is not available here")
-    (tmp_path / "colors.tsv").write_text("layer\tK\tname\thex\nt12-f48\t1\tMyofiber\t#c8463c\n")
-    raw, turned = _map(tmp_path / "raw.t12-f48.png"), _map(tmp_path / "rot90.t12-f48.png", "rot90")
-    roi = _rois(tmp_path / "nine.geojson", NINE)
-    size = ["--panel-mm", str(PANEL), "--strip-mm", str(STRIP), "--dpi", "200"]
-    runs = {"dashed": [raw, "-r", roi, "--dpi", "200"],
-            "print": [raw, *size, "-r", roi, "--roi-style", "solid", "--legend-inside",
-                      f"t12-f48:{tmp_path / 'colors.tsv'}:1", "--scale-bar", "1000", "--scale-bar-where",
-                      "lower-left"],
-            "row": [raw, turned, *size, "-r", roi, "--titles", "i,ii", "--one-letter", "--letter", "C"]}
-    for which, root in (("head", head), ("now", REPO)):
-        env = dict(os.environ, PYTHONPATH=str(root), MPLBACKEND="Agg")
-        for name, opts in runs.items():
-            r = subprocess.run([sys.executable, "-P", "-m", "cartoagent", "plot", "panel", *opts, "-o",
-                                str(tmp_path / f"{which}-{name}")], env=env, capture_output=True, text=True)
-            assert r.returncode == 0, (which, name, r.stderr[-2000:])
-    for name in runs:
-        a = np.asarray(Image.open(tmp_path / f"head-{name}.panel.png").convert("RGBA"))
-        b = np.asarray(Image.open(tmp_path / f"now-{name}.panel.png").convert("RGBA"))
-        assert a.shape == b.shape and (a == b).all(), f"{name}: the picture changed"

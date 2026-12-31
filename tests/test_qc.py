@@ -1,6 +1,6 @@
 """cartoagent.qc and `cartoagent qc nuclear|artefact`, offline on synthetic data (fixed seeds).
 
-Ported from carto-ops tests/test_qc_checks.py (otsu, nuclear pile-up, artefact correlations, the controls floor,
+Ported from the earlier analysis code (otsu, nuclear pile-up, artefact correlations, the controls floor,
 lawn ratios) with every gene list and threshold passed explicitly, the punkst hexagon lattice replaced by molecule
 tables binned on a square grid. Added: a synthetic stain crop plus molecules gives a known enrichment through the
 command (raster tiles faked), and a Catalog without off-tissue molecules reads 'unassessable', never a pass.
@@ -19,7 +19,7 @@ from helpers.catalogs import make_single
 from helpers.frames import patch_loaders
 
 P = 18.0                                     # grid pitch, µm
-R_ART_MIN, R_MARGIN, SMOOTH_UM = 0.2, 0.1, 180.0   # the carto-ops starting values, passed explicitly
+R_ART_MIN, R_MARGIN, SMOOTH_UM = 0.2, 0.1, 180.0   # the earlier starting values, passed explicitly
 NAMES = ["Gm42418", "Mki67", "Top2a", "Cenpf", "geneA", "geneB", "geneC", "geneD", "bulk", "geneE", "geneF",
          "geneZero"]
 REF, PROLIF = ["Gm42418"], ["Mki67", "Top2a", "Cenpf"]
@@ -36,7 +36,7 @@ def _frame(xy, cnt, names):
 
 @pytest.fixture(scope="module")
 def slide():
-    """A 40 x 46 block of tissue bins inside a lawn ring of 4 bins (carto-ops artefact_slide on a square grid).
+    """A 40 x 46 block of tissue bins inside a lawn ring of 4 bins (the earlier artefact_slide on a square grid).
     Per tissue bin: a patchy field f, an independent proliferation field q, a class step (upper half x3) and an x
     gradient. reference = class x f x gradient; A = the same (tracks the reference everywhere); prolif genes and B =
     q; C = class step with noise; D = gradient with noise; E = independent of both, lawn-heavy; F = reference and
@@ -79,7 +79,7 @@ def slide():
 
 
 def ART(s, query, off=True, reference=REF, r_art_min=R_ART_MIN, **kw):
-    """artefact_check on the slide with every argument explicit (the carto-ops starting values unless given)."""
+    """artefact_check on the slide with every argument explicit (the earlier starting values unless given)."""
     args = dict(proliferation=PROLIF, r_margin=R_MARGIN, features=NAMES)
     args.update(kw)
     return Q.artefact_check(s["on"], s["off"] if off else None, query, reference, P, SMOOTH_UM, r_art_min, **args)
@@ -428,7 +428,7 @@ def test_cmd_artefact_gates_required(catalog, tmp_path, monkeypatch, run_json):
     assert not calls["molecules"], "gates are read before any molecule is loaded"
     pf = tmp_path / "params.yaml"
     pf.write_text("qc:\n  artefact_grid_um: 5\n  artefact_smooth_um: 25\n  artefact_r_art_min:\n    value: 0.2\n"
-                  "    class: INHERITED\n    source: carto-ops starting value\n  artefact_r_margin: 0.1\n")
+                  "    class: INHERITED\n    source: the earlier starting value\n  artefact_r_margin: 0.1\n")
     code, res = run_json(*_artefact_args(catalog, tmp_path, "--params", str(pf)))
     assert code == 0, res
     g = {x["key"]: x for x in res["result"]["gates"]}

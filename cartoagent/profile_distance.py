@@ -54,7 +54,7 @@ Meta-analysis (`profile meta`, meta_table): per gene and estimate, the Samples (
 combined with stats.fixed_effect, then the donors with stats.dersimonian_laird (heterogeneity: tau2, I2), q =
 stats.bh over the finite p. An estimate with a null sd is also combined calibrated (<name>_cal: the se of each
 Sample multiplied by max(1, null sd)). The null sd of an estimate is its own <name>_null_sd (frac, dens, adj,
-excl); a subset estimate that keeps the structure distance borrows one (null_sd_column, as islet_meta.py did):
+excl); a subset estimate that keeps the structure distance borrows one (null_sd_column, as the earlier code did):
 minor, near, clean, sizeS, sizeL and the factor strata F<k> take frac_null_sd, clean_dens takes dens_null_sd.
 Estimates on another distance (small, edge, d_<cov>) and paired have no null and are not calibrated. All tables
 of one meta-analysis must use the same unit kind (bins or cells; `profile meta` exits 4 otherwise). Band profiles are pooled per donor (counts summed) and the rim contrast
@@ -73,11 +73,10 @@ covariate mask thresholds were tuned on one study (pancreas islets) and have no 
 the rest are author choices (DRAFT) or conventions with a stated provenance, all readable from a Parameter file
 under module `profile_distance`.
 
-Source: carto-ops-custom scripts/islet_distance.py (islets_core, make_units, run_stats, band_profile, shape_fits;
+Source: the earlier analysis code (islets_core, make_units, run_stats, band_profile, shape_fits;
 the dataset registry, staging, streaming accumulator and islet-specific gene lists dropped or turned into
-arguments), scripts/islet_meta.py (meta_column, dataset_meta), scripts/islet_size.py (per-structure contrasts),
-scripts/islet_fields.py (pseudo-replicates: here one ROI per field), scripts/roi_story.py (polar_band,
-band_coords).
+arguments), and its meta-analysis (meta_column, dataset_meta), per-structure contrasts, pseudo-replicates (here
+one ROI per field) and polar bands (polar_band, band_coords).
 """
 
 import logging
@@ -325,7 +324,7 @@ def _residual(x, C, rows=None):
 
 
 def trend_tests(units, report_idx, genes, opts, fields=None):
-    """Per reported gene, every estimate of the module doc on the kept units (port of islet_distance.py run_stats).
+    """Per reported gene, every estimate of the module doc on the kept units (port of the earlier run_stats).
 
     units: kept Units; report_idx: the gene columns to report; genes: all gene names (X columns); fields: the
     Fields (needed for the null). Returns (S, paired_rows, null) where S has one row per reported gene, paired_rows
@@ -453,7 +452,7 @@ def shuffle_null(units, Xr, xc, C, t, t_ex, fields, opts):
     turn would change the grid shape) and rolled by a random shift, accepted when >= null_min_in_tissue of it lies in
     tissue (else the last of null_tries draws is used); distances are recomputed for the units outside the shifted
     mask and the frac, dens, adj (and excl) tests redone. Returns {estimate: draws x genes z}.
-    Source: islet_distance.py run_stats (shuffled-islet null)."""
+    Source: the earlier run_stats (shuffled-islet null)."""
     f = fields.frame
     lab = fields.structure_lab > 0
     tis = fields.tissue > 0
@@ -500,7 +499,7 @@ def shape_fits(prof_counts, prof_tot, dmid, gene_names, offset=XFORM_OFFSET_UM):
     flat; step at d0 (scanned); exponential A_inf + (A0 - A_inf) exp(-d / lambda) (lambda scanned; linear in
     (1, exp(-d / lambda))); log-linear in x(d). AIC-like scores n log(RSS / n) + 2k and the best shape, its step
     position and ratio (inner / outer level), the exponential length scale and ratio ((A0) / A_inf), and R2 against
-    flat. Source: islet_distance.py shape_fits."""
+    flat. Source: the earlier shape_fits."""
     rows = []
     prof_tot = np.asarray(prof_tot, float)
     dmid = np.asarray(dmid, float)
@@ -571,7 +570,7 @@ def fine_profile(Xr, t, d, min_exposure, edges=SHAPE_EDGES):
 def factor_tables(units, d, edges, near_um, far_um, offset=XFORM_OFFSET_UM, min_units=5, min_share=0.005):
     """Host factor shares of the kept units by band (with units, mean molecules, host share and cells per unit),
     and per factor its mean share, slope of the share per doubling of distance (least squares on x(d); no test)
-    and the mean share near (< near_um) and far (>= far_um). Source: islet_distance.py run_stats (factor composition;
+    and the mean share near (< near_um) and far (>= far_um). Source: the earlier run_stats (factor composition;
     the Spearman test is left out)."""
     T = units.table
     Fm = units.F
@@ -614,7 +613,7 @@ def estimates_in(df):
 
 
 # Subset estimates that keep the structure distance and borrow the null sd of their parent test when they have none
-# of their own (islet_meta.py dataset_meta specs: minor, clean, near300, smallislet, largeislet -> null_sd of frac;
+# of their own (the earlier dataset_meta specs: minor, clean, near300, smallislet, largeislet -> null_sd of frac;
 # clean_dens -> null_sd of dens). The factor strata F<k> are subsets of the frac test in the same way.
 CAL_FROM_FRAC = ("minor", "near", "clean", "sizeS", "sizeL")
 CAL_FROM_DENS = ("clean_dens",)
@@ -641,7 +640,7 @@ def meta_estimate(frames, donors, name, calibrate=False):
     genes with a finite p. calibrate: each Sample's se multiplied by max(1, null sd), the null sd column chosen by
     null_sd_column (a table without one is left out of the calibrated estimate).
     frames: {label: per-gene stats DataFrame indexed by gene}; donors: {label: donor}.
-    Source: islet_meta.py meta_column."""
+    Source: the earlier meta_column."""
     per_donor = {}
     for lab, df in frames.items():
         if f"{name}_beta" not in df or f"{name}_se" not in df:
@@ -693,7 +692,7 @@ def meta_table(frames, donors):
     """Every estimate present in the per-Sample stats tables, plain and (where null_sd_column finds a null sd)
     calibrated, joined
     per gene as <estimate>_<beta|se|z|p|q|tau2|I2|n_donors|donors_agree|donor_betas>, plus the summed totals and the
-    per-Sample frac z. Source: islet_meta.py dataset_meta (gene part)."""
+    per-Sample frac z. Source: the earlier dataset_meta (gene part)."""
     names = []
     for df in frames.values():
         for n in estimates_in(df):
@@ -727,7 +726,7 @@ def meta_table(frames, donors):
 
 def pool_bands(bands, donors):
     """Band tables (BAND_COLS, with a 'label' column) pooled per donor: counts, exposures and units summed;
-    per10k and per_unit recomputed. Source: islet_meta.py dataset_meta (band part)."""
+    per10k and per_unit recomputed. Source: the earlier dataset_meta (band part)."""
     L = bands.copy()
     L["donor"] = L["label"].map(donors)
     D = L.groupby(["gene", "donor", "band", "d_start", "d_end"], as_index=False, sort=False).agg(
@@ -741,7 +740,7 @@ def rim_contrast(D, rim_um, far_um, min_counts=50):
     """Per gene: the donor-wise log2(rim / far) of per10k (pseudocount 0.1) and per_unit (0.01), rim = bands ending at
     or before rim_um, far = bands starting at or after far_um; mean, sd, min, max and the donors agreeing in sign
     with the mean (aggregation; the one-sample t test of the source is not in stats.py). Genes with fewer than
-    min_counts rim + far molecules in a donor leave that donor out. Source: islet_meta.py dataset_meta (rim part)."""
+    min_counts rim + far molecules in a donor leave that donor out. Source: the earlier dataset_meta (rim part)."""
     rim = D[D["d_end"] <= rim_um].groupby(["gene", "donor"]).agg(c=("count", "sum"), n=("exposure", "sum"),
                                                                    u=("units", "sum"))
     far = D[D["d_start"] >= far_um].groupby(["gene", "donor"]).agg(c=("count", "sum"), n=("exposure", "sum"),
@@ -772,7 +771,7 @@ def rim_contrast(D, rim_um, far_um, min_counts=50):
 
 def shape_summary(shapes):
     """Best-shape counts per gene over Samples, with median length scale, step position and R2 values.
-    Source: islet_meta.py dataset_meta (shape part)."""
+    Source: the earlier dataset_meta (shape part)."""
     if not len(shapes):
         return pd.DataFrame()
     return shapes.groupby("gene").agg(
@@ -791,7 +790,7 @@ def polar_band(cx, cy, x, y, theta0, theta1, nbins=180, q=(0.01, 0.99)):
     """Inner and outer boundary radii of a band around (cx, cy), per angle bin, from the points (x, y) of the band
     mask. Returns (edges, r_in, r_out), smoothed over 5 bins; angles in degrees, counter-clockwise from +x (y up).
     theta1 < theta0 wraps through 180. Bins with fewer than 5 points are interpolated.
-    Source: roi_story.py polar_band."""
+    Source: the earlier polar_band."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     th = np.degrees(np.arctan2(y - cy, x - cx))
     theta0, theta1 = float(theta0), float(theta1)
@@ -818,7 +817,7 @@ def polar_band(cx, cy, x, y, theta0, theta1, nbins=180, q=(0.01, 0.99)):
 def band_coords(cx, cy, edges, rin, rout, x, y):
     """Per point: angle (deg, the unwrapping of polar_band), arc position (um along the band's mid-line from
     edges[0]), relative depth (0 = outer surface, 1 = inner surface) and the local thickness (um). Points outside
-    the angular range get NaN arc and depth. Source: roi_story.py band_coords."""
+    the angular range get NaN arc and depth. Source: the earlier band_coords."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     th = np.degrees(np.arctan2(y - cy, x - cx))
     if edges[-1] > 180:

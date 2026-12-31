@@ -1,7 +1,8 @@
 # Roadmap
 
-cartoagent brings together [carto-ops](https://github.com/seqscope/carto-ops), its development fork
-carto-ops-custom, and miniagent (the FICTURE2 manuscript toolkit). It is built in tiers; each tier ends usable,
+cartoagent brings together earlier analysis code that is not distributed: CartoScope browser tools and analysis
+scripts by Changhee Lee, and an earlier FICTURE2 analysis toolkit by the same author as cartoagent. It is built in
+tiers; each tier ends usable,
 with tests and docs.
 
 ## Tier 0: scaffold (done)
@@ -9,11 +10,12 @@ with tests and docs.
 - Package, `cartoagent` CLI with auto-discovered commands, exit codes, `--json`, provenance
 - `extern/` submodules (punkst, pmpoint, spatula), go-pmtiles installer, `scripts/setup.sh`, `scripts/build-tools.sh`
 - Dockerfile (amd64 + arm64; CLI and Lambda entrypoints), smoke test, Lambda local test
-- Docs site with generated glossary, CLI reference, skill and runbook pages
-- `cartoagent doctor`, `runbook new/list/check/promote/transcript` (`private init/status` later became Workspaces with `repo list`, `runbook share|commit`, ADR 0009)
+- Docs site with generated glossary, CLI reference, skill and runbook pages, published at
+  [seqscope.github.io/cartoagent](https://seqscope.github.io/cartoagent/)
+- `cartoagent doctor`, `runbook new/list/check/promote/transcript` (`private init/status` later became Workspaces with `repo list`, `runbook share|commit`: private work lives in the Workspace, outside the checkout)
 - Skills: `cartoagent` (core rules) and `runbooks`
 
-## Tier 1: the analysis core on Catalogs (from miniagent; this release)
+## Tier 1: the analysis core on Catalogs (from the earlier toolkit)
 
 **Landed, with tests.** Every command reads Catalogs in place: an Alias, a local Catalog, a URL or a CartoStore
 id ([Datasets and Catalogs](../concepts/datasets.md)). The commands are grouped by family in the
@@ -38,24 +40,24 @@ id ([Datasets and Catalogs](../concepts/datasets.md)). The commands are grouped 
 - Public Runbooks: [compare-models-kidney](../runbooks/compare-models-kidney/index.html) (three models of one kidney
   section on glomeruli and an immune infiltrate)
 
-**Deferred to later tiers.** These miniagent parts were not ported in Tier 1:
+**Deferred to later tiers.** These parts of the earlier toolkit were not ported in Tier 1:
 
-| miniagent | What | Now planned for |
+| Earlier toolkit | What | Now planned for |
 |---|---|---|
-| `annotate` (`candidates`, `evidence`, `apply`), skill `annotate-factors` | annotating every Factor of a Layer | `annotate evidence / apply / candidates / call / run` landed (agent mode by default, API mode opt-in, ADR 0004); the skill Tier 3 |
-| `sc mex`, `de cells` | segmented cells as single-cell data; Wilcoxon and pseudobulk edgeR / limma DE | both landed (`de cells`: Wilcoxon in Python, R methods optional, ADR 0008) |
+| `annotate` (`candidates`, `evidence`, `apply`), skill `annotate-factors` | annotating every Factor of a Layer | `annotate evidence / apply / candidates / call / run` landed (agent mode by default, API mode opt-in); the skill Tier 3 |
+| `sc mex`, `de cells` | segmented cells as single-cell data; Wilcoxon and pseudobulk edgeR / limma DE | both landed (`de cells`: Wilcoxon in Python, R methods optional through an Rscript you provide) |
 | `de pois` | Sample vs Sample per Factor with a Poisson (or NB) model on hexagons | landed as a punkst rewire: `de samples --method pois\|nb` (punkst multi-conditional-de-pois / -nb on hexagon units from the model matrix) |
 | `profile`, `plot profile`, skill `gradient-profiles` | gradient profiles along an axis | `profile axis`, `plot profile`, `profile distance / meta / band / axis-options / axis-pick` landed; the skill `gradient-profiles` landed |
 | skills `display-items`, `visium-hd`, `register-dataset` | figure packaging, Visium HD specifics, deploying a Dataset | `display-items` landed (`figures`, `plot panel --print-width-mm`); `visium-hd` landed; `register-dataset` Tier 4 (the deploy guides landed) |
 | `align.py` (`Rigid`, `search_rigid`) | rigid alignment of serial sections | landed (foundations): `align search / apply` |
-| skill scripts `resolution_summary.py` (compare-annotations), `composition_shift.py` (compare-conditions) | per-ROI resolution summaries (effective number of labels, label splits) from composition and crosstab tables; per-Factor composition fold changes between two conditions | `composition_shift.py`: landed as `da samples --descriptive`; `resolution_summary.py`: landed as a compare-annotations skill script (`skills/compare-annotations/reference/cartoagent/`) |
+| skill scripts `resolution_summary.py` (compare-annotations) and a composition-shift script (compare-conditions) | per-ROI resolution summaries (effective number of labels, label splits) from composition and crosstab tables; per-Factor composition fold changes between two conditions | the composition-shift script: landed as `da samples --descriptive`; `resolution_summary.py`: landed as a compare-annotations skill script (`skills/compare-annotations/reference/cartoagent/`) |
 | the `fic` route (raw FICTURE2 outputs) | reading a fit's local binary outputs | first left out; landed later as the fic route of a local Run directory ([below](#the-local-ficture2-route-landed)) |
 
 ## Foundations for Tiers 2 and 3 (landed)
 
 The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
 
-- Subcommand plugins: a group (`plot`, `roi`, `de`, `draw`, `annotate`) loads one file per extra subcommand
+- Subcommand plugins: a group (`plot`, `roi`, `de`, `draw`, `annotate`, `notebook`, `figures`, `profile`) loads one file per extra subcommand
   from `commands/_<group>/` ([CLI contract](cli-contract.md#subcommand-plugins))
 - Names tables applied by every command (runbook.yaml `names:`, `--names`, `--draft-names`); `names show /
   approve / reject / check / export / merge`; the Labels store with build keys; `runbook check` validates
@@ -68,7 +70,7 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
 - `sc mex`: cells (or square pseudo-cells) as single-cell data (10x MEX)
 - `align search / apply`: rigid alignment of two Samples of one tissue
 
-## Tier 2: carto-ops, headless and in the browser (done)
+## Tier 2: the CartoScope tools, headless and in the browser (done)
 
 - Headless:
   - ROI converters (landed: browser downloads and Playwright results, rings, fixed-size fields, `roi pack`,
@@ -100,13 +102,13 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
 
 ## Tier 3: the factor-analysis plane, starting from Catalog extracts (done)
 
-- Factor annotation and vetting (miniagent `annotate`, skill annotate-factors; `annotate evidence` with its spatial
+- Factor annotation and vetting (the earlier `annotate`, skill annotate-factors; `annotate evidence` with its spatial
   additions, `annotate apply`, `annotate candidates`, API mode `annotate call / run --api`, and the vetting evidence
   `annotate evidence --vet` landed; the verify pass landed: `annotate verify` (agent and API modes, `--merge`,
   `--inherited`), `annotate ingest` (`--from catalog|NAMES.tsv|VERDICTS.tsv`, `--audit`), `plot verdicts` (`--vs
   annotator|inherited`); `annotate reference` (a single-cell Reference profile from a local TSV or built from the
   CELLxGENE Census with `annotate reference build`) and the multi-sample evidence (per-Sample shares, Scope) landed; the Marker reference loop landed:
-  `annotate markers-ref`, `annotate packets` and `packets merge`, the anatomy gate `annotate gate`; the carto-ops
+  `annotate markers-ref`, `annotate packets` and `packets merge`, the anatomy gate `annotate gate`; the earlier
   review site landed as `annotate view build | serve` (one local page: queue by doubt, factor cards with the
   Verifier's issue quoted, lift-only genes, neighbours as links, maps as lossless WebP, local probes, presence by
   Sample; notes saved on 127.0.0.1 and merged with `names merge --labels VIEW_DIR/notes.json`); the naming rounds
@@ -117,17 +119,17 @@ The shared pieces the Tier 2 and Tier 3 ports build on, with tests:
   handoff / handoff-done`), and the skill `annotate-regions` (since 2026-12-02 the shared skill `spatial-annotation`); `annotate packets`, `annotate gate` and `names release`
   read a tissue-domains run's stable Tissue regions and its small and rescued program domains (`--regions RUN`),
   with the ids and key `annotate view build` records
-- Model choice among published K (landed: `models qc`, from carto-ops ksuggest and carto-ops-custom ms_ksel: region
+- Model choice among published K (landed: `models qc`, from the earlier ksuggest and ksel scripts: region
   and programs K rules, the step rule on segmented cells with its 27-setting sensitivity)
 - Quality checks (landed: `qc nuclear`, `qc artefact`)
-- Segmented cells as single-cell data (miniagent `sc mex`, `de cells`: landed)
+- Segmented cells as single-cell data (the earlier `sc mex`, `de cells`: landed)
 - Tissue domains (landed: `domains partition / tree / compose / subfloor`; library modules landed with tests:
   domain kit, peel, thin tier, home check, tree regions (`cartoagent/tissue/`); the resumable `tissue-domains`
   pipeline command (landed: `init / dry-run / run / status`, peel or tree route; command line only); its figures
-  (`tissue-domains figures`) and the `tissue-domains` skill landed. Changes against carto-ops: NO-CLEAN-CUT exits 0
-  with `outcome: NO-CLEAN-CUT` (carto-ops exited 3); `floor_descent` and `kit_nn_run_wide` are part of the kit stage's key; the a23 / a24 / presence_rule
+  (`tissue-domains figures`) and the `tissue-domains` skill landed. Changes against the earlier code: NO-CLEAN-CUT exits 0
+  with `outcome: NO-CLEAN-CUT` (it exited 3 there); `floor_descent` and `kit_nn_run_wide` are part of the kit stage's key; the a23 / a24 / presence_rule
   switches are gone, the home check is always presence rule v1)
-- Local punkst fits from Catalog Extracts (landed: `fit prep / lda / transform / sbatch`, ADR 0005)
+- Local punkst fits from Catalog Extracts (landed: `fit prep / lda / transform / sbatch`)
 - Sample-level statistics (landed: `da samples`, `samples profile`, `plot da`), gene statistics (landed: `hosts`,
   `genes count / score / enrich`, `genesets ora`; reference data downloads landed: `annotate reference build`
   (CELLxGENE Census, optional extra `census`) and `genesets fetch msigdb`), gradient profiles along an Axis (landed: `profile axis`,
@@ -144,14 +146,14 @@ Tiers 2 and 3 are complete apart from these items:
 
 | Item | Source | Why |
 |---|---|---|
-| `--source bin\|tsv\|tiled` and `--remote` | miniagent | one `--source auto\|pmtiles\|fic` replaces them, and the input decides the Access mode ([CartoScope equivalents](cartoscope-equivalents.md#options-miniagent-had-that-cartoagent-does-not)) |
-| `extra_decodes`, `extra_layers` (another run's decode or a TSV labelling, from a spec file) | miniagent | deferred: a Run directory exposes every decode of its own run, nothing else |
-| `--datasets`, `report init --use-case` | miniagent | replaced by Catalogs, Aliases and Runbooks |
-| `de pois --nb`, `de pois --hex`, `draw raster --model` | miniagent | `de samples --method nb`, `de samples --method pois --source fic` (the Run directory's hexagons, when `--hex-size` equals their width), and `draw raster --raster` |
+| `--source bin\|tsv\|tiled` and `--remote` | earlier toolkit | one `--source auto\|pmtiles\|fic` replaces them, and the input decides the Access mode ([CartoScope equivalents](cartoscope-equivalents.md#options-the-earlier-toolkit-had-that-cartoagent-does-not)) |
+| `extra_decodes`, `extra_layers` (another run's decode or a TSV labelling, from a spec file) | earlier toolkit | deferred: a Run directory exposes every decode of its own run, nothing else |
+| `--datasets`, `report init --use-case` | earlier toolkit | replaced by Catalogs, Aliases and Runbooks |
+| `de pois --nb`, `de pois --hex`, `draw raster --model` | earlier toolkit | `de samples --method nb`, `de samples --method pois --source fic` (the Run directory's hexagons, when `--hex-size` equals their width), and `draw raster --raster` |
 | `annotate apply --require-verified` | the port plan | deliberately not added: `annotate verify --merge` writes the verdicts into the Labels store instead |
-| browser Compare > Conditional | carto-ops | use `de region` (punkst conditional DE) |
-| the K_low consensus of annotview's region evidence, and its `join_min` / `layer_min` / `spec_share_min` profile keys | carto-ops | the review page reads one Model (the Labels store's), and its joins are strict: every row must land |
-| the tissue pipeline's a23 / a24 / presence_rule switches | carto-ops | the home check always uses presence rule v1 |
+| browser Compare > Conditional | earlier code | use `de region` (punkst conditional DE) |
+| the K_low consensus of annotview's region evidence, and its `join_min` / `layer_min` / `spec_share_min` profile keys | earlier code | the review page reads one Model (the Labels store's), and its joins are strict: every row must land |
+| the tissue pipeline's a23 / a24 / presence_rule switches | earlier code | the home check always uses presence rule v1 |
 
 Known gaps in what landed:
 
@@ -210,10 +212,43 @@ Not built yet:
 - Maps coloured by label (factors, hexagons) and molecules or genes on the interactive map.
 - A command that converts a Runbook of the earlier layout.
 
+## cartoagent-lite as the base (landed)
+
+[cartoagent-lite](https://github.com/seqscope/cartoagent-lite) is the `lite/` submodule. Code both packages need is
+kept there once and imported by cartoagent (`cartoagent/lite.py`), and the skills both have are kept there and copied
+into `skills/` (`make skills`). cartoagent-lite also runs with no install, for example as a plugin in Claude on the
+web; its own guide is at [seqscope.github.io/cartoagent-lite-docs](https://seqscope.github.io/cartoagent-lite-docs/).
+
+- Shared code: region detection and the ROI writers, the counts inside regions (composition, crosstab, pseudobulk,
+  with punkst's own sums per ROI), maps and overlays, the dot plot, Sample-level tables and tests, the K rules of
+  `models qc`, coloc, hosts, axis and distance profiles, the annotation scheme and the naming loop, tissue domains,
+  sections and Bookmark files ([Repository layout](repository.md) names each module)
+- Shared skills: 20 of them, from find-datasets and define-regions to the naming loop, tissue domains,
+  catalog-survey, cross-platform-benchmark and boundary-spread
+
+Analyses added on 2026-12-30:
+
+- `profile edge`: labels and genes by signed distance across the edge of structures (outline files, for example
+  the cell or nucleus outlines `roi from-cells` writes), with zones, a check map and structure outlines that can
+  be corrected by hand and given back
+- `explained`: how much of the gene change between two regions or groups of Samples the label composition explains
+- `plot table`: a chart of any result table (bars, lines, forest, heatmap, volcano, box, violin, ridge, upset,
+  scatter, points), joined to one figure with `figures compose`
+- In `composition`, `crosstab` and `pseudobulk`: `--mask` / `--mask-not` (only the molecules whose top label is one of
+  the chosen labels), `--by` (parts of a region), `--samples` with `--pool` (several Samples in one table) and
+  `--count-overlaps`; in `composition` also `--exclude-labels`, `--within` and `--list-min`, with
+  `plot composition --relative` for the relative shares
+- `figures compose`: a page of finished panels, US letter by default (`--page-size`), with a tag on the page (`--tag`)
+- `coloc calls` over several Samples in one run, keeping every Sample's regions (named SAMPLE/REGION)
+- `roi from-cells --boundaries`: the platform's own cell and nucleus outline tables (Xenium `.parquet` or
+  `.csv.gz`), with clusters from `--cell-model`, and `--margin` / `--one-file` for one file of outlines to measure
+  distances from
+
 ## Tier 4: the rest
 
-- carto-ops-custom analyses: multi-sample programs, cross-platform gene benchmark
-- Paper-figures skill (landed as `display-items` with `figures`), gradient profiles (landed: skill
+- Earlier analyses: the cross-platform gene benchmark landed as the shared skills
+  `cross-platform-benchmark`, `catalog-survey` and `boundary-spread`; multi-sample programs are still open
+- Print-figures skill (landed as `display-items` with `figures`), gradient profiles (landed: skill
   `gradient-profiles`), Visium HD specifics (landed: skill `visium-hd`)
 - Guides (landed): [a local Catalog with the cartloader Docker image](../guides/cartloader-docker.md),
   [a local Catalog from punkst results](../guides/deploy-punkst-cartoscope.md),
@@ -225,5 +260,6 @@ Not built yet:
 
 - Credentialed (private) buckets, which would also bring the AWS CLI into the image
 - Uploading derived Catalogs to S3
-- claude.ai skills
-- Publishing the docs site, once the repository is public
+
+Done from this list: skills in Claude on the web (through cartoagent-lite, above) and publishing the docs site
+([seqscope.github.io/cartoagent](https://seqscope.github.io/cartoagent/)).

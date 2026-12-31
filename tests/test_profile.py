@@ -1,5 +1,5 @@
 """Tests for cartoagent.profile, `cartoagent profile axis` and `cartoagent plot profile` on synthetic molecules
-with known geometry (ported from miniagent tests/test_profile.py; its end-to-end run on a local dataset is
+with known geometry (ported from the earlier analysis code; its end-to-end run on a local dataset is
 replaced by an offline run on a synthetic Catalog with an in-memory molecule table)."""
 
 import json

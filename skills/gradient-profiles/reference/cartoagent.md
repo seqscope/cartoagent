@@ -18,11 +18,14 @@ are the same rows and numbers as the lite script's. Only cartoagent has: a whole
 units, `--covariate`, the `minor`, `adj`, `excl`, `near`, `clean`, size and factor-stratified estimates, the paired
 ring contrast, shape fits, the factor tables, `--per-roi`, `--map-image`, Parameter files (its tuned values have no
 default; lite's script has stated defaults) and Records. Lite's script alone takes structures as polygons
-(`--structure-file`). `profile band` and `profile meta` are cartoagent's alone. Which factors lie near which, and
+(`--structure-file`). `profile edge` computes with lite's `edge_profile.py`; only cartoagent has hexagons and cells
+as units, several Samples in one run, Parameter files and Records. `profile band` and `profile meta` are cartoagent's
+alone. Which factors lie near which, and
 how far apart two factors are, is not a profile: it is punkst's `tile-op --shell-surface`, run through lite's
 `shell_surface.py` (skill `characterize-programs`, its `reference/cartoagent.md`). In `SKILL.md`, "the labels along an axis" is `profile
 axis` + `plot profile`, "candidate axes" is `profile axis-options` / `axis-pick`, "zones" is `--write-zones`, "a curved
-band" is `profile band`, "the distance to structures" is `profile distance` and its meta-analysis `profile meta`.
+band" is `profile band`, "the distance to structures" is `profile distance` and its meta-analysis `profile meta`, and
+"labels across an edge" is `profile edge`.
 
 **Scope in full.** Show how programs, cell types or genes change along a tissue axis or with the distance to a
 structure, with cartoagent `profile axis` and `plot profile`: for example from unaffected to affected tissue along
@@ -52,6 +55,7 @@ Runbook of the earlier layout (one with `run.sh`). The rule: skill `cartoagent`,
 | Which genes rise or fall along the axis? | `profile axis -g G,G` + `plot profile <out>.profile.genes.tsv` |
 | Layers of a curved band (cornea, epidermis, cortex) seen from a centre | `profile band` + `plot profile <out>.band.depth.tsv` |
 | Does a gene in the surrounding tissue change with the distance to many small structures? | `profile distance`, then `profile meta` across Samples; `profile distance --map-image` also writes the structure masks as a plain image with a scale sidecar for `plot panel` (`--orient`, `--map-scale`) |
+| How do labels change across an edge, inside and outside (nuclei, a tumour border, a drawn region)? | `profile edge` + `plot profile <out>.edge.tsv` (section 7) |
 | Is part A different from part B, and in which genes? | `--write-zones`, then `markers` / `de region` on the zone files (section 5) |
 | Two separate regions with no continuous path between them | not a profile: skill `compare-conditions` |
 
@@ -166,6 +170,58 @@ cartoagent profile meta <out1>.distance.stats.tsv <out2>.distance.stats.tsv --do
 (`--center X,Y --theta T0,T1`, band molecules from `--band-mask` or `-r`); its tables have the `profile axis`
 layout, so `plot profile` draws them. Draw `<out>.band.roi.geojson` on a map and check the inner and outer
 boundaries before reading the depth profile.
+
+## 7. Labels across an edge (`profile edge`)
+
+Around the platform's nuclei (or cells): make the outlines first, with the same regions in both commands.
+```bash
+cartoagent roi from-cells -d <ds> --boundaries <nucleus boundaries>.parquet --cell-model <cm> -r <rois>.geojson --margin <UM> --one-file -o <out>
+cartoagent profile edge -d <ds> --structure-file <out>.rois.geojson -l <model> -r <rois>.geojson --bins=-<IN>:<OUT>:<STEP> \
+    --zones in=-<A>:0,rim=<B>:<C> --compare in/rim -o <out>
+```
+Around a region that cells or programs make (a tumour, a follicle):
+```bash
+cartoagent profile edge -d <ds> --structure-labels <cm>-cell:<K,K> --params <params>.yaml -l <model> --units hexagons \
+    --bins=-<IN>:<OUT>:<STEP> --zones core=-<A>:-<B>,edge=-<B>:<B>,outside=<B>:<C> --compare edge/core --compare outside/core \
+    --exclude-labels <model>:<K,K> -o <out>
+cartoagent plot profile <out>.edge.tsv -d <ds> -k <model>:<K,K> [--value frac-rel] [--median] -o <out>
+cartoagent plot table points <out>.edge.compare.tsv --label K --value log2_ratio --where zone_a=edge --layer <model> -d <ds> --vline 0 --show-n -o <out>
+```
+- **Look at `<out>.edge.map*.png` first.** The rule of a structure made by labels or genes (`--structure-sigma`,
+  `--structure-min-fraction`, `--tissue-min-density`, `--structure-min-area`; module `profile_edge` of a Parameter
+  file) has no default. `--tissue-min-density` is the density of ALL units, not the `--structure-min-density` of
+  `profile distance`.
+- **Correct the edge by hand.** Structures made by labels or genes are also written to
+  `<out>.edge.structure.geojson`: one feature per region and Sample, holes kept, title
+  `structure of <Sample>/<region>`. Change it in a GeoJSON editor and give it back with `--structure-file`, the same
+  regions and the `--grid` that was printed; unchanged, it gives the same tables. A feature is used for its own Sample
+  and region only. The outlines end at the tissue and a little beyond the largest distance around the region; neither
+  end is an edge, because the property `tissue` holds the tissue that was found. CartoScope keeps the title and drops
+  the other properties: then the rim of the tissue counts as an edge, and a warning says so. An outline you add without
+  these properties is used for every region. In any structure file an outline with a property `sample` is used for that
+  Sample only.
+- **All Samples at once:** `--sample all` puts every Sample of a Multi-sample dataset into one set of tables.
+- **`<out>.edge.regions.tsv`** tells apart `units_read` (in the region; those inside a hole of it are left out),
+  `units_kept` (after `--mask`) and `units_used` (within the bins).
+- **`--grid`** is a quarter of the narrowest bin or zone, an eighth for `--structure-file`. For a claim about a zone
+  within a few squares of the edge, run once more with half of it.
+- **Absolute** (`fraction`, `log2_ratio`; always written) is the share of all labels: what is this zone made of?
+  **Relative** (`fraction_rel`, `log2_ratio_rel`; with `--exclude-labels` or `--within`) is the share of the labels
+  that are kept: which of these labels prefer the edge? Say which one you quote.
+- **Relative = absolute - the change of the kept labels as a whole** (`log2_ratio_kept`). At a boundary where one
+  compartment ends, everything else rises together: look at both before you call a label enriched. A structure's own
+  labels change at its edge by construction (the notes say so when they are in the table).
+- **Empty ratios:** a label with less than one transcript (cell) in either zone gets no ratio, and the column `note` says
+  so; the printed text counts these labels. `plot table` skips them. `--min-count` sets a higher floor.
+- **Amounts:** `per_mm2` per bin and zone, over the region on tissue (structures made by labels or genes) or the whole
+  region (outline files); a `--mask` does not make the area smaller.
+- **Units.** `molecules` (default) and `hexagons` weigh by transcripts. `hexagons` needs a Run directory, because the
+  Catalog's hexagon files hold no transcript counts. `cells` counts cells, so its shares are shares of cells.
+  `n_molecules` counts the units read, whichever they are.
+- **`--blocks UM`** adds an interval that describes this one section; it stays empty when more than 2.5 % of the draws
+  hold less than one transcript of the label in a zone. Regions of one section are not independent
+  either: `--median` and `--show-n` describe the regions, they are no test.
+- `<out>.edge.notes.md` holds sentences ready for the caption.
 
 ## Geometry notes for cartoagent
 

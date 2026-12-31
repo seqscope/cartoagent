@@ -37,8 +37,8 @@
  * bookmark, opts.fetchFrom reads only from a loopback address, and opts.saveAs
  * writes to the user's own download folder.
  *
- * Provenance: carto-ops js/cartoscope_roi_io.js @ 30c9b63 (itself consolidated
- * from the ficture2-spatial-analysis CartoScope skills); see PROVENANCE.tsv.
+ * Provenance: earlier analysis code by the same author (not distributed) (itself consolidated
+ * from earlier CartoScope skills by the same author (not distributed); see PROVENANCE.tsv.
  */
 (function () {
   'use strict';

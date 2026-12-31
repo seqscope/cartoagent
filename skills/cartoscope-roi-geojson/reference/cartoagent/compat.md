@@ -10,14 +10,14 @@ browser numbers cartoagent computes without a browser. Every module error points
 - Before calling a function, look up its row. "pending" means not yet tried live, not known to be broken.
 - A check is per function and per host. After the first live use, change the row: the host, the date, what was
   measured (counts, the build if the page shows one). A failure goes in too, with the error.
-- All checks so far were made on `test.cartoscope.app`, in carto-ops sessions, before the code was ported. cartoagent
+- All checks so far were made on `test.cartoscope.app`, in sessions of the earlier code, before it was ported. cartoagent
   defaults to `main.cartoscope.app`, where nothing has been checked yet: every row says `main: pending` until a
   session there uses it.
 - The modules' headers make no blanket claim; this table is the record.
 
 ## Build facts
 
-Measured on `test.cartoscope.app` from 2026-08-10 to 2026-09-14 (carto-ops sessions).
+Measured on `test.cartoscope.app` from 2026-08-10 to 2026-09-14 (sessions of the earlier code).
 
 | Fact | Detail | Breaks if |
 |---|---|---|
@@ -71,9 +71,9 @@ Measured on `test.cartoscope.app` from 2026-08-10 to 2026-09-14 (carto-ops sessi
 | burst.js | `makeLnglatToSpatial` / `transformDrawGeom` | the exact Web-Mercator transform | test: pending; main: pending (node unit tests only; check with 3 reference ROIs, [burst draw](../../../cartoscope-burst-draw/reference/cartoagent.md)) |
 | burst.js | `measureReferenceDrift` / `fitDriftAffine` | reference drift and its affine fit | test: pending; main: pending |
 | Playwright | `setInputFiles` on the Upload input | many ROI files in one call | validated on test.cartoscope.app 2026-09-04 (37 files, 37 ROIs, 20.2 s); main: pending |
-| playwright/review_session.js | the review session script | launch, layers, upload, opacity, gene groups, solo set, framing | the carto-ops script it was split from validated on test.cartoscope.app 2026-09-04 and 2026-09-05 (it also saved); this split version: test: pending; main: pending |
-| playwright/save_bookmark.js | save one Unlisted Bookmark, restore check | the save part of the same carto-ops script, validated on test.cartoscope.app 2026-09-05; this version: test: pending; main: pending |
-| playwright/alias_upload.js | alias upload into a restored Bookmark, one leg per call | the carto-ops script validated on test.cartoscope.app 2026-09-14 (two layers, every name matched, restore checked); this version (no save; check mode; Export Alias skipped when disabled): test: pending; main: pending |
+| playwright/review_session.js | the review session script | launch, layers, upload, opacity, gene groups, solo set, framing | the earlier script it was split from validated on test.cartoscope.app 2026-09-04 and 2026-09-05 (it also saved); this split version: test: pending; main: pending |
+| playwright/save_bookmark.js | save one Unlisted Bookmark, restore check | the save part of the same earlier script, validated on test.cartoscope.app 2026-09-05; this version: test: pending; main: pending |
+| playwright/alias_upload.js | alias upload into a restored Bookmark, one leg per call | the earlier script validated on test.cartoscope.app 2026-09-14 (two layers, every name matched, restore checked); this version (no save; check mode; Export Alias skipped when disabled): test: pending; main: pending |
 
 ## Headless parity
 
@@ -81,12 +81,12 @@ Which browser numbers cartoagent computes from the Catalog, and how close they a
 
 | Browser number | cartoagent | Evidence | Status |
 |---|---|---|---|
-| Comparison > Conditional `roi1Count` (molecules of a gene in ROI 1 whose top factor is F) | `pseudobulk --hard --long` | 2086 of 2090 browser rows equal (99.8%) over 24 ROIs and 151 (ROI, factor) groups of one Dataset; the 4 others are single molecules within 0.0063 µm of an ROI edge; the posterior-weighted rule was refuted (21.1%) | validated (carto-ops, 2026-08-10); `skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md` |
+| Comparison > Conditional `roi1Count` (molecules of a gene in ROI 1 whose top factor is F) | `pseudobulk --hard --long` | 2086 of 2090 browser rows equal (99.8%) over 24 ROIs and 151 (ROI, factor) groups of one Dataset; the 4 others are single molecules within 0.0063 µm of an ROI edge; the posterior-weighted rule was refuted (21.1%) | validated (earlier code, 2026-08-10); `skills/compare-conditions/reference/cartoagent/cartoscope-conditional.md` |
 | Conditional `roi2Count` | the same rule on ROI 2 | no browser values were captured | untested |
 | Conditional fold enrichment and p-value | `de region`, `markers --compare` | other tests (punkst): same direction expected, not the same numbers | browser only for the exact values |
 | ROI Stats Gene and Factor fold change and p-value | `genes enrich`, `markers --rest`, `composition` | other tests and quantities | browser only for the exact values |
-| ROI Stats Factor composition | `composition -r` | the carto-ops campaign compared factor composition per ROI with pmpoint exports; not re-measured with cartoagent | inherited |
-| ROIs of a saved Bookmark | `roi from-bookmark` (opt-in) | carto-ops read 582 of 582 ROIs identical, coordinate for coordinate, to what the page sent when saving | validated (carto-ops, 2026-08-11); this implementation: pending its first live read |
+| ROI Stats Factor composition | `composition -r` | the earlier campaign compared factor composition per ROI with pmpoint exports; not re-measured with cartoagent | inherited |
+| ROIs of a saved Bookmark | `roi from-bookmark` (opt-in) | the earlier code read 582 of 582 ROIs identical, coordinate for coordinate, to what the page sent when saving | validated (earlier code, 2026-08-11); this implementation: pending its first live read |
 | ROIs of the live session (not saved) | none: the browser download | an unsaved ROI exists only in the page | browser only |
 
 Edge convention: CartoScope's point-in-polygon test and cartoagent's disagree only for molecules within about 0.006

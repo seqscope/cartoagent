@@ -37,7 +37,7 @@ def register(sub):
     p.add_argument("--rename", metavar="MAP.tsv", help="TSV old_title<TAB>new_title applied to every anchor title")
     p.add_argument("--min-cover", type=float, default=None,
                    help="least covered fraction of a region for an anchor layer to name it (default 0.5, a majority "
-                        "of the region; carto-ops used a draft 0.05 set by its author; or "
+                        "of the region; the earlier analysis used a draft 0.05 set by its author; or "
                         "anchor_concordance.min_cover in --params)")
     p.add_argument("--region-level", default="class",
                    help="in a two-level --regions file, the level whose features are the regions (default "

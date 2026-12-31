@@ -257,3 +257,4 @@ docker/tool-versions.txt
 # OS / editor
 .DS_Store
 core.[0-9]*
+.mcp.json

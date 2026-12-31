@@ -25,8 +25,8 @@ Outputs (all tidy TSV, plus <out>.da.provenance.json):
 
 A pair of groups with one Sample each always gives p = 1, so such a design is refused unless --blocks tests over
 spatial blocks of the sections ('within-section': consistent across the tissue, not replicated) or --descriptive
-reports fold changes only. Ported from carto-ops-custom ms_condition_shift.py and ms_replicates.py, and miniagent
-compare-conditions/scripts/composition_shift.py (--descriptive). The tables (shares, contrasts, tests, patterns,
+reports fold changes only. Ported from the earlier analysis code, and from an earlier
+compare-conditions skill script (--descriptive). The tables (shares, contrasts, tests, patterns,
 pairs, replicates, the long shares table and the summary) are cartoagent-lite's (cartoagent_lite/samples.py, behind
 cartoagent/samplestats.py); this command opens the Catalogs, reads the Sample sheet and writes the Record.
 """
@@ -105,7 +105,7 @@ def register(subparsers):
                       "(the run's results only; exit 4 when unavailable). The Route taken is in the provenance "
                       "[auto]")
     p.add_argument("--block-min-hex", type=int, default=None,
-                   help="drop blocks with fewer hexagons than this (default 20, the carto-ops-custom author's "
+                   help="drop blocks with fewer hexagons than this (default 20, the earlier author's "
                         "choice; or da.block_min_hex in --params)")
     p.add_argument("--replicates-by", type=stripped, metavar="FIELD",
                    help="Sample sheet field naming the unit Samples are replicates of (e.g. donor): adds the "
@@ -122,7 +122,7 @@ def register(subparsers):
                    help="|log2 fold| a contrast needs for the pattern (default 1, a two-fold change, convention)")
     g.add_argument("--min-share", type=float, default=None,
                    help="--descriptive: flag a Factor only when its larger group median share is at least this "
-                        "fraction (default 0.02, the miniagent composition_shift.py author's choice)")
+                        "fraction (default 0.02, the earlier analysis code author's choice)")
     g.add_argument("--min-fold", type=float, default=None,
                    help="--descriptive: flag fold changes of at least this (or at most 1 / this; default 2, "
                         "convention)")
@@ -133,14 +133,14 @@ def register(subparsers):
                    help="ICC permutation p a unit-consistent Factor needs (default 0.05, convention)")
     g.add_argument("--section-fold", type=float, default=None,
                    help="fold over every replicate of its unit and over the median of all other Samples that makes "
-                        "the top Sample 'section-specific' (default 5, the carto-ops-custom ms_replicates.py "
+                        "the top Sample 'section-specific' (default 5, the earlier analysis code "
                         "author's choice, first used on 4 donors x 2-3 brain sections)")
     g.add_argument("--covariate-r", type=float, default=None,
                    help="|r| with the covariate that makes a Factor 'composition-driven' (default 0.8, the "
-                        "ms_replicates.py author's choice)")
+                        "the earlier author's choice)")
     g.add_argument("--replicate-min-pct", type=float, default=None,
                    help="Factors whose mean share is below this many percent get no ICC ('too rare'; default 0.1, the "
-                        "ms_replicates.py author's choice)")
+                        "the earlier author's choice)")
     params.add_params_arg(p)
     p.add_argument("--n-perm", type=int, default=N_PERM,
                    help=f"label shuffles of the rank-sum permutation p (default {N_PERM}; the smallest p is "
@@ -257,25 +257,25 @@ def gates(args, P):
     g = {"q_max": float(P.get("da", "q_max", flag="--q-max", default=0.05,
                               provenance="CONVENTION: 5% false discovery rate")),
          "min_log2fc": float(P.get("da", "min_log2fc", flag="--min-log2fc", default=1.0,
-                                   provenance="CONVENTION: a two-fold change (ms_condition_shift.py)"))}
+                                   provenance="CONVENTION: a two-fold change (the earlier code)"))}
     if args.descriptive:
         g["min_share"] = float(P.get("da", "min_share", flag="--min-share", default=0.02,
-                                     provenance="DRAFT: miniagent compare-conditions composition_shift.py default"))
+                                     provenance="DRAFT: the earlier compare-conditions script default"))
         g["min_fold"] = float(P.get("da", "min_fold", flag="--min-fold", default=2.0,
                                     provenance="CONVENTION: a two-fold change"))
     if args.blocks:
         g["block_min_hex"] = int(P.get("da", "block_min_hex", flag="--block-min-hex", default=20,
-                                       provenance="DRAFT: carto-ops-custom ms_condition_shift.py author default"))
+                                       provenance="DRAFT: the earlier analysis code author default"))
     if args.replicates_by:
         g["icc_min"] = float(P.get("da", "icc_min", flag="--icc-min", default=0.5,
-                                   provenance="CONVENTION: ICC 0.5 = moderate reliability (ms_replicates.py)"))
+                                   provenance="CONVENTION: ICC 0.5 = moderate reliability (the earlier code)"))
         g["icc_p"] = float(P.get("da", "icc_p", flag="--icc-p", default=0.05, provenance="CONVENTION: p < 0.05"))
         g["section_fold"] = float(P.get("da", "section_fold", flag="--section-fold", default=5.0,
-                                        provenance="DRAFT: carto-ops-custom ms_replicates.py author choice"))
+                                        provenance="DRAFT: the earlier analysis code author choice"))
         g["covariate_r"] = float(P.get("da", "covariate_r", flag="--covariate-r", default=0.8,
-                                       provenance="DRAFT: carto-ops-custom ms_replicates.py author choice"))
+                                       provenance="DRAFT: the earlier analysis code author choice"))
         g["replicate_min_pct"] = float(P.get("da", "replicate_min_pct", flag="--replicate-min-pct", default=0.1,
-                                             provenance="DRAFT: carto-ops-custom ms_replicates.py --min-share"))
+                                             provenance="DRAFT: the earlier analysis code --min-share"))
     return g
 
 

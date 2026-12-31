@@ -35,6 +35,7 @@ Step 0 of `SKILL.md` decides between detecting and drawing; these are the comman
 | fields of a fixed size for magnified views ("best 3 fields of W x H") | `roi detect --shape window --size W,H --top N` |
 | a control region | a ring around the structure (`--ring`, kept to the same tissue with `--within-factors`), or a matched-size box or circle in comparable tissue away from it (or `markers --rest`) |
 | one ROI per segmented cell in a region (e.g. to review cells in CartoScope) | `roi from-cells <ds> -r <parent>.geojson [--exclude <drawn>.geojson --exclude-distance <um>] -o <prefix>` (the distance has no default: ask, or take it from the Runbook's Parameter file) |
+| the platform's own outlines (Xenium `nucleus_boundaries` or `cell_boundaries`, `.parquet` or `.csv.gz`) as one file that distances are measured to | `roi from-cells <ds> --boundaries <file> --cell-model <cm> [-k <K,K>] -r <roi>.geojson --margin <um> --one-file -o <prefix>`, then `profile edge --structure-file <prefix>.rois.geojson` (skill `gradient-profiles`) |
 | zones from a hexagon labelling (top factor, or a label table) as ROIs | `roi from-hex <ds> -m <model> [-r <roi>] [--simplify 1] [--min-hex N] -o <prefix>`; holes are dropped from the ROIs and written as `role: hole` features for display |
 | many ROIs to load into one CartoScope Bookmark | `roi pack <rois>.geojson -d <ds> -o <prefix>` (fits the 400 KB Bookmark item; nothing is uploaded) |
 | one ROI per Tissue section of a slide or chip | skill `section-identification` (`sections detect <ds> -s <sample> -o <prefix>`; look at `<prefix>.review.png` with the user; exit 3 = review flags to show) |
@@ -214,7 +215,9 @@ factor layer, the ROI file, `view: fit: rois`) and run `cartoagent bookmark writ
 
 - **from-cells:** holes of the parent ROI exclude cells; `--exclude-distance` is a tuned value (Parameter file
   key `xr_boundaries.exclude_distance`) and exits 4 without one; `--max-rois` guards against thousands of files.
-  Cells with zero area are skipped and counted.
+  Cells with zero area are skipped and counted. `--margin UM` keeps every outline that touches the region grown by UM
+  (the nearest nucleus may lie just outside): give the same regions here and to `profile edge`. `--one-file` writes
+  one file with the corners as they are; it is for distances and for marks on a figure, not for punkst or pmpoint.
 - **from-hex:** the hexagon pitch comes from the hexagons; the region is padded by one pitch and hexagons are
   kept by centre; `--simplify 1` cuts vertices 5-10x; per-label files carry no holes; the `role: hole` features
   in `<out>.rois.geojson` are for display only (do not pass that file to analyses).

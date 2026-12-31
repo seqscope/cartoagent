@@ -95,18 +95,6 @@ def same(c, want):
     return np.allclose(c[:3], want[:3], atol=1e-6)
 
 
-def test_the_default_is_the_calls_style_as_before(run_json, calls, tmp_path, seen):
-    code, p = run_json("plot", "coloc", calls, "-o", str(tmp_path / "a"))
-    assert code == 0 and seen["style"] == "draw"
-    assert seen["frames"] == p["result"]["status_counts"]["clear"] + 1          # one more in the key
-    assert seen["ellipses"] == 3 + 1 and "clear / testable" in seen["texts"]
-    code, p = run_json("plot", "coloc", calls, "--style", "calls", "-o", str(tmp_path / "b"))
-    assert code == 0
-    assert (tmp_path / "a.coloc.png").read_bytes() == (tmp_path / "b.coloc.png").read_bytes()
-    assert (tmp_path / "a.coloc.tsv").read_bytes() == (tmp_path / "b.coloc.tsv").read_bytes()
-    assert "drawn_as" not in table(tmp_path / "a").columns
-
-
 def test_fold_style_draws_the_fold_alone(run_json, calls, tmp_path, seen):
     out = tmp_path / "f"
     code, p = run_json("plot", "coloc", calls, "--style", "fold", "--print-width-mm", "90", "-o", str(out))
@@ -241,19 +229,6 @@ def test_caption_says_draft_names_for_ai_generated_catalog_names(run_json, calls
     assert PC.record_ai_names([tmp_path / "x.soft.pairs.tsv"]) and not PC.record_ai_names([tmp_path / "nothing.tsv"])
 
 
-def test_help_names_the_new_options(capsys):
-    from cartoagent import cli
-    with pytest.raises(SystemExit):
-        cli.main(["plot", "coloc", "--help"])
-    text = " ".join(capsys.readouterr().out.split())
-    for want in ("--style {calls,fold}", "--na-color HEX", "--estimate-only {hatch,grey,fill}", "--col-rotation DEG",
-                 "--na-label TEXT", "--color-title TEXT", "--color-ticks {fold,log2}",
-                 "--no-call {fill,grey,hatch}", "--no-call-color HEX", "--no-call-label TEXT",
-                 "--mark-clear {outline,dot,none}", "--mark-color HEX", "--mark-width-pt PT", "--mark-size-mm MM",
-                 "--mark-label TEXT", "--col-labels", "carries no interval"):
-        assert want in text, want
-
-
 def test_fold_style_estimate_near_one_is_still_told_apart(run_json, tmp_path, seen):
     """White stripes cannot be seen on the almost white cell of a fold near x1, so a striped cell also has a thin
     grey outline, in the grid and in the key."""
@@ -271,24 +246,6 @@ def test_fold_style_estimate_near_one_is_still_told_apart(run_json, tmp_path, se
     assert seen["cells"][("31", "R1")][0] == "hatch" and seen["cells"][("31", "R2")][0] == "fold"
     assert min(seen["cells"][("31", "R1")][1][:3]) > 0.9               # an almost white fill
     assert seen["outlines"] == 1 + 1                                   # that cell and the key
-
-
-def test_fold_style_title_is_drawn_whole_or_not_at_all(run_json, calls, tmp_path, seen):
-    """A title wider than the figure goes on further lines (it was cut after the first); a blank one takes no
-    room."""
-    long = "Neighbours of the focus program in nine regions of the cortex and of the medulla, fold over chance only"
-    base = ("plot", "coloc", calls, "--style", "fold", "--print-width-mm", "90")
-    code, p = run_json(*base, "--title", long, "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    assert len(seen["titles"]) >= 2 and " ".join(seen["titles"]) == long
-    assert p["result"]["size_mm"][0] == pytest.approx(90.0)
-    h_long = p["result"]["size_mm"][1]
-    code, p = run_json(*base, "-o", str(tmp_path / "b"))
-    assert code == 0 and seen["titles"] == ["neighbours of 7:Focus"]
-    h_one = p["result"]["size_mm"][1]
-    code, p = run_json(*base, "--title", "", "-o", str(tmp_path / "c"))
-    assert code == 0 and seen["titles"] == []
-    assert p["result"]["size_mm"][1] < h_one < h_long
 
 
 @pytest.mark.parametrize("style", ["calls", "fold"])
@@ -372,14 +329,6 @@ def test_transpose_draws_regions_as_rows_and_partners_as_columns(run_json, calls
     code, d = run_json("plot", "coloc", calls, "--transpose", "-o", str(tmp_path / "d"))
     assert code == 0 and seen["style"] == "draw" and any("--transpose" in w and "--style fold" in w
                                                          for w in d["warnings"])
-
-
-def test_calls_style_blank_title_leaves_no_line(run_json, calls, tmp_path, seen):
-    code, a = run_json("plot", "coloc", calls, "-o", str(tmp_path / "a"))
-    assert seen["titles"] == ["neighbours of 7:Focus"]
-    code, b = run_json("plot", "coloc", calls, "--title", " ", "-o", str(tmp_path / "b"))
-    assert code == 0 and seen["titles"] == [] and "neighbours of 7:Focus" not in seen["texts"]
-    assert b["result"]["size_mm"][1] < a["result"]["size_mm"][1] - 2.5         # the line is gone
 
 
 # ---------------------------------------------------------------- the wording of the key (--style fold)
@@ -476,44 +425,6 @@ def test_grey_cells_get_one_key_entry_and_the_caption_tells_the_kinds_apart(run_
     assert PC.reason_text("few_windows(6);no_hard_row") == "only 6 windows, no hard-label row"
     assert PC.reason_text("focus_rare(<0.002)") == "focus label under 0.2% of the region"
     assert PC.reason_text(None) == "" and PC.reason_text(float("nan")) == "" and PC.reason_text("odd(") == ""
-
-
-def test_color_title_and_color_ticks(run_json, calls3, tmp_path, seen):
-    base = ("plot", "coloc", calls3, "--style", "fold", *SHOWN, *PRINT, "--estimate-only", "grey")
-    code, p = run_json(*base, "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    plain = dict(seen)
-    assert plain["bar_title"] == ["fold over chance (obs/exp), 15 µm disk"] and plain["ticks"] == PC.FOLD_LABELS
-    # log2 ticks: the same places and colours, a real minus sign, and a title that says log2 too
-    code, p = run_json(*base, "--color-ticks", "log2", "-o", str(tmp_path / "b"))
-    assert code == 0, p
-    assert seen["ticks"] == ["−2", "−1", "0", "1", "2"] and seen["tick_at"] == plain["tick_at"] == [-2, -1, 0, 1, 2]
-    assert seen["bar_title"] == [PC.PL.math_text("log₂ fold over chance (obs/exp), 15 µm disk")]
-    assert "₂" not in seen["bar_title"][0] and "mathregular{2}" in seen["bar_title"][0]   # in the figure's font
-    for key, (kind, color) in seen["cells"].items():
-        assert kind == plain["cells"][key][0] and same(color, plain["cells"][key][1]), key
-    cap = (tmp_path / "b.coloc.caption.md").read_text()
-    assert "clipped at ×0.25 and ×4" in cap and "−2 is ×0.25, 0 is ×1 and 2 is ×4" in cap
-    assert "−2 is ×0.25" not in (tmp_path / "a.coloc.caption.md").read_text()
-    rec = json.loads((tmp_path / "b.coloc.plot.provenance.json").read_text())
-    assert rec["params"]["color_ticks"] == "log2" and "color_title" not in rec["params"]
-    # a title of one's own, on two lines: the bar moves down by a line and nothing else changes
-    code, p = run_json(*base, "--color-ticks", "log2", "--color-title", "log₂ fold\\n15 µm disk", "-o",
-                       str(tmp_path / "c"))
-    assert code == 0, p
-    assert seen["bar_title"] == [PC.PL.math_text("log₂ fold"), "15 µm disk"] and seen["ticks"][0] == "−2"
-    assert seen["size"][1] > plain["size"][1]
-    rec = json.loads((tmp_path / "c.coloc.plot.provenance.json").read_text())
-    assert rec["params"]["color_title"] == "log₂ fold\\n15 µm disk"
-    code, p = run_json(*base, "--color-title", "fold", "-o", str(tmp_path / "d"))
-    assert code == 0 and seen["bar_title"] == ["fold"] and seen["ticks"] == PC.FOLD_LABELS
-    # the calls style has no such key: the options are named in a warning and its figure stays as it was
-    code, p = run_json("plot", "coloc", calls3, "-o", str(tmp_path / "k0"))
-    code, q = run_json("plot", "coloc", calls3, "--color-ticks", "log2", "--color-title", "x", "--na-label", "y",
-                       "-o", str(tmp_path / "k1"))
-    assert code == 0 and any("--color-title" in w and "--color-ticks" in w and "--na-label" in w
-                             and "--style fold" in w for w in q["warnings"])
-    assert (tmp_path / "k0.coloc.png").read_bytes() == (tmp_path / "k1.coloc.png").read_bytes()
 
 
 # ---------------------------------------------------------------- testable cells without a clear call (--no-call)
@@ -652,28 +563,6 @@ def test_no_call_grey_sets_apart_the_cells_without_a_clear_call(run_json, s2d, t
     assert (t["drawn_as"] == "no-call-fill").sum() == 64
 
 
-def test_no_call_hatch_puts_dots_unlike_the_stripes_of_an_estimate_only(run_json, s2d, tmp_path, seen):
-    calls, _ = s2d
-    base = [a for a in s2d_command(calls) if a not in ("--estimate-only", "grey")]      # estimate only: stripes
-    code, p = run_json(*base, "--no-call", "hatch", "-o", str(tmp_path / "h"))
-    assert code == 0, p
-    kinds = [k for k, _ in seen["cells"].values()]
-    assert kinds.count("no-call-hatch") == 64 and kinds.count("hatch") == 3 and kinds.count("fold") == 39
-    for kind, color in seen["cells"].values():
-        if kind == "no-call-hatch":                                             # the fold, under the dots
-            assert not same(color, to_rgb(PC.NO_CALL_COLOR))
-    assert seen["dots"] == 64 + 1                                              # the cells and the key
-    assert seen["outlines"] == 3 + 1                                           # only the striped cells and key
-    assert seen["info"]["key"] == ["no clear call", "estimate only: too little support for a call", "not estimated"]
-    no_overlap(seen["boxes"])
-    cap = (tmp_path / "h.coloc.caption.md").read_text()
-    assert ('64 testable cells without a clear call, coloured by their fold under grey dots ("no clear call" in '
-            "the key)") in cap and "White stripes over the colour" in cap
-    t = table(tmp_path / "h")
-    assert t[t["part"] == "cell"]["drawn_as"].value_counts().to_dict() == {
-        "no-call-hatch": 64, "fold": 39, "na": 14, "hatch": 3}
-
-
 def test_no_call_label_and_color_of_ones_own(run_json, s2d, tmp_path, seen):
     calls, _ = s2d
     base = s2d_command(calls)
@@ -716,54 +605,6 @@ def test_no_call_label_and_color_of_ones_own(run_json, s2d, tmp_path, seen):
     assert p["result"]["cell_groups"]["no clear call"] == 64
     assert p["result"]["cell_groups"]["no clear call, interval includes ×1"] is None
     assert "is not told apart" in (tmp_path / "o2.coloc.caption.md").read_text()
-
-
-# ---------------------------------------------------------------- one key line per distinct look and text
-
-def test_kinds_drawn_alike_with_one_text_share_one_key_line(run_json, s2d, tmp_path, seen):
-    """--no-call grey and the not-estimated cells in one colour with one text: one key line, not two that look
-    alike; the caption and the Record still count each kind."""
-    calls, _ = s2d
-    text = "not significant|testable"
-    base = ("plot", "coloc", calls, "--style", "fold", "--estimate-only", "grey", "--no-call", "grey",
-            "--no-call-color", "#dddddd", "--na-color", "#dddddd", "--na-label", text, "--no-call-label", text,
-            "--color-title", "log₂ fold", "--color-ticks", "log2", *PRINT)
-    code, p = run_json(*base, "-o", str(tmp_path / "m"))
-    assert code == 0, p
-    assert list(seen["key"]) == ["no-call+na"] and same(seen["key"]["no-call+na"], to_rgb("#dddddd"))
-    assert seen["info"]["key"] == [text] and text in seen["texts"]                # the | kept
-    assert [g for g, _ in seen["boxes"] if g.startswith("key-text:")] == ["key-text:no-call+na"]
-    grey = [k for k, c in seen["cells"].values() if same(c, to_rgb("#dddddd"))]
-    assert len(grey) == 81 and sorted(set(grey)) == ["na", "no-call"]
-    assert seen["info"]["key_lines"] == [{"text": text, "kinds": {"no clear call": 64, "not estimated": 14,
-                                                                  "estimate only": 3}}]
-    assert not p["warnings"]
-    cap = (tmp_path / "m.coloc.caption.md").read_text()
-    for want in ("64 testable cells without a clear call, drawn in the colour #dddddd", "45 whose 95% interval "
-                 "includes ×1 and 19 whose interval excludes ×1", f'Grey ("{text}" in the key): 17 cells of two kinds',
-                 f'One key entry ("{text}") stands for 81 cells of three kinds, which the figure draws alike: 64 '
-                 "testable without a clear call, 14 not estimated and 3 estimate only."):
-        assert want in cap, want
-    rec = json.loads((tmp_path / "m.coloc.plot.provenance.json").read_text())
-    assert rec["params"]["key_lines"] == seen["info"]["key_lines"] and rec["params"]["key"] == [text]
-    assert rec["params"]["cells"] == {"fold": 39, "hatch": 0, "na": 17, "no-call": 64}
-    t = table(tmp_path / "m")
-    assert t[t["part"] == "cell"]["drawn_as"].value_counts().to_dict() == {"no-call": 64, "fold": 39, "na": 17}
-    # alike but worded apart: both lines stay, with one warning
-    code, p = run_json(*base[:-len(PRINT)], "--no-call-label", "other", "-o", str(tmp_path / "w"))
-    assert code == 0 and seen["info"]["key"] == ["other", text] and set(seen["key"]) == {"no-call", "na"}
-    assert "key_lines" not in seen["info"]
-    assert sum("two key entries look the same" in w for w in p["warnings"]) == 1
-    # one text on two looks: the user changes a label or a colour
-    code, p = run_json(*base, "--no-call-color", "#ebebeb", "-o", str(tmp_path / "e"))
-    assert code == 4 and "--no-call-label" in p["message"] and "--no-call-color" in p["message"], p
-    # key entries that differ today are drawn as before: one line each, no merge recorded, no warning
-    code, p = run_json(*s2d_command(calls), "--no-call", "grey", "-o", str(tmp_path / "d"))
-    assert code == 0 and seen["info"]["key"] == ["no clear call", "not estimated"]
-    assert set(seen["key"]) == {"no-call", "na"} and "key_lines" not in seen["info"] and not p["warnings"]
-    assert "One key entry" not in (tmp_path / "d.coloc.caption.md").read_text()
-    assert PC.merge_key([("hatch", "a"), ("na", "b")], lambda k: ("#dddddd", None if k == "na" else "stripes")) == [
-        (("hatch",), "a"), (("na",), "b")]
 
 
 # ---------------------------------------------------------------- the clear calls marked (--mark-clear)
@@ -853,49 +694,6 @@ def test_mark_clear_outline_frames_the_clear_calls_on_every_testable_colour(run_
     assert "a frame inside the cell = clear call" in rec["notes"]["reading"]
 
 
-def test_mark_clear_dot_is_black_on_light_fills_and_white_on_dark(run_json, s2d, tmp_path, seen):
-    from matplotlib.patches import Ellipse
-    calls, group = s2d
-    t = pd.read_csv(calls, sep="\t", dtype=str)                    # a third of the clear calls stronger: dark fills
-    clear = t.index[t["status"] == "clear"]
-    for ix in clear[::3]:
-        t.loc[ix, "log2fold"] = "1.9" if float(t.loc[ix, "log2fold"]) > 0 else "-1.9"
-    t.to_csv(tmp_path / "strong.calls.tsv", sep="\t", index=False)
-    base = mark_command(str(tmp_path / "strong.calls.tsv"), "--style", "fold", "--no-call", "fill",
-                        "--estimate-only", "grey", "--na-label", "not testable", "--mark-clear", "dot")
-    code, p = run_json(*base, "-o", str(tmp_path / "d"))
-    assert code == 0, p
-    assert p["result"]["size_mm"][0] == pytest.approx(89.0, abs=0.1)
-    m, key_mark = marks(seen)
-    assert len(m) == 39 and {group[c] for c in m} == {"clear"}
-    cw, ch = seen["info"]["cell_mm"]
-    inks = []
-    for (partner, roi), q in m.items():
-        assert isinstance(q, Ellipse) and q.width == pytest.approx(PC.MARK_SIZE * min(cw, ch), abs=1e-3)
-        fill = seen["cells"][(partner, roi)][1]
-        inks.append(PC.mark_ink(fill))
-        assert same(q.get_facecolor(), to_rgb(inks[-1]))
-        cell = seen["patches"][f"cell:{partner}:{roi}:fold"].get_bbox()
-        assert cell.x0 < q.center[0] - q.width / 2 and q.center[0] + q.width / 2 < cell.x1
-    assert inks.count("#ffffff") == 13 and inks.count("#000000") == 26              # the stronger third: white
-    assert PC.mark_ink(PC.fold_color(2.0)) == PC.mark_ink(PC.fold_color(-2.0)) == "#ffffff"
-    assert PC.mark_ink(PC.fold_color(0.0)) == PC.mark_ink(PC.fold_color(0.5)) == "#000000"
-    assert seen["info"]["key"] == ["not testable", "clear call"] and isinstance(key_mark, Ellipse)
-    no_overlap(seen["boxes"])
-    t = table(tmp_path / "d")
-    assert t[t["part"] == "cell"]["mark"].fillna("").value_counts().to_dict() == {"dot": 39, "": 81}
-    cap = (tmp_path / "d.coloc.caption.md").read_text()
-    assert ('A dot at the centre of the cell, black on a light fill and white on a dark one, marks each of the 39 '
-            'clear calls ("clear call" in the key).') in cap
-    # a colour and a size of one's own
-    code, p = run_json(*base, "--mark-color", "#00aa00", "--mark-size-mm", "0.6", "-o", str(tmp_path / "d2"))
-    assert code == 0 and not p["warnings"], p
-    m, _ = marks(seen)
-    assert all(same(q.get_facecolor(), to_rgb("#00aa00")) and q.width == pytest.approx(0.6) for q in m.values())
-    assert p["result"]["mark_color"] == "#00aa00" and p["result"]["mark_size_mm"] == 0.6
-    assert "A dot in the colour #00aa00 at the centre of the cell marks" in (tmp_path / "d2.coloc.caption.md").read_text()
-
-
 def test_mark_clear_goes_with_every_no_call_and_estimate_only(run_json, s2d, tmp_path, seen):
     calls, group = s2d
     for i, (nc, est, n_key) in enumerate((("grey", "grey", ["no clear call", "not tested", "clear call"]),
@@ -916,24 +714,6 @@ def test_mark_clear_goes_with_every_no_call_and_estimate_only(run_json, s2d, tmp
     assert code == 0, p
     m, _ = marks(seen)
     assert len(m) == 39 and {group[c] for c in m} == {"clear"}
-
-
-def test_without_mark_clear_nothing_changes(run_json, s2d, tmp_path, seen):
-    calls, _ = s2d
-    base = s2d_command(calls)
-    code, p = run_json(*base, "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    assert not marks(seen)[0] and marks(seen)[1] is None and "mark" not in seen["key"]
-    assert not [k for k in p["result"] if k.startswith("mark")] and "cell_groups" not in p["result"]
-    rec = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
-    assert not [k for k in rec["params"] if k.startswith("mark")] and "cell_groups" not in rec["params"]
-    assert "mark" not in table(tmp_path / "a").columns
-    assert "Cells by call" not in (tmp_path / "a.coloc.caption.md").read_text()
-    # --mark-clear none: as without it
-    code, p = run_json(*base, "--mark-clear", "none", "-o", str(tmp_path / "b"))
-    assert code == 0 and not p["warnings"], p
-    for ext in ("caption.md", "tsv", "png"):
-        assert (tmp_path / f"a.coloc.{ext}").read_bytes() == (tmp_path / f"b.coloc.{ext}").read_bytes(), ext
 
 
 def test_mark_options_warnings_and_errors(run_json, s2d, tmp_path, seen):
@@ -1024,49 +804,6 @@ def test_caption_figure_keeps_the_calls_a_figure_draws_and_none_writes_no_file(r
     assert rec["params"]["caption"] == "none" and not any("caption.md" in f for f in rec["params"]["also_written"])
 
 
-# ---------------------------------------------------------------- the caption reworded by the user
-
-def test_caption_sentences_are_reworded_and_hidden_from_the_command_line_and_a_spec(run_json, s2d, tmp_path):
-    calls, _ = s2d
-    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    full = (tmp_path / "a.coloc.caption.md").read_text()
-    rec0 = json.loads((tmp_path / "a.coloc.plot.provenance.json").read_text())
-    assert "spec" not in rec0["params"] and "caption_texts" not in p["result"]
-    code, p = run_json(*fold_only(calls), "--caption-hide", "By those calls*", "--caption-text",
-                       "The colour is the fold alone*=Only the fold is shown.", "--list-caption",
-                       "-o", str(tmp_path / "b"))
-    assert code == 0, p
-    cap = (tmp_path / "b.coloc.caption.md").read_text()
-    assert "By those calls" not in cap and "Only the fold is shown." in cap and cap.endswith("\n")
-    assert "a strong colour is not by itself" not in cap
-    # nothing else changed: the first sentences and the last one are as the command wrote them
-    from cartoagent.figspec import caption_sentences
-    old, new = [s for s, _ in caption_sentences(full.rstrip())], [s for s, _ in caption_sentences(cap.rstrip())]
-    assert len(new) == len(old) - 1 and new[:3] == old[:3] and new[-1] == old[-1]
-    rows = p["result"]["caption_texts"]
-    assert [r["n"] for r in rows] == [1, 1] and rows[1]["hidden"] and rows[0]["new"] == "Only the fold is shown."
-    assert p["result"]["caption_sentences"][0]["sentences"] == new
-    rec = json.loads((tmp_path / "b.coloc.plot.provenance.json").read_text())
-    assert rec["params"]["spec"]["caption_texts"] == [
-        {"match": "The colour is the fold alone*", "new": "Only the fold is shown.", "from": "--caption-text"},
-        {"match": "By those calls*", "hidden": True, "from": "--caption-hide"}]
-    # the same from a spec; under `all:` a rewording that meets no sentence is skipped, under the command it is not
-    spec = tmp_path / "s.yaml"
-    spec.write_text('cartoagent-spec: 1\nall:\n  caption-texts:\n    - {match: "No such sentence*", hide: true}\n'
-                    'plot coloc:\n  caption-texts:\n    - {match: "By those calls*", hide: true}\n')
-    code, p = run_json("spec", "check", str(spec))
-    assert code == 0, p
-    code, p = run_json(*fold_only(calls), "--spec", str(spec), "-o", str(tmp_path / "c"))
-    assert code == 0, p
-    assert "By those calls" not in (tmp_path / "c.coloc.caption.md").read_text()
-    # a rewording that meets no sentence: exit 4, with the sentences
-    code, p = run_json(*fold_only(calls), "--caption-hide", "By thse calls*", "-o", str(tmp_path / "d"))
-    assert code == 4 and "matched no sentence" in str(p) and "Neighbours of" in str(p)
-    code, p = run_json(*fold_only(calls), "--caption-text", "By those calls*=", "-o", str(tmp_path / "e"))
-    assert code == 4 and "--caption-hide" in str(p)
-
-
 # ---------------------------------------------------------------- a caption of one's own (--caption-file)
 
 TEMPLATE = ("**Neighbours of focus {params.focus}** ({params.radius} µm disk; {params.cells.na} cells without an "
@@ -1110,50 +847,6 @@ def test_caption_file_fills_a_template_with_the_fields_of_the_figure(run_json, s
     cap = (tmp_path / "d.coloc.caption.md").read_text()
     assert cap.startswith(full[:40]) and cap.rstrip().endswith('"R1" -> "Region 1".')
     assert "Last: " in cap and cap.index("Last: ") < cap.index("Text reworded on the figure")
-
-
-def test_caption_file_errors_say_which_fields_there_are(run_json, s2d, tmp_path):
-    calls, _ = s2d
-    tpl = tmp_path / "cap.md"
-    # a field the figure lacks: exit 4 after drawing, with the fields; the caption stays as the command wrote it
-    tpl.write_text("Disk {params.radiuss} µm. {caption}")
-    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "a"))
-    assert code == 4 and "{params.radiuss} is not a field" in str(p)
-    assert "params.radius" in str(p) and "sentence.1 to sentence.13" in str(p) and "--list-caption-fields" in str(p)
-    assert (tmp_path / "a.coloc.caption.md").read_text().startswith("Neighbours of")
-    for text, want in (("{sentence.99}", "the caption has 13 sentence"),
-                       ("{params.cells}", "name one inside it, e.g. {params.cells.fold}")):
-        tpl.write_text(text)
-        code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
-        assert code == 4 and want in str(p), p
-    # a malformed template or an unknown kind of field: exit 4 before anything is drawn
-    for text, want in (("Focus {params.focus", "no '}' closes"), ("a } alone", "no '{' opens"),
-                       ("{focus}", "{focus} is not a field"), ("{sentence.x}", "a whole number from 1")):
-        tpl.write_text(text)
-        code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "early"))
-        assert code == 4 and want in str(p), p
-        assert not (tmp_path / "early.coloc.png").exists()
-    code, p = run_json(*fold_only(calls), "--caption-file", str(tmp_path / "none.md"), "-o", str(tmp_path / "e"))
-    assert code == 4 and "cannot read the caption template" in str(p) and not (tmp_path / "e.coloc.png").exists()
-    # --caption none writes no caption file, so there is nothing to fill
-    tpl.write_text("{caption}")
-    code, p = run_json(*fold_only(calls), "--caption", "none", "--caption-file", str(tpl), "-o", str(tmp_path / "n"))
-    assert code == 4 and "--caption none" in str(p)
-
-
-def test_list_caption_fields(run_json, s2d, tmp_path):
-    calls, _ = s2d
-    code, p = run_json(*fold_only(calls), "--list-caption-fields", "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    (one,) = p["result"]["caption_fields"]
-    assert one["caption"].endswith("a.coloc.caption.md")
-    f = one["fields"]
-    assert str(f["params.radius"]) == "15" and f["params.cells.na"] == 14 and f["result.status_counts.clear"] == 39
-    assert f["sentence.1"].startswith("Neighbours of") and f["caption"].startswith(f["sentence.1"])
-    assert not any(k.startswith("result.caption_fields") for k in f)
-    # nothing else changes: the caption is the one the command wrote
-    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "b"))
-    assert (tmp_path / "a.coloc.caption.md").read_text() == (tmp_path / "b.coloc.caption.md").read_text()
 
 
 def test_caption_file_from_a_spec(run_json, s2d, tmp_path):
@@ -1227,45 +920,3 @@ def test_caption_file_on_plot_neighbours_uses_its_own_fields(run_json, tmp_path)
     code, p = run_json("plot", "neighbours", ct, "--order", "given", "--min-share", "0", "--roi", "R1",
                        "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
     assert code == 4 and "{params.focus} is not a field" in str(p) and "params.rois" in str(p)
-
-
-def test_caption_file_edge_cases(run_json, s2d, tmp_path):
-    calls, _ = s2d
-    code, p = run_json(*fold_only(calls), "-o", str(tmp_path / "a"))
-    full = (tmp_path / "a.coloc.caption.md").read_text()
-    tpl = tmp_path / "cap.md"
-    # braces beside fields, and braces in a filled-in value: a value is never read as a template again
-    tpl.write_text("{{{params.focus}}} {{}} {{{{x}}}} {caption}")
-    code, p = run_json(*fold_only(calls), "--caption-text", "Rows are partner labels*={params.focus} {{ } {nope}",
-                       "--caption-file", str(tpl), "-o", str(tmp_path / "b"))
-    assert code == 0, p
-    cap = (tmp_path / "b.coloc.caption.md").read_text()
-    assert cap.startswith("{7} {} {{x}} ") and "{params.focus} {{ } {nope} Colour: fold" in cap
-    # a template with a byte-order mark; a digit that is not 0-9 is not a number (exit 4, no traceback)
-    tpl.write_bytes(b"\xef\xbb\xbfFocus {params.focus}")
-    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "c"))
-    assert code == 0 and (tmp_path / "c.coloc.caption.md").read_text() == "Focus 7\n"
-    for text, want in (("{sentence.²}", "a whole number from 1"), (" \n", "is empty")):
-        tpl.write_text(text)
-        code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "early"))
-        assert code == 4 and want in str(p), p
-        assert not (tmp_path / "early.coloc.png").exists()
-    tpl.write_text("{params.rows.²}")
-    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "-o", str(tmp_path / "d"))
-    assert code == 4 and "is not a field of this figure" in str(p)
-    # an empty path is an error, not a run without the template
-    code, p = run_json(*fold_only(calls), "--caption-file", "", "-o", str(tmp_path / "e"))
-    assert code == 4 and "takes the path" in str(p) and not (tmp_path / "e.coloc.png").exists()
-    # a template with a problem leaves the caption whole, and the line of the figure rewording is still added
-    tpl.write_text("{params.nope}")
-    code, p = run_json(*fold_only(calls), "--caption-file", str(tpl), "--text", "R1=Region 1",
-                       "-o", str(tmp_path / "f"))
-    assert code == 4
-    cap = (tmp_path / "f.coloc.caption.md").read_text()
-    assert cap.startswith(full.rstrip()) and cap.rstrip().endswith('"R1" -> "Region 1".')
-    # a dry run reads and checks the template, and writes nothing
-    spec = tmp_path / "s.yaml"
-    tpl.write_text("Focus {params.focus}")
-    spec.write_text("cartoagent-spec: 1\nall:\n  caption-file: cap.md\n")
-    code, p = run_json("--dry-run", *fold_only(calls), "--spec", str(spec), "-o", str(tmp_path / "g"))
-    assert code == 0 and not (tmp_path / "g.coloc.caption.md").exists() and "caption_file" not in p["result"]

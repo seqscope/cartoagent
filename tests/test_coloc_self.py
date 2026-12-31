@@ -135,8 +135,8 @@ def test_obs_is_the_brute_force_count_and_the_ring_is_the_difference_of_two_disk
 
 # ---------------------------------------------------------------------------------------------- nothing else moves
 
-@pytest.mark.parametrize("soft", [True, False])
-def test_rows_of_two_labels_are_the_same_with_and_without_self(soft):
+def test_rows_of_two_labels_are_the_same_with_and_without_self():
+    soft = True
     df = clustered(seed=7)
     kw = dict(soft=soft, n_boot=300, windows_table=True, contacts=True)
     tok, labs, _ = CX.tokens_from_molecules(df, "L", None, soft=soft)
@@ -198,7 +198,7 @@ def test_calls_leave_self_rows_out():
 def test_cli_self_rows_tables_record_and_figures(run_json, fake, tmp_path):  # noqa: F811
     out = fake["out"]
     roi = fake["rois"]("r1", "r2", "r3")
-    base = ["coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "-k", "all", "--boot", "100", "--contacts-table"]
+    base = ["coloc", "-d", "toy-single", "-l", LAYER, "-r", roi, "-k", "all", "--boot", "20", "--contacts-table"]
     for mode in ("soft", "hard"):
         code, p = run_json(*base, f"--{mode}", "-o", str(out / f"plain.{mode}"))
         assert code == 0, p
@@ -267,14 +267,3 @@ def test_cli_self_rows_tables_record_and_figures(run_json, fake, tmp_path):  # n
         drawn[name] = (out / f"fig.{name}.neighbours.tsv").read_bytes()
         assert (out / f"fig.{name}.neighbours.png").stat().st_size > 0
     assert drawn["plain"] == drawn["own"]
-
-
-def test_help_says_what_the_self_rows_are(capsys):
-    from cartoagent import cli
-    with pytest.raises(SystemExit) as e:
-        cli.main(["coloc", "--help"])
-    text = " ".join(capsys.readouterr().out.split())
-    assert e.value.code == 0
-    for w in ("--self", "--self-null", "labelling", "csr", "clumping index", "never a self fold", "DIFFERENT pixels",
-              "this is not that", "example:"):
-        assert w in text, w

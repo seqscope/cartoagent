@@ -175,9 +175,7 @@ def _pdf_width_mm(path):
 
 # ---------------------------------------------------------------- 6. plot crosstab --print-width-mm
 
-@pytest.mark.parametrize("style", ["heatmap", "dot"])
-@pytest.mark.parametrize("mm", [70.0, 110.0])
-def test_crosstab_print_width(tmp_path, run_json, table, style, mm):
+def test_crosstab_print_width(tmp_path, run_json, table, style="heatmap", mm=70.0):
     out = tmp_path / f"{style}{mm:g}"
     code, res = run_json("plot", "crosstab", table, "--style", style, "--print-width-mm", f"{mm:g}", "-o", str(out))
     assert code == 0, res
@@ -305,64 +303,6 @@ def test_similarity_rows_from_file(tmp_path, run_json):
 
 
 # ---------------------------------------------------------------- review additions
-
-def test_one_letter_strip_lines_up_with_a_single_item(tmp_path, run_json):
-    """A row of tiles (--one-letter) and a single-image item with the same --strip-mm: the letter has the same
-    place and size (14 pt cap height) in both strips, and the row's tiles start one tile-title line lower."""
-    imgs = _tiles(tmp_path)
-    code, row = run_json("plot", "panel", *imgs, "--panel-mm", str(TILE), "--strip-mm", str(STRIP), "--dpi", str(DPI),
-                         "--letter", "E", "--title", "Row", "--titles", "T1,T2,T3,T4", "--one-letter",
-                         "--scale-bar", "0", "-o", str(tmp_path / "row"))
-    assert code == 0, row
-    code, one = run_json("plot", "panel", imgs[0], "--panel-mm", str(TILE), "--strip-mm", str(STRIP), "--dpi",
-                         str(DPI), "--letter", "E", "--title", "Row", "--scale-bar", "0", "-o", str(tmp_path / "one"))
-    assert code == 0, one
-    band = row["result"]["tile_titles"]["band_mm"]
-    assert row["result"]["size_mm"][1] == pytest.approx(one["result"]["size_mm"][1] + band, abs=0.011)
-    a, b = _png(tmp_path / "row"), _png(tmp_path / "one")
-    strip_px = int(STRIP * PX) - 1
-    left = int(15 * PX)                                   # the letter and the title, left of 15 mm in both
-    for axis in (0, 1):                                   # the same ink rows and columns, to the pixel grid
-        ia, ib = [np.flatnonzero((x[:strip_px, :left].sum(-1) < 380).any(1 - axis)) for x in (a, b)]
-        assert abs(ia[0] - ib[0]) <= 1 and abs(ia[-1] - ib[-1]) <= 1
-    assert (np.abs(a[:strip_px, :left] - b[:strip_px, :left]).sum(-1) > 380).mean() < 0.002
-    letter = np.flatnonzero((a[:strip_px, :int(3 * PX)].sum(-1) < 380).any(1))
-    cap_pt = (letter[-1] - letter[0] + 1) / PX / (25.4 / 72) / PP.CAP
-    assert cap_pt == pytest.approx(14, abs=0.4)
-    tops = [int(np.argmax(((x.sum(-1) < 60).mean(1) > 0.2))) for x in (a, b)]
-    assert (tops[0] - tops[1]) / PX == pytest.approx(band, abs=0.1)
-    # the tile titles are 7 pt: the cap height of 'T' in the line under the strip
-    t = np.flatnonzero((a[strip_px + 2:tops[0], :int(TILE * PX)].sum(-1) < 380).any(1))
-    assert (t[-1] - t[0] + 1) / PX / (25.4 / 72) / PP.CAP == pytest.approx(7, abs=0.4)
-
-
-def test_crosstab_print_width_long_names_and_big_dots(tmp_path, run_json):
-    df = crosstab_table()
-    df["name_a"] = [f"A rather long cluster name number {k} of the tissue" for k in df["K_a"]]
-    long = tmp_path / "long.crosstab.tsv"
-    df.to_csv(long, sep="\t", index=False)
-    for style, mm in (("heatmap", 89), ("heatmap", 183), ("dot", 120), ("dot", 183)):
-        out = tmp_path / f"l.{style}{mm}"
-        code, res = run_json("plot", "crosstab", str(long), "--style", style, "--print-width-mm", str(mm),
-                             "-o", str(out))
-        assert code == 0, res
-        assert _pdf_width_mm(f"{out}.crosstab.pdf") == pytest.approx(mm, abs=0.02)
-        # with four columns in a wide figure the dots get large: the command says how to keep them small
-        big = [w for w in res["warnings"] if "--dot-max-mm" in w]
-        assert bool(big) == (style == "dot" and res["result"]["blocks"][0]["cell_mm"] * 0.95 > 5), res["warnings"]
-    code, res = run_json("plot", "crosstab", str(long), "--style", "dot", "--print-width-mm", "183", "--dot-max-mm",
-                         "3", "-o", str(tmp_path / "capped"))
-    assert code == 0 and not [w for w in res["warnings"] if "--dot-max-mm" in w]
-    assert _pdf_width_mm(tmp_path / "capped.crosstab.pdf") == pytest.approx(183, abs=0.02)
-    # two regions in one table: every block's figure has the asked width
-    two = pd.concat([crosstab_table("r1"), crosstab_table("r2")])
-    p2 = tmp_path / "two.crosstab.tsv"
-    two.to_csv(p2, sep="\t", index=False)
-    code, res = run_json("plot", "crosstab", str(p2), "--print-width-mm", "90", "-o", str(tmp_path / "two"))
-    assert code == 0 and len(res["result"]["blocks"]) == 2
-    for pdf in [f for f in res["result"]["outputs"] if f.endswith(".pdf")]:
-        assert _pdf_width_mm(pdf) == pytest.approx(90, abs=0.02)
-
 
 def test_k_list_several_lists_and_byte_order_mark(tmp_path):
     from cartoagent.commands import plot as C

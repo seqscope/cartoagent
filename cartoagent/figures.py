@@ -1,22 +1,25 @@
 """Figures at print size: fonts, panel letters, pages laid out in millimetres, and the figures manifest of a Runbook.
 
-Four parts, ported from carto-ops-custom (scripts/figtext.py, figure_composite.py, paper_style.py, paper_build.py):
+Five parts, the first four ported from the earlier analysis code:
 
-- Fonts and text in points at print (figtext): `font_file()` finds Arial, else Liberation Sans, else the DejaVu Sans
+- Fonts and text in points at print (text part): `font_file()` finds Arial, else Liberation Sans, else the DejaVu Sans
   that ships with matplotlib, and never stops when Arial is missing; `font_record()` says what was used, for the
   provenance. `pil_font`, `wrap`, `line_h`, `legend_row`, `split_long_words`, `legend_bar_row` lay text out on a
   Pillow page; `letter_name` / `letter_index` give panel letters A ... Z, AA, AB ...
-- Pillow pages with live PDF text (figure_composite): `Recorder` draws on a Pillow image and keeps every text,
+- Pillow pages with live PDF text (composite part): `Recorder` draws on a Pillow image and keeps every text,
   rectangle, polygon and pasted image; `vector_pdf` writes the same page as a PDF at print size whose text stays
   text (TrueType embedded, pdf.fonttype 42) and whose images are placed without resampling.
-- Matplotlib pages in millimetres (paper_style): `setup()` sets the print style (one sans-serif family, editable text
+- Matplotlib pages in millimetres (style part): `setup()` sets the print style (one sans-serif family, editable text
   in PDF and SVG, fixed SVG ids); `Page` is a figure w x h mm with the origin at the top left (tile, axes, text,
   save); `save_exact` writes .png/.pdf[/.svg] with the same bytes on every run (no creation date, SVG ids from
   content). Helpers: dark_axes, image_axes, chip_legend, inline_legend, text_mm, scalebar, page_scalebar.
-- The figures manifest (paper_build): figures by id, never by number (main figures numbered in manifest order, a
+- The figures manifest (manifest part): figures by id, never by number (main figures numbered in manifest order, a
   supplementary figure takes S + its main figure's number), their parts and build commands, stale detection from
   the inputs' hashes, print checks measured with pypdf (size, vector text >= min_pt, images >= min_dpi), assembly of
   every page into one PDF with pypdf, and legends with {fig:ID} / {fig:ID:B} references resolved.
+- The page and its tag, shared by `figures assemble` and `figures compose`: page sizes (`page_size`), margins per
+  side (`margins`), and the tag, a text in a box at a corner of the page: its look (`tag_style`), its place and the
+  room it takes (`tag_layout`, `page_top`), and the drawing (`draw_tag`).
 
 pypdf is an optional dependency (`pip install 'cartoagent[figures]'`); only the manifest checks and the assembly
 need it. PyMuPDF is never used (AGPL).
@@ -43,7 +46,7 @@ MM_PT = 72 / 25.4          # points per millimetre
 MM_IN = 1 / 25.4           # inches per millimetre
 
 
-# ================================================================ fonts and text (figtext)
+# ================================================================ fonts and text (text part)
 
 FONT_FAMILIES = ("Arial", "Liberation Sans", "DejaVu Sans")   # first installed wins; DejaVu ships with matplotlib
 _FONT_FILES = {
@@ -58,7 +61,7 @@ FONT_DIRS = ("/usr/share/fonts/truetype/msttcorefonts", "/usr/share/fonts/truety
              os.path.expanduser("~/Library/Fonts"), os.path.expanduser("~/.fonts"),
              os.path.expanduser("~/.local/share/fonts"), "C:/Windows/Fonts")
 
-# point sizes at print (figtext.PT)
+# point sizes at print (the text part's PT)
 PT = {"title": 8, "label": 7, "note": 6, "legend": 7, "scalebar": 6}
 
 
@@ -80,6 +83,20 @@ def font_file(bold=False):
                 if os.path.exists(p):
                     return p, fam
     return _dejavu(bold), "DejaVu Sans"
+
+
+def named_font(family, bold=False):
+    """(path, family) of an installed font family in that weight. A family that is not installed gives the figure font
+    (font_file), with a warning; for one without that weight matplotlib warns and gives the nearest it has."""
+    path, own = font_file(bold)
+    if family.lower() == own.lower():
+        return path, own
+    _register_fonts()
+    found = _mpl_file(family, "bold" if bold else "normal")
+    if not found:
+        log.warning("the font '%s' is not installed; the text is drawn in %s", family, own)
+        return path, own
+    return found, _family_of(found)
 
 
 def _family_of(path):
@@ -218,7 +235,7 @@ def letters_from(first, n):
     return [letter_name(i0 + i, lower=lower) for i in range(n)]
 
 
-# ================================================================ Pillow pages with live PDF text (figure_composite)
+# ================================================================ Pillow pages with live PDF text (composite part)
 
 class Recorder:
     """ImageDraw stand-in for a Pillow page that also keeps every text, rectangle, polygon and pasted image in
@@ -248,10 +265,12 @@ class Recorder:
         return getattr(self.d, k)
 
 
-def vector_pdf(path, size, dpi, ops):
+def vector_pdf(path, size, dpi, ops, transparent=False, literal=False):
     """The recorded page as a PDF at print size: images placed unresampled, rectangles and polygons as vectors,
     all text as live text (TrueType embedded, pdf.fonttype 42) at the PNG's positions and point sizes; a text
-    outline (stroke) becomes a path halo under the live text. No creation date, so the bytes repeat."""
+    outline (stroke) becomes a path halo under the live text. No creation date, so the bytes repeat.
+    transparent: no white ground, for a layer that is laid over another page. literal: a text between $ signs is
+    drawn as it is written, as in the PNG, and not as a formula."""
     import matplotlib
     import numpy as np
     from matplotlib import patheffects
@@ -267,8 +286,9 @@ def vector_pdf(path, size, dpi, ops):
             return None
         return tuple(v / 255 for v in (c if isinstance(c, tuple) else ImageColor.getrgb(c))[:3])
 
+    ground = "none" if transparent else "white"
     with matplotlib.rc_context({"pdf.fonttype": 42, "image.interpolation": "none", "image.resample": False}):
-        fig = Figure(figsize=(W / dpi, H / dpi), dpi=dpi, facecolor="white")
+        fig = Figure(figsize=(W / dpi, H / dpi), dpi=dpi, facecolor=ground)
         for z, op in enumerate(ops, 1):
             if op[0] == "image":
                 _, im, (x, y) = op
@@ -292,12 +312,13 @@ def vector_pdf(path, size, dpi, ops):
                 a, b = f.getbbox(t, anchor=anchor), f.getbbox(t, anchor="ls")
                 bx, by = x + a[0] - b[0], y + a[1] - b[1]
                 fp = FontProperties(fname=f.path, size=f.size * k)
-                kw = dict(fontproperties=fp, ha="left", va="baseline", transform=fig.transFigure)
+                kw = dict(fontproperties=fp, ha="left", va="baseline", transform=fig.transFigure,
+                          **({"parse_math": False} if literal else {}))
                 if sw:
                     fig.text(bx / W, 1 - by / H, t, color=col(sf), zorder=z - 0.5, **kw).set_path_effects(
                         [patheffects.Stroke(linewidth=2 * sw * k, foreground=col(sf))])
                 fig.text(bx / W, 1 - by / H, t, color=col(fill), zorder=z, **kw)
-        fig.savefig(path, format="pdf", dpi=dpi, facecolor="white", metadata=SAVE_METADATA["pdf"])
+        fig.savefig(path, format="pdf", dpi=dpi, facecolor=ground, metadata=SAVE_METADATA["pdf"])
 
 
 def nice_bar(max_um):
@@ -308,7 +329,7 @@ def nice_bar(max_um):
     return 50
 
 
-# ================================================================ matplotlib pages in millimetres (paper_style)
+# ================================================================ matplotlib pages in millimetres (style part)
 
 LETTER, LABEL, TXT, SMALL, TINY = 13.0, 7.5, 6.5, 6.0, 5.5     # point sizes at print
 WHITE, MUTED, GRID, TILE = "#f2f2f2", "#a6a6a6", "#3a3a3a", "#000000"
@@ -584,7 +605,205 @@ def parse_text_pt(spec, defaults):
     return out
 
 
-# ================================================================ the figures manifest (paper_build)
+# ================================================================ the page and its tag (figures assemble, compose)
+
+# A page is a dict: width_mm, height_mm (or size) and margin_mm. DEFAULT_PAGE (below) is the page of `figures
+# assemble`, with gap_mm and the header_* keys of its header; COMPOSE_PAGE is that of `figures compose`.
+PAGE_SIZES = {"letter": (215.9, 279.4), "a4": (210.0, 297.0)}          # width, height (mm)
+SIDES = ("left", "right", "top", "bottom")
+HEADER_PLACES = ("edge", "margin", "none")  # flush with the page's corner; inside the margins; no box and no room
+COMPOSE_PAGE = {"size": "letter", "margin_mm": {"left": 5.08, "right": 5.08, "top": 2.54, "bottom": 5.08}}
+TAG_FILL = "#d9d9d9"
+TAG_PLACES = ("top-right", "top-left", "bottom-right", "bottom-left")
+TAG_HEIGHT = 6.5                            # the box of a tag of one line, when no height is given (mm)
+TAG_LEADING = 1.2                           # from line to line, times the text size
+# The look of a tag, a text in a box at a corner of the page: pt and border-pt in points, the other lengths in mm.
+# None: the figure font; no border; a box as wide and as high as its text needs.
+TAG_STYLE = {"pt": 11.0, "font": None, "weight": "bold", "color": "#262626", "fill": TAG_FILL, "border": None,
+             "border-pt": 0.5, "width": None, "height": None, "pad": 2.5, "align": "center", "place": "top-right",
+             "offset-x": 0.0, "offset-y": 0.0, "gap": 2.25}
+_TAG_CHOICES = {"weight": ("bold", "normal"), "align": ("left", "center", "right"), "place": TAG_PLACES}
+
+
+def _number(v):
+    """A finite number of mm or points, or None."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def page_size(text, where="--page-size"):
+    """(width, height) in mm of `letter`, `a4` or `WIDTHxHEIGHT`."""
+    t = str(text).strip().lower()
+    if t in PAGE_SIZES:
+        return PAGE_SIZES[t]
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)", t)
+    if m and float(m.group(1)) > 0 and float(m.group(2)) > 0:
+        return float(m.group(1)), float(m.group(2))
+    raise UserFixableError(f"{where} takes letter, a4, none or WIDTHxHEIGHT in mm, got '{text}'"
+                           + (" (for a black page use --background black)" if t == "dark" else ""))
+
+
+def margins(value, where="--margin-mm", default=None):
+    """{left, right, top, bottom} in mm of a number, a text `MM` or `MM,SIDE=MM...`, or a mapping of sides. A side
+    that is not named takes `default` (default: the margin of DEFAULT_PAGE)."""
+    if isinstance(value, dict):
+        every, sides = None, list(value.items())
+    else:
+        toks = str(value).split(",")
+        every = toks.pop(0) if "=" not in toks[0] else None      # one number for every side
+        sides = [[x.strip() for x in t.partition("=")[::2]] for t in toks]
+    if every is None:
+        out = margins(DEFAULT_PAGE["margin_mm"] if default is None else default, where)
+    else:
+        out = dict.fromkeys(SIDES, _number(every))
+    out.update((side, _number(v)) for side, v in sides)
+    if set(out) != set(SIDES) or any(v is None or v < 0 for v in out.values()):
+        raise UserFixableError(f"{where} takes MM, or MM,SIDE=MM with SIDE one of {', '.join(SIDES)}; got '{value}'")
+    return out
+
+
+def _is_colour(text):
+    from PIL import ImageColor
+    try:
+        ImageColor.getrgb(str(text))
+    except ValueError:
+        return False
+    return True
+
+
+def tag_style(text, where="--tag-style"):
+    """The look of a tag: TAG_STYLE with the keys of `pt=8,place=top-left,fill=none` set."""
+    given = {}
+    for tok in str(text or "").split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        k, sep, v = (x.strip() for x in tok.partition("="))
+        k = k.replace("_", "-")
+        if not sep or k not in TAG_STYLE:
+            raise UserFixableError(f"{where}: '{tok}' is not KEY=VALUE with KEY one of {', '.join(TAG_STYLE)}")
+        if k in ("color", "fill", "border"):
+            none = k != "color" and v.lower() == "none"
+            if not none and not _is_colour(v):
+                raise UserFixableError(f"{where}: {k} '{v}' is not a colour (black, #d9d9d9 ...)"
+                                       + ("" if k == "color" else " or none"))
+            given[k] = None if none else v
+        elif k in _TAG_CHOICES:
+            if v not in _TAG_CHOICES[k]:
+                raise UserFixableError(f"{where}: {k} is one of {', '.join(_TAG_CHOICES[k])}, got '{v}'")
+            given[k] = v
+        elif k == "font":
+            if not v:
+                raise UserFixableError(f"{where}: font is the name of a font family (font=Arial)")
+            given[k] = v
+        else:
+            num = _number(v)
+            rule, ok = ("in mm", True) if k.startswith("offset") else \
+                ("0 or more", (num or 0) >= 0) if k in ("pad", "gap") else ("above 0", (num or 0) > 0)
+            if num is None or not ok:
+                raise UserFixableError(f"{where}: {k} is a number {rule}, got '{v}'")
+            given[k] = num
+    if "border-pt" in given and "border" not in given:
+        raise UserFixableError(f"{where}: border-pt is the width of the border: also give its colour, border=black")
+    return {**TAG_STYLE, **given}
+
+
+def tag_layout(P, text, style, dpi):
+    """The tag of a page, ready for draw_tag: `text` (a typed \\n or a real line break starts a line) in a box at a
+    corner of the margins of P (width_mm, height_mm, margin_mm). style: tag_style(). Exits 4 when the text does not
+    fit a width or height that is given (with the size it needs), and when the box does not fit the page.
+
+    {style, lines: [(xy, text)], anchor, font (Pillow), box: page pixels, border_px, top_mm, bottom_mm: the room the
+    panels leave free at the top and the bottom of the page, record: what the Record says}."""
+    from PIL import ImageFont
+    px = lambda mm: int(round(mm / 25.4 * dpi))      # noqa: E731
+    mm = lambda v: v / dpi * 25.4                    # noqa: E731
+    pt, m, s = style["pt"], margins(P["margin_mm"]), style
+    lines = [t.strip() for t in str(text).replace("\\n", "\n").strip().splitlines()] or [""]
+    bold = s["weight"] == "bold"
+    path, family = named_font(s["font"], bold) if s["font"] else font_file(bold)
+    font = ImageFont.truetype(path, max(6, int(round(pt / 72 * dpi))))
+    edge_px = max(1, int(round(s["border-pt"] / 72 * dpi))) if s["border"] else 0
+    em = pt / 72 * 25.4
+    offsets = [(i - (len(lines) - 1) / 2) * em * TAG_LEADING for i in range(len(lines))]  # of the lines from the middle
+    # what the text needs: its longest line; its lines at their size, and any letter that reaches beyond that
+    need_w = max(int(round(font.getlength(t))) for t in lines) + 2 * px(s["pad"]) + 2 * edge_px
+    big, ink = ImageFont.truetype(path, 1000), 0.0            # the same at every dpi
+    for t, off in zip(lines, offsets):
+        if t:
+            _, above, _, below = big.getbbox(t, anchor="mm")
+            ink = max(ink, -(off + above / 1000 * em), off + below / 1000 * em)
+    need_h = max(em * (1 + TAG_LEADING * (len(lines) - 1)), 2 * ink) + 2 * mm(edge_px)
+    short = [(what, need, s[what]) for what, need, small in
+             (("width", mm(need_w), s["width"] and px(s["width"]) < need_w),
+              ("height", need_h, s["height"] and s["height"] < need_h - 1e-9)) if small]
+    if short:
+        raise UserFixableError(f"the tag text ({pt:g} pt) does not fit its box: it needs " + " and ".join(
+            f"a {what} of {math.ceil(need * 10 - 1e-6) / 10:.1f} mm ({has:g} mm is given)" for what, need, has in short)
+            + ". Make the box larger or the text smaller, or break the text into other lines with \\n")
+    w = px(s["width"]) if s["width"] else need_w
+    line = TAG_LEADING * em
+    high = s["height"] or max(max(TAG_HEIGHT, line + 2 * mm(edge_px)) + line * (len(lines) - 1), need_h)
+    h = px(high)
+    # the corner: the offsets count from the margins into the page
+    side_y, side_x = s["place"].split("-")
+    for side, k, size, page, other, how in (
+            (side_x, "offset-x", w, "width_mm", "left" if side_x == "right" else "right", "wide"),
+            (side_y, "offset-y", h, "height_mm", "bottom" if side_y == "top" else "top", "high")):
+        if s[k] < -m[side] - 1e-9:
+            raise UserFixableError(f"{k}={s[k]:g} puts the tag outside the page: the {side} margin is {m[side]:g} mm")
+        room = P[page] - m[side] - s[k] - m[other]
+        if size > px(room):
+            raise UserFixableError(
+                f"the tag is {mm(size):.1f} mm {how}, but there are {max(0.0, room):.1f} mm for it between the margins: "
+                f"make its text shorter or smaller (pt), or its box or {k} smaller"
+                + ("; \\n breaks the text into lines" if how == "wide" else ""))
+    x0 = px(P["width_mm"] - m["right"] - s["offset-x"]) - w if side_x == "right" else px(m["left"] + s["offset-x"])
+    y0 = px(m["top"] + s["offset-y"]) if side_y == "top" else px(P["height_mm"] - m["bottom"] - s["offset-y"]) - h
+    x = {"left": x0 + edge_px + px(s["pad"]), "right": x0 + w - edge_px - px(s["pad"]),
+         "center": x0 + w - w // 2}[s["align"]]
+    free = {"top": m["top"], "bottom": m["bottom"]}
+    free[side_y] = max(free[side_y], m[side_y] + s["offset-y"] + high + s["gap"])
+    box_mm = [round(mm(v), 3) for v in (x0, y0, x0 + w, y0 + h)]
+    look = {k: s[k] for k in ("pt", "weight", "color", "fill", "border", "align", "place")}
+    record = {"text": "\n".join(lines), **look, **({"border_pt": s["border-pt"]} if s["border"] else {}),
+              "width_mm": round(mm(w), 3), "height_mm": round(high, 3), "pad_mm": s["pad"], "gap_mm": s["gap"],
+              "offset_mm": [s["offset-x"], s["offset-y"]], "box_mm": box_mm, "font": family}
+    return {"style": s, "font": font, "box": (x0, y0, x0 + w, y0 + h), "border_px": edge_px,
+            "anchor": {"left": "lm", "center": "mm", "right": "rm"}[s["align"]],
+            "lines": [((x, y0 + h // 2 + px(off)), t) for t, off in zip(lines, offsets) if t],
+            "top_mm": free["top"], "bottom_mm": free["bottom"], "record": record}
+
+
+def draw_tag(d, tag):
+    """Draw a tag of tag_layout on d, the Recorder of its page."""
+    s, (x0, y0, x1, y1) = tag["style"], tag["box"]
+    if s["fill"] or s["border"]:
+        d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=s["fill"], outline=s["border"], width=tag["border_px"] or 1)
+    for xy, line in tag["lines"]:
+        d.text(xy, line, fill=s["color"], font=tag["font"], anchor=tag["anchor"])
+
+
+def _header_tag(P, text, dpi):
+    """The header of `figures assemble` (header_place: margin) as a tag."""
+    return tag_layout(P, text, {**TAG_STYLE, "pt": P["header_pt"], "height": P["header_mm"], "pad": P["header_pad_mm"],
+                                "color": P.get("header_color", "black"), "fill": P.get("header_fill", TAG_FILL)}, dpi)
+
+
+def page_top(P, tagged=True):
+    """Millimetres from the top of a page of `figures assemble` to its first part. tagged: the page has a header."""
+    if not tagged or P.get("header_place") == "none":
+        return margins(P["margin_mm"])["top"]
+    gap = P["header_gap_mm"] if "header_gap_mm" in P else P["gap_mm"]
+    if P.get("header_place", "edge") == "edge":
+        return P["header_mm"] + gap
+    return margins(P["margin_mm"])["top"] + P["header_mm"] + gap
+
+
+# ================================================================ the figures manifest (manifest part)
 
 MANIFEST_NAME = "figures.yaml"
 OUT_DIR = "results/figures"                         # record, status, assembled PDF, legends, proofs
@@ -632,7 +851,7 @@ def load(path):
     if not isinstance(man, dict) or not isinstance(man.get("figures"), list):
         raise UserFixableError(f"{p}: needs a `figures:` list")
     man["_root"], man["_path"] = p.resolve().parent, p.resolve()
-    man["page"] = {**DEFAULT_PAGE, **(man.get("page") or {})}
+    man["page"] = _manifest_page(man.get("page") or {}, p)
     man["limits"] = {**DEFAULT_LIMITS, **(man.get("limits") or {})}
     for f in man["figures"]:
         for part in f.get("parts") or []:
@@ -644,6 +863,30 @@ def load(path):
         err.result = {"manifest": str(p), "problems": probs}
         raise err
     return man
+
+
+def _manifest_page(page, path):
+    """The `page:` block of a manifest over DEFAULT_PAGE; `size` gives the width and height that are not written
+    there. A size, margin, place or colour that cannot be read exits 4."""
+    P = {**DEFAULT_PAGE, **page}
+    if page.get("size") is not None:
+        w, h = page_size(page["size"], where=f"{path}: page: size")
+        P.update({k: v for k, v in (("width_mm", w), ("height_mm", h)) if k not in page})
+    margins(P["margin_mm"], where=f"{path}: page: margin_mm")
+    if P.get("header_place", "edge") not in HEADER_PLACES:
+        raise UserFixableError(f"{path}: page: header_place is one of {', '.join(HEADER_PLACES)}, got "
+                               f"'{P['header_place']}'")
+    for k in ("header_color", "header_fill"):
+        if k in P and not _is_colour(P[k]):
+            raise UserFixableError(f"{path}: page: {k} '{P[k]}' is not a colour (black, #d9d9d9 ...)")
+    return P
+
+
+def _tagged(man, fig):
+    """Whether the page of a figure carries a tag. At the edge the box is there also with an empty text."""
+    P = man["page"]
+    place = P.get("header_place", "edge")
+    return place == "edge" or (place == "margin" and bool(fig.get("header") or P["header"]))
 
 
 def validate(man):
@@ -801,21 +1044,22 @@ def part_geometry(man, part):
     return geo
 
 
-def layout(man, geos):
+def layout(man, geos, tagged=True):
     """Placed rects (x, y_top, w, h in pt from the page's top left) and the common scale of parts stacked top to
-    bottom under the header band; scale < 1 when the stack does not fit the content box."""
+    bottom under the header band; scale < 1 when the stack does not fit the content box. tagged: the page carries
+    a header (_tagged); without one its band is not kept free."""
     P = man["page"]
     W, H = P["width_mm"] * MM_PT, P["height_mm"] * MM_PT
-    m, gap = P["margin_mm"] * MM_PT, P["gap_mm"] * MM_PT
-    top = (P["header_mm"] + P["gap_mm"]) * MM_PT
-    avail_w, avail_h = W - 2 * m, H - top - m
+    m, gap = {s: v * MM_PT for s, v in margins(P["margin_mm"]).items()}, P["gap_mm"] * MM_PT
+    top = page_top(P, tagged) * MM_PT
+    avail_w, avail_h = W - (m["left"] + m["right"]), H - top - m["bottom"]
     tot_h = sum(g["h"] for g in geos) + gap * (len(geos) - 1)
     max_w = max([g["w"] for g in geos] or [1])
     scale = min(1.0, avail_w / max_w, avail_h / tot_h if tot_h else 1.0)
     rects, y = [], top
     for g in geos:
         w, h = g["w"] * scale, g["h"] * scale
-        rects.append((((W - w) / 2), y, w, h))
+        rects.append(((W - w) / 2 + (m["left"] - m["right"]) / 2, y, w, h))
         y += h + gap * scale
     return rects, scale
 
@@ -894,21 +1138,23 @@ def _walk_images(contents, resources, ctm, images, problems, seen, depth=0, wher
                              where=f"form {name}")
 
 
-def measure_pdf(path, page=0, clip=None):
+def measure_pdf(path, page=0, clip=None, images=True):
     """Text spans and placed images of one PDF page, read with pypdf.
 
     spans: [{text, size (pt, as drawn on the page), font, x, y}] for text holding a letter or digit (pure symbols
     such as check marks are icons and are not measured); images: [{name, px (pixel width), width_pt, bbox}],
     including images nested in Form XObjects and inline images; unmeasured: what could not be read (the check
     reports it as a WARN). clip: [x0, y0, x1, y1] pt; only spans whose origin, and images that overlap it, are
-    kept."""
+    kept. images=False: the text alone."""
     pypdf = _pypdf()
     pg = pypdf.PdfReader(str(path)).pages[page]
+    walk = images
     spans, images, raw, problems = [], [], [], []
     try:
         res = pg.get("/Resources")
         res = res.get_object() if res is not None else {}
-        _walk_images(pg.get_contents(), res, [1, 0, 0, 1, 0, 0], raw, problems, frozenset())
+        if walk:
+            _walk_images(pg.get_contents(), res, [1, 0, 0, 1, 0, 0], raw, problems, frozenset())
     except Exception as e:   # noqa: BLE001 - odd page: say so instead of passing silently
         problems.append(f"cannot read the page's images ({type(e).__name__})")
         log.debug("cannot walk the images of %s", path, exc_info=True)
@@ -1026,7 +1272,7 @@ def check_figure(man, fig, use=None):
     placed = [g for g in geos if g]
     if not placed:
         return [(p, [("INFO", "nothing to place")], {}) for p in parts]
-    _, scale = layout(man, placed)
+    _, scale = layout(man, placed, _tagged(man, fig))
     for p, g in zip(parts, geos):
         iss, met = check_part(man, p, scale, fig.get("text_waiver"), fig.get("dpi_waiver"), geo=g)
         if fig.get("text_waiver"):
@@ -1234,12 +1480,23 @@ def _png_pdf(path, w_pt, h_pt):
 
 
 def _header_pdf(man, text):
-    """A page-sized PDF (bytes) holding only the header: `text` right-aligned in a grey box in the top band."""
+    """A page-sized PDF (bytes) holding only the header: `text` right-aligned in a grey box in the top band, or
+    (header_place: margin) in a box inside the margins."""
     import matplotlib
     from matplotlib.figure import Figure
     from matplotlib.patches import Rectangle
+    from PIL import Image, ImageColor
     P = man["page"]
     W, H = P["width_mm"], P["height_mm"]
+    if P.get("header_place", "edge") == "margin":
+        rec, dpi, buf = Recorder(Image.new("RGB", (1, 1))), 600, io.BytesIO()
+        draw_tag(rec, _header_tag(P, text, dpi))
+        vector_pdf(buf, (int(round(W * MM_IN * dpi)), int(round(H * MM_IN * dpi))), dpi, rec.ops, transparent=True,
+                   literal=True)
+        return buf.getvalue()
+    # 0.851 is the grey of a page that names no colour
+    fill = [v / 255 for v in ImageColor.getrgb(P["header_fill"])[:3]] if "header_fill" in P else (0.851, 0.851, 0.851)
+    ink = [v / 255 for v in ImageColor.getrgb(P["header_color"])[:3]] if "header_color" in P else "black"
     with matplotlib.rc_context(print_rc()):
         fig = Figure(figsize=(W * MM_IN, H * MM_IN))
         fig.patch.set_alpha(0)
@@ -1247,9 +1504,9 @@ def _header_pdf(man, text):
         tw = text_mm(text, P["header_pt"], weight="bold")
         x0 = W - tw - 2 * pad
         fig.add_artist(Rectangle((x0 / W, 1 - P["header_mm"] / H), 1 - x0 / W, P["header_mm"] / H,
-                                 transform=fig.transFigure, facecolor=(0.851, 0.851, 0.851), edgecolor="none"))
+                                 transform=fig.transFigure, facecolor=fill, edgecolor="none"))
         fig.text(1 - pad / W, 1 - (P["header_mm"] - pad * 0.6) / H, text, ha="right", va="baseline",
-                 size=P["header_pt"], weight="bold", color="black")
+                 size=P["header_pt"], weight="bold", color=ink)
         buf = io.BytesIO()
         fig.savefig(buf, format="pdf", metadata=SAVE_METADATA["pdf"], transparent=True)
     return buf.getvalue()
@@ -1267,8 +1524,9 @@ def _source_page(man, part, g):
 
 def assemble(man, out, scheme_all=False, proof_dir=None, proof_dpi=150):
     """One PDF page per figure, in manifest order: the page's parts stacked under the header ('Figure 3', 'Figure
-    S2a'), scaled down only when they do not fit. Same bytes on every run. proof_dir: also one PNG per page, put
-    together from each part's PNG (a PDF part's PNG beside it, same name), to look at."""
+    S2a'; a figure's own `header:` replaces the page's), scaled down only when they do not fit. With the page's
+    header_place: none there is no header and no room for one. Same bytes on every run. proof_dir: also one PNG per
+    page, put together from each part's PNG (a PDF part's PNG beside it, same name), to look at."""
     pypdf = _pypdf()
     from pypdf import PageObject, Transformation
     nums = numbers(man)
@@ -1287,9 +1545,9 @@ def assemble(man, out, scheme_all=False, proof_dir=None, proof_dpi=150):
                 raise UserFixableError(f"{f['id']}: missing part file {e}") from None
             if g:
                 geos.append((p, g))
-        rects = []
+        rects, tagged = [], _tagged(man, f)
         if geos:
-            rects, scale = layout(man, [g for _, g in geos])
+            rects, scale = layout(man, [g for _, g in geos], tagged)
             if scale < 0.999:
                 log.warning("%s: parts shrunk to %.0f%% to fit the page", f["id"], 100 * scale)
             for (p, g), (x, ytop, w, h) in zip(geos, rects):
@@ -1297,8 +1555,9 @@ def assemble(man, out, scheme_all=False, proof_dir=None, proof_dpi=150):
                 s = w / (clip[2] - clip[0])
                 t = Transformation().translate(-clip[0], -clip[1]).scale(s, s).translate(x, H - ytop - h)
                 page.merge_transformed_page(src, t)
-        head = P["header"].format(num=nums[f["id"]])
-        page.merge_page(pypdf.PdfReader(io.BytesIO(_header_pdf(man, head))).pages[0])
+        head = str(f.get("header") or P["header"]).format(num=nums[f["id"]]) if tagged else None
+        if tagged:
+            page.merge_page(pypdf.PdfReader(io.BytesIO(_header_pdf(man, head))).pages[0])
         writer.add_page(page)
         pages.append({"figure": f["id"], "number": nums[f["id"]], "header": head,
                       "shows": "scheme" if (scheme_all or f.get("use", "parts") == "scheme") else "parts",
@@ -1349,11 +1608,15 @@ def _proofs(man, pages, folder, dpi):
             with Image.open(png) as src:
                 im.paste(src.convert("RGB").resize((max(1, box[2] - box[0]), max(1, box[3] - box[1])),
                                                    Image.LANCZOS), box[:2])
-        f = pil_font(P["header_pt"] * k, bold=True)
-        tw, pad = d.textlength(pg["header"], font=f), P["header_pad_mm"] * MM_PT * k
-        hb = P["header_mm"] * MM_PT * k
-        d.rectangle([W - tw - 2 * pad, 0, W, hb], fill=(217, 217, 217))
-        d.text((W - pad - tw, hb - pad * 0.6), pg["header"], fill="black", font=f, anchor="ls")
+        if pg["header"] is not None and P.get("header_place", "edge") == "margin":
+            draw_tag(Recorder(im), _header_tag(P, pg["header"], dpi))
+        elif pg["header"] is not None:
+            f = pil_font(P["header_pt"] * k, bold=True)
+            tw, pad = d.textlength(pg["header"], font=f), P["header_pad_mm"] * MM_PT * k
+            hb = P["header_mm"] * MM_PT * k
+            d.rectangle([W - tw - 2 * pad, 0, W, hb], fill=P.get("header_fill", TAG_FILL))
+            d.text((W - pad - tw, hb - pad * 0.6), pg["header"], fill=P.get("header_color", "black"), font=f,
+                   anchor="ls")
         p = folder / f"page_{n:02d}.png"
         im.save(p, dpi=(dpi, dpi))
         out.append(str(p))

@@ -13,7 +13,7 @@
 - roi_label_places / draw_roi_labels: the name of each ROI beside its outline (`plot panel --roi-labels`).
 
 Everything is placed in millimetres from the top left corner of a panel (Canvas). The legend and scale-bar placement
-is ported from miniagent use-cases/ficture2/fig3-pup-muscle/cloud/script/items/maps.py (FreeSpace, place_labels,
+is ported from the earlier analysis code (FreeSpace, place_labels,
 place_scalebar). The command and its options are in cartoagent/commands/plot.py.
 """
 

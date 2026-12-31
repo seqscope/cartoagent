@@ -3171,7 +3171,7 @@
    "cartloader_commit": "a8ca14b",
    "date": "2026-11-04"
   },
-  "ported_via": "miniagent/annotate.py (section 'cartloader port')"
+  "ported_via": "earlier analysis code (section 'cartloader port')"
  },
  "context": {
   "region": "sample",

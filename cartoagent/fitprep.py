@@ -42,7 +42,7 @@ two Routes (`source`: auto | pmtiles | fic; docs/adr/0010, which amends docs/adr
    (<cache>/extracts/<dataset key>/<sample>/hexunits_<N>/).
 
 3. `topic_model(...)`, `lda_transform(...)`: the punkst calls of `fit lda` and `fit transform`; `epochs(...)` is the
-   epochs rule of carto-ops peel.punkst_fit (max(min_epochs, round(unit_epochs / n_units))).
+   epochs rule of the earlier peel.punkst_fit (max(min_epochs, round(unit_epochs / n_units))).
 
 Errors are user-fixable (exit 4); punkst failures are ToolFailure (exit 5) from tools.run.
 """
@@ -226,7 +226,7 @@ def write_catalog_model(ds, mid, path, K):
 def fic_units_unavailable(ds, model, hex_size, results=False):
     """None when a Run directory Sample has hexagon units at exactly `hex_size` (`<s>.hex_<N>.txt/.json`) and, with
     `model`, its `fic/<m>.model.tsv` (and, results=True, `<s>.<m>.results.tsv.gz`); else why not (text). Checks only:
-    nothing is recorded for provenance. Ported from miniagent commands/de.py hex_units / model_file."""
+    nothing is recorded for provenance. Ported from the earlier analysis code hex_units / model_file."""
     why = M._fic_off(ds)
     if why:
         return why
@@ -369,7 +369,7 @@ def write_prep(ds, model, out_dir, rois=None, allow_remote_whole=False, refresh=
 
 def _prep_from_fic(ds, mid, K, pitch, out_dir, paths, units, units_only):
     """The fic route of write_prep: the Run directory's own hexagon units, theta and model matrix (module docstring).
-    Ported from miniagent commands/de.py hex_units / model_file (there for de pois only)."""
+    Ported from the earlier analysis code hex_units / model_file (there for de pois only)."""
     h = ds.hex_units(pitch)                       # recorded for provenance
     res_path = None if units_only else ds.hex_results(mid)
     files = {k: str(v) for k, v in paths.items() if k in ("hex", "meta", "features")}
@@ -657,7 +657,7 @@ def _lattice_model(ds, hex_size, model=None):
 # ---------------------------------------------------------------- 3. punkst topic-model / lda-transform
 
 def epochs(n_units, unit_epochs, min_epochs):
-    """carto-ops peel.punkst_fit's epochs rule: max(min_epochs, round(unit_epochs / n_units)), so a small prep gets
+    """the earlier peel.punkst_fit's epochs rule: max(min_epochs, round(unit_epochs / n_units)), so a small prep gets
     as many document updates as a large one."""
     if n_units <= 0:
         raise FitPrepError(f"n_units {n_units}: the prep has no hexagons")
@@ -681,7 +681,7 @@ def _publish(tmp_prefix, prefix):
 
 def topic_model(hex_path, meta_path, features, K, seed, prefix, n_epochs, minibatch=None, min_count_train=None,
                 reproducible_init=True, sort_topics=False, extra=(), refresh=False, threads=None):
-    """punkst topic-model on a prep (the canonical invocation of carto-ops peel.punkst_fit): --seed, --transform,
+    """punkst topic-model on a prep (the canonical invocation of the earlier peel.punkst_fit): --seed, --transform,
     --reproducible-init (without it --seed does not identify a fit: a same-seed replay differs as much as a seed
     change), writing <prefix>.model.tsv / .results.tsv through <prefix>.partial.*. An existing non-empty
     <prefix>.results.tsv is reused unless refresh. threads None -> tools.threads(). The one place that builds this

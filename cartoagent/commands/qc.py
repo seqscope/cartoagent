@@ -19,7 +19,7 @@ proliferation set when given): Pearson, Spearman, within-class and local. A cand
 <out>.artefact.tsv, <out>.lawn.tsv (every gene's lawn ratio) and the provenance. When the off-tissue ROI holds no
 molecules (a Catalog cut to the tissue) every gene is 'unassessable': that is not a pass.
 
-Ported from carto-ops cartoops/qc_checks.py (nuclear and artefact). Its mask, features and apply_mask steps belong to
+Ported from the earlier analysis code (nuclear and artefact). Its mask, features and apply_mask steps belong to
 the fit-sweeps Guide; program_match is covered by `compare-models`; seed stability is not ported.
 """
 
@@ -132,25 +132,25 @@ def register(subparsers):
                         "or platform)")
     g = a.add_argument_group("gates (each is also a key of module 'qc' in a Parameter file)")
     g.add_argument("--grid-um", type=float, default=None, metavar="UM",
-                   help="side of the square bins the shares are computed on, µm (no default; carto-ops used the "
+                   help="side of the square bins the shares are computed on, µm (no default; the earlier analysis used the "
                         "18 µm punkst hexagons of one Stereo-seq section; or qc.artefact_grid_um in --params)")
     g.add_argument("--smooth-um", type=float, default=None, metavar="UM",
-                   help="sigma of the regional trend removed for the loc_ columns, µm (no default; carto-ops used "
+                   help="sigma of the regional trend removed for the loc_ columns, µm (no default; the earlier analysis used "
                         "180 µm = 10 hexagons on one Stereo-seq section: set it to the scale of the tissue's own "
                         "gradients; or qc.artefact_smooth_um in --params)")
     g.add_argument("--r-art-min", type=float, default=None, metavar="R",
-                   help="minimum r_artefact of a candidate (no default; carto-ops set 0.2 after one MOSTA section; "
+                   help="minimum r_artefact of a candidate (no default; the earlier analysis set 0.2 after one MOSTA section; "
                         "or qc.artefact_r_art_min in --params)")
     g.add_argument("--r-margin", type=float, default=None, metavar="R",
                    help="minimum r_artefact - r_prolif of a candidate, also added to the controls' r (required "
-                        "with --proliferation or --controls; carto-ops set 0.1 after one MOSTA section; or "
+                        "with --proliferation or --controls; the earlier analysis set 0.1 after one MOSTA section; or "
                         "qc.artefact_r_margin in --params)")
     a.add_argument("--classes", metavar="ROI",
                    help="ROI file whose ROIs are the classes of the wc_ (within-class) columns, e.g. a Domain "
                         "partition; bins outside every ROI have no class. Without it wc_ is NaN")
     g.add_argument("--min-class-bins", type=int, default=None, metavar="N",
                    help="wc_: classes with fewer bins are skipped (required with --classes; a count, so scale it "
-                        "with the grid; carto-ops used 50 hexagons; or qc.artefact_min_class_bins in --params)")
+                        "with the grid; the earlier analysis used 50 hexagons; or qc.artefact_min_class_bins in --params)")
     g.add_argument("--lawn-min-counts", type=int, default=None, metavar="N",
                    help="<out>.lawn.tsv lists genes with at least N counts on + off tissue (default 1, every gene "
                         "seen; or qc.artefact_lawn_min_counts in --params)")

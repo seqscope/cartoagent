@@ -136,7 +136,7 @@ for a Catalog.
 
 ## Not a step: uploading to S3
 
-cartoagent never writes to S3 (`docs/adr/0001-public-catalogs-only.md`). Copying the directory to a bucket (with the AWS CLI or anything else) is outside this guide. If you choose to publish
+cartoagent never writes to S3: it reads public Catalogs anonymously and writes only local files. Copying the directory to a bucket (with the AWS CLI or anything else) is outside this guide. If you choose to publish
 the Catalog, you do it yourself, with your own credentials, after checking the directory.
 
 ## Step 3: open it with cartoagent

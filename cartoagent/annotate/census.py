@@ -1,6 +1,6 @@
 """Build a single-cell reference from the CELLxGENE Census: per-cell-type pseudobulk over a gene list.
 
-Ported from carto-ops-custom scripts/ms_sc_reference.py (written for multi-sample factor vetting, first used on a
+Ported from the earlier analysis code (written for multi-sample factor vetting, first used on a
 brain Xenium dataset). For the Census datasets whose collection name starts with --collection (and, optionally,
 whose title starts with --title), it reads random contiguous blocks of primary nuclei (fixed seed; contiguous
 because scattered nuclei are about 100x slower to read), sums their raw counts per cell type over the genes, and
@@ -19,9 +19,9 @@ Docker image. Nothing is uploaded.
 
 Changes from the source:
 - the genes come from a Dataset of the Catalog (the model's genes with --layer, else the Sample's genes) or a local
-  file, not from a carto-ops registry; Census names are matched exactly, then case-insensitively (the reference
+  file, not from an earlier registry; Census names are matched exactly, then case-insensitively (the reference
   then carries the panel's spelling);
-- the Census release has no default: carto-ops used 2025-11-10, which is named in the help;
+- the Census release has no default: the earlier analysis used 2025-11-10, which is named in the help;
 - --min-nuclei (the source's --min-cells, 200) has no default: every type is kept, and the sidecar records the
   nuclei per type so `annotate reference --min-nuclei` can leave sparse types out later;
 - blocks do not overlap: the source drew block starts at random and two blocks could share nuclei (counted twice);
@@ -50,9 +50,9 @@ BUCKET = "s3://cellxgene-census-public-us-west-2/cell-census"
 REGION = "us-west-2"
 ORGANISMS = {"homo_sapiens": "homo_sapiens", "human": "homo_sapiens", "mus_musculus": "mus_musculus",
              "mouse": "mus_musculus"}
-SOURCE_RELEASE = "2025-11-10"       # the release carto-ops used (named in the help, never a default)
-BLOCKS = 30                         # INHERITED: ms_sc_reference.py --blocks (sampling size, not a gate)
-BLOCK = 20000                       # INHERITED: ms_sc_reference.py --block (nuclei per contiguous block)
+SOURCE_RELEASE = "2025-11-10"       # the release the earlier analysis used (named in the help, never a default)
+BLOCKS = 30                         # INHERITED: the earlier code --blocks (sampling size, not a gate)
+BLOCK = 20000                       # INHERITED: the earlier code --block (nuclei per contiguous block)
 SPLIT = " | "                       # refproj.SPLIT: '<type> | normal' / '<type> | disease'
 INSTALL_HINT = ("the Census builder needs the optional dependency cellxgene-census (with tiledbsoma): "
                 "pip install '.[census]' (or pip install cellxgene-census) in the cartoagent environment; it is not "

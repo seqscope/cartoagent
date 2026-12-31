@@ -20,9 +20,10 @@ import pytest
 from cartoagent import colors as colmod, compare as C, molecules as M, tools
 from cartoagent.commands import colors as CC, compare_models as CMD, sankey as SK
 from cartoagent.tsv import read_tsv, write_tsv
+from helpers import live
 
-BULL = "xenium-human-kidney-igan-bull2024-20260516"
-MULTI = "xenium-human-kidney-igan-healthy-multisample-20260717"
+BULL = live.BULL2024
+MULTI = live.MULTISAMPLE
 BOX = (900, 4000, 1000, 4100)
 BBOX = ",".join(str(v) for v in BOX)
 

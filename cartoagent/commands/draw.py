@@ -11,15 +11,15 @@ fic Route when the run has the files (molecules.choose_source), pmtiles forces t
 fic Route is unavailable. Routes (punkst > spatula > pmpoint):
   factors  punkst draw-pixel-factors on
            - fic:      the decode's own `<s>.<m>_pixel.bin` (--in <prefix> --binary --filter; a pixel-mode decode
-                       draws its pixels) [decode layers of a Run directory; ported from miniagent
-                       commands/draw.py factor_route / draw_factors, route 'bin']
+                       draws its pixels) [decode layers of a Run directory; ported from the earlier analysis
+                       code, factor_route / draw_factors, route 'bin']
            - pmtiles:  the genes_all.pmtiles export of the frame (--result-set i: the layer's decode columns)
                        [decode layers]
            - table:    the molecule table written as '#x y K1 P1 [.. K3 P3]'            ['-cell' layers; any layer]
                        (molecules.load_molecules on the Route --source picks)
   genes    punkst draw-pixel-features on the genes PMTiles export of the frame, or (fic Route) on the run's tiled
            molecules `<s>.tiled.tsv` + .index, the genes checked against `<s>.tiled.features.tsv` instead of the
-           Catalog's gene bins (ported from miniagent commands/draw.py draw_genes, route 'tiled')
+           Catalog's gene bins (ported from the earlier draw_genes, route 'tiled')
   cells    the boundaries PMTiles read in Python (molecules.load_boundaries, cartoagent-lite's reader: one row per
            cell or square, a cell in pieces keeps its largest) -> NDJSON -> spatula draw-polygons (--scale = µm per pixel); polygons without a cluster
            (topK NA) grey (--unlabeled none hides them)
@@ -30,8 +30,8 @@ fic Route is unavailable. Routes (punkst > spatula > pmpoint):
            posterior for K on HEAT_STOPS (0 .. vmax; every hexagon opaque, unlike CartoScope's heatmap, which
            fades hexagons led by another factor). vmax auto = the largest per-Sample 99th percentile of the drawn
            hexagons' posterior rounded up to 0.05, shared by every Sample (--sample all: each Sample drawn at
-           one µm/px). Also <out>.<model>-hex-heat-K.colorbar.png and .caption.md (ported from carto-ops-custom
-           ms_overview.py)
+           one µm/px). Also <out>.<model>-hex-heat-K.colorbar.png and .caption.md (ported from the earlier analysis
+           code)
   raster   go-pmtiles tiles (raster.raster_resample) resampled to the frame: nearest + black background for
            label rasters (model rasters, TopACT: what CartoScope shows), lanczos for continuous basemaps (dapi,
            sge, hne ...; white background for H&E). Source zoom: max zoom for nearest, else the coarsest with
@@ -644,7 +644,7 @@ def factor_route(ds, lay, source="auto"):
     'pmtiles', molecules.choose_source) the input comes from. A decode layer takes its Route's own input; any other
     layer (e.g. '<cell>-cell') the molecule table read on the Route. source 'table' = the molecule table on the
     auto Route. An explicit 'fic' that cannot be met, and a local-only layer on 'pmtiles', exit 4 (choose_source).
-    Ported from miniagent commands/draw.py factor_route (bin -> fic; no tsv/extra layers, ADR 0010)."""
+    Ported from the earlier analysis code factor_route (bin -> fic; no tsv/extra layers, ADR 0010)."""
     if source not in FACTOR_SOURCES:
         raise UserFixableError(f"unknown source '{source}' ({', '.join(FACTOR_SOURCES)})")
     route = M.choose_source(ds, [lay], "auto" if source == "table" else source)
@@ -1001,7 +1001,7 @@ def _fic_genes(ds):
 def check_genes(ds, genes, route="pmtiles"):
     """Unknown genes exit 4 with suggestions: on the pmtiles Route against the Catalog's gene bins
     (Dataset.gene_bins), on the fic Route against the run's `<s>.tiled.features.tsv` (a Run directory need not
-    publish gene bins; miniagent checked gene bins on every route). No check when the fic list is missing."""
+    publish gene bins; the earlier analysis checked gene bins on every route). No check when the fic list is missing."""
     if route != "fic":
         ds.gene_bins(genes)
         return
@@ -1021,7 +1021,7 @@ def draw_genes(ds, genes, frame, out_png, colors=None, density_background=False,
                density_quantile=None, refresh=False, source="auto", saved=None):
     """punkst draw-pixel-features for selected genes (+ optional grey density background) on the genes PMTiles
     export of the frame (pmtiles Route), or on the Run directory's tiled molecules `<s>.tiled` (fic Route, read in
-    place with its index). Ported from miniagent commands/draw.py draw_genes (route 'tiled' -> fic)."""
+    place with its index). Ported from the earlier analysis code draw_genes (route 'tiled' -> fic)."""
     genes = _gene_list(genes)
     if not genes:
         raise UserFixableError("no genes given (--genes G1,G2)")
@@ -1262,7 +1262,7 @@ def draw_hex(ds, frame, out_png, model=None, top_only=True, radius=None, refresh
 
 
 # ---------------------------------------------------------------- hexagon heat (one factor's posterior)
-# Ported from carto-ops-custom scripts/ms_overview.py (HEAT_STOPS, heat_rgb, heat_vmax; Visium HD single-factor
+# Ported from the earlier analysis code (HEAT_STOPS, heat_rgb, heat_vmax; Visium HD single-factor
 # views). The ramp and the vmax rule are display conventions, not values tuned on a Dataset.
 
 HEAT_STOPS = [(0.0, "#2a2a2a"), (0.15, "#3b0f70"), (0.4, "#8c2981"), (0.7, "#de4968"), (1.0, "#fcfdbf")]
@@ -2058,7 +2058,7 @@ def register(subparsers):
     g.add_argument("--vmax", default="auto", metavar="auto|V",
                    help=f"posterior at the top of the ramp (values above saturate). auto (default): the largest "
                         f"per-Sample {HEAT_QUANTILE * 100:g}th percentile of the drawn hexagons' posterior, rounded up to "
-                        f"{HEAT_STEP:g} and shared by every Sample drawn (a display rule, ported from carto-ops); "
+                        f"{HEAT_STEP:g} and shared by every Sample drawn (a display rule, ported from the earlier analysis); "
                         "give the same V to compare separate runs")
     q.set_defaults(func=run_hex)
 

@@ -3,9 +3,11 @@ output rule, progress lines, the `steps` list, the run file and the failure entr
 session need the notebook extra; steps run as real processes (`plot panel` and small saved scripts need no
 Dataset). No network.
 
-Every test that takes `fx` runs twice: with the usual session (a Jupyter kernel) and with the one that needs no
-local connection (`cartoagent.notebook.pipes`, CARTOAGENT_NOTEBOOK_SESSION=pipes), so the two cannot drift
-apart. The tests at the end are about the choice between them and about a shell that refuses connections.
+A test that takes `fx` runs with the session that needs no local connection (`cartoagent.notebook.pipes`,
+CARTOAGENT_NOTEBOOK_SESSION=pipes), which is quicker. The run file, a session that ends, a stop from outside and a
+cell that runs too long are tested both ways, also with the usual session (a Jupyter kernel); the tests at the end
+check that both ways store the same notebook and run file, so the two cannot drift apart, and are about the choice
+between them and about a shell that refuses connections.
 """
 
 import json
@@ -87,13 +89,16 @@ def _unrun(workspace, monkeypatch):
     return NB.fixture_runbook(workspace / "personal", made=False)
 
 
-@pytest.fixture(params=runner.SESSION_WAYS)
+@pytest.fixture
 def fx(request, checkout, workspace, monkeypatch):
-    """The small notebook Runbook, not yet run, as a personal Runbook of an isolated Workspace; once for each
-    way a session is reached."""
+    """The small notebook Runbook, not yet run, as a personal Runbook of an isolated Workspace; the session over
+    pipes, or the way a test names with BOTH_WAYS."""
     out = _unrun(workspace, monkeypatch)
-    monkeypatch.setenv(runner.ENV_SESSION, request.param)
+    monkeypatch.setenv(runner.ENV_SESSION, getattr(request, "param", "pipes"))
     return out
+
+
+BOTH_WAYS = pytest.mark.parametrize("fx", runner.SESSION_WAYS, indirect=True)   # a test run once for each way
 
 
 @pytest.fixture
@@ -417,6 +422,7 @@ def test_note_changed_while_it_ran_is_kept(fx):
     assert "warning" not in runner.run_clean(fx.loose_nb, progress=lambda line: None)
 
 
+@BOTH_WAYS
 def test_session_that_ends_is_reported(fx):
     NB.write_nb(fx.loose_nb, [DECL, "import os\nos._exit(1)", "AFTER = 1"])
     before = fx.loose_nb.read_bytes()
@@ -429,6 +435,7 @@ def test_session_that_ends_is_reported(fx):
     assert not runfile.path_of(fx.loose_nb, partial=True).exists()
 
 
+@BOTH_WAYS
 def test_stop_from_outside_leaves_the_old_run_file(fx):
     quiet = lambda line: None     # noqa: E731
     assert runner.run_clean(fx.tiles_nb, progress=quiet)["ok"] is True
@@ -447,6 +454,7 @@ def test_stop_from_outside_leaves_the_old_run_file(fx):
     assert not runfile.path_of(fx.tiles_nb, partial=True).exists()
 
 
+@BOTH_WAYS
 def test_cell_that_runs_too_long_fails(fx):
     NB.write_nb(fx.loose_nb, [DECL, "import time\ntime.sleep(60)"])
     out = runner.run_clean(fx.loose_nb, timeout=2, progress=lambda line: None)
@@ -481,6 +489,7 @@ def test_steps_list_has_warnings_and_names(fx):
     assert [s["key"] for s in again["steps"]] == [key_a, key_b]
 
 
+@BOTH_WAYS
 def test_real_run_file_equals_write_runfile(fx):
     quiet = lambda line: None     # noqa: E731
     for path in fx.notebooks:
@@ -835,6 +844,7 @@ def test_the_session_without_a_connection_opens_none(auto, monkeypatch, tmp_path
     assert stored.state(fx.tiles_nb)["ok"] is True
 
 
+@pytest.mark.slow
 @pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("sandbox-exec"),
                     reason="needs macOS sandbox-exec, which refuses connections the way a coding agent's sandbox does")
 def test_notebook_run_in_a_shell_that_refuses_connections(auto):

@@ -65,8 +65,8 @@ prefix that is renamed only after punkst exits 0, so a killed fit never leaves a
 An existing results file is reused unless `--refresh`.
 
 The number of epochs follows one rule: `max(min_epochs, round(unit_epochs / n_hexagons))`, so a small prep gets as
-many document updates as a large one. `--unit-epochs` and `--min-epochs` have no default: values used before (1.2 M
-and 2) were set on single sections of about 700,000 hexagons and are not a default for another tissue. Give them as
+many document updates as a large one. `--unit-epochs` and `--min-epochs` have no default: values that worked on one
+tissue are not a default for another. Give them as
 flags or in a Parameter file (`fit.unit_epochs`, `fit.min_epochs`), or set `--n-epochs` directly.
 
 ## The canonical punkst invocation
@@ -94,7 +94,7 @@ Mistakes that have cost real runs:
 - Do not glob `tiles*.tsv`: it also matches `tiles.coord_range.tsv` and `tiles.features.tsv`.
 - Check whether feature filters (`--min-count-per-feature`, `--exclude-feature-regex`) actually remove genes on your
   panel before treating them as a difference between runs. On a curated panel they often remove nothing; on a
-  whole-transcriptome panel a pattern such as `Gm\d+` can remove a fifth of the genes.
+  whole-transcriptome panel a pattern such as `Gm\d+` can remove many genes.
 
 ### Three stochastic layers
 
@@ -107,10 +107,8 @@ Mistakes that have cost real runs:
 Build hexagons once and share them across a sweep, so the sweep varies only the LDA seed; vary the hexagon seed in a
 separate arm with the LDA seed fixed.
 
-Without `--reproducible-init`, `--seed` does not identify a model. In one case study (a mouse pup section, K = 192,
-about 760,000 hexagons, 12 threads), two fits with the same seed and no flag matched only as well as two different
-seeds (median matched-program cosine 0.65 both ways), while a same-seed replay with the flag was identical (192 of
-192 programs at cosine 1.000) with no slowdown seen. So:
+Without `--reproducible-init`, `--seed` does not identify a model. Two fits with the same seed and no flag can
+match only as well as two different seeds, while a same-seed replay with the flag is identical. So:
 
 - a fit others build on, cite or refit passes `--reproducible-init`, and the seed and flag go into its provenance
   (`fit lda` does both);
@@ -226,7 +224,7 @@ Unknown keys are refused at the top level and inside `expect`, `slurm` and `colu
 comment. Values tuned on one dataset (count floors, a feature regex, an effective-K floor) do not belong in the
 config: write `{{params:<module>.<key>}}` in `train_args`, `pts2tiles_args`, `tiles2hex_args`, `extra_env` or
 `post_cmd`, and pass the Runbook's Parameter file with `--params`. A token no file declares stops the render and
-names the key. A carto-ops profile directory can be passed to `--params` unchanged.
+names the key. A profile directory of the same kind can be passed to `--params` unchanged.
 
 ## Removal experiments: LOTO and matched nulls
 
@@ -238,7 +236,7 @@ mass explains (leave one tissue out, LOTO). The design that works:
   on everything.
 - **Hold everything else fixed**: the same gene list into every fit, the same K, and the same number of optimiser
   updates. Removing a tissue changes mass and composition together; the matched null separates them.
-- **Several seeds per arm** (eight in the case study), because the readout is a median over seeds compared with the
+- **Several seeds per arm**, because the readout is a median over seeds compared with the
   seed spread.
 - **Readout.** For each program, the best-match similarity to the reference per seed; then the difference of the arm
   medians. A hit must rank at the top across all programs, exceed a stated multiple of the seed spread (a large
@@ -280,21 +278,5 @@ The pipeline runs on the command line only, not in AWS Lambda.
 
 The K of the domain model has no default: give `--k` to `tissue-domains init` or set `kit.k_dom` in the Parameter file.
 
-Sizing (one case study, a Xenium 5K mouse pup section of about 710,000 hexagons at 18 µm, carto-ops measurements):
-the K = 24 seed fits peaked at about 1.9 GB in 4 minutes at 8 cores; one peel draw ran 2.2 to 2.4 hours at 4 cores
-with about 2 GB plus punkst's own 1.9 GB; the home census took 2.5 GB and 12 minutes at 2 cores. Pilot one seed and one
+Sizing: memory and time depend on the Dataset, the number of hexagons and the cores. Pilot one seed and one
 draw on a new Dataset and read `sacct` MaxRSS, Elapsed and TotalCPU before sizing the rest.
-
-## Case-study numbers
-
-These numbers come from one campaign on one dataset (a Xenium Prime mouse pup section, K = 192, 18 µm hexagons) on
-one cluster. They ground the advice above; they are not defaults or thresholds for other data.
-
-- An older engine's 13-seed sweep split a known biological boundary cleanly in 2 of 13 runs, while whole-model
-  similarity between runs stayed about 0.88: a boundary can vanish while the model looks fine.
-- The punkst sweep split it in 12 of 12 runs. One K = 192 fit took about 8 minutes (524 M molecules, 710,365
-  hexagons, 16 threads), against about 6.5 hours for the older engine.
-- The first punkst sweep lost 7 of 12 runs to SIGILL from an AVX-512 build on mixed nodes.
-- In the LOTO experiment (49 fits, no failures), removing one lymphoid tissue class degraded one program by -0.19
-  (rank 1 of 192, 2.5-5 times the seed spread) while the genome-wide median moved -0.001; tissue-only arms
-  saturated at similarity 1.0 with an effective K of 5-10 of 192 and were reported as under-determined.

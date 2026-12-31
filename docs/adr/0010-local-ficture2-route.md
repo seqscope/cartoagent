@@ -61,8 +61,8 @@ The Access mode is decided once, when the Dataset opens:
 - No browser at all for local input (the literal request): replaced by the verified public copy.
 - Synthesizing a catalog from `ficture.params.json` for fic-only runs: rejected for now.
 - Falling back to the remote Catalog asset by asset when cartl/ is partial: rejected; it hides what was read.
-- Restoring miniagent's `--source bin|tsv|tiled` and `--remote`: rejected; one `--source` and the input decide.
-- Config-defined extra decodes and layers (miniagent `extra_decodes`, `extra_layers`): deferred.
+- Restoring the earlier toolkit's `--source bin|tsv|tiled` and `--remote`: rejected; one `--source` and the input decide.
+- Config-defined extra decodes and layers (the earlier toolkit's `extra_decodes`, `extra_layers`): deferred.
 
 ## Consequences
 

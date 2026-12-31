@@ -260,41 +260,41 @@ def register(sub):
     v = p.add_argument_group("gate values (no defaults for values tuned on one dataset; or module subfactor in "
                              "--params)")
     v.add_argument("--min-rows", type=int, default=None,
-                   help="refuse a subset with fewer hexagons. No default: carto-ops used 50, a DRAFT author value "
+                   help="refuse a subset with fewer hexagons. No default: the earlier analysis used 50, a DRAFT author value "
                         "on an 18 um lattice (or subfactor.min_rows in --params)")
     v.add_argument("--missing-max", type=float, default=None,
                    help="refuse a child fit when more than this share of the subset rows has no result. No "
-                        "default: carto-ops used 0.01, INHERITED from its peel tolerance with no stated origin; "
+                        "default: the earlier analysis used 0.01, INHERITED from its peel tolerance with no stated origin; "
                         "punkst drops low-count hexagons, so shallow data needs more (or subfactor.missing_max)")
     v.add_argument("--cos-min", type=float, default=None,
                    help="beta cosine at which a child's partner in another seed counts as the same program. No "
-                        "default: carto-ops used 0.8, INHERITED from a research prototype's program-match bar, not "
+                        "default: the earlier analysis used 0.8, INHERITED from a research prototype's program-match bar, not "
                         "calibrated (or subfactor.cos_min)")
     v.add_argument("--seeds-min", type=int, default=None,
-                   help="seeds (counting the reference) a child must return in to be stable. No default: carto-ops "
+                   help="seeds (counting the reference) a child must return in to be stable. No default: the earlier "
                         "used 2, INHERITED and not calibrated (or subfactor.seeds_min)")
     v.add_argument("--spec-share-min", type=float, default=None,
-                   help="least beta share of a child for a gene to be listed as specific. No default: carto-ops used "
+                   help="least beta share of a child for a gene to be listed as specific. No default: the earlier analysis used "
                         "1e-4, a DRAFT value that depends on panel size (1/G is 2e-4 on a 5,000-gene panel) (or "
                         "subfactor.spec_share_min)")
     v.add_argument("--top-genes", type=int, default=None,
-                   help="top and specific genes listed per child (default 8: INHERITED carto-ops display count; or "
+                   help="top and specific genes listed per child (default 8: INHERITED the earlier display count; or "
                         "subfactor.top_genes)")
     f = p.add_argument_group("punkst fit settings (the `fit lda` flags and fit.* Parameter-file keys)")
     f.add_argument("--n-epochs", type=int, default=None,
                    help="epochs for every fit; overrides the epochs rule (or fit.n_epochs in --params)")
     f.add_argument("--unit-epochs", type=float, default=None,
                    help="epochs rule: epochs = max(--min-epochs, round(unit-epochs / n_units)). No default: "
-                        "carto-ops used 1.2M, INHERITED from fits on ~700k-hexagon single sections of one mouse pup "
+                        "the earlier analysis used 1.2M, INHERITED from fits on ~700k-hexagon single sections of one mouse pup "
                         "(or fit.unit_epochs in --params)")
     f.add_argument("--min-epochs", type=int, default=None,
-                   help="epochs rule floor. No default: carto-ops used 2, INHERITED from the same fits (or "
+                   help="epochs rule floor. No default: the earlier analysis used 2, INHERITED from the same fits (or "
                         "fit.min_epochs in --params)")
     f.add_argument("--minibatch-size", type=int, default=None,
                    help="punkst --minibatch-size (default 500, CONVENTION: cartloader's value; or "
                         "fit.minibatch_size in --params)")
     f.add_argument("--min-count-train", type=float, default=None,
-                   help="punkst --min-count-train. Not passed by default (punkst's own default applies); carto-ops "
+                   help="punkst --min-count-train. Not passed by default (punkst's own default applies); the earlier "
                         "used 20, INHERITED and depth-dependent (or fit.min_count_train in --params)")
     f.add_argument("--no-reproducible-init", action="store_true",
                    help="leave out punkst --reproducible-init (then --seed does not identify a fit)")

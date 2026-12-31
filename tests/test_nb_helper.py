@@ -616,10 +616,10 @@ def test_draw_runs_each_command_of_a_description_and_out_goes_through_the_hook(f
         ["cache/rebuilt/x", "cache/rebuilt", "cache/x", "results-x", "../results/x"]
     (fx.panel / "cache" / "fig.view.json").write_text("{}")
     item._cell(NB.PANEL_STEP)
-    results = item.draw(Desc(), out="results/fig1a")
+    results = item.draw(Desc(), out="results/panel_a")
     assert [r.command for r in results] == ["cartoagent draw factors", "cartoagent draw cells"]
-    assert [a[0][4:] for a in seen] == [["draw", "factors", "kid", "--out", "cache/rebuilt/fig1a"],
-                                        ["draw", "cells", "kid", "--out=cache/rebuilt/fig1a-cells"]]
+    assert [a[0][4:] for a in seen] == [["draw", "factors", "kid", "--out", "cache/rebuilt/panel_a"],
+                                        ["draw", "cells", "kid", "--out=cache/rebuilt/panel_a-cells"]]
     assert json.loads(seen[0][1][NBK.ENV_STEP])["reads"] == ["cache/items/01-panel/fig.view.json"]
     item.step("plot panel", "a.png", out="results/p")
     assert seen[-1][0][-2:] == ["--out", "cache/rebuilt/p"]
@@ -632,7 +632,7 @@ def test_draw_runs_each_command_of_a_description_and_out_goes_through_the_hook(f
             return ["layer 2 (cells) is switched off on the map; the static image draws it"]
 
     capsys.readouterr()
-    assert len(item.draw(Noted(), out="results/fig1b")) == 2
+    assert len(item.draw(Noted(), out="results/panel_b")) == 2
     assert "note: layer 2 (cells) is switched off on the map; the static image draws it" in capsys.readouterr().out
 
 

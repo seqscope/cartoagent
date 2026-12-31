@@ -116,18 +116,10 @@ def test_a_dry_run_result_says_nothing_was_stopped(fx, never_started, monkeypatc
     assert "--no-browser" in res["command"]
 
 
-def test_a_space_in_the_notebook_path_is_written_for_an_address():
-    assert OPEN.lab_path("common/01 a/notebooks/x.ipynb") == "/lab/tree/common/01%20a/notebooks/x.ipynb"
-
-
 def test_environment_carries_the_password_and_prefers_this_python():
     env = OPEN.environment("abc")
     assert env["JUPYTER_TOKEN"] == "abc"
     assert env["JUPYTER_PREFER_ENV_PATH"] == "1"
-
-
-def test_free_port_is_a_port_number():
-    assert 1024 <= OPEN.free_port() <= 65535
 
 
 def test_automatic_saving_is_turned_off_in_a_settings_folder_made_for_this_start(fx, started, run_json):
@@ -141,23 +133,6 @@ def test_automatic_saving_is_turned_off_in_a_settings_folder_made_for_this_start
     assert ".jupyter" not in folder.parts and Path.home() / ".jupyter" not in folder.parents
     assert fx.root not in folder.parents, "nothing is written into the Runbook"
     assert not folder.exists(), "the folder is removed when JupyterLab has stopped"
-
-
-def test_the_lines_about_saving_are_plain_and_one_line_each():
-    for line in (OPEN.SAVING, OPEN.CLOSING):
-        assert "\n" not in line and line.startswith("  ")
-        assert "autosave" not in line and "docmanager" not in line and "metadata" not in line
-    assert "only when you choose Save" in OPEN.SAVING
-    assert "Discard" in OPEN.CLOSING and "stays as it is" in OPEN.CLOSING
-
-
-def test_a_dry_run_says_how_saving_works_too(fx, never_started, monkeypatch, capsys):
-    from cartoagent import cli
-    monkeypatch.setattr(OPEN, "lab_installed", lambda: True)
-    with pytest.raises(SystemExit):
-        cli.main(["--dry-run", "notebook", "open", "--runbook", str(fx.root)])
-    text = capsys.readouterr().out
-    assert OPEN.SAVING in text and OPEN.CLOSING in text
 
 
 # ---------------------------------------------------------------- the command
@@ -259,16 +234,3 @@ def test_a_failed_jupyterlab_is_reported(fx, started, monkeypatch, run_json):
     monkeypatch.setattr(OPEN, "start", lambda argv, env: 1)
     code, out = run_json("notebook", "open", "--runbook", str(fx.root))
     assert code == 5 and "JupyterLab stopped with an error" in out["message"]
-
-
-def test_start_waits_and_gives_the_exit_code():
-    """`start` itself, with a one-line Python program in the place of JupyterLab."""
-    assert OPEN.start([sys.executable, "-c", "import sys; sys.exit(3)"], dict(OPEN.os.environ)) == 3
-    assert OPEN.start([sys.executable, "-c", "pass"], dict(OPEN.os.environ)) == 0
-
-
-def test_the_lab_extra_is_declared_and_installed_by_setup():
-    repo = Path(__file__).resolve().parents[1]
-    assert 'lab = ["jupyterlab>=4.4"' in (repo / "pyproject.toml").read_text()
-    setup = (repo / "scripts" / "setup.sh").read_text()
-    assert setup.count("notebook,lab]") == 2

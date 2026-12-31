@@ -2,8 +2,8 @@
 annotator reads, generated from the header of the file on disk so the prose never describes a layout the file does
 not have.
 
-Ported from carto-ops-custom scripts/ms_schema.py (the single source of truth for the multi-sample evidence bundle)
-and the multi-sample rules of scripts/ms_vet_driver.py (scope_of, final_record, validate). In carto-ops the bundle's
+Ported from the earlier analysis code (the single source of truth for the multi-sample evidence bundle, and its
+multi-sample rules: scope_of, final_record, validate). In the earlier analysis the bundle's
 header was refused when it differed from the schema and the prose was rendered from the schema; here the tables are
 written by `cartoagent annotate evidence` (cartoagent.annotate.evidence and its extensions), so the documentation is
 rendered from each table's actual header (columns_doc) and every column is looked up in the schema. A column with no
@@ -21,12 +21,12 @@ Scope across units (Samples, or the values of a Sample sheet field such as donor
   unique  found in exactly one unit
   subset  found in two or more units, not all
   shared  found in every unit (two or more)
-carto-ops used ONE-ORGAN / MULTI-ORGAN / PAN-TUMOR (and shared / subset / unique only for its program catalogs under
+The earlier analysis used ONE-ORGAN / MULTI-ORGAN / PAN-TUMOR (and shared / subset / unique only for its program catalogs under
 the general framing); its tumour subset is dropped: a label is shared only when every unit holds it.
 
 The multi-sample Annotation record (final_record, validate): the verifier-override rule and the record checks of
-ms_vet_driver.py for the multi-sample axes (scope units, scope, conserved program), with the verdict, the kind of
-label (unit) and the alias. carto-ops' cancer compartments (TUMOR, NORMAL-EPITHELIUM, ...) are not ported.
+the earlier analysis code for the multi-sample axes (scope units, scope, conserved program), with the verdict, the kind of
+label (unit) and the alias. The earlier analysis's cancer compartments (TUMOR, NORMAL-EPITHELIUM, ...) are not ported.
 """
 
 import logging
@@ -47,7 +47,7 @@ SCOPE_TEXT = ("none = found in no unit; unique = found in exactly one unit; subs
 
 def scope_of(present_units, all_units):
     """The scope rule, in one place: 'none' | 'unique' | 'subset' | 'shared'. One unit is never 'shared', even when
-    the Dataset has only one unit (as carto-ops: one organ is never 'pan')."""
+    the Dataset has only one unit (as the earlier analysis: one organ is never 'pan')."""
     present = set(present_units)
     if not present:
         return "none"

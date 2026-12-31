@@ -1,8 +1,9 @@
 """Opt-in headless CartoScope Bookmark read (cartoagent.bookmark, `roi from-bookmark`, doctor's status line).
 
 Offline: no network, no credentials. The SigV4 expectation is AWS's own published key-derivation example; the
-Bookmark fixture mirrors the asset shape measured in carto-ops' live capture (options is a JSON string whose
-`geometry` is a GeoJSON Feature wrapping a MultiPolygon). Ported from carto-ops tests/test_appsync.py.
+Bookmark fixture mirrors the measured asset shape (options is a JSON string whose `geometry` is a GeoJSON Feature
+wrapping a MultiPolygon; cartoagent-lite's docs/appsync_findings.md). Adapted from earlier analysis code by the same
+author (not distributed).
 
 The one network test runs only when CARTOAGENT_APPSYNC_ENDPOINT, CARTOAGENT_COGNITO_IDENTITY_POOL and
 CARTOAGENT_TEST_BOOKMARK are all set.
@@ -51,7 +52,7 @@ def _factor_asset(layer="t12-f48"):
 
 
 def _book(assets=None):
-    return {"id": "bm-1", "scope": "UNLISTED", "title": "Glomeruli",
+    return {"id": "bm-1", "scope": "PUBLIC", "title": "Glomeruli",
             "description": "test bookmark",
             "dataset": {"catalogId": "cat-xyz", "provider": "cartostore", "yaml": "catalog.yaml",
                         "bucket": "cartostore", "uri": "s3/cartostore/data/demo/sample-a"},
@@ -168,6 +169,14 @@ def test_get_bookmark_takes_its_two_regions_from_two_sources(monkeypatch):
     assert seen["cognito"] == ("us-east-1:0000-1111", "us-east-1")
     assert seen["sigv4"] == "eu-west-2"
     assert seen["query"]["variables"] == {"id": "b1"} and "getBookmark" in seen["query"]["query"]
+
+
+def test_get_bookmark_query_asks_for_no_personal_fields():
+    """The read asks for what the conversion uses and nothing personal (owner, e-mail, author)."""
+    words = set(re.findall(r"[A-Za-z_]+", B.GET_BOOKMARK))
+    assert not words & set(B.OWNER_FIELDS)
+    assert {"title", "description", "scope", "dataset", "viewState", "assets", "options", "properties",
+            "createdAt", "updatedAt"} <= words
 
 
 def test_get_bookmark_null_and_errors(monkeypatch):

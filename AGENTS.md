@@ -157,8 +157,10 @@ Workspace), write them with the checkout's path in front.
 ## Development
 
 - Setup: `scripts/setup.sh` (it installs the `notebook` extra; the interactive map also needs
-  `pip install -e '.[map]' jupyterlab`; `scripts/setup.sh --video` adds what `cartoagent video` needs). Tests: `.venv/bin/python -m pytest -q`. Docs: `make docs` (strict) must
-  pass.
+  `pip install -e '.[map]' jupyterlab`; `scripts/setup.sh --video` adds what `cartoagent video` needs). Tests: `make test`
+  (`.venv/bin/python -m pytest -n auto -q`, in parallel with pytest-xdist; one file: `.venv/bin/python -m pytest -q
+  tests/test_x.py`). Before a merge or release also run the opt-in sets: `CARTOAGENT_NETWORK_TESTS=1
+  CARTOAGENT_SLOW_TESTS=1 make test`. Docs: `make docs` (strict) must pass.
 - These instructions live in `AGENTS.md` only; `CLAUDE.md` is the one line `@AGENTS.md`, through which Claude
   Code reads them. Keep `AGENTS.md` under 24,000 bytes (the smallest limit among the coding agents that read
   it); `tests/test_agent_files.py` checks both.
@@ -167,7 +169,7 @@ Workspace), write them with the checkout's path in front.
   `viewer/js/`). Tests that start a notebook session begin with `pytest.importorskip("nbclient")`.
 - A new command is a module in `cartoagent/commands/` with `register(subparsers)`; its argparse help strings are
   the CLI reference. Commands return a dict and print with `cli.echo()`; raise `errors.*` for exit codes 3–5.
-- A new subcommand of a group (plot, roi, de, draw, annotate, notebook, figures) is one file in `cartoagent/commands/_<group>/` with
+- A new subcommand of a group (plot, roi, de, draw, annotate, notebook, figures, profile) is one file in `cartoagent/commands/_<group>/` with
   `register(sub)`; do not edit the group module (`docs/reference/cli-contract.md`, Subcommand plugins).
 - A threshold tuned on one dataset has no code default (`docs/adr/0006-parameter-files.md`): it comes from a flag
   whose help says where such values came from, or from a Parameter file (`--params`), read through
@@ -176,12 +178,16 @@ Workspace), write them with the checkout's path in front.
   (`lite/cartoagent_lite/stat_tests.py`) when both packages need it, else `cartoagent/stats.py`
   (`docs/adr/0002-four-tools-punkst-first.md`).
 - Tests that call the Anthropic API carry the `llm` marker and run only with `ANTHROPIC_API_KEY` and
-  `CARTOAGENT_LLM_TESTS=1`; tests that drive a browser carry the `browser` marker and are opt-in.
+  `CARTOAGENT_LLM_TESTS=1`; tests that drive a browser carry the `browser` marker and are opt-in. A test that
+  reads CartoStore or another live service carries `network` (runs only with `CARTOAGENT_NETWORK_TESTS=1`; the
+  Dataset ids it reads are in `tests/helpers/live.py`); a test over about 5 s (a walk through notebooks and the
+  Report, a long pipeline) carries `slow` (runs only with `CARTOAGENT_SLOW_TESTS=1`). Every test must pass in a
+  parallel run: write under `tmp_path`, set variables with `monkeypatch`, never change a shared fixture's files.
 - A test with the `network` marker is stopped and fails after 300 s; `CARTOAGENT_TEST_NETWORK_TIMEOUT` sets
   another number of seconds, and 0 removes the limit.
 - The CartoScope browser modules (`cartoagent/js/`) are tested with node 18+ (`node --test`, no npm packages);
   `tests/test_js.py` skips them when node is absent, so CI should install node.
-- Code ported from carto-ops, carto-ops-custom, miniagent or cartloader gets a row in `PROVENANCE.tsv`.
+- Code ported from earlier analysis code or from cartloader gets a row in `PROVENANCE.tsv`.
 - `lite/` is the cartoagent-lite submodule. Code both packages need is kept there once and imported through
   `cartoagent/lite.py` (`docs/adr/0022-cartoagent-lite-is-the-base.md`); so far: `cartoagent/sections.py`,
   `cartoagent/bookmark_file.py`, `cartoagent/dotplot.py`, the figure style and table reader behind
@@ -207,7 +213,10 @@ Workspace), write them with the checkout's path in front.
   and the reading of hexagons and cell outlines (`pmtiles_read.py`), and the structures, units, bands and trend test
   of `profile distance` (`distance_profile.py`, `stat_tests.py`), and the window sums of `roi detect --shape window`
   (`sample_views.py`), and the sums per ROI that punkst makes itself for `composition`, `pseudobulk`, `markers --roi`
-  and `crosstab` (`roi_sums.py`, `crosstab.py`; punkst v0.1.6). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
+  and `crosstab` (`roi_sums.py`, `crosstab.py`; punkst v0.1.6), and masks, parts of a region, holes, overlapping regions
+  put together, relative shares and the tables of several Samples of these commands (`molecules.py`, `composition.py`), and the distances, shares, zones,
+  notes and label panels of `profile edge` (`edge_profile.py`), and `explained` (`explained.py`), and the charts of
+  `plot table` (`plots.py`). Which factors lie near which is punkst's `tile-op --shell-surface`, run by lite's
   `shell_surface.py`: cartoagent has no command of its own for it.
   cartoagent never downloads punkst (`cartoagent/lite.py` switches lite's download off).
 - After adding, renaming or removing a skill run `scripts/link-skills.sh`: it links every skill into
@@ -219,6 +228,6 @@ Workspace), write them with the checkout's path in front.
   `tests/test_agent_files.py` checks it.
 - No file below the root may be named `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in any letter case (a docs page
   `agents.md` is read as instructions on a file system that ignores case); the same test checks it.
-- `tests/test_cli_parity.py` guards every command's options (miniagent's kept options, the port plan's, and a
-  baseline of every option in `--help`). To drop or rename an option on purpose, remove it from its table there;
-  after adding commands, refresh the baseline with `.venv/bin/python tests/test_cli_parity.py`.
+- `tests/test_cli_parity.py` guards every command's options (the kept options of the earlier toolkit, the port
+  plan's, and a baseline of every option in `--help`). To drop or rename an option on purpose, remove it from its
+  table there; after adding commands, refresh the baseline with `.venv/bin/python tests/test_cli_parity.py`.

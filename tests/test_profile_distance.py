@@ -1,6 +1,6 @@
 """cartoagent.profile_distance and `cartoagent profile distance / band / meta` on synthetic molecules (offline).
 
-Ported: carto-ops-custom tests/test_roi_story.py test_band_coords_ring. New: a synthetic exponential gradient around
+Ported: the earlier analysis code test_band_coords_ring. New: a synthetic exponential gradient around
 disc-shaped structures is recovered (sign and length scale), the shuffled-structure null is flat on uniform data,
 the DerSimonian-Laird meta-analysis matches a hand computation, and the commands run end to end on a synthetic
 Catalog with an in-memory molecule table."""

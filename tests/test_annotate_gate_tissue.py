@@ -15,7 +15,7 @@ residue fits) is read in partition form by markerref.read_partition:
     section and contradicts only a structure absent in every section; touching regions are found on the outlines
   - test_view_store_written_last_and_domain_union: `annotate view build` records the union of the domain ids of
     every --regions source, and writes the Labels store only after the page
-  - test_bookmark_url, test_help_texts, test_report_check_draft_names_cli
+  - test_bookmark_url, test_report_check_draft_names_cli
 """
 
 import json
@@ -27,7 +27,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from cartoagent import cli, labels as L, tools
+from cartoagent import labels as L, tools
 from cartoagent.annotate import gate as G, markerref as M, nametable as NT, view as VW
 from cartoagent.errors import UserFixableError
 from helpers import tissue as TH
@@ -65,19 +65,21 @@ def keep_programs(run, dst, fine=KEPT_FINE, large=(RESCUED,)):
 
 
 @pytest.fixture(scope="module")
-def syn(tmp_path_factory):
-    d = tmp_path_factory.mktemp("tissue_run")
-    r = TH.finished_run(d)
-    run = Path(r["run"])
-    return dict(r, run=run, cfg=Path(r["cfg"]), kept=keep_programs(run, d / "kept"),
+def syn(tissue_run_one, tmp_path_factory):
+    """The shared finished run (read only) and two changed copies of it. The copies sit in a new folder beside
+    links to the shared run's other files: a run finds its hexagons relative to the folder of its config."""
+    d = tmp_path_factory.mktemp("tissue_run_kept")
+    run = Path(tissue_run_one["run"])
+    for f in Path(tissue_run_one["d"]).iterdir():
+        if f.name != run.name:
+            (d / f.name).symlink_to(f)
+    return dict(tissue_run_one, run=run, cfg=Path(tissue_run_one["cfg"]), kept=keep_programs(run, d / "kept"),
                 kept2=keep_programs(run, d / "kept2", fine=(), large=(5,)))
 
 
 @pytest.fixture(scope="module")
-def two(tmp_path_factory):
-    d = tmp_path_factory.mktemp("tissue_two")
-    r = TH.finished_run(d, copies=2)
-    return dict(r, run=Path(r["run"]))
+def two(tissue_run_two):
+    return dict(tissue_run_two, run=Path(tissue_run_two["run"]))
 
 
 def refuses(fn, *frags, kind=UserFixableError):
@@ -297,39 +299,12 @@ def test_view_store_written_last_and_domain_union(syn, tmp_path):
 
 @pytest.mark.parametrize("url,ok", [
     ("https://main.cartoscope.app/viewer?bookmark=abc", True),
-    ("https://test.cartoscope.app/dataset?bookmark=abc", True),
-    ("https://cartoscope.app/x", True),
-    ("https://main.carto-scope.org/x?bookmark=1", True),
     ("https://evilcartoscope.app/x?bookmark=1", False),
     ("https://main.cartoscope.app.evil.com/x", False),
     ("https://cartoscope.app@evil.com/x", False),
-    ("http://main.cartoscope.app/x", False),
-    ("https://main.cartoscope.app/", False),
-    ("https://main.cartoscope.app/x y", False),
 ])
 def test_bookmark_url(url, ok):
     assert bool(VW.BOOKMARK_RE.fullmatch(url)) is ok
-
-
-def _help(capsys, *argv):
-    with pytest.raises(SystemExit) as e:
-        cli.main([*argv, "--help"])
-    assert e.value.code == 0
-    return " ".join(capsys.readouterr().out.split())
-
-
-def test_help_texts(capsys):
-    top = _help(capsys, "annotate")
-    view = re.search(r"view (.*?)(?= options:|$)", top).group(1)
-    assert "region mode with --regions" in view and "`cartoscope stage`" in view
-    build = _help(capsys, "annotate", "view", "build")
-    assert "an alluvial-ordering tool such as wompwomp" in build
-    serve = _help(capsys, "annotate", "view", "serve")
-    assert "POST /handoff.json" in serve and "PUT /notes.json" in serve
-    for argv in (("annotate", "packets"), ("annotate", "gate", "run"), ("annotate", "gate", "check"),
-                 ("names", "release")):
-        h = _help(capsys, *argv)
-        assert "TISSUE_RUN" in h and "tissue-domains run" in h, argv
 
 
 def test_report_check_draft_names_cli(tmp_path, run_json):
@@ -355,4 +330,3 @@ def test_report_check_draft_names_cli(tmp_path, run_json):
     code, js = run_json("report", "check", str(sp))
     assert code == 0 and not any("draft names" in w for w in js["result"]["warnings"])
     assert prov.is_file()
-

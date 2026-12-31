@@ -32,8 +32,7 @@ Statistics
                    files: the user's own, or MSigDB files from `genesets fetch`, whose source record
                    gene_set_source() reads for provenance), per direction, BH over the sets tested in that direction.
 
-Sources: carto-ops-custom scripts/gene_locate.py (catalog, score), gene_enrich.py (marker and ROI modes),
-islet_enrich.py (run_ora); see PROVENANCE.tsv.
+Sources: the earlier analysis code (catalog, score; marker and ROI modes; run_ora); see PROVENANCE.tsv.
 """
 
 import json

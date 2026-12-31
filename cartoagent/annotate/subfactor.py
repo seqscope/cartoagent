@@ -2,7 +2,7 @@
 label that depended on those programs stale in the Labels store.
 
 Library behind `cartoagent annotate subfactorize` (cartoagent/commands/_annotate/subfactorize.py). Ported from
-carto-ops cartoops/subfactor.py (subfactorize, dependents, stale labels, children, fit id, lineage, stale report);
+the earlier analysis code (subfactorize, dependents, stale labels, children, fit id, lineage, stale report);
 see PROVENANCE.tsv. The fits are local punkst topic-model runs on a subset of a `fit prep` directory
 (docs/adr/0005-local-punkst-fits-on-catalog-extracts.md); only Catalog data goes in.
 
@@ -76,8 +76,8 @@ log = logging.getLogger("cartoagent")
 
 TOOL = "subfactorize"
 MODULE = "subfactor"                 # Parameter-file module of this command's values
-TOP_GENES = 8                        # INHERITED: carto-ops subfactor K_TOP (genes listed per child; display count)
-TOP_GENES_PROVENANCE = "INHERITED: carto-ops subfactor child_top_genes = 8 (genes listed per child, a display count)"
+TOP_GENES = 8                        # INHERITED: the earlier subfactor K_TOP (genes listed per child; display count)
+TOP_GENES_PROVENANCE = "INHERITED: the earlier subfactor child_top_genes = 8 (genes listed per child, a display count)"
 SEEDS = (1, 2, 3)                    # a run parameter (which RNG seeds), not a gate
 SETTING_KEYS = ("min_rows", "missing_max", "top_genes", "cos_min", "seeds_min", "spec_share_min")
 

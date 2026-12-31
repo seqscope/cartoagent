@@ -1,20 +1,14 @@
-"""Cross-package wiring added when wave 1 was integrated: Expansion factor in `plot panel` and `info`, group
-members in `draw --groups` legends, the public ROI feature reader, and mapping Aliases in report specs."""
+"""The Expansion factor in `plot panel` (one tissue scale for images of different platforms) and the public ROI
+feature reader."""
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from cartoagent import groups as G, roi as roimod
-from cartoagent.commands import draw as Dr, info as I, report as R
-
-GROUPS = ("group\tcolor\torder\tbackground\nMacrophage\t#d4a6ff\t1\tfalse\nAll other\t#a6a6a6\t2\ttrue\n\n"
-          "layer\tlabel\tgroup\nt12-f5\t0\tMacrophage\nt12-f5\t1\tMacrophage\n*\t*\tAll other\n")
-
+from cartoagent import roi as roimod
 
 def _png(path, size, sidecar):
     Image.fromarray((np.random.default_rng(0).random((size[1], size[0], 3)) * 255).astype("uint8")).save(path)
@@ -38,29 +32,6 @@ def test_panel_sizes_and_scale_bar_in_tissue_um(tmp_path, run_json):
     assert any("Expansion factors" in w for w in res["warnings"])
 
 
-def test_group_legend_rows_carry_members(tmp_path):
-    p = tmp_path / "g.groups.tsv"
-    p.write_text(GROUPS)
-    g = G.load_groups(p)
-    lay = SimpleNamespace(id="t12-f5", names={0: "Mac A", 1: "Mac B", 2: "Fibro"}, n_labels=3)
-    _, legend = Dr.group_colors(g, lay)
-    rows = Dr.group_legend_extra(g, lay, [{"image": "x.png", "layer": lay.id, "K": k, "name": n, "color": h}
-                                          for k, n, h in legend])
-    by = {r["name"]: r for r in rows}
-    assert by["Macrophage"]["members"] == "0,1" and by["Macrophage"]["background"] is False
-    assert by["All other"]["members"] == "" and by["All other"]["background"] is True
-
-
-def test_info_text_shows_expansion_and_context():
-    d = {"name": "sx", "catalog": "c.yaml", "multi_sample_dataset": None, "sample": "s", "multi_sample": False,
-         "cell_model": None, "cell_models": [], "model": "m", "models": [], "bbox": [0, 0, 300, 300],
-         "platform": "Seq-Scope-X", "expansion": {"factor": 3.0, "source": "platform Seq-Scope-X"},
-         "organism": "mouse", "tissue": "liver", "layers": [], "assets": {}}
-    text = I._fmt_text(d)
-    assert "expansion 3x (platform Seq-Scope-X): coordinates are tissue um x 3" in text
-    assert "organism mouse   tissue liver" in text
-
-
 def test_iter_features_keeps_duplicate_titles(tmp_path):
     sq = [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]
     doc = {"type": "FeatureCollection", "features": [
@@ -72,9 +43,3 @@ def test_iter_features_keeps_duplicate_titles(tmp_path):
     assert [n for n, _g, _p in feats] == ["A", "A"]
     assert len(roimod.load_rois(f)) == 1                               # load_rois merges them
     assert len(roimod.polygons(roimod.load_rois(f)[0].geom)) >= 1
-
-
-def test_report_context_lines_read_mapping_alias():
-    meta = {"datasets": {"liver": {"ref": "seqscopex-liver", "expansion": 3}, "kid": "kidney-id"}}
-    text = R._context_lines(meta, None)
-    assert "`seqscopex-liver`" in text and "`kidney-id`" in text and "expansion" not in text

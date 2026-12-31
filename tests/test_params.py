@@ -1,14 +1,13 @@
-"""Parameter files (cartoagent/params.py, `cartoagent params`): load and merge, carto-ops profile directories read
-unchanged, the exit-4 refusal naming module.key and the flag, flag > file > default precedence, UNMEASURED, malformed
+"""Parameter files (cartoagent/params.py, `cartoagent params`): load and merge, profile directories of
+fragments, the exit-4 refusal naming module.key and the flag, flag > file > default precedence, UNMEASURED, malformed
 files refused, the --json 'gates' list, and `params init` marking every value INHERITED.
 
-Ported in part from carto-ops tests/test_profiles.py (load, merge, missing value, UNMEASURED, malformed fragments)."""
+Ported in part from the earlier analysis code (load, merge, missing value, UNMEASURED, malformed fragments)."""
 
 import argparse
 import copy
 import json
 import pickle
-import shutil
 from pathlib import Path
 
 import pytest
@@ -17,11 +16,9 @@ import yaml
 from cartoagent import cli, params as PM
 from cartoagent.errors import UserFixableError
 
-CARTOOPS_PROFILES = Path("/Users/hmkang/code/working/carto-agents/carto-ops/data/profiles")
-
-KIT = {"band_min": {"value": 20, "provenance": "INHERITED: ficture2 domain_kit default", "source": "cartoops/kit.py:176"},
+KIT = {"band_min": {"value": 20, "provenance": "INHERITED: ficture2 domain_kit default", "source": "the earlier analysis code:176"},
        "_comment": "comment keys are not loaded"}
-QC = {"tech_genes": {"value": ["Gm42418", "AY036118"], "provenance": "DRAFT", "source": "cartoops/qc_checks.py",
+QC = {"tech_genes": {"value": ["Gm42418", "AY036118"], "provenance": "DRAFT", "source": "the earlier analysis code",
                      "note": "pup / MOSTA artefact genes"}}
 
 
@@ -69,7 +66,7 @@ def test_load_fragment_dir_and_merge(frag_dir):
     assert P.get("kit", "band_min") == 20
     assert P.get("qc_checks", "tech_genes") == ["Gm42418", "AY036118"]
     e = P.entry("kit", "band_min")
-    assert e["class"] == "INHERITED" and e["source"] == "cartoops/kit.py:176"
+    assert e["class"] == "INHERITED" and e["source"] == "the earlier analysis code:176"
     assert e["provenance"] == "INHERITED: ficture2 domain_kit default" and e["file"] == str(frag_dir)
     assert P.entry("qc_checks", "tech_genes")["note"] == "pup / MOSTA artefact genes"
     assert P.has("kit", "band_min") and not P.has("kit", "gap_ratio") and not P.has("peel", "bar")
@@ -104,24 +101,6 @@ def test_relative_path_against_base_dir(tmp_path, monkeypatch, yaml_file):
     assert PM.load("params.yaml", base_dir=tmp_path).get("sections", "min_count") == 20
     with pytest.raises(PM.ParamsError, match="not found"):
         PM.load("params.yaml")
-
-
-@pytest.mark.parametrize("name", ["pup_xenium5k", "mosta_stereoseq"])
-def test_reads_a_copy_of_a_cartoops_profile_unchanged(tmp_path, name):
-    src = CARTOOPS_PROFILES / name
-    if not src.is_dir():
-        pytest.skip("carto-ops checkout not present")
-    dst = tmp_path / name
-    shutil.copytree(src, dst)
-    before = {p.name: p.read_bytes() for p in dst.iterdir()}
-    P = PM.load(str(dst))
-    assert "_meta" in P.modules() and "kit" in P.modules()
-    assert P.get("_meta", "lattice_um") == 18 and P.entry("_meta", "lattice_um")["class"] == "DECLARED"
-    n_json = sum(1 for p in dst.iterdir() if p.suffix == ".json")
-    assert len(P.modules()) == n_json
-    for r in P.rows():
-        assert r["class"] in PM.CLASSES and r["source"]
-    assert {p.name: p.read_bytes() for p in dst.iterdir()} == before, "reading changed the directory"
 
 
 # ---------------------------------------------------------------- missing values, precedence, UNMEASURED
@@ -201,7 +180,7 @@ FRAGMENT_BAD = {
     "bad json": "{",
     "NaN value": '{"a": {"value": NaN, "provenance": "DRAFT", "source": "x"}}',
     "Infinity in a list": '{"a": {"value": [1, Infinity], "provenance": "DRAFT", "source": "x"}}',
-    "class field (carto-ops refused it)": {"a": {"value": 1, "class": "DRAFT", "source": "x"}},
+    "class field (the earlier analysis refused it)": {"a": {"value": 1, "class": "DRAFT", "source": "x"}},
     "class beside provenance": {"a": {"value": 1, "class": "DRAFT", "provenance": "DRAFT", "source": "x"}},
 }
 
@@ -362,7 +341,7 @@ def test_cli_init_marks_inherited(run_json, tmp_path, frag_dir, yaml_file, suffi
     note = P.entry("sections", "merge_gap_um")["note"]
     assert note == "was TUNED (source: tuned on sample A); note: three sections"
     assert P.entry("qc_checks", "tech_genes")["note"] == \
-        "was DRAFT (source: cartoops/qc_checks.py); note: pup / MOSTA artefact genes", "bare class word skipped"
+        "was DRAFT (source: the earlier analysis code); note: pup / MOSTA artefact genes", "bare class word skipped"
     assert P.entry("qc_checks", "tech_genes")["source"] == f"copied from {frag_dir}"
     if suffix == ".yaml":
         assert yaml.safe_load(out_path.read_text())["kit"]["band_min"]["class"] == "INHERITED"
@@ -385,19 +364,3 @@ def test_cli_init_keeps_provenance_and_note(run_json, tmp_path):
         "was TUNED (source: kit.py:9): on the pup at 18 um; note: between-band gap"
     P.get("kit", "gap")
     assert "between-band gap" in P.report()[0]["note"]
-
-
-def test_cli_init_from_cartoops_profile(run_json, tmp_path):
-    src = CARTOOPS_PROFILES / "pup_xenium5k"
-    if not src.is_dir():
-        pytest.skip("carto-ops checkout not present")
-    dst = tmp_path / "pup"
-    shutil.copytree(src, dst)
-    out_path = tmp_path / "params.yaml"
-    code, out = run_json("params", "init", "--from", str(dst), "-o", str(out_path), "-M", "kit", "-M", "_meta")
-    assert code == 0
-    P = PM.load(str(out_path))
-    assert P.modules() == ["_meta", "kit"] and P.get("kit", "k_dom") == 24
-    assert P.entry("kit", "k_dom")["note"].startswith("was TUNED")
-    panel = P.entry("_meta", "panel")["note"]
-    assert "targeted panel: genes outside it are absent, not zero" in panel, panel

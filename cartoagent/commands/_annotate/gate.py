@@ -124,7 +124,7 @@ def register(sub):
                         "default: it depends on the partition's geometry, e.g. about one hexagon pitch for a "
                         "Domain partition; or gate.touch_um in --params)")
     p.add_argument("--persist", type=int, default=None,
-                   help="passes a term must fail in to earn the revisit line (default 2, INHERITED from the carto-ops "
+                   help="passes a term must fail in to earn the revisit line (default 2, INHERITED from the earlier "
                         "pup / MOSTA profiles; or gate.persist_passes in --params)")
     p.add_argument("--dry-run", dest="gate_dry_run", action="store_true",
                    help="report only; write no label (the global `cartoagent --dry-run` does the same)")

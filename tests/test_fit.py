@@ -1,7 +1,7 @@
 """`cartoagent fit` (prep / lda / transform / sbatch) and cartoagent.fitprep, offline.
 
 Catalog loaders are patched (tests/helpers), punkst is faked through tools.run, and the sbatch renderer tests port
-carto-ops tests/test_render_sbatch.py onto a toy config (no dataset values). One test runs a rendered sbatch with a
+the earlier analysis code onto a toy config (no dataset values). One test runs a rendered sbatch with a
 fake punkst binary on a `fit prep` directory.
 """
 

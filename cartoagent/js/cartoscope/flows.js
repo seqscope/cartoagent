@@ -67,8 +67,8 @@
  * write no cross-Dataset payloads, so they do not take `catalogId` — they work on
  * whatever session is loaded.
  *
- * Provenance: carto-ops js/cartoscope_flows.js @ 30c9b63 (itself extracted from
- * the ficture2-spatial-analysis CartoScope skills); see PROVENANCE.tsv.
+ * Provenance: earlier analysis code by the same author (not distributed) (itself extracted from
+ * earlier CartoScope skills by the same author (not distributed); see PROVENANCE.tsv.
  */
 (function () {
   'use strict';

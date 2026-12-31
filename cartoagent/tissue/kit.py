@@ -1,6 +1,6 @@
 """The domain kit: coarse tissue domains and their Tissue classes from a small-K punkst domain model on a `fit prep` directory.
 
-Library only (the tissue-domains pipeline wires it). Ported from carto-ops cartoops/kit.py (see PROVENANCE.tsv).
+Library only (the tissue-domains pipeline wires it). Ported from the earlier analysis code (see PROVENANCE.tsv).
 
   1 labels      argmax factor per hexagon of each seed fit's results.tsv (the COARSE domain model, K about 24, never the
                 fine program model: program-level argmax shatters tissues into program patches)

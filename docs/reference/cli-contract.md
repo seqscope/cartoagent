@@ -120,8 +120,7 @@ notebook layout that is not verified, and 3 when a step needs a decision.
 Report is not in order (a required notebook out of date or failing, a Display item that is not verified, a
 table or image changed by hand, a number that cannot be read). With `--strict` it exits 4 after such a warning;
 the page is still written, and the message starts with `Report written: <path>` and lists what is not in
-order. There is no Draft report and no `report recheck`
-(`docs/adr/0024-no-draft-report-the-export-always-writes-the-report.md`). It exits 4 or 5 and writes no page when the Report notebook fails for another reason
+order. There is no Draft report and no `report recheck`: every export writes the Report. It exits 4 or 5 and writes no page when the Report notebook fails for another reason
 than a number whose row is gone, and 4 ("no page was written: ...") when another notebook does not hold the
 outputs of a run; `cartoagent report check` without a spec path then says "nothing was checked: ...". Its `--json` result gives the page (`html`), what is not in order
 (`problems`: each with `kind` `not-clean` or `number-gone`, `what`, `now`, `message` and the `claims` it stands
@@ -144,7 +143,7 @@ and fields: [Notebooks reference](notebooks.md#the-report).
 
 ## Subcommand plugins
 
-A command group (`cartoagent plot`, `roi`, `de`, `draw`, `annotate`, `notebook`, `figures`) loads extra subcommands from its plugin
+A command group (`cartoagent plot`, `roi`, `de`, `draw`, `annotate`, `notebook`, `figures`, `profile`) loads extra subcommands from its plugin
 package `cartoagent/commands/_<group>/`. The rule is one file per subcommand:
 
 ```python
@@ -191,19 +190,19 @@ Some commands decide with a threshold (a gate value): a minimum share, a cut on 
   earlier ones). A Parameter file is Dataset data: it lives in the Runbook, never in the package or in a
   skill. A value on the command line wins over the Parameter file, which wins over the flag's default.
   `cartoagent params show` prints the values of Parameter files; `cartoagent params init --from FILE|DIR`
-  starts one from another (a carto-ops profile directory is read unchanged), marking every value INHERITED.
-  Modules ported whole keep carto-ops' module and key names (`kit`, `peel`, `thin_tier`, `home_check`,
+  starts one from another (a profile directory, one `<module>.json` per module, is read unchanged), marking every value INHERITED.
+  Modules ported whole keep the earlier module and key names (`kit`, `peel`, `thin_tier`, `home_check`,
   `tree_regions`, `sections`). The vetting checks of `annotate evidence --vet` read module `vetting`
   (`xk_stable_min`, `xk_low_max`: no default, exit 4 when xk is measured; `empty_slot_frac`: no default, exit 4
-  with `--vet`; `focus_hotspot_frac`, `class_share_floor`, `class_share_top`), so carto-ops' `factor_xk.*` and
+  with `--vet`; `focus_hotspot_frac`, `class_share_floor`, `class_share_top`), so the earlier `factor_xk.*` and
   `factor_evidence.*` keys must be renamed. Other modules: `profile_distance` (`profile distance` and `profile
   meta`: the mask thresholds, `bands_um`, `rim_um`, `far_um`), `reference` (`annotate reference`: `min_r`,
   `min_margin`, `min_weight`), `markerref` and `gate` (`annotate packets`, `annotate gate`; `markerref.gene_count` and
   `gate.persist_passes` are also read by `annotate status` and `names release`), `presence` (`plot presence`:
   `enrich_min`, no default), `subfactor` (`annotate subfactorize`: `min_rows`, `missing_max`, `cos_min`,
-  `seeds_min`, `spec_share_min`, no defaults), `models_qc` (`models qc`: no defaults; the carto-ops starting
+  `seeds_min`, `spec_share_min`, no defaults), `models_qc` (`models qc`: no defaults; the earlier starting
   values are in the example file `docs/reference/params/models_qc.example.yaml`) and `qc` (`qc nuclear`,
-  `qc artefact`; carto-ops' `qc_checks.*` keys are hexagon-based and are not read).
+  `qc artefact`; the earlier `qc_checks.*` keys are hexagon-based and are not read).
 - **The values used are reported.** The `--json` result (`gates`) and the provenance JSON list each threshold
   with its value and where it came from (flag, Parameter file, default or unmeasured), with its class and
   source.

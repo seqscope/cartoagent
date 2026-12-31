@@ -1,7 +1,7 @@
 """Tree regions: Tissue regions cut from a per-section Ward tree on a consensus of the domain-seed fits, grouped into
 slide-wide classes by the kit's gap rule. The `--regions tree` route of the tissue-domain pipeline; library only.
 
-Ported from carto-ops cartoops/tree_regions.py (see PROVENANCE.tsv). Every value tuned on one dataset comes from a
+Ported from the earlier analysis code (see PROVENANCE.tsv). Every value tuned on one dataset comes from a
 Parameter file or an explicit argument (docs/adr/0006-parameter-files.md, module ``tree_regions``; the in-tissue cut
 is ``peel.dense_frac`` and the class cut reads the kit gap-rule keys ``kit.band``, ``kit.band_min``,
 ``kit.gap_sides_frac``, ``kit.gap_ratio``). A missing value raises params.ParamsRequired (exit 4) before any file is

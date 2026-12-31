@@ -7,7 +7,7 @@ annotations can close the block. Paths: the model matrix behind the dot plot is 
 ({catalog, dataset_id, sample, model, key}), re-fetched through the Dataset cache when the report is rebuilt, never
 as an absolute cache path; local files are recorded relative to the report's folder.
 
-Ported from miniagent/annotate.py (report_matrix, dotplot_data, render_report, REPORT_HTML); see PROVENANCE.tsv.
+Ported from the earlier analysis code (report_matrix, dotplot_data, render_report, REPORT_HTML); see PROVENANCE.tsv.
 """
 
 import html as _html

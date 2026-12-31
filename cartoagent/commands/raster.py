@@ -21,7 +21,7 @@ register: transcript density (all molecules or in-cell; molecules.load_molecules
 to the transcripts (image = transcripts + (dx, dy)) and dx, dy fitted as linear in (x, y). Outputs
 <out>.register.tsv, <out>.register.json (fit, affine transcript µm -> image µm), <out>.register.<raster>.png (the
 grid image), <out>.register.overlay.png (magenta transcripts, green raster) and the provenance. Ported from
-carto-ops-custom roi_story.py `register`.
+the earlier analysis code `register`.
 """
 
 import json

@@ -77,10 +77,10 @@ def _register_init(sub):
                    help="pipeline directory, inside the Runbook (e.g. personal/<name>/results/tissue)")
     params.add_params_arg(p)
     p.add_argument("--seeds", type=int, default=3,
-                   help="number of seed fits of the domain model (default 3, CONVENTION: carto-ops' protocol; the "
+                   help="number of seed fits of the domain model (default 3, CONVENTION: the earlier analysis's protocol; the "
                         "peel needs at least 2, the tree accepts 1)")
     p.add_argument("--k", type=int, default=None,
-                   help="K of the domain model (the seed fits). No default: carto-ops used 24 on one mouse pup "
+                   help="K of the domain model (the seed fits). No default: the earlier analysis used 24 on one mouse pup "
                         "(or kit.k_dom in --params)")
     p.add_argument("--regions", choices=TD.ROUTES, default="peel",
                    help="where the Tissue regions come from: 'peel' (default) or 'tree'")
@@ -159,12 +159,12 @@ def _register_figures(sub):
                    help="output directory (default: <out>/figures of the config)")
     orientmod.add_args(p)
     p.add_argument("--zoom-mm", type=float, default=TF.DEFAULTS["zoom_mm"],
-                   help="side of each zoom window in tissue mm (default 3; CONVENTION: carto-ops' figure default, "
+                   help="side of each zoom window in tissue mm (default 3; CONVENTION: the earlier analysis's figure default, "
                         "display only)")
     p.add_argument("--max-zooms", type=int, default=TF.DEFAULTS["max_zooms"],
                    help="most zoom windows (default 4; 0 = no zooms figure)")
     p.add_argument("--min-programs", type=int, default=TF.DEFAULTS["min_programs"],
-                   help="distinct program-supported programs a zoom window needs (default 5; CONVENTION: carto-ops' "
+                   help="distinct program-supported programs a zoom window needs (default 5; CONVENTION: the earlier analysis's "
                         "figure default, display only)")
     p.add_argument("--title", default=None, help="figure title (default: the config's name)")
     p.add_argument("--no-names", action="store_true",

@@ -179,7 +179,7 @@ def register(sub):
                    help="reference terms reported per item (default 5: a display count, CONVENTION; or "
                         "markerref.top_terms in --params)")
     b.add_argument("--genes", type=int, default=None,
-                   help="top and specific genes listed per label (default 12, INHERITED from carto-ops annotview "
+                   help="top and specific genes listed per label (default 12, INHERITED from the earlier annotview "
                         "k_top; or markerref.gene_count in --params)")
     b.add_argument("--out", "-o", help="the packets JSON file")
     params.add_params_arg(b)

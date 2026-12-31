@@ -1,10 +1,10 @@
 """Tests for cartoagent.hexgrid, offline and synthetic.
 
-- outlines (ported from carto-ops tests/test_hex_outline.py): the lattice round-trips and refuses an off-lattice point;
+- outlines (ported from the earlier analysis code): the lattice round-trips and refuses an off-lattice point;
   exact outlines own exactly their centres, areas equal hexagon count x hexagon area, a ring has one hole and two blobs
   two pieces; 1-pitch simplification cuts vertices and keeps >= 90 % of centres; Tissue sections on offset lattices are
   fitted one by one; titles are <prefix>_<label> and a mask drops hexagons (the old CLI test, now on the library)
-- joins and tolerances (ported from carto-ops tests/test_punkst_io.py, minus the readers of raw fit outputs)
+- joins and tolerances (ported from the earlier analysis code, minus the readers of raw fit outputs)
 - a synthetic fit prep: molecules -> hexagons -> hex.txt / hex.json / feature stats / results / model, read back
 - assign_to_centres on an edge point, a vertex and an out-of-range point
 """
@@ -96,7 +96,7 @@ def test_sections():
 
 
 def test_titles_mask_and_no_cli():
-    """The carto-ops CLI test on an annotview build, rewired: the library gives <prefix>_<label> titles for both the
+    """The earlier CLI test on an annotview build, rewired: the library gives <prefix>_<label> titles for both the
     exact and the simplified outlines, a mask drops hexagons, and the module has no command line."""
     x, y, lab = slide()
     for tol in (0.0, 1.0):

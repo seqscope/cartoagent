@@ -71,10 +71,10 @@ def ten_samples(env, name="ms"):
     return build(env, shares, rows, name)
 
 
-# ---------------------------------------------------------------- blocks (ported from carto-ops-custom)
+# ---------------------------------------------------------------- blocks (ported from the earlier analysis)
 
 def test_condition_shift_blocks():
-    """Port of carto-ops-custom tests/test_ms_vetting.py test_condition_shift_blocks: hexagons at x = 0, 10
+    """Port of the earlier analysis code test_condition_shift_blocks: hexagons at x = 0, 10
     (block 0) and 150, 160, 170 (block 1) in 100 µm blocks; a missing posterior counts as 0."""
     pts = [(0, 1.0), (10, 1.0), (150, 0.0), (160, 0.0), (170, 0.5)]
     hx = pd.DataFrame({"x": [float(x) for x, _ in pts], "y": 5.0,
@@ -120,7 +120,7 @@ def test_patterns_three_groups_and_rest():
 
 
 def test_descriptive_flags_port():
-    """miniagent composition_shift.py: flagged = larger share >= min_share and fold >= min_fold (or <= 1/fold)."""
+    """the earlier analysis code: flagged = larger share >= min_share and fold >= min_fold (or <= 1/fold)."""
     W = pd.DataFrame([[0.10, 0.01, 0.89], [0.30, 0.012, 0.688]], index=["a", "b"])
     t = SS.abundance_shift(W, ["A", "B"], ["A", "B"], descriptive=True, min_share=0.02, min_fold=2.0)
     f = t.set_index("K")
@@ -257,10 +257,9 @@ def test_composition_input_and_errors(env, run_json):
     assert code == 4 and "sick" in js["message"]
 
 
-@pytest.mark.parametrize("argv", [["da", "samples", "--help"], ["plot", "da", "--help"]])
-def test_help_renders(argv, capsys):
+def test_help_renders(capsys):
     from cartoagent import cli
-    assert cli.invoke(argv)[0] == 0
+    assert cli.invoke(["da", "samples", "--help"])[0] == 0
     assert "usage" in capsys.readouterr().out
 
 

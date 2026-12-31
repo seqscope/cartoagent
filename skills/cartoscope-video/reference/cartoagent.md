@@ -22,7 +22,7 @@ with H.264.
 | record | `cartoagent video record STEPS.yaml -o OUT` |
 | the Step file that rebuilds a Bookmark file | `cartoagent video from-bookmark BOOKMARK.json -o STEPS.yaml` |
 | another size or speed, Step file unchanged | `--window 1280x720`, `--pace slow\|normal\|fast\|N` |
-| the test site | `--site test` (when the user says so, or for a Bookmark file: only the test site gives a visitor one) |
+| the test site | `--site test` (only when the user says so) |
 | watch the browser while it replays | `--headed` |
 | keep the browser's frames, to look at one moment | `--keep-frames` (they are large: delete `OUT.work/` after) |
 | record without the voice-over the Step file asks for (nothing is sent) | `--no-voice` |
@@ -126,7 +126,7 @@ recording with a voice. The key comes from `OPENAI_API_KEY` or the file `~/.conf
 ask for the key, read it aloud or print it. `--no-voice` records without sending anything. The clips are kept in
 `OUT.voice/` and reused for sentences that did not change; any change of `voice:` makes all of them new.
 
-## A Bookmark file, and the test site
+## A Bookmark file, and the two sites
 
 `video from-bookmark` writes the Step file that rebuilds a Bookmark file by hand: each layer with its mode and its
 highlighted factors, each ROI drawn with the polygon tool (an outline of at most `--max-points` points), the ROI

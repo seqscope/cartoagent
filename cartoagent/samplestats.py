@@ -8,8 +8,7 @@ the Catalogs. The statistical tests themselves (the rank-sum permutation p, Benj
 ICC) are cartoagent-lite's `stat_tests.py`, which `cartoagent/stats.py` hands on
 (docs/adr/0002-four-tools-punkst-first.md).
 
-Abundance shift (ported from carto-ops-custom scripts/ms_condition_shift.py and the descriptive
-skills/compare-conditions/scripts/composition_shift.py of miniagent):
+Abundance shift (ported from the earlier analysis code and its descriptive compare-conditions script):
 
 - a Sample's share of Factor K is its mass in K over its total mass (pixel pseudobulk `post`, or a composition
   table's fraction);
@@ -23,10 +22,10 @@ skills/compare-conditions/scripts/composition_shift.py of miniagent):
   consistent across the tissue, not that it generalises beyond these Samples ('within-section');
 - the pattern of each Factor along the group order (pattern);
 - paired Samples (paired_folds): the per-pair log2 fold for pairs that share a field value (a donor);
-- replicates (replicate_table, from carto-ops-custom scripts/ms_replicates.py): the ICC of the log10 share by
+- replicates (replicate_table, from the earlier analysis code): the ICC of the log10 share by
   unit (donor), optionally on residuals of a composition covariate, and a class per Factor.
 
-Profiles (ported from carto-ops-custom scripts/ms_bulk_markers.py): a Sample's bulk is its gene totals, either
+Profiles (ported from the earlier analysis code): a Sample's bulk is its gene totals, either
 the pixel pseudobulk summed over Factors or the raw panel counts (genes_bin_counts.json).
 """
 

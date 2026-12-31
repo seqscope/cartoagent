@@ -19,7 +19,7 @@ only with --draft-names) or --names, and each writing subcommand writes a Record
 `check` exits 4 when the Bookmark differs from the analysis (or holds something CartoScope would refuse), with
 every row in `result`; notes alone exit 0. A file that could not be read over the network exits 5.
 
-The site is https://test.cartoscope.app for now; --site or $CARTOAGENT_LITE_CARTOSCOPE_SITE changes it. The older
+The site is https://main.cartoscope.app; --site or $CARTOAGENT_LITE_CARTOSCOPE_SITE changes it. The older
 --host of `cartoscope url` and `cartoscope script` is a separate setting and is not changed by this one.
 """
 
@@ -36,7 +36,7 @@ PLAYWRIGHT_ROOT = ".playwright-mcp"
 MULTI_SAMPLE = ("This Catalog holds several Samples; a Bookmark file is written for one Dataset only: give the "
                 "address of one Sample's catalog.yaml.")
 SITE_HELP = ("CartoScope site the file is meant for (default: $CARTOAGENT_LITE_CARTOSCOPE_SITE, else "
-             "https://test.cartoscope.app)")
+             "https://main.cartoscope.app)")
 
 
 def _bf():
@@ -69,7 +69,7 @@ def register(subparsers):
                     description="Write a CartoScope Bookmark file from a small settings file (YAML) with no browser, "
                                 "check a Bookmark file against the analysis, read a downloaded one back into ROI "
                                 "files and settings, and write the Playwright steps that open or download one in "
-                                "CartoScope with no account. Bookmark files are meant for the test site for now "
+                                "CartoScope with no account. Bookmark files are meant for the main site "
                                 "(--site or $CARTOAGENT_LITE_CARTOSCOPE_SITE changes it).")
 
     w = sub.add_parser(

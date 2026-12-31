@@ -256,7 +256,7 @@ def iter_features(path):
 polygons = _polygons   # public name: flat list of the Polygons in any geometry
 
 
-def load_rois(path, merge=True):
+def load_rois(path, merge=True, holes="counted"):
     """Load ROIs from a GeoJSON file in any supported shape. Returns a list of Roi.
 
     Accepted: the CartoScope wrapper (or a list of them), a Feature, a FeatureCollection (including the browser
@@ -269,6 +269,10 @@ def load_rois(path, merge=True):
     merge=False is for drawing outlines: every feature stays an ROI of its own, in file order, also when two share
     a name, and a feature whose title or name is empty or only spaces gets the name '' (nothing to write beside
     it). A feature with no title or name at all is named from its id or the file, as with merge.
+
+    holes: what the caller does with the molecules inside a hole of an ROI. "counted" (default): a warning per ROI with
+    a hole says that a molecule table counts them. "left_out": the caller takes them out and says so itself, so no
+    warning. The ROIs returned are the same.
     """
     path = Path(path)
     if not path.exists():
@@ -311,7 +315,7 @@ def load_rois(path, merge=True):
         # geometry (pmpoint needs a Feature), and has no holes (pmpoint aborts; punkst export-pmtiles reads the
         # outer outline only).
         r.tool_ok = r.tool_ok and single and not bare and not has_holes(r.geom) and punkst_ok(r.geom)
-        if has_holes(r.geom):
+        if has_holes(r.geom) and holes != "left_out":
             log.warning(HOLE_WARNING, r.name)
     cid = {r.props.get("catalogId") for r in out} - {None, ""}
     log.debug("loaded %d ROI(s) from %s%s", len(out), path,
@@ -772,7 +776,7 @@ def ring_roi(source, gap, outer, context=None, name="ring", min_part=0.0, slit=S
     """A control ring around source ROI(s): the annulus between `gap` and `outer` µm from the union of the source
     polygons, optionally intersected with a context geometry (e.g. hex_union of the hexagons of chosen factors),
     holes opened (open_holes), parts smaller than `min_part` µm² dropped. The ring never touches the source
-    (gap > 0). Ported from carto-ops-custom roi_story.hotspots_and_ring."""
+    (gap > 0). Ported from the earlier hotspots_and_ring."""
     if not (gap > 0 and outer > gap):
         raise UserFixableError(f"--ring GAP,OUTER needs 0 < GAP < OUTER (µm), got {gap:g},{outer:g}")
     items = source if isinstance(source, (list, tuple)) else [source]
@@ -796,7 +800,7 @@ def ring_roi(source, gap, outer, context=None, name="ring", min_part=0.0, slit=S
 
 # ---------------------------------------------------------------- window fields
 
-GENE_LOG_CAP = 8.0   # field_pick: a gene's log ratio is capped at log(8), so one dense gene cannot carry a window
+GENE_LOG_CAP = 8.0   # the earlier field pick: a gene's log ratio is capped at log(8), so one dense gene cannot carry a window
 
 
 def window_bins(size, step):
@@ -821,7 +825,7 @@ def _check_window(grid, wb, hb):
 
 
 def factor_window_scores(hexes, factors, grid, wb, hb, within=None, min_host=None):
-    """Mean posterior of `factors` (summed per hexagon) over each window's hexagons (ms_hex_pick).
+    """Mean posterior of `factors` (summed per hexagon) over each window's hexagons (the earlier hexagon window pick).
 
     hexes: load_hexes table (x y and factor columns 0..K-1). within: host factors; a hexagon counts only when its
     top factor, the listed program factors excluded, is a host, and a window needs at least min_host of its
@@ -860,7 +864,7 @@ def factor_window_scores(hexes, factors, grid, wb, hb, within=None, min_host=Non
 
 
 def gene_window_scores(df, genes, grid, wb, hb, weights=None, cap=GENE_LOG_CAP):
-    """Co-enrichment of `genes` per window (field_pick): mean over genes of min(log((c + 1) / (E + 1)), log(cap)),
+    """Co-enrichment of `genes` per window (the earlier field pick): mean over genes of min(log((c + 1) / (E + 1)), log(cap)),
     c = the gene's molecules in the window, E = its section total x the window's share of the tissue cells
     (grid cells holding any molecule). Molecules are weighted by `count`. Returns dict(score, tissue, counts)."""
     x, y = df["x"].to_numpy(), df["y"].to_numpy()
@@ -886,7 +890,7 @@ def gene_window_scores(df, genes, grid, wb, hb, weights=None, cap=GENE_LOG_CAP):
 
 
 def molecule_window_scores(df, layer, factors, grid, wb, hb, report=()):
-    """Soft-mass share of `factors` per window, on molecules (ported from the miniagent zoom-window pick):
+    """Soft-mass share of `factors` per window, on molecules (ported from the earlier zoom-window pick):
     score = sum over the window's molecules of count x P of the factors (top-3 slots of `layer`) / sum of count.
     `report`: further labels whose share is computed too, not scored. Returns dict(score, tissue (molecules per
     window), valid, shares {K: share per window}, cells_total, cells_target (per grid cell))."""
@@ -959,10 +963,10 @@ def detect_windows(size, top, min_tissue, step, bounds, prefix="win", hexes=None
     molecules (genes), or, with `layer`, on the soft mass of `factors` among the molecules of that decode layer
     (molecule_window_scores). Returns (table, [Roi], info). See factor_window_scores / gene_window_scores; windows
     below min_tissue are skipped; with `within`, min_host is halved (down to 0.02) until some window passes, and the
-    value used is recorded. Ported from carto-ops-custom ms_hex_pick.py and field_pick.py (screenshot constants
+    value used is recorded. Ported from the earlier analysis code (screenshot constants
     and the 16 px centre offset dropped).
 
-    Inside a region (miniagent zoom-window pick): `area` is the search polygon (already eroded); a window is
+    Inside a region (the earlier zoom-window pick): `area` is the search polygon (already eroded); a window is
     eligible only when at least `min_inside` of its grid cells have their centre inside it. `cell`: the grid in
     µm (default `step`); windows slide by `step` (a whole number of cells). With `area` or `layer` the grid origin
     is snapped to a multiple of `step` and the tissue gate is measured against the fullest eligible window.

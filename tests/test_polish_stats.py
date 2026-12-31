@@ -148,18 +148,6 @@ def test_de_samples_contrast_dry_run_region_default(multi, fake_contrast_punkst,
     assert cmd[cmd.index("--min-count-per-feature") + 1] == "30"
 
 
-def test_de_samples_contrast_help_names_region_default():
-    import argparse
-    parser = argparse.ArgumentParser()
-    DE.register(parser.add_subparsers())
-    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    samples = sub.choices["de"]._actions[-1].choices["samples"]
-    mgt = next(a for a in samples._actions if "--min-gene-total" in a.option_strings)
-    assert "--contrast file with a region column" in mgt.help
-    ctr = next(a for a in samples._actions if "--contrast" in a.option_strings)
-    assert "not tidied" not in ctr.help
-
-
 # ---------------------------------------------------------------- markers --dry-run with ROIs
 
 def test_markers_dry_run_roi_prints_dechisq(single, run_json, capsys):

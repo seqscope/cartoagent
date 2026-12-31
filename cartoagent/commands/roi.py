@@ -18,7 +18,7 @@ when the fic Route is unavailable. The Route is recorded in the provenance (inpu
 Overview maps (detect, show): the factor map behind the outlines comes from
  - punkst: `punkst draw-pixel-factors --result-set i` on the genes_all export of the drawn region (the same
    cached export detect reads), or, on the fic Route, `punkst draw-pixel-factors --in <decode> --binary --filter`
-   on the decode's own .bin (ported from miniagent commands/roi.py, route bin); needed to highlight factors (-k)
+   on the decode's own .bin (ported from the earlier analysis code, route bin); needed to highlight factors (-k)
    or recolour them (--colors);
  - raster: the model's own pixel raster PMTiles of the Catalog (what CartoScope shows), resampled with
    go-pmtiles + PIL; no molecules are read, so whole-Sample overviews are fast.
@@ -35,7 +35,7 @@ detect --shape window: the best --top non-overlapping --size W,H µm fields (rec
 posteriors) or target genes (co-enrichment) are strongest; WINDOW_STEPS below. With --roi the windows are searched
 inside each region (shrunk by --erode, at least --min-inside of the window inside); --score molecules scores the soft
 mass of the -k factors among the window's molecules (every molecule of the box a window can reach, on either Route)
-on a --grid µm grid slid by --step-um (_window_search; ported from the miniagent zoom-window pick).
+on a --grid µm grid slid by --step-um (_window_search; ported from the earlier zoom-window pick).
 
 show --highlight: the named ROIs in distinct colours (red first), every other ROI pale.
 
@@ -113,7 +113,7 @@ DETECT_STEPS = """\
 
 
 WINDOW_STEPS = """\
- --shape window (fields of a fixed size, e.g. for magnified views; ported from carto-ops ms_hex_pick / field_pick):
+ --shape window (fields of a fixed size, e.g. for magnified views; ported from the earlier hexagon window pick / field pick):
  1. a grid of --step-um µm over the Sample (or --bbox); a window spans --size W,H µm (rounded up to grid cells).
  2. factors (-k and/or -g picking, as above): per window, the mean over its hexagons (the model's hexagon PMTiles)
     of the summed posterior of the target factors. With --within-factors, only hexagons whose top factor (the
@@ -129,7 +129,7 @@ WINDOW_STEPS = """\
     W x H rectangle centred on its window, with score, section_mean (factors: the Sample's mean summed posterior;
     genes: the mean score of the windows that pass the tissue gate) and kept_share (share of the window's
     hexagons that --within-factors kept; 1 without it).
- Inside a region (--roi ROI.geojson; ported from the miniagent zoom-window pick):
+ Inside a region (--roi ROI.geojson; ported from the earlier zoom-window pick):
  5. the region is shrunk by --erode µm; the grid origin is a multiple of --step-um, so the windows of every
     region lie on one lattice. A window is eligible only when at least --min-inside (default 0.99) of its grid
     cells have their centre inside the shrunk region. The tissue gate (--min-tissue, default 0 with --roi) is
@@ -273,16 +273,16 @@ def register(subparsers):
                         "is one of these host factors (e.g. a program inside one tissue compartment)")
     w.add_argument("--min-host", type=float, default=None,
                    help="with --within-factors: min share of a window's hexagons led by the host factors (no "
-                        "default: carto-ops used 0.3, tuned on colon crypt and tumour views; or roi.window_min_host "
+                        "default: the earlier analysis used 0.3, tuned on colon crypt and tumour views; or roi.window_min_host "
                         "in --params)")
     w.add_argument("--min-tissue", type=float, default=None,
                    help="skip windows whose tissue is below this share of the fullest window's (default 0.8, the "
-                        "carto-ops ms_hex_pick / field_pick default; 0 with --roi, where the region keeps the "
+                        "the earlier hexagon window pick / field pick default; 0 with --roi, where the region keeps the "
                         "windows on tissue; or roi.window_min_tissue in --params)")
     w.add_argument("--step-um", type=float, default=None,
                    help="window grid step in µm (default 12; or roi.window_step_um in --params). Factor "
-                        "scoring: the carto-ops ms_hex_pick step. Gene scoring: the same step by convention "
-                        "(carto-ops field_pick scored genes on 50 µm bins; pass --step-um 50 to match it). "
+                        "scoring: the earlier hexagon window pick step. Gene scoring: the same step by convention "
+                        "(the earlier field pick scored genes on 50 µm bins; pass --step-um 50 to match it). "
                         "--score molecules: how far the window slides, a whole multiple of --grid (default two "
                         "grid cells, 8 µm on the 4 µm grid)")
     w.add_argument("--score", choices=WINDOW_SCORES, default=None,
@@ -304,8 +304,8 @@ def register(subparsers):
                    help="with --score molecules: also write the share of these labels per window (share_<K> "
                         "columns); they are reported only, never used to choose the window")
     w.add_argument("--max-ratio", type=float, default=None,
-                   help="gene scoring: cap of each gene's observed / expected ratio (default 8, as in carto-ops "
-                        "field_pick, so one dense gene cannot carry a window; or roi.window_max_ratio in --params)")
+                   help="gene scoring: cap of each gene's observed / expected ratio (default 8, as in the earlier analysis "
+                        "the earlier field pick, so one dense gene cannot carry a window; or roi.window_max_ratio in --params)")
     w.add_argument("--gene-weights", metavar="W,W",
                    help="gene scoring: one weight per -g gene (default equal)")
     d.set_defaults(func=run_detect)
@@ -748,7 +748,7 @@ def run_ring(args):
                                 "slit_um": roimod.SLIT_UM, "min_part_um2": round(min_part, 2)},
         notes={"context": ctx_info, "method": "annulus between GAP and OUTER around the union of the source ROIs, "
                "intersected with the smoothed union of the context hexagons; holes opened by a slit "
-               "(carto-ops-custom roi_story.hotspots_and_ring)"})
+               "(the earlier hotspots_and_ring)"})
     echo(f"ring {name}: {gap:g}-{outer:g} µm around {', '.join(r.name for r in src)}, area {ring.area:,.0f} µm²"
          + (f", within {ctx_info['layer']} factors {','.join(map(str, ctx_info['factors']))}" if ctx_info else ""))
     _echo_outputs([path], prov)
@@ -982,26 +982,26 @@ def window_gates(args):
     if mol:
         g["grid"] = float(P.get("roi", "window_grid_um", flag="--grid", default=DETECT_GRID,
                                 provenance="CONVENTION: the 4 µm grid of roi detect circle/blob, also the grid of "
-                                           "the miniagent zoom-window pick"))
+                                           "the earlier zoom-window pick"))
         if not g["grid"] > 0:
             raise UserFixableError(f"--grid must be > 0 µm, got {g['grid']:g}")
     g["min_tissue"] = float(P.get("roi", "window_min_tissue", flag="--min-tissue", default=0.0 if region else 0.8,
                                   provenance=("CONVENTION: no tissue gate inside a region (--roi and --min-inside "
-                                              "keep the windows on tissue; the miniagent zoom-window pick had none)"
+                                              "keep the windows on tissue; the earlier zoom-window pick had none)"
                                               if region else
-                                              "INHERITED: carto-ops ms_hex_pick / field_pick default; keeps a field "
+                                              "INHERITED: the earlier hexagon window pick / field pick default; keeps a field "
                                               "off section edges, tears and empty lumen")))
     g["step"] = float(P.get("roi", "window_step_um", flag="--step-um", default=2 * g["grid"] if mol else 12.0,
-                            provenance=("CONVENTION: two grid cells (the miniagent zoom-window pick slid its "
+                            provenance=("CONVENTION: two grid cells (the earlier zoom-window pick slid its "
                                         "window by 8 µm on a 4 µm grid)" if mol else
-                                        "CONVENTION: the factor-window step (carto-ops ms_hex_pick); carto-ops "
-                                        "field_pick scored genes on 50 µm bins" if args.target == "genes" else
-                                        "INHERITED: carto-ops ms_hex_pick window grid step")))
+                                        "CONVENTION: the factor-window step (the earlier hexagon window pick); the earlier "
+                                        "the earlier field pick scored genes on 50 µm bins" if args.target == "genes" else
+                                        "INHERITED: the earlier hexagon window pick window grid step")))
     if not 0 <= g["min_tissue"] <= 1:
         raise UserFixableError(f"--min-tissue must be in [0, 1], got {g['min_tissue']}")
     if region:
         g["min_inside"] = float(P.get("roi", "window_min_inside", flag="--min-inside", default=0.99,
-                                      provenance="CONVENTION: almost entirely inside the region (the miniagent "
+                                      provenance="CONVENTION: almost entirely inside the region (the earlier "
                                                  "zoom-window pick)"))
         if not 0 < g["min_inside"] <= 1:
             raise UserFixableError(f"--min-inside must be in (0, 1], got {g['min_inside']:g}")
@@ -1010,7 +1010,7 @@ def window_gates(args):
             raise UserFixableError(f"--erode shrinks the region: give a distance >= 0 µm, got {g['erode']:g}")
     if args.target == "genes":
         g["max_ratio"] = float(P.get("roi", "window_max_ratio", flag="--max-ratio", default=roimod.GENE_LOG_CAP,
-                                     provenance="INHERITED: carto-ops field_pick caps each gene's log ratio at "
+                                     provenance="INHERITED: the earlier field pick caps each gene's log ratio at "
                                                 "log(8)"))
         if g["max_ratio"] <= 1:
             raise UserFixableError(f"--max-ratio must be > 1, got {g['max_ratio']}")

@@ -2,7 +2,7 @@
 a larger K buys. Descriptive measures and stated rules; the user chooses K.
 
 The ksuggest rules are cartoagent-lite's (lite/cartoagent_lite/ksuggest.py, ChangHee Lee's; docs/adr/0022): this
-module calls them and keeps no copy. The rest is ported from carto-ops-custom (PROVENANCE.tsv):
+module calls them and keeps no copy. The rest is ported from the earlier analysis (PROVENANCE.tsv):
 
   ksuggest     cartoagent_lite.ksuggest: 6-NN coherence (agreement), noise layers (tiny = near-empty, incoherent,
                artefact), twins (near-duplicate factor pairs of one Model, beta cosine >= distinct_max), seed
@@ -15,27 +15,27 @@ module calls them and keeps no copy. The rest is ported from carto-ops-custom (P
                coherence >= best - fine_coh_tol and, with seeds, matched share >= best - fine_stab_tol; no twin
                rule (sibling programs look alike by design). Coherence and twins get worse as K grows, so the
                region rule usually picks a smaller K than the programs rule.
-  kcompare     scripts/ms_kcompare.py: block coherence (the share of a factor's hexagon variance that survives
+  kcompare     the earlier code: block coherence (the share of a factor's hexagon variance that survives
                averaging in block_um blocks, corrected for block size), best r of each factor's block map with the
                best single factor of another Model on the SAME hexagons, recon r (greedy sum of a few factors), the
                core / marginal / unstable / ghost classes and, per step lo > hi, kept / split / lost / new.
-  kcells       scripts/ms_kcells.py: per step lo > hi, on segmented cells and per-molecule labels of every Model, each
+  kcells       the earlier code: per step lo > hi, on segmented cells and per-molecule labels of every Model, each
                substantial lo factor is KEPT (one child >= kept_share), DISSOLVED (>= dissolved_share to
                non-substantial hi factors), SPLIT (>= 2 children >= split_share each) or SCATTERED; each extra child
                of a split is SEPARATE cells (mixing < mix_separate: a new population), SAME cells (mixing >=
                mix_same: the parent's molecules divided) or PARTLY separate.
-  ksel         scripts/ms_ksel.py: the screen (informative factors, worst-sample coverage, parsimony: choose), the
+  ksel         the earlier code: the screen (informative factors, worst-sample coverage, parsimony: choose), the
                presence controls (map_controls, calls) and the step rule (step_rule): walk up from the smallest K,
                each larger K judged against the last accepted one, accepted when real gain (new substantial hi
                factors + separate-cell children) >= min_gain and >= same-cell partitions, lost substantial mass <=
                max_lost and every Sample keeps >= 1 - max_ghost of its molecules on substantial factors. As in
-               ms_ksel the K rules do not gate it; an optional gate (step_rule's screen) is the caller's choice.
+               the earlier ksel script the K rules do not gate it; an optional gate (step_rule's screen) is the caller's choice.
 
 What is never used: 'tissue owned' (the share of hexagons a factor dominates). Hexagon posteriors flatten as K grows,
-so it penalises large K for a property of the decoder (ms_kcompare's note); no measure here reads it.
+so it penalises large K for a property of the decoder (the earlier kcompare script's note); no measure here reads it.
 
 Every threshold is a value of the Parameter file module `models_qc` (MODULE): a flag or --params gives it. The
-REQUIRED_KEYS have no code default (ADR 0006); their carto-ops starting values are in the example Parameter file
+REQUIRED_KEYS have no code default (ADR 0006); their starting values are in the example Parameter file
 EXAMPLE in the repository. CODE_DEFAULTS holds the generic values (a lattice convention, an inherited block size).
 """
 
@@ -59,13 +59,13 @@ MODULE = "models_qc"
 NOT_MEASURED = "not measured"
 SEED_NOT_MEASURED = "not measured (one fit per Model)"
 
-_KSRC = "carto-ops cartoops/ksuggest.py"
-_KC = "carto-ops-custom scripts/ms_kcompare.py"
-_KL = "carto-ops-custom scripts/ms_kcells.py"
-_KS2 = "carto-ops-custom scripts/ms_ksel.py"
+_KSRC = "cartoagent-lite ksuggest.py"
+_KC = "earlier kcompare script (not distributed)"
+_KL = "earlier kcells script (not distributed)"
+_KS2 = "earlier ksel script (not distributed)"
 
 #: Gate values with no code default (ADR 0006): a flag or the Parameter file module `models_qc` gives each, else the
-#: command exits 4 naming every missing key. key -> where the carto-ops starting value came from. The starting values
+#: command exits 4 naming every missing key. key -> where the earlier starting value came from. The starting values
 #: (set by the original authors, checked on one or two datasets) ship only as an example Parameter file in the
 #: repository (EXAMPLE), never in the package.
 REQUIRED_KEYS = {
@@ -86,7 +86,7 @@ REQUIRED_KEYS = {
     "min_cos": f"{_KC} --min-cos (one-to-one reproduction: sqrt gene-profile cosine)",
     "min_recon": f"{_KC} --min-recon (reproduction as a split or merge)",
     "lost_recon": f"{_KC} recon r below which a factor's signal is lost (or a hi factor is new)",
-    "min_genes": f"{_KS2} --min-genes (eff_genes floor; ms_kcompare uses the same floor)",
+    "min_genes": f"{_KS2} --min-genes (eff_genes floor; the earlier kcompare script uses the same floor)",
     "dup_cos": f"{_KS2} --dup-cos (duplicate of a larger factor)",
     "new_cos": f"{_KS2} --new-cos (no match in the neighbouring K = new / lost)",
     "min_coverage": f"{_KS2} --min-coverage (every Sample on informative factors)",
@@ -107,27 +107,27 @@ REQUIRED_KEYS = {
 
 #: Generic values that stay code defaults: key -> (value, provenance).
 CODE_DEFAULTS = {
-    "coherence_neighbours": (6, "CONVENTION: the 6 nearest neighbours of a hexagonal lattice (carto-ops kit 6-NN)"),
+    "coherence_neighbours": (6, "CONVENTION: the 6 nearest neighbours of a hexagonal lattice (the earlier kit 6-NN)"),
     "block_um": (36.0, f"INHERITED: {_KC} BLOCK_UM (36 um blocks of hexagon centres)"),
 }
 
 #: Every key of the module, in report order.
 KEYS = (*REQUIRED_KEYS, *CODE_DEFAULTS)
 
-#: The example Parameter file with the carto-ops starting values (repository path, not shipped in the package).
+#: The example Parameter file with the earlier starting values (repository path, not shipped in the package).
 EXAMPLE = "docs/reference/params/models_qc.example.yaml"
 
-#: INHERITED: ms_ksel's sensitivity grid of the step rule (min_gain x max_ghost x max_lost), reported beside the
+#: INHERITED: the earlier ksel script's sensitivity grid of the step rule (min_gain x max_ghost x max_lost), reported beside the
 #: choice. A report, not a gate: the step rule itself uses the values the user gives.
 STEP_GRID = ((3, 5, 8), (0.08, 0.10, 0.15), (0.03, 0.05, 0.10))
-DOMINANT = 0.5          # CONVENTION (ms_kcells): a factor dominates a cell when it holds >= 50% of its molecules
-MIX_LO, MIX_HI = 0.2, 0.8   # CONVENTION (ms_kcells): a 'mixed' cell has each label at 20-80% of the pair's molecules
-MIX_MIN_PAIR = 4        # CONVENTION (ms_kcells): cells with >= 4 molecules of the pair enter the mixing index
-MIX_MIN_MOLS = 50       # CONVENTION (ms_kcells): fewer molecules of the pair -> untested
-MIX_MIN_CELLS = 30      # CONVENTION (ms_kcells): fewer such cells -> untested
-MIX_CAP = 30            # CONVENTION (ms_kcells): per-cell totals capped at 30 in the binomial expectation
-RECON_MAX, RECON_GAIN, RECON_CAND = 6, 0.01, 40   # CONVENTION (ms_kcompare): greedy recon r limits
-BLOCK_MIN_HEX = 4       # CONVENTION (ms_kcompare): blocks with >= 4 hexagons (tissue, not edge slivers)
+DOMINANT = 0.5          # CONVENTION (the earlier kcells script): a factor dominates a cell when it holds >= 50% of its molecules
+MIX_LO, MIX_HI = 0.2, 0.8   # CONVENTION (the earlier kcells script): a 'mixed' cell has each label at 20-80% of the pair's molecules
+MIX_MIN_PAIR = 4        # CONVENTION (the earlier kcells script): cells with >= 4 molecules of the pair enter the mixing index
+MIX_MIN_MOLS = 50       # CONVENTION (the earlier kcells script): fewer molecules of the pair -> untested
+MIX_MIN_CELLS = 30      # CONVENTION (the earlier kcells script): fewer such cells -> untested
+MIX_CAP = 30            # CONVENTION (the earlier kcells script): per-cell totals capped at 30 in the binomial expectation
+RECON_MAX, RECON_GAIN, RECON_CAND = 6, 0.01, 40   # CONVENTION (the earlier kcompare script): greedy recon r limits
+BLOCK_MIN_HEX = 4       # CONVENTION (the earlier kcompare script): blocks with >= 4 hexagons (tissue, not edge slivers)
 
 
 def settings(P, flags=None):
@@ -144,7 +144,7 @@ def settings(P, flags=None):
         read = f" (read: {', '.join(P.files)})" if P.files else ""
         raise UserFixableError(
             f"models qc needs {len(missing)} value(s) that have no default{read}: {', '.join(missing)}. Give them in "
-            f"a Parameter file with --params (flags override it). The carto-ops starting values, with where each came "
+            f"a Parameter file with --params (flags override it). The earlier starting values, with where each came "
             f"from, are in the repository's {EXAMPLE}: copy it with `cartoagent params init --from {EXAMPLE} -o "
             f"<runbook>/params/models_qc.yaml` and review each value. They were set on one or two other datasets, "
             f"not on yours.")
@@ -261,7 +261,7 @@ def block_means(P, blk):
 
 def block_coherence(xy, P, block_um, min_hex=BLOCK_MIN_HEX):
     """Per factor: (between-block variance share corrected for block size, total variance). 0 = salt-and-pepper
-    noise, 1 = smooth territories (ms_kcompare.block_coherence)."""
+    noise, 1 = smooth territories (the earlier kcompare script's block_coherence)."""
     P = np.asarray(P, np.float64)
     blk = blocks(xy, block_um)
     _o, _s, n = blk
@@ -319,7 +319,7 @@ def reproduced(best_r, prof_cos, recon_r, K, s):
 
 
 def factor_classes(max_share, coherence, eg, mass, repro, s):
-    """{core, marginal, unstable, ghost, substantial}: (K,) bool each (ms_kcompare classes).
+    """{core, marginal, unstable, ghost, substantial}: (K,) bool each (the earlier kcompare script classes).
     core: substantial (max_share >= min_share), coherent (>= min_coherence), eff_genes >= min_genes and reproduced;
     marginal: coherent with enough genes and some mass but not substantial; unstable: substantial and coherent but not
     reproduced; ghost: everything else. 'substantial' (used by the steps) = substantial, coherent, enough genes."""
@@ -334,7 +334,7 @@ def factor_classes(max_share, coherence, eg, mass, repro, s):
 
 
 class HexCompare:
-    """Accumulates, Sample by Sample, the block maps of every Model on the same hexagons (ms_kcompare main loop), then
+    """Accumulates, Sample by Sample, the block maps of every Model on the same hexagons (the earlier kcompare script main loop), then
     gives per factor: mass, within-Sample share, block coherence, best r / prof cos / recon r / children against every
     other Model, and per step lo > hi the kept / split / lost / new counts."""
 
@@ -405,7 +405,7 @@ class HexCompare:
         return self
 
     def classify(self, s):
-        """core / marginal / unstable / ghost per factor of every Model (ms_kcompare), with settings s."""
+        """core / marginal / unstable / ghost per factor of every Model (the earlier kcompare script), with settings s."""
         for m in self.mids:
             x = self.st[m]
             x.update(factor_classes(x["max_share"], x["coherence"], x["eg"], x["mass"].sum(0),
@@ -431,7 +431,7 @@ class HexCompare:
         return out
 
     def step(self, lo, hi, s):
-        """Kept / split / lost / new of step lo > hi (lo has the smaller K), ms_kcompare's steps row."""
+        """Kept / split / lost / new of step lo > hi (lo has the smaller K), the earlier kcompare script's steps row."""
         L, H = self.st[lo], self.st[hi]
         sub_lo = L["substantial"]
         mass_lo = L["mass"].sum(0)
@@ -503,7 +503,7 @@ def mix_class(mix, s):
 
 
 class CellLabels:
-    """Per-molecule labels of every Model with each molecule's cell (ms_celllabels' table), pooled over Samples.
+    """Per-molecule labels of every Model with each molecule's cell (the earlier cell-labels script's table), pooled over Samples.
 
     cell: (N,) int64 cell key, unique across Samples; sample: (N,) int Sample index; labels {model: (N,) int, -1 =
     none}; Ks {model: K}; keys: Sample keys."""
@@ -522,7 +522,7 @@ class CellLabels:
         self.csmp = self.sample[first]
 
     def model_stats(self, s):
-        """{model: {dom (S, K) dominated cells, tx (S, K) molecules, substantial (K,) bool}} (ms_kcells)."""
+        """{model: {dom (S, K) dominated cells, tx (S, K) molecules, substantial (K,) bool}} (the earlier kcells script)."""
         okc = self.ntot >= s["min_tx"]
         S = len(self.keys)
         st = {}
@@ -554,7 +554,7 @@ class CellLabels:
 
     def step(self, lo, hi, st, s):
         """(step dict, split rows) of step lo > hi: fates of every substantial lo factor and the mixing class of
-        each extra child of a split (ms_kcells)."""
+        each extra child of a split (the earlier kcells script)."""
         Ll, Lh = self.labels[lo], self.labels[hi]
         Kl, Kh = self.Ks[lo], self.Ks[hi]
         good = (Ll >= 0) & (Lh >= 0)
@@ -641,7 +641,7 @@ def calls(W, ctrl):
 
 
 def screen_calls(M, C, s, npres=None):
-    """(informative, duplicate, row) of one Model for the screen (ms_ksel.evaluate): informative = eff_genes >=
+    """(informative, duplicate, row) of one Model for the screen (the earlier ksel script's evaluate): informative = eff_genes >=
     min_genes, mass > 0, present somewhere (only when npres, the per-factor count of Samples where it is PRESENT, is
     given) and not a duplicate of a larger informative factor (sqrt cosine >= dup_cos). C: (S, K) per-Sample counts
     on each factor (coverage)."""
@@ -687,7 +687,7 @@ def choose(summ, min_cov, keep_frac):
 
 
 def step_rule(mids, kcmp, kcells, min_gain, max_ghost, max_lost, screen=None, screen_name="K rule"):
-    """(chosen model or None, per-comparison rows) (ms_ksel.step_rule). Walk up from the smallest K; each larger K is
+    """(chosen model or None, per-comparison rows) (the earlier ksel script's step_rule). Walk up from the smallest K; each larger K is
     compared with the LAST ACCEPTED K (so a factor one K loses but the next recovers does not stop the walk) and
     accepted only if real gain (new substantial hi factors + separate-cell children) >= min_gain and >= same-cell
     partitions, lost substantial mass <= max_lost, and every Sample keeps >= 1 - max_ghost of its molecules on
@@ -695,7 +695,7 @@ def step_rule(mids, kcmp, kcells, min_gain, max_ghost, max_lost, screen=None, sc
 
     kcmp: {"steps": [{step "lo>hi", hi_new_substantial, lost, lost_mass}]}; kcells: {"summary": [{model,
     worst_sample_tx_on_substantial}], "steps": {"lo>hi": {split_children {separate, partly, same}, fates
-    {DISSOLVED}}}}. screen: optional gate {model: "ok" | reason} (ms_ksel has none; None = no gate); a model whose
+    {DISSOLVED}}}}. screen: optional gate {model: "ok" | reason} (the earlier ksel script had none; None = no gate); a model whose
     screen is not "ok" is never accepted and the walk starts at the smallest model that passes it (None when none
     does). screen_name names the gate in the rejection reasons."""
     cst = {r["step"]: r for r in kcmp["steps"]}
@@ -743,7 +743,7 @@ def step_text(min_gain, max_ghost, max_lost, first):
 
 
 def step_sensitivity(mids, kcmp, kcells, screen=None, grid=STEP_GRID, screen_name="K rule"):
-    """The step rule's choice on ms_ksel's 27-setting grid: [{min_gain, max_ghost, max_lost, chosen}]."""
+    """The step rule's choice on the earlier ksel script's 27-setting grid: [{min_gain, max_ghost, max_lost, chosen}]."""
     out = []
     for mg in grid[0]:
         for gh in grid[1]:

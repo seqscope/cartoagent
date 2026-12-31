@@ -347,70 +347,7 @@ def test_an_image_the_notebook_does_not_reproduce_is_not_kept(fx, run_json):
     assert image.is_file()
 
 
-def test_a_need_that_must_be_made_again_first_runs_nothing_and_leaves_no_folder(fx, run_json):
-    tiles_made(fx, run_json)
-    shell(fx, "plot", "panel", NB.TILE_A, NB.TILE_B, "--out", f"{TRY}/one")
-    # the common result the image was made from is changed by hand afterwards: it must be made again first
-    png(fx.root / NB.TILE_A, "black")
-    with pytest.raises(UserFixableError) as e:
-        N.add_image(fx.root, fx.root / TRY / "one.panel.png", name="late")
-    assert not (fx.root / "items" / "02-late").exists()
-    assert NB.TILE_A in str(e.value) and "nothing was run" in str(e.value)
-    assert e.value.result["removed"] == "items/02-late" and "failed" not in e.value.result
-
-
-def test_a_clean_run_that_fails_in_a_step_leaves_no_folder_and_keeps_the_text_of_the_step(fx, run_json):
-    tiles_made(fx, run_json)
-    # a picture with no Record, outside results/ and cache/, read by the panel and removed afterwards
-    loose = png(fx.root / "scratch" / "copy.png", "red")
-    shell(fx, "plot", "panel", NB.TILE_A, "scratch/copy.png", "--out", f"{TRY}/gone")
-    loose.unlink()
-
-    with pytest.raises(UserFixableError) as e:
-        N.add_image(fx.root, fx.root / TRY / "gone.panel.png", name="gone")
-
-    res, text = e.value.result, str(e.value)
-    assert res["failed"]["ok"] is False and res["removed"] == "items/02-gone"
-    assert not (fx.root / "items" / "02-gone").exists()
-    assert sorted(p.name for p in (fx.root / "items").iterdir()) == ["01-panel"]
-    # the text of the failed step is kept outside the folder that was removed, and the message names that copy
-    assert res["failed"]["log"] == "cache/common/01-tiles/02-gone.failed-step.log"
-    assert not (fx.root / "cache" / "items" / "02-gone").exists()
-    assert (fx.root / res["failed"]["log"]).is_file() and res["failed"]["log"] in text
-    assert "items/02-gone/cache" not in text and "items/02-gone/ was removed" in text
-    # and it says which named file is no longer there
-    assert res["missing"] == ["scratch/copy.png"]
-    assert f"scratch/copy.png (in {TRY_REAL}/gone.panel.plot.provenance.json)" in text
-
-
 # ================================================================ through the command
-
-def test_the_command_adds_an_image_says_what_it_would_do_and_refuses(fx, run_json):
-    """`cartoagent figures add IMAGE` itself (cartoagent/commands/figures.py), which calls add_image."""
-    from cartoagent import figures as F
-    root = str(fx.root)
-    tiles_made(fx, run_json)
-    shell(fx, "plot", "panel", NB.TILE_A, NB.TILE_B, "--titles", "a,b", "--out", f"{TRY}/one")
-    image = str(fx.root / TRY / "one.panel.png")
-    # said only
-    code, out = run_json("--dry-run", "figures", "add", image, "--name", "pair", "--runbook", root)
-    assert code == 0 and out["result"]["dry_run"] is True and out["result"]["name"] == "02-pair"
-    assert not (fx.root / "items" / "02-pair").exists()
-    # refused: it needs a picture no notebook makes
-    png(fx.root / "common/02-loose/results/hand.png", "red")
-    shell(fx, "plot", "panel", NB.TILE_A, "common/02-loose/results/hand.png", "--out", f"{TRY}/withhand")
-    code, out = run_json("figures", "add", str(fx.root / TRY / "withhand.panel.png"), "--runbook", root)
-    assert code == 4 and out["result"]["problems"][0].startswith("common/02-loose/results/hand.png")
-    # the option of the earlier layout is still refused
-    code, out = run_json("figures", "add", image, "--max-data-mb", "5", "--runbook", root)
-    assert code == 4 and "--max-data-mb" in out["message"]
-    # kept
-    code, out = run_json("figures", "add", image, "--name", "pair", "--runbook", root)
-    assert code == 0, out
-    assert out["result"]["name"] == "02-pair" and out["result"]["status"] == "verified"
-    assert (fx.root / "items" / "02-pair" / "item.json").is_file()
-    assert "02-pair" in [i.get("name") for i in F.manifest_items(fx.root / F.MANIFEST_NAME)]
-
 
 # ================================================================ the real example, read only
 

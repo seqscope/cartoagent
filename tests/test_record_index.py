@@ -40,12 +40,6 @@ def rel(paths_, work):
     return sorted(Path(p).relative_to(work.resolve()).as_posix() for p in paths_)
 
 
-def test_old_names_are_the_moved_objects():
-    for name in ("Records", "Step", "_file_refs", "_abs", "_cmd_key", "_is_url"):
-        assert getattr(I, name) is getattr(R, name), name
-    assert I.ITEMS_DIR == "items" and I.REBUILT_DIR == "rebuilt"
-
-
 def test_refs_of_a_command_record(work):
     (work / "results" / "out.png").write_text("img")
     st = step(work, ["cartoagent", "--threads", "4", "draw", "factors", "-d", "kidney", "--colors=colors.tsv",

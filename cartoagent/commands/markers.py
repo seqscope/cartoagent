@@ -20,7 +20,7 @@ ones included, as load_molecules gives); 'pmtiles' reproduces the public numbers
 pseudobulk.<layer>.<route>.tsv (+ .json: coverage, molecules, method), keyed on the concrete Route, never 'auto', and
 reused only when it was made by the method this run would use (`punkst tiles2rois` or the molecule table; a cache
 of an ROI with no method recorded, made before 2026-12-03, is made again). The method is in the Record
-(params.method); both ROIs of a comparison (and --rest's whole Sample) use one Route. Ported from miniagent
+(params.method); both ROIs of a comparison (and --rest's whole Sample) use one Route. Ported from the earlier analysis
 commands/markers.py pseudobulk.
 A --pseudobulk/--compare file is `gene` (or `Feature`) then one column per K; `.gz` and spatula's `-1`
 (missing) column are handled.
@@ -201,7 +201,7 @@ def pseudobulk(ds, ly, roi=None, refresh=False, source="auto"):
     the molecules read), n_molecules, rows ('molecules'), method (S.TILES2ROIS or MOLECULES), cache. A cache is
     reused only when its method is the one this run would use (cached_method: a cache without a method, made
     before 2026-12-03, is made again only where punkst could have summed it).
-    Empty (no rows) in dry-run or when the ROI holds no molecules. Ported from miniagent commands/markers.py
+    Empty (no rows) in dry-run or when the ROI holds no molecules. Ported from the earlier analysis code
     pseudobulk (cache name, route key)."""
     route = M.choose_source(ds, [ly], source)
     n = int(ly.n_labels)

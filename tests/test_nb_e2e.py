@@ -45,6 +45,7 @@ def results(fx):
             for p in sorted(fx.root.glob("*/*/results/*")) if p.is_file()}
 
 
+@pytest.mark.slow
 def test_the_walk_from_a_first_run_to_an_accepted_change(fx, run_json):
     root = str(fx.root)
     at = ("--runbook", root)

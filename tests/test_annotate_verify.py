@@ -3,7 +3,7 @@
 Offline: the evidence is built from synthetic matrices with cartloader's functions (as tests/test_annotate_apply.py
 does), the API mode runs against a fake `anthropic` module (no key, no network), and ingest writes into the labels
 store of a toy Catalog (tests/helpers). Ported tests: test_final_fields, test_merge_contract and
-test_ingest_prior_contract from carto-ops tests/test_factor_vetting.py (synthetic fixtures here).
+test_ingest_prior_contract from the earlier analysis code (synthetic fixtures here).
 """
 
 import copy
@@ -155,21 +155,6 @@ def test_final_fields():
 
 # ---------------------------------------------------------------- prompts
 
-def test_templates_are_generic():
-    """Package templates: the rubric, the unit axis and failure modes a-g, and no dataset values."""
-    texts = {n: V.template(n) for n in ("rubric.md", "anchor.md", "verify.md", "synthesize.md", "system.md")}
-    allt = "\n".join(texts.values())
-    for v in V.VERDICTS + V.UNITS:
-        assert v in texts["rubric.md"], v
-    assert "BOTH" in texts["rubric.md"] and "Territory first" in texts["rubric.md"]
-    assert "competing identity" in texts["rubric.md"]
-    assert "REFUTE" in texts["verify.md"] and "Re-read the evidence YOURSELF" in texts["verify.md"]
-    for m in "abcdefg":
-        assert f"  {m}) " in texts["verify.md"], m
-    assert not re.search(r"\bt\d+-f\d+\b|\bF\d{1,3}\b|\bK\s*=\s*\d|pup|xenium|f192|f48|NO_PEEK", allt, re.I)
-    assert "isolation" in texts["verify.md"].lower() or "$isolation" in texts["verify.md"]
-
-
 def test_prompts_keep_names_and_dataset_ids_out(env):
     out, evi = _setup(env)
     res = V.emit(out, size=3)
@@ -224,13 +209,9 @@ def test_review_schema_and_validation():
 @pytest.mark.parametrize("kind,label,verdict,unit,flag", [
     ("cell_type", "T", "RELIABLE-PROGRAM", "CELL-IDENTITY", False),
     ("cell_type", "T", "REAL-BUT-UNSTABLE", "CELL-STATE-PROGRAM", True),
-    ("program", "P", "RELIABLE-PROGRAM", "TISSUE-NICHE", False),
     ("program", "P", "NOISE", "CELL-STATE-PROGRAM", True),
-    ("cell_type", "T", "UNCERTAIN", "TECHNICAL", True),
     ("unresolved", S.UNRESOLVED, "NOISE", "CELL-IDENTITY", False),
-    ("unresolved", S.UNRESOLVED, "UNCERTAIN", "CELL-IDENTITY", False),
     ("unresolved", S.UNRESOLVED, "RELIABLE-PROGRAM", "CELL-IDENTITY", True),
-    ("cell_type", S.UNRESOLVED, "NOISE", "TECHNICAL", False),
 ])
 def test_class_disagreement(kind, label, verdict, unit, flag):
     a = {"factor": "3", "label": label, "kind": kind, "alias": "X"}

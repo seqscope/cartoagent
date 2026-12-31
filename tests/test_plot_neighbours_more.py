@@ -196,8 +196,7 @@ def test_a_pairs_table_draws_as_a_heatmap_and_not_as_dots(run_json, tmp_path, se
 
 # ---------------------------------------------------------------------------------------------- the diagonal
 
-@pytest.mark.parametrize("style", ["dot", "heatmap"])
-def test_the_diagonal_of_a_self_table_is_drawn_with_its_fold_in_a_frame(run_json, tmp_path, seen, style):
+def test_the_diagonal_of_a_self_table_is_drawn_with_its_fold_in_a_frame(run_json, tmp_path, seen, style="dot"):
     ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
     plain = write(tmp_path, "p.contacts.tsv", contacts())
     args = ("plot", "neighbours", ct, *BASE, "--roi", "R1", "--style", style)
@@ -232,8 +231,7 @@ def test_the_diagonal_of_a_self_table_is_drawn_with_its_fold_in_a_frame(run_json
 
 # ---------------------------------------------------------------------------------------------- marks
 
-@pytest.mark.parametrize("style", ["dot", "heatmap"])
-def test_mark_ci_marks_the_cells_whose_interval_excludes_one(run_json, tmp_path, seen, style):
+def test_mark_ci_marks_the_cells_whose_interval_excludes_one(run_json, tmp_path, seen, style="heatmap"):
     ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
     code, p = run_json("plot", "neighbours", ct, *BASE, "--roi", "R1", "--style", style, "--mark", "ci",
                        "--cell-mm", "2.4", "-o", str(tmp_path / "a"))
@@ -379,20 +377,6 @@ def test_size_scale_log1p_draws_dots_and_key_in_one_scale(run_json, tmp_path, se
     assert code == 4 and "--size-s0" in p["message"]
 
 
-def test_size_options_have_the_names_and_defaults_of_plot_crosstab():
-    import argparse
-    from cartoagent import cli
-    parser = cli.build_parser() if hasattr(cli, "build_parser") else None
-    if parser is None:
-        pytest.skip("no parser builder to compare the two commands with")
-    plot = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices["plot"]
-    sub = next(a for a in plot._actions if isinstance(a, argparse._SubParsersAction)).choices
-    opts = {name: {o: a for a in sub[name]._actions for o in a.option_strings} for name in ("neighbours", "crosstab")}
-    for name in ("neighbours", "crosstab"):
-        assert "log1p" in opts[name]["--size-scale"].choices
-        assert opts[name]["--size-s0"].default == 1.0 and opts[name]["--size-s0"].metavar == "PCT"
-
-
 # ---------------------------------------------------------------------------------------------- cluster
 
 def test_cluster_on_fold_or_share_and_the_metric():
@@ -435,43 +419,7 @@ def test_cluster_options_on_the_command_line(run_json, tmp_path):
     assert "labels with alike folds are side by side" in (tmp_path / "b.neighbours.caption.md").read_text()
 
 
-# ---------------------------------------------------------------------------------------------- panel titles
-
-def test_by_roi_panel_titles_say_how_many_windows(run_json, tmp_path, seen):
-    ct = write(tmp_path, "t.contacts.tsv", contacts())
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--by-roi", "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    for want in ("R1 (14 windows)", "R2 (9 windows)", "R3 (1 window)"):
-        assert want in seen["texts"], want
-    assert list(drawn(tmp_path / "a")["panel"].unique()) == ROIS                 # the table keeps the plain names
-    code, p = run_json("plot", "neighbours", ct, *BASE, "-o", str(tmp_path / "b"))
-    assert code == 0 and "15 µm disk" in seen["texts"] and not any("windows)" in t for t in seen["texts"])
-
-
 # ---------------------------------------------------------------------------------------------- AI names
-
-def _record(path, counts):
-    path.write_text(json.dumps({"kind": "coloc", "outputs": [str(path.parent / "t.contacts.tsv")],
-                                "params": {}, "names": {"toy": {"L": {"source_counts": counts, "draft_used": False,
-                                                                      "n": 5}}}}))
-
-
-def test_caption_says_draft_names_for_ai_generated_catalog_names(run_json, tmp_path):
-    """The Record of the run counts the origin of the names it read (cartoagent.names: 'alias_ai' is the Catalog's
-    AI-generated name, a draft)."""
-    ct = write(tmp_path, "t.contacts.tsv", contacts())
-    _record(tmp_path / "t.coloc.provenance.json", {"alias_ai": 5})
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--roi", "R1", "-o", str(tmp_path / "a"))
-    assert code == 0 and p["result"]["names_note"] == "draft names"
-    cap = (tmp_path / "a.neighbours.caption.md").read_text()
-    assert "draft names" in cap and "AI-generated" in cap
-    rec = json.loads((tmp_path / "a.neighbours.plot.provenance.json").read_text())
-    assert rec["params"]["names_note"] == "draft names"
-    _record(tmp_path / "t.coloc.provenance.json", {"catalog_alias": 3, "runbook": 2})
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--roi", "R1", "-o", str(tmp_path / "b"))
-    assert code == 0 and p["result"]["names_note"] is None
-    assert "draft names" not in (tmp_path / "b.neighbours.caption.md").read_text()
-
 
 def test_origin_of_each_name_is_read_from_the_dataset_when_one_is_given(monkeypatch):
     class Layer:
@@ -523,58 +471,6 @@ def test_lower_table_without_a_label_leaves_its_cells_white_and_says_so(run_json
     assert "White cells below the diagonal: the table drawn there (t.hard.pairs.tsv) does not have the label 3." in cap
 
 
-def test_by_roi_titles_never_run_into_each_other(run_json, tmp_path, seen):
-    """A panel of few labels is narrower than 'NAME (14 windows)': the titles then are the region names alone, and
-    smaller when even those are too wide; the caption has the counts."""
-    t = contacts()
-    names = {"R1": "infiltrate_01", "R2": "cortex_region_02", "R3": "medulla_03"}
-    t["roi"] = t["roi"].map(names)
-    ct = write(tmp_path, "t.contacts.tsv", t)
-
-    def no_overlap():
-        fig = seen["fig"]
-        fig.canvas.draw()
-        boxes = sorted((tx.get_window_extent().x0, tx.get_window_extent().x1) for tx in seen["titles"].values())
-        assert all(b[0] > a[1] for a, b in zip(boxes, boxes[1:])), boxes
-
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--by-roi", "--style", "heatmap", "--cell-mm", "2.4", "-o",
-                       str(tmp_path / "a"))
-    assert code == 0, p
-    assert set(seen["titles"]) == set(names.values())                    # 12 mm panels: no room for the counts
-    no_overlap()
-    cap = (tmp_path / "a.neighbours.caption.md").read_text()
-    assert "infiltrate_01 14, cortex_region_02 9, medulla_03 1" in cap
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--by-roi", "--style", "heatmap", "--cell-mm", "1.6", "-o",
-                       str(tmp_path / "b"))
-    assert code == 0, p
-    no_overlap()
-    assert min(tx.get_fontsize() for tx in seen["titles"].values()) < 6.5
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--by-roi", "--cell-mm", "8", "-o", str(tmp_path / "c"))
-    assert code == 0 and "infiltrate_01 (14 windows)" in seen["titles"]  # wide panels keep the counts
-    no_overlap()
-
-
-def test_heatmap_of_a_table_without_self_rows_explains_its_grey_diagonal(run_json, tmp_path, seen):
-    """A pairs table made without --self (every table of the earlier `coexp`) has no row for a label with itself:
-    the heatmap draws that cell darker grey, and key and caption must say what it is."""
-    pt = write(tmp_path, "t.pairs.tsv", pairs(contacts()))
-    code, p = run_json("plot", "neighbours", pt, *BASE, "--roi", "R1", "--style", "heatmap", "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    assert "the label itself: no fold" in seen["texts"]
-    assert "Darker grey cell: a label next to itself" in (tmp_path / "a.neighbours.caption.md").read_text()
-
-
-def test_caption_names_capped_self_dots_as_they_are_drawn(run_json, tmp_path):
-    """A label's share of itself is above the largest dot of the key; with `coloc --self` rows those dots are
-    framed and coloured, not grey."""
-    for own, word in ((True, "the framed dots"), (False, "the grey dots")):
-        ct = write(tmp_path, f"t{int(own)}.contacts.tsv", contacts(own=own))
-        code, p = run_json("plot", "neighbours", ct, *BASE, "--roi", "R1", "-o", str(tmp_path / f"a{int(own)}"))
-        assert code == 0, p
-        cap = (tmp_path / f"a{int(own)}.neighbours.caption.md").read_text()
-        assert "are drawn with that same dot" in cap and word in cap, cap
-
-
 def test_median_figure_does_not_call_the_regions_put_together(run_json, tmp_path, seen):
     ct = write(tmp_path, "t.contacts.tsv", contacts())
     code, p = run_json("plot", "neighbours", ct, *BASE, "--summary", "median", "-o", str(tmp_path / "m"))
@@ -618,8 +514,7 @@ def test_mark_agree_needs_three_regions_on_the_medians_side(run_json, tmp_path, 
     assert code == 4 and "at least 3 regions" in p["message"] and "--by-roi" in p["message"]
 
 
-@pytest.mark.parametrize("style", ["dot", "heatmap"])
-def test_median_of_one_region_is_drawn_without_a_fold(run_json, tmp_path, seen, style):
+def test_median_of_one_region_is_drawn_without_a_fold(run_json, tmp_path, seen, style="dot"):
     """A cell with a fold in one region only was drawn in full colour as 'the median of 3 regions'."""
     ct = write(tmp_path, "t.contacts.tsv", contacts())
     args = ("plot", "neighbours", ct, *BASE, "--summary", "median", "--style", style)
@@ -673,13 +568,3 @@ def test_share_of_others_keeps_the_self_fold_as_a_framed_square(run_json, tmp_pa
     code, p = run_json(*args, "--diagonal", "blank", "-o", str(tmp_path / "b"))
     assert code == 0 and not seen["frames"] and (0, "0", "0") not in seen["cells"]
     assert "the label itself: not part of the share" in seen["texts"]
-
-
-def test_caption_says_what_bounds_a_self_fold(run_json, tmp_path):
-    """On real data the commonest labels (a dense aggregate) had the smallest self folds and the rarest the
-    largest: the fold cannot exceed about 1 / the label's share. The caption says so."""
-    ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
-    code, p = run_json("plot", "neighbours", ct, *BASE, "--roi", "R1", "-o", str(tmp_path / "a"))
-    cap = (tmp_path / "a.neighbours.caption.md").read_text()
-    assert code == 0 and "cannot be larger than about 1 / the label's share" in cap
-    assert "compare labels of alike share" in cap

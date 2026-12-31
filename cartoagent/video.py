@@ -679,7 +679,7 @@ def _outline(ring, most=60):
     return spaced
 
 
-def steps_from_bookmark(b, bookmark_path, site="test", most_points=60):
+def steps_from_bookmark(b, bookmark_path, site="main", most_points=60):
     """A Step file (as text) whose steps rebuild the session of a Bookmark file by hand from the Dataset's plain
     link: each layer added and set, the view found, each ROI drawn. The captions are plain first drafts."""
     st = bookmark_state(b)
@@ -1653,7 +1653,7 @@ class Session:
             btn = self.page.locator("xpath=//button[@aria-label='Help & Documentation']/preceding::button[1]")
         if not await btn.count() or await btn.is_disabled():
             raise StepFailed(self.step_no, "'Save and share current work' is switched off on this site for a visitor who "
-                             "is not signed in (the test site offers it)")
+                             "is not signed in")
         await self.click(btn, "Save and share current work", "Save as a Bookmark", shown=shown)
         dlg = self.page.locator('[role="dialog"]').last
         boxes = dlg.locator('input[type="text"], input:not([type]), textarea:not([aria-hidden="true"])')

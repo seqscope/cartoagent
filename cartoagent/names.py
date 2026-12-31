@@ -6,7 +6,7 @@
 A Model fitted jointly on a Multi-sample dataset has one Sample-independent table (its Factors mean the same in
 every Sample); a Model fitted on one Sample alone keeps a per-Sample table.
 
-- status is draft, approved or rejected (any letter case: miniagent wrote DRAFT). Older 5-column tables without
+- status is draft, approved or rejected (any letter case: the earlier analysis wrote DRAFT). Older 5-column tables without
   evidence_source are read as is.
 - runbook.yaml wires the tables in: `names: {<alias>: {<model>: names/<alias>.<model>.tsv}}`. A key
   '<alias>/<sample>' holds the tables of per-Sample cell models (their cluster K differ between Samples); a model
@@ -40,7 +40,7 @@ SOURCE_HELP = {"K": "no name: the label number", "alias_ai": "Catalog AI alias (
                "DRAFT)", "catalog_alias": "Catalog manual alias", "runbook": "the Runbook's Names table",
                "override": "--names LAYER:TSV"}
 EXPORT_FORMATS = {
-    # CartoScope's Upload Alias input (the alias TSV validated by the carto-ops alias upload)
+    # CartoScope's Upload Alias input (the alias TSV validated by the earlier alias upload)
     "cartoscope-alias": ("index", "alias"),
     # cartloader's manual alias table (the Catalog `alias` key, e.g. <model>-alias.tsv)
     "cartloader-alias": ("Name", "Alias"),

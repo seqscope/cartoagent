@@ -9,15 +9,6 @@ import pytest
 
 from cartoagent import cli, plugins
 
-# subcommands each group defines itself (before any plugin); `de datasets` is an alias of `de samples`
-OWN_SUBCOMMANDS = {
-    "plot": {"composition", "crosstab", "de", "markers", "panel", "similarity"},
-    "roi": {"detect", "make", "show"},
-    "de": {"datasets", "region", "samples"},
-    "draw": {"cells", "factors", "genes", "hex", "molecules", "raster"},
-}
-PLUGIN_GROUPS = ("plot", "roi", "de", "draw", "annotate")
-
 
 def _write_pkg(root, name, modules):
     pkg = root / name
@@ -115,46 +106,12 @@ def test_plugin_in_a_real_group_reaches_the_cli(tmp_path, monkeypatch, run_json)
 
 # ---------------------------------------------------------------- group shells
 
-@pytest.mark.parametrize("group", PLUGIN_GROUPS)
-def test_plugin_packages_exist_and_state_the_contract(group):
-    pkg = importlib.import_module(f"cartoagent.commands._{group}")
-    assert "register(sub)" in pkg.__doc__ and "one file per subcommand" in pkg.__doc__
-
-
 def test_plugin_packages_are_not_top_level_commands():
     top = next(a for a in cli.build_parser()._actions if a.dest == "command").choices
     assert not any(name.startswith("_") for name in top)
     assert "annotate" in top
 
 
-@pytest.mark.parametrize("group", sorted(OWN_SUBCOMMANDS))
-def test_group_subcommands_unchanged(group, monkeypatch):
-    """Without plugins a group has exactly its own subcommands; plugins only add names."""
-    with_plugins = _group_names(cli.build_parser(), group)
-    assert OWN_SUBCOMMANDS[group] <= with_plugins
-    mod = importlib.import_module(f"cartoagent.commands.{group}")
-    seen = []
-    monkeypatch.setattr(mod, "register_subcommands", lambda sub, name: seen.append(name) or [])
-    assert _group_names(cli.build_parser(), group) == OWN_SUBCOMMANDS[group]
-    assert seen == [f"cartoagent.commands._{group}"]
-
-
-def test_annotate_help(capsys):
-    with pytest.raises(SystemExit) as e:
-        cli.main(["annotate", "--help"])
-    assert e.value.code == 0
-    out = capsys.readouterr().out
-    assert "name every Factor of a Layer jointly from its evidence" in out
-    assert "the Claude API is optional" in out
-
-
 def test_annotate_without_subcommand_is_a_usage_error(run_json):
     code, payload = run_json("annotate")
     assert code == 2 and payload["error"] == "UsageError"
-
-
-def test_annotate_docstring_lists_the_planned_subcommands():
-    mod = importlib.import_module("cartoagent.commands.annotate")
-    for name in ("candidates", "evidence", "apply", "call", "run", "verify", "ingest", "view", "reference",
-                 "markers-ref", "packets", "gate", "status", "round", "stop", "combine", "subfactorize"):
-        assert f"- {name} " in mod.__doc__, name

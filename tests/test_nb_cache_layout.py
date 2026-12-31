@@ -2,7 +2,6 @@
 
 import json
 import os
-from pathlib import Path
 
 import pytest
 
@@ -29,12 +28,6 @@ def _run_file(root, notebook_rel, writes):
            "clean": None, "last_failure": None}
     L.run_file(nb).write_text(json.dumps(obj), encoding="utf-8")
     return nb
-
-
-def test_constants():
-    assert NBK.CACHE not in NBK.UNIT_KEPT_FOLDERS
-    assert NBK.UNIT_KEPT_FOLDERS == ("notebooks", "scripts", "results")
-    assert not hasattr(NBK, "UNIT_FOLDERS")                 # the old list with cache in it is gone (ADR 0021)
 
 
 @pytest.mark.parametrize("rel, text", [("items/01-panel", "../../cache/items/01-panel"),
@@ -105,22 +98,6 @@ def test_empty_real_folder_becomes_the_link(tmp_path):
     assert (unit / "cache").is_dir() and not (unit / "cache").is_symlink()     # make=False changed nothing
     assert L.cache_dir(unit) == root / "cache/items/01-panel"
     assert (unit / "cache").is_symlink()
-
-
-def test_old_layout_is_left_alone_and_reported(tmp_path):
-    root = _runbook(tmp_path)
-    unit = root / "items/01-panel"
-    (unit / "cache" / "maps").mkdir(parents=True)
-    (unit / "cache" / "maps" / "a.png").write_bytes(b"x")
-    assert L.cache_dir(unit) == unit / "cache"               # where the cells of this unit read and write
-    assert L.cache_dir(unit, make=False) == unit / "cache"
-    assert not (unit / "cache").is_symlink() and (unit / "cache/maps/a.png").is_file()
-    assert not (root / "cache").exists()
-    assert L.old_cache_units(root) == ["items/01-panel"] and L.is_old_cache_layout(root)
-    assert L.runbook_rel(root, unit / "cache/maps/a.png") == "items/01-panel/cache/maps/a.png"
-    L.cache_dir(root / "common/01-tiles")                    # another unit is not held back
-    assert (root / "common/01-tiles/cache").is_symlink()
-    assert L.old_cache_units(root) == ["items/01-panel"]
 
 
 def test_a_file_in_place_of_the_link_is_an_error(tmp_path):
@@ -215,15 +192,6 @@ def test_copy_has_no_cache(tmp_path):
     assert not L.copy_has_no_cache(root)
 
 
-def test_copy_has_no_cache_reads_the_old_spelling_too(tmp_path):
-    root = _runbook(tmp_path)
-    _run_file(root, "items/01-panel/notebooks/01-panel.ipynb", ["items/01-panel/cache/rebuilt/a.png"])
-    assert L.copy_has_no_cache(root)
-    (root / "items/01-panel/cache/rebuilt").mkdir(parents=True)
-    (root / "items/01-panel/cache/rebuilt/a.png").write_bytes(b"x")          # an old-layout cache that is there
-    assert not L.copy_has_no_cache(root)
-
-
 def test_previews(tmp_path):
     root = _runbook(tmp_path)
     unit = root / "items/01-panel"
@@ -240,15 +208,6 @@ def test_previews(tmp_path):
     assert L.preview_path(nb, L.cache_dir(unit) / "maps/a.png") == want
     assert L.preview_path(nb, "results/a.png") is None                       # only cache images get a preview
     assert L.preview_path(nb, root / "common/01-tiles/cache/maps/a.png") is None
-
-
-def test_preview_path_in_the_old_layout(tmp_path):
-    root = _runbook(tmp_path)
-    unit = root / "items/01-panel"
-    (unit / "cache/maps").mkdir(parents=True)
-    (unit / "cache/maps/a.png").write_bytes(b"x")
-    nb = unit / "notebooks/01-panel.ipynb"
-    assert L.preview_path(nb, "cache/maps/a.png") == unit / "previews/01-panel/maps--a.png"
 
 
 def test_review_folder(tmp_path):

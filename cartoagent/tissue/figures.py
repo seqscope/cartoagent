@@ -1,7 +1,7 @@
 """Overview and zoom figures of a finished tissue-domain run (report only: reads the run's outputs, writes figures).
 
-Library behind `cartoagent tissue-domains figures` (cartoagent/commands/tissue_domains.py). Ported from carto-ops
-cartoops/td_figures.py (see PROVENANCE.tsv): drawn with cartoagent.plotting (sizes in mm, PDF + 300 dpi PNG) and
+Library behind `cartoagent tissue-domains figures` (cartoagent/commands/tissue_domains.py). Ported from the earlier analysis
+the earlier analysis code (see PROVENANCE.tsv): drawn with cartoagent.plotting (sizes in mm, PDF + 300 dpi PNG) and
 oriented with cartoagent.orient (`--orient` / `--rotate-deg`) instead of its own rot90 / flip list.
 
   overview.{pdf,png}  A Tissue regions (the record draw of the peel, or the tree's chosen lambda): coloured so that
@@ -62,7 +62,7 @@ GREY, BORDER, FAINT, FAINT_LINE = "#d9d8d0", "#6f6e67", "#ebeae4", "#c9c8c0"
 UNASSIGNED = "#8e1b6e"                   # unassigned tissue: solid plum; no region colour or grey uses it
 RESCUED = "#c0262d"                      # outline of rescued large domains
 LARGE_D, SMALL_D = "#eb6834", "#2a78d6"  # panel D
-#: Figure choices (CONVENTION: carto-ops td_figures defaults; display only, no statistical meaning).
+#: Figure choices (CONVENTION: the earlier td_figures defaults; display only, no statistical meaning).
 DEFAULTS = dict(zoom_mm=3.0, max_zooms=4, min_programs=5)
 NAMED_STATUSES = ("approved", "published")   # a name with another status is DRAFT
 MAP_MM, LEGEND_MM, MAX_MAP_H_MM = 78.0, 60.0, 105.0   # one map panel, its legend column, the tallest map

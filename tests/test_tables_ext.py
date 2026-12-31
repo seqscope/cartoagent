@@ -3,7 +3,7 @@
 
 Offline: synthetic Catalogs (tests/helpers/catalogs via test_dataset's `store`) and in-memory molecule tables in
 place of the punkst extraction (helpers.frames.patch_loaders). punkst prob-dot p-values run only when punkst is
-built. The Conditional checks are ported from carto-ops tests/test_conditional.py with its fixtures copied
+built. The Conditional checks are ported from the earlier analysis code with its fixtures copied
 verbatim below (COND_TSV, COND_ROIS); they now run through summaries.pseudobulk(hard=True) /
 summaries.pseudobulk_long on a molecule table built per ROI the way load_molecules builds it.
 """
@@ -34,9 +34,9 @@ def _read(path, empty_genes=False):
     return pd.read_csv(path, sep="\t")
 
 
-# ---------------------------------------------------------------- Conditional (ported from carto-ops)
+# ---------------------------------------------------------------- Conditional (ported from the earlier analysis)
 
-# carto-ops tests/fixtures/conditional_transcripts.tsv (verbatim)
+# the earlier analysis code (verbatim)
 COND_TSV = """X\tY\tother-f4-p18-a6_K1\tother-f4-p18-a6_P1\tdemo-f8-p18-a6_K1\tz_location\tcount\tdemo-f8-p18-a6_P1\tcell_id\tgene
 2.0\t2.0\t1\t0.5\t3\t11.0\t1\t0.900000\tUNASSIGNED\tGapdh
 3.0\t3.0\t1\t0.5\t3\t11.0\t1\t0.500000\tUNASSIGNED\tGapdh
@@ -49,7 +49,7 @@ COND_TSV = """X\tY\tother-f4-p18-a6_K1\tother-f4-p18-a6_P1\tdemo-f8-p18-a6_K1\tz
 10.0\t5.0\t2\t0.5\t7\t11.0\t1\t0.300000\tUNASSIGNED\tSpp1
 """
 
-# carto-ops tests/fixtures/conditional_rois.geojson (verbatim)
+# the earlier analysis code (verbatim)
 COND_ROIS = {"type": "FeatureCollection", "features": [
     {"type": "Feature", "properties": {"title": "A", "color": "#FF4444"},
      "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]}},
@@ -370,8 +370,9 @@ def test_crosstab_pool_samples_refusals(run_json, store, multi):
                        "--b", "xr-cell", "-o", out)
     assert code == 3 and p["choices"] == ["a", "b"] and "each Sample alone" in p["message"]
     assert "t12-f5" in p["message"] and not multi["calls"]["molecules"]
-    code, p = run_json("crosstab", "-d", "toy-multi", "--samples", "a,b", "--a", "t12-f3", "--b", "t12-f5", "-o", out)
-    assert code == 4 and "--pool-samples" in p["message"]
+    # 2026-12-30: --samples alone now stacks the Samples (tests/test_parts.py); --pool-samples still needs --samples
+    code, p = run_json("crosstab", "-d", "toy-multi", "--pool-samples", "x", "--a", "t12-f3", "--b", "t12-f5", "-o", out)
+    assert code == 4 and "--samples" in p["message"]
     code, p = run_json("crosstab", "-d", "toy-multi", "-s", "a", "--samples", "a,b", "--pool-samples", "x",
                        "--a", "t12-f3", "--b", "t12-f5", "-o", out)
     assert code == 4 and "--sample" in p["message"]

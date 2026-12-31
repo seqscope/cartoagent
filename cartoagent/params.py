@@ -18,16 +18,16 @@ Two formats are read:
            note: "optional free text"
 
    A long-form entry is a mapping with ``value``, ``class`` and ``source`` (``note`` optional; ``provenance``, a
-   carto-ops style "CLASS: free text" string, may replace ``class``; when both are given, the provenance must start
+   the earlier style "CLASS: free text" string, may replace ``class``; when both are given, the provenance must start
    with the same class word). A bare value must be a scalar or a list: an
    object value is written in the long form, so a typo such as ``vlaue`` is refused, not read as a value. Keys that
    start with ``_`` inside a module are comments; a top-level ``_`` key whose value is not a mapping is a comment.
 
-2. A carto-ops profile directory, read unchanged: one ``<module>.json`` fragment per module (other files ignored),
+2. a profile directory, read unchanged: one ``<module>.json`` fragment per module (other files ignored),
    each mapping a key to ``{"value", "provenance", "source"[, "note"]}``, where ``provenance`` starts with a class
-   word. Bare values and a ``class`` field are refused there, as carto-ops refused them.
+   word. Bare values and a ``class`` field are refused there, as the earlier analysis refused them.
 
-Provenance and note stay separate fields everywhere (entries, ``rows()``, ``report()``): a carto-ops entry often
+Provenance and note stay separate fields everywhere (entries, ``rows()``, ``report()``): an earlier entry often
 has both, and neither is dropped.
 
 Classes: TUNED (tuned on named data), NULL (a data-internal null), DECLARED (a dataset or run input), INHERITED (a
@@ -72,7 +72,7 @@ CLASSES = ("TUNED", "NULL", "DECLARED", "INHERITED", "DRAFT", "RULING", "CONVENT
 
 ENTRY_FIELDS = ("value", "class", "provenance", "source", "note")
 
-#: The fields of a carto-ops profile fragment entry: no 'class', as carto-ops refused it.
+#: The fields of a profile fragment entry: no 'class', as the earlier analysis refused it.
 FRAGMENT_FIELDS = ("value", "provenance", "source", "note")
 
 ORIGINS = ("flag", "params-file", "default", "unmeasured")
@@ -299,7 +299,7 @@ def read_file(path):
 
 
 def read_fragment(path, module):
-    """One carto-ops profile fragment (<module>.json) -> {key: entry}."""
+    """One profile fragment (<module>.json) -> {key: entry}."""
     where = str(path)
     frag = _parse(path)
     if not isinstance(frag, dict):
@@ -313,7 +313,7 @@ def read_fragment(path, module):
 
 
 def read_dir(path):
-    """A carto-ops profile directory: every <module>.json in it (README.md and other files ignored)."""
+    """a profile directory: every <module>.json in it (README.md and other files ignored)."""
     path = Path(path)
     data = {}
     for fn in sorted(os.listdir(path)):
@@ -328,7 +328,7 @@ def read_dir(path):
 
 
 def read(path, base_dir=None):
-    """A Parameter file or a carto-ops profile directory -> {module: {key: entry}}. A relative path resolves
+    """A Parameter file or a profile directory -> {module: {key: entry}}. A relative path resolves
     against ``base_dir`` when given (a config file's directory), else the current directory."""
     p = Path(os.path.expanduser(str(path)))
     if not p.is_absolute() and base_dir is not None:
@@ -384,7 +384,7 @@ class Params:
 
     def rows(self, module=None):
         """One row per value: module key value class source file provenance note (for `params show`).
-        provenance and note are kept apart ("" when absent): a carto-ops entry often has both."""
+        provenance and note are kept apart ("" when absent): an earlier entry often has both."""
         out = []
         for m in self.modules():
             if module is not None and m != module:
@@ -477,6 +477,6 @@ def add_params_arg(p):
     """Add the standard repeatable `--params FILE|DIR` option to an argparse parser."""
     p.add_argument("--params", action="append", default=[], metavar="FILE|DIR",
                    help="Parameter file (YAML or JSON {module: {key: value | {value, class, source}}}) or a "
-                        "carto-ops profile directory, kept in the Runbook. Repeatable: a later file overrides an "
+                        "profile directory, kept in the Runbook. Repeatable: a later file overrides an "
                         "earlier one per value. A flag given on the command line overrides both.")
     return p

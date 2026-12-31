@@ -29,7 +29,7 @@ own numpy matching and order are used by its script. The sums of the spatial co-
 add_spatial, spatial_agreement) are lite's too. Model loading (Aliases, Multi-sample datasets), the join of two
 decodes read apart (joined_decodes, the Routes), punkst's p-values and the cache stay here.
 
-Defaults (--metric cosine --transform none) were chosen in miniagent against spatial co-occurrence on
+Defaults (--metric cosine --transform none) were chosen in the earlier analysis against spatial co-occurrence on
 kidney data (two fits of the same tissue): the most similar B factor agreed with the spatially most
 co-occurring one more often than with the other transforms.
 
@@ -260,7 +260,7 @@ def joint_route(a, la, b, lb, source="auto"):
     (molecules.choose_source exits 4 for a side that cannot take it). 'auto': each side's auto Route when they
     agree; when they differ (e.g. a Run directory against a remote Catalog), both sides on 'pmtiles' (logged),
     and exit 4 when one side cannot be read from PMTiles (a decode found only in a Run directory's fic/).
-    New in cartoagent: miniagent compare.py joined_decodes read each side on its own default route."""
+    New in cartoagent: the earlier analysis code joined_decodes read each side on its own default route."""
     from cartoagent import molecules as M   # lazy: data layer
     if source != "auto":
         M.choose_source(a.ds, [la], source)

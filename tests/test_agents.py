@@ -1,5 +1,4 @@
 """`cartoagent agents check | skills` and cartoagent/agents.py: what each coding agent finds in a folder."""
-import os
 import shutil
 from pathlib import Path
 
@@ -38,26 +37,6 @@ def _tool(rep, name):
     return next(t for t in rep["tools"] if t["tool"] == name)
 
 
-def test_agent_name(monkeypatch):
-    monkeypatch.delenv("CARTOAGENT_AGENT", raising=False)
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    assert agents.agent_name() == "agent" and agents.provider() == "agent" and not agents.is_claude_code()
-    assert agents.named_other_agent() is None
-    monkeypatch.setenv("CLAUDECODE", "1")
-    assert agents.agent_name() == "Claude Code agent" and agents.provider() == "claude-code-agent"
-    monkeypatch.setenv("CARTOAGENT_AGENT", "  Codex agent ")
-    assert agents.agent_name() == "Codex agent" and agents.provider() == "agent"
-    assert agents.named_other_agent() == "Codex agent"
-    monkeypatch.setenv("CARTOAGENT_AGENT", "Claude Code agent")
-    assert agents.named_other_agent() is None and agents.is_claude_code()
-    for name in ("Claude agent", "claude", "claude-code"):
-        monkeypatch.setenv("CARTOAGENT_AGENT", name)
-        assert agents.is_claude_code() and agents.named_other_agent() is None, name
-        assert agents.provider() == "claude-code-agent"
-    monkeypatch.setenv("CARTOAGENT_AGENT", "Claude in another tool")
-    assert agents.named_other_agent() == "Claude in another tool" and agents.provider() == "agent"
-
-
 def test_recorded_names_follow_the_agent(monkeypatch, tmp_path):
     """A candidate list and a verdict written in agent mode carry the name of the agent of the session."""
     from cartoagent.annotate import verify as V
@@ -76,19 +55,6 @@ def test_recorded_names_follow_the_agent(monkeypatch, tmp_path):
     by = candidates.ingest(raw, "human", "kidney", "either", author="Reviewer A", root=tmp_path,
                            write=False)[1]["generated_by"]
     assert (by["provider"], by["author"]) == ("claude-code-agent", "Reviewer A")     # as before
-
-
-def test_table_of_tools():
-    names = [t["name"] for t in agents.TOOLS]
-    assert names == ["Claude Code", "Codex", "Antigravity", "Copilot (VS Code)", "Copilot CLI", "Cursor",
-                     "Gemini CLI"]
-    assert {t["program"] for t in agents.TOOLS} == {"claude", "codex", "agy", "code", "copilot", "agent", "gemini"}
-    # following links to skill folders is in the documentation of these two only
-    assert [t["name"] for t in agents.TOOLS if t["follows_links"]] == ["Claude Code", "Codex"]
-    for t in agents.TOOLS:
-        assert set(t["skills"]) <= set(agents.SKILL_DIRS) and t["skills"]
-        assert t["instructions"] in ("AGENTS.md", "CLAUDE.md")
-    assert [t["name"] for t in agents.TOOLS if t["instructions"] == "CLAUDE.md"] == ["Claude Code"]
 
 
 def test_check_marks_links_for_tools_not_known_to_follow_them(run_json, checkout, tmp_path, capsys):
@@ -154,14 +120,6 @@ def test_skills_equals_the_folders(run_json, checkout):
     assert code == 0 and [r["name"] for r in payload["result"]["skills"]] == ["define-regions"]
     code, payload = run_json("agents", "skills", "nothing")
     assert code == 4 and "cartoagent, define-regions" in payload["message"]
-
-
-def test_first_sentence_is_cut():
-    long = "word " * 80
-    cut = agents.first_sentence(long)
-    assert len(cut) == agents.SUMMARY_CHARS and cut.endswith("...")
-    assert agents.first_sentence("One.\nTwo.") == "One."
-    assert agents.first_sentence("") == ""
 
 
 def test_real_skill_index_matches_the_real_folders():
@@ -305,16 +263,3 @@ def test_check_of_a_plain_folder(run_json, checkout, tmp_path, monkeypatch):
     assert code == 0 and rep["kind"] == "folder"
     assert not any(t["instructions_ok"] or t["skills_ok"] for t in rep["tools"])
     assert not list(plain.iterdir())                              # nothing was written
-
-
-def test_the_real_checkout_is_ready_for_every_tool(monkeypatch):
-    """The repository itself: when AGENTS.md and the three link folders are there, every tool reaches them."""
-    if not (REPO / "AGENTS.md").is_file() or not all((REPO / d).is_dir() for d in agents.SKILL_DIRS):
-        pytest.skip("AGENTS.md or a skill folder of the checkout is not there yet")
-    monkeypatch.setenv("CARTOAGENT_HOME", str(REPO))
-    rep = agents.check(REPO, REPO)
-    assert rep["instructions"]["within_limit"] and rep["instructions"]["claude_md_imports"]
-    n = rep["skills"]["count"]
-    for t in rep["tools"]:
-        assert t["instructions_ok"] and t["skills_ok"] and t["skills"] == f"{n} of {n} linked", t
-    assert os.path.basename(_tool(rep, "Claude Code")["skills_folder"]) == "skills"

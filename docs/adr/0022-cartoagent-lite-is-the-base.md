@@ -9,7 +9,7 @@ Two packages serve two ways of working, and one is a subset of the other.
   Claude Code on the web, and Cowork) and, since 2026-12-02, also for OpenAI Codex (its `AGENTS.md`, the skill
   links in `.agents/skills/`, and a Codex plugin manifest and marketplace; lite's README, *Use with Codex*). It
   works on Datasets deployed in CartoStore and on other
-  public resources reached over https. It replaces carto-ops, which gets no more changes.
+  public resources reached over https. It replaces the earlier code base it grew from, which gets no more changes.
 - **cartoagent** is a package that is installed, for Claude Code, Codex or Gemini on a laptop or an HPC
   server. It holds cartoagent-lite as a git submodule and adds what needs a server or a kept analysis: model
   fits and pipelines, Runbooks, notebooks, Records, Display items and Reports.
@@ -207,8 +207,7 @@ both packages accept; a script tells v0.1.6 by one option of a sub-command's `--
 
 ## Steps
 
-1. Rename carto-ops to cartoagent-lite (`cartoops` to `cartoagent_lite`, `CARTOOPS_*` to
-   `CARTOAGENT_LITE_*`), importable on its own. Done; its 39 test files pass unchanged.
+1. Rename the earlier code base to cartoagent-lite (package `cartoagent_lite`, variables `CARTOAGENT_LITE_*`), importable on its own. Done; its 39 test files pass unchanged.
 2. Add cartoagent-lite to cartoagent as a submodule. Done: it is at `lite/`.
 3. Carry one skill all the way through as the worked example (section-identification): one function in
    lite, cartoagent calling it, one `SKILL.md`, two commands files, the build step. Done.
@@ -286,6 +285,7 @@ both packages accept; a script tells v0.1.6 by one option of a sub-command's `--
 - **What lies around a factor is punkst's measurement, wrapped once** (2026-12-02): `cartoagent_lite/shell_surface.py` runs `punkst tile-op --shell-surface` on a Dataset's molecule file (whole Sample, a box or ROIs), takes lengths in µm, and writes tidy tables, plain figures and a settings file (`punkst_run.shell_surface_args`); neither package counts factor-to-factor proximity a second time, and cartoagent has no command for it and uses this script (skill `characterize-programs`).
 - **Genes by the distance to structures are in lite** (2026-12-02): `cartoagent_lite/distance_profile.py` holds the grid, the structures and their distance fields, the units, the band profile and the draws of the shuffled null of `profile distance`, with numpy image steps that give what scipy.ndimage gives, structures also as polygons (ROI files or punkst's factor outlines), and a script for one region with stated defaults for the values tuned on one study; the trend test and the empirical p moved to `stat_tests.py`. `profile distance` calls them with scipy's image steps and sparse counts; on a public pancreas Dataset its files are what they were but for 3 to 4 p-values far in the tail in the sixth digit. Whole Samples, cells as units, covariates, the other estimates, shape fits, `profile band` and `profile meta` stay in cartoagent.
 - **Views across Samples are in lite** (2026-12-02): `cartoagent_lite/sample_views.py` picks one window per Sample of a Multi-sample dataset where a program is strongest (hexagons; `box_sum` and `pick_windows` moved from `cartoagent/roi.py`, which now calls them), draws every window at one scale with `overlay.py` into one grid, and draws the whole section of one Sample at a coarse scale with boxes as locators (skill `spatial-maps`). A whole Sample drawn from its molecules, hosts and gene scores of the window search, panels and Records stay in cartoagent.
+- **Four new analyses start in lite** (2026-12-30): `edge_profile.py` (labels by the signed distance from an edge: `profile edge`, and the label panels of `plot profile`), `explained.py` (how much of the gene changes the label composition explains: `explained`), the masks, parts of a region, holes, overlapping regions put together, relative shares and tables of several Samples in `molecules.py` and `composition.py` (`composition`, `crosstab`, `pseudobulk`; the mask also in `profile edge`), and the charts of `plots.py` (`plot table`). Hexagons and cells as units, the platform's outline tables, Parameter files, Figure specs and Records stay in cartoagent.
 
 ## Open
 

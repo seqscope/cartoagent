@@ -21,6 +21,7 @@ import yaml
 
 from cartoagent import runbook as rbmod, tools
 from cartoagent.annotate import evidence as E, scheme as S
+from helpers import live
 from helpers.catalogs import make_multi, make_single, model_genes, sample_folders, write_model_tables
 from helpers.frames import fake_molecules, patch_loaders
 
@@ -266,7 +267,7 @@ def test_external_without_profiles_uses_pmtiles_pseudobulk(single, run_json, mon
 
 
 def test_refresh_re_extracts_cached_inputs(single, run_json, monkeypatch):
-    """--refresh (miniagent `annotate evidence --refresh`) reaches every extract: the PMTiles pseudobulk and the
+    """--refresh (the earlier `annotate evidence --refresh`) reaches every extract: the PMTiles pseudobulk and the
     context region's molecules; without it the cache is reused."""
     cat = yaml.safe_load((single / "catalog.yaml").read_text())
     cat["assets"]["factors"].append({"id": "scres", "decode_id": "scres", "rgb": "t12-f6-rgb.tsv"})
@@ -487,8 +488,8 @@ def test_single_sample_flag_on_multi(multi, run_json):
 
 # ---------------------------------------------------------------- public CartoStore Catalogs (network)
 
-BULL = "xenium-human-kidney-igan-bull2024-20260516"
-MULTI = "xenium-human-kidney-igan-healthy-multisample-20260717"
+BULL = live.BULL2024
+MULTI = live.MULTISAMPLE
 
 
 @pytest.fixture

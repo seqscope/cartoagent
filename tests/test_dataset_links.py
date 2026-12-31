@@ -2,7 +2,7 @@
 
 Offline: synthetic Catalogs under a fake bucket folder, served for https://toy-bucket.s3.amazonaws.com/<key> by a
 patched urlopen, and a local CartoStore index (CARTOAGENT_INDEX_URL) whose rows point at s3://toy-bucket/....
-The Sample-sheet tests port carto-ops-custom tests/test_ms_vetting.py (test_registry_and_yaml,
+The Sample-sheet tests port the earlier analysis code (test_registry_and_yaml,
 test_scope_unit_patient, test_dataset_resolution) to dataset.sample_metadata.
 """
 

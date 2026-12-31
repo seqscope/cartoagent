@@ -4,6 +4,8 @@
 # Build for this machine:   make docker          (or: docker build -t cartoagent:dev .)
 # Both architectures:       make docker-multiarch (docker buildx, linux/amd64 + linux/arm64)
 # The tools are built from the pinned extern/ submodules, so the image matches the checkout.
+# Licences: punkst is CC BY-NC 4.0 (non-commercial use only); the image keeps every tool's licence in
+# /opt/cartoagent/licenses/ and THIRD_PARTY_NOTICES.md beside the code. Share an image only on those terms.
 # Not in the image: private/, cache/, runbook results/ (.dockerignore), and no AWS CLI (docs/adr/0001).
 # No R either (docs/adr/0008): `de cells` runs only `--methods wilcox` here. Outside the image, the R methods use the
 # Rscript in CARTOAGENT_RSCRIPT (edgeR, limma) and CARTOAGENT_SEURAT_RSCRIPT (Seurat), else Rscript on PATH.
@@ -36,6 +38,19 @@ RUN set -eux; \
     mkdir -p /out/bin; \
     cp extern/punkst/bin/punkst extern/pmpoint/bin/pmpoint extern/spatula/bin/spatula extern/pmtiles/bin/pmtiles /out/bin/; \
     strip /out/bin/punkst /out/bin/pmpoint /out/bin/spatula || true
+# The licences of the tools and of the libraries built into them (THIRD_PARTY_NOTICES.md): every LICENSE, LICENCE,
+# COPYING and notice file of the submodules, kept at its path, and go-pmtiles' LICENSE for the version installed.
+RUN set -eux; \
+    mkdir -p /out/licenses/go-pmtiles; \
+    cd extern; \
+    find punkst pmpoint spatula -maxdepth 4 -type f -not -path '*/build/*' \
+        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'THIRD_PARTY_NOTICES*' \) \
+        -exec cp --parents {} /out/licenses/ \; ; \
+    test -f /out/licenses/punkst/LICENSE && test -f /out/licenses/pmpoint/LICENSE && test -f /out/licenses/spatula/LICENSE; \
+    PMTILES_VER="$(pmtiles/bin/pmtiles version | sed -n 's/^pmtiles \([0-9][0-9.]*\),.*/\1/p' | head -1)"; \
+    test -n "$PMTILES_VER"; \
+    curl -fsSL --retry 3 -o /out/licenses/go-pmtiles/LICENSE \
+        "https://raw.githubusercontent.com/protomaps/go-pmtiles/v${PMTILES_VER}/LICENSE"
 
 # ---------------------------------------------------------------- 2. runtime
 FROM ${UBUNTU} AS runtime
@@ -46,9 +61,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /usr/local/bin/uv
 COPY --from=tools /out/bin/ /usr/local/bin/
+COPY --from=tools /out/licenses/ /opt/cartoagent/licenses/
 
 WORKDIR /opt/cartoagent
-COPY pyproject.toml README.md LICENSE CONTEXT.md ./
+COPY pyproject.toml README.md LICENSE THIRD_PARTY_NOTICES.md PROVENANCE.tsv CONTEXT.md ./
 COPY cartoagent/ cartoagent/
 RUN uv venv --python /usr/bin/python3 /opt/venv \
     && uv pip install --python /opt/venv/bin/python --no-cache -e '.[lambda,llm]'

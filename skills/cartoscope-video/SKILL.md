@@ -119,7 +119,7 @@ The Report links the MP4; it never embeds it.
 Given a Bookmark file, the video shows how to reach the same session by hand from the Dataset's plain link: each
 layer added and set, each ROI drawn, the view found. `cartoagent video
 from-bookmark BOOKMARK.json -o STEPS.yaml` writes the Step file; rewrite its draft captions, then record on the
-test site (only that site gives a visitor a Bookmark file; never sign in). The record command compares the
+main site (never sign in). The record command compares the
 Bookmark file of the recording with the given one and prints the differences: list every one in the handover.
 An ROI drawn by hand differs from the given one by a few micrometres, and that is expected.
 

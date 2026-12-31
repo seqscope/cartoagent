@@ -65,7 +65,7 @@ def add_evidence_args(p):
     g.add_argument("--runbook", type=stripped, help="Runbook whose Aliases name Datasets")
     g.add_argument("--genes", type=int, default=None,
                    help="top and specific genes per label when read from the Catalog (default 12, INHERITED from "
-                        "carto-ops annotview k_top, as `annotate packets`; or markerref.gene_count in --params)")
+                        "the earlier annotview k_top, as `annotate packets`; or markerref.gene_count in --params)")
     p.add_argument("--ref", help="the Marker reference (.tsv or .json): also write the proposed reference diff")
     p.add_argument("--verdicts", help="the home check's pair_verdicts table (factor bed verdict [presence_v1] "
                                       "enrichment residency): home and abroad lights. Without it every light is "

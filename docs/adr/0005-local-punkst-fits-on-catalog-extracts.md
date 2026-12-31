@@ -19,7 +19,7 @@ run new punkst topic-model fits locally, or write SLURM sbatch files for them, f
   `--reproducible-init` is on by default, so a fit of record can be repeated.
 - Because a same-seed refit is then identical, repeated draws must use different seeds. The tissue-domain peel fits
   the residues of draw n with seeds (n-1)·S+1 to n·S for S seeds per round (draw 1: 1-3, draw 2: 4-6 for three
-  seeds); carto-ops ran both draws with seeds 1-3 and relied on run-to-run variation. Round 0 (the whole-slide seed
+  seeds); the earlier code ran both draws with seeds 1-3 and relied on run-to-run variation. Round 0 (the whole-slide seed
   fits) is shared by both draws.
 - punkst does the fitting (`topic-model`, `lda-transform`); cartoagent only prepares inputs, calls punkst and records
   the command lines in provenance ([0002](0002-four-tools-punkst-first.md)).

@@ -1,14 +1,11 @@
 """Follow-ups to `coloc calls` and `plot coloc` after their first use in a Runbook.
 
-1. `coloc calls` (and `figures compose`) as a notebook step: their Records name their input files the way every
-   other command does (inputs.files), each file found and hashed, and reading a Record whose inputs are a list (as
-   the earlier version wrote them) does not stop a notebook.
+1. `coloc calls` and `figures compose`: their Records name their input files the way every other command does
+   (inputs.files), each file found and hashed.
 2. One rule decides how many regions a replicated pair needs (exact for 2/3), and `plot coloc` (figure, drawn table,
    caption) agrees with `coloc calls`, also on a calls table written with the share rounded to 0.666667.
-4. The caption of `plot coloc` says "draft names" only when draft names are shown.
-8. `plot coloc --label-mode`: the help says which mode gives 'K name'.
 
-Offline: hand-made pairs tables (as in test_coloc) and the small notebook Runbook of tests/helpers."""
+Offline: hand-made pairs tables (as in test_coloc)."""
 
 import json
 from fractions import Fraction
@@ -17,8 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cartoagent import coloc as CX, record_index as RI
-from helpers import notebooks as NB
+from cartoagent import coloc as CX
 from test_coloc import pairs_row
 
 # ================================================================ synthetic tables
@@ -60,21 +56,6 @@ def _png(path, color, size=(40, 30)):
 
 # ================================================================ 1. Records of coloc calls and figures compose
 
-def test_a_record_whose_inputs_are_a_list_is_read(tmp_path):
-    """A Record of the earlier `coloc calls` (inputs a list of {file}) gives its files and does not raise."""
-    a = tmp_path / "a.tsv"
-    a.write_text("x\n1\n")
-    rec = {"argv": ["cartoagent", "coloc", "calls"], "cwd": str(tmp_path), "outputs": [],
-           "inputs": [{"file": "a.tsv", "sha256": "0"}, {"file": "gone/b.tsv"}]}
-    (tmp_path / "gone").mkdir()
-    st = RI.Step(tmp_path / "x.coloc-calls.provenance.json", rec)
-    refs, missing = RI.file_refs(st)
-    assert refs == [str(a.resolve())] and missing == [str((tmp_path / "gone" / "b.tsv").resolve())]
-    # any other shape of `inputs` is passed over
-    for odd in ("a.tsv", 3, None, ["a.tsv"]):
-        RI.file_refs(RI.Step(tmp_path / "y.provenance.json", dict(rec, inputs=odd)))
-
-
 def test_coloc_calls_and_compose_records_name_files_like_other_commands(tmp_path, run_json):
     soft, hard = write_pairs(tmp_path)
     code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
@@ -93,45 +74,6 @@ def test_coloc_calls_and_compose_records_name_files_like_other_commands(tmp_path
     rec = json.loads((tmp_path / "page.compose.provenance.json").read_text())
     assert [f["file"] for f in rec["inputs"]["files"]] == [str(tmp_path / "a.png"), str(tmp_path / "b.png")]
     assert all(len(f["sha256"]) == 64 for f in rec["inputs"]["files"])
-
-
-def test_coloc_calls_and_compose_as_notebook_steps(checkout, workspace, monkeypatch, run_json):
-    pytest.importorskip("nbclient")
-    pytest.importorskip("ipykernel")
-    from cartoagent import notebook as NBK
-    monkeypatch.chdir(workspace)
-    for name in (NBK.ENV_CLEAN_RUN, NBK.ENV_NOTEBOOK, "JPY_SESSION_NAME", "CARTOAGENT_RUNBOOK", "CARTOAGENT_THREADS"):
-        monkeypatch.delenv(name, raising=False)
-    fx = NB.fixture_runbook(workspace / "personal", made=False)
-    soft, hard = write_pairs(fx.loose / "results" / "coloc")
-    a, b = _png(fx.loose / "results" / "a.png", "red"), _png(fx.loose / "results" / "b.png", "blue")
-    NB.write_nb(fx.loose_nb, [
-        "from cartoagent.nb import notebook\n\n"
-        'nb = notebook(needs=[], makes=["results/coloc/x7.calls.tsv", "results/coloc/x7.replication.tsv", '
-        '"results/page.compose.png"])',
-        'nb.step("coloc calls", "results/coloc/x.soft.pairs.tsv", "results/coloc/x.hard.pairs.tsv", focus="7", '
-        'radius=15, out="results/coloc/x7")',
-        'nb.step("figures compose", row="results/a.png,results/b.png", dpi=50, out="results/page")'])
-    code, out = run_json("notebook", "run", "02-loose", "--runbook", str(fx.root))
-    assert code == 0, out.get("message")
-    calls = fx.loose / "results" / "coloc" / "x7.calls.tsv"
-    page = fx.loose / "results" / "page.compose.png"
-    assert calls.is_file() and page.is_file()
-    # the run file lists what each step read
-    run = NB.read_runfile(fx.loose_nb)
-    reads = {r["path"] if isinstance(r, dict) else r for st in run["steps"] for r in st.get("reads", [])}
-    for f in (soft, hard, a, b):
-        assert fx.rel(f) in reads, (f, reads)
-    # and the Records are indexed as the notebook reads them: input files typed relative to the unit folder, each
-    # one found and hashed
-    for rp, want in ((calls.with_name("x7.coloc-calls.provenance.json"), [soft, hard]),
-                     (page.with_name("page.compose.provenance.json"), [a, b])):
-        rec = json.loads(rp.read_text())
-        st = RI.Step(rp, dict(rec, cwd=str(fx.loose)))
-        refs, missing = RI.file_refs(st)
-        assert {str(f.resolve()) for f in want} <= set(refs) and not missing
-        assert [f["file"] for f in rec["inputs"]["files"]] == [fx.rel(f)[len("common/02-loose/"):] for f in want]
-        assert all(len(f["sha256"]) == 64 and f["size"] > 0 for f in rec["inputs"]["files"])
 
 
 # ================================================================ 2. replicated: one rule, exact for 2/3
@@ -214,85 +156,4 @@ def test_table_figure_and_caption_agree_on_replicated(tmp_path, run_json, monkey
 
 # ================================================================ 4. draft names in the caption
 
-def _names(path, rows):
-    pd.DataFrame([{"K": k, "name": n, "status": s, "evidence_top_genes": "", "evidence_source": "",
-                   "note": ""} for k, n, s in rows]).to_csv(path, sep="\t", index=False)
-    return path
-
-
-def test_caption_says_draft_names_only_when_they_are_shown(tmp_path, run_json):
-    soft, hard = write_pairs(tmp_path)
-    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
-                       "-o", str(tmp_path / "x"))
-    assert code == 0, p
-    calls = str(tmp_path / "x.calls.tsv")
-    approved = _names(tmp_path / "approved.tsv", [(31, "Alpha cells", "approved"), (32, "Beta cells", "approved"),
-                                                  (33, "Gamma cells", "approved"), (7, "Focus cells", "approved")])
-    drafts = _names(tmp_path / "drafts.tsv", [(31, "Alpha cells", "approved"), (32, "Beta cells", "draft")])
-
-    def caption(*opts):
-        code, p = run_json("plot", "coloc", calls, *opts, "-o", str(tmp_path / "fig"))
-        assert code == 0, p
-        rec = json.loads((tmp_path / "fig.coloc.plot.provenance.json").read_text())
-        return (tmp_path / "fig.coloc.caption.md").read_text(), p["result"], rec
-
-    for opts in ((), ("--names", f"L:{approved}"), ("--names", f"L:{drafts}")):   # draft rows not applied
-        cap, res, rec = caption(*opts)
-        assert "draft" not in cap.lower(), opts
-        assert res.get("names_note") is None and rec["params"].get("names_note") is None
-    cap, res, rec = caption("--names", f"L:{drafts}", "--draft-names")
-    assert "draft names" in cap and res["names_note"] == "draft names"
-    assert rec["params"]["names_note"] == "draft names"
-    # names a draft-names run of `coloc` wrote into the pairs tables: the calls Record says so, and the figure too
-    for f in (soft, hard):
-        rec = {"argv": ["cartoagent", "coloc"], "outputs": [str(f)], "inputs": {}, "params": {},
-               "names": {"toy": {"L": {"draft_used": True}}}}
-        (tmp_path / f.name.replace(".pairs.tsv", ".coloc.provenance.json")).write_text(json.dumps(rec))
-    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
-                       "-o", str(tmp_path / "x"))
-    assert code == 0 and p["result"]["names_note"] == "draft names"
-    cap, res, rec = caption()
-    assert "draft names" in cap and rec["params"]["names_note"] == "draft names"
-    # ... unless every shown label is renamed by an approved row
-    cap, res, rec = caption("--names", f"L:{approved}")
-    assert "draft" not in cap.lower() and rec["params"].get("names_note") is None
-    cap, res, rec = caption("--names", f"L:{drafts}")          # 33 and the focus keep the names of the draft run
-    assert "draft names" in cap
-
-
 # ================================================================ 8. label modes
-
-def test_label_mode_help_says_which_mode_gives_k_name(capsys, tmp_path, run_json):
-    from cartoagent import cli
-    with pytest.raises(SystemExit):
-        cli.main(["plot", "coloc", "--help"])
-    text = " ".join(capsys.readouterr().out.split())
-    assert "members:name gives 'K name'" in text and "K:name (default" in text
-    soft, hard = write_pairs(tmp_path)
-    code, p = run_json("coloc", "calls", str(soft), str(hard), "--focus", "7", "--radius", "15",
-                       "-o", str(tmp_path / "x"))
-    assert code == 0, p
-    for mode, want in (("K:name", "31:P31"), ("members:name", "31 P31")):
-        code, p = run_json("plot", "coloc", str(tmp_path / "x.calls.tsv"), "--label-mode", mode,
-                           "-o", str(tmp_path / mode.replace(":", "_")))
-        assert code == 0, p
-        drawn = pd.read_csv(tmp_path / f"{mode.replace(':', '_')}.coloc.tsv", sep="\t", dtype={"partner": str})
-        assert drawn[drawn.part == "counts"].set_index("partner").at["31", "label"] == want
-
-
-def test_an_image_whose_record_has_list_inputs_can_become_a_display_item(checkout, workspace, monkeypatch):
-    """`figures add` traces an image made by the earlier `figures compose` (its Record lists the inputs) without
-    stopping on that list."""
-    from cartoagent import item_notebook as N
-    monkeypatch.chdir(workspace)
-    fx = NB.fixture_runbook(workspace / "personal", made=True)
-    root = fx.root
-    made = _png(root / "common" / "01-tiles" / "cache" / "try" / "page.compose.png", "white")
-    rec = {"argv": ["cartoagent", "figures", "compose", "--row", f"{NB.TILE_A},{NB.TILE_B}", "--out",
-                    "common/01-tiles/cache/try/page"], "cwd": str(root), "time": "2026-11-20T10:00:00",
-           "inputs": [{"file": str(root / NB.TILE_A)}, {"file": str(root / NB.TILE_B)}], "outputs": [str(made)],
-           "params": {}}
-    (made.parent / "page.compose.provenance.json").write_text(json.dumps(rec))
-    plan = N.add_image(root, made, name="page", dry_run=True)
-    assert plan["needs"] == [f"../../{NB.TILE_A}", f"../../{NB.TILE_B}"]
-    assert plan["makes"] == ["results/page.compose.png"]

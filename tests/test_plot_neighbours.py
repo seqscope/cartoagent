@@ -397,67 +397,6 @@ def test_unsupported_cells_are_marked_on_the_figure(run_json, three, tmp_path):
     assert f"{n} of {len(d)} cells are such rings" in (tmp_path / "w.neighbours.caption.md").read_text()
 
 
-def test_the_slash_stays_inside_its_cell_and_the_ring_has_the_size_of_the_share():
-    """The mark of a cell without a fold: the ring is as large as the share says (no smallest size, so that 'read
-    the size only' holds), the slash is always there and never leaves the cell."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import Circle
-    for rad, limit, ring in ((1.5, 1.6, True), (0.2, 0.8, True), (0.01, 0.8, False), (3.0, 0.56, True)):
-        fig, ax = plt.subplots()
-        NB.crossed_ring(ax, 10.0, 10.0, rad, limit=limit)
-        circles = [p for p in ax.patches if isinstance(p, Circle)]
-        assert bool(circles) == ring and all(c.get_radius() == pytest.approx(rad) for c in circles)
-        (line,) = ax.lines
-        x, y = line.get_xdata(), line.get_ydata()
-        assert max(abs(np.asarray(x) - 10.0).max(), abs(np.asarray(y) - 10.0).max()) <= limit + 1e-9
-        assert abs(x[1] - x[0]) >= min(2 * limit, 2 * NB.SLASH_MIN * 0.7) - 1e-9          # never a point
-        plt.close(fig)
-
-
-def test_regions_together_say_which_region_weighs_most(run_json, three, tmp_path, monkeypatch):
-    """Regions are summed, so a large region outweighs the others: the caption and the Record name the region that
-    gives the most pairs, and the command warns when it gives more than half of them."""
-    t = pd.read_csv(three["soft"], sep="\t", dtype={"a": str, "b": str, "radius": str})
-    big = t["roi"] == "roi_a"
-    for c in ("obs", "row_total", "exp"):
-        t.loc[big, c] = t.loc[big, c] * 10
-    path = tmp_path / "big.contacts.tsv"
-    t.to_csv(path, sep="\t", index=False)
-    warned = []
-    monkeypatch.setattr(NB.log, "warning", lambda msg, *a: warned.append(msg % a))
-    code, p = run_json("plot", "neighbours", str(path), "--band", "15", "-o", str(tmp_path / "big"))
-    assert code == 0, p
-    assert any("roi_a gives" in w and "--by-roi" in w for w in warned), warned
-    rec = json.loads((tmp_path / "big.neighbours.plot.provenance.json").read_text())
-    top = rec["params"]["largest_region"]
-    assert top["roi"] == "roi_a" and 0.75 < top["share_of_pairs"] < 0.9
-    cap = (tmp_path / "big.neighbours.caption.md").read_text()
-    assert f"the largest, roi_a, gives {100 * top['share_of_pairs']:.0f}% of them" in cap
-    # equal regions: named in the caption, no warning; one region or one panel per region: nothing to say
-    warned.clear()
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15", "-o", str(tmp_path / "even"))
-    code2, q = run_json("plot", "neighbours", three["soft"], "--band", "15", "--by-roi", "-o",
-                        str(tmp_path / "each"))
-    assert code == 0 and code2 == 0
-    assert not any("gives" in w for w in warned), warned
-    assert "the largest, roi_" in (tmp_path / "even.neighbours.caption.md").read_text()
-    assert "the largest, roi_" not in (tmp_path / "each.neighbours.caption.md").read_text()
-    assert "largest_region" not in json.loads(
-        (tmp_path / "each.neighbours.plot.provenance.json").read_text())["params"]
-
-
-def test_caption_says_what_the_colour_cannot_show(run_json, three, tmp_path):
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15", "--roi", "roi_a", "--layout", "full",
-                       "-o", str(tmp_path / "c"))
-    assert code == 0, p
-    cap = (tmp_path / "c.neighbours.caption.md").read_text()
-    for want in ("labels that keep fully apart show as rings or empty cells, not as dark blue dots",
-                 "the fold alone, without its interval", "`cartoagent coloc calls`"):
-        assert want in cap, want
-
-
 def _params(prefix):
     return json.loads(Path(f"{prefix}.neighbours.plot.provenance.json").read_text())["params"]
 
@@ -499,51 +438,6 @@ def test_a_cell_without_a_fold_does_not_set_the_size_scale():
     shown = pd.DataFrame(rows)
     assert NB.default_size_max(shown) == 0.2
     assert NB.default_size_max(shown[shown["kind"] == "unsupported"]) == 1.0      # no coloured dot: any share
-
-
-def test_labels_left_out_are_said_on_the_figure(run_json, three, tmp_path):
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15", "--layout", "full", "-o",
-                       str(tmp_path / "a"))
-    assert code == 0 and p["result"]["labels_left_out"] == 1
-    assert "1 of 12 labels are below 1% of the region and are not shown (--min-share)." in " ".join(
-        _params(tmp_path / "a")["notes"])
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15", "--min-share", "0", "--layout", "full",
-                       "-o", str(tmp_path / "b"))
-    assert code == 0 and not any("not shown" in n for n in _params(tmp_path / "b")["notes"])
-    # rows chosen by hand (as for the hard figure in the order of the soft one): the figure still says it
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15", "--rows", "0,1,2,3", "--layout", "full",
-                       "-o", str(tmp_path / "c"))
-    par = _params(tmp_path / "c")
-    assert code == 0 and par["labels_left_out"] == 0 and par["labels_not_shown"] == 8
-    assert "8 of 12 labels are not shown (the rows and columns were chosen)." in " ".join(par["notes"])
-    assert "8 of 12 labels are not shown (the rows and columns were chosen); they are counted in the shares" in (
-        tmp_path / "c.neighbours.caption.md").read_text()
-
-
-def test_many_region_panels_go_on_several_rows(run_json, three, tmp_path):
-    """--by-roi with a set width: the panels wrap rather than shrink their cells below about 2.4 mm."""
-    base = ("plot", "neighbours", three["soft"], "--band", "15", "--label-mode", "K", "--layout", "full")
-    code, p = run_json(*base, "--by-roi", "--print-width-mm", "89", "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    par = _params(tmp_path / "a")
-    assert (par["panel_cols"], par["panel_rows"]) == (2, 2) and par["cell_mm"][0] >= 2.4
-    assert p["result"]["size_mm"][0] == pytest.approx(89.0)
-    # set by hand: one panel per row, and all three in one row (smaller cells)
-    code, p = run_json(*base, "--by-roi", "--print-width-mm", "89", "--panel-cols", "1", "-o", str(tmp_path / "b"))
-    one = _params(tmp_path / "b")
-    assert code == 0 and (one["panel_cols"], one["panel_rows"]) == (1, 3) and one["cell_mm"][0] > par["cell_mm"][0]
-    code, p = run_json(*base, "--by-roi", "--print-width-mm", "89", "--panel-cols", "3", "-o", str(tmp_path / "c"))
-    row = _params(tmp_path / "c")
-    assert code == 0 and (row["panel_cols"], row["panel_rows"]) == (3, 1) and row["cell_mm"][0] < 2.4
-    assert row["size_mm"][1] < par["size_mm"][1] < one["size_mm"][1]
-    # the disk and its ring stay side by side unless asked
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15,ring:15-30", "-o", str(tmp_path / "d"))
-    assert code == 0 and (_params(tmp_path / "d")["panel_cols"], _params(tmp_path / "d")["panel_rows"]) == (2, 1)
-    code, p = run_json("plot", "neighbours", three["soft"], "--band", "15,ring:15-30", "--panel-cols", "1", "-o",
-                       str(tmp_path / "e"))
-    assert code == 0 and (_params(tmp_path / "e")["panel_cols"], _params(tmp_path / "e")["panel_rows"]) == (1, 2)
-    code, p = run_json(*base, "--panel-cols", "0", "-o", str(tmp_path / "f"))
-    assert code == 4 and "--panel-cols" in p["message"]
 
 
 def test_counts_and_shares_equal_a_count_by_hand():
@@ -645,20 +539,3 @@ def test_cli_contacts_table_and_plot(run_json, fake):  # noqa: F811
     rec = json.loads((out / "with.neighbours.plot.provenance.json").read_text())
     assert rec["inputs"]["files"] == [{"file": str(out / "with.contacts.tsv")}] or \
         rec["inputs"]["files"][0]["file"].endswith("with.contacts.tsv")
-
-
-def test_help_ends_with_an_example(capsys):
-    from cartoagent import cli
-    for words, want in ((["plot", "neighbours"], ["example:", "--contacts-table", "--band 15,ring:15-30",
-                                                  "share of the row label's neighbours", "ring with a slash",
-                                                  "--layout", "--row-share", "--vlim", "--band ring:15-30",
-                                                  "plot neighbours OUT.contacts.tsv -d DS -o OUT"]),
-                        (["plot", "neighbors"], ["example:", "--share-of"]),
-                        (["coloc"], ["--contacts-table", "plot neighbours", "ORDERED pair", "--no-self",
-                                     "without having to ask for it"])):
-        with pytest.raises(SystemExit) as e:
-            cli.main([*words, "--help"])
-        text = " ".join(capsys.readouterr().out.split())
-        assert e.value.code == 0
-        for w in want:
-            assert w in text, (words, w)

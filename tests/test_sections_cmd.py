@@ -6,7 +6,7 @@ go-pmtiles would give), cell centroids (load_cells faked) and a user .npz (with 
 path). The ROIs written must reload and lie in the Catalog frame. Then the exit codes: 3 on review flags, 4 on a
 missing value, 4 on a pin disagreement, 4 on each catalog refusal.
 
-The detection values in PARAMS are TEST CONSTANTS (the values carto-ops' profiles declared and tests/test_sections.py
+The detection values in PARAMS are TEST CONSTANTS (the values profiles declared and tests/test_sections.py
 uses), passed through a Parameter file as a Runbook would; the package has no defaults for them.
 
 A network smoke test runs `sections detect` on a public Catalog named by CARTOAGENT_SECTIONS_SMOKE (DATASET[:SAMPLE]);
