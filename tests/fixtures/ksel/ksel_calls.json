@@ -1,5 +1,5 @@
 {
- "source": "carto-ops-custom data/ksel_validation (ms_kcompare.py, ms_kcells.py, ms_ksel.py outputs; six-Sample Xenium multi-sample dataset, models t12-f24/f48/f96)",
+ "source": "earlier analysis code by Changhee Lee, not distributed (kcompare, kcells and ksel outputs; six-Sample Xenium multi-sample dataset, models t12-f24/f48/f96)",
  "models": [
   "t12-f24",
   "t12-f48",

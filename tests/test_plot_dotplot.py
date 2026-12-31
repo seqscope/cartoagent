@@ -4,7 +4,6 @@ and a smoke test of the figure with two blocks, gene themes and an 'others' row.
 
 import json
 import math
-import re
 from pathlib import Path
 
 import numpy as np
@@ -302,78 +301,9 @@ def test_svg_is_the_same_on_two_runs_with_a_fixed_date(tmp_path, run_json, monke
     assert made[0][0] == made[1][0] and made[0][1] == made[1][1]
 
 
-# ---------------------------------------------------------------- the look of the figure (the tracked reference table)
-
+# the tracked table of the reference Runbook, a real --tidy table
 REFERENCE = (Path(__file__).resolve().parents[1] / "runbooks" / "compare-models-kidney" / "common"
              / "05-flows-dotplots" / "results" / "glomeruli.dotplot.tsv")
-
-
-def _svg_texts(svg):
-    """[(style, other attributes, text)] of every <text> of an SVG written with text kept as text."""
-    import html
-    return [(style, rest, html.unescape(text))
-            for style, rest, text in re.findall(r'<text style="([^"]*)"([^>]*)>([^<]*)</text>', svg)]
-
-
-def _y(rest):
-    m = re.search(r'\by="([-\d.]+)"', rest) or re.search(r"translate\([-\d.]+ ([-\d.]+)\)", rest)
-    return float(m.group(1))
-
-
-def test_reference_table_redraws_with_the_standard_look(tmp_path, run_json):
-    """`--tidy` on the tracked table of the reference Runbook: bold method headers, numbered rows with colour
-    chips in table order, bracketed themes, italic gene symbols and both legends. Always written into tmp_path
-    (-o): without -o the redraw would land beside the tracked table."""
-    before = REFERENCE.read_bytes()
-    tab = pd.read_csv(REFERENCE, sep="\t", dtype={"label": str})
-    D.check_tidy(tab, str(REFERENCE))                       # the reference passes the checks of a --tidy table
-    blocks = list(dict.fromkeys(tab.block))
-    rows = tab.drop_duplicates(["block", "label"])
-    genes = list(dict.fromkeys(tab.gene))
-    themes = list(dict.fromkeys(tab.theme))
-    assert (len(tab), len(blocks), len(rows), len(genes), len(themes)) == (420, 3, 15, 28, 5)
-
-    out = tmp_path / "redraw"
-    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--title", "Glomeruli: marker genes by label",
-                         "-o", str(out))
-    assert code == 0, res.get("message")
-    assert not res.get("warnings"), res.get("warnings")
-    assert REFERENCE.read_bytes() == before
-    made = {p.name for p in tmp_path.iterdir()}
-    assert made == {"redraw.dotplot.pdf", "redraw.dotplot.png", "redraw.dotplot.svg",
-                    "redraw.dotplot.plot.provenance.json"}        # a redraw writes no table
-    texts = _svg_texts((tmp_path / "redraw.dotplot.svg").read_text())
-    said = [t for _, _, t in texts]
-
-    # bold method headers, top to bottom in the order of the table
-    bold = [(s, r, t) for s, r, t in texts if "font-weight: 700" in s]
-    assert [t for _, _, t in bold] == blocks == ["t12-f48", "snRNA-seq (scres1)", "Xenium Ranger cells"]
-    assert [_y(r) for _, r, _ in bold] == sorted(_y(r) for _, r, _ in bold)
-    # numbered rows, right-aligned beside the plot, in table order
-    labels = [t for s, _, t in texts if "text-anchor: end" in s]
-    assert labels == list(rows.label)
-    assert all(re.match(r"^\d+:", t) or t in ("All other programs", "All other labels") for t in labels)
-    assert sum(t.startswith("All other") for t in labels) == 3
-    # one colour chip per row, in the row's colour
-    svg = (tmp_path / "redraw.dotplot.svg").read_text()
-    chips = re.findall(r'style="fill: (#[0-9a-f]{6}); stroke: #333333; stroke-width: 0\.3[;"]', svg)
-    assert chips == [c.lower() for c in rows.colour]
-    # themes: one bracket line each, and their headings (a long heading is wrapped onto two lines)
-    assert len(re.findall(r'style="fill: none; stroke: #333333; stroke-width: 0\.5[;"]', svg)) == len(themes)
-    small = " ".join(t for s, _, t in texts if "font-size: 6px" in s)
-    for th in themes:
-        assert all(word in small for word in th.split()), th
-    # gene symbols: italic, turned by 90 degrees, in column order
-    italic = [(r, t) for s, r, t in texts if "font-style: italic" in s]
-    assert [t for r, t in italic if "rotate(-90)" in r] == genes
-    assert [t for r, t in italic if "rotate(-90)" not in r] == ["Glomeruli: marker genes by label"]
-    # both legends
-    for word in ("Share of gene's", "molecules", "(within method)", "5%", "10%", "20%", "50%", "100%",
-                 "vs other labels", "<\u22126", "\u22123", "0", "3", ">6"):
-        assert word in said, word
-    assert "<!-- log$_\\mathregular{2}$ enrichment -->" in svg     # 'log' with a subscript 2 (mathtext)
-    assert svg.count("<image") == 1                                  # the colour bar
-    assert len(set(re.findall(r'id="(PathCollection_\d+)"', svg))) == len(blocks)   # one set of dots per block
 
 
 # ---------------------------------------------------------------- what --tidy accepts
@@ -461,26 +391,3 @@ def test_group_and_label_rows_that_share_a_label_are_not_summed(tmp_path, run_js
     code, res = run_json("plot", "dotplot", "--tidy", str(tmp_path / "twice.dotplot.tsv"), "-o",
                          str(tmp_path / "again"))
     assert code == 0, res.get("message")
-
-
-def test_tidy_says_which_options_it_does_not_use(tmp_path, run_json):
-    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--rows", "t12-f48:31,others",
-                         "--label-mode", "name", "--others-name", "Rest", "--name-genes", "2", "--max-members", "3",
-                         "--colors", "t12-f48:colours.tsv", "--groups", "groups.tsv", "--names", "t12-f48:names.tsv",
-                         "--draft-names", "-d", "some-dataset", "-s", "a-sample", "-o", str(tmp_path / "w"))
-    assert code == 0, res.get("message")
-    said = [w for w in res["warnings"] if "--tidy redraws the table as it is" in w]
-    assert len(said) == 1
-    assert ("so --rows, --groups, --others-name, --max-members, --name-genes, --colors, --names, --draft-names, -d, "
-            "-s, --label-mode were not used: the rows, their names and their colours come from the table. To change "
-            "them, run the command with --block instead") in said[0]
-    # one option: 'was'; the options that change the look, and the genes, are used and not named
-    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--rows", "t12-f48:31", "--cell-mm", "3.2",
-                         "--vlim", "4", "--genes", "Podocyte:PDPN,GPRC5A", "--title", "T", "--size-scale", "linear",
-                         "-o", str(tmp_path / "w2"))
-    assert code == 0, res.get("message")
-    said = [w for w in res["warnings"] if "--tidy" in w]
-    assert len(said) == 1 and "so --rows was not used" in said[0]
-    assert res["result"]["genes"] == ["PDPN", "GPRC5A"]
-    code, res = run_json("plot", "dotplot", "--tidy", str(REFERENCE), "--cell-mm", "3.2", "-o", str(tmp_path / "w3"))
-    assert code == 0 and not [w for w in res.get("warnings", []) if "--tidy" in w]

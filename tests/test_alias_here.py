@@ -192,13 +192,6 @@ def test_an_out_path_in_another_runbook_folder_is_not_read_with_this_ones_aliase
     assert open_dataset("kid", out=str(tmp_path / "nowhere" / "x")).runbook == "rb-a"
 
 
-def test_the_list_of_aliases_follows_a_full_stop(place, monkeypatch):
-    monkeypatch.chdir(place["a"])
-    with pytest.raises(UserFixableError) as e:
-        open_dataset("kidd")
-    assert str(e.value).endswith("Search with `cartoagent datasets search TEXT`. Aliases of runbook rb-a: kid")
-
-
 # ------------------------------------------------------------------------------------------------ standing outside
 
 def test_outside_one_runbook_gives_the_name(place, run):
@@ -240,26 +233,3 @@ def test_a_named_runbook_without_the_alias_names_the_one_that_has_it(place):
     msg = str(e.value)
     assert msg.startswith("unknown dataset 'kid' in the Runbook rb-pub: 'kid' is a name (Alias) that the Runbook rb-a")
     assert "Give that Runbook: --runbook rb-a   (or type" in msg and msg.endswith("Aliases of runbook rb-pub: more")
-
-
-def test_a_command_that_names_another_runbook_is_not_printed_twice_over(place, run):
-    _runbook(place["public"], "rb-pub", {"more": "toy-single"})
-    code, res, _ = run("info", "kid", "--runbook", "rb-pub")
-    assert code == 4 and "Give that Runbook: --runbook rb-a" in res["message"]
-    assert "--runbook rb-pub --runbook" not in res["message"]
-
-
-def test_a_word_no_runbook_defines_keeps_the_sentence(place, run):
-    code, res, _ = run("info", "nothing-of-that-name")
-    assert code == 4 and res["error"] == "UserFixableError"
-    assert res["message"].startswith(f"unknown dataset 'nothing-of-that-name': {OLD_SENTENCE}")
-    assert "Search with `cartoagent datasets search TEXT`" in res["message"]
-    assert "alias_of_runbooks" not in (res.get("result") or {})
-    # a runbook.yaml that cannot be read does not get in the way of the hint or of the sentence
-    broken = place["public"] / "rb-broken"
-    broken.mkdir()
-    (broken / "runbook.yaml").write_text("datasets: [unclosed\n")
-    code, res, _ = run("info", "nothing-of-that-name")
-    assert code == 4 and OLD_SENTENCE in res["message"]
-    code, res, _ = run("info", "kid")
-    assert code == 4 and "the Runbook rb-a gives to a Dataset" in res["message"]

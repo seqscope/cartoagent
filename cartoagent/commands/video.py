@@ -85,9 +85,8 @@ def register(subparsers):
                                    "recording with the given one and lists the differences. No browser, no network.")
     f.add_argument("bookmark", metavar="BOOKMARK.json", help="the Bookmark file")
     f.add_argument("--out", "-o", required=True, metavar="STEPS.yaml", help="the step file to write")
-    f.add_argument("--site", default="test", metavar="main|test|HOST",
-                   help="the site written into the step file (default test: the site that gives a visitor a Bookmark "
-                        "file)")
+    f.add_argument("--site", default="main", metavar="main|test|HOST",
+                   help="the site written into the step file (default main)")
     f.add_argument("--max-points", type=int, default=60, metavar="N",
                    help="the most points of an ROI outline (each is one click in the video; default 60)")
     f.set_defaults(func=cmd_from_bookmark)

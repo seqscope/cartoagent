@@ -1,7 +1,7 @@
 """cartoagent.annotate.markerref and `annotate markers-ref check` / `annotate packets [merge]`, offline.
 
-Ported from carto-ops tests/test_catalog.py (synthetic term names term_*, genes g<i>), with an explicit `top`
-everywhere (the carto-ops profile value is a stated code default here) and the annotview build replaced by a Labels
+Ported from the earlier analysis code (synthetic term names term_*, genes g<i>), with an explicit `top`
+everywhere (the profile value is a stated code default here) and the annotview build replaced by a Labels
 store, gene tables and a partition GeoJSON:
 
   - reference: a TSV and the same reference as JSON load to the same terms; one file with every error refuses

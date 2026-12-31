@@ -16,7 +16,7 @@ notebook written with the old names runs and stays up to date. Under the new nam
 The run reads the molecules of each region with their labels (the same Extracts as `composition` and `crosstab`,
 both Routes), puts them on 2 um pixels, counts pairs of labels in different pixels closer than each radius, and
 compares the counts with a null fitted inside 250 um windows (cartoagent/coloc.py: tokens, counts, null, pooling,
-window bootstrap; ported from miniagent `ma coexp run`, PROVENANCE.tsv). Outputs:
+window bootstrap; ported from the earlier `coexp run`, PROVENANCE.tsv). Outputs:
   OUT.pairs.tsv     roi a b name_a name_b radius band r_in r_out obs exp fold log2fold ci_lo ci_hi n_windows
                     windows_used supported ci_reliable share_a share_b mode expect layer sample dataset
                     one row per region x pair of labels x disk radius ('15') or ring ('ring:15-30')
@@ -208,7 +208,7 @@ def register(subparsers):
                    help="a window with fewer tokens (pixel x label entries) is not used [20]")
     g.add_argument("--min-window-area", type=float, default=CX.MIN_WINDOW_AREA,
                    help="a window with less than this share of its area inside the region polygon is not used [0.1]")
-    g = p.add_argument_group("interval and support (defaults of the earlier analyses; miniagent coexp)")
+    g = p.add_argument_group("interval and support (defaults of the earlier analyses; the earlier coexp)")
     g.add_argument("--boot", type=int, default=CX.N_BOOT, help="resamples of the windows for the interval [1000]")
     g.add_argument("--seed", type=int, default=CX.SEED, help="seed of the resampling [1]")
     g.add_argument("--min-ci-windows", type=int, default=CX.MIN_CI_WINDOWS,

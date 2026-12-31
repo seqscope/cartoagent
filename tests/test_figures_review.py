@@ -65,6 +65,7 @@ def srcs(html):
     return re.findall(r'<img src="([^"]+)"', html)
 
 
+@pytest.mark.slow           # runs notebooks in Jupyter kernels (about 25 s)
 def test_three_items_on_one_page(fx, run_json, tmp_path):
     root, rb = fx.root, str(fx.root)
     edited = more_item(root, "02-edited")

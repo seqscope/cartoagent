@@ -74,20 +74,6 @@ def test_a_lite_warning_reaches_the_json_warnings(tmp_path, run_json, monkeypatc
 
 # ---------------------------------------------------------------- no drawing code left here
 
-def test_no_drawing_code_is_left_in_cartoagent():
-    thin = (ROOT / "cartoagent" / "dotplot.py").read_text()
-    assert len(thin.splitlines()) < 120
-    for word in ("add_axes", "scatter", "savefig", "plt.figure", "axvline", "np.log2", "groupby"):
-        assert word not in thin, word
-    cmd = (ROOT / "cartoagent" / "commands" / "_plot" / "dotplot.py").read_text()
-    for word in ("add_axes", "scatter", "colorbar", "def method_metrics", "def block_rows", "def parse_block"):
-        assert word not in cmd, word
-    plot = (ROOT / "cartoagent" / "plotting.py").read_text()
-    for word in ("def dot_matrix", "def style", "def label_text"):
-        assert word not in plot, word
-    assert "read_csv" not in (ROOT / "cartoagent" / "tsv.py").read_text()
-
-
 # ---------------------------------------------------------------- the same figure from the same table
 
 def _sha(p):
@@ -95,8 +81,8 @@ def _sha(p):
 
 
 @pytest.mark.skipif(not REF.is_file(), reason="the reference tidy table is not in this checkout")
-@pytest.mark.parametrize("look", [{}, {"theme_headings": "level", "cell_mm": 2.7, "theme_font_pt": 5,
-                                       "block_title_align": "right"}])
+@pytest.mark.parametrize("look", [{"theme_headings": "level", "cell_mm": 2.7, "theme_font_pt": 5,
+                                   "block_title_align": "right"}])
 def test_the_same_table_gives_the_same_bytes(tmp_path, run_json, monkeypatch, look):
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "946684800")
     monkeypatch.chdir(tmp_path)

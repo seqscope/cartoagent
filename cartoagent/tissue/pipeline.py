@@ -1,7 +1,7 @@
 """The tissue-domain pipeline: one config per Sample, run as resumable stages on a `fit prep` directory.
 
-Library behind `cartoagent tissue-domains` (cartoagent/commands/tissue_domains.py). Ported from carto-ops
-cartoops/tissue_domains.py (see PROVENANCE.tsv). Every decision is made by the stage modules (cartoagent.sections,
+Library behind `cartoagent tissue-domains` (cartoagent/commands/tissue_domains.py). Ported from the earlier analysis
+the earlier analysis code (see PROVENANCE.tsv). Every decision is made by the stage modules (cartoagent.sections,
 cartoagent.tissue.kit / peel / tree / thin / home); this module orders them, records what each stage was built from, and
 refuses to reuse a stage that no longer matches its inputs.
 
@@ -139,18 +139,18 @@ TREE_KEYS = ("lam", "min_classes", "target_classes")
 KIT_FILES = ("kit_report.txt", "domain_map.npz", "classes.tsv", "prof_genes_x_domains.tsv.gz")
 MARKER_FILES = ("STAGE.json", ".STAGE.json.tmp", ".BUILDING.json")
 #: Measured hex pitch vs lattice_um x units_per_um (PHYSICAL: a wrong units_per_um is off by a whole factor, a lattice
-#: of record by > 33 %; carto-ops' tissue_domains.LATTICE_TOL).
+#: of record by > 33 %; the earlier analysis's tissue_domains.LATTICE_TOL).
 LATTICE_TOL = 0.25
 ACCEPTED = "sections.accepted.json"
 #: Code defaults of the pipeline's own settings (module tissue_domains), each with its provenance (ADR 0006).
 TD_DEFAULTS = {
     "descended_kit_proceed": (False, "CONVENTION: a descended kit stops before the peel until the user rules (exit 3)"),
     "kit_nn_run_wide": (False, "CONVENTION: the gap rule's nearest neighbour is searched within each Tissue section "
-                               "(carto-ops ruling); run-wide only for one specimen's serial sections"),
-    "home_large_domains": (True, "DRAFT: every coarse domain is its program's large program domain (carto-ops "
+                               "(the earlier ruling); run-wide only for one specimen's serial sections"),
+    "home_large_domains": (True, "DRAFT: every coarse domain is its program's large program domain (the earlier "
                                  "default, no calibration cited)"),
-    "thin_n_null": (20, "DRAFT: 20 draws of each thin-tier null (carto-ops example config)"),
-    "a23_enrichment_remainder": (False, "DRAFT: thin-tier enrichment against the whole section (carto-ops default "
+    "thin_n_null": (20, "DRAFT: 20 draws of each thin-tier null (the earlier example config)"),
+    "a23_enrichment_remainder": (False, "DRAFT: thin-tier enrichment against the whole section (the earlier default "
                                         "off)"),
 }
 STALE_CHOICES = ["remove: rerun with --remove-stale (deletes this stage and every later stage directory, then "

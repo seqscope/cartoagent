@@ -1,6 +1,6 @@
 """cartoagent.annotate.gate and `annotate gate check | run`, offline, on synthetic Labels stores.
 
-Ported from carto-ops tests/test_anatomy_gate.py (test_anatomy, test_gate, test_cli; test_no_profile dropped: the
+Ported from the earlier analysis code (test_anatomy, test_gate, test_cli; test_no_profile dropped: the
 persist value is a stated default here). Synthetic term names (term_*), genes (g<i>), a partition GeoJSON of boxes
 on two Tissue sections and a Labels store made here:
 

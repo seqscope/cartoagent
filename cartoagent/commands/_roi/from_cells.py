@@ -62,7 +62,7 @@ def register(sub):
                    help="ROIs already drawn: cells whose centroid is closer than --exclude-distance µm to the "
                         "centroid of one of them are left out")
     p.add_argument("--exclude-distance", type=float, default=None, metavar="UM",
-                   help="centroid distance in µm for --exclude (tuned on one dataset in carto-ops: 15 µm on a "
+                   help="centroid distance in µm for --exclude (tuned on one dataset in the earlier analysis: 15 µm on a "
                         "Xenium P1 mouse pup, where 92.9%% of the cells matched 817 hand-drawn ROIs; no default; or "
                         "xr_boundaries.exclude_distance in --params)")
     parmod.add_params_arg(p)

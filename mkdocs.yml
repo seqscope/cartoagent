@@ -1,12 +1,15 @@
-# Documentation site for cartoagent. Built locally for now (no deploy until the repository is public).
+# Documentation site for cartoagent, published at https://seqscope.github.io/cartoagent/ (GitHub Pages, gh-pages branch).
 #   make docs-serve           # http://127.0.0.1:8000, live reload
 #   make docs                 # -> site/ (gitignored), strict
+#   make docs-deploy          # strict build pushed to gh-pages with mkdocs gh-deploy (refuses a private build or a
+#                             # lite/ submodule that is not at the recorded commit)
 #   make docs-private WORKSPACE=<folder>   # also renders its personal and group Runbooks -> <folder>/site/ only
 # Generated at build time by docs/hooks/generated_pages.py: the glossary (CONTEXT.md), the CLI reference
 # (argparse), one page per skill, and the list of runbooks with each one's own pages. docs/adr/ (decision records
 # for maintainers and agents) stays in the repository but is not part of the site.
 site_name: cartoagent
 site_description: CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem
+site_url: https://seqscope.github.io/cartoagent/
 repo_url: https://github.com/seqscope/cartoagent
 repo_name: seqscope/cartoagent
 edit_uri: ""

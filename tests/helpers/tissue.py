@@ -2,7 +2,7 @@
 fits, no punkst).
 
 Shared by tests/test_tissue_pipeline.py, the stage tests (test_tissue_kit, test_tissue_thin, test_tissue_home and
-test_tissue_tree take their carto-ops pup_xenium5k gate values from here) and the region-loop tests, so no test
+test_tissue_tree take their earlier pup_xenium5k gate values from here) and the region-loop tests, so no test
 module imports another to build the run.
 
 The synthetic Sample is a `fit prep` directory: a hexagon lattice of 6 x 6 blocks (18 x 18 hexagons at 18 um), 24
@@ -10,7 +10,7 @@ tissues (12 covering two blocks, 12 alone), two thin strips of their own program
 three K = 24 seed fits (2 % label noise each, with model matrices), a K = 26 program model (`fine`) and its results.
 `copies=2` adds a copy 600 um to the right with a per-gene batch effect (two Tissue sections).
 
-The gate values are carto-ops' pup_xenium5k profile values (test data only, never a package default; ADR 0006).
+The gate values are the earlier analysis's pup_xenium5k profile values (test data only, never a package default; ADR 0006).
 """
 
 import json
@@ -24,9 +24,9 @@ F = FT + FS
 OFF = NB * BS * PITCH + 600.0            # the copy's x offset (coordinate units = um): 600 um of glass
 FINE = "t18-f26"
 QUIET = lambda m: None  # noqa: E731
-PUP_SOURCE = "carto-ops data/profiles/pup_xenium5k (test data)"
+PUP_SOURCE = "the earlier analysis code (test data)"
 
-# carto-ops data/profiles/pup_xenium5k values per module (test data; see the module docstring)
+# the earlier analysis code values per module (test data; see the module docstring)
 KIT_PUP = {
     "kit": dict(k_dom=24, smooth_iters=10, smooth_ladder=[0, 2, 5, 10, 20], floor_sweep=[50, 100, 200, 400],
                 knee_frac=0.90, area_floor_hex18=200, area_floor_min_hex=20, floor_rungs=[1, 2, 4], floor_descent=True,

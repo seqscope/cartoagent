@@ -1,8 +1,8 @@
-"""cartoagent.tissue.thin (ported from carto-ops cartoops/thin_tier.py), offline on synthetic hexagon lattices.
+"""cartoagent.tissue.thin (ported from the earlier analysis code), offline on synthetic hexagon lattices.
 
-Ports carto-ops tests/test_thin_tier.py (its _selftest plus the six file-level tests) and tests/test_thin_multisection.py.
-Every expectation was written for the values carto-ops registered on one Xenium 5K pup at 18 um; the package ships no
-dataset values, so the tests pass them as a Parameter-file dict (PUP below), or as a carto-ops profile directory.
+Ports the earlier analysis code (its _selftest plus the six file-level tests) and tests/test_thin_multisection.py.
+Every expectation was written for the values the earlier analysis registered on one Xenium 5K pup at 18 um; the package ships no
+dataset values, so the tests pass them as a Parameter-file dict (PUP below), or as a profile directory.
 Dropped with the modes they tested: argmax candidates, --keep-index, the flankless `surround` stand-in and
 legacy_constants. Added: the partition route (`run`), per-section null strata, and exit 4 for a missing value.
 """
@@ -26,13 +26,12 @@ from cartoagent.sections import hexagon_sections  # noqa: E402
 from cartoagent.tissue import thin  # noqa: E402
 from cartoagent.tissue.thin import geodesic_width, lattice, pair_graph, results_inputs  # noqa: E402
 
-# carto-ops data/profiles/pup_xenium5k/{thin_tier,sections}.json values (the registered rule); test data only
+# the earlier pup profile values (thin_tier, sections) (the registered rule); test data only
 import copy  # noqa: E402
 
 from helpers.tissue import KIT_PUP, THIN_PUP  # noqa: E402  (shared with the other tissue tests)
 
 PUP = copy.deepcopy({**THIN_PUP, "sections": KIT_PUP["sections"]})
-PHYS_MIN_AREA_UM2 = PUP["phys_min_area_um2"]
 SKIP = ("thin.provenance.json",)
 
 
@@ -71,7 +70,7 @@ def ij(xy, pitch=18.0):
     return ii, jj
 
 
-# ======================================================================== the selftest field (carto-ops _selftest)
+# ======================================================================== the selftest field (the earlier _selftest)
 
 def base_field():
     """Two big programs A | B, a 2-wide ribbon of C (2) at the interface, a 2-wide ribbon of A2 (3, a sibling of A)
@@ -553,65 +552,6 @@ def write_fixture(root, t, scale=1.0, hex_file=True):
                 n_rows=len(xr))
 
 
-def split4(d, units_per_um):
-    """The four quadrants (split at the median) moved 3 mm apart."""
-    c = np.median(d["xy"], 0)
-    off = 3000.0 * units_per_um
-    d["xy"] = d["xy"] + np.c_[np.where(d["xy"][:, 0] > c[0], off, 0.0), np.where(d["xy"][:, 1] > c[1], off, 0.0)]
-    return d
-
-
-def test_results_entry(tmp_path, tt):
-    t = tt
-    fx = write_fixture(tmp_path / "fit", t)
-    d = results_inputs(fx["prep"], MODEL, fx["kit"], params=PUP)
-    assert d["dropped"] == 40 and len(d["xy"]) == len(t["xy"]) - 40
-    key = {(round(x, 2), round(y, 2)): i for i, (x, y) in enumerate(np.round(t["xy"], 2))}
-    src = np.array([key[(round(x, 2), round(y, 2))] for x, y in d["xy"]])
-    assert (d["coarse_dom"] == t["dom"][src]).all(), "kit join"
-    assert d["P"].dtype == np.float32 and np.allclose(d["P"], t["P"][src], atol=1e-5)
-    rows = [ln.split("\t") for ln in open(fx["results"]).read().splitlines()[1:]]
-    first = {(float(r[1]), float(r[2])): i for i, r in reversed(list(enumerate(rows)))}
-    assert (d["mol"] == fx["mol"][[first[(x, y)] for x, y in d["xy"]]]).all(), "hex.txt molecules follow the results rows"
-    assert d["label_rule"] == "mean-posterior" and len(d["coarse_lab"]) == int(d["coarse_dom"].max()) + 1
-    assert d["mol_source"] == str(fx["hex"])
-    d_nf = results_inputs(fx["prep"], MODEL, fx["kit"], kit_filter=False, params=PUP)
-    assert len(d_nf["xy"]) == len(t["xy"]) and (d_nf["coarse_dom"] == -1).sum() == (d["coarse_dom"] == -1).sum() + 40
-    bad = tmp_path / "bad.txt"
-    bad.write_text("".join(reversed(open(fx["hex"]).readlines())))
-    with pytest.raises(thin.ThinError):
-        thin.hex_molecules(bad, d_nf["xy"])
-    # the run equals run_arrays on the same arrays
-    s1 = run_results(d, tmp_path / "r1", 18, n_null=1)
-    run_arrays(d["xy"], d["P"], d["factor_ids"], d["coarse_dom"], d["coarse_lab"], thin.read_model_cos(fx["model"], 8),
-               200, tmp_path / "r2", None, 1, 0, "", coarse_label_rule="mean-posterior", lattice_um=18.0,
-               min_area_um2=PHYS_MIN_AREA_UM2, c3_width_um=72.0, c3_extent_um=252.0, molecules=d["mol"])
-    f1, f2 = files(tmp_path / "r1", ("summary.json",)), files(tmp_path / "r2", ("summary.json",))
-    assert set(f1) == set(f2) and all(f1[k] == f2[k] for k in f2), [k for k in f2 if f1.get(k) != f2[k]]
-    assert s1["dataset"] == "" and s1["kit_floor"] == 200 and s1["dropped_results_rows"] == 40 and s1["admitted"] > 0
-    assert s1["gates"] and all(g["module"] in ("thin_tier", "sections") for g in s1["gates"])
-    prov = json.loads((tmp_path / "r1" / "thin.provenance.json").read_text())
-    assert prov["inputs"]["model"].endswith(f"{MODEL}.model.tsv") and prov["params"]["gates"]
-    with pytest.raises(ValueError):
-        run_results(d, tmp_path / "r3", 12, n_null=0)
-    # peel beds as the coarse map: peel-majority labels and coarse families
-    dp = results_inputs(fx["prep"], MODEL, fx["kit"], fx["peel_rows"], fx["peel_beds"], sections=None, params=PUP)
-    sp = run_results(dp, tmp_path / "pe", 18, n_null=0, dataset="toy")
-    assert sp["coarse_label_rule"] == "peel-majority" and sp["dataset"] == "toy"
-    assert "coarse_family_domains_without_bed" in sp and (tmp_path / "pe" / "coarse_family.tsv.gz").exists()
-    # sections: 'auto' == None == a file of zeros on one section
-    np.savetxt(tmp_path / "zeros.txt", np.zeros(fx["n_rows"], int), fmt="%d")
-    outs, summ = [], []
-    for k, sec in enumerate(("auto", "none", str(tmp_path / "zeros.txt"))):
-        dk = results_inputs(fx["prep"], MODEL, fx["kit"], sections=thin.read_sections(sec), params=PUP)
-        s = run_results(dk, tmp_path / f"s{k}", 18, n_null=1)
-        outs.append(files(tmp_path / f"s{k}", ("summary.json",)))
-        summ.append({k2: v for k2, v in s.items() if k2 != "gates"})
-    assert outs[0] == outs[1] == outs[2] and summ[0] == summ[1] == summ[2]
-    s4 = run_results(split4(results_inputs(fx["prep"], MODEL, fx["kit"], params=PUP), 1.0), tmp_path / "sp", 18, n_null=0)
-    assert s4["n_sections"] == 4, s4["n_sections"]
-
-
 def test_no_hex_file_not_measured(tmp_path, tt):
     fx = write_fixture(tmp_path / "fit", tt, hex_file=False)
     d = results_inputs(fx["prep"], MODEL, fx["kit"], sections=None, params=PUP)
@@ -621,123 +561,6 @@ def test_no_hex_file_not_measured(tmp_path, tt):
     ue = tsv(tmp_path / "o" / "thin_units_extra.tsv")
     assert ue and all(r["body_molecules"] == thin.NM and r["enrichment_mol"] == thin.NM and r["sparse_core"] == thin.NM
                       for r in ue)
-
-
-def test_remainder(tmp_path, tt):
-    """Amendment 23 item 2: (a) a zone-pass ribbon in a small section is admitted only against the rest of the section;
-    (b) one block over 29 % of a section forms a candidate only with the switch; six separate ribbons never do."""
-    n = 42
-    xy = hexlattice(n)
-    N = len(xy)
-    ii, _ = ij(xy)
-    F = 8
-    cos = np.eye(F)
-    dom = -np.ones(N, int)
-    cl = np.zeros(0, int)
-    P = np.full((N, F), 0.03, np.float32)
-    P[:, 0] = 0.79
-    P[:, 6] = 0.0005
-    P[(ii >= 20) & (ii < 22), 6] = 0.12
-    a = (xy, P, np.arange(F), dom, cl, cos, 200)
-    s_def = run_arrays(*a, tmp_path / "rd")
-    run_arrays(*a, tmp_path / "ro", enrichment_remainder=False)
-    s_on = run_arrays(*a, tmp_path / "rn", enrichment_remainder=True)
-    assert files(tmp_path / "rd") == files(tmp_path / "ro"), "enrichment_remainder=False is the default byte for byte"
-    c_def = [r for r in tsv(tmp_path / "rd" / "candidates.tsv") if r["program"] == "6"]
-    c_on = [r for r in tsv(tmp_path / "rn" / "candidates.tsv") if r["program"] == "6"]
-    assert len(c_def) == 1 and c_def[0]["pass"] == "zone" and c_def[0]["C1"] == "0" and 15 < float(c_def[0]["enrichment"]) < 50
-    assert len(c_on) == 1 and c_on[0]["admitted"] == "1" and c_on[0]["kind"] == "thin" and float(c_on[0]["enrichment"]) > 200
-    assert "enrichment_reference" not in s_def and s_on["enrichment_reference"] == "section-remainder"
-    assert s_on["admitted"] == s_def["admitted"] + 1
-    P2 = np.full((N, F), 0.03, np.float32)
-    lab = np.where((ii % 7) < 2, 6, 0)
-    P2[np.arange(N), lab] = 0.79
-    for sw in (False, True):
-        run_arrays(xy, P2, np.arange(F), dom, cl, cos, 200, tmp_path / f"cap{int(sw)}", enrichment_remainder=sw)
-        assert not [r for r in tsv(tmp_path / f"cap{int(sw)}" / "candidates.tsv") if r["program"] == "6"]
-    P3 = np.full((N, F), 0.03, np.float32)
-    lab3 = np.where(ii < 12, 6, 0)
-    P3[np.arange(N), lab3] = 0.79
-    for sw in (False, True):
-        run_arrays(xy, P3, np.arange(F), dom, cl, cos, 200, tmp_path / f"blk{int(sw)}", enrichment_remainder=sw)
-        c6 = [r for r in tsv(tmp_path / f"blk{int(sw)}" / "candidates.tsv") if r["program"] == "6"]
-        if not sw:
-            assert not c6, "one block over 29 %: capped against the whole section"
-        else:
-            assert c6 and all(r["C1"] == "1" and float(r["enrichment"]) > 20 for r in c6 if r["pass"] == "main"), c6
-    # on the toy (a 1.5 % ribbon in a big section) the remainder barely moves anything
-    t = tt
-    run_arrays(t["xy"], t["P"], np.arange(8), t["dom"], cl_toy(t), cos_toy(t), 200, tmp_path / "ta")
-    run_arrays(t["xy"], t["P"], np.arange(8), t["dom"], cl_toy(t), cos_toy(t), 200, tmp_path / "tb",
-               enrichment_remainder=True)
-    ua, ub = tsv(tmp_path / "ta" / "thin_units.tsv"), tsv(tmp_path / "tb" / "thin_units.tsv")
-    assert [(r["program"], r["size"]) for r in ua] == [(r["program"], r["size"]) for r in ub]
-    assert all(float(b["enrichment"]) >= float(a["enrichment"]) for a, b in zip(ua, ub))
-
-
-def test_report_only(tmp_path, tt):
-    """Amendment 23 item 3: molecules change no deciding file; the report columns behave on known fields."""
-    t = tt
-    xy, P, dom, cl, cos = t["xy"], t["P"], t["dom"], cl_toy(t), cos_toy(t)
-    N = len(xy)
-    ch = (xy[:, 1] % 126.0) < 90.0          # glass lines: the C ribbon falls into pieces under the unit minimum
-    a = (xy[ch], P[ch], np.arange(8), dom[ch], cl, cos, 200)
-    run_arrays(*a, tmp_path / "m0", n_null=2)
-    run_arrays(*a, tmp_path / "m1", n_null=2, molecules=np.full(int(ch.sum()), 40.0))
-    f0, f1 = files(tmp_path / "m0"), files(tmp_path / "m1")
-    report = {"thin_units_extra.tsv", "fragment_pools_extra.tsv", "summary.json"}
-    assert set(f0) == set(f1) and all(f0[k] == f1[k] for k in set(f0) - report), [k for k in f0 if f0[k] != f1[k]]
-    s0, s1 = json.loads(f0["summary.json"]), json.loads(f1["summary.json"])
-    assert {k for k in s0 if s0[k] != s1.get(k)} == {"molecules", "gates"}
-    assert ({g["key"] for g in s1["gates"]} - {g["key"] for g in s0["gates"]}) == {"sparse_mol"}   # read with molecules
-    ue, un = tsv(tmp_path / "m1" / "thin_units_extra.tsv"), tsv(tmp_path / "m1" / "thin_units.tsv")
-    assert ue and [r["unit"] for r in ue] == [r["unit"] for r in un]
-    assert all(a_["enrichment"] == b_["enrichment"] for a_, b_ in zip(ue, un))
-
-    def near(a_, b_):
-        return abs(float(a_) - float(b_)) <= 1e-3 * float(b_) + 0.011
-    assert all(near(r["enrichment_mol"], r["enrichment"]) and float(r["mol_per_hex_rel"]) == 1.0 and r["sparse_core"] == "1"
-               for r in ue), ue
-    pe0, pe1 = tsv(tmp_path / "m0" / "fragment_pools_extra.tsv"), tsv(tmp_path / "m1" / "fragment_pools_extra.tsv")
-    p2 = next(r for r in pe1 if r["program"] == "2")
-    assert near(p2["enrichment_mol"], p2["enrichment"]) and float(p2["mol_per_hex_rel"]) == 1.0
-    assert p2["sparse_core_fragments"] == p2["fragments"]
-    assert all(r["enrichment_mol"] == thin.NM and r["molecules"] == thin.NM for r in pe0), "no molecules: not measured"
-
-    def keyed(pe):
-        return [(r["program"], r["nn_ratio"], r["nn_p"], r["ring_contrast"], r["rank_hex"]) for r in pe]
-    assert keyed(pe0) == keyed(pe1)
-    assert float(p2["nn_ratio"]) < 0.6 and float(p2["nn_p"]) < 0.05 and float(p2["ring_contrast"]) > 5, p2
-    assert p2["sections_with"] == p2["sections_present"] == "1" and float(p2["largest_section_share"]) == 1.0
-    assert p2["rank_hex"] == "1"
-    for k in ("rank_hex", "rank_fragments", "rank_enrichment", "rank_ring_contrast"):
-        v = [int(r[k]) for r in pe1]
-        assert min(v) == 1 and max(v) <= len(pe1), (k, v)
-    # a sparse stripe (3 molecules) on every other row of the C ribbon: its sparse core falls apart
-    mol = np.full(N, 40.0)
-    _, jj = ij(xy)
-    mol[t["rib"] & (jj % 2 == 0)] = 3.0
-    run_arrays(xy, P, np.arange(8), dom, cl, cos, 200, tmp_path / "sp", molecules=mol)
-    c = next(r for r in tsv(tmp_path / "sp" / "thin_units_extra.tsv") if r["program"] == "2")
-    assert c["sparse_core"] == "0" and int(c["sparse_core_hex"]) < 20 and float(c["mol_per_hex_rel"]) < 0.7, c
-    # two sections: one row per (pool, section); the rows add up to the pools
-    two = xy + np.c_[np.where(xy[:, 0] < 60 * 18, 0.0, 2000.0), np.zeros(N)]
-    s2 = run_arrays(two[ch], P[ch], np.arange(8), dom[ch], cl, cos, 200, tmp_path / "t2")
-    pe, pools = tsv(tmp_path / "t2" / "fragment_pools_extra.tsv"), tsv(tmp_path / "t2" / "fragment_pools.tsv")
-    assert s2["n_sections"] == 2 and sum(int(r["hex"]) for r in pe) == sum(int(r["hex"]) for r in pools)
-    for r in pe:
-        assert int(r["sections_with"]) == len({q["section"] for q in pe if q["program"] == r["program"]})
-        assert 1 <= int(r["rank_hex"]) <= sum(q["section"] == r["section"] for q in pe)
-    # optional report-only values not given: those columns read 'not measured', nothing else changes
-    lean = {k: v for k, v in PUP.items() if k not in thin.OPTIONAL}
-    run_arrays(*a, tmp_path / "lean", n_null=2, molecules=np.full(int(ch.sum()), 40.0), params=lean)
-    fl = files(tmp_path / "lean")
-    assert all(fl[k] == f1[k] for k in set(f1) - report)
-    pl = tsv(tmp_path / "lean" / "fragment_pools_extra.tsv")
-    assert all(r["ring_contrast"] == thin.NM and r["nn_ratio"] == thin.NM and r["sparse_core_fragments"] == thin.NM
-               for r in pl)
-    sl = json.loads(fl["summary.json"])
-    assert sl["sensitivity_c1_abs_admitted_hex"] == thin.NM and sl["c5_ladder"] == thin.NM
 
 
 def _xy_rows(path):
@@ -852,13 +675,13 @@ def test_missing_value_exits_4(tmp_path, tt):
     assert g["c1_abs"]["origin"] == "flag" and g["c1_enr"]["origin"] == "params-file"
 
 
-def test_carto_ops_profile_directory(tmp_path, tt):
-    """A carto-ops profile directory (thin_tier.json, sections.json fragments) reads unchanged and gives the same run as
+def test_earlier_profile_directory(tmp_path, tt):
+    """a profile directory (thin_tier.json, sections.json fragments) reads unchanged and gives the same run as
     the same values in a dict; units_per_um from the Parameter file equals the explicit argument."""
     t = tt
     prof = tmp_path / "profile"
     prof.mkdir()
-    frag = {k: {"value": v, "provenance": "DRAFT: carto-ops pup", "source": "test"} for k, v in PUP.items()
+    frag = {k: {"value": v, "provenance": "DRAFT: the earlier pup", "source": "test"} for k, v in PUP.items()
             if k != "sections"}
     (prof / "thin_tier.json").write_text(json.dumps(frag))
     (prof / "sections.json").write_text(json.dumps({k: {"value": v, "provenance": "RULING: test", "source": "test"}

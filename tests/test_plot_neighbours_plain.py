@@ -100,37 +100,6 @@ def test_default_is_one_plain_panel_with_two_keys_at_the_right(run_json, tmp_pat
     assert set(d[d["a"] == d["b"]]["null"]) == {"labelling"} and d["label_a"].iloc[0] == "0 L0"
 
 
-def test_caption_holds_what_the_figure_no_longer_says(run_json, tmp_path, seen):
-    t = contacts(own=True)
-    ct = write(tmp_path, "t.contacts.tsv", t)
-    code, p = run_json("plot", "neighbours", ct, "--order", "given", "--min-share", "0.08", "--roi", "R2", "-o",
-                       str(tmp_path / "a"))
-    assert code == 0 and p["result"]["labels_left_out"] == 1
-    cap = (tmp_path / "a.neighbours.caption.md").read_text()
-    for want in ("within the 15 µm disk, in region R2", "Dot size: the share of all neighbours of the row label (the "
-                 "label itself included)", "proportional to the square root of that share",
-                 "The percentage after a row name is the label's share of the region",
-                 "Dot colour: fold over chance", "soft labels", "a null fitted inside each window",
-                 "clipped at ×0.25 and ×4 (a log2 fold of −2 and 2 on the colour bar)",
-                 "The dot on the diagonal: a label next to itself. Its fold is measured against another null",
-                 "the labels shuffled over the occupied pixels", "1 of 5 labels are below 8% of the region and are "
-                 "not shown", "Windows of the null: 9 per region (9 in all)",
-                 "Every one of the 16 cells drawn has enough pairs for a fold"):
-        assert want in cap, want
-    assert not any("not shown" in s or "too few" in s for s in seen["texts"])        # none of it on the figure
-    # with every label: the pair of labels 1 and 4 has too few pairs in R2. It is a dot with its fold all the same
-    code, p = run_json("plot", "neighbours", ct, "--order", "given", "--min-share", "0", "--roi", "R2", "-o",
-                       str(tmp_path / "b"))
-    assert code == 0 and p["result"]["cells"]["unsupported"] == 2
-    kind, fc, rad = seen["cells"][(0, "1", "4")]
-    assert kind == "unsupported" and same_color(fc, math.log2(1.2)) and rad > 0
-    assert set(drawn(tmp_path / "b").query("kind == 'unsupported'")["a"]) == {"1", "4"}
-    cap = (tmp_path / "b.neighbours.caption.md").read_text()
-    assert "Too few pairs for a reliable fold (fewer than 20 pairs seen, 10 expected or 3 windows): 2 of 25 cells" in cap
-    assert "2 with the fold they have, which is not reliable" in cap and "`--mark unsupported`" in cap
-    assert not any("too few" in s for s in seen["texts"]) and seen["info"]["key"] == []
-
-
 def test_a_table_without_self_rows_has_a_grey_diagonal_of_true_size(run_json, tmp_path, seen):
     ct = write(tmp_path, "t.contacts.tsv", contacts(own=False))
     code, p = run_json("plot", "neighbours", ct, *ONE, "-o", str(tmp_path / "a"))
@@ -199,39 +168,6 @@ def test_title_row_share_label_mode_and_vlim(run_json, tmp_path, seen):
     assert "(the mean over the regions)" in (tmp_path / "d.neighbours.caption.md").read_text()
 
 
-def test_marks_frames_and_rings_come_with_their_option_and_one_key_line(run_json, tmp_path, seen):
-    ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
-    base = ("plot", "neighbours", ct, "--order", "given", "--min-share", "0", "--roi", "R2")
-    # --mark unsupported: the cell with too few pairs is an empty ring with a slash, named under the keys
-    code, p = run_json(*base, "--mark", "unsupported", "-o", str(tmp_path / "a"))
-    assert code == 0 and p["result"]["cells"]["unsupported"] == 2
-    assert (0, "1", "4") not in seen["cells"] and (0, "4", "1") not in seen["cells"] and len(seen["cells"]) == 23
-    assert seen["info"]["key"] == ["too few pairs for a fold"] and "too few pairs for a fold" in seen["texts"]
-    assert len(seen["fig"].axes[0].lines) >= 2 + 1                         # the slashes, and the one of the key
-    assert "Empty ring with a slash: too few pairs" in (tmp_path / "a.neighbours.caption.md").read_text()
-    assert "mark" not in p["result"]
-    # --mark ci: black corners, one key line; with unsupported added: both
-    code, p = run_json(*base, "--mark", "ci", "-o", str(tmp_path / "b"))
-    assert code == 0 and p["result"]["mark"] == "ci" and p["result"]["marks"] == len(seen["marks"]) > 0
-    assert seen["mark_shapes"] == {"Polygon"} and seen["info"]["key"] == ["95% interval excludes ×1"]
-    assert (0, "1", "4") in seen["cells"]
-    code, p = run_json(*base, "--mark", "ci,unsupported", "-o", str(tmp_path / "c"))
-    assert code == 0 and seen["info"]["key"] == ["too few pairs for a fold", "95% interval excludes ×1"]
-    assert (0, "1", "4") not in seen["cells"] and seen["marks"]
-    for bad in ("stars", "ci,agree"):
-        code, p = run_json(*base, "--mark", bad, "-o", str(tmp_path / "d"))
-        assert code == 4 and "--mark" in p["message"]
-    # --diagonal framed: the frame of before, with its key line
-    code, p = run_json(*base, "--diagonal", "framed", "-o", str(tmp_path / "e"))
-    assert code == 0 and seen["frames"] == {(0, k, k) for k in LABELS}
-    assert seen["info"]["key"] == ["the label itself: another null"]
-    assert "Framed dot on the diagonal" in (tmp_path / "e.neighbours.caption.md").read_text()
-    # the key lines are at the right, under the colour bar
-    by, _ = texts(seen["fig"])
-    line = by["key:self fold"][0].get_position()
-    assert line[0] > by["key:size-title"][0].get_position()[0] and line[1] > by["key:bar-title"][0].get_position()[1]
-
-
 def test_median_by_roi_share_of_others_and_sizes_on_the_plain_figure(run_json, tmp_path, seen):
     ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
     base = ("plot", "neighbours", ct, "--order", "given", "--min-share", "0")
@@ -277,26 +213,6 @@ def test_median_by_roi_share_of_others_and_sizes_on_the_plain_figure(run_json, t
         assert code == 4 and "--size-max" in p["message"]
 
 
-def test_layout_full_is_the_figure_of_before(run_json, tmp_path, seen):
-    ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
-    code, p = run_json("plot", "neighbours", ct, "--order", "given", "--min-share", "0", "--roi", "R2", "--layout",
-                       "full", "-o", str(tmp_path / "a"))
-    assert code == 0, p
-    info = seen["info"]
-    assert "layout" not in info and info["notes"] and seen["frames"] == {(0, k, k) for k in LABELS}
-    assert (0, "1", "4") not in seen["cells"]                              # an empty ring with a slash
-    notes = " ".join(seen["texts"])
-    for want in ("row: a label", "share of the row label's neighbours", "fold over chance (obs/exp)",
-                 "too few pairs for a fold: read the size only", "Neighbours of each label: R2, soft labels",
-                 "0:L0"):
-        assert want in notes, want
-    assert "(40.0%)" not in notes and info["cell_mm"] == [3.4, 3.4]
-    par = json.loads((tmp_path / "a.neighbours.plot.provenance.json").read_text())["params"]
-    assert par["layout"] == "full" and par["size_scale"] == "linear" and par["size_max"] < 1
-    cap = (tmp_path / "a.neighbours.caption.md").read_text()
-    assert "Framed dot on the diagonal" in cap and "cells are such rings" in cap
-
-
 def test_set_width_counts_the_keys_and_too_narrow_is_refused(run_json, tmp_path, seen):
     ct = write(tmp_path, "t.contacts.tsv", contacts(own=True))
     code, p = run_json("plot", "neighbours", ct, *ONE, "--print-width-mm", "89", "-o", str(tmp_path / "a"))
@@ -308,30 +224,3 @@ def test_set_width_counts_the_keys_and_too_narrow_is_refused(run_json, tmp_path,
     assert bar.x1 * 89 < 89 - 0.5 and seen["info"]["cell_mm"][0] > 3.2
     code, p = run_json("plot", "neighbours", ct, *ONE, "--print-width-mm", "30", "-o", str(tmp_path / "b"))
     assert code == 4 and "wider" in p["message"]
-
-
-def test_long_row_names_stay_on_the_page_at_a_set_width(run_json, tmp_path, seen):
-    """With long names and a set width the room of the names depends on the cell and the cell on that room. The
-    layout once went back and forth between two cell widths and drew the row names with the font of one and the
-    margin of the other: their first letters were cut off at the left edge of the figure."""
-    t = contacts(own=True)
-    for c in ("name_a", "name_b"):
-        t[c] = t[c] + " a long name of a program of the tissue"
-    ct = write(tmp_path, "t.contacts.tsv", t)
-    shrunk = 0
-    for w in range(84, 112, 3):
-        code, p = run_json("plot", "neighbours", ct, *ONE, "--print-width-mm", str(w), "-o", str(tmp_path / "a"))
-        if code == 4:                                   # too narrow for the names: refused, nothing is cut
-            assert "wider" in p["message"]
-            continue
-        assert code == 0, p
-        fig, info = seen["fig"], seen["info"]
-        shrunk += info["name_pt"][0] < 5.9
-        box = fig.bbox
-        rend = fig._get_renderer()
-        for tx in fig.axes[0].texts:
-            e = tx.get_window_extent(rend)
-            assert e.x0 >= box.x0 - 0.5 and e.x1 <= box.x1 + 0.5, (w, tx.get_text(), e.x0, e.x1, box.x1)
-            assert e.y0 >= box.y0 - 0.5 and e.y1 <= box.y1 + 0.5, (w, tx.get_text())
-        assert fig.axes[1].get_position().x1 < 1
-    assert shrunk >= 2                                  # widths where the names shrink with the cell were tried

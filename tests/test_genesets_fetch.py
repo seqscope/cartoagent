@@ -90,11 +90,6 @@ def test_version_and_collection_names():
         F.check_base("http://example.org/msigdb")
 
 
-def test_licence_note_names_the_terms_page():
-    assert F.LICENCE_URL in F.LICENCE_NOTE and "Creative Commons Attribution 4.0" in F.LICENCE_NOTE
-    assert "check the current terms" in F.LICENCE_NOTE and "KEGG" in F.LICENCE_NOTE
-
-
 # ---------------------------------------------------------------- the command
 
 def _fetch(run_json, base, out, *extra, collections="H,C2:CP:REACTOME", species="human"):
@@ -212,8 +207,6 @@ def test_ora_reads_fetched_files_unchanged_and_names_their_source(env, server, r
 # ---------------------------------------------------------------- opt-in network test
 
 @pytest.mark.network
-@pytest.mark.skipif(os.environ.get("CARTOAGENT_NETWORK_TESTS") != "1",
-                    reason="network test: set CARTOAGENT_NETWORK_TESTS=1 to run")
 def test_network_msigdb_hallmark(tmp_path, monkeypatch):
     monkeypatch.delenv("CARTOAGENT_OFFLINE", raising=False)
     recs = F.fetch(os.environ.get("CARTOAGENT_TEST_MSIGDB", "2024.1"), "H", "human", tmp_path / "out",

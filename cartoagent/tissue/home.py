@@ -40,7 +40,7 @@ GENUINE is the descriptive code at the record line (record_pass_line) and never 
 nomination bars (res_bar, enr_bar) are triage, not a gate: every pair with factor mass in the bed is scored.
 
 Gate values come from a Parameter file (module `home_check`, docs/adr/0006-parameter-files.md): every threshold,
-floor, band and rank is a key with no code default, so a missing one exits 4 naming home_check.<key>. A carto-ops
+floor, band and rank is a key with no code default, so a missing one exits 4 naming home_check.<key>. An earlier analysis
 profile directory (home_check.json) is read unchanged. Only the following stay in code: the labels, the null's
 Monte-Carlo draws and seeds (they set the p floor 1 / (n + 1), not a bar), the majority boundaries (pass weight > 0.5,
 owned fraction >= 0.5) and the geometry (claims within pitch / 2, peel joins within pitch / 4).

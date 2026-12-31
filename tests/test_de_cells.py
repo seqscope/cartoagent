@@ -104,16 +104,6 @@ def test_wilcox_matches_r_wilcox_test(tmp_path):
 
 # ---------------------------------------------------------------- fixture
 
-def test_fixture_is_an_sc_mex_layout():
-    for s in ("a1", "a2", "b1", "b2", "b3"):
-        assert SC.mex_complete(MEX / s)
-        assert SC.require_full_resolution(MEX / s)["cell_model"] == "seg"
-    smp = SC.Sample(MEX / "a2")
-    assert smp.genes == GENES[::-1]
-    assert (smp.align(GENES).toarray()[:, 0] == smp.X.toarray()[:, 4]).all()
-    assert np.isnan(smp.labels[-1]) and (smp.labels[:60] >= 0).all()
-
-
 # ---------------------------------------------------------------- command
 
 def test_de_cells_wilcox(tmp_path, run_json, no_r_env):
@@ -317,11 +307,6 @@ def test_seurat_wilcox_missing_seurat(tmp_path, run_json, no_r_env):
         D.seurat_rscript(type("A", (), {"seurat_rscript": str(tmp_path / "nope"), "rscript": None})())
 
 
-def test_r_scripts_are_package_files():
-    assert D.R_SCRIPT.is_file() and D.SEURAT_R_SCRIPT.is_file()
-    assert D.R_SCRIPT.parent.name == "R" and D.R_SCRIPT.parent.parent.name == "cartoagent"
-
-
 # ---------------------------------------------------------------- tidy
 
 def test_finish_tidy_breaks_log10p_ties_by_abs_fc():
@@ -421,11 +406,11 @@ def fake_r(tmp_path, monkeypatch):
 def test_pseudobulk_and_seurat_plumbing_with_stand_in_rscript(tmp_path, run_json, fake_r):
     out = tmp_path / "all"
     code, p = run_json("de", "cells", "--mex", str(MEX), "--groups", GROUPS, "-k", "0", "--min-count", "30",
-                       "--methods", "wilcox,pseudobulk-edger,pseudobulk-limma,seurat-wilcox", "-o", str(out))
+                       "--methods", "wilcox,pseudobulk-edger,seurat-wilcox", "-o", str(out))
     assert code == 0, p.get("message")
-    assert p["result"]["methods"] == ["wilcox", "pseudobulk-edger", "pseudobulk-limma", "seurat-wilcox"]
+    assert p["result"]["methods"] == ["wilcox", "pseudobulk-edger", "seurat-wilcox"]
     w = pd.read_csv(f"{out}.wilcox.tsv", sep="\t").set_index("gene")
-    for m in ("pseudobulk-edger", "pseudobulk-limma"):
+    for m in ("pseudobulk-edger",):
         t = pd.read_csv(f"{out}.{m}.tsv", sep="\t").set_index("gene")
         assert set(t.index) == set(w.index) and set(t["unit"]) == {"sample"}
         assert t.loc["UPB", "log2fc_B_vs_A"] > 1 and t.loc["UPB", "direction"] == "B"

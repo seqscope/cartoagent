@@ -121,7 +121,7 @@ pair of Models (smaller K first) with the fates and split classes; the steps the
 `accepted` and `why_not` (`<out>.kqc.splits.tsv` lists each split child with its mixing index). Quote these, not
 only the accepted K. A step judged on a sampled region (`-r`, `--bbox`) speaks for that region: say which. The thresholds have no
 default: the first run exits 4 and names every missing one. Start the Runbook's
-Parameter file from the repository's example of the carto-ops starting values (`cartoagent params init --from
+Parameter file from the repository's example of the earlier starting values (`cartoagent params init --from
 docs/reference/params/models_qc.example.yaml -o <runbook>/params/models_qc.yaml`), tell the user they were set on
 other datasets, record any value the user changes there (module `models_qc`), and pass it with `--params`. The user
 chooses K.

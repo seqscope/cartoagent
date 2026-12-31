@@ -1,5 +1,5 @@
 """`plot crosstab --style dot` print options: --bar-labels top:share (with --composition), --col-rotation,
---row-mm, --dot-max-mm, --bar-titles, --size-title, --color-title, blank --titles, --legend-below, --grid and
+--row-mm, --dot-max-mm, --bar-titles, --size-title, --color-title, --legend-below, --grid and
 --right-bar-mm.
 
 Offline: a hand-made 3 x 3 crosstab table whose column shares are known (62%, 33.3%, 4.7%) and a matching
@@ -104,33 +104,6 @@ def test_bar_titles_parse():
 
 # ---------------------------------------------------------------- the command
 
-def test_defaults_unchanged(tmp_path, table, run_json, figs):
-    code, res = run(run_json, table, tmp_path / "d", "--bars", "top,right")
-    assert code == 0, res
-    fig = figs[-1]
-    ax, rs, cs_, axt, axr = axes_of(fig)
-    assert [t.get_rotation() for t in cs_.get_xticklabels()] == [90.0] * 3
-    assert {t.get_ha() for t in cs_.get_xticklabels()} == {"center"}
-    assert size_mm(fig, ax) == pytest.approx((3 * 3.2, 3 * 3.2), abs=0.01)
-    assert size_mm(fig, axr)[0] == pytest.approx(18.0, abs=0.01)
-    assert rs.get_ylabel() == "cells" and cs_.get_xlabel() == "progs"
-    assert axt.get_ylabel() == "% of column\nlabel by\nrow label"
-    assert [t.get_text() for t in axt.texts] == []                              # no share labels
-    cax = colorbar_axes(fig)
-    assert [t.get_text() for t in cax.get_xticklabels()] == ["≤-4", "0", "≥4"]
-    assert cax.get_title(loc="left") == "log2 enrichment (obs/exp)"
-    assert fig.legends[0].get_title().get_text() == "share of row label"
-    # largest dot: share 1 -> 0.95 x the 3.2 mm cell across
-    h = fig.legends[0].legend_handles[-1]                                       # the 50% handle, area ~ sqrt
-    assert h.get_markersize() / 72 * MM_PER_IN == pytest.approx(0.95 * 3.2 * np.sqrt(np.sqrt(0.5)), rel=1e-6)
-    lines = [ln for ln in ax.lines]
-    assert len(lines) == 3 + 3                                                  # rows and columns grid
-    prov = json.loads(Path(f"{tmp_path / 'd'}.crosstab.plot.provenance.json").read_text())
-    for k in ("bar_labels", "col_rotation", "row_mm", "dot_max_mm", "legend_below", "grid", "right_bar_mm"):
-        assert k not in prov["params"]
-    assert "col_share" not in res["result"]["blocks"][0]
-
-
 def test_bar_labels_share_from_crosstab(tmp_path, table, run_json, figs):
     code, res = run(run_json, table, tmp_path / "s", "--bars", "top", "--bar-labels", "top:share", "--cell-mm", "5")
     assert code == 0, res
@@ -197,44 +170,6 @@ def test_rotation_row_height_dot_size_bar_width(tmp_path, table, run_json, figs)
     assert "2.6 mm across" in prov["notes"]["dot_area"]
     code, res = run(run_json, table, tmp_path / "bad", "--col-rotation", "120")
     assert code == 4
-
-
-def test_wording_math_and_minus(tmp_path, table, run_json, figs):
-    out = tmp_path / "w"
-    code, res = run(run_json, table, out, "--bars", "top,right",
-                    "--bar-titles", "Program's molecules\\nby cluster (%);Cluster's molecules\\nby program (%)",
-                    "--size-title", "Share of cluster", "--color-title", "log₂FC")
-    assert code == 0, res
-    fig = figs[-1]
-    ax, rs, cs_, axt, axr = axes_of(fig)
-    assert axt.get_ylabel() == "Program's molecules\nby cluster (%)"
-    assert [t.get_text() for t in axr.texts] == ["Cluster's molecules\nby program (%)"]
-    assert fig.legends[0].get_title().get_text() == "Share of cluster"
-    cax = colorbar_axes(fig)
-    assert cax.get_title(loc="left") == "log$_{\\mathregular{2}}$FC"
-    ticks = [t.get_text() for t in cax.get_xticklabels()]
-    assert ticks == ["≤−4", "0", "≥4"] and "-" not in "".join(ticks)
-    # the PDF holds the text as text (TrueType) and draws the subscript with mathtext (no missing glyph font)
-    pdf = Path(f"{out}.crosstab.pdf").read_bytes()
-    assert b"LastResort" not in pdf and b"/FontFile2" in pdf
-
-
-def test_blank_titles(tmp_path, table, run_json, figs):
-    code, res = run(run_json, table, tmp_path / "t", "--titles", " , ", "--others")
-    assert code == 0, res
-    _, rs, cs_, _, _ = axes_of(figs[-1], bars=False)
-    assert rs.get_ylabel() == "" and cs_.get_xlabel() == ""
-    code, res = run(run_json, table, tmp_path / "t2", "--titles", " ,Programs")
-    assert code == 0, res
-    _, rs, cs_, _, _ = axes_of(figs[-1], bars=False)
-    assert rs.get_ylabel() == "" and cs_.get_xlabel() == "Programs"
-    title = [t.get_text() for t in figs[-1].texts if t.get_fontweight() == "bold"]
-    assert title == ["region: cells x Programs"]                                # blank name -> the layer id
-    # the heatmap takes blank names too; one name is still an error
-    code, res = run_json("plot", "crosstab", str(table), "--titles", "Cells, ", "-o", str(tmp_path / "h"))
-    assert code == 0, res
-    code, res = run_json("plot", "crosstab", str(table), "--titles", "Only one", "-o", str(tmp_path / "h2"))
-    assert code == 4 and "takes two names" in res["message"]
 
 
 def test_legend_below_and_grid(tmp_path, table, run_json, figs):

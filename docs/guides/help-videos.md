@@ -415,10 +415,9 @@ At the end of a recording, the command downloads the session as a Bookmark file,
 CartoScope's own **Save and share current work** > **Download**. This works only when the site lets a visitor who
 is not signed in download one. Nothing is saved on the site.
 
-main.cartoscope.app switches **Save and share current work** off for a visitor who is not signed in, so no Bookmark
-file is written there (observed on 2026-12-06). The command then says so, writes the reason into `OUT.video.json`,
-and still writes the video. test.cartoscope.app offers the download to a visitor; record there (`--site test`)
-only when you want the Bookmark file and the Dataset opens there.
+Both main.cartoscope.app and test.cartoscope.app offer the download to a visitor who is not signed in (main since
+December 2026). If a site switches **Save and share current work** off, the command says so, writes the reason into
+`OUT.video.json`, and still writes the video.
 
 A Bookmark link (a saved Bookmark on the site) needs a signed-in account, so it is made by a person, never by the
 command or by an agent. When a video needs a Bookmark link, you make it and give it to whoever writes the Step file.
@@ -435,7 +434,7 @@ Dataset's plain link: each layer with its display mode and its highlighted facto
 tool, the ROI statistics when they were open, and the view. The captions are first drafts for you to rewrite. An
 outline is drawn with at most 60 points (`--max-points`), since each point is one click in the video.
 
-The Step file names the Bookmark file under `rebuilds:` and uses the test site (`--site` writes another). After
+The Step file names the Bookmark file under `rebuilds:` and uses the main site (`--site` writes another). After
 recording, the second command compares the Bookmark file of the recording with the given one. It prints
 `compared with <the given file>:` and either `no difference` or the number of differences, then each difference
 as a sentence: a layer that is missing or extra, another display mode, other highlighted factors, another
@@ -454,7 +453,7 @@ A Multi-sample dataset has no launch link. Start the Step file at the site's hom
 `dataset:`, and open the samples with `click` and `type` steps:
 
 ```yaml
-url: https://test.cartoscope.app/
+url: https://main.cartoscope.app/
 steps:
   - do: click
     css: 'button[aria-label="Load an external dataset via its URL"]'

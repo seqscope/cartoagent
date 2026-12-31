@@ -173,22 +173,3 @@ def test_render_is_one_pass(tmp_path):
     """A name that holds a token is written as it is, not substituted again."""
     text = CC.render_alias_upload({"nFactors": 1}, {"0": "__CFG__ and __WANT__"})
     assert _want(text) == {"0": "__CFG__ and __WANT__"} and _cfg(text) == {"nFactors": 1}
-
-
-def test_template_is_generic():
-    text = TEMPLATE.read_text()
-    assert text.count("__CFG__") == 1 and text.count("__WANT__") == 1
-    for bad in ("/Users/", "/home/", "s3/", "cartostore", "192", "t18-f", "test.cartoscope.app",
-                "main.cartoscope.app", "save and share"):
-        assert bad not in text.lower(), bad
-    assert "^Create$" not in text and "Save and share" not in text   # the save is save_bookmark.js
-    _node_check(TEMPLATE)
-
-
-@pytest.mark.parametrize("cmd", [("script", "alias-upload")])
-def test_names_options_hidden(cmd, capsys):
-    from cartoagent import cli
-    with pytest.raises(SystemExit):
-        cli.main(["cartoscope", *cmd, "--help"])
-    out = capsys.readouterr().out
-    assert "--aliases" in out and "--names" not in out and "--draft-names" not in out

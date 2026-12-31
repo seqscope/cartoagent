@@ -40,7 +40,7 @@ Writes OUT.coloc.pdf/.png, OUT.coloc.tsv (the cells and the counts it drew), OUT
 OUT.coloc.plot.provenance.json. The earlier name `plot coexp` is an alias: it draws the same figure and writes
 OUT.coexp.* as it always did, so that a notebook written with it stays up to date.
 
-Layout ported from miniagent results/fig3/round5/script/items/figS3_nmj_cooccurrence.py (panel b); PROVENANCE.tsv.
+Layout ported from the earlier analysis code (panel b); PROVENANCE.tsv.
 """
 
 import logging

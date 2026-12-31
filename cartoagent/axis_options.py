@@ -24,7 +24,7 @@ sections.hexagon_gap_um / hexagon_min_mm2 (and hexagon_small_slide_share when no
 code: the densifying step of a drawn path (a sampling step, 20 um) and the far-point tolerance of a row npz (a
 quarter of the lattice pitch, a formula on the lattice).
 
-Source: carto-ops cartoops/axis_options.py (chains, _raw_pieces, densify, arc, section_ids, _plot); the profile
+Source: the earlier analysis code (chains, _raw_pieces, densify, arc, section_ids, _plot); the profile
 lookup became explicit arguments, the npz axis output became a GeoJSON LineString (axis_linestring) readable by
 `cartoagent profile axis --axis-file`. chains, _raw_pieces, densify, arc and section_ids are kept in cartoagent-lite
 (`cartoagent_lite.axis_options`) and called here; options, pick, axis_linestring and the figures are kept in

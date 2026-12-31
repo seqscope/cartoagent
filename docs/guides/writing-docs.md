@@ -1,7 +1,8 @@
 # Writing the docs
 
-The site is MkDocs Material. It is built locally (`make docs`, `make docs-serve`) and not deployed until the
-repository is public.
+The site is MkDocs Material, published at [seqscope.github.io/cartoagent](https://seqscope.github.io/cartoagent/)
+from the `gh-pages` branch. Build it locally with `make docs` (strict, into `site/`) or read it live with
+`make docs-serve`; [Publish the site](#publish-the-site) says how a new version goes online.
 
 ## What is generated
 
@@ -23,6 +24,24 @@ be added to `nav` in `mkdocs.yml`; the strict build fails otherwise.
 `make docs-private WORKSPACE=<folder>` (`CARTOAGENT_DOCS_PRIVATE=1` with `CARTOAGENT_WORKSPACE`) also renders that
 Workspace's personal and group Runbooks, into `<folder>/site/` only. The hook moves any private build there even
 when another `--site-dir` is given.
+
+## Publish the site
+
+Publish only the public build, from a clean checkout of `main`:
+
+1. Make sure `lite/` is at the commit the repository records: `git submodule update --init lite`. Without it the
+   CLI, and so the CLI page, cannot be built.
+2. Leave `CARTOAGENT_DOCS_PRIVATE` unset. A build made with `make docs-private` holds personal and group Runbooks:
+   never publish it.
+3. Run `make docs` and fix every warning, then search the built `site/` for paths of your own machine
+   (`grep -rl "$HOME" site/`) and for names that are not public.
+4. Run `make docs-deploy`. It refuses when `CARTOAGENT_DOCS_PRIVATE` is set or `lite/` is missing or not at the
+   recorded commit, then runs `.venv/bin/python -m mkdocs gh-deploy --strict`, which builds the site again and
+   pushes it to the `gh-pages` branch (this needs GitHub access). GitHub Pages serves that branch.
+
+The CLI page prints the default of each option, except a default that is an absolute path inside the checkout or
+your home folder: such a default names the machine the site was built on. In code, resolve such a path when the
+command runs and give the option `default=None`, with the default said in its help text.
 
 ## Conventions
 

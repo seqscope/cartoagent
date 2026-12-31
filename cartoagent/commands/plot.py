@@ -25,7 +25,7 @@ the full label or the bare ROI name.
 
 Dot plots (markers, de): colour = log2 enrichment (or DE beta), diverging and centred at 0; dot area =
 share of the gene's molecules in the label (markers) or -log10 p (de), never scaled across methods.
-`plot crosstab --style dot` (the manuscript crosstab style): dot area = frac_of_a (radius ~ sqrt), colour =
+`plot crosstab --style dot` (the dot-plot crosstab style): dot area = frac_of_a (radius ~ sqrt), colour =
 log2oe clipped at +-4, rows by mass with their share of the joint mass, columns beside their best row partner,
 optional stacked share bars, an 'All other' row/column (--others) and 'Labelled in both'.
 
@@ -33,7 +33,7 @@ Panels (`plot panel`): images at one mm per µm from their `cartoagent draw` sid
 every image, one scale bar per row). --overview IMG adds a locator row above the panels: a whole-section image
 drawn by `cartoagent draw raster|molecules --density` (sidecar with µm bounds), a white box around the panels'
 field placed through the overview's µm -> pixel map, dashed lines from the box to the panel row, and its own
-scale bar. Print size (ported from carto-ops-custom figure_composite.py): --print-width-mm lays the figure out at
+scale bar. Print size (ported from the earlier analysis code): --print-width-mm lays the figure out at
 exactly that width (one mm per µm kept, the widest row fills it), --text-pt sizes every text in points at that width,
 Print additions (cartoagent/panel_print.py): --strip-mm (a letter-and-title strip of fixed height, the figure at exactly
 its size), --legend-inside / --legend-shares (a legend in the map's empty space), --scale-bar-where (a 0.5 mm bar in
@@ -81,7 +81,7 @@ K_LIST_FILE_HELP = ("@FILE reads the list from a file (tab-separated): one K per
                     "line 'NAME<TAB>K,K,K' of a table of named lists. The file (with its checksum) is kept in the "
                     "Record, e.g. --rows @results/lists.tsv:chosen")
 
-# crosstab --style dot: the manuscript dot-plot convention (display only: colour limit and size-legend steps)
+# crosstab --style dot: the dot-plot defaults (display only: colour limit and size-legend steps)
 DOT_VLIM = 4.0                       # log2oe colour clipped at +-4
 DOT_SIZE_REF = (1, 5, 20, 50)        # size legend, % of the row label
 OTHER_K = -2                         # the lumped 'All other <layer> labels' row / column (--others)
@@ -302,7 +302,7 @@ def register(subparsers):
                    help="dot size value: frac_of_a = share of the row label's mass in the column label (default), "
                         "frac_of_b = share of the column label's mass (area scale: --size-scale)")
     g.add_argument("--size-scale", choices=P.DOT_SIZE_SCALES, default="sqrt",
-                   help="dot area ~ sqrt(value) (default, the manuscript convention), ~ value (linear), or ~ "
+                   help="dot area ~ sqrt(value) (default), ~ value (linear), or ~ "
                         "log(1 + value / s0) (log1p, s0 = --size-s0): a log scale for tables where a few shares "
                         "are far larger than the rest (e.g. a label next to itself), so the small ones stay "
                         "readable. A log scale hides how much larger a big share is: the size legend is drawn in "
@@ -315,7 +315,7 @@ def register(subparsers):
                         "(default); frac_of_a / frac_of_b: sequential 0-100%%")
     g.add_argument("--vlim", type=float, default=DOT_VLIM,
                    help=f"log2oe colour limit: values beyond +-vlim get the end colours (default {DOT_VLIM:g}, the "
-                        "manuscript dot-plot convention)")
+                        "dot-plot default)")
     g.add_argument("--size-ref", default=None, metavar="P,P,..",
                    help="dot sizes shown in the size legend, in %% (default "
                         + ",".join(f"{v:g}" for v in DOT_SIZE_REF) + "; with --size-scale log1p: round values "
@@ -392,7 +392,7 @@ def register(subparsers):
                    help="dot size: share = count/gene_total (fraction of the gene's molecules in K), "
                         "or count (default share)")
     p.add_argument("--size-scale", choices=P.SIZE_SCALES, default="sqrt",
-                   help="dot area ~ sqrt(size) (default, the manuscript convention) or ~ size (linear)")
+                   help="dot area ~ sqrt(size) (default) or ~ size (linear)")
     p.add_argument("--pseudobulk", help="1-vs-rest tables only: a gene x factor <out>.pseudobulk.tsv to fill "
                                         "values that are not in the markers table (otherwise they are blank) "
                                         "and missing counts; filled fold changes are the same pseudocounted "
@@ -4207,7 +4207,7 @@ def _panel_saver(args, W_mm, H_mm, size, below=False):
 
 
 # ---------------------------------------------------------------- panel --overview
-# Ported from miniagent results/fig1/script/make_display_items.py fig_maps (the Fig. 1e layout: whole-section
+# Ported from the earlier analysis code fig_maps (the overview layout: whole-section
 # overview, white box around the field, dashed zoom lines to the outer top corners of the panel row). The overview
 # now comes from a `cartoagent draw` image with a sidecar (the Catalog's raster PMTiles or the molecule density),
 # not a local GDAL TIFF, and the box is placed through the overview's µm -> pixel map (oriented images too).

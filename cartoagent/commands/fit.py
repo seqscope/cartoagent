@@ -9,7 +9,7 @@ Outputs stay local; nothing is uploaded and no job is submitted. `fit lda`, `fit
 command-line only (refused inside AWS Lambda). Inputs are Catalog Extracts or `fit prep` directories; raw FICTURE2
 outputs are never read (docs/adr/0001-public-catalogs-only.md).
 
-`fit sbatch` ports carto-ops scripts/fit_harness/render_sbatch.py: a JSON config is validated (unknown keys refused at
+`fit sbatch` ports the earlier analysis code: a JSON config is validated (unknown keys refused at
 the top level and inside `expect` and `slurm`; `hex_dist` and `units_per_um` have no default) and substituted into
 cartoagent/templates/fit/punkst_fit.sbatch.template. `{{params:<module>.<key>}}` tokens inside train_args /
 pts2tiles_args / tiles2hex_args elements, extra_env values or post_cmd take their value from the Parameter files given
@@ -82,18 +82,18 @@ def register(subparsers):
     p.add_argument("--n-epochs", type=int, default=None,
                    help="epochs for every fit; overrides the epochs rule (or fit.n_epochs in --params)")
     p.add_argument("--unit-epochs", type=float, default=None,
-                   help="epochs rule: epochs = max(--min-epochs, round(unit-epochs / n_units)). No default: carto-ops "
+                   help="epochs rule: epochs = max(--min-epochs, round(unit-epochs / n_units)). No default: the earlier "
                         "used 1.2M, INHERITED from fits on ~700k-hexagon single sections of one mouse pup (or "
                         "fit.unit_epochs in --params)")
     p.add_argument("--min-epochs", type=int, default=None,
-                   help="epochs rule floor. No default: carto-ops used 2, INHERITED from the same pup fits (or "
+                   help="epochs rule floor. No default: the earlier analysis used 2, INHERITED from the same pup fits (or "
                         "fit.min_epochs in --params)")
     p.add_argument("--minibatch-size", type=int, default=None,
                    help="punkst --minibatch-size (default 500, CONVENTION: cartloader's run_ficture2 value; or "
                         "fit.minibatch_size in --params)")
     p.add_argument("--min-count-train", type=float, default=None,
                    help="punkst --min-count-train: hexagons with fewer molecules are not trained on. Not passed by "
-                        "default (punkst's own default applies); carto-ops used 20, INHERITED and depth-dependent "
+                        "default (punkst's own default applies); the earlier analysis used 20, INHERITED and depth-dependent "
                         "(or fit.min_count_train in --params)")
     p.add_argument("--min-count-per-feature", type=float, default=None,
                    help="punkst --min-count-per-feature (filters the --features file). Not passed by default (or "
@@ -130,7 +130,7 @@ def register(subparsers):
                     + ", ".join(BY_INPUT["raw"]) + " and input prep needs " + ", ".join(BY_INPUT["prep"]) + ".")
     p.add_argument("config", metavar="CONFIG.json", help="sbatch config (JSON; see docs/guides/fit-sweeps.md)")
     p.add_argument("--out", "-o", required=True, metavar="FILE.sbatch", help="rendered sbatch file (made executable)")
-    p.add_argument("--template", default=str(TEMPLATE), help="sbatch template (default: the packaged one)")
+    p.add_argument("--template", default=None, help="sbatch template (default: the packaged one)")
     params.add_params_arg(p)
     p.set_defaults(func=run_sbatch)
 
@@ -404,7 +404,7 @@ def validate(cfg):
     _positive_number(cfg, "units_per_um", "It is a units-per-micrometre scale factor; 0 would make hex_um a "
                                           "division by zero.")
     if "profile" in cfg:
-        raise ConfigError("profile: carto-ops profile names are not read. Pass the profile directory (or a Parameter "
+        raise ConfigError("profile: profile names are not read. Pass the profile directory (or a Parameter "
                           "file) with --params and write {{params:<module>.<key>}} tokens")
 
     missing = [k for k in REQUIRED_TOP if k not in cfg or cfg[k] in (None, "")]
@@ -510,12 +510,12 @@ def _token_sites(cfg):
 
 def resolve_param_tokens(cfg, P):
     """Substitute {{params:<module>.<key>}} tokens with the values of the Parameter files in P. Returns a copy.
-    A token no file declares raises ConfigError naming module.key (never a default); a carto-ops {{profile:..}}
+    A token no file declares raises ConfigError naming module.key (never a default); an earlier {{profile:..}}
     token is refused with the cartoagent spelling."""
     for s in _token_sites(cfg):
         m = PROFILE_TOKEN.search(s)
         if m:
-            raise ConfigError(f"{m.group(0)}: carto-ops profile tokens are not read; write "
+            raise ConfigError(f"{m.group(0)}: profile tokens are not read; write "
                               "{{params:<module>.<key>}} and pass the profile directory with --params")
 
     def sub(s):
@@ -650,6 +650,8 @@ def render(config_path, template_path=TEMPLATE, P=None):
 def run_sbatch(args):
     _cli_only("sbatch")
     P = params.from_args(args)
+    if args.template is None:              # resolved here, so the parser (and the CLI page) holds no machine path
+        args.template = str(TEMPLATE)
     text, gates = render(args.config, args.template, P)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

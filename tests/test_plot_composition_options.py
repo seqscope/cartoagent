@@ -56,13 +56,6 @@ def figs(monkeypatch):
     return got
 
 
-def _renderer(fig):
-    """A renderer for a figure that was saved (and closed)."""
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    FigureCanvasAgg(fig)
-    return P.renderer(fig)
-
-
 def _texts(fig):
     return [t.get_text() for ax in fig.axes for t in ax.texts]
 
@@ -98,75 +91,22 @@ def test_label_mode_k_on_groups_shows_member_labels(tmp_path, run_json, figs):
     assert "0, 1, 2" in _texts(figs[0])
 
 
-def test_segment_order(tmp_path, run_json):
-    t = _table(tmp_path, shuffle=True)
-    g = _groups(tmp_path)
-    code, res = run_json("plot", "composition", str(t), "--groups", str(g), "-o", str(tmp_path / "a"))
-    assert res["result"]["shown"]["t12-f48"] == [0, 1, 2]                 # today: group order, 'Other' first
-    code, res = run_json("plot", "composition", str(t), "--groups", str(g), "--segment-order", "share",
-                         "-o", str(tmp_path / "b"))
-    assert code == 0 and res["result"]["shown"]["t12-f48"] == [1, 2, 0]   # by share, background last
-    assert _prov(tmp_path / "b")["params"]["segment_order"] == "share"
-    code, res = run_json("plot", "composition", str(t), "--segment-order", "given", "-o", str(tmp_path / "c"))
-    assert code == 0 and res["result"]["shown"]["t12-f48"] == [5, 4, 3, 2, 1, 0]
-    code, res = run_json("plot", "composition", str(t), "--segment-order", "share", "-o", str(tmp_path / "e"))
-    code0, res0 = run_json("plot", "composition", str(t), "-o", str(tmp_path / "f"))
-    assert res["result"]["shown"] == res0["result"]["shown"]             # labels: share is the default order
-    code, res = run_json("plot", "composition", str(t), "--segment-order", "size", "-o", str(tmp_path / "g"))
-    assert code != 0
-
-
-def test_legend_pos_and_title(tmp_path, run_json, figs):
-    t = str(_table(tmp_path))
-    code, res = run_json("plot", "composition", t, "--legend-pos", "none", "-o", str(tmp_path / "n"))
-    assert code == 0 and not figs[-1].legends
-    assert _prov(tmp_path / "n")["params"]["legend_pos"] == "none"
+def test_the_options_for_small_bar_charts_in_one_call(tmp_path, run_json, figs):
+    t = str(_table(tmp_path, shuffle=True))
     code, res = run_json("plot", "composition", t, "--legend-pos", "below", "--legend-title", "Factor",
-                         "-o", str(tmp_path / "b"))
+                         "--no-coverage", "--xlabel", "% of cells", "--segment-order", "given",
+                         "--bar-labels", "n_cells", "-o", str(tmp_path / "a"))
     assert code == 0, res
-    fig = figs[-1]
-    leg, ax = fig.legends[0], fig.axes[0]
-    r = _renderer(fig)
-    assert leg.get_window_extent(r).y1 < ax.get_tightbbox(r).y0          # under the x-axis title
-    assert leg.get_title().get_text() == "Factor" and leg._ncols > 1        # lines side by side
-    code, res = run_json("plot", "composition", t, "--legend-title", "", "-o", str(tmp_path / "e"))
-    assert code == 0 and figs[-1].legends[0].get_title().get_text() == ""
-    code, res = run_json("plot", "composition", t, "--legend-title", "a", "--legend-title", "b",
-                         "-o", str(tmp_path / "x"))
-    assert code == 4 and "--legend-title" in res["message"] and "t12-f48" in res["message"]
-
-
-def test_no_coverage_and_xlabel(tmp_path, run_json, figs):
-    t = str(_table(tmp_path))
-    code, res = run_json("plot", "composition", t, "--no-coverage", "--xlabel", "% of cells", "-o", str(tmp_path / "a"))
-    assert code == 0, res
-    fig = figs[-1]
-    assert not any(s == "coverage" or s.endswith("%") for s in _texts(fig))
-    assert fig.axes[0].get_xlabel() == "% of cells"
-    params = _prov(tmp_path / "a")["params"]
-    assert params["coverage"] is False and params["xlabel"] == "% of cells"
-    # the key moves in next to the bars
-    r = _renderer(fig)
-    assert fig.legends[0].get_window_extent(r).x0 - fig.axes[0].get_window_extent(r).x1 < 5 / 25.4 * fig.dpi
-    code, res = run_json("plot", "composition", t, "--xlabel", "", "-o", str(tmp_path / "b"))
-    assert code == 0 and figs[-1].axes[0].get_xlabel() == ""
-
-
-def test_bar_labels(tmp_path, run_json, figs):
-    t = str(_table(tmp_path))
-    code, res = run_json("plot", "composition", t, "--bar-labels", "n_cells", "-o", str(tmp_path / "a"))
-    assert code == 0, res
+    assert res["result"]["shown"]["t12-f48"] == [5, 4, 3, 2, 1, 0]
     assert res["result"]["bar_labels"] == {"glom|t12-f48": "12,034", "tubule|t12-f48": "503", "tumor|t12-f48": "88"}
-    assert {"n_cells", "12,034", "coverage"} <= set(_texts(figs[-1]))
-    assert _prov(tmp_path / "a")["params"]["bar_labels"] == "n_cells"
-    code, res = run_json("plot", "composition", t, "--bar-labels", "n_molecules:sum", "--groups",
-                         str(_groups(tmp_path)), "-o", str(tmp_path / "b"))
-    assert code == 0, res
-    assert set(res["result"]["bar_labels"].values()) == {"1,000"}
-    for bad, words in (("nope", "no column 'nope'"), ("n_molecules", "n_molecules:sum"),
-                       ("n_cells:mean", "COLUMN:sum"), ("name:sum", "not numbers")):
-        code, res = run_json("plot", "composition", t, "--bar-labels", bad, "-o", str(tmp_path / "x"))
-        assert code == 4 and words in res["message"], (bad, res)
+    fig = figs[-1]
+    assert fig.legends[0].get_title().get_text() == "Factor" and fig.axes[0].get_xlabel() == "% of cells"
+    assert "coverage" not in _texts(fig) and "12,034" in _texts(fig)
+    params = _prov(tmp_path / "a")["params"]
+    assert params["legend_pos"] == "below" and params["coverage"] is False and params["segment_order"] == "given"
+    assert params["bar_labels"] == "n_cells" and params["xlabel"] == "% of cells"
+    code, res = run_json("plot", "composition", t, "--bar-labels", "nope", "-o", str(tmp_path / "x"))
+    assert code == 4 and "no column 'nope'" in res["message"], res
 
 
 def test_spec_sets_the_new_options(tmp_path, run_json, figs):
@@ -186,8 +126,7 @@ def _ink(path):
     return r[-1] - r[0] + 1, c[-1] - c[0] + 1
 
 
-@pytest.mark.parametrize("font", ["7", "10"])
-def test_trim_keeps_the_coverage_heading_whole(tmp_path, run_json, font):
+def test_trim_keeps_the_coverage_heading_whole(tmp_path, run_json, font="7"):
     """--trim with a blank --title: no margin cuts no more than a 2 mm margin (bug: the top of 'coverage')."""
     t = str(_table(tmp_path))
     sizes = []

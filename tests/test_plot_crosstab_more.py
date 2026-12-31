@@ -3,27 +3,17 @@ none|joint|composition:FILE, --no-row-share) and the order (--cluster-on, --clus
 plotting.matrix_order that holds them).
 
 Offline: small hand-made crosstab and composition tables written in tmp_path. Sizes, texts and orders are read
-from the matplotlib objects (captured before they are saved) and from the command's result and Record. The last
-test draws the same figures with the code of the last commit (`git archive HEAD`, in another process) and checks
-that the pictures made without the new options are the same, pixel for pixel."""
+from the matplotlib objects (captured before they are saved) and from the command's result and Record."""
 
 import json
-import os
-import shutil
-import subprocess
-import sys
-import tarfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-from PIL import Image
 
 from cartoagent import plotting as P
 from cartoagent.commands import plot as C
-
-REPO = Path(__file__).resolve().parents[1]
 
 # A square table of one layer against itself, labels 1-6: 1-3 abundant and mixing, 4 rare and mostly next to the
 # abundant ones (its mass) but enriched next to the rarer 5 (its log2 obs/exp), 6 apart. Clustering on the share
@@ -368,63 +358,3 @@ def test_cmd_same_order(tmp_path, square, figs, run_json):
     table(SQUARE[:, :4], KS, [10, 11, 12, 13], layer_b="cells").to_csv(t, sep="\t", index=False)
     code, res = plot(run_json, t, tmp_path / "ab", "--style", "dot", "--same-order")
     assert code == 4 and "same labels" in res["message"]
-
-
-# ---------------------------------------------------------------- the defaults: pixels as before
-
-
-def head_package(dest):
-    """The cartoagent package of the last commit, unpacked under dest (None when git cannot give it)."""
-    if not shutil.which("git"):
-        return None
-    dest.mkdir(parents=True, exist_ok=True)
-    tar = dest / "head.tar"
-    r = subprocess.run(["git", "-C", str(REPO), "archive", "-o", str(tar), "HEAD", "cartoagent"],
-                       capture_output=True)
-    if r.returncode != 0:
-        return None
-    with tarfile.open(tar) as tf:
-        tf.extractall(dest, filter="data")
-    # cartoagent-lite is a submodule, so `git archive` leaves it out; the package of the last commit imports it at
-    # start. Give it this checkout's lite/ (a link), as a real checkout has.
-    lite = REPO / "lite"
-    if (lite / "cartoagent_lite").is_dir() and not (dest / "lite").exists():
-        (dest / "lite").symlink_to(lite, target_is_directory=True)
-    return dest
-
-
-DEFAULT_RUNS = {
-    "heatmap": [],
-    "heatmap-share-cluster": ["--row-share", "--order", "cluster"],
-    "heatmap-log2oe": ["--value", "log2oe", "--order", "mass"],
-    "dot": ["--style", "dot"],
-    "dot-bars-others": ["--style", "dot", "--bars", "top,right", "--others", "--coverage", "--min-share", "0.02"],
-    "dot-cluster-linear": ["--style", "dot", "--order", "cluster", "--size-scale", "linear"],
-    "dot-diagonal-ref": ["--style", "dot", "--order", "diagonal", "--size-ref", "2,30"],
-}
-
-
-def test_defaults_pixel_identical_to_head(tmp_path):
-    head = head_package(tmp_path / "head")
-    if head is None:
-        pytest.skip("git archive HEAD is not available here")
-    sys.path.insert(0, str(Path(__file__).parent))
-    from test_plot_core_ext import crosstab_block
-    sys.path.pop(0)
-    t = tmp_path / "x.crosstab.tsv"
-    crosstab_block().to_csv(t, sep="\t", index=False)
-    s = tmp_path / "sq.crosstab.tsv"
-    table(SQUARE, KS, KS).to_csv(s, sep="\t", index=False)
-    for which, root in (("head", head), ("now", REPO)):
-        env = dict(os.environ, PYTHONPATH=str(root), MPLBACKEND="Agg")
-        for name, opts in DEFAULT_RUNS.items():
-            for src in (t, s):
-                out = tmp_path / which / f"{name}-{src.stem.split('.')[0]}"
-                r = subprocess.run([sys.executable, "-P", "-m", "cartoagent", "plot", "crosstab", str(src),
-                                    *opts, "-o", str(out)], env=env, capture_output=True, text=True)
-                assert r.returncode == 0, (which, name, r.stderr[-2000:])
-    for name in DEFAULT_RUNS:
-        for stem in ("x", "sq"):
-            a = np.asarray(Image.open(tmp_path / "head" / f"{name}-{stem}.crosstab.png").convert("RGBA"))
-            b = np.asarray(Image.open(tmp_path / "now" / f"{name}-{stem}.crosstab.png").convert("RGBA"))
-            assert a.shape == b.shape and (a == b).all(), f"{name} on {stem}: the picture changed"

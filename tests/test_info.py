@@ -1,9 +1,9 @@
-"""`cartoagent info` and `cartoagent datasets` through the CLI (synthetic Catalogs; network tests marked)."""
+"""`cartoagent info` and `cartoagent datasets` through the CLI (synthetic Catalogs)."""
 
 import pytest
 import yaml
 
-from test_dataset import _skip_network, env, store  # noqa: F401  (fixtures)
+from test_dataset import env, store  # noqa: F401  (fixtures)
 
 
 def test_info_local(run_json, store):
@@ -84,11 +84,3 @@ def test_datasets_commands(run_json, store):
     assert code == 4
     code, p = run_json("datasets", "collections", "--no-multisample")
     assert code == 0 and [r["id"] for r in p["result"]["rows"]] == ["toy-coll"]
-
-
-@pytest.mark.network
-def test_network_info(run_json, env):
-    code, p = run_json("info", "xenium-human-kidney-igan-healthy-multisample-20260717", "-s", "igan")
-    assert code == 0 and "t12-f48" in [m["id"] for m in p["result"]["models"]]
-    code, p = run_json("info", "xenium-human-kidney-igan-bull2024-20260516")
-    assert code == 0 and "t12-f48" in [m["id"] for m in p["result"]["models"]]

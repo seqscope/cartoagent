@@ -12,6 +12,7 @@ import yaml
 from cartoagent import cartostore, dataset as D
 from cartoagent.dataset import open_dataset
 from cartoagent.errors import AmbiguousError, UserFixableError
+from helpers import live
 
 
 # ---------------------------------------------------------------- synthetic Catalogs (also used by other tests)
@@ -350,7 +351,7 @@ def test_no_network_exit_code_and_json(run_json, env, monkeypatch):
 
 @pytest.mark.network
 def test_network_single(env):
-    ds = open_dataset("xenium-human-kidney-igan-bull2024-20260516")
+    ds = open_dataset(live.BULL2024)
     assert ds.remote and "t12-f48" in [m["id"] for m in ds.models()]
     assert ds.n_factors("t12-f48") == 48 and ds.family("xeniumranger-cell") == "cell"
     assert str(ds.hex_pmtiles("t12-f48")).startswith("s3://cartostore/")
@@ -358,7 +359,7 @@ def test_network_single(env):
 
 @pytest.mark.network
 def test_network_multisample(env):
-    ms = "xenium-human-kidney-igan-healthy-multisample-20260717"
+    ms = live.MULTISAMPLE
     with pytest.raises(AmbiguousError) as e:
         open_dataset(ms)
     assert set(e.value.choices) == {"igan", "nondiseased"}

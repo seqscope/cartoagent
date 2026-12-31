@@ -57,7 +57,7 @@ def test_thin_file_holds_no_detection_code():
     src = Path(sc.__file__).read_text()
     assert len(src.splitlines()) < 200
     assert "ndimage" not in src and "cKDTree" not in src
-    assert "cartoops" not in src and "import profiles" not in src and "from_profile" not in src
+    assert "import profiles" not in src and "from_profile" not in src
 
 
 def test_write_detection_uses_cartoagents_review_figure(tmp_path, monkeypatch):

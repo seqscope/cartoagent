@@ -5,7 +5,7 @@
 
 DIR is a local cartloader checkout (default $CARTOAGENT_CARTLOADER). Its two scripts,
 cartloader/scripts/annotate_factors_with_llm.py and generate_candidate_labels_with_llm.py, are imported
-read-only: `requests` and `anthropic` are stubbed in sys.modules when they are not installed (as miniagent's
+read-only: `requests` and `anthropic` are stubbed in sys.modules when they are not installed (as the earlier analysis's
 tests did), no bytecode is written next to them, and candidate generation runs on a fake LLM answer with its
 cache in a temporary folder. No network call is made.
 
@@ -121,7 +121,7 @@ def frame_text(df):
     return df.to_csv(sep="\t", index=False)
 
 
-# ---------------------------------------------------------------- synthetic inputs (miniagent tests/test_annotate.py)
+# ---------------------------------------------------------------- synthetic inputs (the earlier analysis code)
 
 GENES = [f"G{i:02d}" for i in range(60)] + ["NA_GENE", "CD8A", "MS4A1"]
 N_SAMPLES = 3

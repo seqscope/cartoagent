@@ -24,7 +24,7 @@ marginals of each single-molecule `.bin`, totals from `<s>.tiled`; a whole-Sampl
 Run directory's cluster pseudobulk); n_molecules is then NA. --groups, --hard, --genes, --seg-metrics and
 --from-molecules (and a Layer or Run directory it cannot serve: a pixel-mode decode, molecule counts other than 1)
 sum the molecule table instead. The provenance records the Route and how the masses were made (params.method).
-Ported from miniagent commands/composition.py _run_punkst.
+Ported from the earlier analysis code _run_punkst.
 
 --groups FILE (cartoagent/groups.py): labels are first mapped to their groups in the molecule table (slots
 of one molecule that land in the same group are merged, P summed), then the same composition runs on
@@ -352,7 +352,7 @@ def _punkst_composition(args, ds=None, pool=None):
     """(ds, comp, inputs, method) of the fic Route through summaries.composition_punkst, or (ds, None, None, method)
     when the molecule table is summed instead (method['punkst_skipped'] says why; ds None when no Dataset was
     opened). Off with --groups, --hard, --genes, --seg-metrics, --from-molecules, --mask, --mask-not, --by and in a
-    dry run. pool: merge the ROIs into one region of that name (the pmtiles Route only). Ported from miniagent
+    dry run. pool: merge the ROIs into one region of that name (the pmtiles Route only). Ported from the earlier analysis
     commands/composition.py _run_punkst."""
     off = [o for o, on in (("--groups", args.groups), ("--genes", args.genes),
                            ("--seg-metrics", args.seg_metrics), ("--from-molecules", args.from_molecules),

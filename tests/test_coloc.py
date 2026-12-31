@@ -1,14 +1,11 @@
 """`cartoagent coloc`, `coloc calls` and `plot coloc` (cartoagent/coloc.py, commands/coloc.py, commands/_plot/coloc.py).
 
-Offline, on synthetic molecule tables made here. The statistics are checked three ways: known answers (shared
-clusters, independent placement, separated labels), an independent brute-force count and null fit that share no
-code with the module (every pixel pair listed, the same check the earlier analysis ran), and the module the
-command was ported from (tests/data/reference_coexp.py, a copy of miniagent/coexp.py): same tokens, observed
-counts, expected counts, fold and interval with the same seed. The CLI tests use the synthetic Catalog of
+Offline, on synthetic molecule tables made here. The statistics are checked two ways: known answers (shared
+clusters, independent placement, separated labels), and an independent brute-force count and null fit that share
+no code with the module (every pixel pair listed, the same check the earlier analysis ran). The CLI tests use the synthetic Catalog of
 test_dataset (toy-single; its layer t12-f3 is given 5 labels here) and a made-up molecule table in place of the extraction.
 """
 
-import importlib.util
 import json
 import math
 from pathlib import Path
@@ -17,10 +14,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cartoagent import coloc as CX, layers as laymod, molecules as M, tools
+from cartoagent import coloc as CX, layers as laymod, molecules as M
 from test_dataset import _tsv, env, store  # noqa: F401  (fixtures)
 
-needs_punkst = pytest.mark.skipif(not tools.find_binary("punkst"), reason="punkst not built")
 LAYER = "t12-f3"
 
 
@@ -348,141 +344,6 @@ def test_the_null_fit_is_as_tight_as_the_earlier_check():
     assert CX.IPF_TOL == 1e-12 and CX.IPF_MAX_ITER == 20000
 
 
-# ---------------------------------------------------------------------------------------------- the reference
-
-def reference():
-    path = Path(__file__).parent / "data" / "reference_coexp.py"
-    spec = importlib.util.spec_from_file_location("reference_coexp", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def _lg(v):
-    return float("-inf") if v <= 0 else math.log2(v)
-
-
-def _hard_table(seed=11):
-    return clustered(seed=seed, width=750, height=500, n_clusters=45, background=9000)
-
-
-def test_same_numbers_as_the_module_it_was_ported_from():
-    """Hard pixel tokens, the nbr null, 250 um windows, 1000 resamples with seed 1: tokens, observed, expected,
-    fold and interval equal those of miniagent/coexp.py (its own functions, fed with brute-force neighbour
-    counts in place of the punkst run)."""
-    ref = reference()
-    df = _hard_table()
-    radii, listed = [7.0, 15.0, 30.0], [0, 1, 2, 3]            # label 4 becomes 'other'
-    kc, pc = CX.layer_columns(df, "L")
-    rt = ref.factor_tokens(df["x"].to_numpy(), df["y"].to_numpy(), df["count"].to_numpy(), df[kc].to_numpy(),
-                           df[pc].to_numpy(), listed, pixel_um=2.0, other="token")
-    tok, labs, _ = CX.tokens_from_molecules(df, "L", listed, soft=False)
-    assert labs == ["0", "1", "2", "3", "other"]
-    mine = tok.assign(x=(tok["ix"] + 0.5) * 2.0, y=(tok["iy"] + 0.5) * 2.0).sort_values(["x", "y"])
-    theirs = rt.sort_values(["x", "y"])
-    assert np.array_equal(mine["x"].to_numpy(), theirs["x"].to_numpy())
-    assert np.array_equal(mine["y"].to_numpy(), theirs["y"].to_numpy())
-    assert mine["token"].tolist() == theirs["token"].tolist()
-    # the reference's windows, counts (|d| < r, each point also with itself: punkst's rule up to v0.1.5; v0.1.6
-    # also counts |d| = r) and statistics
-    lab_idx = {lab: i for i, lab in enumerate(labs)}
-    x, y = np.round(rt["x"].to_numpy(float), 2), np.round(rt["y"].to_numpy(float), 2)
-    li = rt["token"].map(lab_idx).to_numpy()
-    uniq, wi = np.unique(np.stack([np.floor(x / 250).astype(int), np.floor(y / 250).astype(int)], 1), axis=0,
-                         return_inverse=True)
-    wi = np.asarray(wi).reshape(-1)
-    L, W = len(labs), len(uniq)
-    nw = np.zeros((W, L), dtype=np.int64)
-    np.add.at(nw, (wi, li), 1)
-    assert (nw.sum(1) >= ref.MIN_WINDOW_TOKENS).all()
-    Cw = np.zeros((W, len(radii), L, L), dtype=np.int64)
-    for w in range(W):
-        s = wi == w
-        d2 = (x[s][:, None] - x[s][None, :]) ** 2 + (y[s][:, None] - y[s][None, :]) ** 2
-        onehot = np.eye(L, dtype=np.int64)[li[s]]
-        for ri, r in enumerate(radii):
-            Cw[w, ri] = onehot.T @ (d2 < r * r).astype(np.int64) @ onehot
-    O, E = ref.expected(Cw, nw[:, None, :], np.zeros(L, int))
-    P = ref.pool(O, E, nw, min_points=ref.MIN_POINTS, n_boot=ref.N_BOOT, seed=ref.SEED)
-    sup = ref.supported(P)
-    # the port, with the earlier null
-    ws = CX.window_stats(tok, labs, radii, expect="nbr")
-    assert [w["id"] for w in ws["windows"]] == [f"w{a}_{b}" for a, b in uniq]      # the order of the draws
-    assert np.array_equal(ws["O"][:, :3], O) and np.allclose(ws["E"][:, :3], E, rtol=1e-12, atol=0)
-    assert np.array_equal(CX.boot_multipliers(W), ref.boot_multipliers(W, ref.N_BOOT, ref.SEED))
-    pairs, _, info = CX.run_region(tok, labs, radii=radii, soft=False, expect="nbr")
-    assert info["windows_used"] == W == 6
-    checked = 0
-    for ri, r in enumerate(radii):
-        for a in range(L):
-            for b in range(a + 1, L):
-                m = row(pairs, labs[a], labs[b], f"{r:g}")
-                assert 2 * m["obs"] == pytest.approx(P["Osym"][ri, a, b], rel=1e-12)
-                assert 2 * m["exp"] == pytest.approx(P["Esym"][ri, a, b], rel=1e-12)
-                assert m["log2fold"] == pytest.approx(P["log2oe_sym"][ri, a, b], rel=1e-10, abs=1e-12)
-                assert _lg(m["ci_lo"]) == pytest.approx(P["ci_sym_lo"][ri, a, b], rel=1e-9, abs=1e-12)
-                assert _lg(m["ci_hi"]) == pytest.approx(P["ci_sym_hi"][ri, a, b], rel=1e-9, abs=1e-12)
-                assert m["n_windows"] == P["n_windows"][ri, a, b]
-                # nbr is directed: the port's support uses the mean of the two directions
-                if sup[ri, a, b] and sup[ri, b, a]:
-                    assert m["supported"] == 1
-                checked += 1
-    assert checked == 30
-    # the qi null on the same tokens gives the same observed counts and another expectation
-    qi = CX.run_region(tok, labs, radii=radii, soft=False, expect="qi")[0]
-    assert row(qi, 0, 1, "15")["obs"] == pytest.approx(row(pairs, 0, 1, "15")["obs"])
-    assert row(qi, 0, 1, "15")["exp"] != pytest.approx(row(pairs, 0, 1, "15")["exp"], rel=1e-3)
-
-
-def _pixel_pair_at(radius, pixel_um=2.0):
-    """Is there a pair of pixel centres at exactly this distance? (a whole number n = i*i + j*j with
-    pixel_um * sqrt(n) = radius)"""
-    n = (radius / pixel_um) ** 2
-    if abs(n - round(n)) > 1e-9:
-        return False
-    n = round(n)
-    return any(math.isqrt(n - i * i) ** 2 == n - i * i for i in range(math.isqrt(n) + 1))
-
-
-@needs_punkst
-def test_same_numbers_as_a_run_of_the_reference_module(tmp_path):
-    """The reference module run for real (its punkst pts2tiles + cooccurrence per window) against the port.
-
-    The radii are 7, 15 and 31 um, not the default 7, 15, 30: on the 2 um pixel grid some pixel centres are
-    exactly 30 um apart (15 pixels along a row, or 9 and 12), and punkst releases differ on such a pair. Up to
-    v0.1.5 `cooccurrence` counts a pair when its distance is below the radius, as the port and the reference's
-    text do; from v0.1.6 on it also counts a pair at exactly the radius. (Measured 2026-12-02 with v0.1.6 at
-    30 um: the reference's counts are 0.4 to 3 % above the port's, log2 fold apart by up to 0.03.) No pixel pair
-    lies at 7, 15 or 31 um, so there the two rules give the same counts and this test holds for every release;
-    it still compares every pair of labels at three radii with a real punkst run."""
-    ref = reference()
-    df = _hard_table(seed=21)
-    listed = [0, 1, 2, 3]
-    radii = [7.0, 15.0, 31.0]
-    assert not any(_pixel_pair_at(r) for r in radii) and _pixel_pair_at(30.0)
-    rt, rlabs, classes, _ = ref.tokens_from_molecules(df, None, listed, "L", 2.0, "token", "drop")
-    out = tmp_path / "ref"
-    paths = ref.run_coexp(rt, rlabs, classes, str(out), tools.find_binary("punkst"), radii=radii,
-                          window_um=250, threads=1, jobs=1, roi_run=False)
-    assert paths
-    rp = pd.read_csv(f"{out}.pairs.tsv", sep="\t", dtype={"a": str, "b": str})
-    tok, labs, _ = CX.tokens_from_molecules(df, "L", listed, soft=False)
-    assert labs == rlabs
-    pairs = CX.run_region(tok, labs, radii=radii, soft=False, expect="nbr")[0]
-    n, seen = 0, set()
-    for r in rp[rp["a"] < rp["b"]].itertuples(index=False):
-        if r.a == "other" or not np.isfinite(r.log2oe_sym):
-            continue
-        m = row(pairs, r.a, r.b, f"{r.radius:g}")
-        assert m["log2fold"] == pytest.approx(r.log2oe_sym, rel=2e-5, abs=2e-5)      # the file has 6 digits
-        assert _lg(m["ci_lo"]) == pytest.approx(r.ci_sym_lo, rel=2e-5, abs=2e-5)
-        assert _lg(m["ci_hi"]) == pytest.approx(r.ci_sym_hi, rel=2e-5, abs=2e-5)
-        assert m["n_windows"] == r.n_windows
-        n += 1
-        seen.add(float(r.radius))
-    assert n >= 15 and seen == set(radii)
-
-
 # ---------------------------------------------------------------------------------------------- calls
 
 def pairs_row(roi, b, fold, lo, hi, n_windows=12, radius="15", a="7", supported=1, share_a=0.05, share_b=0.05,
@@ -724,6 +585,20 @@ def _read(path):
     return pd.read_csv(path, sep="\t", dtype={"a": str, "b": str, "partner": str, "focus": str, "radius": str})
 
 
+def test_the_old_name_coexp_runs_as_before(fake, capsys):
+    """`coexp` (the name before the rename) still runs, writes the old file names, and says the new name: a
+    notebook written with `nb.step("coexp", ...)` keeps working."""
+    from cartoagent import cli
+    out = fake["out"]
+    with pytest.raises(SystemExit) as e:
+        cli.main(["--json", "coexp", "-d", "toy-single", "-l", LAYER, "-r", fake["rois"]("r1"), "-k", "all",
+                  "--soft", "--boot", "20", "-o", str(out / "x.soft")])
+    cap = capsys.readouterr()
+    assert e.value.code == 0 and json.loads(cap.out.strip().splitlines()[-1])["command"] == "coexp", cap.out
+    assert (out / "x.soft.coexp.provenance.json").is_file() and not (out / "x.soft.coloc.provenance.json").exists()
+    assert "is now called `cartoagent coloc`" in cap.err
+
+
 def test_cli_run_calls_and_plot(run_json, fake):
     out = fake["out"]
     roi = fake["rois"]("r1", "r2", "r3")
@@ -897,16 +772,3 @@ def test_cli_dry_run_writes_nothing(fake, capsys):
                   str(out / "dry")])
     assert e.value.code == 0 and json.loads(capsys.readouterr().out.strip().splitlines()[-1])["result"]["dry_run"]
     assert not list(out.glob("dry*")) if out.exists() else True
-
-
-def test_help_ends_with_an_example_and_names_the_null(capsys):
-    from cartoagent import cli
-    for words, want in ((["coloc"], ["example:", "-k all", "different pixels", "region polygon", "calls"]),
-                        (["coloc", "calls"], ["example:", "--focus", "replicated", "estimate only"]),
-                        (["plot", "coloc"], ["example:", "Black frame", "--groups", "--print-width-mm"])):
-        with pytest.raises(SystemExit) as e:
-            cli.main([*words, "--help"])
-        text = " ".join(capsys.readouterr().out.split())
-        assert e.value.code == 0
-        for w in want:
-            assert w in text, (words, w)

@@ -71,7 +71,7 @@ _HEX = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 
 
 def parse_colors(text):
-    """'OCB=#3399FF,SCL=#FF9900' -> {class prefix: colour}."""
+    """'CLA=#3399FF,CLB=#FF9900' -> {class prefix: colour}."""
     out = {}
     for item in [t.strip() for t in str(text or "").split(",") if t.strip()]:
         key, sep, val = item.partition("=")

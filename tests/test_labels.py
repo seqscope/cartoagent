@@ -1,6 +1,6 @@
 """Labels store (cartoagent.labels): merge passes, independent checks, notes, build keys and refusals.
 
-Ported from carto-ops tests/test_annotview.py (test_merge, test_notes and the build-refusal parts of test_refusals)
+Ported from the earlier analysis code (test_merge, test_notes and the build-refusal parts of test_refusals)
 onto a synthetic store; the build key is taken from a toy Catalog."""
 
 import json

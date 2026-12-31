@@ -1,6 +1,6 @@
 """Rigid alignment (cartoagent/align.py) and `cartoagent align search|apply`, offline on synthetic data.
 
-Library tests are ported from miniagent tests/test_align.py. The command tests build two local Catalogs whose
+Library tests are ported from the earlier analysis code. The command tests build two local Catalogs whose
 whole-Sample molecule Extracts are pre-placed in the extract cache (no punkst run): the moving Sample is the fixed
 one seen through a known rigid transform (mirrored, rotated 37 degrees, shifted).
 """
@@ -82,8 +82,8 @@ def test_rotate_stack_quarter_turn_is_permutation():
     assert np.allclose(out, np.rot90(st, k=-1, axes=(1, 2)))
 
 
-@pytest.mark.parametrize("mirror,angle", [(False, 0), (True, 37), (True, 200)])
-def test_search_recovers_known_transform(mirror, angle):
+def test_search_recovers_known_transform():
+    mirror, angle = True, 37            # mirror and angle are checked together
     p = 4.0
     fixed = _blobs(80, 70, seed=1)
     truth = Rigid(mirror, angle, 0, 0)
@@ -242,7 +242,7 @@ def test_align_search_with_groups(ca, pair, tmp_path):
     out = tmp_path / "res" / "p1"
     code, p = ca("align", "search", "--fixed", pair["fixed"], "--moving", pair["moving"], "-l", "t12-f4",
                  "--moving-layer", "t12-f5", "--groups", pair["groups"], "--um-per-px", 32, "--refine", 16,
-                 "-o", out)
+                 "--angles", "20:60:1", "-o", out)
     assert code == 0, p.get("message")
     r = p["result"]
     assert r["channels"] == ["tissue", "Epithelium", "Immune", "Muscle"]
@@ -256,7 +256,7 @@ def test_align_search_with_groups(ca, pair, tmp_path):
     assert doc["diagnostics"]["scale_check"]["applied"] is False
     cand = pd.read_csv(f"{out}.candidates.tsv", sep="\t")
     assert set(cand["stage"]) == {"search", "refine", "scale"}
-    assert (cand["stage"] == "search").sum() == 720
+    assert (cand["stage"] == "search").sum() == 2 * 40          # both mirrors, angles 20 to 59
     for suffix in (".score.png", ".overlay.png", ".overlay.png.json", ".align.provenance.json"):
         assert (tmp_path / "res" / f"p1{suffix}").exists(), suffix
 

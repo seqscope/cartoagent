@@ -16,7 +16,7 @@ and OUT.
 | Family | Commands | Answers |
 |---|---|---|
 | Find and describe | [`datasets`](../cli.md#cartoagent-datasets), [`info`](../cli.md#cartoagent-info), [`samples profile`](../cli.md#cartoagent-samples-profile) | which Datasets exist; what Models, Layers, Factors, genes and rasters one has; per-Sample marker levels, enriched genes, Sample similarity and a sex check, as evidence for a Sample sheet |
-| Regions | [`roi make`](../cli.md#cartoagent-roi-make), [`roi detect`](../cli.md#cartoagent-roi-detect), [`roi show`](../cli.md#cartoagent-roi-show), [`roi from-cells`](../cli.md#cartoagent-roi-from-cells), [`roi from-hex`](../cli.md#cartoagent-roi-from-hex), [`roi pack`](../cli.md#cartoagent-roi-pack), [`roi concordance`](../cli.md#cartoagent-roi-concordance), [`roi review build`](../cli.md#cartoagent-roi-review-build), [`roi review merge`](../cli.md#cartoagent-roi-review-merge), [`roi export`](../cli.md#cartoagent-roi-export), [`roi from-bookmark`](../cli.md#cartoagent-roi-from-bookmark) | where to look: ROIs from coordinates, copies or rings, detected structures and fixed-size fields, an overview to review them; ROIs from cells or hexagon labels, packed for one CartoScope Bookmark, named by overlap with other labels; cells reviewed by eye; a package for a collaborator; the ROIs and colours of a saved CartoScope Bookmark (opt-in) |
+| Regions | [`roi make`](../cli.md#cartoagent-roi-make), [`roi detect`](../cli.md#cartoagent-roi-detect), [`roi show`](../cli.md#cartoagent-roi-show), [`roi from-cells`](../cli.md#cartoagent-roi-from-cells), [`roi from-hex`](../cli.md#cartoagent-roi-from-hex), [`roi pack`](../cli.md#cartoagent-roi-pack), [`roi concordance`](../cli.md#cartoagent-roi-concordance), [`roi review build`](../cli.md#cartoagent-roi-review-build), [`roi review merge`](../cli.md#cartoagent-roi-review-merge), [`roi export`](../cli.md#cartoagent-roi-export), [`roi from-bookmark`](../cli.md#cartoagent-roi-from-bookmark) | where to look: ROIs from coordinates, copies or rings, detected structures and fixed-size fields, an overview to review them; ROIs from cells or hexagon labels (`roi from-cells --boundaries` also reads the platform's own cell or nucleus outline tables, Xenium `.parquet` or `.csv.gz`, with clusters from `--cell-model`; `--margin` and `--one-file` write one file of outlines for `profile edge --structure-file`), packed for one CartoScope Bookmark, named by overlap with other labels; cells reviewed by eye; a package for a collaborator; the ROIs and colours of a saved CartoScope Bookmark (opt-in) |
 | Tissue sections | [`sections detect`](../cli.md#cartoagent-sections-detect), [`sections pin`](../cli.md#cartoagent-sections-pin), [`sections catalog`](../cli.md#cartoagent-sections-catalog) | which Tissue sections a Sample holds: detection ids (S01 ...) with one ROI per section, the user's reviewed grouping pinned as a pairwise test, and persistent reference ids from a reviewed mapping |
 | Tissue domains | [`domains partition`](../cli.md#cartoagent-domains-partition), [`domains tree`](../cli.md#cartoagent-domains-tree), [`domains compose`](../cli.md#cartoagent-domains-compose), [`domains subfloor`](../cli.md#cartoagent-domains-subfloor), [`tissue-domains init`](../cli.md#cartoagent-tissue-domains-init), [`tissue-domains dry-run`](../cli.md#cartoagent-tissue-domains-dry-run), [`tissue-domains run`](../cli.md#cartoagent-tissue-domains-run), [`tissue-domains status`](../cli.md#cartoagent-tissue-domains-status), [`tissue-domains figures`](../cli.md#cartoagent-tissue-domains-figures) | the tissue domains of a Sample from a Catalog model's hexagons, with no new fit (a Domain partition): classes and their connected domains as one ROI file, a tree of the classes, domains merged or split for a figure, and the areas under the size floor as candidates to check. With new seed fits of a small-K domain model (`fit prep`, `fit lda`): the resumable tissue-domain pipeline (`tissue-domains`, command line only), from Tissue sections through Tissue regions (peel or tree), large and small program domains to the home check, and its overview and zoom figures |
 | Extracts | [`extract`](../cli.md#cartoagent-extract), [`raster`](../cli.md#cartoagent-raster) | the molecules, hexagons, cells and image crops of ROIs, as tables and PNGs |
@@ -31,8 +31,8 @@ and OUT.
 | Alignment | [`align search`](../cli.md#cartoagent-align-search), [`align apply`](../cli.md#cartoagent-align-apply) | the rigid transform between two Samples of one tissue (for example serial sections on two platforms); ROIs moved between their frames |
 | Annotation | [`annotate evidence`](../cli.md#cartoagent-annotate-evidence), [`annotate apply`](../cli.md#cartoagent-annotate-apply), [`annotate candidates`](../cli.md#cartoagent-annotate-candidates), [`annotate call`](../cli.md#cartoagent-annotate-call), [`annotate run`](../cli.md#cartoagent-annotate-run), [`annotate verify`](../cli.md#cartoagent-annotate-verify), [`annotate ingest`](../cli.md#cartoagent-annotate-ingest), [`annotate reference`](../cli.md#cartoagent-annotate-reference), [`annotate markers-ref`](../cli.md#cartoagent-annotate-markers-ref), [`annotate packets`](../cli.md#cartoagent-annotate-packets), [`annotate gate`](../cli.md#cartoagent-annotate-gate), [`annotate view`](../cli.md#cartoagent-annotate-view), [`annotate status`](../cli.md#cartoagent-annotate-status), [`annotate round`](../cli.md#cartoagent-annotate-round), [`annotate stop`](../cli.md#cartoagent-annotate-stop), [`annotate combine`](../cli.md#cartoagent-annotate-combine), [`annotate subfactorize`](../cli.md#cartoagent-annotate-subfactorize), [`names`](../cli.md#cartoagent-names) | the evidence of every label of a Layer and the annotator's prompt (`annotate evidence`; `--vet` adds per-Factor vetting checks such as stability across models and empty slots; `--reference` projects the labels onto a local single-cell Reference profile; in a Multi-sample dataset each label gets per-Sample shares and a Scope); candidate label lists per tissue (`annotate candidates`, agent or API); in API mode (opt-in, the user's ANTHROPIC_API_KEY) cartloader's exact request to the Claude API (`annotate call`), or evidence, request and apply in one go (`annotate run --api`); an annotations JSON checked against that evidence, with review tables, a local HTML report and DRAFT names (`annotate apply --names-out`); an adversarial Verifier pass that gives each Factor a Verdict and flags class disagreements (`annotate verify`, drawn by `plot verdicts`), and inherited names or verdicts read into the Labels store (`annotate ingest`); the best-matching reference cell type of each label (`annotate reference`), against a local Reference profile or one built from the CELLxGENE Census (`annotate reference build`, optional extra `census`); region and domain names from evidence packets scored against the user's Marker reference (`annotate markers-ref`, `annotate packets`), checked by the anatomy gate against an Anatomy reference (`annotate gate`, which never confirms a name); one local review page of the names, with notes saved on 127.0.0.1 (`annotate view build / serve`), and with `--regions` the regions of a Domain partition or a tissue-domains run beside the factors (map, region evidence, label history, home-check lights, compare mode); one region's outline queued as a local GeoJSON for `cartoscope stage` (`annotate view handoff`, then `handoff-done` records the Bookmark the user saved; nothing is uploaded); each name's gene support and home-check light per round, the rounds and the stop rule (`annotate status`, `annotate round`, `annotate stop`); Factors read as one (`annotate combine`) or a few programs refitted locally at a child K (`annotate subfactorize`), which mark dependent labels stale; the Names table those drafts go to, where the user approves names, and a local versioned Label release (`names release`) |
 | Names and parameters | [`names`](../cli.md#cartoagent-names), [`params`](../cli.md#cartoagent-params) | a Runbook's Names tables (show; approve or reject exactly the rows the user names; check; merge; export; a Label release); its Parameter files of tuned gate values |
-| Pictures | [`draw`](../cli.md#cartoagent-draw), [`plot`](../cli.md#cartoagent-plot), [`colors`](../cli.md#cartoagent-colors) | pixel-aligned maps of the tissue (`draw overlay` for several layers in one picture, such as DAPI under factors, or what a Bookmark shows; `draw hex --heat` for one Factor on one scale across Samples; `--rigid` to draw a moving Sample in a fixed Sample's frame); figures from the tables (`plot dotplot` for marker dot plots across methods, `plot panel --overview` for a locator above zoomed panels, `plot da` for per-Sample Factor shares by group, `plot profile` for profiles along an Axis or across an edge, `plot table` for a chart of any result table, `plot presence` for the home check's enriched pairs); shared colour tables; `raster register` checks that DAPI or H&E sits on the transcripts |
-| Figures | [`figures`](../cli.md#cartoagent-figures) | a Runbook's print figures from its figures manifest (`figures.yaml`): status, build, record, print checks (size, fonts, text size, image resolution), assembly into pages, legends and panel letters; `plot panel --print-width-mm` lays out one panel at print size |
+| Pictures | [`draw`](../cli.md#cartoagent-draw), [`plot`](../cli.md#cartoagent-plot), [`colors`](../cli.md#cartoagent-colors) | pixel-aligned maps of the tissue (`draw overlay` for several layers in one picture, such as DAPI under factors, or what a Bookmark shows; `draw hex --heat` for one Factor on one scale across Samples; `--rigid` to draw a moving Sample in a fixed Sample's frame); figures from the tables (`plot dotplot` for marker dot plots across methods, `plot panel --overview` for a locator above zoomed panels, `plot da` for per-Sample Factor shares by group, `plot composition --relative` for the relative shares (`fraction_rel`) of `composition --exclude-labels` or `--within`, `plot profile` for profiles along an Axis or across an edge, `plot table` for a chart of any result table, `plot presence` for the home check's enriched pairs); shared colour tables; `raster register` checks that DAPI or H&E sits on the transcripts |
+| Figures | [`figures`](../cli.md#cartoagent-figures), [`figures compose`](../cli.md#cartoagent-figures-compose) | a page of finished panels (`figures compose`: US letter by default, `--page-size` for another, `--tag` for a tag on the page); a Runbook's print figures from its figures manifest (`figures.yaml`): status, build, record, print checks (size, fonts, text size, image resolution), assembly into pages, legends and panel letters; `plot panel --print-width-mm` lays out one panel at print size |
 | CartoScope | [`cartoscope url`](../cli.md#cartoagent-cartoscope-url), [`cartoscope stage`](../cli.md#cartoagent-cartoscope-stage), [`cartoscope script`](../cli.md#cartoagent-cartoscope-script), [`cartoscope serve`](../cli.md#cartoagent-cartoscope-serve) | the Launch URL of a Sample; ROI upload sets and Playwright scripts for the user's own browser: a review session, approved factor names uploaded as aliases (`script alias-upload`), and a Bookmark save (`script save-bookmark`: each one needs the user's approval, always Unlisted); see [Driving CartoScope in the browser](cartoscope-browser.md) |
 | Bookmark files | [`bookmark write`](../cli.md#cartoagent-bookmark-write), [`bookmark check`](../cli.md#cartoagent-bookmark-check), [`bookmark read`](../cli.md#cartoagent-bookmark-read), [`bookmark script`](../cli.md#cartoagent-bookmark-script) | a CartoScope Bookmark kept as a file, with no browser and no account: written from a settings file, checked against the analysis (same Dataset, layers and links of the Catalog, ROIs, names and colours), read back into ROI files and settings, and opened or downloaded in CartoScope by Playwright steps; see [Driving CartoScope in the browser](cartoscope-browser.md#bookmark-files) |
 | Summary | [`report`](../cli.md#cartoagent-report) | a local, self-contained HTML report of one round of findings |
@@ -165,6 +165,47 @@ cartoagent plot table scatter OUT.explained.genes.tsv --x log2fc --y log2fc_pred
 `--where COL=V,V` keeps rows; `--layer` says that the labels are label numbers of that layer, which gives them its names
 and colours. Nothing is tested here. One chart per run: `figures compose` joins them.
 
+## Labels across an edge
+
+`profile edge` measures the shares of labels by the signed distance from the outline of structures (nuclei, a tumour
+border, a drawn region): negative inside, positive outside. A chain from the platform's nucleus outlines:
+
+```bash
+cartoagent roi from-cells -d DS --boundaries NUCLEI.parquet --cell-model CELL_MODEL -r ROIS.geojson \
+    --margin 20 --one-file -o OUT
+cartoagent profile edge -d DS --structure-file OUT.rois.geojson -l MODEL -r ROIS.geojson \
+    --bins=-3:16:1 --zones in=-3:0,rim=1:4 --compare in/rim -o OUT
+cartoagent plot profile OUT.edge.tsv -d DS -k MODEL:9,16 --median -o OUT
+cartoagent plot table points OUT.edge.compare.tsv --label K --value log2_ratio --where zone_a=in \
+    --layer MODEL -d DS --vline 0 --show-n -o OUT
+```
+
+Give the same regions (`-r`) to the first two lines. The numbers in `--bins` and `--zones` are examples. Look at the
+check map `OUT.edge.map*.png` first: it shows the structures and the distances that were measured. A structure can
+also be made from the cells of one cluster (`--structure-labels`); its rule has no default values, so give them or a
+Parameter file. The structures are written as `OUT.edge.structure.geojson`: correct them by hand and give the file
+back with `--structure-file`. Absolute shares (of all labels) are always written; `--exclude-labels` or `--within`
+adds the relative ones beside them. These are sums only, with no test.
+
+## How much the composition explains
+
+`explained` asks how much of the change of each gene between two regions, or two groups of Samples, the label
+composition explains: it predicts each gene from the label shares alone and compares the predicted log2 change with
+the real one. The tables come from `pseudobulk --samples` ([below](#chosen-molecules-parts-of-a-region-several-samples)):
+
+```bash
+cartoagent pseudobulk -d DS --samples S1,S2,S3 --roi A.geojson --roi B.geojson -l LAYER -o OUT
+cartoagent explained --layer 'programs=OUT.{sample}.{region}.pseudobulk.tsv' --samples S1,S2,S3 \
+    --contrast A,B --min-molecules 10 -o OUT
+cartoagent plot table scatter OUT.explained.genes.tsv --x log2fc --y log2fc_predicted --size molecules \
+    --label gene --max-labels 6 --where layer=programs --where contrast=A_vs_B --diagonal -o OUT
+```
+
+Here the two ROIs are named A and B, which fill `{region}`. For groups of Samples, give `--sample-sheet` and
+`--group-by` instead of regions. `--min-molecules` has no default
+(10 is an example). Read the log2 change that is left first: *explained* is squared, so half of a change left reads
+as 75 %. It describes; no test is made.
+
 ## Chosen molecules, parts of a region, several Samples
 
 `composition`, `crosstab` and `pseudobulk` share these options:
@@ -269,6 +310,18 @@ With an agent, the skills chain these commands and stop where a decision is your
 | what a Factor is; which Factor carries a biology | `skills/characterize-programs/SKILL.md` |
 | Layers compared in the same ROIs | `skills/compare-annotations/reference/cartoagent.md` |
 | ROI vs ROI, Sample vs Sample, DE | `skills/compare-conditions/SKILL.md` |
+| how much of a gene change the composition explains (`explained`) | `skills/compare-conditions/SKILL.md` |
+| labels or genes along an axis, by distance to a structure, across an edge | `skills/gradient-profiles/SKILL.md` |
+| name every label of a Layer at once | `skills/annotate-factors/SKILL.md` |
+| name tissue regions, domains and the factors behind them, round by round | `skills/spatial-annotation/SKILL.md` |
+| tissue domains of a Sample | `skills/tissue-domains/SKILL.md` |
+| Tissue sections on a slide | `skills/section-identification/SKILL.md` |
+| a marker-gene dot plot | `skills/marker-dotplot/SKILL.md` |
+| a CartoScope view kept as a Bookmark file | `skills/cartoscope-bookmark/SKILL.md` |
+| Visium HD and SpaceRanger Datasets | `skills/visium-hd/SKILL.md` |
+| which tissues have Datasets on several technologies | `skills/catalog-survey/SKILL.md` |
+| the same regions on several technologies in one figure | `skills/cross-platform-benchmark/SKILL.md` |
+| how far marker molecules spread beyond their structure | `skills/boundary-spread/SKILL.md` |
 | Factors matched across Models, Datasets or platforms | `skills/compare-models/SKILL.md` |
 | the local HTML Summary | `skills/session-report/SKILL.md` |
 | print figures, panel letters, figure legends; display items rebuilt without an agent | `skills/display-items/SKILL.md` |

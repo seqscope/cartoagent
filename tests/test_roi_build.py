@@ -1,8 +1,8 @@
 """`cartoagent roi from-cells | from-hex | pack | concordance` and cartoagent.roi_build, offline.
 
-Ported checks: carto-ops tests/test_roi_convert.py and tests/test_xr_boundaries.py (minus the catalog-registry
+Ported checks: the earlier analysis code and tests/test_xr_boundaries.py (minus the catalog-registry
 mode, which cartoagent replaces by Dataset references) and tests/test_partition_payloads.py (its 8 checks), on the
-carto-ops fixtures copied to tests/fixtures/carto_ops/roi/. Changes against carto-ops, pinned here: a hole in the
+the earlier fixtures copied to tests/fixtures/roi_build/. Changes against the earlier analysis, pinned here: a hole in the
 parent ROI now excludes the cells inside it (it was refused); --exclude without a distance exits 4 (no dataset
 default); every file written reloads through roi.load_rois. Plus from-hex on a synthetic load_hexes frame and
 concordance (majority, coverage, rename). No network, no external tool.
@@ -22,7 +22,7 @@ from cartoagent.errors import UserFixableError
 from helpers.catalogs import make_single
 from helpers.frames import fake_boundaries, fake_cells, fake_hexes, patch_loaders
 
-FIX = Path(__file__).parent / "fixtures" / "carto_ops" / "roi"
+FIX = Path(__file__).parent / "fixtures" / "roi_build"
 POLY_TSV = FIX / "polygons.tsv"
 XR_TSV = FIX / "xr_boundaries.tsv"
 EXPECTED_FIELDS = {"catalogId", "expectedLoadingOption", "zoomLevel", "title", "color", "geometry"}
@@ -227,14 +227,14 @@ def test_within_roi_unsupported_type():
 
 
 def test_within_roi_hole_now_excludes(cells):
-    # carto-ops refused a parent with a hole; cartoagent subtracts it: (5, 5) lies in the hole [4, 6]^2
+    # the earlier analysis refused a parent with a hole; cartoagent subtracts it: (5, 5) lies in the hole [4, 6]^2
     kept = RB.filter_within(cells, roimod.load_roi(FIX / "parent_roi_hole.geojson"))
     assert _ids(kept) == {"near_cell"}
 
 
 def test_exclude_rois_thresholds(cells):
     existing = roimod.load_rois(FIX / "existing_rois.geojson")   # one square 0..10, centroid (5, 5)
-    kept, n = RB.filter_exclude(cells, existing, 15.0)            # the carto-ops pup value, passed explicitly
+    kept, n = RB.filter_exclude(cells, existing, 15.0)            # the earlier pup value, passed explicitly
     assert _ids(kept) == {"dupcell"} and n == 3
     kept, n = RB.filter_exclude(cells, existing, 2.0)             # near_cell (7, 7) is 2.83 away
     assert _ids(kept) == {"dupcell", "near_cell"} and n == 2

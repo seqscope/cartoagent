@@ -2,7 +2,7 @@
   "version": "0.2",
   "language": "en",
   "words": ["cartoagent", "Carto", "carto", "CartoScope", "CartoStore", "cartostore", "cartloader", "cartl",
-            "punkst", "pmpoint", "pmtiles", "spatula", "basemaps", "basemap", "omics", "FICTURE", "miniagent",
+            "punkst", "pmpoint", "pmtiles", "spatula", "basemaps", "basemap", "omics", "FICTURE",
             "xenium", "Xenium", "igan", "venv", "htslib", "qgenlib", "libcurl", "libdeflate", "metadb",
             "analysing", "annotview", "awslambdaric", "uvx", "mkdocs", "pyproject", "argparse", "chisq",
             "pseudobulk", "crosstab", "geojson", "Leiden", "xeniumranger", "SIGILL", "buildx",

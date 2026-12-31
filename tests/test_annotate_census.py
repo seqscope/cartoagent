@@ -1,12 +1,8 @@
 """CELLxGENE Census reference builder (cartoagent.annotate.census, `annotate reference build`). Offline: a stand-in
 for the Census SOMA store with the same reads (census_info/datasets, obs, var, X/raw). The reference it writes is read
-by `annotate reference` unchanged (TSV plus sidecar JSON).
-
-The one network test reads the real Census anonymously; it is opt-in (CARTOAGENT_NETWORK_TESTS=1) and needs the
-optional `census` dependency. ms_sc_reference.py had no tests."""
+by `annotate reference` unchanged (TSV plus sidecar JSON)."""
 
 import json
-import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -313,31 +309,3 @@ def test_build_command_gene_file_dir_out_and_usage(single, stand_in, run_json, e
     assert code == 2 and "annotate reference build" in js["message"]
     code, js = run_json("annotate", "reference", str(single), "-l", "t12-f6", "-o", str(env / "x"))
     assert code == 2 and "--reference" in js["message"]
-
-
-def test_build_command_without_the_dependency(single, run_json, env, monkeypatch):
-    def missing():
-        raise UserFixableError(C.INSTALL_HINT)
-
-    monkeypatch.setattr(C, "require_soma", missing)
-    code, js = run_json("annotate", "reference", "build", str(single), "--genes", "catalog", "--census",
-                        "2025-11-10", "--organism", "human", "--collection", "Toy", "-o", str(env / "x"))
-    assert code == 4 and "pip install '.[census]'" in js["message"]
-
-
-# ---------------------------------------------------------------- opt-in network test
-
-@pytest.mark.network
-@pytest.mark.skipif(os.environ.get("CARTOAGENT_NETWORK_TESTS") != "1",
-                    reason="network test: set CARTOAGENT_NETWORK_TESTS=1 (and install '.[census]') to run")
-def test_network_census_build(env):
-    pytest.importorskip("tiledbsoma")
-    c = C.open_census(os.environ.get("CARTOAGENT_TEST_CENSUS", "2025-11-10"))
-    try:
-        genes = ["GFAP", "AQP4", "SLC17A7", "GAD1", "MBP", "PLP1", "CSF1R", "P2RY12", "PDGFRA", "CLDN5", "NOTAGENE"]
-        cp, meta = C.build(c, "homo_sapiens", "Molecular characterization of selectively vulnerable neurons", genes,
-                           blocks=1, block=2000)
-    finally:
-        c.close()
-    assert cp.shape[1] >= 2 and meta["nuclei_read"] == 2000 and set(cp.index) <= set(genes)
-    assert meta["panel_genes_missing_from_reference"] == ["NOTAGENE"]

@@ -384,7 +384,7 @@ if(F.length)show(h0.k!=null&&BY[h0.k]?h0.k:F[0].K);else $("dossier").innerHTML='
 if(location.protocol!=="file:")fetch("notes.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(N){
   if(N&&N.build===D.build&&N.name===D.name&&N.notes){MY=mergeNotes(MY,N.notes);summary();renderQueue();if(cur!=null)show(cur);if(RAPP)RAPP.refresh();}
   else if(N)$("status").innerHTML='<span class="warn">notes.json is of another build: not loaded</span>';}).catch(function(){});
-/* ======== region panels: `annotate view build --regions` (ported from carto-ops annotview.html). One map of the
+/* ======== region panels: `annotate view build --regions` (ported from the earlier annotview.html). One map of the
    hexagons, one region layer at a time; notes of kinds region_<layer>, domain and factor go into the same notes as the
    cards above (store ids: a layer's region index r is D.ids[layer][r]; a fine domain's id is D.fine_domains[f].id) */
 function regionApp(){

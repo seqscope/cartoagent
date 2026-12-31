@@ -1,4 +1,4 @@
-"""`cartoagent plot dotplot`: multi-method marker dot plot with gene themes (the manuscript dot plot).
+"""`cartoagent plot dotplot`: multi-method marker dot plot with gene themes.
 
     cartoagent plot dotplot --block 'TITLE=LAYER:PB.tsv[:MARKERS.tsv]' (repeatable) --rows LAYER:K,K[,others]
         --genes 'THEME:G1,G2;THEME2:G3' | --genes-tsv GENES.tsv  -o OUT
@@ -92,12 +92,12 @@ def register(sub):
     look = p.add_argument_group("look")
     look.add_argument("--vlim", type=float, default=D.VLIM,
                       help=f"colour limit of log2 enrichment: values beyond +-vlim take the end colours (default "
-                           f"{D.VLIM:g}, the manuscript dot-plot convention)")
+                           f"{D.VLIM:g}, the dot-plot default)")
     look.add_argument("--cell-mm", type=float, default=D.CELL_MM,
                       help=f"mm per gene column / label row (default {D.CELL_MM:g}); a 100%% dot is "
-                           f"{D.DOT_FILL:.2f} of the cell wide (the manuscript dot size)")
+                           f"{D.DOT_FILL:.2f} of the cell wide (the default dot size)")
     look.add_argument("--size-scale", choices=P.SIZE_SCALES, default="sqrt",
-                      help="dot area ~ sqrt(share) (default, the manuscript convention) or ~ share (linear)")
+                      help="dot area ~ sqrt(share) (default) or ~ share (linear)")
     look.add_argument("--size-ref", default=",".join(f"{v * 100:g}" for v in D.SHARE_REF), metavar="P,P,..",
                       help="dot sizes in the size legend, in %% (default "
                            + ",".join(f"{v * 100:g}" for v in D.SHARE_REF) + ")")

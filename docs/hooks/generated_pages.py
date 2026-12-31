@@ -222,6 +222,25 @@ def _escape_placeholders(md: str) -> str:
 
 # ---------------------------------------------------------------- CLI reference
 
+def _machine_path(value) -> bool:
+    """True for a default that is an absolute path inside this checkout or the home folder: it names the
+    builder's machine, so the public CLI page must not print it."""
+    if not isinstance(value, (str, os.PathLike)):
+        return False
+    text = os.fspath(value)
+    if not os.path.isabs(text):          # '~/.cache/...' says where on any machine, so it stays
+        return False
+    path = Path(text)
+    roots = [Path.home(), Path(__file__).resolve().parents[2]] + ([_REPO] if _REPO else [])
+    for root in roots:
+        try:
+            path.resolve().relative_to(root.resolve())
+            return True
+        except (ValueError, OSError):
+            continue
+    return False
+
+
 def _cli_reference() -> str:
     from cartoagent.cli import build_parser
 
@@ -242,7 +261,8 @@ def _cli_reference() -> str:
             extra.append("one of " + ", ".join(f"`{c}`" for c in a.choices))
         if a.required and a.option_strings:
             extra.append("required")
-        if a.default not in (None, False, argparse.SUPPRESS, []) and a.option_strings:
+        if (a.default not in (None, False, argparse.SUPPRESS, []) and a.option_strings
+                and not _machine_path(a.default)):
             extra.append(f"default `{a.default}`")
         help_ = (a.help or "").replace("|", "/").replace("\n", " ")
         if extra:

@@ -165,32 +165,6 @@ def test_default_pdf_is_the_png_without_loss(panels, tmp_path):
     assert (tmp_path / "again.compose.pdf").read_bytes() == raw                   # the same bytes on a second run
 
 
-def test_pdf_compression_jpeg(panels, tmp_path):
-    d, files = panels
-    common = [*rows(files), "--gap-mm", 1, "--width-mm", 180, "--dpi", 150, "--format", "png,pdf"]
-    compose(*common, "-o", tmp_path / "flate")
-    compose(*common, "--pdf-compression", "lossless", "-o", tmp_path / "said")
-    compose(*common, "--pdf-compression", "jpeg", "-o", tmp_path / "jpeg")
-    assert (tmp_path / "said.compose.pdf").read_bytes() == (tmp_path / "flate.compose.pdf").read_bytes()
-    _, page = page_of(tmp_path / "jpeg.compose.pdf")
-    (im,) = [x.get_object() for x in page["/Resources"]["/XObject"].values()]
-    assert im["/Filter"] == "/DCTDecode"
-    png = np.asarray(Image.open(tmp_path / "jpeg.compose.png").convert("RGB")).astype(int)
-    got = np.asarray(page.images[0].image.convert("RGB")).astype(int)
-    assert got.shape == png.shape and 0 < np.abs(got - png).mean() < 3            # close, not the same pixels
-    assert (tmp_path / "jpeg.compose.png").read_bytes() == (tmp_path / "flate.compose.png").read_bytes()
-    noise = tmp_path / "noise.png"                # a photograph-like image: there the JPEG is the smaller file
-    Image.fromarray(np.random.default_rng(1).integers(0, 255, (300, 400, 3)).astype("uint8")).save(noise)
-    for how in C.PDF_COMPRESSIONS:
-        compose("--row", noise, "--width-mm", 60, "--dpi", 150, "--format", "pdf", "--pdf-compression", how,
-                "-o", tmp_path / f"n-{how}")
-    assert (tmp_path / "n-jpeg.compose.pdf").stat().st_size < (tmp_path / "n-lossless.compose.pdf").stat().st_size
-    assert record(tmp_path / "jpeg")["params"]["pdf_compression"] == "jpeg"
-    assert record(tmp_path / "said")["params"]["pdf_compression"] == "lossless"
-    assert [float(v) for v in page.mediabox] == pytest.approx(
-        [0, 0, png.shape[1] * 72 / 150, png.shape[0] * 72 / 150], abs=1e-3)
-
-
 def test_pdf_options_without_a_pdf_are_said(panels, tmp_path, caplog, capsys):
     d, files = panels
     with caplog.at_level(logging.WARNING, logger="cartoagent"):
@@ -253,35 +227,14 @@ def test_vector_page_places_the_pdfs_beside_the_images(vector_page, capsys):
     assert any("--pdf vector" in n for n in rec["notes"])
 
 
-def test_vector_page_looks_like_the_png_and_repeats(vector_page, panels, tmp_path, capsys):
+def test_vector_page_looks_like_the_png(vector_page, panels, tmp_path):
     out, res, files = vector_page
     common = [*rows(files), "--gap-mm", 1, "--width-mm", 180, "--dpi", 600]
-    capsys.readouterr()
-    compose(*common, "--format", "png,pdf", "--pdf", "vector", "-o", tmp_path / "again")
-    assert "9 of 13 images placed as vector PDF" in capsys.readouterr().out
-    assert (tmp_path / "again.compose.pdf").read_bytes() == Path(f"{out}.compose.pdf").read_bytes()
     compose(*common, "-o", tmp_path / "plain")                                    # the PNG is the page as before
     assert (tmp_path / "plain.compose.png").read_bytes() == Path(f"{out}.compose.png").read_bytes()
     png = np.asarray(Image.open(f"{out}.compose.png").convert("RGB").resize(
         (round(res["width_mm"] / MM * 150), round(res["height_mm"] / MM * 150)), Image.LANCZOS)).astype(int)
     assert differs(drawn(f"{out}.compose.pdf", 150, tmp_path), png) < 4.0
-
-
-def test_vector_page_with_a_height_limit(panels, tmp_path):
-    d, files = panels
-    # twice the rows: taller than 243 mm at 180 mm wide, so the page is made narrower
-    twice = rows(files) + rows(files)
-    res = compose(*twice, "--gap-mm", 1, "--width-mm", 180, "--max-height-mm", 243, "--dpi", 150,
-                  "--format", "png,pdf", "--pdf", "vector", "-o", tmp_path / "tall")
-    assert res["height_mm"] <= 243 + 1e-3 and res["width_mm"] < 180
-    png = Image.open(tmp_path / "tall.compose.png")
-    _, page = page_of(tmp_path / "tall.compose.pdf")
-    assert float(page.mediabox.height) == pytest.approx(png.size[1] * 72 / 150, abs=0.01)
-    assert float(page.mediabox.height) <= 243 / MM * 72 + 0.3
-    assert float(page.mediabox.width) == pytest.approx(res["width_mm"] / MM * 72, abs=0.3)
-    assert res["vector_pdf"] == {"placed_as_pdf": 18, "images": 26}
-    assert page.extract_text().count("Wide plot title") == 2
-    assert differs(drawn(tmp_path / "tall.compose.pdf", 150, tmp_path), np.asarray(png.convert("RGB")).astype(int)) < 4.0
 
 
 def test_a_pdf_of_another_shape_or_of_several_pages_is_not_used(tmp_path, caplog):

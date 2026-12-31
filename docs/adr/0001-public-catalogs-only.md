@@ -6,8 +6,8 @@ no S3 writes stand.
 
 cartoagent reads only cartloader-deployed Catalogs that are publicly readable (CartoStore or another public bucket,
 anonymous requests, no AWS credentials) or given as a local directory with the same layout, and it never writes to
-S3: every output is a local file. Raw FICTURE2/punkst binary outputs (miniagent's `fic` route) are not supported:
-they exist only on the machine that ran the fit, and miniagent remains the tool for them. Buckets may refuse
+S3: every output is a local file. Raw FICTURE2/punkst binary outputs (the `fic` route of the earlier toolkit) are not supported:
+they exist only on the machine that ran the fit, and the earlier toolkit remains the tool for them. Buckets may refuse
 listing, so every file is reached through a path the Catalog references, never by listing a prefix.
 
 ## Considered Options
@@ -17,7 +17,7 @@ listing, so every file is reached through a path the Catalog references, never b
   it until then.
 - Uploading new or derived Catalogs to S3: not supported for now (most users cannot write to the buckets they read);
   deploy guides end with the local Catalog directory and the command a person would run. Worth revisiting later.
-- Supporting the `fic` route alongside PMTiles: rejected; miniagent shows the two routes give the same per-(gene, K)
+- Supporting the `fic` route alongside PMTiles: rejected; the earlier toolkit shows the two routes give the same per-(gene, K)
   masses, so the PMTiles route alone loses nothing for deployed data.
 
 ## Consequences

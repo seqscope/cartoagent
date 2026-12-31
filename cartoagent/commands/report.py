@@ -33,7 +33,7 @@ Runbook that has notebooks and neither `summary/claims.yaml` nor `summary/report
 page built outside a Runbook's summary/, a Runbook without notebooks, and a Runbook that still has its
 `summary/report.yaml` (until `report convert`) are what they were.
 
-Ported from miniagent's `ma report` (see PROVENANCE.tsv); `--use-case` became `--runbook`.
+Ported from the earlier `report` command (see PROVENANCE.tsv); `--use-case` became `--runbook`.
 """
 
 import argparse

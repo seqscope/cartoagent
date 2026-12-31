@@ -81,9 +81,9 @@ The home check's lights come from the run's home/pair_verdicts.tsv, passed as --
 
 Values (docs/adr/0006-parameter-files.md): `top` (terms reported per item, Parameter-file key markerref.top_terms)
 and `genes` (top and specific genes per label, markerref.gene_count) are display counts with stated code defaults
-(CONVENTION 5; INHERITED 12 from carto-ops annotview k_top). No tuned value lives here.
+(CONVENTION 5; INHERITED 12 from the earlier annotview k_top). No tuned value lives here.
 
-Ported from carto-ops cartoops/catalog.py (load_catalog, read_universe, overlap, untestable, home_abroad, light,
+Ported from the earlier analysis code (load_catalog, read_universe, overlap, untestable, home_abroad, light,
 proposals_to_labels, merge); see PROVENANCE.tsv. The hypergeometric tail is stats.hypergeom_tail.
 """
 
@@ -116,10 +116,10 @@ KINDS = ("factor", "region", "domain")                 # packets --kinds ("regio
 GATE = "anatomy_gate"                                  # confidence prefix the anatomy gate writes (annotate/gate.py)
 RESERVED = ("approved", "stale", "combined")           # confidences only the tools write (names approve, refits)
 TOP_TERMS = 5                                          # CONVENTION: terms reported per item
-GENE_COUNT = 12                                        # INHERITED: carto-ops annotview k_top (display count)
-TOP_PROVENANCE = ("CONVENTION: marker-reference terms listed per item (a display count; the carto-ops pup and "
+GENE_COUNT = 12                                        # INHERITED: the earlier annotview k_top (display count)
+TOP_PROVENANCE = ("CONVENTION: marker-reference terms listed per item (a display count; the earlier pup and "
                   "MOSTA profiles declared 5)")
-GENES_PROVENANCE = "INHERITED: carto-ops annotview k_top = 12 (top and specific genes listed per label)"
+GENES_PROVENANCE = "INHERITED: the earlier annotview k_top = 12 (top and specific genes listed per label)"
 COMP_TOP = 5                                           # CONVENTION: factors listed in a region's mix
 
 PRESENCE_LIGHTS = _C.PRESENCE_LIGHTS                    # presence rule v1 (tissue/home.py presence_v1): lite's table

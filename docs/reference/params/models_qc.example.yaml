@@ -1,6 +1,6 @@
 # Example Parameter file for `cartoagent models qc` (module models_qc).
 #
-# These are the carto-ops / carto-ops-custom starting values (class DRAFT: set by the original authors, checked on
+# These are the starting values of the earlier analysis code (class DRAFT: set by the original authors, checked on
 # one or two datasets, never tuned on yours). cartoagent ships no default for them: copy this file into your
 # Runbook, review each value, and pass it with --params:
 #
@@ -13,132 +13,132 @@ models_qc:
   distinct_max:
     value: 0.8
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py distinct_max (= qc_checks.COS_MIN); starting value, not derived from a slide
+    source: cartoagent-lite ksuggest.py distinct_max (= qc_checks.COS_MIN); starting value, not derived from a slide
   twin_max_share:
     value: 0.1
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py twin_max_share; starting value
+    source: cartoagent-lite ksuggest.py twin_max_share; starting value
   noise_max_share:
     value: 0.25
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py noise_max_share; starting value
+    source: cartoagent-lite ksuggest.py noise_max_share; starting value
   tiny_share:
     value: 0.001
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py tiny_share (argmax share); starting value
+    source: cartoagent-lite ksuggest.py tiny_share (argmax share); starting value
   incoh:
     value: 0.2
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py incoh (own 6-NN coherence); starting value
+    source: cartoagent-lite ksuggest.py incoh (own 6-NN coherence); starting value
   art_share:
     value: 0.5
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py art_share (beta share on the artefact genes); starting value
+    source: cartoagent-lite ksuggest.py art_share (beta share on the artefact genes); starting value
   low_coh_tol:
     value: 0.05
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py low_coh_tol (region rule, K_low); starting value, set it before reading the table
+    source: cartoagent-lite ksuggest.py low_coh_tol (region rule, K_low); starting value, set it before reading the table
   low_stab_tol:
     value: 0.05
     class: DRAFT
-    source: 'carto-ops cartoops/ksuggest.py low_stab_tol (region rule, K_low: seed ARI); starting value'
+    source: 'cartoagent-lite ksuggest.py low_stab_tol (region rule, K_low: seed ARI); starting value'
   fine_coh_tol:
     value: 0.1
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py fine_coh_tol (programs rule, K_fine); starting value, set it before reading the table
+    source: cartoagent-lite ksuggest.py fine_coh_tol (programs rule, K_fine); starting value, set it before reading the table
   fine_stab_tol:
     value: 0.1
     class: DRAFT
-    source: 'carto-ops cartoops/ksuggest.py fine_stab_tol (programs rule, K_fine: seed matched share); starting value'
+    source: 'cartoagent-lite ksuggest.py fine_stab_tol (programs rule, K_fine: seed matched share); starting value'
   match_cos_min:
     value: 0.8
     class: DRAFT
-    source: carto-ops cartoops/ksuggest.py match_cos_min (seed matching bar); starting value
+    source: cartoagent-lite ksuggest.py match_cos_min (seed matching bar); starting value
   min_share:
     value: 0.005
     class: DRAFT
-    source: 'carto-ops-custom scripts/ms_kcompare.py --min-share (substantial: largest within-Sample mass share)'
+    source: 'earlier kcompare script (not distributed) --min-share (substantial: largest within-Sample mass share)'
   min_coherence:
     value: 0.1
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcompare.py --min-coherence (spatially structured)
+    source: earlier kcompare script (not distributed) --min-coherence (spatially structured)
   min_r:
     value: 0.7
     class: DRAFT
-    source: 'carto-ops-custom scripts/ms_kcompare.py --min-r (one-to-one reproduction: block-map r)'
+    source: 'earlier kcompare script (not distributed) --min-r (one-to-one reproduction: block-map r)'
   min_cos:
     value: 0.7
     class: DRAFT
-    source: 'carto-ops-custom scripts/ms_kcompare.py --min-cos (one-to-one reproduction: sqrt gene-profile cosine)'
+    source: 'earlier kcompare script (not distributed) --min-cos (one-to-one reproduction: sqrt gene-profile cosine)'
   min_recon:
     value: 0.8
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcompare.py --min-recon (reproduction as a split or merge)
+    source: earlier kcompare script (not distributed) --min-recon (reproduction as a split or merge)
   lost_recon:
     value: 0.6
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcompare.py recon r below which a factor's signal is lost (or a hi factor is new)
+    source: earlier kcompare script (not distributed) recon r below which a factor's signal is lost (or a hi factor is new)
   min_genes:
     value: 10.0
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --min-genes (eff_genes floor; also ms_kcompare's eff_genes >= 10)
+    source: earlier ksel script (not distributed) --min-genes (eff_genes floor; also the kcompare script's eff_genes >= 10)
   dup_cos:
     value: 0.95
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --dup-cos (duplicate of a larger factor)
+    source: earlier ksel script (not distributed) --dup-cos (duplicate of a larger factor)
   new_cos:
     value: 0.6
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --new-cos (no match in the neighbouring K = new / lost)
+    source: earlier ksel script (not distributed) --new-cos (no match in the neighbouring K = new / lost)
   min_coverage:
     value: 0.95
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --min-coverage (every Sample on informative factors)
+    source: earlier ksel script (not distributed) --min-coverage (every Sample on informative factors)
   keep_frac:
     value: 0.9
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --keep-frac (parsimony)
+    source: earlier ksel script (not distributed) --keep-frac (parsimony)
   present:
     value: 3.0
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py PRESENT (presence ratio over the negative-control floor)
+    source: earlier ksel script (not distributed) PRESENT (presence ratio over the negative-control floor)
   min_tx:
     value: 4
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py --min-tx (molecules per cell to judge it; counted on zoom-15 tiles there)
+    source: earlier kcells script (not distributed) --min-tx (molecules per cell to judge it; counted on zoom-15 tiles there)
   min_cells:
     value: 200
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py --min-cells (dominated cells in one Sample = substantial; whole Samples of a six-Sample Xenium dataset there)
+    source: earlier kcells script (not distributed) --min-cells (dominated cells in one Sample = substantial; whole Samples of a six-Sample Xenium dataset there)
   kept_share:
     value: 0.7
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py KEPT (one hi factor takes >= 70%)
+    source: earlier kcells script (not distributed) KEPT (one hi factor takes >= 70%)
   split_share:
     value: 0.15
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py SPLIT (children >= 15% each)
+    source: earlier kcells script (not distributed) SPLIT (children >= 15% each)
   dissolved_share:
     value: 0.4
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py DISSOLVED (>= 40% to non-substantial hi factors)
+    source: earlier kcells script (not distributed) DISSOLVED (>= 40% to non-substantial hi factors)
   mix_separate:
     value: 0.3
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py mixing < 0.3 = SEPARATE cells
+    source: earlier kcells script (not distributed) mixing < 0.3 = SEPARATE cells
   mix_same:
     value: 0.6
     class: DRAFT
-    source: carto-ops-custom scripts/ms_kcells.py mixing >= 0.6 = SAME cells
+    source: earlier kcells script (not distributed) mixing >= 0.6 = SAME cells
   min_gain:
     value: 5
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --min-gain (real gain per step); checked on one Xenium NSCLC multi-sample dataset
+    source: earlier ksel script (not distributed) --min-gain (real gain per step); checked on one Xenium NSCLC multi-sample dataset
   max_lost:
     value: 0.05
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --max-lost (lost substantial mass per step)
+    source: earlier ksel script (not distributed) --max-lost (lost substantial mass per step)
   max_ghost:
     value: 0.1
     class: DRAFT
-    source: carto-ops-custom scripts/ms_ksel.py --max-ghost (worst Sample's molecules off substantial factors)
+    source: earlier ksel script (not distributed) --max-ghost (worst Sample's molecules off substantial factors)

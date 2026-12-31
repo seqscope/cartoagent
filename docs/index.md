@@ -21,9 +21,16 @@ It is built in four levels:
 | 3. Skills | instructions for the agent, one per *type of request*: which commands to chain, what to check, when to ask | `skills/` |
 | 4. Interaction | you ask questions in your coding agent (Claude Code, Codex, Antigravity, Copilot or another one); Runbooks record worked analyses | `runbooks/` (public); a Workspace's `personal/` and `groups/` |
 
+cartoagent is built on [cartoagent-lite](https://github.com/seqscope/cartoagent-lite), the `lite/` folder of the
+checkout (a git submodule that setup fetches): the Python code both packages share and 20 skills that both have.
+cartoagent-lite also works with no install, for example in Claude on the web; its own guide is
+[seqscope.github.io/cartoagent-lite-docs](https://seqscope.github.io/cartoagent-lite-docs/).
+
 !!! note "Status: Tiers 0 to 3 done"
     The analysis commands on Catalogs, CartoScope operations, factor annotation and tissue domains are in, with
-    their skills; see the [roadmap](reference/roadmap.md).
+    their skills. Newer: cartoagent builds on cartoagent-lite, and has profiles of labels across the edge of a
+    structure (`profile edge`), how much of a gene change the composition explains (`explained`) and a chart of any
+    result table (`plot table`); see the [roadmap](reference/roadmap.md).
 
 ## Where to start
 

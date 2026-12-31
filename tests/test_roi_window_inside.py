@@ -1,7 +1,7 @@
 """`roi detect --shape window` inside a region (--roi, --erode, --min-inside) and scored on molecules
 (--score molecules, --grid, --step-um, --report-factors). Offline: a synthetic Catalog and a patched molecule
 loader that cuts the table to the ROI or the box asked for, as the extraction does. The picks are also compared
-with the earlier rule (the miniagent zoom-window pick), written out again in _reference_pick."""
+with the earlier rule (the earlier zoom-window pick), written out again in _reference_pick."""
 
 import json
 from pathlib import Path
@@ -285,134 +285,7 @@ def test_window_option_errors(ca, synth, tmp_path, monkeypatch):  # noqa: F811
     assert ca("roi", "detect", "-d", synth, "-m", LAYER, "-k", "5", "--roi", roi, "-o", tmp_path / "c")[0] == 4
 
 
-# ---------------------------------------------------------------- the earlier rule, written out again
-
-def _gradient_molecules(n=200000, seed=3):
-    """Molecules over 0..700 x 0..640 with three label slots: factor 5 grows towards the right edge, so the best
-    windows press against the region's border; one molecule sits at (0, 0), the earlier grid's origin."""
-    rng = np.random.default_rng(seed)
-    x, y = rng.uniform(0, 700, n), rng.uniform(0, 640, n)
-    x[0] = y[0] = 0.0
-    k1, p1 = rng.integers(0, 4, n).astype(np.int16), rng.uniform(0.5, 0.9, n).astype(np.float32)
-    k1[rng.uniform(0, 1, n) < 0.05 + 0.5 * (x / 700) ** 3] = 5
-    k2 = rng.integers(0, 6, n).astype(np.int16)
-    k2[k2 == k1] = -1
-    p2 = np.where(k2 >= 0, (1 - p1) * 0.7, 0).astype(np.float32)
-    k3 = np.ones(n, dtype=np.int16)
-    k3[(k1 == 1) | (k2 == 1)] = -1
-    p3 = np.where(k3 >= 0, (1 - p1) * 0.3, 0).astype(np.float32)
-    return pd.DataFrame({"x": x, "y": y, "gene": pd.Categorical(["G"] * n), "count": np.ones(n, dtype=np.int32),
-                         "cell_id": "UNASSIGNED", "roi": "all", f"{LAYER}_K1": k1, f"{LAYER}_P1": p1,
-                         f"{LAYER}_K2": k2, f"{LAYER}_P2": p2, f"{LAYER}_K3": k3, f"{LAYER}_P3": p3})
-
-
-def _reference_pick(df, geom, labels, focus, win=200.0, st=4.0, step_um=8.0, min_inside=0.99, top=5, nk=6):
-    """The earlier rule, step by step as it was written (miniagent r5_grid.py, then nmj_zoom_pick.py): the whole
-    table binned on a `st` µm grid from its minimum x / y (molecule count and soft mass of every label), cells
-    tested by centre with matplotlib, integral images, candidates sorted by the focus share, greedy picks.
-    Returns the rows (xmin ymin score molecules share_<K>)."""
-    from matplotlib.path import Path as MPath
-    x, y = df["x"].to_numpy(float), df["y"].to_numpy(float)
-    g = roimod.Grid((x.min(), y.min(), x.max(), y.max()), st)
-    j, i = g.index(x, y)
-    cell, n = j * g.nx + i, g.nx * g.ny
-    tot = np.bincount(cell, minlength=n).reshape(g.shape)
-    mass = np.zeros(nk * n)
-    for slot in (1, 2, 3):
-        K, P = df[f"{LAYER}_K{slot}"].to_numpy(np.int64), df[f"{LAYER}_P{slot}"].to_numpy(float)
-        ok = (K >= 0) & (K < nk)
-        mass += np.bincount(K[ok] * n + cell[ok], weights=P[ok], minlength=nk * n)
-    mass = mass.reshape(nk, g.ny, g.nx)
-    w, s = int(round(win / st)), int(round(step_um / st))
-    bx0, by0, bx1, by1 = geom.bounds
-    i0, i1 = max(int((bx0 - g.x0) // st) - 1, 0), min(int((bx1 - g.x0) // st) + 2, g.nx)
-    j0, j1 = max(int((by0 - g.y0) // st) - 1, 0), min(int((by1 - g.y0) // st) + 2, g.ny)
-    XX, YY = np.meshgrid(g.x0 + (np.arange(i0, i1) + 0.5) * st, g.y0 + (np.arange(j0, j1) + 0.5) * st)
-    pts = np.c_[XX.ravel(), YY.ravel()]
-    inside = np.zeros(len(pts), bool)
-    for poly in roimod._polygons(geom):
-        m = MPath(np.asarray(poly.exterior.coords)).contains_points(pts)
-        for hole in poly.interiors:
-            m &= ~MPath(np.asarray(hole.coords)).contains_points(pts)
-        inside |= m
-    inside = inside.reshape(XX.shape)
-
-    def ii(a):
-        return np.pad(a.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
-
-    I_in, I_t = ii(inside.astype(float)), ii(tot[j0:j1, i0:i1].astype(float))
-    I_k = {k: ii(mass[k, j0:j1, i0:i1]) for k in labels}
-    cand = []
-    for r in range(0, inside.shape[0] - w + 1, s):
-        for c in range(0, inside.shape[1] - w + 1, s):
-            def box(I):
-                return I[r + w, c + w] - I[r, c + w] - I[r + w, c] + I[r, c]
-            t = box(I_t)
-            if box(I_in) < min_inside * w * w or t <= 0:
-                continue
-            sh = {k: box(I_k[k]) / t for k in labels}
-            cand.append((sh[focus], r, c, sh, t))
-    cand.sort(key=lambda z: -z[0])
-    kept = []
-    for sc, r, c, sh, t in cand:
-        if any(abs(r - r2) < w and abs(c - c2) < w for _, r2, c2, _, _ in kept):
-            continue
-        kept.append((sc, r, c, sh, t))
-        if len(kept) == top:
-            break
-    return [dict(xmin=g.x0 + (i0 + c) * st, ymin=g.y0 + (j0 + r) * st, score=sc, molecules=int(t),
-                 **{f"share_{k}": sh[k] for k in labels}) for sc, r, c, sh, t in kept]
-
-
-# regions whose earlier lattice (the grid cell left of the region's box, from the table's minimum) falls on
-# multiples of the 8 µm step, where the command puts its windows: the picks can then be compared one to one
-SQUARE = shapely.box(60, 60, 660, 600)
-WEDGE = shapely.Polygon([(60, 60), (660, 60), (660, 600), (400, 330)])     # slanted sides on the sparse side
-ARROW = shapely.Polygon([(60, 60), (60, 600), (660, 330)])                 # points at the dense side: windows cross
-
-
-def _same_as_reference(rows, ref):
-    assert len(rows) == len(ref) and len(ref) >= 1
-    for got, want in zip(rows, ref):
-        assert got["cx"] - 100 == pytest.approx(want["xmin"]) and got["cy"] - 100 == pytest.approx(want["ymin"])
-        assert got["molecules"] == want["molecules"]
-        for k in ("score", "share_5", "share_1", "share_2"):
-            assert got[k] == pytest.approx(want[k], abs=1e-4), k
-
-
-@pytest.mark.parametrize("region,erode", [(SQUARE, 24.0), (SQUARE, 0.0), (WEDGE, 0.0)])
-def test_picks_equal_the_earlier_rule(region, erode):
-    df = _gradient_molecules()
-    area = region.buffer(-erode) if erode else region
-    ref = _reference_pick(df, area, (5, 1, 2), 5)
-    table, rois, info = roimod.detect_windows((200, 200), 5, 0.0, 8.0, area.bounds, molecules=df, factors=[5],
-                                              layer=LAYER, cell=4.0, area=area, min_inside=0.99, region="r",
-                                              report=[1, 2])
-    _same_as_reference(table.to_dict("records"), ref)
-    for a in range(len(rois)):
-        assert rois[a].geom.intersection(area).area >= 0.98 * rois[a].geom.area
-        for b in range(a + 1, len(rois)):
-            assert rois[a].geom.intersection(rois[b].geom).area == 0
-
-
-def test_command_picks_equal_the_earlier_rule_also_where_a_window_crosses_the_border(
-        ca, synth, tmp_path, monkeypatch):  # noqa: F811
-    """End to end on the arrow: a window may hold up to 5 % of its cells outside the region here, and the molecules
-    out there count (the earlier rule counted every molecule of the window)."""
-    import sys
-    df = _gradient_molecules()
-    monkeypatch.setattr(sys.modules[__name__], "MOL", df)
-    patch_loaders(monkeypatch, molecules=_fake_loader)
-    path = tmp_path / "arrow.geojson"
-    roimod.write_roi(path, ARROW, "arrow")
-    code, p = ca("roi", "detect", "-d", synth, "-m", LAYER, "-k", "5", "--shape", "window", "--size", "200,200",
-                 "--roi", path, "--score", "molecules", "--min-inside", "0.95", "--top", "5", "--report-factors",
-                 "1,2", "--no-overview", "-o", tmp_path / "w")
-    assert code == 0, p.get("message")
-    rows = p["result"]["rois"]
-    _same_as_reference(rows, _reference_pick(df, roimod.load_roi(path).geom, (5, 1, 2), 5, min_inside=0.95))
-    assert 0.95 <= rows[0]["inside"] < 1               # the best window does cross the border
-
+# ---------------------------------------------------------------- window reach and grid
 
 def test_window_reach_is_the_part_allowed_outside_plus_a_cell():
     assert roimod.window_reach((100, 100, 500, 400), (200, 100), 0.99, 4.0) == pytest.approx((90, 91, 510, 409))

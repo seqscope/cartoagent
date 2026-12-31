@@ -2,8 +2,8 @@
 multi-sample evidence arm (cartoagent.annotate.schema: per-Sample shares, scope, column documentation, the
 multi-sample Annotation record). Offline: synthetic references and local toy Catalogs.
 
-Ported from carto-ops-custom tests/test_ms_vetting.py (test_scope_rule, test_final_record_and_validate) with the
-neutral scope names; the projection tests are new (ms_sc_project.py had none)."""
+Ported from the earlier analysis code (test_scope_rule, test_final_record_and_validate) with the
+neutral scope names; the projection tests are new (the earlier code had none)."""
 
 import json
 from pathlib import Path
@@ -267,7 +267,7 @@ def _ann(f, **kw):
 
 
 def test_final_record_and_validate():
-    """Ported from carto-ops-custom test_ms_vetting.py with neutral scope names and units for organs."""
+    """Ported from the earlier analysis code with neutral scope names and units for organs."""
     a = _ann(1, second_best_alias="B", scope_units=["a", "b"], scope="subset")
     # explicit empties are corrections, omissions fall back
     r = SC.final_record(a, {"upheld": False, "corrected_second_best": "",

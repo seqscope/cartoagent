@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Molecule-radius co-occurrence of genes and/or programs from punkst `cooccurrence` (standalone module).
 
-Pure module: stdlib + numpy + pandas, no `miniagent` imports, so it also runs as a script
-(`python miniagent/coexp.py run --molecules M.tsv ...` on an `ma extract` molecule table). `ma coexp`
-(miniagent/commands/coexp.py) is a thin wrapper that resolves the dataset, ROI and decode and calls `run_coexp`.
+Pure module: stdlib + numpy + pandas, no package imports, so it also runs as a script
+(`python reference_coexp.py run --molecules M.tsv ...` on an extracted molecule table). In the earlier analysis code
+(not distributed) a thin command wrapper resolved the dataset, ROI and decode and called `run_coexp`.
 
 Subcommands
   run      tokens -> punkst `pts2tiles` + `cooccurrence` per window and radius (+ one whole-region run per radius)
@@ -161,7 +161,7 @@ def log(msg):
 
 def validate_options(radii=RADII, window_um=WINDOW_UM, pixel_um=PIXEL_UM, min_window_tokens=MIN_WINDOW_TOKENS,
                      min_window_area=MIN_WINDOW_AREA, n_boot=N_BOOT, other="token", gene_other="drop"):
-    """Cheap option checks (raise CoexpInputError); `ma coexp` calls this before any extraction."""
+    """Cheap option checks (raise CoexpInputError); the command wrapper calls this before any extraction."""
     radii = [float(r) for r in (radii or [])]
     if not radii or min(radii) <= 0 or not all(math.isfinite(r) for r in radii):
         raise CoexpInputError("--radii must be positive numbers")
@@ -1258,11 +1258,11 @@ def build_parser():
     sub = ap.add_subparsers(dest="cmd")
     p = sub.add_parser("run", help="tokens from a molecule table -> punkst -> tables")
     p.add_argument("--molecules", required=True,
-                   help="molecule TSV(.gz) with x y gene [count] [<layer>_K1 <layer>_P1 ..], e.g. from `ma extract` "
+                   help="molecule TSV(.gz) with x y gene [count] [<layer>_K1 <layer>_P1 ..], e.g. an extracted table "
                         "(already restricted to the region)")
     p.add_argument("--layer", help="decode column prefix for --factors (e.g. t12-f192)")
     p.add_argument("--bbox", help="xmin,ymin,xmax,ymax (um) filter")
-    p.add_argument("--punkst", default=os.environ.get("MINIAGENT_PUNKST", "punkst"))
+    p.add_argument("--punkst", default=os.environ.get("CARTOAGENT_PUNKST", "punkst"))
     p.add_argument("--out", "-o", required=True)
     p.add_argument("--threads", type=int, default=8)
     p.add_argument("--dry-run", action="store_true")

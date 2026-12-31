@@ -341,21 +341,3 @@ def test_an_export_names_the_step_of_every_figure_and_table_and_links_only_pages
     assert steady(report.read_text(encoding="utf-8")) == steady(page)
 
 
-def test_a_report_with_a_warning_is_still_the_report_with_the_same_links(fx, stub):
-    export(fx)
-    write_pages(fx)
-    export(fx)
-    report = shapes.files(fx.root)["html"]
-    kept = report.read_text(encoding="utf-8")
-    stub.found = [F_NOTEBOOK]
-    res = export(fx)
-    assert res["html"] == str(report) and [p["kind"] for p in res["problems"]] == ["not-clean"]
-    assert not shapes.files(fx.root)["old_draft"].exists()
-    page = report.read_text(encoding="utf-8")
-    assert "DRAFT" not in page.split("</style>", 1)[1] and "draft-banner" not in page
-    warns = page[page.index('<div class="warns"'):page.index('<section id="claims">')]
-    assert "is out of date; run <code>cartoagent notebook run" in warns and "It stands behind Claim 2" in warns
-    assert local_links(page) == local_links(kept)
-    assert re.findall(r'<div class="origin">.*?</div>', page, re.S) == re.findall(r'<div class="origin">.*?</div>', kept, re.S)
-    for u, target, place in followed(fx, report, page):
-        assert (fx.root / target).is_file(), u

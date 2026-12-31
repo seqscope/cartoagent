@@ -1,6 +1,6 @@
 # ROI upload: format and measured behaviour
 
-Current facts only, measured on `test.cartoscope.app` from 2026-08-10 to 2026-09-05 (carto-ops sessions). Nothing
+Current facts only, measured on `test.cartoscope.app` from 2026-08-10 to 2026-09-05 (sessions of the earlier code). Nothing
 here has been checked on `main.cartoscope.app`, cartoagent's default host, yet: see [compat.md](compat.md), and record
 the first check there. The ROI drawer's toolbar reads
 `Create | Upload | Manage | ROI Stats | Comparison`.

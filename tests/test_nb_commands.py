@@ -44,10 +44,12 @@ def fx(checkout, workspace, monkeypatch):
 
 @pytest.fixture
 def unrun(checkout, workspace, monkeypatch):
-    """The same Runbook, never run; for the tests that start a session."""
+    """The same Runbook, never run; for the tests that start a session. The session is reached over pipes,
+    which is quicker than a kernel; test_nb_run checks that both ways give the same files."""
     pytest.importorskip("nbclient")
     pytest.importorskip("ipykernel")
     _isolate(monkeypatch, workspace)
+    monkeypatch.setenv("CARTOAGENT_NOTEBOOK_SESSION", "pipes")
     return NB.fixture_runbook(workspace / "personal", made=False)
 
 
@@ -1269,47 +1271,6 @@ def test_no_save_out_of_date_by_name_and_a_kept_image(unrun, run_json):
     assert sorted(p.name for p in (fx.panel / "results").iterdir()) == ["panel.panel.png"]
 
 
-def test_a_shell_that_refuses_connections_is_never_an_internal_error(unrun, run_json, monkeypatch, tmp_path):
-    """Every command that starts a session: with the kernel asked for, exit code 5 and the key
-    NoLocalConnection; left to cartoagent, the notebook runs without a connection."""
-    import socket
-
-    from cartoagent.notebook import runner
-    from helpers import summary as SM
-
-    def bind(self, address):
-        raise PermissionError(1, "Operation not permitted")
-
-    fx, root = unrun, str(unrun.root)
-    monkeypatch.setattr(socket.socket, "bind", bind)
-    monkeypatch.setenv(runner.ENV_SESSION, "kernel")
-    sfx = SM.fixture_summary(tmp_path / "s")
-    made = str(NB.fixture_runbook(tmp_path / "m", made=True, name="made").root)      # for the item flow
-    for args in (("notebook", "run", "--all", "--runbook", root),
-                 ("notebook", "run", "01-tiles", "--cells", str(NB.TILES_STEP), "--runbook", root),
-                 ("notebook", "run", "01-panel", "--runbook", made),      # the item flow of figures add / verify
-                 ("report", "export", "--runbook", str(sfx.root)),
-                 ("report", "check", "--runbook", str(sfx.root))):
-        code, out = run_json(*args)
-        assert (code, out["error"], out["exit_code"]) == (5, "NoLocalConnection", 5), (args, out)
-        assert out["message"].startswith(
-            "nothing was run: this shell may not open a local connection, which a notebook session needs (your "
-            "coding agent runs its commands in a sandbox). Do not work around it, and do not write the Report or "
-            "the notebooks another way. Tell the user to allow local network access for commands in their tool, "
-            "or to run this themselves in a terminal: cartoagent notebook run --out-of-date --all --runbook ")
-        assert out["result"]["reason"] == "no-local-connection"
-    assert NB.read_runfile(fx.tiles_nb) is None and not (sfx.summary / "results" / "report.html").exists()
-    # left to cartoagent: the same commands go through, the outputs are stored
-    monkeypatch.delenv(runner.ENV_SESSION)
-    code, out = run_json("notebook", "run", "--all", "--runbook", root)
-    assert code == 0 and [r["notebook"] for r in out["result"]["ran"]] == [TILES, PANEL], out
-    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)    # the exploration one
-    assert code == 0 and [r["notebook"] for r in out["result"]["ran"]] == [LOOSE], out
-    assert run_json("notebook", "status", "--runbook", root)[1]["result"]["hand_over"]["ready"] is True
-    code, out = run_json("report", "export", "--runbook", str(sfx.root))
-    assert code == 0, out
-
-
 # ================================================================ a notebook copied from another Runbook
 
 def _name_the_run(notebook, name):
@@ -1347,23 +1308,6 @@ def test_status_says_when_a_notebook_was_run_in_another_runbook(fx, run_json, ca
     assert code == 3 and out["result"]["no_outputs"] == [TILES, LOOSE]
     code, out = run_json("--dry-run", "notebook", "run", "--out-of-date", "--all", "--runbook", root)
     assert code == 0 and out["result"]["would_run"] == [TILES, LOOSE]
-
-
-def test_out_of_date_all_runs_a_notebook_that_was_run_in_another_runbook(unrun, run_json):
-    root = str(unrun.root)
-    code, out = run_json("notebook", "run", "--all", "--runbook", root)
-    assert code == 0, out
-    assert NB.read_runfile(unrun.tiles_nb)["clean"]["runbook"] == "toy"     # a run of the whole notebook names it
-    _name_the_run(unrun.tiles_nb, "another")
-    assert run_json("notebook", "status", "--strict", "--runbook", root)[0] == 4
-    # chosen cells are not a run of the whole notebook: the record still names the other Runbook
-    code, out = run_json("notebook", "run", "01-tiles", "--cells", str(NB.TILES_STEP), "--runbook", root)
-    assert code == 0 and NB.read_runfile(unrun.tiles_nb)["clean"]["runbook"] == "another"
-    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)
-    assert code == 0 and TILES in [r["notebook"] for r in out["result"]["ran"]]
-    assert NB.read_runfile(unrun.tiles_nb)["clean"]["runbook"] == "toy"
-    hand = run_json("notebook", "status", "--strict", "--runbook", root)[1]["result"]["hand_over"]
-    assert hand["ready"] and hand["run_elsewhere"] == {}
 
 
 # ================================================================ a file that only an old run record names

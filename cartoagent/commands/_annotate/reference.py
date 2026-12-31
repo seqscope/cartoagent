@@ -1,7 +1,7 @@
 """`cartoagent annotate reference`: project the labels of a Layer onto a single-cell reference (a local gene x cell
 type TSV) and write <out>.reference.tsv: best and second type with Pearson r on gene-centred log1p CP10k profiles,
 the margin, an NNLS mixture of the top types, a call on clear evidence and, for a reference split normal / disease,
-the disease-minus-normal hint (cartoagent.annotate.refproj, from carto-ops-custom ms_sc_project.py).
+the disease-minus-normal hint (cartoagent.annotate.refproj, from the earlier analysis code).
 
 The label profiles are the ones the evidence reads: the model matrix of a t{w}-f{n} model (shared in a Multi-sample
 dataset), the cluster pseudobulk of a cell or square model, else the Layer's PMTiles pseudobulk of the Sample.
@@ -10,7 +10,7 @@ The same projection joins `annotate evidence` with --reference.
 `cartoagent annotate reference build [DATASET] --census RELEASE --organism ORG --collection PREFIX
 --genes catalog|FILE --out PREFIX|DIR` builds such a reference from the CELLxGENE Census (anonymous reads of the
 public SOMA store, optional dependency `pip install '.[census]'`): per-cell-type pseudobulk over the genes, with the
-sidecar JSON the projection reads (cartoagent.annotate.census, from carto-ops-custom ms_sc_reference.py).
+sidecar JSON the projection reads (cartoagent.annotate.census, from the earlier analysis code).
 """
 
 import argparse
@@ -63,13 +63,13 @@ def register(sub):
                    help="leave out the call and basis columns (then no threshold is needed)")
     g.add_argument("--min-nuclei", type=int, default=None,
                    help=R.HELP_NUCLEI + ". With build: leave out types with fewer nuclei read (no default: every type "
-                        "is kept and the sidecar records nuclei per type; carto-ops' ms_sc_reference.py used 200)")
+                        "is kept and the sidecar records nuclei per type; the earlier analysis code used 200)")
     g.add_argument("--min-genes", type=int, default=None,
-                   help=f"fewest shared genes for a projection [{R.MIN_GENES}: carto-ops' sanity floor]")
+                   help=f"fewest shared genes for a projection [{R.MIN_GENES}: the earlier analysis's sanity floor]")
     parmod.add_params_arg(g)
     b = p.add_argument_group("Census build (annotate reference build)")
     b.add_argument("--census", default=None, metavar="RELEASE",
-                   help=f"Census release, the S3 folder name (e.g. {C.SOURCE_RELEASE}, the release carto-ops used). "
+                   help=f"Census release, the S3 folder name (e.g. {C.SOURCE_RELEASE}, the release the earlier analysis used). "
                         "Required: no default, name the release in the Runbook")
     b.add_argument("--organism", default=None, metavar="ORG",
                    help="Census organism store: homo_sapiens (human) or mus_musculus (mouse); required")
@@ -85,7 +85,7 @@ def register(sub):
                         "the Sample), or a file with one gene per line; required")
     b.add_argument("--blocks", type=int, default=C.BLOCKS,
                    help=f"random contiguous blocks of nuclei to read (default {C.BLOCKS}, INHERITED from "
-                        "ms_sc_reference.py; every nucleus is read when the blocks cover the collection)")
+                        "the earlier code; every nucleus is read when the blocks cover the collection)")
     b.add_argument("--block", type=int, default=C.BLOCK,
                    help=f"nuclei per block (default {C.BLOCK}, INHERITED; contiguous blocks read about 100x faster "
                         "than scattered nuclei)")

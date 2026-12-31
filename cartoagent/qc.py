@@ -1,6 +1,6 @@
 """Descriptive quality checks on Catalog raster crops and molecule Extracts (`cartoagent qc nuclear`, `qc artefact`).
 
-Ported from carto-ops cartoops/qc_checks.py (the artefact and nuclear checks; see PROVENANCE.tsv). Every number here
+Ported from the earlier analysis code (the artefact and nuclear checks; see PROVENANCE.tsv). Every number here
 is descriptive: shares, ratios and correlations, never a p-value, so nothing here is a statistical test
 (docs/adr/0002). Every gene list is an argument, never a default; every value tuned on one dataset is an argument
 that the command reads from a flag or a Parameter file (docs/adr/0006).
@@ -16,7 +16,7 @@ Nuclear check (does a gene's signal pile up on nuclei?)
                                 inside the raster are used, so every shift sees the same molecules.
 
 Artefact check (is a gene ambient or chip-lawn RNA rather than tissue signal?)
-    grid_bins(...)              the tissue molecules binned on a square grid of grid_um (the carto-ops check binned
+    grid_bins(...)              the tissue molecules binned on a square grid of grid_um (the earlier check binned
                                 them by punkst hexagons): molecules per bin and the counts of the selected genes.
     artefact_check(...)         per query gene: counts on / off tissue and the lawn ratio (share of all off-tissue
                                 counts / share of all on-tissue counts: ambient or artefact RNA is over-represented on

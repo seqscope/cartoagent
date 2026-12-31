@@ -213,7 +213,24 @@ _Avoid_: pan-, organ scope (unless the unit is an organ), presence (for the scop
 **ROI**:
 A region of interest on one Sample, in the Catalog's micrometre coordinates, kept as a CartoScope GeoJSON file so
 that CartoScope and every tool read the same shape; one file may hold several ROIs.
-_Avoid_: mask, selection, bounding box (a box is not an ROI until it is written as one)
+_Avoid_: mask (for a region: a Mask is a choice of labels, not a shape), selection, bounding box (a box is not an
+ROI until it is written as one)
+
+**Mask**:
+A choice of molecules by their top label in one Layer (`--mask LAYER:K,K` keeps them, `--mask-not` leaves them
+out), not by where they lie. With a Mask, every total, share and coverage is over the kept molecules only.
+_Avoid_: ROI, region (a Mask has no shape)
+
+**Part** (of a region):
+One piece of a region split by a property of its molecules (`--by COLUMN[:CUT,CUT]`: inside a cell or not, the
+gene, or a further column of a Run directory's molecule table). The parts of a region add up to the region.
+_Avoid_: sub-region, sub-ROI (a Part has no outline of its own)
+
+**Relative share**:
+A label's share after some labels are left out (`--exclude-labels`) or among a few chosen ones (`--within`): the
+column `fraction_rel`, with `fraction_rel_of` saying what it is a share of. The plain share (`fraction`) is always
+of all labelled mass.
+_Avoid_: normalised share (alone), fraction (alone, which is the share of all labels)
 
 **Overlay**:
 A YAML file of marks (lines, polygons, circles, markers with text) in micrometre coordinates, drawn over the images
@@ -426,7 +443,7 @@ _Avoid_: workflow, recipe
 **cartoagent-lite**:
 The package cartoagent is built on: a plugin that needs no install, with the code and the Skills both packages
 share. In a checkout it is the folder `lite/` (a git submodule).
-_Avoid_: carto-ops (its former name)
+_Avoid_: lite package, lite plugin
 
 **Runbook**:
 One worked analysis of named Catalogs: the prompt that started it, saved word for word, the notebooks that are
@@ -507,7 +524,7 @@ _Avoid_: bundle, package, item bundle
 
 **Guide**:
 A procedure a person follows that is not an analysis request, such as building the tools or deploying a Catalog.
-_Avoid_: runbook (in the carto-ops sense), how-to
+_Avoid_: runbook (for a procedure), how-to
 
 **Workspace**:
 A folder outside the checkout where the Agent is started for cartoagent work: `cartoagent workspace init` links

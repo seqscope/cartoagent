@@ -122,7 +122,7 @@
         "cartloader_commit": "a8ca14b",
         "date": "2026-11-04"
       },
-      "ported_via": "miniagent/annotate.py (section 'cartloader port')"
+      "ported_via": "earlier analysis code (section 'cartloader port')"
     },
     "n_usable": 22,
     "family": "cell",
@@ -461,7 +461,7 @@
   "output_checksums": [
     {
       "path": "common/02-annotation-evidence/results/xeniumranger.evidence.json",
-      "sha256": "e76c33ffd09e866e4f98a9fee7b1c40b4366fe99b0ffce4380e1e17ac7b50fb8",
+      "sha256": "daa004ceb146fa2e54351f12f72a1d5579407955643daf63648b358ab0d33500",
       "size": 34217
     },
     {

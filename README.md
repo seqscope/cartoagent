@@ -16,10 +16,13 @@ recorded as Runbooks.
 | 1. C++ tools | punkst (extraction, DE, maps) > spatula > pmpoint (polygons); go-pmtiles (raster basemaps) | `extern/` |
 | 2. CLI | `cartoagent <command>`: reproducible operations with provenance and `--json` results | `cartoagent/` |
 | 3. Skills | instructions for the agent, one per type of request | `skills/`; the rules for the agent are in `AGENTS.md` |
+| (base) cartoagent-lite | the Python code and the skills shared with [cartoagent-lite](https://github.com/seqscope/cartoagent-lite), which also runs with no install | `lite/` (a git submodule) |
 | 4. Interaction | questions to your coding agent; Runbooks record worked analyses | `runbooks/` (public); your Workspace (personal, group) |
 
 > **Status: Tiers 0 to 3 done.** The analysis commands on Catalogs, CartoScope operations, factor annotation and
-> tissue domains are in, with their skills (`docs/reference/roadmap.md`).
+> tissue domains are in, with their skills. cartoagent now builds on cartoagent-lite, and has profiles across the
+> edge of a structure, how much of a change the composition explains, and charts of any result table
+> ([Roadmap](https://seqscope.github.io/cartoagent/reference/roadmap.html)).
 
 ## Quick start
 
@@ -55,7 +58,7 @@ cd ~/carto-work && git clone https://github.com/<org>/<repository>.git groups/<r
 open the folder in VS Code for Copilot) and ask, giving the Dataset by its Catalog URL (the address of its
 `catalog.yaml`). For example:
 
-> Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml
+> Use this dataset: s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 >
 > Start a personal Runbook called igan-glomeruli. Find the glomeruli and show which factors mark them.
 
@@ -78,11 +81,15 @@ Prefer not to build anything? `make docker && docker run --rm cartoagent:dev doc
 
 ## Documentation
 
-The full guide for new users is the docs site. Read it locally:
+The full guide for new users is the docs site: **[seqscope.github.io/cartoagent](https://seqscope.github.io/cartoagent/)**.
+To read the docs of your own checkout instead:
 
 ```bash
 make docs-serve            # runs mkdocs serve; open http://127.0.0.1:8000 in a browser (Ctrl+C to stop)
 ```
+
+To use the shared skills with no install (in Claude on the web, for example), see the
+[cartoagent-lite guide](https://seqscope.github.io/cartoagent-lite-docs/).
 
 Start with **Getting started** (install, your Workspace, your first investigation, troubleshooting), **Using
 your coding agent** (what each agent needs) and **A first analysis: IgAN kidney**,
@@ -111,10 +118,22 @@ pages are Markdown files in `docs/` if you prefer to read them on GitHub.
 
 ## Origins
 
-cartoagent merges [carto-ops](https://github.com/seqscope/carto-ops) (and its development fork carto-ops-custom)
-with miniagent, the toolkit behind the FICTURE2 manuscript's display items. `PROVENANCE.tsv` records what was
-ported from where.
+cartoagent builds on [cartoagent-lite](https://github.com/seqscope/cartoagent-lite) and on earlier analysis code
+that is not distributed: analysis code by Changhee Lee, and an earlier FICTURE2 analysis toolkit by the same author
+as cartoagent. `PROVENANCE.tsv` records what was ported from where.
 
 ## License
 
-MIT (`LICENSE`).
+cartoagent's own code is under the MIT licence (`LICENSE`). The tools and packages it uses keep their own
+licences:
+
+| Component | Where | Licence |
+|---|---|---|
+| [punkst](https://github.com/Yichen-Si/punkst) | `extern/punkst` | CC BY-NC 4.0: **non-commercial use only** |
+| [pmpoint](https://github.com/seqscope/pmpoint), [spatula](https://github.com/seqscope/spatula) | `extern/pmpoint`, `extern/spatula` | Apache-2.0 |
+| [go-pmtiles](https://github.com/protomaps/go-pmtiles) | downloaded into `extern/pmtiles/bin/` | BSD-3-Clause |
+| [cartoagent-lite](https://github.com/seqscope/cartoagent-lite) | `lite/` | MIT |
+| the interactive map's JavaScript bundle | `cartoagent/viewer/static/` | see `THIRD_PARTY_LICENSES.txt` there |
+
+`THIRD_PARTY_NOTICES.md` lists them with their notices. The Docker image contains punkst, so the non-commercial
+limit applies to the image too.

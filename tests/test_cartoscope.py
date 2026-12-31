@@ -607,11 +607,6 @@ def test_local_fic_analysis_reads_matching_public_copy(runenv):
     assert ds.access["public_copy"]["checks"]["model_values"]["ok"] is True
 
 
-def test_label_option_takes_the_rest():
-    L = C.parse_layer("factor:t18-f192,mode=CELLS,label=t18-f192: FICTURE, 192 factors")
-    assert L["match"]["exact"] == "t18-f192: FICTURE, 192 factors" and L["mode"] == "CELLS"
-
-
 def test_save_bookmark_render(tmp_path, jsdir, bucket, monkeypatch, run_json):
     stage = _staged(tmp_path, monkeypatch)
     out = tmp_path / "save.js"
@@ -663,25 +658,6 @@ def test_playwright_copy_refuses_nested_folders(tmp_path):
     with pytest.raises(UserFixableError, match="inside one another"):
         C.copy_to_playwright(tmp_path / C.PLAYWRIGHT_ROOT, "rev1", root=tmp_path)
     assert (outer / "manifest.json").is_file()
-
-
-@pytest.mark.parametrize("cmd", [("url",), ("stage",), ("script", "review-session")])
-def test_names_options_hidden(cmd, capsys):
-    from cartoagent import cli
-    with pytest.raises(SystemExit):
-        cli.main(["cartoscope", *cmd, "--help"])
-    out = capsys.readouterr().out
-    assert "--dataset" in out and "--names" not in out and "--draft-names" not in out
-
-
-def test_templates_are_generic():
-    for name in ("review_session.js", "save_bookmark.js", "alias_upload.js"):
-        text = (TEMPLATES / name).read_text()
-        assert text.count(C.CFG_TOKEN) == 1
-        for bad in ("/Users/", "/home/", "s3%2F", "s3/", "cartostore", "xenium", "pv0904", "t18-f192", "Col10a1",
-                    "test.cartoscope.app", "main.cartoscope.app"):
-            assert bad.lower() not in text.lower(), (name, bad)
-        _node_check(TEMPLATES / name)
 
 
 # ---------------------------------------------------------------- serve

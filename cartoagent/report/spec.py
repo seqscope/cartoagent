@@ -87,7 +87,7 @@ class Spec:
         self.base = Path(base)
         self.title = str(raw.get("title") or self.path.stem)
         self.subtitle = raw.get("subtitle")
-        self.runbook = raw.get("runbook") or raw.get("use_case")   # use_case: miniagent spelling
+        self.runbook = raw.get("runbook") or raw.get("use_case")   # use_case: the earlier spelling
         self.round = raw.get("round")
         self.date = str(raw["date"]) if raw.get("date") is not None else None
         self.summary = raw.get("summary")

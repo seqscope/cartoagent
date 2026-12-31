@@ -20,7 +20,7 @@ The Verifier (the agent, or the Claude API in API mode) answers each batch with 
 (review_schema()). `annotate verify OUT --merge` (API mode: automatically) checks every answer against the manifest
 and writes OUT.verdicts.tsv (COLUMNS + EXTRA_COLUMNS), and OUT.verify.synthesize.prompt.md for the report.
 
-Merge rules (ported from carto-ops factor_vet_driver.merge and carto-ops-custom ms_vet_driver.merge):
+Merge rules (ported from the earlier analysis code's merge and the earlier multi-sample vetting driver's merge):
   - the manifest pins the bundle CONTENT by sha256: an evidence or annotations file that changed after the prompts
     were written refuses (results answer a bundle that no longer exists); a missing manifest or a missing batch
     answer refuses (an incomplete run is not a finished one); duplicate or foreign factors refuse;
@@ -34,8 +34,8 @@ Merge rules (ported from carto-ops factor_vet_driver.merge and carto-ops-custom 
 Ingest (`annotate ingest`): build_ingest() carries inherited verdicts and names into the same table shape with a
 provenance column (inherited, inherited+audit-agree, inherited+audit-disagree) and confidence 'inherited'.
 
-Ported from carto-ops scripts/factor_vet_driver.py, scripts/factor_ingest_prior.py, scripts/factor_vet_figs.py
-(confusion counts) and carto-ops-custom scripts/ms_vet_driver.py (unit rubric, all-problems-then-refuse merge); see
+Ported from the earlier analysis code (two of its scripts, not distributed)
+(confusion counts) and the earlier analysis code (unit rubric, all-problems-then-refuse merge); see
 PROVENANCE.tsv. The prompts are generic templates in cartoagent/annotate/prompts/.
 """
 
@@ -62,7 +62,7 @@ PROMPT_VERSION = "verify.v1"
 PROMPTS = Path(__file__).with_name("prompts")
 CLASSES = ("cell_type", "program", "unresolved")
 SHORT = {"RELIABLE-PROGRAM": "RP", "REAL-BUT-UNSTABLE": "RBU", "UNCERTAIN": "UNC", "NOISE": "NOISE"}
-BATCH_SIZE = 24          # CONVENTION: carto-ops factor_vet_driver / ms_vet_driver batches of 24 factors
+BATCH_SIZE = 24          # CONVENTION: the earlier vetting driver / multi-sample vetting driver batches of 24 factors
 
 
 def agent():
@@ -128,7 +128,7 @@ ISOLATION = ("Isolation: work only from the evidence this prompt gives. Do not o
              "evidence on its own, and the names in use are deliberately left out.")
 
 # Column documentation of the bundle, generated from its own header so the prose never lists a column the file does
-# not have (carto-ops refused prompts whose column prose disagreed with the bundle; here the prose is derived).
+# not have (the earlier analysis refused prompts whose column prose disagreed with the bundle; here the prose is derived).
 COLUMN_DOC = {
     "factor": "the factor id (K) within its model",
     "abundance": "the factor's share of all counts: major >= 0.5 %, minor, trace < 0.1 %",
@@ -332,7 +332,7 @@ def bundle_table(evi, raw):
 
 
 def flat(x):
-    """One-line TSV field: tabs, newlines and carriage returns become spaces (carto-ops flat)."""
+    """One-line TSV field: tabs, newlines and carriage returns become spaces (the earlier flat)."""
     if isinstance(x, (list, tuple)):
         x = ",".join(map(str, x))
     if x is None or (isinstance(x, float) and x != x):
@@ -410,7 +410,7 @@ def xk_band_of(value):
 
 def stability_line(bundle):
     """The xk band counts of THIS bundle, computed when the prompts are written so the prompt never asserts a stale
-    distribution (carto-ops xk_bands); '' without vetting columns."""
+    distribution (the earlier xk_bands); '' without vetting columns."""
     if "vetting_xk_min" not in bundle.columns:
         return ("- No stability column (vetting_xk_min): the evidence was built without --vet, so stability, "
                 "territory and mass were not measured. Judge from the marker genes and their specificity, and say "
@@ -694,7 +694,7 @@ def validate_review(data, ids, path):
 
 
 def final_fields(a, v):
-    """The verifier-override rule, in ONE place (carto-ops factor_vet_driver.final_fields): overturned -> the
+    """The verifier-override rule, in ONE place (the earlier vetting driver's final_fields): overturned -> the
     Verifier's corrected value, falling back to the annotator's when the Verifier OMITTED the field; upheld -> the
     annotator's. corrected_second_best is the one field where "" is a real correction (a rejected rewording is
     cleared, not replaced), so only a MISSING key falls back. corrected_alias keeps the `or`: an empty alias is never
@@ -785,7 +785,7 @@ def read_table(path):
 
 def read_verdicts(path):
     """A verdicts table as rows {K, verdict, label, alias, second_best, confidence, current_name, ...}: this module's
-    OUT.verdicts.tsv, or carto-ops' verdicts_<arm>.tsv (factor, best_alias, second_best_alias, current_alias) and
+    OUT.verdicts.tsv, or the earlier analysis's verdicts_<arm>.tsv (factor, best_alias, second_best_alias, current_alias) and
     prior verdict tables (factor, verdict, verified_alias, current_alias, overturned, source). Verdicts outside the
     rubric refuse."""
     df = read_table(path)
@@ -938,7 +938,7 @@ def apply_verification(out, inherited=None, write=True):
 
 
 def confusion_cells(prior, got):
-    """[(prior, got, n)] sorted by n descending (carto-ops' agreement printout)."""
+    """[(prior, got, n)] sorted by n descending (the earlier analysis's agreement printout)."""
     cells = {}
     for e, g in zip(prior, got):
         cells[(e, g)] = cells.get((e, g), 0) + 1
@@ -988,7 +988,7 @@ def confusion(df, vs="annotator"):
 
 
 def miss_summary(rl, cl, M, vs):
-    """The subtitle derived from the matrix itself (carto-ops fig_agreement): never a hard-coded claim."""
+    """The subtitle derived from the matrix itself (the earlier fig_agreement): never a hard-coded claim."""
     misses = [(i, j) for i in range(len(rl)) for j in range(len(cl)) if rl[i] != cl[j] and M[i][j]]
     if not misses:
         return "no disagreements"
@@ -1006,7 +1006,7 @@ def miss_summary(rl, cl, M, vs):
 # =====================================================================================================
 
 def build_ingest(prior_rows, audit_rows=None, source="the inherited table"):
-    """carto-ops factor_ingest_prior.build: inherited rows in the verdicts shape (COLUMNS), carried unchanged.
+    """the earlier prior-ingest build: inherited rows in the verdicts shape (COLUMNS), carried unchanged.
     prior_rows: [{K, verdict ('' for a names-only source), label, alias, current_name[, overturned, source, status]}].
     audit_rows: [{K or factor, agree (1/0)[, prior, ported]}] from an audit of a sample of them.
     provenance: inherited (not audited), inherited+audit-agree, inherited+audit-disagree. upheld stays 1 and
@@ -1059,7 +1059,7 @@ def build_ingest(prior_rows, audit_rows=None, source="the inherited table"):
 
 
 def self_check(rows, prior_rows, audit_rows=None):
-    """carto-ops factor_ingest_prior.self_check: errors (exit 4), not asserts (asserts vanish under -O)."""
+    """the earlier prior-ingest self-check: errors (exit 4), not asserts (asserts vanish under -O)."""
     def need(cond, msg):
         if not cond:
             raise UserFixableError(f"ingest self-check failed: {msg}")

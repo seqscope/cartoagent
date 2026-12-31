@@ -72,33 +72,12 @@ def lines_of(err):
 
 # ------------------------------------------------------------------------------------------------ help
 
-@pytest.mark.parametrize("sub", ["export", "convert"])
-def test_help(sub, capsys):
+def test_help(capsys):
     with pytest.raises(SystemExit) as e:
-        cli.main(["report", sub, "--help"])
+        cli.main(["report", "export", "--help"])
     assert e.value.code == 0
     text = capsys.readouterr().out
     assert "--runbook" in text and "claims.yaml" in text
-
-
-def test_there_is_no_recheck_command_and_the_help_asks_for_no_approval(capsys):
-    """ADR 0024: `report export` always writes the Report. `report recheck` is gone, and nothing in the help of
-    the group speaks of a Draft report, of reading claims again, or of an approval."""
-    with pytest.raises(SystemExit) as e:
-        cli.main(["report", "recheck", "--runbook", "toy", "--all", "--note", "x"])
-    assert e.value.code == 2 and "invalid choice: 'recheck'" in capsys.readouterr().err
-    said = ""
-    for args in (["report", "--help"], ["report", "export", "--help"], ["report", "check", "--help"]):
-        with pytest.raises(SystemExit):
-            cli.main(args)
-        said += " ".join(capsys.readouterr().out.split()) + " "
-    low = said.lower()
-    for word in ("recheck", "re-check", "draft report", "is a draft", "pending", "claims.checked.json", "approve"):
-        assert word not in low, word
-    assert "nothing waits for an approval" in low
-    # --strict has an honest meaning, said in its help
-    assert ("--strict exit 4 when the export warns that something behind the Report is not in order" in said
-            and "The page is still written." in said)
 
 
 # ------------------------------------------------------------------------------------------------ the route

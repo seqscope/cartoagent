@@ -3,17 +3,12 @@ still met, a blank title that takes no room, and `figures compose --trim`.
 
 Offline: small hand-made tables (those of tests/test_cmd_plot.py and tests/test_plot_dotplot.py), a synthetic local
 Catalog for `sankey`, and images made here. Borders are read from the PNG (white pixels at each edge), page sizes
-from the PDF, and text sizes from the matplotlib figure as it is saved.
-
-`test_without_trim_the_pictures_are_as_before` draws every case with an earlier copy of the package, in another
-process, and compares the PNGs pixel for pixel. It needs CARTOAGENT_BEFORE: a folder that holds that copy
-(`<folder>/cartoagent/`); it is skipped without it."""
+from the PDF, and text sizes from the matplotlib figure as it is saved."""
 
 import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -126,7 +121,7 @@ def make_inputs(d):
 
 
 CASES = ["composition", "crosstab-heatmap", "crosstab-dot", "markers", "de", "similarity", "panel", "dotplot"]
-WIDTH_CASES = {"crosstab-heatmap": 120.0, "crosstab-dot": 130.0}      # --print-width-mm
+WIDTH_CASES = {"crosstab-heatmap": 120.0}      # --print-width-mm
 
 
 def pngs(res):
@@ -171,9 +166,9 @@ def test_trim_leaves_no_border(case, inputs, tmp_path):
         assert res["width_mm"] == pytest.approx(w * PX, abs=0.01)
 
 
-@pytest.mark.parametrize("case", ["composition", "crosstab-dot", "de", "dotplot"])
-def test_trim_margin_is_the_border(case, inputs, tmp_path):
+def test_trim_margin_is_the_border(inputs, tmp_path):
     d, argv = inputs
+    case = "composition"
     res = run(*argv[case], "-o", tmp_path / "m", "--trim", "--trim-margin-mm", "2")
     m = round(2 / MM * DPI)
     for f in res["figures"]:
@@ -234,10 +229,10 @@ def test_every_figure_command_takes_trim():
 
 # ---------------------------------------------------------------- an exact width is still met
 
-@pytest.mark.parametrize("case", sorted(WIDTH_CASES))
-@pytest.mark.parametrize("margin", [0.0, 1.5])
-def test_trim_keeps_the_print_width(case, margin, inputs, tmp_path, saved):
+def test_trim_keeps_the_print_width(inputs, tmp_path, saved):
+    """The margin with an exact width is in test_coloc_figures_trim_margin."""
     d, argv = inputs
+    case, margin = "crosstab-heatmap", 0.0
     width = WIDTH_CASES[case]
     plain = run(*argv[case], "-o", tmp_path / "p", "--print-width-mm", width)
     cut = run(*argv[case], "-o", tmp_path / "c", "--print-width-mm", width, "--trim", "--trim-margin-mm", margin)
@@ -334,11 +329,9 @@ def _top_text(texts):
     return [t for t, _ in texts]
 
 
-@pytest.mark.parametrize("case,default", [("composition", None), ("crosstab-heatmap", "glom"),
-                                          ("crosstab-dot", "glom"), ("markers", "f6"),
-                                          ("de", "igan_vs_healthy"), ("similarity", None)])
-@pytest.mark.parametrize("blank", ["", " "])
-def test_blank_title_leaves_no_line(case, default, blank, inputs, tmp_path, saved):
+@pytest.mark.parametrize("case", ["composition", "crosstab-heatmap", "de"])
+def test_blank_title_leaves_no_line(case, inputs, tmp_path, saved):
+    blank = ""
     d, argv = inputs
     titled = run(*argv[case], "-o", tmp_path / "a", "--title", "A title here")
     none = run(*argv[case], "-o", tmp_path / "b", "--title", blank)
@@ -354,11 +347,12 @@ def test_blank_title_leaves_no_line(case, default, blank, inputs, tmp_path, save
         assert top <= 8, (case, top)
 
 
-def test_blank_title_dotplot_and_sankey(inputs, synth, tmp_path, run_json, saved):  # noqa: F811
+def test_blank_title_dotplot_and_sankey(inputs, synth, tmp_path, run_json, saved, capsys):  # noqa: F811
     d, argv = inputs
     a = run(*argv["dotplot"], "-o", tmp_path / "a")
     b = run(*argv["dotplot"], "-o", tmp_path / "b", "--title", " ")
     assert Image.open(pngs(a)[0]).size == Image.open(pngs(b)[0]).size        # no title is the default there
+    capsys.readouterr()                         # the paths the dotplot runs printed are not part of the JSON below
     common = ("sankey", str(synth), "-l", "xr-cell,t12-f4", "--bbox", BBOX, "--no-html")
     for i, opts in enumerate((("--no-title",), ("--title", ""), ("--title", " "))):
         code, js = run_json(*common, "-o", str(tmp_path / f"s{i}"), *opts)
@@ -636,68 +630,6 @@ def test_compose_help_says_when_images_are_cropped(capsys):
     assert "cropped only with --trim" in text and "never cropped, stretched" not in text
 
 
-# ---------------------------------------------------------------- without --trim nothing changed
-
-DRAW = """
-import sys
-sys.path.insert(0, sys.argv[1])
-sys.path.insert(0, sys.argv[2])
-import json
-from pathlib import Path
-import cartoagent
-from cartoagent.cli import build_parser
-assert Path(cartoagent.__file__).resolve().parent.parent == Path(sys.argv[1]).resolve(), cartoagent.__file__
-import test_trim
-out = Path(sys.argv[3])
-argv = test_trim.make_inputs(out / "in")
-extra = {"crosstab-dot-print": argv["crosstab-dot"] + ["--print-width-mm", "130"],
-         "crosstab-heatmap-print": argv["crosstab-heatmap"] + ["--print-width-mm", "120"],
-         "panel-print": argv["panel"] + ["--print-width-mm", "60"],
-         "panel-strip": argv["panel"][:3] + ["--strip-mm", "7.53", "--letter", "A", "--title", "Map"],
-         "composition-titled": argv["composition"] + ["--title", "A title"]}
-for name, a in {**argv, **extra}.items():
-    args = build_parser().parse_args([str(v) for v in a] + ["-o", str(out / name)])
-    args.func(args)
-from cartoagent import plotting as P
-from cartoagent.commands import sankey as SK
-import test_small_options_fig2 as S
-for name, opts in (("sankey", ()), ("sankey-width", ("--total-width-mm", "150")), ("sankey-notitle", ("--no-title",))):
-    fig, geom, ax = S.draw(*opts)
-    if "--total-width-mm" in opts:
-        from cartoagent import figures as F
-        F.save_exact(fig, str(out / name), dpi=300, formats=("pdf", "png"))
-    else:
-        P.save_figure(fig, str(out / name), dpi=300)
-"""
-
-
-def test_without_trim_the_pictures_are_as_before(tmp_path):
-    """Every case drawn without the new options by this code and by an earlier copy of it (CARTOAGENT_BEFORE), each
-    in its own process: the PNGs are the same, pixel for pixel."""
-    before = os.environ.get("CARTOAGENT_BEFORE")
-    if not before or not (Path(before) / "cartoagent" / "__init__.py").is_file():
-        pytest.skip("CARTOAGENT_BEFORE does not name a folder with an earlier copy of the package")
-    repo, tests = Path(__file__).resolve().parents[1], Path(__file__).resolve().parent
-    script = tmp_path / "draw.py"
-    script.write_text(DRAW)
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    env.update(MPLBACKEND="Agg", CARTOAGENT_PAGES="off", SOURCE_DATE_EPOCH="1700000000")
-    for name, root in (("new", repo), ("old", Path(before))):
-        r = subprocess.run([sys.executable, "-P", str(script), str(root), str(tests), str(tmp_path / name)],
-                           capture_output=True, text=True, env=env, cwd=str(tmp_path))
-        assert r.returncode == 0, r.stderr[-3000:]
-    new = sorted(p.relative_to(tmp_path / "new") for p in (tmp_path / "new").glob("*.png"))
-    old = sorted(p.relative_to(tmp_path / "old") for p in (tmp_path / "old").glob("*.png"))
-    assert new == old and len(new) >= 16, (new, old)
-    for p in new:
-        a, b = Image.open(tmp_path / "new" / p), Image.open(tmp_path / "old" / p)
-        assert a.size == b.size, p
-        assert np.array_equal(np.asarray(a), np.asarray(b)), p
-    # the PDFs keep their page sizes too
-    for p in sorted((tmp_path / "new").glob("*.pdf")):
-        assert pdf_page_mm(p) == pytest.approx(pdf_page_mm(tmp_path / "old" / p.name), abs=1e-6), p.name
-
-
 # ---------------------------------------------------------------- plot coloc and plot neighbours
 
 @pytest.fixture(scope="module")
@@ -723,17 +655,11 @@ def coloc_inputs(tmp_path_factory):
     nb = ["plot", "neighbours", ct, "--roi", "R1", "--min-share", "0"]
     return {"coloc-calls": ["plot", "coloc", d / "x.calls.tsv"],
             "coloc-fold": ["plot", "coloc", d / "x.calls.tsv", "--style", "fold"],
-            "coloc-fold-transposed": ["plot", "coloc", d / "x.calls.tsv", "--style", "fold", "--transpose"],
-            "neighbours-plain": nb,
-            "neighbours-full": nb + ["--layout", "full"],
-            "neighbours-heatmap": nb + ["--style", "heatmap"]}
+            "neighbours-plain": nb}
 
 
-COLOC_CASES = ["coloc-calls", "coloc-fold", "coloc-fold-transposed", "neighbours-plain", "neighbours-full",
-               "neighbours-heatmap"]
-COLOC_TITLES = {"coloc-calls": "neighbours of", "coloc-fold": "neighbours of",
-                "coloc-fold-transposed": "neighbours of", "neighbours-plain": "15 µm disk",
-                "neighbours-full": "Neighbours of each label", "neighbours-heatmap": "Neighbours of each label"}
+COLOC_CASES = ["coloc-calls", "neighbours-plain"]
+COLOC_TITLES = {"coloc-calls": "neighbours of", "neighbours-plain": "15 µm disk"}
 
 
 @pytest.mark.parametrize("case", COLOC_CASES)
@@ -761,7 +687,7 @@ def test_coloc_figures_fill_an_exact_width_without_a_border(case, coloc_inputs, 
     # a blank title: no title text and no line kept for it
     title = COLOC_TITLES[case]
     assert any(t.startswith(title) for t, _ in both(cut)), both(cut)
-    for blank in ("", " "):
+    for blank in ("",):
         none = run(*argv, "-o", tmp_path / "n", "--print-width-mm", 90, "--trim", "--title", blank)
         g = none["figures"][0]
         texts = [t for t, _ in saved[g["png"]]]

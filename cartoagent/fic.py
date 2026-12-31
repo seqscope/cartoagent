@@ -20,8 +20,8 @@ naming convention (`<m>.model.tsv`, `<s>.<m>_pixel.bin`), cell files by their re
 
 The route is off in AWS Lambda (`route_allowed`): Lambda reads Catalogs only.
 
-Ported from miniagent (miniagent/miniagent/dataset.py: _Fic, _fic_samples, _local_catalogs, _match_sample,
-Dataset._fic_path; miniagent/miniagent/molecules.py: _index_mode, is_single_molecule), with these changes:
+Ported from the earlier analysis code (_Fic, _fic_samples, _local_catalogs, _match_sample,
+Dataset._fic_path; the earlier analysis code: _index_mode, is_single_molecule), with these changes:
 rebase splits at the last `/fic/` whose remainder exists, a suffix match of two fic Samples asks the user (exit 3),
 a Catalog without a Sample folder is never keyed by a folder name, and every decode_params entry is exposed.
 """
@@ -135,7 +135,7 @@ def find_run(path):
 
 def local_catalogs(root):
     """({cartl folder key or None: catalog.yaml Path}, multi-catalog.yaml Path or None) of a Run directory, in
-    miniagent's order: cartl/multi-catalog.yaml or <dir>/multi-catalog.yaml (keys: its Samples), else
+    the earlier analysis's order: cartl/multi-catalog.yaml or <dir>/multi-catalog.yaml (keys: its Samples), else
     cartl/samples/*/catalog.yaml, cartl/*/catalog.yaml (key: the folder name), cartl/catalog.yaml or
     <dir>/catalog.yaml (key None: a Catalog with no Sample folder). A cartl/ without a catalog gives ({}, None)."""
     root = Path(root)
@@ -253,7 +253,7 @@ class FicSample:
 
     root: the Run directory; dir: <root>/fic; sdir: <root>/fic/samples/<s>; manifest: ficture.params.json;
     cell_manifests: {cell model id: cell_params}; multi: a multi-sample run (fic/ficture.multi.params.json).
-    (Ported from miniagent/miniagent/dataset.py _Fic and Dataset._fic_path.)"""
+    (Ported from the earlier analysis code _Fic and Dataset._fic_path.)"""
 
     def __init__(self, root, sample):
         self.root = Path(root)

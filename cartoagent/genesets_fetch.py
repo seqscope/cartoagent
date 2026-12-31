@@ -17,7 +17,7 @@ Cache: a file already in --out whose sha256 matches the manifest is not download
 in <cache>/msigdb/<version>/ is copied; otherwise the file is downloaded (to the cache first). --refresh downloads
 again. With CARTOAGENT_OFFLINE set, only cached files are used.
 
-Source: carto-ops-custom scripts/islet_enrich.py read MSigDB 7.5.1 from the msigdbr R package's data file, parsed
+Source: the earlier analysis code read MSigDB 7.5.1 from the msigdbr R package's data file, parsed
 once to a JSON cache (msigdb()). cartoagent reads the release's own GMT files instead (no R, no pyreadr), keeps the
 same collection codes (H, C2:CP:REACTOME, C5:GO:BP ...) and the same cache-once rule.
 """

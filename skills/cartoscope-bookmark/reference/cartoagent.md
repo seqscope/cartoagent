@@ -67,7 +67,7 @@ the Record names the file and its sha256. Skill `spatial-maps`, `reference/carto
 
 ## Site
 
-`--site` or `$CARTOAGENT_LITE_CARTOSCOPE_SITE` is the one site setting of these commands (default: the test site).
+`--site` or `$CARTOAGENT_LITE_CARTOSCOPE_SITE` is the one site setting of these commands (default: the main site).
 The older `--host` of `cartoscope url` and `cartoscope script` is a separate setting; this step does not change it.
 
 ## Signed-in: online Bookmarks

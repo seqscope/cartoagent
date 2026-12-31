@@ -110,7 +110,9 @@ EXTRACT_PAD = 1.0   # µm added around the band for the extract; the exact band 
 
 
 def register(subparsers):
-    sub = add_group(subparsers, "profile", help="label and gene gradients in tissue space (profiles along an axis)",
+    sub = add_group(subparsers, "profile",
+                    help="label and gene profiles in tissue space: along an axis, by distance to a structure, "
+                         "across an edge",
                     description="Profiles of label mass, label fraction and gene density in tissue space. "
                                 "`axis`: along a polyline drawn through the tissue (arc length s, signed "
                                 "distance d), with optional zones for punkst tests (aggregation only: test zones "
@@ -1227,7 +1229,7 @@ def _register_axis_options(sub):
                         f"{AO.MOD}.links_um in --params)")
     p.add_argument("--min-points", type=int, default=None,
                    help="pieces with fewer hexagons get no chain (no default; or "
-                        f"{AO.MOD}.min_points in --params; carto-ops used 30 on a mouse spine)")
+                        f"{AO.MOD}.min_points in --params; the earlier analysis used 30 on a mouse spine)")
     p.add_argument("--sections", default="none", metavar="none|auto|FILE",
                    help="Tissue sections: none (one), auto (detected on all the model's hexagons: needs "
                         "--sections-gap-um and --sections-min-mm2) or an npz (a raster with sections and "

@@ -1,7 +1,7 @@
 """`annotate evidence --vet` and cartoagent.annotate.vetting: the per-factor vetting columns (mass, xk / xk_min,
 eff_genes, model territory, conc_top1, focus enrichment, hotspot neighbours, class shares).
 
-Offline tests use synthetic Catalogs and hexagon frames (tests/helpers). The xk test is carto-ops'
+Offline tests use synthetic Catalogs and hexagon frames (tests/helpers). The xk test is the earlier analysis's
 test_xk_best_match, ported to compare.compare (sqrt, cosine) on a 15-gene matrix (compare needs 10 genes).
 The network smoke test runs --vet on a small public CartoStore Catalog.
 """
@@ -91,7 +91,7 @@ def _write_partition(path):
     return path
 
 
-# ---------------------------------------------------------------- ported from carto-ops tests/test_factor_vetting.py
+# ---------------------------------------------------------------- ported from the earlier analysis code
 
 def _ref(mat, name="a"):
     df = pd.DataFrame(mat, index=[f"G{i:02d}" for i in range(mat.shape[0])], columns=list(range(mat.shape[1])))
@@ -270,7 +270,7 @@ def test_vet_cli(two_models, run_json, monkeypatch, tmp_path):
     # the same bands from a Parameter file
     pf = tmp_path / "params.yaml"
     pf.write_text(yaml.safe_dump({"vetting": {"xk_stable_min": {"value": 0.6, "class": "INHERITED",
-                                                                "source": "carto-ops pup profile"},
+                                                                "source": "the earlier pup profile"},
                                               "xk_low_max": 0.3, "empty_slot_frac": 0.9}}))
     code, js = run_json(*_base(two_models, two_models.parent / "res" / "vet2", "--vet", "--params", str(pf)))
     assert code == 0, js

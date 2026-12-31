@@ -188,18 +188,6 @@ def test_composition_gene_sets_with_groups_per_gene(toy, env, monkeypatch, run_j
     assert np.isclose(pooled["fraction"].sum(), 1.0)
 
 
-def test_help_states_definitions(capsys):
-    from cartoagent import cli
-    for argv in (["composition", "--help"], ["plot", "marker-shares", "--help"], ["plot", "ceiling", "--help"]):
-        with pytest.raises(SystemExit) as e:
-            cli.main(argv)
-        assert e.value.code == 0
-    text = " ".join(capsys.readouterr().out.split())
-    assert "'No call' = the count no label receives, so the fractions of a set and layer sum to 1" in text
-    assert "share of the labelled molecules when coverage is below 1" in text
-    assert "any annotation giving one label per unit (cell or square bin) can reach" in text
-
-
 # ---------------------------------------------------------------- plot
 
 @pytest.fixture

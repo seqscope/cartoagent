@@ -77,7 +77,7 @@ plot", and reading the Front page, the Prompt page or the Report.
    - `--prompt-file <file>` copies the file unchanged to `prompts/<today>-question.md` and writes the `prompt:`
      block of `runbook.yaml`: `file:`, today's `date:`, and `agent:` when `$CARTOAGENT_AGENT` is set.
      `--prompt-file -` reads the prompt from standard input. A missing or empty file is refused (exit 4).
-   - The user named the tier ("personal", "group Runbook in cartoagent-seqscope"): pass that flag.
+   - The user named the tier ("personal", "group Runbook in lab-runbooks"): pass that flag.
    - The user did not say: run it without a flag. With no group repository attached it makes a personal Runbook
      and prints a note; **tell the user** it is personal and how to make it a group Runbook later
      (the user clones the group repository: `git clone https://github.com/<org>/<repository>.git

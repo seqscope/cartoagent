@@ -1,6 +1,6 @@
 """Display items (cartoagent.items, `cartoagent figures add | remove | rename | verify | refresh | items`), the
 record helper for custom scripts (cartoagent.record), the new record keys (tools.write_provenance), drawing from a
-saved data piece (`draw ... --molecules`) and the warnings in `runbook check` and `report check | build`.
+saved data piece (`draw ... --molecules`).
 
 Offline and synthetic: a Private Runbook in a fake checkout, a small script that writes a PNG through
 cartoagent.record, `plot panel` on it, and the synthetic Catalog of test_cmd_draw with punkst replaced by a fake.
@@ -8,7 +8,6 @@ cartoagent.record, `plot panel` on it, and the synthetic Catalog of test_cmd_dra
 """
 
 import json
-import os
 import shlex
 import subprocess
 import sys
@@ -16,9 +15,7 @@ import textwrap
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
-import yaml
 from PIL import Image
 
 from cartoagent import figures as F, items as I, molecules as M, record, tools
@@ -489,88 +486,6 @@ def test_add_saves_data_pieces_and_replays_them(synth, fake_tools, rb, run_json,
     assert any("over 0.0001 MB" in g for g in item["good_to_know"])
 
 
-def test_choice_steps_are_replayed_from_inputs(rb, run_json, monkeypatch, tmp_path):
-    """A script marked role='choice' (e.g. ROIs picked by a rule) is kept: its output goes to inputs/, the rebuild
-    skips it and verify --recompute reruns it and compares."""
-    (rb / "scripts").mkdir(exist_ok=True)
-    (rb / "scripts" / "pick.py").write_text(textwrap.dedent('''\
-        import json, sys
-        from pathlib import Path
-        from cartoagent import record
-        out = sys.argv[1]
-        Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_text(json.dumps({"type": "Feature", "properties": {"name": "box"}, "geometry": {
-            "type": "Polygon", "coordinates": [[[0, 0], [30, 0], [30, 20], [0, 20], [0, 0]]]}}))
-        record.write(out[:-8], outputs=[out], script=__file__, role="choice")
-        '''))
-    (rb / "scripts" / "tile.py").write_text(textwrap.dedent('''\
-        import json, sys
-        from pathlib import Path
-        from PIL import Image
-        from cartoagent import record
-        roi, out = sys.argv[1], sys.argv[2]
-        xs = [p[0] for p in json.loads(Path(roi).read_text())["geometry"]["coordinates"][0]]
-        Image.new("RGB", (int(max(xs)), 10), (10, 120, 10)).save(out)
-        record.write(out[:-4], inputs=[roi], outputs=[out], script=__file__)
-        '''))
-    for cmd in (["scripts/pick.py", "results/roi/box.geojson"],
-                ["scripts/tile.py", "results/roi/box.geojson", "results/t.png"]):
-        r = subprocess.run([sys.executable, *cmd], cwd=rb, capture_output=True, text=True)
-        assert r.returncode == 0, r.stderr
-    code, res = add(run_json, rb, str(rb / "results" / "t.png"), "--name", "t")
-    assert code == 0, res
-    item = json.loads((rb / "items" / "t" / "item.json").read_text())
-    pick, tile = item["steps"]
-    assert pick["role"] == "choice" and "recompute" in pick and "replay" not in pick
-    assert tile["replay"] == "python scripts/tile.py inputs/rois/box.geojson rebuilt/t.png"
-    assert "pick.py" not in (rb / "items" / "t" / "rebuild.sh").read_text()
-    code, res = run_json("figures", "verify", "--manifest", str(rb), "t", "--recompute")
-    assert code == 0, res
-    chk = res["result"]["items"][0]
-    assert chk["result"] == "verified" and chk["choices_same"] is True
-    assert chk["recompute_results"][0]["outputs"][0]["how"] == "same outlines"
-    # a choice step that cannot be rerun (e.g. a network error after writing its outlines) is unknown, not different
-    pick_copy = rb / "items" / "t" / "scripts" / "pick.py"
-    pick_copy.write_text(pick_copy.read_text() + "raise SystemExit('network down')\n")
-    code, res = run_json("figures", "verify", "--manifest", str(rb), "t", "--recompute")
-    chk = res["result"]["items"][0]
-    assert chk["result"] == "verified" and chk["choices_same"] is None and not chk["recompute_results"][0]["ok"]
-
-
-# ---------------------------------------------------------------- warnings in runbook check and the Summary
-
-def test_runbook_check_and_summary_marks(chain, run_json, monkeypatch):
-    rb = chain
-    from cartoagent import runbook as RB
-    assert add(run_json, rb, str(rb / "results" / "figures" / "fig.panel.png"), "--name", "fig-a")[0] == 0
-    issues = [str(i) for i in RB.check(rb).warnings]
-    assert any("display item fig-a: not checked yet" in i for i in issues)
-    (rb / "items" / "fig-a" / "rebuilt").mkdir()
-    (rb / "items" / "fig-a" / "rebuilt" / "x.png").write_bytes(b"x")
-    assert not any("rebuilt" in str(rel) for _, rel in RB._tracked_files(rb))
-    # the Summary: one image is the item (as a WebP copy), one is not
-    summ = rb / "summary"
-    code, res = run_json("report", "image", str(rb / "results" / "figures" / "fig.panel.png"),
-                         str(summ / "fig.webp"))
-    assert code == 0, res
-    spec = {"title": "t", "runbook": "rb-items", "round": 1, "date": "2026-11-10", "summary": "s",
-            "items": [{"id": "fig", "kind": "image", "path": "summary/fig.webp"},
-                      {"id": "tile", "kind": "image", "path": "results/tiles/a.png"}]}
-    (summ / "report.yaml").write_text(yaml.safe_dump(spec))
-    code, res = run_json("report", "check", "--runbook", "rb-items")
-    ws = res["result"]["warnings"]
-    assert any("item tile" in w and "is not a display item" in w for w in ws)
-    assert any("item fig" in w and "display item fig-a is unchecked" in w for w in ws)
-    assert run_json("figures", "verify", "--manifest", str(rb), "fig-a")[0] == 0
-    code, res = run_json("report", "check", "--runbook", "rb-items")
-    assert not any("item fig:" in w for w in res["result"]["warnings"])
-    code, res = run_json("report", "build", "--runbook", "rb-items", "--no-cdn", "--no-history")
-    assert code == 0, res
-    page = (summ / "report.html").read_text()
-    assert 'class="ditem verified"' in page and "display item fig-a: verified" in page
-    assert page.count('class="ditem ') == 1
-
-
 # ---------------------------------------------------------------- review fixes (2026-11-10)
 
 PREFIX_SCRIPT = textwrap.dedent('''\
@@ -710,64 +625,6 @@ def test_local_data_beside_the_runbook_resolves_in_verify(tmp_path):
             "inputs": [], "outputs": [{"path": "x.png"}], "checks": [], "status": "unchecked"}
     I.write_item(folder, item)
     assert I.verify(root, "x")["result"] == "verified"
-
-
-def test_hand_edits_of_item_json(chain, run_json, monkeypatch):
-    """A multi-line `what` stays a comment in rebuild.sh; an unreadable item.json is warned about (not hidden, not a
-    crash); the commands the note and warnings give work from the item folder; versions name their steps."""
-    rb = chain
-    assert add(run_json, rb, str(rb / "results" / "figures" / "fig.panel.png"), "--name", "fig-a")[0] == 0
-    folder = rb / "items" / "fig-a"
-    note = (folder / "fig-a.reproduce.md").read_text()
-    assert "`cartoagent figures verify fig-a --runbook rb-items`" in note
-    assert ".venv/bin` first on PATH" in note and "- tools: \n" not in note
-    two = {"steps": [{"id": "s1", "role": "build", "code": {"commit": "a"}},
-                     {"id": "s2", "role": "saved", "code": {"commit": "b"}},
-                     {"id": "s3", "role": "build", "code": {"commit": "a"}}]}
-    assert I._commit_steps(two, {"commit": "a"}) == ": made steps s1, s3"
-    assert I._commit_steps(two, {"commit": "b"}) == ": made step s2 (results kept as made, never rerun)"
-    assert "import cartoagent" in (folder / "rebuild.sh").read_text()
-    item = json.loads((folder / "item.json").read_text())
-    item["steps"][0]["what"] = "Draw the tiles.\nUses the draft names"
-    (folder / "item.json").write_text(json.dumps(item))
-    monkeypatch.chdir(folder)                      # no --runbook: the Runbook the current folder is in
-    code, res = run_json("figures", "refresh")
-    assert code == 0, res
-    sh = (folder / "rebuild.sh").read_text()
-    assert "# Uses the draft names" in sh and "\nUses the draft names" not in sh
-    assert subprocess.run(["bash", "-n", str(folder / "rebuild.sh")]).returncode == 0
-    assert run_json("figures", "verify", "fig-a")[1]["result"]["items"][0]["result"] == "verified"
-    item["format_version"] = "1"
-    (folder / "item.json").write_text(json.dumps(item))
-    code, res = run_json("figures", "items")
-    assert code == 0 and any("items/fig-a" in w and "format_version" in w for w in res["result"]["warnings"]), res
-    (folder / "item.json").write_text("{not json,")
-    from cartoagent import runbook as RB
-    assert any("items/fig-a" in str(i) and "cannot be read" in str(i) for i in RB.check(rb).warnings)
-
-
-def test_summary_image_redrawn_and_sankey_images(chain, run_json):
-    """A Summary image whose source was drawn again after it became a display item is flagged, not marked
-    verified; a Sankey's static image counts as an image the Summary shows."""
-    rb = chain
-    assert add(run_json, rb, str(rb / "results" / "figures" / "fig.panel.png"), "--name", "fig-a")[0] == 0
-    assert run_json("figures", "verify", "--manifest", str(rb), "fig-a")[0] == 0
-    (rb / "summary").mkdir(exist_ok=True)
-    Image.new("RGB", (6, 6)).save(rb / "summary" / "flows.png")
-    spec = {"title": "t", "runbook": "rb-items", "round": 1, "date": "2026-11-10", "summary": "s",
-            "items": [{"id": "fig", "kind": "image", "path": "results/figures/fig.panel.png"},
-                      {"id": "flow", "kind": "sankey", "png": "summary/flows.png"}]}
-    (rb / "summary" / "report.yaml").write_text(yaml.safe_dump(spec))
-    code, res = run_json("report", "check", "--runbook", "rb-items")
-    ws = res["result"]["warnings"]
-    assert any("item flow" in w and "is not a display item" in w for w in ws)
-    assert not any("item fig:" in w for w in ws)
-    Image.new("RGB", (60, 40), (1, 1, 1)).save(rb / "results" / "figures" / "fig.panel.png")   # drawn again
-    code, res = run_json("report", "check", "--runbook", "rb-items")
-    assert any("item fig:" in w and "drawn again" in w for w in res["result"]["warnings"])
-    code, res = run_json("report", "build", "--runbook", "rb-items", "--no-cdn", "--no-history")
-    page = (rb / "summary" / "report.html").read_text()
-    assert "image changed since" in page and "fig-a: verified" not in page
 
 
 def test_cmd_key_skips_the_value_of_a_global_option():

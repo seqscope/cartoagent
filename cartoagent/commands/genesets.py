@@ -35,7 +35,7 @@ from cartoagent.tsv import read_tsv, write_tsv
 
 log = logging.getLogger("cartoagent")
 
-MIN_SELECTED = 5   # INHERITED: carto-ops-custom islet_enrich run_ora skips a direction with fewer selected genes
+MIN_SELECTED = 5   # INHERITED: the earlier enrichment script run_ora skips a direction with fewer selected genes
 
 
 def register(subparsers):
@@ -51,7 +51,7 @@ def register(subparsers):
                                    "tested against the background (by default the genes of the table: the panel), "
                                    "p is the exact hypergeometric tail and q is Benjamini-Hochberg over the sets "
                                    "tested in that direction. A direction with fewer than 5 selected genes is not "
-                                   "tested (INHERITED: carto-ops-custom islet_enrich). Gene sets come from local GMT "
+                                   "tested (INHERITED: the earlier enrichment script). Gene sets come from local GMT "
                                    "or JSON files (MSigDB files from `genesets fetch` included); ora downloads "
                                    "nothing.")
     p.add_argument("stats", metavar="STATS.tsv", help="per-gene table with a gene column and a score column")
@@ -71,11 +71,11 @@ def register(subparsers):
                         "sets (only right when the table covers the whole transcriptome); @FILE: one gene per line")
     p.add_argument("--min-size", type=int, default=5,
                    help="test only sets with at least this many background genes (default 5: CONVENTION, a usual "
-                        "ORA lower bound; carto-ops-custom islet_enrich required 4 background genes and 4 selected "
+                        "ORA lower bound; the earlier enrichment script required 4 background genes and 4 selected "
                         "genes per set). Decides which sets are tested and enter BH")
     p.add_argument("--max-size", type=int, default=500,
                    help="test only sets with at most this many background genes (default 500: CONVENTION, the "
-                        "usual GSEA/ORA upper bound; carto-ops-custom islet_enrich had none). Decides which sets are "
+                        "usual GSEA/ORA upper bound; the earlier enrichment script had none). Decides which sets are "
                         "tested and enter BH")
     p.add_argument("--min-overlap", type=int, default=1,
                    help="the summary shows sets with at least this many selected genes (default 1: CONVENTION, "
@@ -246,7 +246,7 @@ def run_ora(args):
             "fold_enrichment", "p", "log10p", "q", "genes"]
     if frames:
         res = pd.concat(frames, ignore_index=True)
-        # BH over every set tested in a direction (all collections together), as islet_enrich ran it
+        # BH over every set tested in a direction (all collections together), as the earlier enrichment script ran it
         from cartoagent import stats
         for d in res["direction"].unique():
             m = res["direction"] == d

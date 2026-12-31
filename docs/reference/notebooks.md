@@ -477,7 +477,7 @@ A Runbook whose `summary/` holds `claims.yaml` has a Report. How to work with it
 | `summary/results/report.report.provenance.json` | the same export | yes | the record of the Report; `params.problems` lists what was not in order when the page was written |
 | `summary/results/report/history/round-NNN.json`, `round-NNN.spec.yaml` | the same export | yes | the snapshot of a round (the second file is a copy of `claims.yaml`); what "changed since the previous round" is worked out from |
 
-- There is no Draft report and no record of re-checks (`docs/adr/0024-no-draft-report-the-export-always-writes-the-report.md`).
+- There is no Draft report and no record of re-checks: every `report export` writes the Report.
   A Runbook made with an earlier version may still hold `summary/results/report.draft.html`, its record and
   `summary/cache/report.pending.json`: the next export removes them. It may also hold
   `summary/claims.checked.json`: nothing reads it, and it may be deleted.

@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pypdf>=4", "nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29"]
+dev = ["pytest>=8", "pytest-xdist>=3.5", "pypdf>=4", "nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29"]
 # notebook: run notebooks from the command line (`cartoagent notebook run`, `figures verify` of a notebook item)
 notebook = ["nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29"]
 # lab: JupyterLab for reading and changing the notebooks of a Runbook (`cartoagent notebook open`)
@@ -59,9 +59,10 @@ testpaths = ["tests"]
 pythonpath = ["."]
 norecursedirs = ["extern", "lite", "site", "private", ".*", "*.egg", "*.egg-info", "build", "dist", "node_modules", "venv"]
 markers = [
-    "network: needs anonymous HTTPS access (CartoStore; the MSigDB / CELLxGENE Census download tests also need CARTOAGENT_NETWORK_TESTS=1)",
+    "network: needs anonymous HTTPS access (CartoStore, MSigDB, CELLxGENE Census); opt-in, runs only with CARTOAGENT_NETWORK_TESTS=1",
+    "slow: a long test (a walk through notebooks and the Report, a long pipeline); opt-in, runs only with CARTOAGENT_SLOW_TESTS=1",
     "llm: calls the Anthropic API; runs only with ANTHROPIC_API_KEY set and CARTOAGENT_LLM_TESTS=1",
     "browser: drives a browser (CartoScope); opt-in, runs only with CARTOAGENT_BROWSER_TESTS=1",
     "appsync: reads a CartoScope Bookmark live; runs only with CARTOAGENT_APPSYNC_ENDPOINT, CARTOAGENT_COGNITO_IDENTITY_POOL and CARTOAGENT_TEST_BOOKMARK set",
-    "localdata: reads a real local Run directory (fic/ + cartl/, ADR 0010) with punkst; runs only with CARTOAGENT_TEST_RUN_DIR set to one",
+    "localdata: reads a real local Run directory (fic/ + cartl/) with punkst; runs only with CARTOAGENT_TEST_RUN_DIR set to one",
 ]

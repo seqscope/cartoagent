@@ -57,7 +57,7 @@
    "writes": [
     {
      "path": "common/02-annotation-evidence/results/t12-f48.evidence.json",
-     "sha256": "a6955d77c936a60ef641bfc78a3c7d368b7b5eb44416843c0eac32a0de3eb7cd",
+     "sha256": "7a1e14632fcb5b42b0c9b5ed760f9d052483bb5eae534cbc84df113ee1e17a72",
      "size": 70992
     },
     {
@@ -92,7 +92,7 @@
     },
     {
      "path": "common/02-annotation-evidence/results/t12-f48.evidence.provenance.json",
-     "sha256": "50fe49e413579ec625bbb72af3769ca62bd6dc23a39b0597f3ff0835b546291c",
+     "sha256": "a677fdf1738231d83296d6f79e34be5507b41e9e8b52e2bec2448ff7bea6d6b6",
      "size": 23798
     }
    ],
@@ -157,7 +157,7 @@
    "writes": [
     {
      "path": "common/02-annotation-evidence/results/xeniumranger.evidence.json",
-     "sha256": "e76c33ffd09e866e4f98a9fee7b1c40b4366fe99b0ffce4380e1e17ac7b50fb8",
+     "sha256": "daa004ceb146fa2e54351f12f72a1d5579407955643daf63648b358ab0d33500",
      "size": 34217
     },
     {
@@ -192,7 +192,7 @@
     },
     {
      "path": "common/02-annotation-evidence/results/xeniumranger.evidence.provenance.json",
-     "sha256": "4c84f23e545277bc6cd1b88b4ef77e813b6f9e694f56e8ee01de99d1a20cde42",
+     "sha256": "21c0d6e6a72bf0ff24305a3a64e9f08808ac84a04f95320a76dffe3032a2cf0e",
      "size": 23656
     }
    ],
@@ -257,7 +257,7 @@
    "writes": [
     {
      "path": "common/02-annotation-evidence/results/scres1.evidence.json",
-     "sha256": "b50b58a2267223a66e4c27821588d3b3f0293713a3eb47e1eaa9ed92d638a74c",
+     "sha256": "8658d23c2302d6c1bf1f511116234836de627a9f5744785419d7ee8dc22f0f63",
      "size": 481318
     },
     {
@@ -292,7 +292,7 @@
     },
     {
      "path": "common/02-annotation-evidence/results/scres1.evidence.provenance.json",
-     "sha256": "02962b52bb4c86042dbe19f472a40770880d665e8e5fabc64741c0e43244e43e",
+     "sha256": "d3d7be1536ef351ecb4e68ecb9319d76ab467ef7d9ae030d2ad1bd7eb85240d4",
      "size": 23798
     }
    ],

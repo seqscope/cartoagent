@@ -87,7 +87,7 @@ An Alias of a local Run directory or Catalog pairs it with its public Catalog (A
         public: xenium-human-kidney-...       # the public copy (CartoStore id or public Catalog URL)
 
 Commands use `local:` when that folder exists and `public:` otherwise, with a warning (dataset._alias_target,
-as miniagent's open_dataset did); `ref:` is a synonym of `public:`. A local-only Alias warns in Private Runbooks
+as the earlier analysis's open_dataset did); `ref:` is a synonym of `public:`. A local-only Alias warns in Private Runbooks
 and is an error under the public rules; Promotion needs `public:` for every Alias with `local:`.
 dataset_entries() parses and validates them; check() reports the problems.
 """

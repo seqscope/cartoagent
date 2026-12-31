@@ -78,7 +78,7 @@ pois/nb outputs (next to --out):
         bound (small: unstable); n_units = units with a non-zero count of the gene; low_n = n_units < --min-units)
   <out>.model.tsv (the punkst model TSV), <out>.de.provenance.json
   fdr is BH over every row punkst wrote for the contrast; rows punkst could not test (Dist2bd = 0 and
-  log10p = 0: beta at the bound or an invalid SE) are then dropped unless --keep-untestable (miniagent dropped
+  log10p = 0: beta at the bound or an invalid SE) are then dropped unless --keep-untestable (the earlier analysis dropped
   them before the FDR, which shrinks its denominator), and --max-pval drops rows as for the pixel tests.
 """
 
@@ -151,7 +151,7 @@ def register(subparsers):
                     "Samples are compared, which on a remote Catalog needs --allow-remote-whole. --method pois|nb: "
                     "multi-conditional-de-pois (or -nb) on whole-Sample hexagon units with the Catalog's LDA model "
                     "matrix (beta = half the B - A difference on the link scale); a remote Catalog needs "
-                    "--allow-remote-whole. (`datasets` is the miniagent name of this subcommand.)",
+                    "--allow-remote-whole. (`datasets` is the earlier name of this subcommand.)",
         **FIGS.help_example("de samples"))
     add_dataset_args(d, positional=True)
     add_output_args(d)
@@ -287,7 +287,7 @@ def tidy_pois(raw_path, label_a, label_b, names, min_units=None, keep_untestable
     in B); count_a = Count1 (A), count_b = Count2 (B). fdr = BH over every row punkst wrote; untestable rows
     (untestable()) are dropped afterwards unless keep_untestable. low_n = n_units < min_units (n_units = units with a
     non-zero count of the gene in either group). With SE0 (--se-method 3) se is the sandwich SE and se_fisher SE0.
-    Source: miniagent commands/de.py tidy_pois (FDR now over all rows, before dropping untestable ones)."""
+    Source: the earlier analysis code tidy_pois (FDR now over all rows, before dropping untestable ones)."""
     raw = _raw(raw_path, "multi-conditional-de-pois")
     contrast = contrast or f"{label_a}_vs_{label_b}"
     t = pd.DataFrame({"contrast": contrast, "K": raw["Factor"].astype(int).to_numpy()})
@@ -390,7 +390,7 @@ def pixel_input(ds, ly, route, features):
     """How punkst reads one Sample's decode on a Route: {route, ref (genes PMTiles or decode prefix), pts (tiled
     prefix for a pixel-mode decode, else None), single_molecule, flags (Route options: --pmtiles-* or --binary, plus
     --K and --features)}. Records the Run directory files read (ds hooks) on the fic route.
-    Ported from miniagent commands/de.py pixel_input (fic: `--anno <prefix> --binary [--pts <tiled> --icol-*]`)."""
+    Ported from the earlier analysis code pixel_input (fic: `--anno <prefix> --binary [--pts <tiled> --icol-*]`)."""
     if route == "pmtiles":
         ref = genes_ref(ds, decode_ids=[ly.decode_id])
         return {"route": "pmtiles", "ref": ref, "pts": None, "single_molecule": None,
@@ -734,7 +734,7 @@ def run_samples(args):
 # ---------------------------------------------------------------- samples --method pois|nb
 
 def _grid_size(args):
-    """The pixel methods' grid unit in µm: --grid-size, else 20 (multi-conditional-de-pixel's unit in miniagent)."""
+    """The pixel methods' grid unit in µm: --grid-size, else 20 (multi-conditional-de-pixel's unit in the earlier analysis)."""
     return 20 if args.grid_size is None else args.grid_size
 
 

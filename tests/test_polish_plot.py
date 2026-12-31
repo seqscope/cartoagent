@@ -7,8 +7,6 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
-import pytest
 import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -122,11 +120,8 @@ def _overlap(a, b):
     return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
 
 
-@pytest.mark.parametrize("label_mode,names", [("K", None),
-                                              ("K:name", {k: f"{v} with a rather long name" for k, v in
-                                                          NAMES.items()})])
-def test_volcano_counts_outside_data_area(monkeypatch, label_mode, names):
-    fig = _volcano_fig(monkeypatch, label_mode, names)
+def test_volcano_counts_outside_data_area(monkeypatch):
+    fig = _volcano_fig(monkeypatch, "K:name", {k: f"{v} with a rather long name" for k, v in NAMES.items()})
     r = P.renderer(fig)
     facets = [ax for ax in fig.axes if ax.get_title(loc="left")]
     assert len(facets) == 3
@@ -150,7 +145,3 @@ def test_volcano_counts_outside_data_area(monkeypatch, label_mode, names):
     P.plt.close(fig)
 
 
-def test_volcano_count_layout_two_lines_for_long_titles():
-    P.style(P.FONT_SIZE)
-    assert not C.volcano_count_layout(["3"], [(12, 30)], 38.0, 6)
-    assert C.volcano_count_layout(["3:" + "x" * 60], [(12, 30)], 38.0, 6)

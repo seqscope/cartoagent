@@ -3,7 +3,7 @@ PY       ?= .venv/bin/python
 IMAGE    ?= cartoagent:dev
 PLATFORM ?= linux/$(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
 
-.PHONY: setup tools pmtiles test skills lint-skills docs docs-serve docs-private docker docker-multiarch docker-test lambda-test clean-docs
+.PHONY: setup tools pmtiles test skills lint-skills docs docs-serve docs-deploy docs-private docker docker-multiarch docker-test lambda-test clean-docs
 
 setup:            ## venv, tools, go-pmtiles, skill links for every coding agent (scripts/setup.sh)
 	scripts/setup.sh
@@ -14,8 +14,8 @@ tools:            ## build punkst, pmpoint, spatula from extern/
 pmtiles:          ## download go-pmtiles into extern/pmtiles/bin
 	extern/pmtiles/install.sh
 
-test:             ## unit tests
-	$(PY) -m pytest -q
+test:             ## unit tests in parallel; add CARTOAGENT_NETWORK_TESTS=1 CARTOAGENT_SLOW_TESTS=1 before a release
+	$(PY) -m pytest -n auto -q --durations=20
 
 skills:           ## copy the skills kept in lite/ into skills/ (scripts/shared-skills.txt), then check them
 	$(PY) scripts/build-skills.py
@@ -29,6 +29,11 @@ docs:             ## public docs site -> site/ (strict)
 
 docs-serve:       ## live docs at http://127.0.0.1:8000
 	$(PY) -m mkdocs serve
+
+docs-deploy:      ## publish the public docs to gh-pages (https://seqscope.github.io/cartoagent/); needs GitHub access
+	@test -z "$(CARTOAGENT_DOCS_PRIVATE)" || { echo "docs-deploy: CARTOAGENT_DOCS_PRIVATE is set; a private build is never published"; exit 2; }
+	@git submodule status lite | grep -q '^ ' || { echo "docs-deploy: lite/ is missing or not at the commit this repository records; run: git submodule update --init lite"; exit 2; }
+	$(PY) -m mkdocs gh-deploy --strict
 
 docs-private:     ## docs including a Workspace's personal and group Runbooks -> WORKSPACE/site/ (never published)
 	@test -n "$(WORKSPACE)" || { echo "usage: make docs-private WORKSPACE=<workspace folder>"; exit 2; }

@@ -4,7 +4,7 @@ parts of the served page, offline.
 Synthetic inputs only: the tissue-domains run of tests/helpers/tissue.py (one Sample, mocked residue fits; 24 tissues,
 two thin strips of programs 24 and 25), a copy of it whose home stage marks programs kept (so it has fine domains),
 and `domains partition` outputs written through the CLI from load_hexes-shaped frames (patched loader, toy Catalog)
-on the run's own hexagons. Ported from carto-ops tests/test_annotview.py:
+on the run's own hexagons. Ported from the earlier analysis code:
 
   - test_build (tissue run): one region per tissue, each led by its own program in the factor mix, positive region
     genes holding the tissue's own genes, the right sections; RESIDUE / unstable beds are not regions; fine domains are
@@ -88,14 +88,15 @@ def _partition(tmp, frame, prefix, cos_cut):
 
 
 @pytest.fixture(scope="module")
-def syn(tmp_path_factory):
-    """The finished synthetic run, a copy with kept programs and a rescued domain, and two partitions of its
-    hexagons (a fine and a coarse class cut)."""
+def syn(tissue_run_one, tmp_path_factory):
+    """The finished synthetic run (shared, read only), a copy with kept programs and a rescued domain, and two
+    partitions of its hexagons (a fine and a coarse class cut). The copy sits in a new folder beside links to the
+    shared run's other files: a run finds its hexagons relative to the folder of its config."""
     d = tmp_path_factory.mktemp("regions")
-    cfg, _, fit = TP.write_slide(d, 1)
-    cfgp = TP.write_cfg(d, dict(cfg, sections="none"))
-    assert TP.run(cfgp, fit)["outcome"] == "complete"
-    run = d / "out"
+    run, cfgp = Path(tissue_run_one["run"]), tissue_run_one["cfg"]
+    for f in Path(tissue_run_one["d"]).iterdir():
+        if f.name != run.name:
+            (d / f.name).symlink_to(f)
     kept = d / "kept"                              # the copy: programs kept, program RESCUED's large domains rescued
     shutil.copytree(run, kept)
     hv = pd.read_csv(kept / "home" / "home_verdicts.tsv", sep="\t")

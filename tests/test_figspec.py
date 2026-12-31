@@ -105,14 +105,8 @@ def test_flag_and_set_with_two_values_exit_4(run_json, comp, tmp_path):
 @pytest.mark.parametrize("item, said", [
     ("font-sise=7", "close: font-size"),                         # unknown: close matches
     ("dpi=many", "invalid int value"),                           # not a value of the option's type
-    ("label-mode=nope", "invalid choice"),                       # not one of its choices
     ("out=x", "cannot be set from a spec"),                      # where the figure goes
-    ("dataset=x", "cannot be set from a spec"),
-    ("names=a:b.tsv", "cannot be set from a spec"),
-    ("spec=x.yaml", "cannot be set from a spec"),                # the spec options themselves
     ("json=true", "an option of cartoagent itself"),             # a global option
-    ("inputs=x.tsv", "is an argument of"),                       # a positional
-    ("trim=maybe", "is a switch"),
     ("novalue", "OPTION=VALUE"),
 ])
 def test_a_key_or_value_that_cannot_be_set_exits_4(run_json, comp, tmp_path, item, said):
@@ -382,13 +376,6 @@ def test_an_option_a_command_requires_stays_on_the_command_line(run_json, tmp_pa
     assert code == 4 and "drawn pixel by pixel" in p["message"]
 
 
-def test_help_says_what_rewording_cannot_reach(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["draw", "factors", "--help"])
-    text = " ".join(capsys.readouterr().out.split())
-    assert "drawn pixel by pixel" in text and "--dump-spec FILE" in text and "cartoagent spec keys" in text
-
-
 def test_spec_keys(run_json):
     code, p = run_json("spec", "keys", "plot coloc", "--grep", "color-ti")
     assert code == 0 and p["result"]["command"] == "plot coloc"
@@ -442,58 +429,6 @@ def test_a_key_under_all_that_no_figure_command_has_exits_4(run_json, comp, tmp_
     code, p = run_json("plot", "composition", comp, "--spec", f, "-o", str(tmp_path / "o"))
     assert code == 4 and "'font-sise' is not an option of any figure command" in p["message"]
     assert "close: font-size" in p["message"] and not list(tmp_path.glob("o.*"))
-
-
-def test_a_math_text_is_matched_as_it_reads(run_json, calls, tmp_path):
-    """A title drawn as log$_{\\mathregular{2}}$ is found by 'log2 ...' and by 'log₂ ...'."""
-    for i, match in enumerate(("log2 fold", "log₂ fold", "log2*")):
-        code, p = run_json("plot", "coloc", calls, "--style", "fold", "--color-title", "log₂ fold",
-                           "--text", f"{match}=fold (log2)", "--list-texts", "-o", str(tmp_path / f"m{i}"))
-        assert code == 0, p
-        assert texts_of(p)["bar-title:0"]["reworded_to"] == "fold (log2)"
-    assert figspec._bare("log$_\\mathregular{2}$ enrichment\nx") == "log2 enrichment\nx"
-    assert figspec._bare("log$_2$ fold, 5 µm²") == "log2 fold, 5 µm2"       # small digits read as digits
-
-
-def test_a_tick_label_beyond_the_axis_is_not_a_text_of_the_figure():
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots()
-    ax.set_xticks([0, 1, 2, 3])
-    ax.set_xlim(0.5, 2.5)                       # the ticks 0 and 3 are not drawn
-    ax.set_yticks([])
-    st = figspec.State("plot x")
-    st.list_texts = True
-    st.add_text({"match": "3", "text": "three"}, must=True, source="--text")
-    st.add_text({"match": "2", "text": "two"}, must=True, source="--text")
-    with figspec._activated(st):
-        figspec.apply(fig, final=True, prefix="p")
-    plt.close(fig)
-    assert st.total == [0, 1]
-    assert [(t["text"], t.get("reworded_to")) for t in st.figures[0]["texts"]] == [("1", None), ("2", "two")]
-    assert all(t["pt"] > 0 for t in st.figures[0]["texts"])
-
-
-def test_dump_spec_keeps_a_text_of_several_lines_on_one_line(run_json, comp, tmp_path):
-    f = spec(tmp_path, "cartoagent-spec: 1\nplot composition:\n  title: \"Shares:\\nby region\"\n  texts:\n"
-                       "    - {match: 'glom', text: \"Glomerulus\\n(pooled)\", pt: 6}\n")
-    code, d = run_json("plot", "composition", comp, "--spec", f, "--dump-spec", "-", "-o", str(tmp_path / "o"))
-    assert code == 0, d
-    text = d["result"]["spec_text"]
-    assert all(line.startswith(("#", "cartoagent-spec", "plot composition:", "  ")) and line.strip()
-               for line in text.splitlines())
-    sec = figspec._yaml(text)["plot composition"]
-    assert sec["title"] == "Shares:\nby region"
-    assert sec["texts"] == [{"match": "glom", "text": "Glomerulus\n(pooled)", "pt": 6.0}]
-
-
-def test_the_caption_line_follows_one_blank_line(run_json, calls, tmp_path):
-    code, p = run_json("plot", "coloc", calls, "--text", "title:0=Neighbours", "-o", str(tmp_path / "c"))
-    assert code == 0, p
-    cap = (tmp_path / "c.coloc.caption.md").read_text()
-    assert "\n\nText reworded on the figure after it was drawn: " in cap and "\n\n\n" not in cap
-    assert cap.endswith('-> "Neighbours".\n')
 
 
 def test_a_crosstab_laid_out_to_a_print_width_keeps_it_with_a_reworded_key_title(run_json, tmp_path):

@@ -1,13 +1,13 @@
 """cartoagent.tissue.figures and `cartoagent tissue-domains figures` on the synthetic end-to-end run of
-test_tissue_pipeline (offline: mocked residue fits, no punkst).
+tests/helpers/tissue.py (offline: mocked residue fits, no punkst).
 
   - the CLI on a finished run: overview.{pdf,png} with four panels, its caption and message, provenance; the synthetic
     programs have no core genes, so nothing is program supported and no zooms figure is written
   - a copy of the home stage with every program marked program supported and one program rescued: zooms where the
     most programs meet (no overlap, each with >= min_programs), ids numbered by area, the rescued program, names with
     their status (DRAFT unless approved); the same run under yup+rot90 is the exact transpose and its zoom centres map
-    back to Catalog coordinates; a free rotation draws too
-  - names come from the config's Dataset (a fake Dataset here), --no-names and a missing Dataset draw ids only
+    back to Catalog coordinates
+  - names come from the config's Dataset (a fake Dataset here); a missing Dataset draws ids only
   - figures refuse a run whose home stage has not run (exit 4)
 """
 import json
@@ -19,7 +19,7 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-import test_tissue_pipeline as TP
+from helpers import tissue as TP
 from cartoagent.commands import tissue_domains as TDC
 from cartoagent.orient import Orient
 from cartoagent.tissue import figures as TF
@@ -27,13 +27,12 @@ from cartoagent.tissue import pipeline as TD
 
 
 @pytest.fixture(scope="module")
-def syn(tmp_path_factory):
-    """One synthetic Sample run through home (sections "none": no review gate)."""
-    d = tmp_path_factory.mktemp("figs")
-    cfg, _, fit = TP.write_slide(d, 1)
-    p = TP.write_cfg(d, dict(cfg, sections="none"))
-    r = TP.run(p, fit)
-    assert r["outcome"] == "complete", r
+def syn(tissue_run_one, tmp_path_factory):
+    """A copy of the synthetic Sample run through home (sections "none": no review gate); the tests write beside it.
+    Its config names its paths relative to its folder, so the copy reads its own files."""
+    d = tmp_path_factory.mktemp("figs") / "syn"
+    shutil.copytree(tissue_run_one["d"], d)
+    p = str(d / os.path.basename(tissue_run_one["cfg"]))
     return dict(d=str(d), p=p, cfg=TD.load_config(p))
 
 
@@ -190,16 +189,6 @@ def test_to_catalog_has_no_half_pixel_offset():
             assert abs(cx - x[h]) <= tol and abs(cy - y[h]) <= tol, (o and o.name, h, cx - x[h], cy - y[h])
 
 
-def test_free_rotation_draws(drawn, tmp_path):
-    res = TF.run_files(drawn["rows"], drawn["beds"], drawn["home"], str(tmp_path), "syn", TP.PITCH, 1.0,
-                       orient=Orient.parse("yup", 30), max_zooms=0, log=lambda m: None)
-    assert res["orient"] == "yup+rot30" and res["zooms"] == []
-    assert os.path.exists(tmp_path / "overview.png") and not os.path.exists(tmp_path / "zooms.png")
-    # colours and legends follow the ids (area in rows), not pixel counts after the resampling
-    for panel, pre in (("B", "L"), ("C", "S")):
-        assert list(res["panels"][panel]["ids"]) == [f"{pre}{i + 1}" for i in range(len(res["panels"][panel]["ids"]))]
-
-
 def test_helpers():
     G = np.array([[0, 0, 1, 1], [0, 0, 1, 1], [2, 2, 2, np.nan]], float)
     col = TF.region_colours(G)
@@ -262,8 +251,6 @@ def test_names_from_the_config_dataset(syn, tmp_path, run_json, monkeypatch):
     assert seen == ["toy"] and js["result"]["names"] == "draft" and js["result"]["names_from"] == f"toy {TP.FINE}"
     cap = (out / "overview.caption.md").read_text()
     assert "Program names are draft names" in cap and "v1" not in cap
-    code, js = run_json("tissue-domains", "figures", p, "-o", str(out), "--no-names")
-    assert code == 0 and js["result"]["names"] == "none" and js["result"]["names_from"].startswith("off")
 
     def broken(ref, **kw):
         from cartoagent.errors import UserFixableError

@@ -4,7 +4,7 @@ A coarse partition (`cartoagent domains partition`, or a tissue-domain kit or pe
 contiguous areas of one dominant program above an area floor. Thin, coherent structures (sheaths, epithelia, vessel
 walls, nerves, bone collars) fall under that floor or never dominate a hexagon. This module finds them as small
 program domains ("thin units") and reports what it could not admit as fragment pools. Library only; the pipeline
-command wires it. Ported from carto-ops `cartoops/thin_tier.py` (the registered rule of its preregistration,
+command wires it. Ported from the earlier analysis code (the registered rule of its preregistration,
 Amendments 1-23); `p` below is the lattice pitch, measured from the hexagon centres.
 
 Candidates are per-program membership components: hexagons whose posterior for program L is at least the C1 floor
@@ -55,10 +55,10 @@ Two entries:
 fragment_pools_extra.tsv) use molecules per hexagon from the fit-prep hex.txt when one is given, else they read
 "not measured"; they never change a decision or another output.
 
-Values (docs/adr/0006-parameter-files.md): every gate above was set on one dataset (carto-ops registered them on a
+Values (docs/adr/0006-parameter-files.md): every gate above was set on one dataset (the earlier analysis registered them on a
 Xenium 5K mouse pup at 18 um) and has no default here. Each comes from an explicit argument (a command flag) or a
-Parameter file, module `thin_tier` (keys in PARAM_DOCS, the same keys as carto-ops' thin_tier.json profile fragment,
-so a carto-ops profile directory reads unchanged); `sections.hexagon_gap_um` / `hexagon_min_mm2` split the slide into
+Parameter file, module `thin_tier` (keys in PARAM_DOCS, the same keys as the earlier analysis code profile fragment,
+so a profile directory reads unchanged); `sections.hexagon_gap_um` / `hexagon_min_mm2` split the slide into
 Tissue sections. A missing value raises params.ParamsRequired (exit 4) before any output is written. Report-only
 rungs and counts (c1_ladder, c5_ladder, sparse_mol, ring_hops, nn_draws) are optional: without them those columns
 and summary keys read "not measured". Lattice geometry relative to the measured pitch stays in code (PHYSICAL: the
@@ -69,7 +69,7 @@ Outputs in out_dir: candidates.tsv, thin_units.tsv, thin_assignments.tsv.gz, thi
 THIN.<name>/T###), thin_units_extra.tsv, fragment_pools.tsv, fragment_assignments.tsv.gz, fragment_pools_extra.tsv,
 null_*.tsv (with nulls), coarse_family.tsv.gz (peel beds), summary.json (with `gates`) and thin.provenance.json.
 
-Not ported (identity-only modes of carto-ops): argmax candidates (runs 1-4) with their elongation clause and the
+Not ported (identity-only modes of the earlier analysis): argmax candidates (runs 1-4) with their elongation clause and the
 enrichment-sensitivity rungs, --keep-index for deduplicating kits, legacy_constants, the flankless `surround` stand-in,
 the file-name lattice parse and the hex-table + kit-assignments entry (replaced by the partition route).
 """
@@ -108,51 +108,51 @@ PHYS = "phys"      # run_results' bar defaults: the Parameter file's physical ba
 _F, _I = float, int
 _FL = "floatlist"
 
-#: Every value this module reads (Parameter-file module `thin_tier`), with what it does and where carto-ops' value came
+#: Every value this module reads (Parameter-file module `thin_tier`), with what it does and where the earlier analysis's value came
 #: from. The class word leads, as docs/adr/0006-parameter-files.md asks; command help strings read these.
 PARAM_DOCS = {
-    "c1_abs": "DRAFT: C1 absolute coherence and membership floor (posterior share); carto-ops registered 0.15 on one "
+    "c1_abs": "DRAFT: C1 absolute coherence and membership floor (posterior share); the earlier analysis registered 0.15 on one "
               "Xenium 5K mouse pup at 18 um, never tuned against labelled controls",
-    "c1_enr": "DRAFT: C1 enrichment over the program's section mean; carto-ops registered 4 (one pup). A program over "
+    "c1_enr": "DRAFT: C1 enrichment over the program's section mean; the earlier analysis registered 4 (one pup). A program over "
               "1 / c1_enr of its section can never pass",
-    "c3_width": "DRAFT: C3 thin width in hexagons (closed rings count double); carto-ops registered 4 at 18 um",
-    "c3_len": "DRAFT: C3 compact-body extent in pitches; carto-ops registered 14 at 18 um",
-    "c3_band": "DRAFT: C3 interface share of hexagons within one pitch of a boundary; carto-ops registered 0.5",
-    "c4_cos": "DRAFT: C4 beta-cosine bar to every flanking program; carto-ops registered 0.6 (beta cosines depend on "
+    "c3_width": "DRAFT: C3 thin width in hexagons (closed rings count double); the earlier analysis registered 4 at 18 um",
+    "c3_len": "DRAFT: C3 compact-body extent in pitches; the earlier analysis registered 14 at 18 um",
+    "c3_band": "DRAFT: C3 interface share of hexagons within one pitch of a boundary; the earlier analysis registered 0.5",
+    "c4_cos": "DRAFT: C4 beta-cosine bar to every flanking program; the earlier analysis registered 0.6 (beta cosines depend on "
               "the panel: not comparable across panels)",
-    "min_size": "DRAFT: candidate minimum in hexagons; carto-ops registered 20 at 18 um (~5,600 um2). Or give an area",
-    "zone_abs": "DRAFT: zone-pass membership floor; carto-ops registered 0.10",
-    "zone_enr": "DRAFT: zone-pass enrichment bar; carto-ops registered 50 (reachable only when K is well above 50)",
-    "own_half_body": "DRAFT: ownership step: a unit left under this share of its body is dropped; carto-ops used 0.5",
-    "frag_share": "DRAFT: a fragment holds at least this share of the unit minimum; carto-ops registered 0.15",
-    "c5_null": "DRAFT: C5 background ratio (null maximum over observed; also the fragment-pool bar); carto-ops "
+    "min_size": "DRAFT: candidate minimum in hexagons; the earlier analysis registered 20 at 18 um (~5,600 um2). Or give an area",
+    "zone_abs": "DRAFT: zone-pass membership floor; the earlier analysis registered 0.10",
+    "zone_enr": "DRAFT: zone-pass enrichment bar; the earlier analysis registered 50 (reachable only when K is well above 50)",
+    "own_half_body": "DRAFT: ownership step: a unit left under this share of its body is dropped; the earlier analysis used 0.5",
+    "frag_share": "DRAFT: a fragment holds at least this share of the unit minimum; the earlier analysis registered 0.15",
+    "c5_null": "DRAFT: C5 background ratio (null maximum over observed; also the fragment-pool bar); the earlier "
                "registered 0.2 (a fixed ratio over the maximum of n_null draws, not a p-value)",
-    "shift_um": "DRAFT: shift-null translation length range [lo, hi] in micrometres; carto-ops used [1000, 3000]",
-    "shift_frac": "DRAFT: a section's shift is at most this x sqrt(its area); carto-ops used 0.5",
-    "shift_min_um": "DRAFT: the per-section shift cap is never under this (um); carto-ops used 300",
+    "shift_um": "DRAFT: shift-null translation length range [lo, hi] in micrometres; the earlier analysis used [1000, 3000]",
+    "shift_frac": "DRAFT: a section's shift is at most this x sqrt(its area); the earlier analysis used 0.5",
+    "shift_min_um": "DRAFT: the per-section shift cap is never under this (um); the earlier analysis used 300",
     "units_per_um": "DECLARED: coordinate units per tissue micrometre (1 for Catalog micrometres; the Expansion factor "
                     "of an expansion assay)",
-    "phys_min_area_um2": "RULING: candidate minimum as an area on every lattice (carto-ops: 20 hexagons at 18 um = "
+    "phys_min_area_um2": "RULING: candidate minimum as an area on every lattice (the earlier analysis: 20 hexagons at 18 um = "
                          "5611.8 um2)",
-    "phys_width_um": "RULING: C3 thin width in micrometres on every lattice (carto-ops: 72 = 4 hexagons at 18 um)",
-    "phys_extent_um": "RULING: C3 compact extent in micrometres on every lattice (carto-ops: 252 = 14 pitches at 18 um)",
+    "phys_width_um": "RULING: C3 thin width in micrometres on every lattice (the earlier analysis: 72 = 4 hexagons at 18 um)",
+    "phys_extent_um": "RULING: C3 compact extent in micrometres on every lattice (the earlier analysis: 252 = 14 pitches at 18 um)",
     "peel_map_min": "DRAFT: share of hexagons that must sit on a peel row within pitch / 2, else the run stops; "
-                    "carto-ops used 0.9",
-    "peel_link": "INHERITED: a peel bed's components are linked within this many pitches; carto-ops used 1.5",
+                    "the earlier analysis used 0.9",
+    "peel_link": "INHERITED: a peel bed's components are linked within this many pitches; the earlier analysis used 1.5",
     "pup_tissue_um2": "DECLARED: the reference tissue area of section_relative_min (experiment, off by default); "
-                      "carto-ops used its pup's 1.74e8 um2",
-    "ref_hex_area_um2": "PHYSICAL: the reference lattice's hexagon area for section_relative_min (carto-ops: 280.6 um2 "
+                      "the earlier analysis used its pup's 1.74e8 um2",
+    "ref_hex_area_um2": "PHYSICAL: the reference lattice's hexagon area for section_relative_min (the earlier analysis: 280.6 um2 "
                         "at 18 um)",
     "embed_frac": "DRAFT: experiment `embedded` (off by default): share of a body inside other programs' large "
-                  "domains; carto-ops used 0.5",
+                  "domains; the earlier analysis used 0.5",
     "c4_specific_min_fc": "DRAFT: experiment c4_specific_rank (off by default): a specific gene's fold change; "
-                          "carto-ops used 2",
-    "c1_ladder": "DRAFT, report-only and optional: C1 floors of the sensitivity ladder; carto-ops used [0.15, 0.10, 0.05]",
-    "c5_ladder": "DRAFT, report-only and optional: C5 ratios of the sensitivity ladder; carto-ops used [0.1, 0.2, 0.33]",
-    "sparse_mol": "DRAFT, report-only and optional: a hexagon under this many molecules is sparse; carto-ops used 10",
-    "ring_hops": "DRAFT, report-only and optional: ring width (hexagon steps) of the fragment-pool contrast; carto-ops "
+                          "the earlier analysis used 2",
+    "c1_ladder": "DRAFT, report-only and optional: C1 floors of the sensitivity ladder; the earlier analysis used [0.15, 0.10, 0.05]",
+    "c5_ladder": "DRAFT, report-only and optional: C5 ratios of the sensitivity ladder; the earlier analysis used [0.1, 0.2, 0.33]",
+    "sparse_mol": "DRAFT, report-only and optional: a hexagon under this many molecules is sparse; the earlier analysis used 10",
+    "ring_hops": "DRAFT, report-only and optional: ring width (hexagon steps) of the fragment-pool contrast; the earlier "
                  "used 2",
-    "nn_draws": "DRAFT, report-only and optional: random placements per nearest-neighbour test; carto-ops used 200",
+    "nn_draws": "DRAFT, report-only and optional: random placements per nearest-neighbour test; the earlier analysis used 200",
 }
 
 #: The Python type of each value: float, int, or a list of numbers (with its length; None = any length).
@@ -198,7 +198,7 @@ def _coerce(module, key, v):
 
 
 def _as_params(params):
-    """A params.Params from: None (no Parameter file), a Params, a path or list of paths (Parameter files or carto-ops
+    """A params.Params from: None (no Parameter file), a Params, a path or list of paths (Parameter files or the earlier analysis
     profile directories), or a dict {key: value} of thin_tier values (a nested {"sections": {...}} or {"thin_tier":
     {...}} entry goes to that module; values are DECLARED by the caller)."""
     if params is None:

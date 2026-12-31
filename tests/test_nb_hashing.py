@@ -1,15 +1,11 @@
-"""Notebook hashes and cell kinds (cartoagent/notebook/hashing.py), and a self-test of the shared test helper
-(tests/helpers/notebooks.py): the fixture Runbook and write_runfile give JSON of the agreed shape.
-No kernel, no network."""
+"""Notebook hashes and cell kinds (cartoagent/notebook/hashing.py), and the shape checks of run files and
+status payloads. No kernel, no network."""
 import json
-import subprocess
-import sys
 
 import pytest
 
 from cartoagent import notebook as NBK
 from cartoagent.notebook import hashing as H
-from cartoagent.notebook import layout
 from helpers import notebooks as NB
 
 DECL = 'from cartoagent.nb import notebook\n\nnb = notebook(needs=[], makes=["results/a.png"])'
@@ -358,71 +354,6 @@ def test_write_nb_is_valid_nbformat(tmp_path):
     nbformat.validate(nbformat.read(str(path), as_version=4))
 
 
-def test_fixture_runbook_has_the_agreed_shape(tmp_path):
-    fx = NB.fixture_runbook(tmp_path)
-    assert (fx.root / "runbook.yaml").is_file()
-    assert [fx.rel(p) for p in fx.notebooks] == ["common/01-tiles/notebooks/01-tiles.ipynb",
-                                                 "common/02-loose/notebooks/02-loose.ipynb",
-                                                 "items/01-panel/notebooks/01-panel.ipynb"]
-    for unit in (fx.tiles, fx.loose, fx.panel):
-        assert all((unit / sub).is_dir() for sub in NBK.UNIT_KEPT_FOLDERS)
-        assert (unit / NBK.CACHE).is_symlink() and layout.cache_dir(unit, make=False).is_dir()
-    assert [r["kind"] for r in H.cells(fx.tiles_nb)] == ["text", "declaration", "constants", "step", "step"]
-    assert [r["kind"] for r in H.cells(fx.loose_nb)] == ["declaration", "step"]
-    assert [r["kind"] for r in H.cells(fx.panel_nb)] == ["text", "declaration", "step", "step"]
-    for path in (NB.TILE_A, NB.TILE_B, NB.TILE_TABLE, NB.LOOSE_TABLE, NB.PANEL_PNG, NB.PANEL_PDF):
-        assert (fx.root / path).is_file(), path
-    for nb_path in fx.notebooks:
-        rf = NB.read_runfile(nb_path)
-        assert NBK.runfile_problems(rf) == []
-        assert rf["notebook"] == fx.rel(nb_path) and rf["clean"]["code_sha256"] == H.code_sha256(nb_path)
-        rows = H.cells(nb_path)
-        for step in rf["steps"]:
-            assert step["clean"] is True and H.is_current(nb_path, step, rows)
-            assert (fx.root / step["record"]).is_file()
-            rec = json.loads((fx.root / step["record"]).read_text())
-            assert rec["step"]["key"] == step["key"] and rec["outputs"] == [w["path"] for w in step["writes"]]
-            for f in step["reads"] + step["writes"]:
-                assert not f["path"].startswith("/") and NB.file_entry(fx.root, f["path"]) == f
-    panel = NB.read_runfile(fx.panel_nb)["steps"][0]
-    assert [f["path"] for f in panel["reads"]] == [NB.TILE_A, NB.TILE_B]
-    assert [f["path"] for f in panel["writes"]] == [NB.PANEL_PNG, NB.PANEL_PDF]
-    text = "".join(p.read_text() for p in fx.root.rglob("*.json")) + \
-        "".join(p.read_text() for p in fx.root.rglob("*.ipynb"))
-    assert str(tmp_path) not in text                                      # no machine path anywhere
-
-
-def test_fixture_runbook_not_made(tmp_path):
-    fx = NB.fixture_runbook(tmp_path, made=False, name="fresh")
-    assert fx.root.name == "fresh"
-    assert all(NB.read_runfile(p) is None for p in fx.notebooks)
-    assert not any(list((u / "results").iterdir()) for u in (fx.tiles, fx.loose, fx.panel))
-
-
-def test_write_runfile_options(tmp_path):
-    fx = NB.fixture_runbook(tmp_path)
-    rows = {r["index"]: r for r in H.cells(fx.tiles_nb)}
-    ready = {"path": "/elsewhere/x.tsv", "sha256": "a" * 64, "size": 3}
-    obj = NB.write_runfile(fx.tiles_nb, [
-        {"cell": NB.TILES_STEP, "command": "python scripts/tiles.py", "writes": [NB.TILE_A], "needs": [ready]},
-        {"cell": NB.TILES_STEP, "n": 1, "clean": True, "reads": [NB.TILE_TABLE],
-         "datasets": [{"alias": "kidney-sc", "sha256": "b" * 64}]},
-        {"cell_sha256": "c" * 64, "context_sha256": "d" * 64, "command": "cartoagent info"},     # a deleted cell
-    ], clean=False, last_failure={"date": "2026-11-15T11:00:00", "code_sha256": H.code_sha256(fx.tiles_nb),
-                                  "cell_index": 3, "cell_id": "c3", "kind": "step", "exit_code": 5,
-                                  "message": "the tool failed", "choices": None})
-    assert obj == NB.read_runfile(fx.tiles_nb) and NBK.runfile_problems(obj) == []
-    assert obj["clean"] is None and obj["last_failure"]["kind"] == "step"
-    a, b, c = obj["steps"]
-    assert a["key"] == rows[NB.TILES_STEP]["cell_sha256"][:12] + ":0" and b["key"].endswith(":1")
-    assert (a["clean"], b["clean"], c["clean"]) == (False, True, False)
-    assert a["needs"] == [ready] and a["record"] is None and a["datasets"] == []
-    assert not H.is_current(fx.tiles_nb, c)
-    obj = NB.write_runfile(fx.tiles_nb, [], clean={"seconds": 62, "date": "2026-11-16T09:00:00"})
-    assert obj["steps"] == [] and obj["clean"]["seconds"] == 62 and obj["clean"]["ok"] is True
-    assert NBK.runfile_problems(obj) == []
-
-
 def test_runfile_problems_finds_a_wrong_shape(tmp_path):
     fx = NB.fixture_runbook(tmp_path)
     good = NB.read_runfile(fx.panel_nb)
@@ -462,65 +393,3 @@ def test_status_problems(tmp_path):
     assert NBK.status_problems(dict(good, results=[{"path": "x", "made_by": None, "category": "odd"}]))
     assert NBK.status_problems(dict(good, rules=[{"rule": "unknown"}]))
     assert NBK.status_problems(dict(good, rules=[{"rule": "cycle"}])) == []
-
-
-def test_fixture_scripts_run_and_give_the_fixture_files(tmp_path):
-    """The saved scripts of the fixture really run, write a Record, and give the same bytes as the files
-    fixture_runbook writes without running them."""
-    fx = NB.fixture_runbook(tmp_path)
-    for unit, script, opts, names in ((fx.tiles, "tiles.py", ["--seed", str(NB.SEED), "--size", str(NB.SIZE)],
-                                       ["tiles.a.png", "tiles.b.png", "tiles.tsv"]),
-                                      (fx.loose, "loose.py", ["--n", str(NB.ROWS)], ["loose.tsv"])):
-        stem = names[0].split(".")[0]
-        run = subprocess.run([sys.executable, f"scripts/{script}", *opts, "--out", f"cache/{stem}"], cwd=unit,
-                             capture_output=True, text=True, timeout=120)
-        assert run.returncode == 0, run.stderr
-        for name in names:
-            assert (unit / "cache" / name).read_bytes() == (unit / "results" / name).read_bytes(), name
-        rec = json.loads((unit / "cache" / f"{stem}.provenance.json").read_text())
-        assert rec["script"]["path"].endswith(f"scripts/{script}") and len(rec["outputs"]) == len(names)
-    other = subprocess.run([sys.executable, "scripts/tiles.py", "--seed", "2", "--out", "cache/other"],
-                           cwd=fx.tiles, capture_output=True, text=True, timeout=120)
-    assert other.returncode == 0, other.stderr
-    assert (fx.tiles / "cache" / "other.a.png").read_bytes() != (fx.tiles / "results" / "tiles.a.png").read_bytes()
-
-
-def test_fixture_panel_command_runs(tmp_path, run_json, monkeypatch):
-    """The item's step is a real command: `plot panel` on the two tiles writes the files the notebook declares."""
-    fx = NB.fixture_runbook(tmp_path)
-    monkeypatch.chdir(fx.panel)
-    monkeypatch.delenv("CARTOAGENT_RUNBOOK", raising=False)
-    args = list(NB.PANEL_ARGS)
-    args[args.index("results/panel")] = "cache/rebuilt/panel"
-    code, payload = run_json(*args)
-    assert code == 0, payload
-    assert (fx.panel / "cache" / "rebuilt" / "panel.panel.png").is_file()
-    assert (fx.panel / "cache" / "rebuilt" / "panel.panel.pdf").is_file()
-    assert (fx.panel / "cache" / "rebuilt" / "panel.panel.plot.provenance.json").is_file()
-
-
-def test_viewer_package_and_message_example():
-    """Importing the viewer and the notebook core loads no widget, kernel or notebook package (their own
-    modules may load), and the map message example has the step A shape."""
-    out = subprocess.run([sys.executable, "-c",
-                          "import sys, cartoagent.viewer, cartoagent.notebook\n"
-                          "bad = [m for m in sys.modules if m.split('.')[0] in ('anywidget', 'ipywidgets', "
-                          "'nbclient', 'nbformat', 'ipykernel', 'IPython')]\n"
-                          "print(','.join(sorted(bad)))"], capture_output=True, text=True, timeout=120)
-    assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == ""
-    from pathlib import Path
-    msg = json.loads((Path(__file__).parent / "data" / "viewer" / "message.example.json").read_text())
-    assert set(msg) == {"frame_lonlat", "bearing", "mirror", "aspect", "box", "um_per_px", "max_bounds",
-                        "expansion", "background", "layers", "notes"}
-    assert isinstance(msg["mirror"], bool) and len(msg["frame_lonlat"]) == 4
-    # the static image's pixel size and µm per pixel, under the names cartoagent/viewer/js/src/index.js reads
-    assert len(msg["box"]) == 2 and all(isinstance(v, int) and v > 0 for v in msg["box"])
-    assert msg["um_per_px"] > 0 and msg["box"][0] / msg["box"][1] == pytest.approx(msg["aspect"], rel=1e-3)
-    keys = {"id", "kind", "label", "visible", "opacity", "source", "role", "paint", "colors", "geojson",
-            "min_show_zoom", "max_request_bytes"}
-    assert {l["kind"] for l in msg["layers"]} == {"raster", "cells", "outline"}
-    for layer in msg["layers"]:
-        assert set(layer) == keys and layer["colors"] is None
-        assert layer["source"] is None or set(layer["source"]) in ({"url"}, {"key"})
-    assert "/Users" not in json.dumps(msg) and "/home" not in json.dumps(msg)

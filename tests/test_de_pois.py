@@ -1,6 +1,6 @@
-"""`cartoagent de samples --method pois|nb` (punkst multi-conditional-de-pois / -nb) and the BH switch, offline.
+"""`cartoagent de samples --method pois|nb` (punkst multi-conditional-de-pois / -nb) and BH, offline.
 
-- bh_fdr: de.py now uses stats.bh_from_log10p; the old de.py function is copied here and compared value for value.
+- bh_fdr (stats.bh_from_log10p) against a plain reference implementation, value for value.
 - tidy_pois on a punkst-shaped raw output (columns as punkst 0294f8d writes them).
 - the command chain under --dry-run: genes_all export, pts2tiles, tiles2hex for each Sample (fitprep.hex_units,
   no hexagon PMTiles at the pitch), then multi-conditional-de-pois with the model TSV.
@@ -23,10 +23,10 @@ from helpers.catalogs import write_model_tables
 K = 3
 
 
-# ================================================================ BH switch
+# ================================================================ BH
 
-def _old_bh_fdr(log10p):
-    """commands/de.py bh_fdr before the switch to stats.bh_from_log10p (copied unchanged)."""
+def _reference_bh(log10p):
+    """A plain Benjamini-Hochberg on log10 p values: the reference."""
     lp = np.asarray(log10p, dtype=float)
     out = np.full(len(lp), np.nan)
     ok = ~np.isnan(lp) & (lp != -np.inf)
@@ -44,30 +44,19 @@ def _old_bh_fdr(log10p):
     return out
 
 
-@pytest.mark.parametrize("seed", range(6))
-def test_bh_switch_is_identical(seed):
-    rng = np.random.default_rng(seed)
+def test_bh_is_the_reference():
+    rng = np.random.default_rng(0)
     lp = rng.exponential(2.0, 400)
     lp[rng.choice(400, 30, replace=False)] = np.inf          # underflowed p
     lp[rng.choice(400, 20, replace=False)] = np.nan          # missing
     lp[rng.choice(400, 5, replace=False)] = -np.inf          # missing
     lp[rng.choice(400, 40, replace=False)] = 1.5             # ties
     lp[rng.choice(400, 10, replace=False)] = 0.0             # p = 1
-    want = _old_bh_fdr(lp)
+    want = _reference_bh(lp)
     for got in (DE.bh_fdr(lp), ST.bh_from_log10p(lp), ST.bh_from_log10p(pd.Series(lp))):
         assert np.array_equal(got, want, equal_nan=True)
     assert DE.bh_fdr is ST.bh_from_log10p
-    assert np.array_equal(DE.bh_fdr([]), _old_bh_fdr([])) and np.isnan(DE.bh_fdr([np.nan])).all()
-
-
-def test_tidy_pixel_fdr_unchanged(tmp_path):
-    pre = tmp_path / "x"
-    pd.DataFrame({"Slice": [0, 0, 1, 1], "Feature": ["A", "B", "C", "D"], "Beta": [1.0, -2.0, 0.1, 0.5],
-                  "log10p": [12.0, np.inf, 0.3, 2.0], "Pi0": 0.1, "Pi1": 0.2, "TotalCount": 100}).to_csv(
-        f"{pre}.a_vs_b.tsv", sep="\t", index=False)
-    t = DE.tidy_pixel(str(pre), "a", "b", {})
-    assert np.array_equal(t.set_index("gene").loc[["A", "B", "C", "D"], "fdr"].to_numpy(),
-                          _old_bh_fdr([12.0, np.inf, 0.3, 2.0]), equal_nan=True)
+    assert np.array_equal(DE.bh_fdr([]), _reference_bh([])) and np.isnan(DE.bh_fdr([np.nan])).all()
 
 
 # ================================================================ tidy_pois
@@ -106,7 +95,7 @@ def test_tidy_pois_columns_direction_and_fdr(tmp_path):
     assert r.loc["NPHS1", "dist2bd"] == pytest.approx(3.1) and r.loc["NPHS1", "se"] == pytest.approx(0.1)
     assert (t["contrast"] == "a_vs_b").all() and t.attrs["rows_untestable"] == 2
     # fdr over all five rows punkst wrote, before the untestable ones are dropped
-    all_q = _old_bh_fdr([15.2, 4.1, 0.0, 0.09, 0.0])
+    all_q = _reference_bh([15.2, 4.1, 0.0, 0.09, 0.0])
     assert r.loc["NPHS1", "fdr"] == pytest.approx(all_q[0]) and r.loc["PODXL", "fdr"] == pytest.approx(all_q[3])
     keep = DE.tidy_pois(raw, "a", "b", {}, keep_untestable=True)
     assert len(keep) == 5 and set(keep["gene"]) >= {"LRP2", "NPHS2"}

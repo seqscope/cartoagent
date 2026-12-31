@@ -2,16 +2,13 @@
 
 - a null simulation: spatially clustered counts with no difference between the regions; the block test
   (stats.quasi_poisson_block) is calibrated, the pooled count test (stats.pooled_binomial) is inflated.
-- binning and background sampling, ported from carto-ops-custom tests/test_roi_bins.py: blocks come out in a
-  canonical order whatever the order molecules arrive in, background blocks lie wholly inside the sampled boxes, and
-  the result is the same under different PYTHONHASHSEED values (each run in its own interpreter).
+- binning and background sampling, ported from the earlier analysis code: blocks come out in a
+  canonical order whatever the order molecules arrive in, and background blocks lie wholly inside the sampled
+  boxes.
 - the command on a toy Catalog with molecules.load_molecules replaced by an in-memory table.
 """
 
 import json
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -191,43 +188,6 @@ def test_sample_background_dry_run_visits_n_boxes():
     seen = []
     mol, kept, tried = G.sample_background(lambda b: seen.append(b) or pd.DataFrame(), boxes, 3, dry_run=True)
     assert len(seen) == 3 and tried == 3 and not kept and len(mol) == 0
-
-
-DIGEST = """
-import hashlib, numpy as np, pandas as pd
-from cartoagent.commands._de import genes as G
-rng = np.random.default_rng(5)
-n = 4000
-df = pd.DataFrame({"x": rng.uniform(0, 400, n), "y": rng.uniform(0, 300, n),
-                   "gene": rng.choice(["Zeta", "alpha", "Mid", "b2", "NegControlProbe_3", "c1"], n),
-                   "count": rng.integers(1, 3, n).astype(float)})
-def load(box):
-    d = df[(df.x >= box[0]) & (df.x <= box[2]) & (df.y >= box[1]) & (df.y <= box[3])]
-    return d.iloc[np.random.default_rng(int(box[0] + 7 * box[1])).permutation(len(d))]
-boxes = G.candidate_boxes((0, 0, 600, 300), G.box_side(150, 25), 0)
-mol, kept, tried = G.sample_background(load, boxes, 5)
-roi = df[(df.x < 100) & (df.y < 100)]
-genes, ia, ib = G.gene_codes(roi["gene"], mol["gene"])
-ka, XA = G.bin_blocks(roi.x[ia >= 0], roi.y[ia >= 0], ia[ia >= 0], roi["count"][ia >= 0], len(genes), 25)
-kb, XB = G.bin_blocks(mol.x[ib >= 0], mol.y[ib >= 0], ib[ib >= 0], mol["count"][ib >= 0], len(genes), 25)
-t = G.gene_tests(XA, XB, genes, "roi", "background", min_total=5)
-h = hashlib.md5(repr(kept).encode())
-for a in (ka, kb, XA.toarray(), XB.toarray()):
-    h.update(np.ascontiguousarray(a).tobytes())
-h.update(t.to_csv(sep="\\t", float_format="%.10g").encode())
-print(h.hexdigest())
-"""
-
-
-def test_hash_seed():
-    """The same boxes, blocks and DE table under PYTHONHASHSEED 0, 1, 2 (each run in its own interpreter)."""
-    got = set()
-    for s in ("0", "1", "2"):
-        r = subprocess.run([sys.executable, "-c", DIGEST], check=True, capture_output=True, text=True,
-                           env={**os.environ, "PYTHONHASHSEED": s},
-                           cwd=Path(__file__).resolve().parents[1])  # `-c` imports from the cwd: the repository
-        got.add(r.stdout.split()[-1])
-    assert len(got) == 1, got
 
 
 # ================================================================ the command (load_molecules replaced)

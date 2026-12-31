@@ -18,7 +18,7 @@ Figure words are the rule-v1 labels of the presence_v1 column; a table without i
 codes are never mapped to v1 words. Writes PREFIX.presence.screen.{pdf,png,tsv,caption.md,message.md} and
 PREFIX.presence.pair.{pdf,png,caption.md,message.md}, each with .plot.provenance.json.
 
-Ported from carto-ops cartoops/echo_view.py (screen, pair, the band and carrier parsers) without its pre-v1 words;
+Ported from the earlier analysis code (screen, pair, the band and carrier parsers) without its pre-v1 words;
 see PROVENANCE.tsv.
 """
 
@@ -42,9 +42,9 @@ NEED = ("factor", "bed", "enrichment", "verdict")
 LIGHT_HEX = {"green": "#009E73", "amber": "#E69F00", "red": "#D55E00", "grey": "#8C8C8C"}
 OTHER_HEX = "#C8C8C8"
 BAND_HEX = {"pass": "#009E73", "fail": "#D55E00", "scatter-fail": "#D55E00", "middle": "#F0E442"}
-GENES_SHOWN = 8                          # CONVENTION: core genes drawn per pair (a display cut, as carto-ops)
+GENES_SHOWN = 8                          # CONVENTION: core genes drawn per pair (a display cut, as the earlier analysis)
 ENRICH_HELP = ("the enrichment at which a plain screen calls a pair enriched (a baseline, not a gate). No default: "
-               "carto-ops used 2 on one mouse pup Xenium dataset (INHERITED there from the home check's enr_bar, "
+               "the earlier analysis used 2 on one mouse pup Xenium dataset (INHERITED there from the home check's enr_bar, "
                "never calibrated); give it, or presence.enrich_min in --params")
 _LINE = re.compile(r"^(?P<gene>[^:]+):(?P<band>[A-Za-z_-]+)@(?P<line>[-\d.einfa]+)$")
 _GENE = re.compile(r"^(?P<gene>[^:]+):(?P<band>[A-Za-z_-]+)(?:\((?P<comp>[-\d.na]+)x,(?P<raw>[-\d.na]+)xraw,"

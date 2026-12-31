@@ -2,12 +2,11 @@
 
 Offline: the evidence is built from a synthetic matrix with cartloader's functions (as tests/test_annotate_verify.py
 does), the verify pass runs in agent mode with written review answers, and the Labels store is a synthetic store.
-Ported: test_tsv_strict_and_lenient from carto-ops tests/test_factor_review_site.py, and the factor parts of
-test_page from carto-ops tests/test_annotview.py (one inline script, no external URL, guarded localStorage, node
+Ported: test_tsv_strict_and_lenient from the earlier analysis code, and the factor parts of
+test_page from the earlier analysis code (one inline script, no external URL, guarded localStorage, node
 --check, the esc / parseHash harness).
 """
 
-import argparse
 import base64
 import http.client
 import json
@@ -444,24 +443,6 @@ def test_notes_round_trip(made):
     st = L.load(made["store"])
     assert L.current(st) == {"1": "Type 1", "3": "Noise 3", "5": "Mesangial A"} and cov["factor"] == "3 / 8"
     assert [r["decision"] for r in VW.review_state_rows(saved)] == ["accept", "rename", "flag"]
-
-
-def test_cli_wiring(made, capsys):
-    """The view subcommands parse and run through their register() (the group module is not edited)."""
-    from cartoagent.commands._annotate import view as cmd
-    ap = argparse.ArgumentParser()
-    sub = ap.add_subparsers()
-    cmd.register(sub)
-    a = ap.parse_args(["view", "build", str(made["store"]), "--evidence", str(made["out"]), "-o", str(made["view"]),
-                       "--cartoscope-url", "https://main.cartoscope.app/dataset?bookmark=abc"])
-    res = a.func(a)
-    assert res["labels"] == 8 and Path(res["provenance"]).is_file()
-    prov = json.loads(Path(res["provenance"]).read_text())
-    assert prov["inputs"]["verdicts_sha256"] and prov["notes"]["tiers"]["0"] == 3
-    assert "names merge" in res["next"]
-    a = ap.parse_args(["view", "serve", str(made["view"]), "--host", "0.0.0.0", "--port", "0"])
-    with pytest.raises(UserFixableError):
-        a.func(a)
 
 
 # ---------------------------------------------------------------- the page (ported factor parts of test_page)

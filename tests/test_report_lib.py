@@ -244,7 +244,7 @@ def test_build_html_is_valid_and_self_contained(rb):
     hist = rb / "summary" / "report" / "history"
     assert (hist / "round-001.json").exists() and (hist / "round-001.spec.yaml").exists()
     assert set(re.findall(r'(?:src|href)="(https?://[^"]+)"', text)) == {"https://cdn.plot.ly/plotly-2.35.2.min.js"}
-    assert "miniagent" not in text and "MAReport" not in text
+    assert "MAReport" not in text and "#ma-data" not in text
 
 
 def test_build_no_cdn_and_keep_going(rb):

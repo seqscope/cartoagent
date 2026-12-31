@@ -20,13 +20,13 @@ def remote(tmp_path, monkeypatch):
     for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"), ("GIT_COMMITTER_NAME", "t"),
                  ("GIT_COMMITTER_EMAIL", "t@t")):
         monkeypatch.setenv(k, v)
-    r = tmp_path / "remotes" / "cartoagent-seqscope.git"
+    r = tmp_path / "remotes" / "lab-runbooks.git"
     r.mkdir(parents=True)
     _git("init", "-q", "--bare", str(r))
     return r
 
 
-def _clone(remote, workspace, name="cartoagent-seqscope"):
+def _clone(remote, workspace, name="lab-runbooks"):
     """What the user does: git clone <url> groups/<name>."""
     dest = workspace / "groups" / name
     _git("clone", "-q", str(remote), str(dest))
@@ -39,7 +39,7 @@ def test_repo_list_is_local_and_gives_the_git_commands(run_json, checkout, works
     assert payload["result"]["clone_command"].startswith("git clone https://github.com/")
     clone = _clone(remote, workspace)
     rows = run_json("repo", "list")[1]["result"]["groups"]
-    assert [r["name"] for r in rows] == ["cartoagent-seqscope"]
+    assert [r["name"] for r in rows] == ["lab-runbooks"]
     assert rows[0]["commands"]["pull"] == f"git -C {clone} pull --ff-only"
     assert rows[0]["commands"]["push"].startswith(f"git -C {clone} push")
 
@@ -47,18 +47,18 @@ def test_repo_list_is_local_and_gives_the_git_commands(run_json, checkout, works
 def test_tier_choice(run_json, checkout, workspace, remote):
     clone = _clone(remote, workspace)
     code, payload = run_json("runbook", "new", "undecided")         # a group is there: the user chooses
-    assert code == 3 and payload["choices"] == ["--personal", "--group cartoagent-seqscope"]
+    assert code == 3 and payload["choices"] == ["--personal", "--group lab-runbooks"]
     assert not (workspace / "personal" / "undecided").exists()
     code, payload = run_json("runbook", "new", "mine", "--personal")
     assert code == 0 and payload["result"]["location"] == "personal" and payload["result"]["note"] is None
     code, payload = run_json("runbook", "new", "ours", "--group")    # the only group
-    assert code == 0 and payload["result"]["location"] == "group:cartoagent-seqscope"
+    assert code == 0 and payload["result"]["location"] == "group:lab-runbooks"
     assert (clone / "runbooks" / "ours" / "runbook.yaml").is_file()
     code, payload = run_json("runbook", "new", "xyz", "--group", "nope")
     assert code == 4 and "no group repository 'nope'" in payload["message"]
     assert "git clone https://github.com/" in payload["message"]
     got = {(r["name"], r["location"]) for r in run_json("runbook", "list")[1]["result"]["runbooks"]}
-    assert got == {("mine", "personal"), ("ours", "group:cartoagent-seqscope")}
+    assert got == {("mine", "personal"), ("ours", "group:lab-runbooks")}
     assert {r["name"] for r in run_json("runbook", "list", "--location", "group")[1]["result"]["runbooks"]} == {"ours"}
     code, payload = run_json("runbook", "new", "ours", "--personal")       # names are unique across tiers
     assert code == 4 and "already exists" in payload["message"]
@@ -73,11 +73,11 @@ def test_personal_without_a_group_says_how_to_clone(run_json, checkout, workspac
 
 def test_two_groups_need_a_name(run_json, checkout, workspace, remote, tmp_path):
     _clone(remote, workspace)
-    other = tmp_path / "remotes" / "lab-b.git"
+    other = tmp_path / "remotes" / "second-lab.git"
     _git("init", "-q", "--bare", str(other))
-    _clone(other, workspace, "lab-b")
+    _clone(other, workspace, "second-lab")
     code, payload = run_json("runbook", "new", "why", "--group")
-    assert code == 3 and payload["choices"] == ["--group cartoagent-seqscope", "--group lab-b"]
+    assert code == 3 and payload["choices"] == ["--group lab-runbooks", "--group second-lab"]
 
 
 def test_share_and_local_commit_never_push(run_json, checkout, workspace, remote, tmp_path):
@@ -130,7 +130,7 @@ def _asked(folder):
 
 def test_promote_a_group_runbook(run_json, checkout, workspace, remote):
     clone = _clone(remote, workspace)
-    made = run_json("runbook", "new", "ready", "--group", "cartoagent-seqscope", "--dataset", f"kidney={KIDNEY}")
+    made = run_json("runbook", "new", "ready", "--group", "lab-runbooks", "--dataset", f"kidney={KIDNEY}")
     _asked(made[1]["result"]["path"])
     run_json("runbook", "commit", "ready")
     code, payload = run_json("runbook", "promote", "ready", "--no-transcripts", "--remove-private")
@@ -175,9 +175,9 @@ def test_same_name_in_two_private_tiers_is_never_guessed(run_json, checkout, wor
     run_json("runbook", "new", "twin", "--personal")
     shutil.copytree(workspace / "personal" / "twin", clone / "runbooks" / "twin")   # e.g. arrived by a git pull
     code, payload = run_json("runbook", "check", "twin")
-    assert code == 3 and payload["choices"] == ["--location personal", "--location group:cartoagent-seqscope"]
-    code, payload = run_json("runbook", "check", "twin", "--location", "group:cartoagent-seqscope")
-    assert payload["result"]["location"] == "group:cartoagent-seqscope"
+    assert code == 3 and payload["choices"] == ["--location personal", "--location group:lab-runbooks"]
+    code, payload = run_json("runbook", "check", "twin", "--location", "group:lab-runbooks")
+    assert payload["result"]["location"] == "group:lab-runbooks"
 
 
 def test_remove_private_never_loses_transcripts(run_json, checkout, workspace):

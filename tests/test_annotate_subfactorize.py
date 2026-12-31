@@ -1,6 +1,6 @@
 """cartoagent.annotate.subfactor and `annotate subfactorize`, offline (every fit is a mock; punkst never runs).
 
-Ported from carto-ops tests/test_subfactor.py (the sub-factorize parts):
+Ported from the earlier analysis code (the sub-factorize parts):
   - a 30 x 12 hexagon grid in three programs (columns 0-9, 10-19, 20-29) as a `fit prep` directory; column 19 has no
     theta row (the transform dropped it); program 1 hides two halves (rows 0-5, 6-11) that the mock child fit
     recovers at K_child 2, columns permuted in seed 2, one row dropped by seed 3

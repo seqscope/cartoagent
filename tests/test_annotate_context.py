@@ -211,7 +211,7 @@ def test_hotspot_neighbours_and_attractor_counts():
     assert hot[0][0][0] == 1 and hot[1][0][0] == 0 and hot[0][0][1] > 1.5
     assert all(k not in [j for j, _ in nb] for k, nb in hot.items())
     assert hot[2] == []                              # 2 never meets 0 or 1 and dilutes 3: no enriched neighbour
-    full = C.hotspot_neighbours(P, frac=0.05, n_nb=2, min_fold=None)   # carto-ops: the top n_nb whatever the fold
+    full = C.hotspot_neighbours(P, frac=0.05, n_nb=2, min_fold=None)   # the earlier analysis: the top n_nb whatever the fold
     assert [j for j, _ in full[2]][0] == 3 and len(full[2]) == 2 and full[2][1][1] == 0.0
     cit = C.attractor_counts(hot, 4)
     assert cit.sum() == sum(len(v) for v in hot.values())

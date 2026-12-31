@@ -43,7 +43,7 @@ Weights per molecule and label slot i (i = 1..3, or 1 only with hard=True):
   molecule has count 1 (molecules.unit_counts: a `.bin` record carries no count) and the `.bin` keeps at most
   the table's 3 slots; otherwise None and the caller sums the molecule table. A '<cell>-cell' Layer always
   needs the molecule table: the Run directory's cluster pseudobulk counts other molecules (on bull2024 rep1
-  3,036,020 vs the 3,226,500 the leiden table labels), so miniagent's whole-Sample shortcut is not ported.
+  3,036,020 vs the 3,226,500 the leiden table labels), so the earlier analysis's whole-Sample shortcut is not ported.
 
 Molecule tables come from either Route (molecules.choose_source): the Catalog's PMTiles or a Run directory's
 FICTURE2 output. load_for takes --source (add_molecule_args) and records the concrete Route in the provenance
@@ -248,7 +248,7 @@ def punkst_composition_unavailable(ds, layers, regs):
 def _probdot_marginal(ds, reg, pre, did, refresh=False):
     """{K: mass} from `punkst tile-op --prob-dot` on a single-molecule decode `.bin` (the sum of its top-k
     posteriors per K), cached as fic.probdot.<decode id>.marginal.tsv in the region's cache folder. {} in dry-run.
-    Ported from miniagent summaries.py _probdot_marginal."""
+    Ported from the earlier analysis code _probdot_marginal."""
     from cartoagent import molecules as M
     from cartoagent.tsv import read_tsv
     prefix = reg.dir(ds) / f"fic.probdot.{M.safe_name(did)}"
@@ -287,7 +287,7 @@ def composition_punkst(ds, layers, regs, refresh=False):
     molecule table of the fic Route uses). n_molecules is NA (a marginal is a mass; --from-molecules counts them).
     attrs: n_genes {roi: genes with molecules}, files (Run directory files read without a Dataset hook, for
     provenance_record), sources {layer: 'punkst prob-dot'}. Reads are recorded through the Dataset hooks. Ported
-    from miniagent summaries.py composition_punkst (without its cluster-pseudobulk '-cell' shortcut)."""
+    from the earlier analysis code composition_punkst (without its cluster-pseudobulk '-cell' shortcut)."""
     from cartoagent import molecules as M
     if punkst_composition_unavailable(ds, layers, regs) is not None:
         return None

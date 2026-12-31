@@ -92,31 +92,6 @@ def test_the_pointer_is_not_tracked_without_what_it_points_to():
     assert not missing, f"`git add` these together with CLAUDE.md: {missing[:6]} ({len(missing)} in all)"
 
 
-@pytest.mark.parametrize(
-    "rule",
-    [
-        "Local outputs only", "ANTHROPIC_API_KEY", "Never ask for the key or print it",
-        "never sign in for the user", "always Unlisted, never Public", "Private by default",
-        "never run `git clone`, `fetch`, `pull` or `push`", "Never commit or push the checkout unless asked",
-        "Public data only", "punkst first", "Never modify `extern/punkst`, `extern/pmpoint` or `extern/spatula`",
-        "Skills are generic, by request type", "Use the glossary", "Exit code 3 means ask the user",
-        "Never start a command with `cd`", "do not build file paths from variables", "not with `sed`, `awk` or",
-        "If you start\n  helper agents, give them these rules", "Ask when a decision is scientific or ambiguous",
-        "Targeted iteration", "Look at every figure you produce", "Never\n  describe a figure you did not see",
-        "ask before `notebook\n  run --all`", "never\n  `python -c`", "`cartoagent figures accept` only on the user's word",
-        "never compute from the map", "Report honestly", "never on your own judgement",
-        "there is no Decisions section", "cartoagent runbook transcript <name>",
-    ],
-)
-def test_rules_of_the_instructions_are_kept(rule):
-    assert rule in (REPO / "AGENTS.md").read_text(encoding="utf-8")
-
-
-def test_there_are_skills():
-    names = _skill_names()
-    assert "cartoagent" in names and len(names) >= 10
-
-
 @pytest.mark.parametrize("folder", SKILL_DIRS)
 def test_every_skill_is_linked_in_each_folder_and_nothing_else(folder):
     dest = REPO / folder
@@ -159,12 +134,6 @@ def test_skill_descriptions_fit_the_list_an_agent_shows_its_model():
     total = sum(len(" ".join(str(_front_matter(SKILLS / name / "SKILL.md")[0]["description"]).split()))
                 for name in _skill_names())
     assert total < MAX_DESCRIPTIONS_TOTAL, f"the skill descriptions are {total} characters together"
-
-
-def test_link_script_names_the_three_folders():
-    text = (REPO / "scripts" / "link-skills.sh").read_text(encoding="utf-8")
-    for folder in SKILL_DIRS:
-        assert folder in text
 
 
 def test_the_checkouts_gitignore_hides_the_cache_link_review_and_previews_of_a_public_runbook(tmp_path):

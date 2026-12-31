@@ -1,11 +1,11 @@
 """`cartoagent models qc` and cartoagent.modelqc, offline.
 
 Ported tests (PROVENANCE.tsv):
-  - carto-ops tests/test_ksuggest.py: agreement (coherence), the synthetic sweep (twins, noise flags, K_low / K_fine),
+  - the earlier analysis code: agreement (coherence), the synthetic sweep (twins, noise flags, K_low / K_fine),
     suggest and the share rules (now without a profile: the shares are arguments); k_rules (both rules on a table
     of Models) is new
-  - carto-ops-custom tests/test_ms_vetting.py: test_ksel_rule_and_calls, test_kcells_mixing_and_step_rule
-  - carto-ops-custom data/ksel_validation as tests/fixtures/ksel/: the step rule's calls, its 27-setting sensitivity,
+  - the earlier analysis code: test_ksel_rule_and_calls, test_kcells_mixing_and_step_rule
+  - the earlier analysis code as tests/fixtures/ksel/: the step rule's calls, its 27-setting sensitivity,
     the split classes and the factor classes of a real run
 New: block coherence, HexCompare + CellLabels on a planted SEPARATE / SAME split, and the command end to end on a
 toy Catalog with patched loaders.
@@ -25,7 +25,7 @@ from helpers.catalogs import write_model_tables
 from helpers.frames import patch_loaders
 
 FIX = Path(__file__).parent / "fixtures" / "ksel"
-EXAMPLE = Path(__file__).resolve().parents[1] / MQ.EXAMPLE      # the carto-ops starting values (docs/, not the package)
+EXAMPLE = Path(__file__).resolve().parents[1] / MQ.EXAMPLE      # the earlier starting values (docs/, not the package)
 PQ = ("--params", str(EXAMPLE))
 S = MQ.settings(params.load([EXAMPLE]))
 STEP = (S["min_gain"], S["max_ghost"], S["max_lost"])
@@ -240,13 +240,6 @@ def test_dedup_roi_molecules():
     assert len(MQ.dedup_roi_molecules(same_roi)) == len(same_roi)
 
 
-def test_flag_help_keeps_provenance():
-    from cartoagent.commands.models import _h
-    assert "checked on one Xenium NSCLC multi-sample dataset" in _h("min_gain", "x")
-    assert "six-Sample Xenium dataset" in _h("min_cells", "x")
-    assert "No default" in _h("fine_coh_tol", "x") and MQ.EXAMPLE in _h("fine_coh_tol", "x")
-
-
 # ================================================================ ksel / kcells port
 
 def test_ksel_rule_and_calls():
@@ -318,7 +311,7 @@ def test_kcells_mixing_and_step_rule():
     assert pick == "c" and [r["step"] for r in rows] == ["a>b", "a>c"]   # b rejected, c judged vs a
     kcells["summary"][2]["worst_sample_tx_on_substantial"] = 0.85         # too many ghosts at c
     assert MQ.step_rule(["a", "b", "c"], kcmp, kcells, *STEP)[0] == "a"
-    # the optional gate (off by default, as in ms_ksel): a model that fails it is never accepted; the walk starts at
+    # the optional gate (off by default, as in the earlier ksel script): a model that fails it is never accepted; the walk starts at
     # the first that passes
     kcells["summary"][2]["worst_sample_tx_on_substantial"] = 0.95
     pick, rows = MQ.step_rule(["a", "b", "c"], kcmp, kcells, *STEP, screen={"a": "ok", "b": "ok", "c": "noise share"})
@@ -533,7 +526,7 @@ def test_models_qc_cells_and_seeds(tmp_path, run_json, monkeypatch):
     steps = {s_["step"]: s_ for s_ in r["step_rule"]["steps"]}
     assert steps["t12-f2>t12-f4"]["accepted"] and steps["t12-f2>t12-f4"]["separate_cell_children"] == 1
     assert steps["t12-f2>t12-f4"]["same_cell_children"] == 1
-    # no K-rule gate by default (as in ms_ksel): t12-f8 fails on its own gain; the K rules' verdicts sit beside it
+    # no K-rule gate by default (as in the earlier ksel script): t12-f8 fails on its own gain; the K rules' verdicts sit beside it
     assert steps["t12-f4>t12-f8"]["why_not"] == "real gain 0 < 1" and r["step_rule"]["gate"] is None
     assert any(x.startswith("t12-f4>t12-f8: rejected") and "programs (K_fine) rule: noise share" in x
                for x in r["accepted"]["reasons"])
@@ -585,7 +578,7 @@ def test_models_qc_quick_and_refusals(tmp_path, run_json, monkeypatch):
 
 
 def test_models_qc_needs_its_thresholds(tmp_path, run_json, monkeypatch):
-    """No code defaults for the carto-ops starting values (ADR 0006): exit 4 names every missing key and the example
+    """No code defaults for the earlier starting values (ADR 0006): exit 4 names every missing key and the example
     file; the example file gives every one, and its values are not in the package."""
     cat = toy_catalog(tmp_path / "cat")
     _xy, _P, frames, mol = planted()

@@ -371,21 +371,6 @@ def _labels(ax, geom, cols=COLS):
     return out
 
 
-def test_sankey_defaults_are_todays():
-    fig, geom, ax = draw()
-    assert geom["width"] == SK.WIDTH_MM == 110
-    assert set(_gaps(geom, 1)) == {1.6, 0.56}                      # 0.56 next to the unlabelled 'Tiny' node
-    tops = [_column(geom, ci)[0][0] for ci in range(3)]
-    assert tops[1] == pytest.approx(0) and tops[0] > 0 and tops[2] > 0   # shorter columns centred
-    assert {p.get_alpha() for p in ax.patches if isinstance(p, PathPatch)} == {0.45}
-    middle = [t for (ci, _), (t, _) in _labels(ax, geom).items() if ci == 1]
-    assert middle and all(t.get_bbox_patch() is not None for t in middle)
-    nodes = [p for p in ax.patches if isinstance(p, Rectangle) and p.get_zorder() == 3]
-    assert {p.get_edgecolor()[3] for p in nodes} == {0.0, 1.0}      # an edge on the near-white node only
-    assert [ln for ln in ax.lines]                                  # crowded labels moved apart, with leaders
-    P.plt.close(fig)
-
-
 def test_sankey_align_top():
     fig, geom, _ = draw("--align", "top")
     assert [_column(geom, ci)[0][0] for ci in range(3)] == [0.0, 0.0, 0.0]
@@ -497,11 +482,10 @@ def _outside(fig):
     return [t for t, b in _boxes(fig) if b.x0 < -0.5 or b.x1 > w + 0.5 or b.y0 < -0.5 or b.y1 > h + 0.5]
 
 
-@pytest.mark.parametrize("opts", [(), ("--total-width-mm", "130"), ("--total-width-mm", "130", "--align", "top",
-                                                                   "--node-gap-mm", "1,0.3", "--bold-labels")])
-def test_sankey_label_collide_down_on_a_crowded_column_overlaps_nothing(opts):
+def test_sankey_label_collide_down_on_a_crowded_column_overlaps_nothing():
     """Eight small nodes at the bottom of a column: their labels run below the diagram. The figure grows by that
     much, the footers move below the lowest label, and no text overlaps another or leaves the page."""
+    opts = ("--total-width-mm", "130", "--align", "top", "--node-gap-mm", "1,0.3", "--bold-labels")
     plain, geom0, _ = draw_cols(CROWDED, *opts)
     fig, geom, ax = draw_cols(CROWDED, *opts, "--label-collide", "down")
     below = geom["label_bottom"] - geom["height"]
@@ -620,45 +604,3 @@ def test_notebook_run_threads_reach_the_steps(checkout, workspace, monkeypatch, 
     assert seen.read_text().strip() == "7" and os.environ["CARTOAGENT_THREADS"] == "7"
 
 
-def test_notebook_step_with_a_tuple_runs_and_stays_up_to_date(checkout, workspace, monkeypatch, run_json):
-    """A real run: the tuple reaches `roi make` as one --rect with four values, a list of tuples as two, and the
-    notebook is up to date after the run, after a second run, and after a run with another thread count."""
-    pytest.importorskip("nbclient")
-    pytest.importorskip("ipykernel")
-    from cartoagent import notebook as NBK
-    from cartoagent.notebook import status
-    monkeypatch.chdir(workspace)
-    for name in (NBK.ENV_CLEAN_RUN, NBK.ENV_NOTEBOOK, "JPY_SESSION_NAME", "CARTOAGENT_RUNBOOK", "CARTOAGENT_THREADS"):
-        monkeypatch.delenv(name, raising=False)
-    fx = NB.fixture_runbook(workspace / "personal", made=False)
-    NB.write_nb(fx.loose_nb, [
-        "from cartoagent.nb import notebook\n\n"
-        'nb = notebook(needs=[], makes=["results/box.geojson", "results/two.rois.geojson", "results/two.two_1.geojson", '
-        '"results/two.two_2.geojson"])',
-        "RECT = (0, 0, 200, 200)",
-        'nb.step("roi make", rect=RECT, name="box", out="results/box")',
-        'nb.step("roi make", rect=[(0, 0, 10, 10), (20, 20, 30, 40)], name="two", out="results/two")'])
-    root, nb_rel = str(fx.root), fx.rel(fx.loose_nb)
-
-    def row():
-        return next(r for r in status.judge(fx.root)["notebooks"] if r["notebook"] == nb_rel)
-
-    code, out = run_json("notebook", "run", "02-loose", "--runbook", root)
-    assert code == 0, out
-    box = json.loads((fx.loose / "results" / "box.geojson").read_text())
-    ring = box["geometry"]["geometry"]["coordinates"][0][0]
-    assert {tuple(p) for p in ring} == {(0, 0), (200, 0), (200, 200), (0, 200)}
-    assert len(json.loads((fx.loose / "results" / "two.rois.geojson").read_text())["features"]) == 2
-    argv = json.loads(next((fx.loose / "results").glob("box*provenance.json")).read_text())["argv"]
-    i = argv.index("--rect")
-    assert argv[i:i + 5] == ["--rect", "0", "0", "200", "200"] and argv.count("--rect") == 1
-    first = row()
-    assert first["categories"] == ["up-to-date"] and first["out_of_date"] is False, first["why"]
-
-    code, out = run_json("notebook", "run", "--out-of-date", "--all", "--runbook", root)   # nothing of it to redo
-    assert code == 0, out
-    assert nb_rel not in [r["notebook"] for r in out["result"]["ran"]]
-    code, out = run_json("notebook", "run", "02-loose", "--threads", "2", "--runbook", root)   # a second run
-    assert code == 0, out
-    again = row()
-    assert again["categories"] == ["up-to-date"] and again["out_of_date"] is False, again

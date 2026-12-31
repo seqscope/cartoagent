@@ -1,6 +1,6 @@
 """cartoagent.domains and `cartoagent domains partition|tree|compose|subfloor`, offline.
 
-Ported from carto-ops tests/test_domains.py (11 tests; the catalogs_alpha.json registry is replaced by a toy local
+Ported from the earlier analysis code (11 tests; the catalogs_alpha.json registry is replaced by a toy local
 Catalog and a patched molecules.load_hexes) and tests/test_a2.py (minus the upload payload checks), plus: the --json
 contract, the GeoJSON read back through cartoagent.roi, exit 4 when a tuned value is missing, and the sub-floor sweep
 ranking a synthetic 150-hexagon domain under a 200-hexagon floor first for its factor. Synthetic lattices only: no
@@ -306,7 +306,7 @@ def test_partition_unknown_model_and_bad_table(run_json, toy, monkeypatch):
 
 def test_partition_missing_value_exits_4(run_json, toy, monkeypatch):
     """Port of test_no_profile_refuses: no flag and no Parameter file -> exit 4 naming domains.<key>, before any
-    export; a Parameter file (or a carto-ops profile directory, read unchanged) supplies the values; a flag wins."""
+    export; a Parameter file (or a profile directory, read unchanged) supplies the values; a flag wins."""
     xy, P = two_halves()
     calls = patch_loaders(monkeypatch, hexes=hex_frame(xy, P))
     code, p = run_json("domains", "partition", toy["cat"], "-m", "t12-f3", "-o", str(toy["out"] / "x"))

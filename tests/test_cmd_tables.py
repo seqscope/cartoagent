@@ -1,4 +1,4 @@
-"""`cartoagent composition | crosstab | pseudobulk | groups` through the CLI.
+"""`cartoagent composition | crosstab | pseudobulk | groups` through the CLI, and `--pool` of pseudobulk and sankey.
 
 Offline: the synthetic Catalogs of test_dataset (toy-single: decode layer t12-f3 with 3 labels, cell layer
 seg-cell with 2) and a fake molecule table in place of the punkst extraction (molecules.load_molecules is
@@ -12,6 +12,8 @@ import pandas as pd
 import pytest
 
 from cartoagent import layers as laymod, molecules as M, summaries as S, tools
+from cartoagent.commands import sankey as SK
+from helpers import live
 from test_dataset import _skip_network, env, store  # noqa: F401  (fixtures)
 
 needs_punkst = pytest.mark.skipif(not tools.find_binary("punkst"), reason="punkst not built")
@@ -266,9 +268,60 @@ def test_groups_errors(run_json, store, tmp_path):
     assert code == 0 and [u["K"] for u in p["result"]["ungrouped"]] == [1, 2] and p["result"]["path"] is None
 
 
+# ---------------------------------------------------------------- --pool: overlapping ROIs (pseudobulk, sankey)
+# ROI r1b repeats molecules of r1: a molecule is counted once.
+
+def test_pool_rois_counts_each_molecule_once():
+    base = pd.DataFrame({"x": [1.0, 2.0, 2.0, 3.0], "y": [0.0, 0.0, 0.0, 0.0], "gene": ["A", "B", "B", "C"],
+                         "count": [1, 1, 1, 1]})
+    df = pd.concat([base.assign(roi="glom"), base.iloc[1:].assign(roi="pad"),
+                    pd.DataFrame({"x": [9.0], "y": [9.0], "gene": ["A"], "count": [1], "roi": ["pad"]})],
+                   ignore_index=True)
+    df["roi"] = df["roi"].astype("category")
+    df.attrs["layers"] = ["t"]
+    out, ndup = SK.pool_rois(df, "both")
+    assert ndup == 3 and len(out) == 5                     # glom's 4 (incl. a repeat within glom) + pad's new one
+    assert set(out["roi"]) == {"both"} and out.attrs["layers"] == ["t"]
+    assert (out[["x", "gene"]].value_counts()[(2.0, "B")]) == 2   # the within-ROI repeat is kept
+    single, n0 = SK.pool_rois(base.assign(roi="glom"), "p")
+    assert n0 == 0 and len(single) == 4
+
+
+def _overlap_roi(tmp_path, monkeypatch):
+    monkeypatch.setitem(ROWS, "r1b", ROWS["r1"][:2])         # r1b holds two of r1's molecules
+    roi = tmp_path / "overlap.geojson"
+    feats = [{"type": "Feature", "properties": {"name": n},
+              "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [w, 0], [w, 50], [0, 50], [0, 0]]]}}
+             for n, w in (("r1", 50), ("r1b", 25))]
+    roi.write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
+    return str(roi)
+
+
+def test_pseudobulk_pool_overlap(run_json, fake, tmp_path, monkeypatch):
+    roi = _overlap_roi(tmp_path, monkeypatch)
+    out = fake["out"] / "pool"
+    code, p = run_json("pseudobulk", "-d", "toy-single", "-r", roi, "-l", "t12-f3", "--pool", "-o", str(out))
+    assert code == 0, p
+    pooled = _read(f"{out}.pseudobulk.tsv").set_index("gene")
+    # r1 alone (see test_cmd_tables): NPHS1 2.8 0.2 0, UMOD 0 0.6 0.4; r1b adds nothing new
+    assert pooled.loc["NPHS1"].tolist() == pytest.approx([2.8, 0.2, 0.0])
+    assert pooled.loc["UMOD"].tolist() == pytest.approx([0.0, 0.6, 0.4])
+    prov = json.loads(next(fake["out"].glob("pool*provenance.json")).read_text())
+    assert prov["params"]["pool_duplicates_dropped"] == 2
+
+
+def test_sankey_pool_overlap(run_json, fake, tmp_path, monkeypatch):
+    roi = _overlap_roi(tmp_path, monkeypatch)
+    code, p = run_json("sankey", "-d", "toy-single", "-r", roi, "-l", "t12-f3,seg-cell", "--pool", "both",
+                       "--no-html", "-o", str(fake["out"] / "sk"))
+    assert code == 0, p
+    (r,) = p["result"]["rois"]
+    assert r["roi"] == "both" and r["n_molecules"] == 4 and r["total"] == pytest.approx(5.0)
+
+
 # ---------------------------------------------------------------- real data (tiny box)
 
-BULL = "xenium-human-kidney-igan-bull2024-20260516"
+BULL = live.BULL2024
 
 
 @pytest.mark.network

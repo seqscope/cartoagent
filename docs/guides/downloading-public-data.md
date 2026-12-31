@@ -99,8 +99,9 @@ Downloading is the only network step here, and it only reads. Build the Catalog 
 cartoagent info /path/to/catalog-dir
 ```
 
-Uploading the inputs or the Catalog to S3 is not a step of this guide: cartoagent never writes to S3
-(`docs/adr/0001-public-catalogs-only.md`).
+Uploading the inputs or the Catalog to S3 is not a step of this guide: cartoagent never writes to S3; it
+reads public Catalogs anonymously and writes only local files.
 
 This guide is about the large raw inputs of a Catalog build. Reference data for annotation (single-cell references,
-gene sets) is a separate matter (`docs/adr/0008-optional-r-and-local-reference-data.md`).
+gene sets) is a separate matter: local files you supply, or public downloads that need no credentials, cached
+locally and named in the provenance of the outputs that use them.

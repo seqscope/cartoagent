@@ -30,7 +30,7 @@ and `plot composition`, "label groups" is `groups draft|show` and `--groups` (se
 **Scope in full.** Compare annotation layers of one Sample in the same regions with cartoagent: pixel-level
 programs vs segmented-cell clusters vs the same cluster profiles decoded per pixel vs external labels. Covers one
 colour table for all layers (`colors match`), aligned maps, composition with coverage, crosstabs (heatmap or the
-manuscript dot style) and a resolution summary, marker genes by label as a dot plot (skill `marker-dotplot`;
+dot style) and a resolution summary, marker genes by label as a dot plot (skill `marker-dotplot`;
 section 1c), marker shares of Gene sets (`composition --gene-sets`, `plot marker-shares`), the
 marker ceiling of one-label-per-cell annotations (`marker-ceiling`), what segmentation misses (`--seg-metrics`),
 label groups (`groups draft|show`) with member ids in labels, Sankey flows (`sankey`, merged or coloured by
@@ -134,7 +134,7 @@ nb.step("plot crosstab", "results/xt/<region>.crosstab.tsv", dataset=D, style="d
 - `--cols K,K` / `--rows K,K` fix the order so every crosstab of a figure has the same columns. A list that a
   step wrote is read from its file: `--cols @<lists>.tsv:<name>` (a line `<name><TAB>K,K`), `@FILE:COLUMN` (a
   column of a table) or `@FILE` (one K per line); the Record keeps the file.
-- `plot crosstab --style dot` is the manuscript crosstab style: dot area = share of the row label (radius ~
+- `plot crosstab --style dot` is the dot-plot crosstab style: dot area = share of the row label (radius ~
   sqrt), colour = log2oe clipped at ±4, rows by mass with their share, columns beside their best row partner;
   `--bars top[,right]` adds stacked share bars, `--others` lumps the labels not shown into 'All other <layer>
   labels' (summed mass), `--coverage` prints 'Labelled in both'. `--name-genes 2` cuts gene lists in names to two

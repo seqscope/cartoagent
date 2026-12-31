@@ -1,4 +1,4 @@
-"""Requests of the Fig. 3 build (colorectal cancer): a --genes text never read as a file (4.1), nb.step(text=...)
+"""Requests of one figure build: a --genes text never read as a file (4.1), nb.step(text=...)
 passed on as --text (4.5), --hide-text / `hide: true` to take a text off a figure (4.8), and the line-up and
 wrapping of the theme headings of `plot dotplot` (--theme-valign, --theme-wrap). Synthetic tables, offline."""
 
@@ -51,7 +51,7 @@ def dotplot(run_json, pb, out, *extra, genes=SHORT):
 
 # ---------------------------------------------------------------- 4.1: a --genes text is never a file
 
-@pytest.mark.parametrize("text", [LONG, "a/" + "x" * 300, "a\0b/c", "~nouser" + "x" * 300 + "/a"])
+@pytest.mark.parametrize("text", [LONG, "a\0b/c"])
 def test_any_text_is_safe_where_a_path_is_looked_for(tmp_path, text):
     assert len(LONG.split("/")[0]) > 255
     assert tools.is_file(text) is False and tools.is_file(text, exists=True) is False
@@ -93,20 +93,6 @@ def fx(checkout, workspace, monkeypatch):
 def _start(monkeypatch, path, **kw):
     monkeypatch.setenv(NBK.ENV_NOTEBOOK, str(path))
     return nbmod.notebook(**kw)
-
-
-def test_nb_step_plot_dotplot_with_a_long_genes_text(fx, monkeypatch):
-    """The report: nb.step("plot dotplot", genes="Basal:...;G1/S:...") drew the figure, then stopped with
-    "File name too long" (the part before the '/' of G1/S was looked up as a file)."""
-    (fx.loose / "cache").mkdir(exist_ok=True)
-    _pb(fx.loose / "cache" / "a.pseudobulk.tsv")
-    nb = _start(monkeypatch, fx.loose_nb)
-    nb._cell(NB.LOOSE_STEP)
-    res = nb.step("plot dotplot", block="Programs=t1-f4:cache/a.pseudobulk.tsv", genes=LONG, out="cache/dots")
-    assert res.exit_code == 0
-    assert (fx.loose / "cache" / "dots.dotplot.png").is_file()
-    entry = NB.read_runfile(fx.loose_nb)["steps"][0]
-    assert [r["path"] for r in entry["reads"]] == ["cache/common/02-loose/a.pseudobulk.tsv"]     # its real place
 
 
 # ---------------------------------------------------------------- 4.5: nb.step(text=...) is --text

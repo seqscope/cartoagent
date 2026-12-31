@@ -30,7 +30,7 @@ from cartoagent.tsv import write_tsv
 log = logging.getLogger("cartoagent")
 
 MOD = "domains"
-PUP = "the Xenium 5K mouse pup in carto-ops"
+PUP = "the Xenium 5K mouse pup in the earlier analysis"
 BOOKMARK_KB_LIMIT = 400.0   # PHYSICAL: DynamoDB's item limit that holds a CartoScope Bookmark (roi_build.py)
 
 
@@ -100,8 +100,8 @@ def register(subparsers):
     tg = t.add_mutually_exclusive_group()
     tg.add_argument("--supergroups", type=int, default=None, metavar="N",
                     help="aimed number of supergroups: the sweep cut below --cut whose group count is closest (a "
-                         "display choice, no default; 12 on the mouse pup in carto-ops, set by the author; or "
-                         "domains.tree_supergroups, or a2_tree.t0_target of a carto-ops profile)")
+                         "display choice, no default; 12 on the mouse pup in the earlier analysis, set by the author; or "
+                         "domains.tree_supergroups, or a2_tree.t0_target of a profile)")
     tg.add_argument("--group-cut", type=float, default=None, metavar="C", help="supergroup cut height, given directly")
     params.add_params_arg(t)
     t.add_argument("--out", "-o", required=True, help="output directory (tree.json, tree.html)")
@@ -285,7 +285,7 @@ def run_partition(args):
 # ======================================================================== tree
 
 def _supergroup_target(P, args):
-    """--supergroups > domains.tree_supergroups > a2_tree.t0_target (a carto-ops profile) > exit 4."""
+    """--supergroups > domains.tree_supergroups > a2_tree.t0_target (a profile) > exit 4."""
     if args.supergroups is None and not P.has(MOD, "tree_supergroups") and P.has("a2_tree", "t0_target"):
         return int(P.get("a2_tree", "t0_target"))
     return int(P.get(MOD, "tree_supergroups", flag="--supergroups"))

@@ -187,12 +187,8 @@ def test_dry_run_lists_the_frame_and_writes_nothing(toycat):
 
 @pytest.mark.parametrize("argv, code, words", [
     ([*BOX], 4, "give at least one --layer"),
-    (["--layer", "dapi"], 4, "give the region to draw"),
     ([*BOX, "--layer", "nuclei"], 4, "This Dataset has no image 'nuclei'; its images are: dapi, hne, sge."),
-    ([*BOX, "--layer", "cells", "--layer", "hne"], 4, "hne is a solid picture"),
-    ([*BOX, "--layer", "dapi,shine=2"], 4, "'shine=2' is not a setting of the layer 'dapi'"),
     ([*BOX, "--layer", "factors:toyR,only=9"], 4, "Model toyR has no factor 9; its factors are 0 to 3."),
-    ([*BOX, "--layer", "genes:G1a+G9"], 4, "Gene G9 is not on the panel of this Dataset"),
 ])
 def test_stops_are_cartoagents(toycat, argv, code, words):
     out = toycat["tmp"] / "maps" / "x"

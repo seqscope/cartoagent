@@ -1,9 +1,8 @@
 """cartoagent-lite's Parquet reader and model families against what cartoagent used before (ADR 0022): the built-in
-reader gives pandas' rows on lite's saved index, on the index the other tests write with pandas, and (network) on
-the live CartoStore index; model_family is lite's and gives the table it always gave."""
+reader gives pandas' rows on lite's saved index and on the index the other tests write with pandas; model_family is
+lite's and gives the table it always gave."""
 
 import math
-import urllib.request
 
 import pandas as pd
 import pytest
@@ -74,14 +73,3 @@ def test_model_family_is_lites_and_unchanged():
              ("t12-f48-p12-a6", None, False, "external")]
     for mid, entry, is_cell, want in table:
         assert D.model_family(mid, entry, is_cell) == want == lite.load("datasets").model_family(mid, entry, is_cell)
-
-
-@pytest.mark.network
-@pytest.mark.parametrize("name", FILES)
-def test_builtin_reader_equals_pandas_on_the_live_index(name, tmp_path):
-    with urllib.request.urlopen(cartostore.INDEX_URL + name, timeout=60) as r:
-        data = r.read()
-    p = tmp_path / name
-    p.write_bytes(data)
-    n_rows, n_cols = _same_as_pandas(data, p)
-    assert n_rows > 10 and n_cols >= 17

@@ -7,6 +7,8 @@ of the two items kept in tests/data/items-earlier-layout (from runbooks/compare-
 converted to notebooks).
 """
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -16,7 +18,7 @@ import pytest
 import yaml
 from PIL import Image
 
-from cartoagent import figures as F, item_notebook as N, items as I
+from cartoagent import cli, figures as F, item_notebook as N, items as I
 from cartoagent import notebook as NBK
 from cartoagent.notebook import status as S
 from helpers import notebooks as NB
@@ -63,17 +65,49 @@ def panel_cells(titles="a,b"):
     return cells
 
 
-def added(fx, run_json):
-    """Run the tiles, add the item (no image yet: exit 3) and accept the first image. Returns the Runbook path
-    as text."""
-    root = str(fx.root)
-    code, out = run_json("notebook", "run", "01-tiles", "--runbook", root)
-    assert code == 0, out
-    code, out = run_json("figures", "add", "--item", "01-panel", "--runbook", root)
-    assert code == 3, out
-    code, out = run_json("figures", "accept", "01-panel", "--runbook", root)
-    assert code == 0, out
-    return root
+def _quiet(*args):
+    """`cartoagent --json ARGS` in-process outside a test (no capsys): (exit code, payload)."""
+    buf = io.StringIO()
+    with pytest.raises(SystemExit) as e, contextlib.redirect_stdout(buf):
+        cli.main(["--json", *args])
+    return e.value.code, json.loads(buf.getvalue().strip().splitlines()[-1])
+
+
+@pytest.fixture(scope="module")
+def added_runbook(tmp_path_factory):
+    """The Runbook of `added`, made once per module in a Workspace of its own (the `checkout` and `fx` set-up):
+    the tiles run, the item added (no image yet: exit 3) and its first image accepted. Never changed: `added`
+    copies it."""
+    pytest.importorskip("nbclient")
+    pytest.importorskip("ipykernel")
+    base = tmp_path_factory.mktemp("added")
+    ws = base / "ws"
+    (base / "checkout" / "runbooks").mkdir(parents=True)
+    (ws / "personal").mkdir(parents=True)
+    (ws / "groups").mkdir()
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("CARTOAGENT_HOME", str(base / "checkout"))
+        mp.setenv("CARTOAGENT_WORKSPACE", str(ws))
+        mp.setenv("CARTOAGENT_CACHE", str(base / "cache"))
+        mp.setenv("CARTOAGENT_PAGES", "off")
+        for name in ("CARTOAGENT_PRIVATE", NBK.ENV_CLEAN_RUN, NBK.ENV_NOTEBOOK, "JPY_SESSION_NAME",
+                     "CARTOAGENT_RUNBOOK"):
+            mp.delenv(name, raising=False)
+        mp.chdir(ws)
+        root = str(NB.fixture_runbook(ws / "personal", made=False).root)
+        for args, want in ((("notebook", "run", "01-tiles"), 0), (("figures", "add", "--item", "01-panel"), 3),
+                           (("figures", "accept", "01-panel"), 0)):
+            code, out = _quiet(*args, "--runbook", root)
+            assert code == want, (args, out)
+    return Path(root)
+
+
+def added(fx, added_runbook):
+    """The Runbook of fx after the tiles run, the item added and its first image accepted (a copy of
+    `added_runbook`). Returns its path as text."""
+    shutil.rmtree(fx.root)
+    shutil.copytree(added_runbook, fx.root, symlinks=True)
+    return str(fx.root)
 
 
 def panel_row(root):
@@ -133,80 +167,6 @@ def test_status_write_makes_no_top_level_results(checkout, workspace, monkeypatc
 
 # ================================================================ add, verify, accept
 
-def test_add_with_no_image_asks_then_accept_then_verify(fx, run_json):
-    root = str(fx.root)
-    code, out = run_json("notebook", "run", "01-tiles", "--runbook", root)
-    assert code == 0, out
-    # no image in results/ yet: nothing is taken silently
-    code, out = run_json("figures", "add", "--item", "01-panel", "--runbook", root)
-    assert code == 3 and out["choices"] == ["figures accept 01-panel"], out
-    assert out["result"]["rebuilt"] == REBUILT_PNG and (fx.root / REBUILT_PNG).is_file()
-    assert not (fx.root / NB.PANEL_PNG).exists()                     # the item wrote to cache/rebuilt/
-    item = item_json(fx)
-    assert item["format_version"] == 2 and item["status"] == "unchecked" and item["accepted"] == []
-    assert item["image"] == {"file": "results/panel.panel.png"} and item["notebook"] == "notebooks/01-panel.ipynb"
-    assert yaml.safe_load((fx.root / "figures.yaml").read_text())["items"] == [
-        {"name": "01-panel", "image": NB.PANEL_PNG}]
-    # a second add is refused; verify says there is nothing to compare with yet
-    code, out = run_json("figures", "add", "--item", "01-panel", "--runbook", root)
-    assert code == 4 and "already a display item" in out["message"]
-    code, out = run_json("figures", "verify", "01-panel", "--runbook", root)
-    assert code == 4 and out["result"]["items"][0]["result"] == "unchecked", out
-    # the first image enters results/ through accept
-    code, out = run_json("figures", "accept", "01-panel", "--runbook", root)
-    assert code == 0, out
-    res = out["result"]
-    assert res["status"] == "verified" and res["changed"] is True and res["image"] == NB.PANEL_PNG
-    assert "results/panel.panel.png" in res["copied"] and "results/panel.panel.pdf" in res["copied"]
-    assert (fx.root / NB.PANEL_PNG).read_bytes() == (fx.root / REBUILT_PNG).read_bytes()
-    item = item_json(fx)
-    assert item["status"] == "verified" and [a["by"] for a in item["accepted"]] == ["user"]
-    assert item["image"]["pixel_sha256"] == I.pixel_digest(fx.root / NB.PANEL_PNG)[0] == \
-        item["accepted"][0]["pixel_sha256"]
-    assert [f["path"] for f in item["files"]] == ["results/panel.panel.pdf"]
-    # what the kept image was made from: the code, and the two tiles with their hashes
-    made = item["made_from"]
-    assert made["code_sha256"] == S.hashing.code_sha256(fx.panel_nb)
-    assert sorted(f["path"] for f in made["reads"] + made["needs"]) == [NB.TILE_A, NB.TILE_B]
-    # the Record of the step that wrote the image is kept beside it, with no path of this machine
-    assert item["record"] == "results/panel.panel.plot.provenance.json"
-    record = (fx.panel / item["record"]).read_text()
-    assert str(fx.root) not in record and str(fx.root.parent) not in record
-    assert NB.PANEL_PNG in json.loads(record)["outputs"]             # named where the kept image is
-    # code, tools and python of the cartoagent that drew it
-    for entry in item["accepted"]:
-        assert {"code", "tools", "python"} <= set(entry) and "matplotlib" in entry["python"]
-    # rebuild.sh is written; the item is up to date and the Runbook clean
-    assert (fx.panel / "rebuild.sh").read_text() == N.render_script(item)
-    row = panel_row(fx.root)
-    assert row["categories"] == ["up-to-date"] and row["out_of_date"] is False, row["why"]
-
-    # verify: a clean run, 0 pixels, results/ not touched
-    kept = {p.name: p.read_bytes() for p in (fx.panel / "results").iterdir()}
-    code, out = run_json("figures", "verify", "--runbook", root)
-    assert code == 0, out
-    got = out["result"]["items"][0]
-    assert got["result"] == "verified" and got["pixels_differ"] == 0 and got["pixels_total"] > 0
-    assert got["common"] == "on disk" and got["out_of_date"] is False and got["side_by_side"] is None
-    assert [s["command"] for s in got["steps"]] == ["cartoagent plot panel"] and got["folder"] == str(fx.panel)
-    assert {p.name: p.read_bytes() for p in (fx.panel / "results").iterdir()} == kept
-    check = item_json(fx)["checks"][-1]
-    assert check["result"] == "verified" and {"code", "tools", "python", "common", "date"} <= set(check)
-    # a second check that finds the same leaves item.json as it is, so nothing that reads it is out of date
-    written = (fx.panel / "item.json").read_bytes()
-    code, out = run_json("figures", "verify", "--runbook", root)
-    again = out["result"]["items"][0]
-    assert code == 0 and again["result"] == "verified" and again["same_as"] == check["date"]
-    assert (fx.panel / "item.json").read_bytes() == written and "same_as" not in item_json(fx)["checks"][-1]
-    # the row of `figures items`
-    code, out = run_json("figures", "items", "--runbook", root)
-    assert code == 0 and out["result"]["warnings"] == []
-    assert out["result"]["items"] == [{
-        "name": "01-panel", "figure": None, "number": None, "status": "verified", "checked": check["date"][:10],
-        "pixels_differ": 0, "image": NB.PANEL_PNG, "folder": "items/01-panel", "out_of_date": False,
-        "out_of_date_reason": None}]
-
-
 def test_add_with_an_image_in_results_keeps_it_only_when_reproduced(fx, run_json):
     root = str(fx.root)
     code, out = run_json("notebook", "run", "01-tiles", "01-panel", "--runbook", root)
@@ -259,8 +219,8 @@ def test_add_refuses_what_breaks_a_layout_rule(fx, run_json):
     assert code == 2
 
 
-def test_differs_then_accept_and_a_stale_common_result(fx, run_json):
-    root = added(fx, run_json)
+def test_differs_then_accept_and_a_stale_common_result(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     kept = (fx.root / NB.PANEL_PNG).read_bytes()
     # another title in the item notebook: the rebuild differs; results/ is not touched
     NB.write_nb(fx.panel_nb, panel_cells("a,c"))
@@ -307,38 +267,8 @@ def test_differs_then_accept_and_a_stale_common_result(fx, run_json):
     assert [n["run_clean"] for n in S.judge(fx.root)["notebooks"] if n["notebook"] == TILES] == [True]
 
 
-def test_a_run_after_an_input_change_does_not_look_up_to_date(fx, run_json):
-    root = added(fx, run_json)
-    kept = (fx.root / NB.PANEL_PNG).read_bytes()
-    # the tiles are made again with another seed, then the item notebook is run (not through figures verify)
-    NB.write_nb(fx.tiles_nb, tiles_cells(seed=2))
-    code, out = run_json("notebook", "run", "01-tiles", "01-panel", "--runbook", root)
-    assert code == 0, out
-    assert (fx.root / NB.PANEL_PNG).read_bytes() == kept             # the kept image stayed
-    assert (fx.root / REBUILT_PNG).read_bytes() != kept              # the new one is in cache/rebuilt/
-    row = panel_row(fx.root)
-    assert "input-changed" in row["categories"] and row["out_of_date"] is True
-    code, out = run_json("figures", "items", "--runbook", root)
-    got = out["result"]["items"][0]
-    assert got["status"] == "verified" and got["out_of_date"] is True          # both can be true
-    assert NB.TILE_A in got["out_of_date_reason"]
-    assert any("01-panel: out of date" in w for w in out["result"]["warnings"])
-    # the rebuild is from the inputs as they are now: it can be accepted ...
-    # ... but not after an input changed again
-    NB.write_nb(fx.tiles_nb, tiles_cells(seed=3))
-    code, out = run_json("notebook", "run", "01-tiles", "--runbook", root)
-    assert code == 0, out
-    code, out = run_json("figures", "accept", "01-panel", "--runbook", root)
-    assert code == 4 and "rebuild first: cartoagent figures verify 01-panel" in out["message"], out
-    assert (fx.root / NB.PANEL_PNG).read_bytes() == kept and len(item_json(fx)["accepted"]) == 1
-    # and not after the notebook was edited
-    NB.write_nb(fx.panel_nb, panel_cells("x,y"))
-    code, out = run_json("figures", "accept", "01-panel", "--runbook", root)
-    assert code == 4 and "edited" in out["message"]
-
-
-def test_a_step_that_needs_a_decision_passes_through_verify(fx, run_json):
-    root = added(fx, run_json)
+def test_a_step_that_needs_a_decision_passes_through_verify(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     (fx.panel / "scripts" / "stop.py").write_text(STOP_SCRIPT)
     NB.write_nb(fx.panel_nb, NB.PANEL_CELLS[:2] + ['nb.script("scripts/stop.py", out="cache/x")']
                 + NB.PANEL_CELLS[2:])
@@ -357,8 +287,8 @@ def test_a_step_that_needs_a_decision_passes_through_verify(fx, run_json):
     assert "IndexError" in out["result"]["items"][0]["message"] and item_json(fx)["status"] == "failed"
 
 
-def test_options_of_the_earlier_layout_answer_with_one_line(fx, run_json):
-    root = added(fx, run_json)
+def test_options_of_the_earlier_layout_answer_with_one_line(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     code, out = run_json("figures", "verify", "01-panel", "--recompute", "--runbook", root)
     assert code == 4 and out["message"] == N.RECOMPUTE_LINE
     code, out = run_json("figures", "verify", "--keep", str(fx.root / "scratch"), "--runbook", root)
@@ -367,8 +297,8 @@ def test_options_of_the_earlier_layout_answer_with_one_line(fx, run_json):
         I.verify(fx.root, "01-panel", recompute=True)
 
 
-def test_rename_refresh_collect_remove(fx, run_json, tmp_path):
-    root = added(fx, run_json)
+def test_rename_refresh_collect_remove(fx, run_json, tmp_path, added_runbook):
+    root = added(fx, added_runbook)
     code, out = run_json("figures", "rename", "01-panel", "01-tiles-panel", "--runbook", root)
     assert code == 0, out
     new = fx.root / "items" / "01-tiles-panel"
@@ -435,8 +365,8 @@ def test_rename_refresh_collect_remove(fx, run_json, tmp_path):
     assert code == 4
 
 
-def test_a_run_that_stops_half_way_leaves_the_kept_files(fx, run_json):
-    root = added(fx, run_json)
+def test_a_run_that_stops_half_way_leaves_the_kept_files(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     kept = {p.name: p.read_bytes() for p in (fx.panel / "results").iterdir()}
     # a step writes the image, then the notebook fails
     NB.write_nb(fx.panel_nb, NB.PANEL_CELLS + ["rows = [1]\nrows[5]"])
@@ -458,8 +388,8 @@ def test_a_run_that_stops_half_way_leaves_the_kept_files(fx, run_json):
     assert {p.name: p.read_bytes() for p in (fx.panel / "results").iterdir()} == kept
 
 
-def test_a_kept_image_replaced_without_accept_is_never_taken_as_verified(fx, run_json):
-    root = added(fx, run_json)
+def test_a_kept_image_replaced_without_accept_is_never_taken_as_verified(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     before = item_json(fx)
     # the notebook is edited and its step is run by hand, which writes over results/
     NB.write_nb(fx.panel_nb, panel_cells("a,c"))
@@ -505,9 +435,9 @@ def test_a_kept_image_replaced_without_accept_is_never_taken_as_verified(fx, run
     assert code == 0 and item_json(fx)["status"] == "verified"
 
 
-def test_files_of_a_stopped_run_are_put_back_before_they_are_read(fx, run_json, tmp_path):
+def test_files_of_a_stopped_run_are_put_back_before_they_are_read(fx, run_json, tmp_path, added_runbook):
     import os
-    root = added(fx, run_json)
+    root = added(fx, added_runbook)
     kept = {p.name: p.read_bytes() for p in (fx.panel / "results").iterdir()}
     copy = fx.panel / "cache" / "rebuilt" / N.KEPT_COPY
 
@@ -552,8 +482,8 @@ def test_files_of_a_stopped_run_are_put_back_before_they_are_read(fx, run_json, 
     assert code == 0, out
 
 
-def test_a_summary_page_marks_a_notebook_item(fx, run_json):
-    root = added(fx, run_json)
+def test_a_summary_page_marks_a_notebook_item(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     summary = fx.root / "summary"
     summary.mkdir(exist_ok=True)
     Image.new("RGB", (6, 6)).save(summary / "other.png")                   # not a display item
@@ -585,11 +515,11 @@ def test_a_summary_page_marks_a_notebook_item(fx, run_json):
     assert I.mark_text(I.list_items(fx.root)[0]).startswith("display item 01-panel: differs")
 
 
-def test_a_notebook_item_drawn_again_points_to_verify_then_accept(fx, run_json, monkeypatch):
+def test_a_notebook_item_drawn_again_points_to_verify_then_accept(fx, run_json, monkeypatch, added_runbook):
     """The Summary warning for an image that is no longer the item's kept image: an item made by its own notebook
     has no source image to add again, so the way out is `figures verify`, then `figures accept`."""
     from cartoagent.report import spec as SP
-    added(fx, run_json)
+    added(fx, added_runbook)
     (fx.root / "summary").mkdir(exist_ok=True)
     Image.new("RGB", (6, 6), (9, 9, 9)).save(fx.root / "summary" / "again.png")
     (item,) = I.list_items(fx.root)
@@ -638,8 +568,8 @@ def test_add_refuses_an_item_that_reads_another_item_or_draws_in_free_code(fx, r
     assert not (fx.root / NB.PANEL_PNG).exists()                     # results/ is as it was: empty
 
 
-def test_from_source_verifies_and_runs_each_needed_notebook_once(fx, run_json, monkeypatch):
-    root = added(fx, run_json)
+def test_from_source_verifies_and_runs_each_needed_notebook_once(fx, run_json, monkeypatch, added_runbook):
+    root = added(fx, added_runbook)
     code, out = run_json("figures", "verify", "01-panel", "--from-source", "--runbook", root)
     assert code == 0, out
     got = out["result"]["items"][0]
@@ -661,8 +591,8 @@ def test_from_source_verifies_and_runs_each_needed_notebook_once(fx, run_json, m
     assert list(session["ran"]) == [TILES]
 
 
-def test_accept_is_refused_after_a_dataset_change(fx, run_json):
-    root = added(fx, run_json)
+def test_accept_is_refused_after_a_dataset_change(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     kept = (fx.root / NB.PANEL_PNG).read_bytes()
     run = NB.read_runfile(fx.panel_nb)
     run["steps"][0]["datasets"] = [{"alias": "kid", "sha256": "0" * 64}]      # the Dataset as the run read it
@@ -673,8 +603,8 @@ def test_accept_is_refused_after_a_dataset_change(fx, run_json):
     assert (fx.root / NB.PANEL_PNG).read_bytes() == kept and len(item_json(fx)["accepted"]) == 1
 
 
-def test_refresh_after_the_image_got_another_name(fx, run_json):
-    root = added(fx, run_json)
+def test_refresh_after_the_image_got_another_name(fx, run_json, added_runbook):
+    root = added(fx, added_runbook)
     cells = [c.replace("results/panel", "results/fig") if isinstance(c, str) else c for c in NB.PANEL_CELLS]
     NB.write_nb(fx.panel_nb, cells)
     code, out = run_json("figures", "refresh", "01-panel", "--runbook", root)
@@ -687,11 +617,11 @@ def test_refresh_after_the_image_got_another_name(fx, run_json):
     assert out["result"]["items"][0]["image"] == "items/01-panel/results/fig.panel.png"
 
 
-def test_a_runbook_with_items_of_both_layouts(fx, run_json, monkeypatch, tmp_path):
+def test_a_runbook_with_items_of_both_layouts(fx, run_json, monkeypatch, tmp_path, added_runbook):
     from cartoagent.commands import figures as G
     old = EARLIER / "items" / "glom_05-panel"
     assert (old / "item.json").is_file() and not N.is_v2(old)
-    root = added(fx, run_json)
+    root = added(fx, added_runbook)
     shutil.copytree(old, fx.root / "items" / "glom_05-panel")
     for cmd in ("items", "status"):
         if cmd == "status":

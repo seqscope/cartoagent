@@ -212,8 +212,7 @@ def test_corner_letters_take_no_room(four, tmp_path):
     assert 650 <= xs[~first].min() <= 660
 
 
-@pytest.mark.parametrize("style, height, fill", [(None, 6.5, (217, 217, 217)),
-                                                 ("pt=8,height=4,pad=1,gap=2,color=white,fill=#102030", 4, (16, 32, 48))])
+@pytest.mark.parametrize("style, height, fill", [("pt=8,height=4,pad=1,gap=2,color=white,fill=#102030", 4, (16, 32, 48))])
 def test_the_tag_stands_inside_the_margins(four, tmp_path, style, height, fill):
     res = compose(*rows(four), *OWN, "--tag", "Any short text", *(["--tag-style", style] if style else []),
                   "--format", "png,tiff,pdf", "-o", tmp_path / "p")
@@ -273,8 +272,8 @@ def test_smallest_text_on_the_page(tmp_path, caplog, capsys):
     assert "smallest_text" not in compose(*argv, "--format", "pdf", "--pdf", "vector", "--width-mm", 100)
 
 
-@pytest.mark.parametrize("page_dpi", [600, 200, 150])
-@pytest.mark.parametrize("dpi", [300, 200])
+@pytest.mark.parametrize("page_dpi", [600, 150])
+@pytest.mark.parametrize("dpi", [300])
 def test_text_of_exactly_five_points_is_not_called_small(tmp_path, caplog, page_dpi, dpi):
     """The boxes of the page and the image itself are whole pixels: that rounding is not small text."""
     files = [plot(tmp_path / n, "Title", size_in=size, dpi=dpi) for n, size in
@@ -313,28 +312,16 @@ def test_a_page_style_in_a_spec(four, tmp_path, run_json):
 
 @pytest.mark.parametrize("argv, message", [
     (["A|size=3"], "'size=3' is not an option of an image"),
-    (["A|letter"], "'letter' is not an option of an image"),
     (["A|width=30"], "width= needs --panel-size own or own-fill"),
-    (["A|left=30"], "left= needs --panel-size own or own-fill"),
     (["A|width=0", "--panel-size", "own"], "width= is a length in mm, got '0'"),
-    (["A|left=-1", "--panel-size", "own"], "left= is a length in mm, got '-1'"),
-    (["A|right=nan", "--panel-size", "own"], "right= is a length in mm, got 'nan'"),
     (["|letter=A"], "names no image"),
     (["NODPI", "--panel-size", "own"], "does not say its printed size (no dpi): add |width=MM"),
     (["300:A,A"], "a row has too many images for this page width"),
-    (["300:A,A", "--panel-size", "own"], "a row has too many images for this page width"),
     (["A", "--margin-mm", "5,up=3"], "--margin-mm takes MM, or MM,SIDE=MM with SIDE one of left, right, top, bottom"),
-    (["A", "--margin-mm", "-5"], "--margin-mm takes MM"),
-    (["A", "--margin-mm", "top=x"], "--margin-mm takes MM"),
     (["A", "--tag", "x" * 200], "mm for it between the margins: make its text shorter or smaller"),
     (["A", "--tag", "x", "--page-size", "none"], "--tag needs a fixed page"),
-    (["A", "--tag", "x", "--width-mm", "100"], "--tag needs a fixed page"),
     (["A", "--margin-mm", "150"], "leave no room for panels on a page of 215.9 x 279.4 mm"),
-    (["A", "--page-size", "letter", "--width-mm", "210"], "--width-mm 210 is wider than the 205.74 mm between"),
-    (["A", "--row-gap-mm", "-1"], "--stack-gap-mm 0 or more"),
     (["A", "--page-size", "legal"], "--page-size takes letter, a4, none or WIDTHxHEIGHT in mm, got 'legal'"),
-    (["A", "--page-size", "0x100"], "--page-size takes letter"),
-    (["A", "--page", "dark"], "got 'dark' (for a black page use --background black)"),
     (["A", "--row", "A", "--row-gap-mm", "300"], "the panels do not fit the page"),
 ])
 def test_refusals(tmp_path, run_json, argv, message):

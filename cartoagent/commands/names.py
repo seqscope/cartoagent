@@ -327,7 +327,7 @@ def register(subparsers):
                         "hexagons and sections to region_labels.json. Repeatable")
     p.add_argument("--persist", type=int, default=None,
                    help="list a term the anatomy gate contradicted in this many distinct passes (default 2, "
-                        "INHERITED from carto-ops anatomy_gate.persist_passes, as `annotate gate run`; or "
+                        "INHERITED from the earlier anatomy_gate.persist_passes, as `annotate gate run`; or "
                         "gate.persist_passes in --params)")
     p.add_argument("--out", "-o", required=True, help="output folder (local); the release is DIR/release_v<N>/")
     p.set_defaults(func=cmd_release)

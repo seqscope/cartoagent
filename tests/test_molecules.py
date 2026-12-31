@@ -2,7 +2,7 @@
 
 Offline tests use a tiny synthetic local Catalog, or the synthetic Run directory tests/data/run (helpers/run.py),
 whose extracts are pre-placed in the cache (so no tool runs; the fic-route commands are checked in dry-run); the
-network tests read the public bull2024 IgAN kidney Catalog on CartoStore and skip without access; the `localdata`
+network tests read the public bull2024 IgAN kidney Catalog on CartoStore (only with CARTOAGENT_NETWORK_TESTS=1); the `localdata`
 tests compare both Routes on a real Run directory (CARTOAGENT_TEST_RUN_DIR, punkst) and skip without one.
 """
 
@@ -18,11 +18,11 @@ import pandas as pd
 import pytest
 
 from helpers import run as RUN
+from helpers.live import BULL2024
 from cartoagent import molecules as M, roi as R, tools
 from cartoagent.errors import UserFixableError
 
-BULL = ("s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/"
-        "xenium-human-kidney-igan-bull2024-20260516")
+BULL = f"s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/{BULL2024}"
 BOX = (900, 4000, 1000, 4100)
 
 
@@ -240,9 +240,7 @@ def test_dry_run_commands(synth):
 @pytest.mark.network
 def test_export_box_bull2024(online, cache):
     """punkst reads a 100 x 100 µm box straight from the public genes_all.pmtiles (s3:// URL, no download)."""
-    ds = SimpleNamespace(id="xenium-human-kidney-igan-bull2024-20260516",
-                         name="xenium-human-kidney-igan-bull2024-20260516",
-                         sample="xenium-human-kidney-igan-bull2024-20260516")
+    ds = SimpleNamespace(id=BULL2024, name=BULL2024, sample=BULL2024)
     (reg,) = M.regions(bbox=BOX)
     p = M.export_pmtiles(ds, reg, f"{BULL}/genes_all.pmtiles", name="genes_all")
     df = M.read_table(f"{p}.tsv", M.BASE_COLS + ["t12-f48-pixel_K1"])
@@ -313,7 +311,7 @@ def test_sources_and_cache_names():
     assert M.fic_cache_name(["a", "b"], M.PIXEL_RES_OVERRIDE) == "fic.a.b.res0.01"
     assert M.fic_cache_name([]) == "fic.tiled" and M.fic_cache_name(["a/b"]) == "fic.a_b"
     with pytest.raises(UserFixableError, match="pmtiles"):
-        M.choose_source(SimpleNamespace(access={}), [], "bin")      # miniagent's bin/tsv/tiled values are gone
+        M.choose_source(SimpleNamespace(access={}), [], "bin")      # the earlier analysis's bin/tsv/tiled values are gone
 
 
 def test_choose_source_run_directory(run_ds):

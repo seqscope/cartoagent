@@ -1,6 +1,6 @@
 """Label support, lights, ref diff, rounds, stop rule, Label release, combine and plot presence (offline).
 
-Ported from carto-ops tests/test_factor_catalog.py (catalog, diff, rounds, release, cli), the combine and stale
+Ported from the earlier analysis code (catalog, diff, rounds, release, cli), the combine and stale
 parts of tests/test_subfactor.py, and tests/test_echo_view.py without its pre-v1 words. Everything is synthetic:
 term names (term_*), genes (g<i>), a hand-written Labels store, a pair_verdicts table and a lineage file.
 
@@ -556,7 +556,7 @@ def test_cli(toy, run_json):
     assert "lineage changed" in js["result"]["message"], js
 
 
-# ---------------------------------------------------------------- plot presence (carto-ops echo_view)
+# ---------------------------------------------------------------- plot presence (the earlier echo_view)
 
 COLS = ["factor", "bed", "enrichment", "verdict", "rung1_all", "rung2_genes", "payload"]
 ROWS = [

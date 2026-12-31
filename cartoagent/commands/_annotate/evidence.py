@@ -152,7 +152,7 @@ def register(sub):
                         f"[{C.DEFAULTS['neighbor_um']:g}]")
     x.add_argument("--hotspot-frac", type=float, default=C.DEFAULTS["hotspot_frac"],
                    help="share of the squares that are a label's hotspots (its top squares by share) for the "
-                        "hotspot neighbours; a display choice, not a gate (carto-ops used the top 1%% of "
+                        "hotspot neighbours; a display choice, not a gate (the earlier analysis used the top 1%% of "
                         "hexagons). Squares holding less than half the median labelled mass of a square are left out "
                         f"of the ranking, so sparse edge squares do not rank first [{C.DEFAULTS['hotspot_frac']:g}]")
     x.add_argument("--neighbours", "--neighbors", dest="neighbours", type=int, default=C.DEFAULTS["neighbours"],
@@ -183,12 +183,12 @@ def register(sub):
                         "'not measured', never low [auto]")
     v.add_argument("--xk-bands", default=None, metavar="STABLE,LOW",
                    help="descriptive bands for xk_min: stable >= STABLE, low < LOW, marginal between; shown, never "
-                        "used as a gate. No default: carto-ops used 0.60,0.30, calibrated on one mouse pup model. Or "
-                        "vetting.xk_stable_min / vetting.xk_low_max in --params (carto-ops profiles name them "
+                        "used as a gate. No default: the earlier analysis used 0.60,0.30, calibrated on one mouse pup model. Or "
+                        "vetting.xk_stable_min / vetting.xk_low_max in --params (profiles name them "
                         "factor_xk.*: rename them). When xk is measured and no bands are given, the command exits 4")
     v.add_argument("--empty-slot-frac", type=float, default=None,
                    help="a factor is an empty slot when its eff_genes is at least this fraction of the genes in the "
-                        "matrix. No default: carto-ops used 0.9 as a draft value on one mouse pup profile (relative "
+                        "matrix. No default: the earlier analysis used 0.9 as a draft value on one mouse pup profile (relative "
                         "to the panel, never derived). Or vetting.empty_slot_frac in --params; with --vet and "
                         "neither, the command exits 4")
     v.add_argument("--focus", default=None, metavar="NAME=ROIS.geojson",
@@ -197,7 +197,7 @@ def register(sub):
                         "within the focus")
     v.add_argument("--focus-hotspot-frac", type=float, default=None,
                    help="share of the focus hexagons that are a factor's focus hotspots (or "
-                        "vetting.focus_hotspot_frac in --params) [0.05: carto-ops' inherited display size]")
+                        "vetting.focus_hotspot_frac in --params) [0.05: the earlier analysis's inherited display size]")
     v.add_argument("--partition", default=None, metavar="PARTITION.geojson",
                    help="class shares: the share of each factor's hexagon mass in each class, plus UNASSIGNED. A "
                         "`cartoagent domains partition` GeoJSON (domains grouped by class) or any ROI GeoJSON (each "

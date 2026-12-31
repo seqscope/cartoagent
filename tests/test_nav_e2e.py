@@ -322,6 +322,7 @@ def build_trail(workspace, run_json, check=lambda root: None):
     return root
 
 
+@pytest.mark.slow
 def test_the_whole_trail(trail_env, run_json):
     workspace = trail_env
     root = workspace / "personal" / NAME

@@ -157,10 +157,12 @@ def test_status_says_clean_after_a_save_in_jupyterlab(env, run_json):
 # ---------------------------------------------------------------- the next run puts the description back
 
 @pytest.fixture
-def ran(env, run_json):
-    """The small Runbook with its first notebook run once, in a real session."""
+def ran(env, run_json, monkeypatch):
+    """The small Runbook with its first notebook run once, in a real session (over pipes, the quicker way; both
+    ways write the same notebook, test_nb_run)."""
     pytest.importorskip("nbclient")
     pytest.importorskip("ipykernel")
+    monkeypatch.setenv("CARTOAGENT_NOTEBOOK_SESSION", "pipes")
     fx = NB.fixture_runbook(env / "personal", made=False)
     code, out = run_json("notebook", "run", "01-tiles", "--runbook", str(fx.root))
     assert code == 0 and out["result"]["ran"][0]["saved"], out

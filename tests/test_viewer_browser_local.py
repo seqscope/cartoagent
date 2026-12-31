@@ -42,8 +42,10 @@ from pathlib import Path
 
 import pytest
 
+from helpers.live import BULL2024
+
 ROOT = Path(__file__).resolve().parent.parent
-DATASET = "xenium-human-kidney-igan-bull2024-20260516"      # public, on CartoStore
+DATASET = BULL2024                 # public, on CartoStore (the id is kept in tests/helpers/live.py)
 FRAME = [600.0, 3000.0, 1400.0, 3500.0]                     # Catalog µm
 SCALE = 1.25                                                # µm per pixel: the static image is 640 x 400
 CUT = [450.0, 2800.0, 1550.0, 3700.0]                       # the piece that is cut out, µm

@@ -1,6 +1,6 @@
 """cartoagent.axis_options and `cartoagent profile axis-options / axis-pick` on synthetic point sets (offline).
 
-Ported from carto-ops tests/test_axis_options.py (10 tests). The carto-ops dataset profile is gone: values that had no
+Ported from the earlier analysis code (10 tests). The earlier dataset profile is gone: values that had no
 code default there (min_points, the link distances, the --sections auto glass rule) are explicit arguments here, and
 the "no profile" test checks that each missing one refuses with its Parameter-file key. The CLI tests run the two
 commands on an in-memory hexagon table and check that the picked axis is read by `cartoagent profile axis`."""
@@ -20,7 +20,7 @@ from helpers.catalogs import make_single
 from helpers.frames import fake_molecules, patch_loaders
 
 
-# ---------------------------------------------------------------- ported (carto-ops tests/test_axis_options.py)
+# ---------------------------------------------------------------- ported (the earlier analysis code)
 
 def test_separate_columns_are_separate_options_and_link_joins_them():
     # two straight "columns" of blobs 10 um apart inside, 300 um gap between the columns' ends
@@ -60,7 +60,7 @@ def test_cycle_and_row_order():
 
 
 def test_options_table_keeps_its_header_when_nothing_qualifies(toy, run_json):
-    # carto-ops test_cli_uppercase_columns_and_empty_schema: the table is written with its header even without a
+    # the earlier test_cli_uppercase_columns_and_empty_schema: the table is written with its header even without a
     # chain (here through the command: no qualifying piece exits 4, an empty mask too)
     out = toy["out"]
     code, p = run_json("profile", "axis-options", toy["catalog"], "--model", "t12-f3", "--factors", "1",
@@ -132,7 +132,7 @@ def test_sections_auto_and_detect_fixture(tmp_path):
 
 
 def test_missing_values_refuse(toy, run_json):
-    """carto-ops test_no_profile: without a value, tracing, --sections auto and the command refuse naming the
+    """the earlier test_no_profile: without a value, tracing, --sections auto and the command refuse naming the
     Parameter-file key; 'none' sections need nothing; the pieces min_points drops are logged."""
     xy = np.c_[np.zeros(40), np.arange(40) * 10.0]
     with pytest.raises(ao.MissingValue, match="axis_options.min_points"):

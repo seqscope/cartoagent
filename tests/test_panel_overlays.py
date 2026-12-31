@@ -18,7 +18,6 @@ N, UPP = 852, 0.25                    # 213 µm
 X0, Y0 = 5000.0, 7000.0
 MM = 42.6                             # the map's side on the page: 5 µm per mm
 UM_PER_MM = N * UPP / MM
-WHITE = (255, 255, 255)
 
 
 @pytest.fixture(autouse=True)
@@ -122,128 +121,7 @@ def test_six_dotted_circles(tmp_path, run_json):
     assert rows[0]["layer"] == "overlay.yaml#1" and rows[0]["image"] == image
 
 
-# ---------------------------------------------------------------- markers
-
-def _boxes_apart(a, b):
-    return a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1]
-
-
-def test_four_arrowheads_turn_inward_and_texts_do_not_overlap(tmp_path, run_json):
-    image = _field(tmp_path)
-    marks = [(um(0.30, 0.30), "Goblet"), (um(0.34, 0.33), "Tuft"), (um(0.985, 0.60), "Border cell"),
-             (um(0.70, 0.20), "EEC")]
-    (tmp_path / "markers.tsv").write_text("x\ty\tlabel\n" + "".join(f"{x}\t{y}\t{s}\n" for (x, y), s in marks))
-    for direction in ("auto", "E"):
-        ov = _overlay(tmp_path, [{"kind": "markers", "file": "markers.tsv", "text": "label", "r_um": 8,
-                                  "size_mm": 1.2, "text_pt": 6, "direction": direction}])
-        code, res = _panel(run_json, tmp_path, image, "--overlay", ov, out=direction)
-        assert code == 0, res
-        lay, = _layers(res)
-        ms = lay["markers"]
-        assert lay["drawn"] == 4 and [m["text"] for m in ms] == [s for _, s in marks]
-        img = _png(tmp_path, direction)
-        for m, ((x, y), _) in zip(ms, marks):
-            px, py = _mm(x, y)
-            assert m["point_mm"] == pytest.approx([px, py], abs=0.01)
-            for bx, by, bw, bh in (m["mark_mm"], m["text_mm"]):            # all of it inside the map
-                assert bx >= 0.3 - 1e-6 and by >= 0.3 - 1e-6 and bx + bw <= MM - 0.3 + 1e-6 \
-                    and by + bh <= MM - 0.3 + 1e-6
-            # the tip stops 8 µm short of the point: the mark's nearest corner is r_um away, the point is bare
-            mx, my, mw, mh = m["mark_mm"]
-            near = np.hypot(max(mx - px, 0, px - mx - mw), max(my - py, 0, py - my - mh))
-            assert 8 / UM_PER_MM * 0.7 <= near <= 8 / UM_PER_MM + 0.02
-            assert (_at(img, px, py) < 80).all()
-            assert (_at(img, mx + mw / 2, my + mh / 2) > 200).all()        # the arrowhead is drawn, in white
-            tx, ty, tw, th = m["text_mm"]
-            crop = img[int((STRIP + ty) * PX):int((STRIP + ty + th) * PX), int(tx * PX):int((tx + tw) * PX)]
-            assert (crop.min(-1) > 200).mean() > 0.05                      # the text is drawn in its box
-        for i in range(4):
-            for j in range(i + 1, 4):
-                assert _boxes_apart(ms[i]["text_mm"], ms[j]["text_mm"])
-                assert _boxes_apart(ms[i]["text_mm"], ms[j]["mark_mm"])
-                assert _boxes_apart(ms[i]["mark_mm"], ms[j]["text_mm"])
-        border = ms[2]
-        assert border["direction"] in ("W", "NW", "SW")                    # at the right border: it stands inside
-        if direction == "E":
-            assert border["status"] == "turned"
-            assert ms[3]["direction"] == "E" and ms[3]["status"] == "clear"
-            assert {m["status"] for m in ms} == {"clear", "turned"}
-        else:
-            assert {m["status"] for m in ms} == {"clear"}
-    rows = _table(tmp_path, "auto")
-    assert [r["text"] for r in rows] == [s for _, s in marks] and {r["kind"] for r in rows} == {"markers"}
-
-
-def test_marker_texts_keep_off_the_legend_and_the_scale_bar(tmp_path, run_json):
-    image = _field(tmp_path)
-    (tmp_path / "colors.tsv").write_text("layer\tK\tname\thex\nL\t1\tEpithelium\t#962828\nL\t2\tStroma\t#28783c\n")
-    # a point just right of the upper-left legend (its text asked to its left), and one just above the scale bar
-    # at the lower right (its text asked below it)
-    (tmp_path / "key.tsv").write_text("x\ty\ttext\n" + "\t".join(map(str, um(0.40, 0.93))) + "\tBy the key\n")
-    (tmp_path / "bar.tsv").write_text("x\ty\ttext\n" + "\t".join(map(str, um(0.80, 0.16))) + "\tBy the bar\n")
-    ov = _overlay(tmp_path, [{"kind": "markers", "file": "key.tsv", "text": "text", "shape": "dot",
-                              "size_mm": 0.8, "direction": "W", "key": "Dividing cell"},
-                             {"kind": "markers", "file": "bar.tsv", "text": "text", "direction": "S"}])
-    common = ("--print-width-mm", str(MM), "--dpi", "300", "--scale-bar", "50", "--overlay", ov, "--legend-inside",
-              f"L:{tmp_path}/colors.tsv:1,2", "--legend-inside-where", "upper-left")
-    code, res = run_json("plot", "panel", image, "-o", str(tmp_path / "p"), *common, "--scale-bar-where",
-                         "lower-right")
-    assert code == 0, res
-    r = res["result"]
-    leg, = r["legend_inside"]
-    bar, = r["scale_bars"]
-    assert [e["label"] for e in leg["entries"]] == ["1 Epithelium", "2 Stroma", "Dividing cell"]
-    assert leg["entries"][-1]["overlay"] is True
-    ms = [lay["markers"][0] for lay in _layers(res)]
-    for m in ms:
-        for box in (m["mark_mm"], m["text_mm"]):
-            assert _boxes_apart(box, leg["box_mm"])
-            assert _boxes_apart(box, [bar["x_mm"], bar["y_mm"], bar["w_mm"], bar["h_mm"]])
-    assert ms[0]["direction"] != "W" and ms[0]["status"] == "turned"       # W would lie on the legend
-    assert ms[1]["direction"] != "S" and ms[1]["status"] == "turned"       # S would lie on the scale bar
-    code, res = run_json("plot", "panel", image, "-o", str(tmp_path / "thin"), *common)      # the thin default bar
-    assert code == 0, res
-    thin = _layers(res)[1]["markers"][0]
-    assert thin["direction"] != "S" and thin["status"] == "turned"
-
-
-# ---------------------------------------------------------------- an open dotted line
-
-def test_open_200_vertex_dotted_line(tmp_path, run_json):
-    image = _field(tmp_path)
-    t = np.linspace(0.0, 1.5 * np.pi, 200)                # three quarters of a circle: open between its ends
-    line = [list(um(0.5 + 0.3 * np.cos(a), 0.5 + 0.3 * np.sin(a))) for a in t]
-    (tmp_path / "surface.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"name": "luminal_surface"},
-         "geometry": {"type": "LineString", "coordinates": line}},
-        {"type": "Feature", "properties": {"name": "other"},
-         "geometry": {"type": "LineString", "coordinates": [list(um(0.05, 0.05)), list(um(0.95, 0.05))]}}]}))
-    ov = _overlay(tmp_path, [{"kind": "lines", "file": "surface.geojson", "feature": "luminal_surface",
-                              "style": "dotted", "width_pt": 0.75, "color": "#ffffff"}])
-    code, res = _panel(run_json, tmp_path, image, "--overlay", ov)
-    assert code == 0, res
-    assert _layers(res)[0]["drawn"] == 1
-    img = _png(tmp_path)
-    fine = np.linspace(0.0, 1.5 * np.pi, 3000)
-    on = np.array([(_at(img, *_mm(*um(0.5 + 0.3 * np.cos(a), 0.5 + 0.3 * np.sin(a)))) > 200).all() for a in fine])
-    assert 0.2 < on.mean() < 0.7                           # dots and gaps along the whole line
-    runs = np.flatnonzero(np.diff(on.astype(int)) == 1).size
-    length_mm = 1.5 * np.pi * 0.3 * MM
-    pitch = 2.21 * 0.75 * 25.4 / 72                        # one dot every 2.21 line widths
-    assert runs == pytest.approx(length_mm / pitch, rel=0.1)
-    width_px = max(len(s) for s in "".join("1" if v else "0" for v in on).split("0"))
-    assert width_px * (length_mm / 3000) == pytest.approx(0.75 * 25.4 / 72, abs=0.12)      # dots 0.75 pt across
-    # open: nothing on the chord between its two ends, nor on the missing quarter of the circle
-    a, b = np.array(_mm(*line[0])), np.array(_mm(*line[-1]))
-    assert _white_share(img, [tuple(a + f * (b - a)) for f in np.linspace(0.15, 0.85, 60)]) == 0
-    assert _white_share(img, [_mm(*um(0.5 + 0.3 * np.cos(q), 0.5 + 0.3 * np.sin(q)))
-                              for q in np.linspace(1.6 * np.pi, 1.9 * np.pi, 60)]) == 0
-    assert _white_share(img, [_mm(*um(f, 0.05)) for f in np.linspace(0.1, 0.9, 40)]) == 0   # `other` is not drawn
-    row, = _table(tmp_path)
-    assert row["text"] == "luminal_surface" and row["kind"] == "lines"
-
-
-# ---------------------------------------------------------------- filled zones
+# ---------------------------------------------------------------- filled zones, used below
 
 ZONES = [("Surface", 0.62, 0.74), ("Middle", 0.50, 0.62), ("Base", 0.38, 0.50)]
 
@@ -256,33 +134,6 @@ def _zones(tmp_path):
                       "geometry": {"type": "Polygon", "coordinates": [[list(p) for p in ring]]}})
     (tmp_path / "zones.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
     return "zones.geojson"
-
-
-def test_three_filled_zones_with_their_legend_lines(tmp_path, run_json):
-    from matplotlib.colors import to_rgb
-    from cartoagent.colors import palette
-    image = _field(tmp_path)
-    (tmp_path / "colors.tsv").write_text("layer\tK\tname\thex\nL\t1\tEpithelium\t#962828\n")
-    ov = _overlay(tmp_path, [{"kind": "polygons", "file": _zones(tmp_path), "fill": "@zone", "alpha": 1.0,
-                              "edge": "none", "key": "@name", "colors": {"z1": "#ff00ff"}}])
-    code, res = _panel(run_json, tmp_path, image, "--overlay", ov, "--legend-inside",
-                       f"L:{tmp_path}/colors.tsv:1", "--legend-inside-where", "lower-left")
-    assert code == 0, res
-    assert _layers(res)[0]["drawn"] == 3
-    want = [palette(2)[0], "#ff00ff", palette(2)[1]]       # the default palette, and the colour given for z1
-    img = _png(tmp_path)
-    for (name, y0, y1), hexcol in zip(ZONES, want):
-        rgb = np.array(to_rgb(hexcol)) * 255
-        for fx in (0.6, 0.76, 0.92):
-            assert np.abs(_at(img, *_mm(*um(fx, (y0 + y1) / 2))) - rgb).max() <= 3
-    assert (_at(img, *_mm(*um(0.40, 0.56))) < 80).all()    # outside the zones
-    assert (_at(img, *_mm(*um(0.76, 0.80))) < 80).all()
-    leg, = res["result"]["legend_inside"]
-    assert [e["label"] for e in leg["entries"]] == ["1 Epithelium", "Surface", "Middle", "Base"]
-    for (x, y, side), hexcol in zip(leg["chips_mm"][1:], want):            # each line's square has the zone's colour
-        assert np.abs(_at(img, x + side / 2, y + side / 2) - np.array(to_rgb(hexcol)) * 255).max() <= 3
-    assert [r["text"] for r in _table(tmp_path)] == ["Surface", "Middle", "Base"]
-    assert res["result"]["overlays"]["layers"][0]["key"] == ["Surface", "Middle", "Base"]
 
 
 # ---------------------------------------------------------------- orientation

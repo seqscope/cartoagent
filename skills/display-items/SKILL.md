@@ -12,7 +12,7 @@ description: >
 **Scope in full.** Make figures, panels and tables in a Runbook from cartoagent draw / plot outputs, manage a set
 of figures at print size, and keep the images the user designates as display items that anyone can rebuild without
 an agent. Covers the panel plan first, one model per item, consistent names, colours and frames, legends from the
-data (`k_lists.py`), locators, the manuscript dot plot (`plot dotplot`, `plot crosstab --style dot`, `plot
+data (`k_lists.py`), locators, the multi-method dot plot (`plot dotplot`, `plot crosstab --style dot`, `plot
 marker-shares`), grouped maps and Sankeys, the file set (`.png/.pdf[.svg]`, `.caption.md`, `.message.md`), print
 size (`plot panel --print-width-mm`), the figures manifest (`figures status | check | build | assemble | legends`)
 and display items (`figures add | verify | accept | items`, never `python -c`). Use for "make a figure / panel /

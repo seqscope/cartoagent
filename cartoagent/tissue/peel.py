@@ -1,6 +1,6 @@
 """The peel-and-refit loop: Tissue regions (beds) that return across seed fits, on a `fit prep` directory.
 
-Library only (the tissue-domains pipeline wires it). Ported from carto-ops cartoops/peel.py (see PROVENANCE.tsv).
+Library only (the tissue-domains pipeline wires it). Ported from the earlier analysis code (see PROVENANCE.tsv).
 
 Round 0 segments the whole-slide seed fits of the domain model (punkst results.tsv over the prep's hex.txt rows, argmax;
 usually three, K = peel.k): 6-NN majority vote (kit.smooth_iters), then equal-label connected components at 1.6 pitch;
@@ -26,7 +26,7 @@ residue share and the stop rule stay slide-wide.
 Two draws are mandatory (run_draw with draw 1 and 2, which can run as parallel jobs, then compare_draws): the draw of
 record is the one with the larger stable share, and every bed of record is listed with its split-tolerant return in the
 other draw; a bed is draw-dependent when it needed > 1 attempt or returns < peel.bar. Round 0 is the same in both draws
-(the same seed fits); the residue refits of draw n use seeds (n - 1) x S + 1 .. n x S for S seeds. carto-ops ran both
+(the same seed fits); the residue refits of draw n use seeds (n - 1) x S + 1 .. n x S for S seeds. the earlier analysis ran both
 draws with seeds 1..S and relied on punkst's run-to-run variation; with --reproducible-init (on by default, ADR 0005) a
 same-seed refit is identical, so the draws would not differ.
 

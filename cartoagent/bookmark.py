@@ -15,7 +15,7 @@ or in ~/.config/cartoagent/cartoscope.json as {"appsync_endpoint": ..., "cognito
 them every read exits 4 and says so; the fallback is the browser route (the cartoscope-roi-geojson skill: open the
 Bookmark link and export its ROIs).
 
-Authentication (measured in carto-ops, docs/appsync_findings.md there): reads go through the Cognito identity
+Authentication (measured; cartoagent-lite's docs/appsync_findings.md): reads go through the Cognito identity
 pool's guest (unauthenticated) role, the same one every CartoScope page visitor gets. Two unsigned JSON calls
 (GetId, GetCredentialsForIdentity) return short-lived credentials; each GraphQL POST is then signed with AWS
 Signature Version 4. No login, no user AWS credentials, stdlib only (urllib, hmac, hashlib). An Unlisted
@@ -60,17 +60,19 @@ CONFIG = {"endpoint": (ENV_ENDPOINT, ("appsync_endpoint", "endpoint")),
 REGION = "us-east-1"
 TIMEOUT = 30
 
-#: Personal fields of a Bookmark record, removed from every copy cartoagent writes.
+#: Personal fields of a Bookmark record. GET_BOOKMARK does not ask for them; sanitize() still removes them from
+#: every copy cartoagent writes, in case a record from elsewhere carries them.
 OWNER_FIELDS = ("owner", "ownerEmail", "authorId", "authorName")
 UNTITLED_PREFIX = "ROI_untitled_"
-#: CartoScope places Catalog µm on a web map as degrees: 1 degree = 111319.49 µm (carto-ops-custom
-#: export_bookmarks.py); used only to report the saved view centre in µm.
+#: CartoScope places Catalog µm on a web map as degrees: 1 degree = 111319.49 µm (earlier analysis code by the
+#: same author, not distributed); used only to report the saved view centre in µm.
 UM_PER_DEGREE = 111319.49
 
-#: getBookmark, the CartoScope frontend's own query text (captured verbatim in carto-ops, 2026-08-11).
+#: getBookmark, the CartoScope frontend's own query text (measured 2026-08-11) without the personal fields
+#: (OWNER_FIELDS): nothing cartoagent does needs them, so it does not ask for them.
 GET_BOOKMARK = """query ($id: ID!) { getBookmark(id: $id) {
   id scope dataset { catalogId provider yaml bucket uri }
-  owner authorId ownerEmail authorName title description
+  title description
   viewState { lat lng zoom isFactorDrawerOpen }
   assets { title assetType factorId options toggledOptions assetUrls
            properties { id color { r g b a } alias topN }

@@ -11,7 +11,7 @@ Every function names its source and its upstream status.
 Tests, sources and callers ("planned" = a command still being ported will call it):
 
   Multiple testing
-    bh                    Benjamini-Hochberg q; refuses NaN p. carto-ops home_check.py bh. In cartoagent-lite
+    bh                    Benjamini-Hochberg q; refuses NaN p. the earlier analysis code bh. In cartoagent-lite
                           (stat_tests.bh).
                           Callers: da samples (samplestats.py), genesets ora (genestats.ora, commands/genesets.py),
                           tissue home check (tissue/home.py presence_v1), profile distance (<estimate>_q),
@@ -21,35 +21,35 @@ Tests, sources and callers ("planned" = a command still being ported will call i
                           (through cartoagent-lite's region_de.tidy_pixel), de cells (commands/_de/cells.py).
   Count tails
     hypergeom_tail        exact P(X >= h), X ~ hypergeometric, from integer binomials; -log10 p stays finite far
-                          below 1e-300. carto-ops catalog.py hyper_tail, kept in cartoagent-lite
+                          below 1e-300. the earlier analysis code hyper_tail, kept in cartoagent-lite
                           (cartoagent_lite.catalog). Callers: genesets ora (genestats.ora);
                           annotate packets (annotate/markerref.overlap: Marker reference overlap per label and region).
     poisson_tail          P(X >= n), X ~ Poisson(mu), via the regularized incomplete gamma (relative accuracy kept
-                          in the tail). carto-ops home_check.py poisson_upper. Callers: tissue home check
+                          in the tail). the earlier analysis code poisson_upper. Callers: tissue home check
                           (tissue/home.py exact_rare: exact test for rare specific genes).
   Single cells (segmented cells as independent observations; Seurat 5.3 FindMarkers parity)
     lognorm, seurat_log2fc, wilcox_sparse (rank-sum with tie and continuity correction), label_stats, add_stats,
-    specificity, eligibility_table, ranks. miniagent singlecell.py. Callers: de cells (commands/_de/cells.py).
+    specificity, eligibility_table, ranks. the earlier analysis code. Callers: de cells (commands/_de/cells.py).
   Region DE without labels (spatial blocks of molecules)
     pooled_binomial       conditional binomial (Poisson) test of a gene's count in A vs B at the library ratio.
     quasi_poisson_block   the same rate ratio with a quasi-Poisson dispersion from the spatial blocks (Pearson,
                           floored at 1), so neighbouring molecules do not count as independent evidence.
-                          carto-ops-custom roi_story.py de_test. Callers: de genes (commands/_de/genes.py;
+                          the earlier analysis code de_test. Callers: de genes (commands/_de/genes.py;
                           quasi_poisson_block primary, pooled_binomial beside it).
   Sample-level abundance (one Sample = one observation)
-    perm_ranksum          two-sided rank-sum permutation p. carto-ops-custom ms_condition_shift.py ranksum_p.
+    perm_ranksum          two-sided rank-sum permutation p. the earlier analysis code ranksum_p.
     icc_oneway            one-way random-effects ICC(1) with unequal group sizes and a permutation p, optionally
-                          on residuals of a covariate. carto-ops-custom ms_replicates.py icc.
+                          on residuals of a covariate. the earlier analysis code icc.
                           Both in cartoagent-lite (stat_tests.py). Callers: da samples (cartoagent-lite's
                           samples.abundance_shift and replicate_table, behind samplestats.py).
   Gradients
     quasi_poisson_scale   Pearson dispersion of counts against exposure-proportional means, floored at 1.
     poisson_trend_score   Poisson score test of a log-linear trend along a covariate, quasi-Poisson scaled.
-                          carto-ops-custom islet_distance.py score_test.
+                          the earlier analysis code score_test.
                           Callers: profile distance (profile_distance.trend_tests, shuffle_null).
     fixed_effect, dersimonian_laird, heterogeneity
                           inverse-variance and DerSimonian-Laird random-effects meta-analysis.
-                          carto-ops-custom islet_meta.py fixed / dl.
+                          the earlier analysis code fixed / dl.
                           Callers: profile meta (profile_distance.meta_estimate).
     empirical_p           two-sided empirical p against null draws. Callers: profile distance (--null).
   Agreement of two labelings (descriptive measures, no p-value)
@@ -117,7 +117,7 @@ def hypergeom_tail(h, N, K, n):
 
     Exact: a ratio of integer binomial sums (math.comb), so a tail far below 1e-300 keeps a finite -log10 p
     (p itself then reads 0.0). h <= 0 gives (1.0, 0.0); h above min(K, n) gives (0.0, inf). Raises ValueError unless
-    0 <= K <= N and 0 <= n <= N. Source: carto-ops cartoops/catalog.py hyper_tail (unchanged); the code is kept in
+    0 <= K <= N and 0 <= n <= N. Source: the earlier analysis code hyper_tail (unchanged); the code is kept in
     cartoagent-lite (cartoagent_lite.catalog.hyper_tail) and called here. Upstream: candidate (gene-set
     over-representation)."""
     return _lite.load("catalog", needs=("hyper_tail",)).hyper_tail(h, N, K, n)
@@ -127,7 +127,7 @@ def poisson_tail(n, mu):
     """P(X >= n) for X ~ Poisson(mu): the regularized lower incomplete gamma P(n, mu) (scipy.special.gammainc),
     evaluated directly (not as 1 - cdf), so tails far below 1e-16 keep their relative accuracy. n <= 0 gives 1;
     a negative mu counts as 0. Scalars give a float; arrays broadcast and give an array.
-    Source: carto-ops cartoops/home_check.py poisson_upper (vectorised). Upstream: candidate (exact rare-gene test)."""
+    Source: the earlier analysis code poisson_upper (vectorised). Upstream: candidate (exact rare-gene test)."""
     if np.ndim(n) == 0 and np.ndim(mu) == 0:
         n = int(n)
         if n <= 0:
@@ -150,7 +150,7 @@ def lognorm(X, n_counts, scale=SCALE_FACTOR):
 
     Computed in Seurat's order (count / n * scale): the floats, and so the ties among nonzero values that the
     Wilcoxon test sees, then match Seurat's C++ LogNorm bit for bit. Cells with n_counts 0 give 0.
-    Source: miniagent miniagent/singlecell.py lognorm (unchanged). Upstream: not proposed (Seurat parity)."""
+    Source: the earlier analysis code lognorm (unchanged). Upstream: not proposed (Seurat parity)."""
     X = sparse.csr_matrix(X, dtype=np.float64, copy=True)
     X.sum_duplicates()
     nc = np.asarray(n_counts, dtype=float)
@@ -168,7 +168,7 @@ def seurat_log2fc(L_a, L_b, version=5, pseudocount=1.0):
     version 5 (Seurat >= 5.0, the default): log2((sum(expm1(b)) + pc) / n_b) - log2((sum(expm1(a)) + pc) / n_a).
     version 4: log2(mean(expm1(b)) + pc) - log2(mean(expm1(a)) + pc); it shrinks genes with a low mean in many cells
     towards 0. Another version raises UserFixableError (exit 4).
-    Source: miniagent miniagent/singlecell.py seurat_log2fc (unchanged). Upstream: not proposed (Seurat parity)."""
+    Source: the earlier analysis code seurat_log2fc (unchanged). Upstream: not proposed (Seurat parity)."""
     def s(L):
         E = sparse.csc_matrix(L, copy=True)
         E.data = np.expm1(E.data)
@@ -189,7 +189,7 @@ def wilcox_sparse(L_a, L_b):
     presto::wilcoxauc (which Seurat 5 uses). Returns a dict of arrays: auc (P(B > A) + 0.5 P(tie) = U_B / (n_a n_b)),
     z (> 0: higher in B), log10p (-log10 p, finite far in the tail) and p. A column with every value tied gives NaN.
     Cells are treated as independent observations, so p-values for cells pooled from several Samples are inflated.
-    Source: miniagent miniagent/singlecell.py wilcox_sparse (unchanged).
+    Source: the earlier analysis code wilcox_sparse (unchanged).
     Upstream: candidate (cell-level DE on segmented cells)."""
     A, B = sparse.csc_matrix(L_a), sparse.csc_matrix(L_b)
     na, nb = A.shape[0], B.shape[0]
@@ -225,7 +225,7 @@ def label_stats(X, labels, groups_of_cells, group_order, label_ids):
 
     X: cells x genes counts (sparse); labels and groups_of_cells: one value per cell. Returns
     {(group, label): (n_cells, sum[G], nnz[G])}, the input of eligibility_table and specificity.
-    Source: miniagent miniagent/singlecell.py label_stats (unchanged). Upstream: not proposed (bookkeeping for the
+    Source: the earlier analysis code label_stats (unchanged). Upstream: not proposed (bookkeeping for the
     eligibility filter)."""
     out = {}
     Xb = X.copy()
@@ -242,7 +242,7 @@ def label_stats(X, labels, groups_of_cells, group_order, label_ids):
 
 def add_stats(acc, new):
     """Add the label_stats of one more Sample into `acc` (in place; also returned).
-    Source: miniagent miniagent/singlecell.py add_stats (unchanged). Upstream: not proposed (bookkeeping)."""
+    Source: the earlier analysis code add_stats (unchanged). Upstream: not proposed (bookkeeping)."""
     for key, (n, s, nz) in new.items():
         if key in acc:
             n0, s0, nz0 = acc[key]
@@ -258,7 +258,7 @@ def specificity(stats, group, label, all_labels, min_cells=50):
 
     Below 1 the gene is higher in another label of that group (a spillover candidate when much lower than 1); inf when
     no other label expresses it; NaN when the label has no cells.
-    Source: miniagent miniagent/singlecell.py specificity (unchanged). Upstream: not proposed (descriptive flag)."""
+    Source: the earlier analysis code specificity (unchanged). Upstream: not proposed (descriptive flag)."""
     n, s, _ = stats[(group, label)]
     G = len(s)
     if n == 0:
@@ -288,7 +288,7 @@ def eligibility_table(stats, label, genes, group_order, all_labels, names=None, 
     one threshold at a time (sensitivity). `stats` {(group, label): (n, sum, nnz)} gives n_cells_<g>, pct_<g> and
     count_<g> (the tested cells); `spec_stats` (default `stats`) gives spec_<g> = specificity; spec_flags lists
     low_spec_<g> where spec_<g> < low_spec (a flag, never a filter).
-    Source: miniagent miniagent/singlecell.py eligibility_table (unchanged). Upstream: not proposed (filter)."""
+    Source: the earlier analysis code eligibility_table (unchanged). Upstream: not proposed (filter)."""
     a, b = group_order
     spec_stats = stats if spec_stats is None else spec_stats
     t = pd.DataFrame({"factor": int(label), "name": (names or {}).get(int(label), str(label)), "gene": genes})
@@ -317,7 +317,7 @@ def eligibility_table(stats, label, genes, group_order, all_labels, names=None, 
 def ranks(t, p_col="log10p", fc_col=None):
     """Add rank_p (1 = smallest p within each `factor`) and rank_up (the same rank among genes with fc_col > 0).
     Ties keep the table order (method 'first'); sort the table first to break them otherwise.
-    Source: miniagent miniagent/singlecell.py ranks (unchanged). Upstream: not proposed (table helper)."""
+    Source: the earlier analysis code ranks (unchanged). Upstream: not proposed (table helper)."""
     t = t.copy()
     t["rank_p"] = t.groupby("factor")[p_col].rank(ascending=False, method="first").astype("Int64")
     up = t[fc_col] > 0
@@ -368,7 +368,7 @@ def pooled_binomial(count_a, total_a, count_b, total_b):
     log2fc = log2((b + 0.5) / total_b) - log2((a + 0.5) / total_a) (> 0: higher in B), p = min(1, 2 min(P(X <= a),
     P(X >= a))) and log10p (-log10 p, kept finite where p underflows). Molecules count as independent, so p is
     anti-conservative for spatially clustered genes; quasi_poisson_block corrects for that.
-    Source: carto-ops-custom scripts/roi_story.py de_test (pooled part; log2fc sign flipped to the B-over-A convention;
+    Source: the earlier analysis code de_test (pooled part; log2fc sign flipped to the B-over-A convention;
     log10p added). Upstream: candidate (label-free region DE)."""
     from scipy.stats import binom
     a = np.asarray(count_a, float)
@@ -425,7 +425,7 @@ def quasi_poisson_scale(counts, exposure, n_params=1):
     phi = max(1, X2 / max(n_units - n_params, 1)), X2 = sum_u (y_u - mu_u)^2 / mu_u, mu_u = exposure_u x the gene's
     pooled rate (total / sum(exposure)). counts: units x genes (dense or sparse; 1-D = one gene); exposure: one value
     per unit. Multiply a Poisson variance by phi for quasi-Poisson inference.
-    Source: carto-ops-custom scripts/islet_distance.py score_test (dispersion part). Upstream: candidate."""
+    Source: the earlier analysis code score_test (dispersion part). Upstream: candidate."""
     M = _counts_matrix(counts)
     X2, _, _ = _pearson_x2(M, exposure)
     return np.maximum(1.0, X2 / max(M.shape[0] - n_params, 1))
@@ -441,7 +441,7 @@ def quasi_poisson_block(blocks_a, blocks_b, exposure_a=None, exposure_b=None):
     log rate ratio = log((b + 0.5) / total_b) - log((a + 0.5) / total_a), se = sqrt(phi (1 / (a + 0.5) + 1 / (b + 0.5))).
     Returns a DataFrame (one row per gene): count_a, count_b, log2fc (> 0: higher in B), dispersion, z, p and log10p
     (finite in the tail); attrs total_a, total_b and n_blocks.
-    Source: carto-ops-custom scripts/roi_story.py de_test (block part; sign flipped to the B-over-A convention, any
+    Source: the earlier analysis code de_test (block part; sign flipped to the B-over-A convention, any
     exposure accepted, log10p added). Upstream: candidate (label-free region DE)."""
     MA, MB = _counts_matrix(blocks_a), _counts_matrix(blocks_b)
     if MA.shape[1] != MB.shape[1]:
@@ -482,7 +482,7 @@ def poisson_trend_score(counts, exposure, x, quasi_poisson_scale=True, min_count
     distance). The test is cartoagent-lite's (cartoagent_lite/stat_tests.py poisson_trend_score: both packages need
     it); here its result is a DataFrame (one row per gene): beta, se, z (NaN where the gene total < min_count), p,
     log10p, phi, total.
-    Source: carto-ops-custom scripts/islet_distance.py score_test (quasi-Poisson switch, p and log10p added).
+    Source: the earlier analysis code score_test (quasi-Poisson switch, p and log10p added).
     Upstream: candidate (gradient tests along an axis)."""
     return pd.DataFrame(_lst.poisson_trend_score(_counts_matrix(counts).tocsc(), exposure, x,
                                                  quasi_poisson_scale=quasi_poisson_scale, min_count=min_count))
@@ -500,7 +500,7 @@ def _meta_inputs(estimates, ses):
 def fixed_effect(estimates, ses):
     """Inverse-variance fixed-effect estimate: (sum w b / sum w, sqrt(1 / sum w)), w = 1 / se^2. Use it to combine
     the sections of one donor before dersimonian_laird across donors.
-    Source: carto-ops-custom scripts/islet_meta.py fixed. Upstream: not proposed (table-level meta-analysis)."""
+    Source: the earlier analysis code fixed. Upstream: not proposed (table-level meta-analysis)."""
     b, se = _meta_inputs(estimates, ses)
     w = 1 / se ** 2
     return float((w * b).sum() / w.sum()), float(np.sqrt(1 / w.sum()))
@@ -508,7 +508,7 @@ def fixed_effect(estimates, ses):
 
 def heterogeneity(estimates, ses):
     """Cochran's Q and I^2 = max(0, (Q - (k - 1)) / Q) (0 when Q is 0) of estimates with standard errors.
-    Source: carto-ops-custom scripts/islet_meta.py dl (I2 part). Upstream: not proposed (table-level meta-analysis)."""
+    Source: the earlier analysis code dl (I2 part). Upstream: not proposed (table-level meta-analysis)."""
     b, se = _meta_inputs(estimates, ses)
     if len(b) == 1:
         return 0.0, 0.0
@@ -531,7 +531,7 @@ def dersimonian_laird(estimates, ses):
     tau2 = max(0, (Q - (k - 1)) / C), C = sum w - sum w^2 / sum w, w = 1 / se^2; the pooled estimate weights each
     study by 1 / (se^2 + tau2); p is two-sided normal. One estimate returns itself (tau2 0). Returns
     DLResult(estimate, se, tau2, p); I^2 comes from heterogeneity().
-    Source: carto-ops-custom scripts/islet_meta.py dl and meta_column (p). Upstream: not proposed (table-level
+    Source: the earlier analysis code dl and meta_column (p). Upstream: not proposed (table-level
     meta-analysis)."""
     b, se = _meta_inputs(estimates, ses)
     k = len(b)
@@ -550,7 +550,7 @@ def dersimonian_laird(estimates, ses):
 
 
 # Two-sided empirical p of z against null draws (draws x genes): cartoagent-lite's (stat_tests.py empirical_p).
-# Source: carto-ops-custom scripts/islet_distance.py run_stats (p_perm).
+# Source: the earlier analysis code run_stats (p_perm).
 empirical_p = _lst.empirical_p
 
 

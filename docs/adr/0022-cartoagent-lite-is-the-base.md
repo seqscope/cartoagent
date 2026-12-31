@@ -9,7 +9,7 @@ Two packages serve two ways of working, and one is a subset of the other.
   Claude Code on the web, and Cowork) and, since 2026-12-02, also for OpenAI Codex (its `AGENTS.md`, the skill
   links in `.agents/skills/`, and a Codex plugin manifest and marketplace; lite's README, *Use with Codex*). It
   works on Datasets deployed in CartoStore and on other
-  public resources reached over https. It replaces carto-ops, which gets no more changes.
+  public resources reached over https. It replaces the earlier code base it grew from, which gets no more changes.
 - **cartoagent** is a package that is installed, for Claude Code, Codex or Gemini on a laptop or an HPC
   server. It holds cartoagent-lite as a git submodule and adds what needs a server or a kept analysis: model
   fits and pipelines, Runbooks, notebooks, Records, Display items and Reports.
@@ -207,8 +207,7 @@ both packages accept; a script tells v0.1.6 by one option of a sub-command's `--
 
 ## Steps
 
-1. Rename carto-ops to cartoagent-lite (`cartoops` to `cartoagent_lite`, `CARTOOPS_*` to
-   `CARTOAGENT_LITE_*`), importable on its own. Done; its 39 test files pass unchanged.
+1. Rename the earlier code base to cartoagent-lite (package `cartoagent_lite`, variables `CARTOAGENT_LITE_*`), importable on its own. Done; its 39 test files pass unchanged.
 2. Add cartoagent-lite to cartoagent as a submodule. Done: it is at `lite/`.
 3. Carry one skill all the way through as the worked example (section-identification): one function in
    lite, cartoagent calling it, one `SKILL.md`, two commands files, the build step. Done.

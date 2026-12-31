@@ -2,18 +2,18 @@
 stable, real program before anyone names it. One extension of cartoagent.annotate.evidence (key "vetting"), so the
 values land fenced like the other cartoagent additions, plus one table <out>.vetting.tsv.
 
-Columns, per factor (ported from carto-ops scripts/factor_evidence.py and scripts/factor_xk.py):
+Columns, per factor (ported from the earlier analysis code, not distributed):
   mass_frac             the factor's share of the model's total mass (column sums of the profile matrix the evidence
                         read: the model matrix of a t{w}-f{n} model, the cluster pseudobulk of a cell model).
   xk_<model>            for each other factor model of the Dataset (--stability-models; auto = the other t{w}-f{n}
                         models fitted on the same hexagon width): the best cosine of sqrt P(gene|factor) over the shared
                         genes (compare.compare, transform sqrt, metric cosine), taken over every factor of that model
-                        (no one-to-one matching, as carto-ops' recovery metric), with the matching factor (_match) and
+                        (no one-to-one matching, as the earlier analysis's recovery metric), with the matching factor (_match) and
                         the runner-up cosine (_second).
   xk_min                the lowest of those best cosines: a cross-model stability proxy, not refit recovery. With no
                         other factor model it reads "not measured", never low. xk_band names it against two descriptive
                         bands (--xk-bands STABLE,LOW: stable >= STABLE, low < LOW, marginal between). The bands are
-                        shown, never used as a gate; the values carto-ops used (0.60 / 0.30) were calibrated on one
+                        shown, never used as a gate; the values the earlier analysis used (0.60 / 0.30) were calibrated on one
                         mouse pup model, so they have no default here (docs/adr/0006-parameter-files.md).
   eff_genes             exp(entropy of P(gene|factor)); empty_slot when it is at least --empty-slot-frac x the number
                         of genes in the matrix: a near-uniform factor, which also matches across models (read xk with
@@ -56,16 +56,16 @@ log = logging.getLogger("cartoagent")
 KEY = "vetting"                 # extension key and Parameter file module
 MODULE = "vetting"
 NOT_MEASURED = "not measured"
-CONC_FRAC = 0.01                # CONVENTION: conc_top1 is the top 1% of hexagons (carto-ops' column definition)
-TOP_GENES = 20                  # CONVENTION: model_territory_top20 lists 20 genes (carto-ops' schema)
+CONC_FRAC = 0.01                # CONVENTION: conc_top1 is the top 1% of hexagons (the earlier analysis's column definition)
+TOP_GENES = 20                  # CONVENTION: model_territory_top20 lists 20 genes (the earlier analysis's schema)
 PER = 1e4                       # CONVENTION: territory values per 10,000
 STABILITY_CHOICES = ("auto", "none")
 
-PROV_FOCUS = ("INHERITED: carto-ops factor_evidence focus hotspot, the top 5% of the focus hexagons; a display size, "
+PROV_FOCUS = ("INHERITED: the earlier evidence step's focus hotspot, the top 5% of the focus hexagons; a display size, "
               "not a gate")
-PROV_FLOOR = "DRAFT: carto-ops factor_evidence class_share_floor; classes at or below it are not listed"
-PROV_TOP = "DRAFT: carto-ops factor_evidence class_share_top (pup profile: class_shares lists the top 5 classes)"
-BAND_HELP = ("calibrated on one mouse pup model (carto-ops xk-vs-recovery validation: 0.60 / 0.30); descriptive "
+PROV_FLOOR = "DRAFT: the earlier evidence step's class_share_floor; classes at or below it are not listed"
+PROV_TOP = "DRAFT: the earlier evidence step's class_share_top (pup profile: class_shares lists the top 5 classes)"
+BAND_HELP = ("calibrated on one mouse pup model (the earlier xk-vs-recovery validation: 0.60 / 0.30); descriptive "
              "band, not a gate")
 
 NOTE = (
@@ -154,7 +154,7 @@ def territory_text(items):
 
 
 def check_territory(mat, texts):
-    """The self-check carto-ops ran on its written bundle: each factor's first territory gene must be the argmax of
+    """The self-check the earlier analysis ran on its written bundle: each factor's first territory gene must be the argmax of
     that factor's column (by id). Raises RuntimeError naming the first factor that disagrees."""
     P = distributions(mat)
     for f, text in texts.items():
@@ -194,7 +194,7 @@ def _width(mid):
 
 def stability_models(ds, ly, family, spec="auto"):
     """(model ids to compare with, note). auto: the Dataset's other t{w}-f{n} models fitted on the same hexagon width
-    (carto-ops compared only within one fit family: a model of another width or Catalog would present a cross-fit
+    (the earlier analysis compared only within one fit family: a model of another width or Catalog would present a cross-fit
     similarity as stability); none: no comparison; a comma list: those models (any width). A Layer that is not a
     factor model (family other than lda) is not compared."""
     from cartoagent.dataset import canonical_model_id, normalize_kind
@@ -469,7 +469,7 @@ def plan(ds, ly, family, options):
         if not (0 <= low <= stable <= 1):
             raise UserFixableError(f"--xk-bands: need 0 <= LOW <= STABLE <= 1, got stable {stable}, low {low}")
         bands = (stable, low)
-    # No code default (ADR 0006): carto-ops' draft value 0.9 was set on one mouse pup profile.
+    # No code default (ADR 0006): the earlier analysis's draft value 0.9 was set on one mouse pup profile.
     empty = float(P.get(MODULE, "empty_slot_frac", flag=("--empty-slot-frac", _opt(options, "empty_slot_frac"))))
     if not 0 < empty <= 1:
         raise UserFixableError(f"--empty-slot-frac must be in (0, 1], got {empty}")

@@ -944,7 +944,7 @@ def _local_only(ds, ly):
 def fic_unavailable(ds, layers=None):
     """None when the fic route can build the molecule table for these Layers, else why not (text): no fic route
     (Access mode, Lambda), no `<s>.tiled.tsv/.index`, no `.bin`/`.index` for a decode Layer, an unreadable or 3D
-    decode. Checks only (nothing is recorded for provenance). Ported from miniagent molecules.py fic_available."""
+    decode. Checks only (nothing is recorded for provenance). Ported from the earlier analysis code fic_available."""
     off = _fic_off(ds)
     if off:
         return off
@@ -980,7 +980,7 @@ def choose_source(ds, layers=None, source="auto"):
     """The concrete Route ('fic' or 'pmtiles') for reading these Layers (ids or Layer objects; None or []: molecules
     only). 'auto': fic when available (fic_unavailable), else pmtiles. An explicit 'fic' that cannot be met, and a
     local-only Layer (a further decode of a Run directory) on the pmtiles route, exit 4 saying why. Callers record
-    this value (provenance, cache names of derived tables), never 'auto'. Ported from miniagent molecules.py
+    this value (provenance, cache names of derived tables), never 'auto'. Ported from the earlier analysis code
     choose_source."""
     _check_source(source)
     lays = _layer_objs(ds, layers)
@@ -1013,7 +1013,7 @@ def fic_cache_name(decode_ids, pixel_res=None):
 def _tileop_extract(ds, region, in_prefix, name, binary, refresh=False):
     """`punkst tile-op --extract-region-geojson` of a Run directory's tiled molecules (or, binary, of a decode .bin)
     over an ROI -> cached <dir>/<name>.{tsv|bin}+.index; the whole Sample: the input prefix itself. None in
-    dry-run. Ported from miniagent molecules.py _tileop_extract."""
+    dry-run. Ported from the earlier analysis code _tileop_extract."""
     if region.roi is None:
         return Path(in_prefix)
     prefix = region.dir(ds) / name
@@ -1030,7 +1030,7 @@ def _base_fic(ds, region, decodes, refresh):
     """(prefix of the annotated molecule TSV of a region, meta) on the fic route; prefix None in dry-run.
     Without decodes the tiled molecules themselves (an ROI extract, or the run's file for the whole Sample).
     meta: {route, tiled, decodes {decode id: prefix}, pixel_res_override}. Records the run files read
-    (ds.tiled_prefix / ds.pixel_decode). Ported from miniagent molecules.py _base_fic."""
+    (ds.tiled_prefix / ds.pixel_decode). Ported from the earlier analysis code _base_fic."""
     tiled = ds.tiled_prefix()
     if tiled is None:
         raise UserFixableError(f"{ds.name}/{ds.sample}: no molecule file {ds.fic_sample}.tiled.tsv in the FICTURE2 "
@@ -1742,7 +1742,7 @@ def load_decode(ds, layer, bbox=None, rois=None, refresh=False, source="auto"):
     The molecule table of load_molecules restricted to the layer, on either Route (choose_source): rows are every
     molecule of the region, those the decode left unlabelled included (K = -1, P = 0), so load_decode and
     load_molecules give the same rows. df.attrs as load_molecules, plus 'rows' = 'molecules'. Raw (fic)
-    coordinates do not join with PMTiles ones: compare attrs['coord_mode']. Ported from miniagent molecules.py
+    coordinates do not join with PMTiles ones: compare attrs['coord_mode']. Ported from the earlier analysis code
     load_decode."""
     ly = layer if isinstance(layer, laymod.Layer) else laymod.resolve(ds, layer)
     if ly.kind != "decode":
@@ -2024,7 +2024,7 @@ def load_hexes(ds, rois=None, model=None, bbox=None, refresh=False, source="auto
     tile edge may then be misplaced or merged with a neighbour. The hexagon PMTiles is the Catalog's pmtiles.hex, else
     pmtiles.hex_coarse (said once in the log); pmtiles.hex_fine (hexagons that overlap) is never read
     (Dataset.hex_pmtiles). attrs: model, route, source (the file read), reader
-    ('lite' | 'pmpoint'). Ported from miniagent molecules.py load_hexes; one row per hexagon since 2026-11-30."""
+    ('lite' | 'pmpoint'). Ported from the earlier analysis code load_hexes; one row per hexagon since 2026-11-30."""
     mid = ds.entry(model)["id"]
     n = ds.n_factors(mid)
     route, local = _hex_route(ds, mid, source)

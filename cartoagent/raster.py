@@ -445,7 +445,7 @@ def raster_resample(ref, bounds, size, out_png, zoom=None, resample="nearest", b
 
 
 # ---------------------------------------------------------------- registration check (`raster register`)
-# Ported from carto-ops-custom scripts/roi_story.py cmd_register: on a grid of windows, cross-correlate the
+# Ported from the earlier analysis code cmd_register: on a grid of windows, cross-correlate the
 # transcript density with the raster image (H&E inverted) and record where the image sits relative to the
 # transcripts (image = transcripts + (dx, dy)); fit dx and dy as linear in (x, y). Image matching only, no
 # statistics. Changes from the source: the score is the windowed Pearson correlation at the peak (the source

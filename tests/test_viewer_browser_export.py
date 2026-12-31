@@ -24,7 +24,9 @@ from pathlib import Path
 
 import pytest
 
-DATASET = "xenium-human-kidney-igan-bull2024-20260516"      # public, on CartoStore
+from helpers.live import BULL2024
+
+DATASET = BULL2024                 # public, on CartoStore (the id is kept in tests/helpers/live.py)
 FRAME = [600.0, 3000.0, 1400.0, 3500.0]                     # Catalog µm
 SCALE = 1.25                                                # µm per pixel: the static image is 640 x 400
 MAPS = "(window.__cartoagentMaps || [])"

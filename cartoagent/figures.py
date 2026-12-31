@@ -1,20 +1,19 @@
 """Figures at print size: fonts, panel letters, pages laid out in millimetres, and the figures manifest of a Runbook.
 
-Five parts, the first four ported from carto-ops-custom (scripts/figtext.py, figure_composite.py, paper_style.py,
-paper_build.py):
+Five parts, the first four ported from the earlier analysis code:
 
-- Fonts and text in points at print (figtext): `font_file()` finds Arial, else Liberation Sans, else the DejaVu Sans
+- Fonts and text in points at print (text part): `font_file()` finds Arial, else Liberation Sans, else the DejaVu Sans
   that ships with matplotlib, and never stops when Arial is missing; `font_record()` says what was used, for the
   provenance. `pil_font`, `wrap`, `line_h`, `legend_row`, `split_long_words`, `legend_bar_row` lay text out on a
   Pillow page; `letter_name` / `letter_index` give panel letters A ... Z, AA, AB ...
-- Pillow pages with live PDF text (figure_composite): `Recorder` draws on a Pillow image and keeps every text,
+- Pillow pages with live PDF text (composite part): `Recorder` draws on a Pillow image and keeps every text,
   rectangle, polygon and pasted image; `vector_pdf` writes the same page as a PDF at print size whose text stays
   text (TrueType embedded, pdf.fonttype 42) and whose images are placed without resampling.
-- Matplotlib pages in millimetres (paper_style): `setup()` sets the print style (one sans-serif family, editable text
+- Matplotlib pages in millimetres (style part): `setup()` sets the print style (one sans-serif family, editable text
   in PDF and SVG, fixed SVG ids); `Page` is a figure w x h mm with the origin at the top left (tile, axes, text,
   save); `save_exact` writes .png/.pdf[/.svg] with the same bytes on every run (no creation date, SVG ids from
   content). Helpers: dark_axes, image_axes, chip_legend, inline_legend, text_mm, scalebar, page_scalebar.
-- The figures manifest (paper_build): figures by id, never by number (main figures numbered in manifest order, a
+- The figures manifest (manifest part): figures by id, never by number (main figures numbered in manifest order, a
   supplementary figure takes S + its main figure's number), their parts and build commands, stale detection from
   the inputs' hashes, print checks measured with pypdf (size, vector text >= min_pt, images >= min_dpi), assembly of
   every page into one PDF with pypdf, and legends with {fig:ID} / {fig:ID:B} references resolved.
@@ -47,7 +46,7 @@ MM_PT = 72 / 25.4          # points per millimetre
 MM_IN = 1 / 25.4           # inches per millimetre
 
 
-# ================================================================ fonts and text (figtext)
+# ================================================================ fonts and text (text part)
 
 FONT_FAMILIES = ("Arial", "Liberation Sans", "DejaVu Sans")   # first installed wins; DejaVu ships with matplotlib
 _FONT_FILES = {
@@ -62,7 +61,7 @@ FONT_DIRS = ("/usr/share/fonts/truetype/msttcorefonts", "/usr/share/fonts/truety
              os.path.expanduser("~/Library/Fonts"), os.path.expanduser("~/.fonts"),
              os.path.expanduser("~/.local/share/fonts"), "C:/Windows/Fonts")
 
-# point sizes at print (figtext.PT)
+# point sizes at print (the text part's PT)
 PT = {"title": 8, "label": 7, "note": 6, "legend": 7, "scalebar": 6}
 
 
@@ -236,7 +235,7 @@ def letters_from(first, n):
     return [letter_name(i0 + i, lower=lower) for i in range(n)]
 
 
-# ================================================================ Pillow pages with live PDF text (figure_composite)
+# ================================================================ Pillow pages with live PDF text (composite part)
 
 class Recorder:
     """ImageDraw stand-in for a Pillow page that also keeps every text, rectangle, polygon and pasted image in
@@ -330,7 +329,7 @@ def nice_bar(max_um):
     return 50
 
 
-# ================================================================ matplotlib pages in millimetres (paper_style)
+# ================================================================ matplotlib pages in millimetres (style part)
 
 LETTER, LABEL, TXT, SMALL, TINY = 13.0, 7.5, 6.5, 6.0, 5.5     # point sizes at print
 WHITE, MUTED, GRID, TILE = "#f2f2f2", "#a6a6a6", "#3a3a3a", "#000000"
@@ -804,7 +803,7 @@ def page_top(P, tagged=True):
     return margins(P["margin_mm"])["top"] + P["header_mm"] + gap
 
 
-# ================================================================ the figures manifest (paper_build)
+# ================================================================ the figures manifest (manifest part)
 
 MANIFEST_NAME = "figures.yaml"
 OUT_DIR = "results/figures"                         # record, status, assembled PDF, legends, proofs

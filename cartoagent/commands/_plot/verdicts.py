@@ -12,7 +12,7 @@ Input: OUT.verdicts.tsv of `cartoagent annotate verify --merge` (or its OUT.agre
 Counts are read from the table (annotate.verify.confusion); the subtitle is derived from the matrix itself. Writes
 PREFIX.verdicts.vs_<vs>.pdf/.png, .caption.md, .message.md and .plot.provenance.json.
 
-Ported from carto-ops scripts/factor_vet_figs.py (fig_agreement); see PROVENANCE.tsv.
+Ported from the earlier analysis code (fig_agreement); see PROVENANCE.tsv.
 """
 
 import logging

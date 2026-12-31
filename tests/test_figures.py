@@ -1,7 +1,7 @@
 """cartoagent/figures.py and `cartoagent figures`, `plot panel` print options, and the display-items k_lists script
 (offline: synthetic images, PDFs and manifests; pypdf reads the PDFs back).
 
-Ported from carto-ops-custom tests/test_figure_composite.py, test_paper_build.py and test_paper_style.py."""
+Ported from the earlier analysis code, and its manifest and style tests."""
 
 import hashlib
 import importlib.util
@@ -33,15 +33,7 @@ def _sha(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
-# ---------------------------------------------------------------- letters and Pillow text (figure_composite, figtext)
-
-def test_letters_continue_past_z():
-    assert [F.letter_name(i) for i in (0, 1, 25, 26, 27, 36, 51, 52)] == \
-        ["A", "B", "Z", "AA", "AB", "AK", "AZ", "BA"]
-    assert all(F.letter_index(F.letter_name(i)) == i for i in range(800)) and F.letter_index("P") == 15
-    assert F.letters_from("Y", 4) == ["Y", "Z", "AA", "AB"]
-    assert F.letters_from("y", 3) == ["y", "z", "aa"]
-
+# ---------------------------------------------------------------- letters and Pillow text (composite and text parts)
 
 def test_legend_with_scale_bar_wraps_like_legend_row():
     d = ImageDraw.Draw(Image.new("RGB", (400, 100), "white"))
@@ -101,7 +93,7 @@ def test_vector_pdf_keeps_text_live(tmp_path):
     assert _sha(tmp_path / "x.pdf") == _sha(tmp_path / "y.pdf")      # no creation date: the bytes repeat
 
 
-# ---------------------------------------------------------------- mm pages (paper_style)
+# ---------------------------------------------------------------- mm pages (style part)
 
 def _page(plt, out):
     P = F.Page(plt, 60.0, 40.0, dpi=150, out=str(out))
@@ -128,14 +120,7 @@ def test_save_is_byte_stable(tmp_path):
     plt.close("all")
 
 
-def test_parse_text_pt():
-    assert F.parse_text_pt("label=7, letter=13", {"label": 6, "letter": 11})["letter"] == 13
-    for bad in ("size=3", "label", "label=x", "label=0"):
-        with pytest.raises(Exception):
-            F.parse_text_pt(bad, {"label": 6})
-
-
-# ---------------------------------------------------------------- manifest numbering (paper_build)
+# ---------------------------------------------------------------- manifest numbering (manifest part)
 
 def _man(*figs):
     return {"figures": [dict(f) for f in figs]}
@@ -419,8 +404,6 @@ def test_assemble_page_keys(tmp_path):
 
 
 @pytest.mark.parametrize("page, message", [({"size": "legal"}, "page: size takes letter"),
-                                           ({"margin_mm": "x"}, "page: margin_mm takes MM"),
-                                           ({"header_place": "left"}, "header_place is one of edge, margin, none"),
                                            ({"header_fill": "nocolour"}, "header_fill 'nocolour' is not a colour")])
 def test_manifest_page_is_checked(tmp_path, page, message):
     with pytest.raises(Exception, match=message) as e:

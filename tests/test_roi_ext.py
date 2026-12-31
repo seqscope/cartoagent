@@ -366,7 +366,7 @@ def test_roi_detect_window_genes(ca, synth, tmp_path, fake_draw):  # noqa: F811
     props = json.loads(Path(f"{out}.roi_01.geojson").read_text())["geometry"]["properties"]
     assert props["target"] == "genes" and props["genes"] == "G5"
     step = {g["key"]: g for g in p["result"]["gates"]}["window_step_um"]
-    assert step["class"] == "CONVENTION" and "50 µm" in step["provenance"]   # not field_pick's own bins
+    assert step["class"] == "CONVENTION" and "50 µm" in step["provenance"]   # not the earlier field pick's own bins
 
     base = ("roi", "detect", "-d", synth, "-m", "t12-f6", "--shape", "window", "--size", "100,100",
             "--no-overview", "-o", tmp_path / "x")

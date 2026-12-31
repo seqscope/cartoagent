@@ -45,7 +45,7 @@ Routes (--source, docs/adr/0010; `route` in summary.tsv and the provenance):
            has are the molecule route's (checked on a Xenium run: identical per cell x gene); --source pmtiles
            builds the table from every cell.
   auto (default) is fic for `--whole` without --bin-um, --zoom or -l when the Run directory has the sptsv, else
-  pmtiles. (Ported from miniagent commands/sc.py; labels and checks as there.)
+  pmtiles. (Ported from the earlier analysis code; labels and checks as there.)
 """
 
 import gzip
@@ -712,7 +712,7 @@ def _all_cells(ds, filt, chunk=5_000_000):
 
 def convert_sample_sptsv(ds, args, d, settings, t0):
     """OUT/<sample>/ from the Run directory's sptsv (spatula sptsv2mex); returns (summary row, label counts,
-    outputs), or (None, None, []) in dry-run. Ported from miniagent commands/sc.py convert_sample / _cell_table /
+    outputs), or (None, None, []) in dry-run. Ported from the earlier analysis code convert_sample / _cell_table /
     _verify (here: barcodes and genes sorted, genes without counts and cells below --min-tx dropped, mismatches are
     exit 5)."""
     cm = ds.cell_entry(args.cell_model)["id"]

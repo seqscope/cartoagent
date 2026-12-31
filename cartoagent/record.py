@@ -6,9 +6,9 @@ Such a step must be a saved Python script that writes a record through this modu
 
     from cartoagent import record
 
-    record.write("results/figs/fig2a",                       # writes results/figs/fig2a.provenance.json
+    record.write("results/maps/panel_a",                     # writes results/maps/panel_a.provenance.json
                  inputs=["results/maps/a.png", "names/kid.t12-f48.tsv"],
-                 outputs=["results/figs/fig2a.png"],
+                 outputs=["results/maps/panel_a.png"],
                  params={"dpi": 300},
                  script=__file__)
 

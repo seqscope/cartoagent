@@ -34,7 +34,7 @@ You say it in words; you never give a folder.
 | You say | Command | Folder |
 |---|---|---|
 | "start a personal Runbook X" | `runbook new X --personal` | `personal/X/` |
-| "start a group Runbook X in cartoagent-seqscope" | `runbook new X --group cartoagent-seqscope` | `groups/cartoagent-seqscope/runbooks/X/` |
+| "start a group Runbook X in lab-runbooks" | `runbook new X --group lab-runbooks` | `groups/lab-runbooks/runbooks/X/` |
 | "start a Runbook X" (tier not said) | `runbook new X` | the Workspace has no group repository: `personal/X/`, with a note on how to share it later; it has one: the agent asks you (exit 3 lists `--personal` and each `--group`) |
 | "this analysis is public" | `runbook new X --public` | `<checkout>/runbooks/X/` |
 

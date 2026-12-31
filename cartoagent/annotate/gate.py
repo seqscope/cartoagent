@@ -49,16 +49,16 @@ never an automatic change.
                 pairs naming T in the region's sections and the Marker reference's `adjacent` pairs naming T (read
                 both ways), less those absent or not in field in every one of its sections. Two regions of one
                 layer touch when their polygons lie within `touch_um` micrometres and they share a section
-                (shapely; this replaces carto-ops qc_checks.hex_graph). A region whose layer holds a region carrying
+                (shapely; this replaces the earlier qc_checks.hex_graph). A region whose layer holds a region carrying
                 an expected neighbour (its term or a child of it), none of which it touches, gets the warning `no
                 expected neighbour touches`; with no carrier in the layer the check is `untestable`. A warning,
                 never a reject.
 
 Values (docs/adr/0006-parameter-files.md): persist (Parameter-file key gate.persist_passes) defaults to 2, INHERITED
-from the carto-ops pup / MOSTA profiles (DRAFT there); touch_um (gate.touch_um) has no default: it depends on the
+from the earlier pup / MOSTA profiles (DRAFT there); touch_um (gate.touch_um) has no default: it depends on the
 partition's geometry, and --adjacency without it exits 4.
 
-Ported from carto-ops cartoops/anatomy_gate.py; see PROVENANCE.tsv.
+Ported from the earlier analysis code; see PROVENANCE.tsv.
 """
 
 import logging
@@ -87,7 +87,7 @@ FIELDS = ("section", "plane", "stage", "present", "absent", "not_in_field", "not
 STATUSES = ("present", "absent", "not_in_field", "not_identified")
 CHECK_EV = re.compile(r"^term=(.+?) \| ")              # the term of an anatomy-gate check's evidence
 PERSIST = 2
-PERSIST_PROVENANCE = ("INHERITED: carto-ops anatomy_gate.persist_passes = 2 (pup_xenium5k and mosta_stereoseq "
+PERSIST_PROVENANCE = ("INHERITED: the earlier anatomy_gate.persist_passes = 2 (pup_xenium5k and mosta_stereoseq "
                       "profiles, DRAFT there)")
 
 

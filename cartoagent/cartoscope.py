@@ -256,7 +256,7 @@ def stage_rois(ds, roi_paths, out_dir, group=None, color=None, zoom=None, js_dir
     if group is not None:
         group = str(group).strip().strip("/")
         if not group or re.search(r"\s", group):
-            raise UserFixableError(f"--group {group!r}: give a short token without spaces (e.g. pv0904)")
+            raise UserFixableError(f"--group {group!r}: give a short token without spaces (e.g. review1)")
     rois = []
     for p in roi_paths:
         rois += [(Path(p), r) for r in R.load_rois(p)]
@@ -389,7 +389,7 @@ def _parse_opts(spec, what):
     kind, colon, name = head.partition(":")
     if not colon or not name.strip():
         raise UserFixableError(f"{what} {spec!r}: expected KIND:NAME[,options] (e.g. bg:dapi or "
-                               "factor:t18-f192,mode=RAW_PIXEL,subset=42+48,hide)")
+                               "factor:t12-f48,mode=RAW_PIXEL,subset=3+7,hide)")
     opts = {}
     while rest:
         if rest.startswith("label="):
@@ -531,7 +531,7 @@ def parse_gene_group(spec, radius=None, ds=None):
     gene list when it has one."""
     m = _GENE_RE.match(str(spec).strip())
     if not m:
-        raise UserFixableError(f"--genes-over {spec!r}: expected GROUP=G1+G2:#RRGGBB (e.g. 'Osteoclast=Ctsk+Acp5:"
+        raise UserFixableError(f"--genes-over {spec!r}: expected GROUP=G1+G2:#RRGGBB (e.g. 'Bcell=MS4A1+CD79A:"
                                "#FFE598')")
     genes = [g.strip() for g in m.group("genes").split("+") if g.strip()]
     if not genes:

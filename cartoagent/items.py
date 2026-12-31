@@ -1055,7 +1055,7 @@ _SENTENCE_END = re.compile(r"(?<!\bFig)(?<!\bSupp)(?<!\be\.g)(?<!\bi\.e)(?<!\bvs
 
 def _title(caption):
     """What the image shows, for the note: the first sentence of the caption's first paragraph that is not a
-    heading (a heading such as 'Fig. 1e: caption (DRAFT)' says nothing about the image), without a short bold panel
+    heading (a heading such as 'Fig. 3B: caption (DRAFT)' says nothing about the image), without a short bold panel
     label ('**e.**') or markdown emphasis; the heading only when the caption has nothing else."""
     try:
         text = Path(caption).read_text(encoding="utf-8")

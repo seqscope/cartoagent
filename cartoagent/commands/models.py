@@ -12,7 +12,7 @@ Outputs (OUT = -o):
                        new, cell fates and split classes (--cells), and the step rule's judgement of the steps it took
   OUT.factors.tsv      one row per factor: mass, eff_genes, coherence, noise flags, twins, xk, best r, class
   OUT.splits.tsv       --cells: each extra child of a SPLIT with its mixing index and class
-  OUT.sensitivity.tsv  --cells: the step rule's choice on ms_ksel's 27-setting grid
+  OUT.sensitivity.tsv  --cells: the step rule's choice on the earlier ksel script's 27-setting grid
   OUT.models-qc.provenance.json
 
 Cells and values that were not measured read 'not measured' and are listed in the result's `not_measured`.
@@ -32,11 +32,11 @@ from cartoagent.tsv import read_tsv, write_tsv
 log = logging.getLogger("cartoagent")
 
 START = ("No default: a value set on one or two other datasets is not a default for yours. Give it here or as "
-         "{mod}.{key} in --params; the carto-ops starting value ({src}) is in the repository's {example}")
+         "{mod}.{key} in --params; the earlier starting value ({src}) is in the repository's {example}")
 
 
 def _h(key, what):
-    """Flag help: no default, and where the carto-ops starting value came from (and on what it was checked)."""
+    """Flag help: no default, and where the earlier starting value came from (and on what it was checked)."""
     prov = MQ.REQUIRED_KEYS[key]
     parts = [x.strip() for x in prov.split(";")]
     parts = [x[len("starting value, "):] if x.startswith("starting value, ") else x for x in parts
@@ -79,12 +79,12 @@ def register(subparsers):
                "up from the smallest K, each larger K against the last accepted one; accept it when real gain (new "
                "substantial factors + separate-cell children) >= min_gain and >= same-cell partitions, lost "
                "substantial mass <= max_lost and every Sample keeps >= 1 - max_ghost of its molecules on substantial "
-               "factors. As in ms_ksel, the K rules do not gate the step rule unless --gate-k-rule is given; their "
+               "factors. As in the earlier ksel script, the K rules do not gate the step rule unless --gate-k-rule is given; their "
                "verdicts are reported next to it. Screen (--quick): "
                "every Sample >= min_coverage on informative factors, then most informative, then the smallest K "
                f"within keep_frac. Thresholds have no default (one Parameter file module, {MQ.MODULE}: "
                f"{', '.join(MQ.REQUIRED_KEYS)}); a run without them exits 4 and names every missing one. The "
-               f"carto-ops starting values, with where each came from, are in the repository's {MQ.EXAMPLE}: "
+               f"the earlier starting values, with where each came from, are in the repository's {MQ.EXAMPLE}: "
                f"`cartoagent params init --from {MQ.EXAMPLE} -o PARAMS.yaml`, review each value, then pass "
                f"--params PARAMS.yaml. Generic values keep a default: {', '.join(MQ.CODE_DEFAULTS)}.")
     add_dataset_args(p, model=False, roi=True, positional=True)
@@ -104,7 +104,7 @@ def register(subparsers):
                         "Sample")
     p.add_argument("--gate-k-rule", action="store_true",
                    help="--cells: never accept a K that fails the programs (K_fine) rule, and start the step walk at "
-                        "the smallest K that passes it. Off by default, as in ms_ksel: the K rules only report")
+                        "the smallest K that passes it. Off by default, as in the earlier ksel script: the K rules only report")
     p.add_argument("--quick", action="store_true",
                    help="model matrices and published pseudobulk only (no hexagons, no cells): the screen")
     p.add_argument("--artefact", default=None, metavar="GENE,GENE",

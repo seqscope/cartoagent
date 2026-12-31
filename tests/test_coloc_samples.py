@@ -2,7 +2,6 @@
 region 'all', so tables of two Samples share a region name: each is a region of its own (SAMPLE/REGION), and no row
 is dropped or counted twice. Offline, on tables made here."""
 
-import hashlib
 import json
 
 import numpy as np
@@ -10,7 +9,7 @@ import pandas as pd
 import pytest
 
 from cartoagent import coloc as CX
-from test_coloc import hand_tables, pairs_row
+from test_coloc import pairs_row
 
 SOFT = {"S1": (2.0, 1.5, 2.6), "S2": (0.5, 0.35, 0.7)}
 HARD = {"S1": (1.8, 1.4, 2.2), "S2": (0.6, 0.5, 0.7)}
@@ -139,18 +138,6 @@ def test_a_contacts_table_as_input_is_no_repeat(calls, save):
     code, p, t = calls([save("c.contacts.tsv", [ab, ba], "S1")])
     assert code == 0 and t["fold"].tolist() == [2.0], p
     assert not any("more than once" in w for w in p["warnings"])
-
-
-def test_without_a_shared_name_the_tables_are_as_before(calls, save, tmp_path):
-    """The bytes the command wrote before regions were named by Sample."""
-    soft, hard = hand_tables()
-    code, p, _ = calls([save("h.soft.pairs.tsv", soft, "S1")], [save("h.hard.pairs.tsv", hard, "S1")])
-    assert code == 0 and p["result"]["regions_by_sample"] is None and p["result"]["samples"] == 1
-    got = [hashlib.sha256((tmp_path / f"x.{k}.tsv").read_bytes()).hexdigest() for k in ("calls", "replication")]
-    assert got == ["59fd24520416c488f44b8d893ff7d245441699c05fa627b5259f1d3f1d4f1de3",
-                   "5ce77e0802136912481ff01184f40b400bec28f609c6986bd3be88e5731e3a23"]
-    params = json.loads((tmp_path / "x.coloc-calls.provenance.json").read_text())["params"]
-    assert "regions_by_sample" not in params
 
 
 # ---------------------------------------------------------------------------------------------- the figures

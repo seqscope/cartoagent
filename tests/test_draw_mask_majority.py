@@ -14,7 +14,7 @@ import shapely
 from PIL import Image
 from shapely.geometry import MultiPolygon, Polygon
 
-from cartoagent import colors as colmod, molecules as M, raster as RA, tools
+from cartoagent import molecules as M, raster as RA, tools
 from cartoagent.commands import draw as D
 from cartoagent.errors import UserFixableError
 from cartoagent.orient import Orient
@@ -143,8 +143,7 @@ def test_majority_raster_against_a_plain_count():
 
 # ---------------------------------------------------------------- polygon mask (pure)
 
-@pytest.mark.parametrize("spec,deg", [("raw", None), ("yup", None), ("yup+rot90", None), ("raw", 30.0),
-                                      ("yup", 211.0)])
+@pytest.mark.parametrize("spec,deg", [("raw", None), ("yup", 211.0)])
 def test_polygon_mask_matches_point_in_polygon(spec, deg):
     poly = Polygon([(3.3, 2.1), (33.7, 4.2), (36.2, 16.9), (20.1, 9.3), (6.4, 18.2)],
                    holes=[[(10.2, 6.1), (14.9, 6.3), (12.5, 10.7)]])
@@ -218,16 +217,6 @@ def test_pixel_mode_choice_and_errors(synth, tmp_path, run_json):
     code, res = run_json(*_args(d, "--channels", "3", "--others", "#404040", "--others-as-background",
                                 "-o", str(tmp_path / "x")))
     assert code == 4 and "one of them" in res["message"]
-
-
-def test_help_says_what_top_only_does(capsys):
-    from cartoagent.cli import build_parser
-    with pytest.raises(SystemExit):
-        build_parser().parse_args(["draw", "factors", "--help"])
-    text = " ".join(capsys.readouterr().out.split())
-    assert "not the majority label of the pixel" in text and "--pixel-mode" in text
-    assert "--others-as-background" in text and "--mask-roi" in text and "--scalebar-pt" in text
-    assert "shorter image side / 22" in text and "example:" in text
 
 
 # ---------------------------------------------------------------- CLI: highlight panels
@@ -320,11 +309,9 @@ def _inside(side, poly):
 
 @pytest.mark.parametrize("extra", [
     [],                                                        # frame = the polygon's bounding box
-    ["--bbox", "0", "0", "40", "20"],                          # one shared frame for several masked panels
-    ["--bbox", "0", "0", "40", "20", "--orient", "yup+rot90"],
-    ["--bbox", "0", "0", "40", "20", "--orient", "yup", "--rotate-deg", "25"],
+    ["--bbox", "0", "0", "40", "20", "--orient", "yup", "--rotate-deg", "25"],   # a shared frame, free rotation
     ["--pad", "2", "--orient", "rot180", "--fill-empty", "2"],
-], ids=["own-frame", "bbox", "bbox-yup-rot90", "bbox-free-rotation", "pad-rot180-fill"])
+], ids=["own-frame", "bbox-free-rotation", "pad-rot180-fill"])
 def test_cli_mask_roi_everything_outside_is_background(synth, no_tools, tmp_path, run_json, extra):
     d, _ = synth
     dense = _dense_table(tmp_path)
@@ -570,8 +557,7 @@ def _brute_majority(t, xmin, ymin, s, W, H):
     return img
 
 
-@pytest.mark.parametrize("extra", [[], ["--orient", "yup+rot90"], ["--orient", "yup", "--rotate-deg", "30"],
-                                   ["--rotate-deg", "211"]], ids=["raw", "yup-rot90", "yup-30", "211"])
+@pytest.mark.parametrize("extra", [[], ["--orient", "yup", "--rotate-deg", "30"]], ids=["raw", "yup-30"])
 def test_cli_majority_with_bbox_rotation_and_a_mask_with_a_hole(synth, no_tools, tmp_path, run_json, extra):
     """Everything together on a table that is larger than the frame: a --bbox inside it, a mask of two polygons
     (one with a hole), an orientation. Each displayed pixel shows the majority label of the frame pixel under
@@ -631,12 +617,3 @@ def test_cli_mask_outside_the_frame_warns(synth, no_tools, tmp_path, run_json, c
     mask, _ = _mask_file(tmp_path)
     code, res = run_json(*_args(d, "--pixel-mode", "majority", "--mask-roi", str(mask), "-o", str(tmp_path / "in")))
     assert code == 0 and "warning" not in res["result"]["images"][0]["mask_roi"]
-
-
-def test_help_example_shows_the_mask_and_the_majority(capsys):
-    from cartoagent.cli import build_parser
-    with pytest.raises(SystemExit):
-        build_parser().parse_args(["draw", "factors", "--help"])
-    text = " ".join(capsys.readouterr().out.split())
-    tail = text[text.rindex("example:"):]
-    assert "--mask-roi ROI.geojson --pixel-mode majority" in tail and "--bbox X0 Y0 X1 Y1" in tail

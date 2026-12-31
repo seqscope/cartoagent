@@ -1,7 +1,7 @@
 # Group repositories
 
 A group repository is a **private GitHub repository** that one group or project uses to share its Runbooks, for
-example `seqscope/cartoagent-seqscope`. Each member clones it into their Workspace at
+example `<your-org>/lab-runbooks`. Each member clones it into their Workspace at
 `<workspace>/groups/<repository>/`; its Runbooks live in `runbooks/<name>/` inside it. The three tiers are described
 in [Personal, group and public Runbooks](../concepts/private-public.md).
 
@@ -39,7 +39,7 @@ git -C groups/<repository> push                 # share your commits (the first 
 git -C groups/<repository> pull --ff-only       # bring in the other members' work
 ```
 
-With the agent you ask in words: *"start a group Runbook called kidney-igan in cartoagent-seqscope"*, *"share
+With the agent you ask in words: *"start a group Runbook called kidney-igan in lab-runbooks"*, *"share
 my-draft with the group"*, *"commit kidney-igan"*. The agent commits **only when you ask**, and only group Runbooks; it
 never pushes or pulls, and gives you the commands when you ask how. `runbook commit` runs `runbook check` first and
 refuses a Runbook with errors (a file over 100 MB, for example).

@@ -27,7 +27,7 @@ from cartoagent.tsv import write_tsv
 
 log = logging.getLogger("cartoagent")
 
-SCORE_ZOOM = 13    # carto-ops-custom gene_locate.py score default ("fast, subsampled")
+SCORE_ZOOM = 13    # the earlier analysis code score default ("fast, subsampled")
 ENRICH_ZOOM = 14   # a coarse default: whole-Sample reads at the max zoom took over 30 min on large boxes
 ZOOM_HELP = ("tile zoom to read molecules at, or 'max' for every molecule. Lower zooms are thinned when the PMTiles "
              "are built (densest areas first), so the default reads a SUBSAMPLE: fast, and fine for ratios over "
@@ -69,7 +69,7 @@ def register(subparsers):
                    help="Datasets: Aliases, CartoStore ids, Catalog paths or URLs")
     _common(s, genes_required=True)
     s.add_argument("--bin", type=float, default=None,
-                   help="bin side in µm (default 50, as carto-ops gene_locate scored genes; or genes.score_bin_um "
+                   help="bin side in µm (default 50, as the earlier gene locate script scored genes; or genes.score_bin_um "
                         "in --params)")
     s.add_argument("--zoom", default=str(SCORE_ZOOM), help=f"{ZOOM_HELP} (default {SCORE_ZOOM})")
     s.add_argument("--refresh", action="store_true", help="re-extract even when cached")
@@ -103,22 +103,22 @@ def register(subparsers):
     e.add_argument("--bbox", help="mask mode: xmin,ymin,xmax,ymax in reference µm (default: the whole Sample)")
     e.add_argument("--quantile", type=float, default=None,
                    help="mask mode: mask bins are those at or above this quantile of the marker's bin counts over "
-                        "tissue bins. No default: carto-ops-custom gene_enrich.py used 0.97, tuned for the kidney "
+                        "tissue bins. No default: the earlier analysis code used 0.97, tuned for the kidney "
                         "glomerulus marker NPHS2 on one Dataset, a starting point to check against the mask share "
                         "it reports. Or genes.mask_quantile in --params; with neither, mask mode exits 4")
     e.add_argument("--bin", type=float, default=None,
-                   help="mask mode: bin side in µm (default 20, inherited from carto-ops gene_enrich; or "
+                   help="mask mode: bin side in µm (default 20, inherited from the earlier gene enrichment script; or "
                         "genes.mask_bin_um in --params)")
     e.add_argument("--min-reference", type=float, default=None,
                    help="mask mode: rank only genes with at least this many molecules read in the reference "
-                        "(default 30, inherited from carto-ops gene_enrich; or genes.mask_min_reference in --params)")
+                        "(default 30, inherited from the earlier gene enrichment script; or genes.mask_min_reference in --params)")
     e.add_argument("--genes", "-g", metavar="G1,G2|@FILE",
                    help="only these genes (default every gene: of the reference in ROI mode, of the panel found in "
                         "the reference in mask mode)")
     e.add_argument("--top", type=int, default=25, help="genes shown in the summary (default 25); the TSV holds all")
     e.add_argument("--min-roi", type=float, default=10,
                    help="ROI mode: the summary shows genes with at least this many ROI molecules (default 10: "
-                        "INHERITED, carto-ops-custom gene_enrich.py --min-roi; display only, the TSV holds every "
+                        "INHERITED, the earlier analysis code --min-roi; display only, the TSV holds every "
                         "gene)")
     e.add_argument("--zoom", default=str(ENRICH_ZOOM), help=f"{ZOOM_HELP} (default {ENRICH_ZOOM})")
     e.add_argument("--refresh", action="store_true", help="re-extract even when cached")
@@ -222,7 +222,7 @@ def run_score(args):
     zoom = G.parse_zoom(args.zoom)
     P = params.from_args(args)
     bin_um = float(P.get("genes", "score_bin_um", flag="--bin", default=50.0,
-                         provenance="CONVENTION: carto-ops-custom gene_locate.py score bins (50 µm)"))
+                         provenance="CONVENTION: the earlier analysis code score bins (50 µm)"))
     rows, inputs, missing = [], {"datasets": list(args.datasets), "sources": {}}, {}
     dry = tools.is_dry_run()
     for ref in args.datasets:
@@ -376,12 +376,12 @@ def _enrich_roi(args, ds, zoom, wanted, totals, panel_counts, same, inputs):
 
 
 def _enrich_mask(args, P, ds, zoom, wanted, ref_table, panel_table, same, inputs):
-    # TUNED on one kidney Dataset (NPHS2, carto-ops-custom gene_enrich.py 0.97): no code default (ADR 0006)
+    # TUNED on one kidney Dataset (NPHS2, the earlier analysis code 0.97): no code default (ADR 0006)
     quantile = float(P.get("genes", "mask_quantile", flag="--quantile"))
     bin_um = float(P.get("genes", "mask_bin_um", flag="--bin", default=20.0,
-                         provenance="INHERITED: carto-ops-custom gene_enrich.py default bin (20 µm)"))
+                         provenance="INHERITED: the earlier analysis code default bin (20 µm)"))
     min_ref = float(P.get("genes", "mask_min_reference", flag="--min-reference", default=30,
-                          provenance="INHERITED: carto-ops-custom gene_enrich.py (genes with < 30 reference "
+                          provenance="INHERITED: the earlier analysis code (genes with < 30 reference "
                                      "molecules skipped)"))
     ref_genes = list(ref_table["gene"].astype(str))
     found_m, _ = G.match_genes([args.mask_gene], ref_genes)

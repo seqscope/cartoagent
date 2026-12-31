@@ -8,7 +8,7 @@ history shows where each label came from.
 Sources (--from):
   catalog        the Catalog's manual alias table, else its AI alias table (draft by nature)
   NAMES.tsv      a Names table (K name status ...); rejected rows are not carried
-  VERDICTS.tsv   a verdicts table: OUT.verdicts.tsv of `annotate verify`, carto-ops' verdicts_<arm>.tsv, or a
+  VERDICTS.tsv   a verdicts table: OUT.verdicts.tsv of `annotate verify`, the earlier analysis's verdicts_<arm>.tsv, or a
                  prior verdict table (factor verdict verified_alias current_alias overturned source)
 
 Each factor's label is recorded with confidence 'inherited' and an evidence line that is an ingestion record (not a
@@ -21,7 +21,7 @@ Nothing is re-adjudicated: verdicts and names are carried unchanged. A factor wi
 stored. -o PREFIX also writes PREFIX.ingest.tsv in the verdicts-table shape with the provenance column. The
 labels do not become approved names: approval stays with `cartoagent names approve` on the user's word.
 
-Ported from carto-ops scripts/factor_ingest_prior.py (build, self_check); see PROVENANCE.tsv.
+Ported from the earlier analysis code (build, self_check); see PROVENANCE.tsv.
 """
 
 import logging
@@ -52,7 +52,7 @@ def register(sub):
     p.add_argument("--layer", "-l", required=True, type=stripped, help="Layer (model) whose labels are inherited")
     p.add_argument("--from", dest="source", required=True, metavar="catalog|NAMES.tsv|VERDICTS.tsv",
                    help="where the inherited labels come from: 'catalog' (manual alias, else AI alias), a Names "
-                        "table, or a verdicts table (annotate verify's OUT.verdicts.tsv, carto-ops verdicts or prior "
+                        "table, or a verdicts table (annotate verify's OUT.verdicts.tsv, the earlier verdicts or prior "
                         "verdict tables)")
     p.add_argument("--audit", metavar="AGREEMENT.tsv",
                    help="an audit of some of the inherited verdicts (columns K or factor, agree 1/0, optional prior "

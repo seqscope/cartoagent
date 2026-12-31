@@ -18,7 +18,7 @@ or its raw panel counts (genes_bin_counts.json; --source raw). Writes
                         Sample publishes the same pooled table, or none, the per-Sample model pseudobulk is used and
                         only a relative call is possible
 plus <out>.samples.provenance.json. Values in these tables are evidence for a Sample sheet, never Catalog facts:
-write what you conclude into the Sample sheet with its basis. Ported from carto-ops-custom ms_bulk_markers.py.
+write what you conclude into the Sample sheet with its basis. Ported from the earlier analysis code.
 """
 
 import logging
@@ -61,17 +61,17 @@ def register(subparsers):
     g = p.add_argument_group("gates (each is also a key of module 'samples' in a Parameter file)")
     g.add_argument("--min-per10k", type=float, default=None,
                    help="a gene is enriched only with at least this many counts per 10k in the Sample (default 2, "
-                        "the ms_bulk_markers.py author's choice)")
+                        "the earlier author's choice)")
     g.add_argument("--male-y-cpm", type=float, default=None,
                    help="raw panel: Y-gene counts per million at or above which a Sample is called male (default "
-                        "5, the ms_bulk_markers.py author's choice)")
+                        "5, the earlier author's choice)")
     g.add_argument("--female-y-cpm", type=float, default=None,
                    help="raw panel: Y cpm below which a Sample is called female (default 0.5, the "
-                        "ms_bulk_markers.py author's choice); between the two the call is 'ambiguous (low Y)'")
+                        "the earlier author's choice); between the two the call is 'ambiguous (low Y)'")
     g.add_argument("--y-relative", type=float, default=None,
                    help="relative call for platforms with a probe background: a 'male' below R x the median Y cpm "
                         "of the upper half of Samples is female; with a pooled or missing raw panel the only call "
-                        "is this relative one. No default (tuned per platform: carto-ops used 0.1 on a Xenium V1 "
+                        "is this relative one. No default (tuned per platform: the earlier analysis used 0.1 on a Xenium V1 "
                         "colorectal panel, ~10 cpm RPS4Y1 background in women, and 0.3 for a pooled CosMx panel); "
                         "without it the rule is not applied")
     params.add_params_arg(p)
@@ -80,11 +80,11 @@ def register(subparsers):
 
 def _gates(P):
     return {"min_per10k": float(P.get("samples", "min_per10k", flag="--min-per10k", default=2.0,
-                                      provenance="DRAFT: carto-ops-custom ms_bulk_markers.py author choice")),
+                                      provenance="DRAFT: the earlier analysis code author choice")),
             "male_y_cpm": float(P.get("samples", "male_y_cpm", flag="--male-y-cpm", default=5.0,
-                                      provenance="DRAFT: carto-ops-custom ms_bulk_markers.py author choice")),
+                                      provenance="DRAFT: the earlier analysis code author choice")),
             "female_y_cpm": float(P.get("samples", "female_y_cpm", flag="--female-y-cpm", default=0.5,
-                                        provenance="DRAFT: carto-ops-custom ms_bulk_markers.py author choice")),
+                                        provenance="DRAFT: the earlier analysis code author choice")),
             "y_relative": P.get("samples", "y_relative", flag="--y-relative", default=params.UNMEASURED)}
 
 

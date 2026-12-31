@@ -23,8 +23,8 @@ Model's K), so no Dataset, path or Factor literal lives in the package. `script 
 Bookmark the user approved.
 
 Burst draw places ROIs with the exact Web-Mercator transform between CartoScope's map coordinates and the Catalog's
-µm. It replaces carto-ops' per-session calibration: drawing a few reference ROIs and fitting the drift is kept as a
-check that should give coefficients near zero, not as a step that sets the transform.
+µm. It replaces the per-session calibration of the earlier analysis code: drawing a few reference ROIs and fitting
+the drift is kept as a check that should give coefficients near zero, not as a step that sets the transform.
 
 **Headless Bookmark read (opt-in).** `cartoagent roi from-bookmark BOOKMARK_ID|URL` reads a saved Bookmark (its
 Dataset, view, layer colours and ROIs) without a browser. CartoScope keeps Bookmarks in its AppSync GraphQL API; one
@@ -38,7 +38,7 @@ The read is inert until the user sets it up. It needs the AppSync endpoint and t
 Any CartoScope visitor can see both values, but they identify CartoScope's own cloud deployment, so they never appear
 in this repository, in provenance files or in Runbooks; a test scans the repository for them. Without them the
 command exits 4 and names the browser route. `cartoagent doctor` says whether the read is configured, without a
-network call. Every output stays local, the written record drops the personal fields (owner, e-mail, author), and a
+network call. Every output stays local, the read asks for no owner or author details, and a
 Bookmark with any ROI stored without geometry exits 5 with nothing written.
 
 This amends [0001](0001-public-catalogs-only.md): besides public Catalogs and the CartoStore index, cartoagent may
@@ -54,7 +54,8 @@ read one more remote source, CartoScope's Bookmark API, anonymously and only whe
   the browser.
 - boto3 or the AWS CLI for signing: rejected; a few dozen lines of standard-library HMAC do it with no new
   dependency.
-- Calibrating burst draw per session (carto-ops): replaced by the exact transform, which needs no reference ROIs.
+- Calibrating burst draw per session, as the earlier analysis code did: replaced by the exact transform, which needs
+  no reference ROIs.
 - Public Bookmarks on request from the agent: rejected; the user makes a Bookmark public in CartoScope by hand.
 
 ## Consequences

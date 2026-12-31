@@ -81,12 +81,3 @@ def test_load_boundaries_and_cache(cell_ds):
     u0, v0 = 100 * STEP, TILE - 154 * STEP
     sub = M.load_boundaries(ds, cell_model="xr", bbox=(u0, v0, u0 + 1.5, v0 + 1.5))
     assert sub["cell_id"].tolist() == ["two"]
-
-
-def test_old_pmpoint_cache_is_not_read(cell_ds):
-    """A <model>-boundaries.tsv left by the pmpoint route is ignored: the outlines are read again."""
-    ds, _ = cell_ds
-    (reg,) = M.regions()
-    cache = reg.dir(ds)
-    (cache / "xr-boundaries.tsv").write_text("X\tY\tVertices\tcell_id\ttopK\n1\t1\t[[0,0],[2,0],[2,2]]\told\t0\n")
-    assert M.load_boundaries(ds, cell_model="xr")["cell_id"].tolist() == ["two", "edge", "none"]

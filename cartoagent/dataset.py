@@ -224,7 +224,7 @@ def parse_cartoscope_link(ref):
         return dict(out, kind="gallery", collection=coll, platform=plat)
     if one("bookmark"):
         return dict(out, kind="bookmark", bookmark=one("bookmark"))
-    m = _EMBEDDED_URL_RE.search(_unquote_all(s))   # a Catalog URL anywhere in the link (ms_init.py fallback)
+    m = _EMBEDDED_URL_RE.search(_unquote_all(s))   # a Catalog URL anywhere in the link (the earlier fallback)
     if m and not CARTOSCOPE_HOST_RE.search(urllib.parse.urlparse(m.group(1)).hostname or ""):
         return dict(out, kind="uri", url=to_s3(m.group(1)).rstrip("/"))
     raise UserFixableError(f"CartoScope link {s} names no Dataset (no uri=, collections= or platform=): copy the "
@@ -1270,7 +1270,7 @@ def _alias_elsewhere_message(spec, found, active=None):
 
 def open_dataset(spec, sample=None, model=None, runbook=None, out=None, remote=None, names=None, draft_names=None):
     """Resolve `spec` (Runbook Alias, Run directory, local Catalog, Catalog URL or CartoStore id; see the module
-    docstring). `remote` is accepted for miniagent compatibility and ignored: the input decides the Access mode.
+    docstring). `remote` is accepted for the earlier compatibility and ignored: the input decides the Access mode.
     names: --names LAYER:TSV items (or {layer: TSV}); draft_names: apply draft rows of Names tables. None takes
     the command's settings (configure_session)."""
     spec = str(spec).strip()          # zsh: D="-d ds"; .. $D passes ' ds' (no word splitting)
@@ -1359,7 +1359,7 @@ class Dataset:
     vs the Catalog id) and `fic` its FicSample (None in AWS Lambda or when the Sample has no FICTURE2 output).
     `access` records the Access mode (see _init_access); `public_hint` is an Alias `public:`."""
 
-    # Catalogs carry no config-defined layers or decodes (a miniagent registry feature, deferred by ADR 0010); kept
+    # Catalogs carry no config-defined layers or decodes (an earlier registry feature, deferred by ADR 0010); kept
     # empty so ported callers need no special case. A Run directory's own further decodes are entries with extra_of.
     extra_layers = {}
     extra_decodes = {}

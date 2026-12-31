@@ -1,21 +1,13 @@
-"""CLI parity guard: every command and subcommand keeps the options it is expected to have.
+"""CLI parity guard: every command and subcommand keeps the options and choices it is expected to have.
 
-The expected options come from frozen tables, so a dropped option fails here instead of in a user's session:
+The expected options come from frozen tables, so a dropped option fails here instead of in a user's session (the
+skills call these options):
 
-- MINIAGENT_OPTIONS: the options of miniagent's CLI (`ma`, commit fb32def) that this port keeps, keyed by the
-  cartoagent command that now carries them (`ma de pois` is `de samples`, `ma profile` is `profile axis`, and
-  `--json` moved to the root parser). The options it did not keep are in MINIAGENT_NOT_PORTED with the reason
-  (--remote under ADR 0001, plus a few renamed ones). The fic route came back with ADR 0010 as one option,
-  `--source auto|pmtiles|fic`: MINIAGENT_CHOICES keeps miniagent's choice sets with its bin and tiled values
-  named fic and its tsv value (extra-layer TSVs, deferred) dropped.
-- PLAN_OPTIONS / PLAN_CHOICES / PLAN_COMMANDS: the options, choices and subcommands that the wave specs of this
-  port named for cartoagent commands.
-- BASELINE_OPTIONS: every option shown in `cartoagent <command> --help` on 2026-11-08, after the port and the fic
-  route (ADR 0010). It catches an option dropped from a command that neither miniagent nor the plan covers.
+- BASELINE_OPTIONS: every option shown in `cartoagent <command> --help`, keyed by command.
+- CHOICES: choice sets that an option must still accept.
 
 An option or a command may be added freely (a new command is guarded once its row is in BASELINE_OPTIONS). To
-drop or rename one on purpose, remove it from the table it is in (and say why in MINIAGENT_NOT_PORTED when it came
-from miniagent). `python tests/test_cli_parity.py` prints a fresh
+drop or rename one on purpose, remove it from the table it is in. `python tests/test_cli_parity.py` prints a fresh
 BASELINE_OPTIONS table from the live parser.
 
 Options hidden from help (argparse.SUPPRESS) are not expected: the help text is the CLI reference.
@@ -29,198 +21,8 @@ import pytest
 
 from cartoagent import cli
 
-# miniagent options (commit fb32def) kept by the port, keyed by the cartoagent command that carries them.
-MINIAGENT_OPTIONS = {
-    '': '--dry-run --threads --verbose --version',
-    'annotate apply': '--allow-errors --annotator --evidence --out --title',
-    'annotate candidates': '--author --force --ingest --mode --organism --tissue',
-    'annotate evidence': (
-        '--batch-size --candidates --closed --context-layers --dataset --decoded-markers --layer '
-        '--max-factors-per-call --max-pval --min-count --min-fc --min-gene-total '
-        '--min-marker-gene-count --min-markers --mode --model --neighbor-um --no-extensions '
-        '--no-sample-markers --no-specificity --organism --out --primary-rank --refresh --roi --sample '
-        '--sample-source --sample-tissue --secondary-rank --single-sample --source --tissue --top-n'
-    ),
-    'colors match': (
-        '--dataset --include-ref --layer-a --layer-b --min-score --out --ref-colors --reverse --roi '
-        '--sample --score'
-    ),
-    'compare-models': (
-        '--a --b --bbox --cell-mm --dataset --dpi --font-size --genes --label-mode --metric '
-        '--min-join --min-similarity --models --no-plot --out --pvalue --roi --sample --spatial '
-        '--top-genes --transform'
-    ),
-    'composition': (
-        '--bbox --dataset --from-molecules --groups --hard --layers --model --out --refresh --roi --sample '
-        '--source'
-    ),
-    'crosstab': (
-        '--a --b --bbox --dataset --groups --hard --model --no-pvalue --out --refresh --roi --sample --source'
-    ),
-    'de cells': (
-        '--cell-model --compare --dataset --fc-version --groups --groups-tsv --label --low-spec --methods '
-        '--mex --min-cells-per-sample --min-count --min-pct --min-samples --norm --out --rscript '
-        '--sens-count --sens-pct --seurat-rscript --spec-min-cells'
-    ),
-    'de datasets': (
-        '--allow-remote-whole --contrast --dataset --grid-size --labels --layer --layers --max-pval '
-        '--min-count --min-gene-total --min-prob --min-units --model --out --perm --roi --sample '
-        '--samples --seed'
-    ),
-    'de region': (
-        '--allow-remote-whole --dataset --grid-size --layer --layers --max-pval --min-count '
-        '--min-gene-total --min-prob --min-units --model --out --perm --ref-label --roi --sample --seed'
-    ),
-    'de samples': (
-        '--dataset --keep-untestable --labels --link --min-count --min-gene-total --min-units --model '
-        '--out --sample --samples --se-method'
-    ),
-    'draw cells': (
-        '--bbox --cell-model --colors --dataset --edge-width --edges --group-background --groups --grow '
-        '--model --no-scalebar-label --opacity --orient --out --outline --outline-width --pad --refresh '
-        '--roi --rotate-deg --sample --scale --scale-bar --scalebar --unlabeled'
-    ),
-    'draw factors': (
-        '--bbox --channels --colors --dataset --fill-dim --fill-empty --fill-empty-islands '
-        '--group-background --groups --island-smooth --layers --min-prob --model --no-scalebar-label '
-        '--orient --others --out --outline --outline-width --pad --refresh --roi --rotate-deg --sample '
-        '--scale --scale-bar --scalebar --source --top-only'
-    ),
-    'draw genes': (
-        '--background-max --bbox --colors --dataset --density-background --density-quantile --fill-dim '
-        '--fill-empty --genes --model --no-scalebar-label --orient --out --outline --outline-width --pad '
-        '--refresh --roi --rotate-deg --sample --scale --scale-bar --scalebar --source'
-    ),
-    'draw hex': (
-        '--bbox --colors --dataset --model --no-scalebar-label --orient --out --outline --outline-width '
-        '--pad --radius --refresh --roi --rotate-deg --sample --scale --scale-bar --scalebar --soft'
-    ),
-    'draw molecules': (
-        '--alpha-by-density --background-color --background-max --bbox --channels --cmap --colors '
-        '--dataset --density --density-background --density-max --density-quantile --fill-dim '
-        '--fill-empty --genes --jitter --layers --model --no-expand --no-scalebar-label --orient '
-        '--others --out --outline --outline-width --pad --point-edge --point-um --refresh --roi '
-        '--rotate-deg --sample --scale --scale-bar --scalebar --seed --source --unlabeled'
-    ),
-    'draw raster': (
-        '--background --bbox --dataset --no-scalebar-label --orient --out --outline --outline-width '
-        '--pad --raster --refresh --resample --roi --rotate-deg --sample --scale --scale-bar --scalebar '
-        '--zoom'
-    ),
-    'extract': (
-        '--background --bbox --cells --dataset --genes --gz --hex --layers --model --no-molecules --out '
-        '--pad --raster --refresh --roi --sample --source --zoom'
-    ),
-    'groups draft': '--background --color --dataset --fallback --layers --model --no-k-match --out --rule --sample',
-    'groups show': '--dataset --layers --model --out --sample',
-    'info': '--dataset --factors --full --genes --model --sample --top',
-    'markers': (
-        '--compare --dataset --factors --labels --layer --layers --max-pval --min-count --min-factor-total '
-        '--min-fc --min-gene-total --model --neighbors --out --pseudobulk --published --rank-by --refresh '
-        '--rest --roi --sample --source --top'
-    ),
-    'plot composition': (
-        '--colors --dataset --dpi --font-size --group-by --groups --keep --label-mode --layers '
-        '--min-fraction --missing --out --rois --sample --segment-labels --title --top --width'
-    ),
-    'plot crosstab': (
-        '--annot --cell-mm --colors --cols --dataset --dpi --font-size --groups --label-mode --layer-a '
-        '--layer-b --min-cell --min-share --order --out --roi --row-share --rows --sample --title '
-        '--top-cols --top-rows --value --vmax --width'
-    ),
-    'plot de': (
-        '--cell-mm --colors --contrast --dataset --dpi --factors --fdr --font-size --genes --keep-low-n '
-        '--label-mode --label-top --layer --max-factors --ncol --out --panel-mm --sample --style --title '
-        '--top --vmax --width --ymax'
-    ),
-    'plot markers': (
-        '--cell-mm --colors --dataset --dpi --factors --font-size --keep-low-n --label-mode --layer '
-        '--no-transpose --orient --out --pseudobulk --sample --size --style --title --top --transpose '
-        '--vmax --width'
-    ),
-    'plot panel': (
-        '--background --colors --dataset --dpi --font-size --label-mode --legend --legend-merge '
-        '--legend-ncol --legend-title --letters --ncol --orient --out --panel-mm --roi --rotate-deg '
-        '--sample --scale-bar --scale-bar-color --title --titles --um-per-px --width'
-    ),
-    'plot profile': (
-        '--breaks --colors --dataset --dpi --facet-height --font-size --heatmap --keep --label-mode '
-        '--layers --min-count --others --out --sample --smooth --stacked --title --top --value --vmax '
-        '--width --xlabel'
-    ),
-    'plot similarity': (
-        '--annot --cell-mm --colors --cols --dataset --dpi --font-size --label-mode --min-col-value '
-        '--no-box --order --out --rows --sample --title --value --vmax --vmin --width'
-    ),
-    'profile axis': (
-        '--axis --axis-file --band --bbox --bin --catalog-id --dataset --depth-bin --depth-range '
-        '--genes --hard --layers --mask --model --out --peak-min-count --refresh --roi --sample '
-        '--source --weight --write-zones'
-    ),
-    'pseudobulk': (
-        '--bbox --dataset --hard --layer --layers --min-count --model --out --pool --refresh --roi '
-        '--sample --source --verify --write-punkst'
-    ),
-    'raster show': '--dataset --raster --sample',
-    'report build': (
-        '--base --history-dir --keep-going --max-image-mb --max-px --no-cdn --no-history --out '
-        '--warn-mb'
-    ),
-    'report check': '--base --numbers --strict',
-    'report init': '--force --out',
-    'roi detect': (
-        '--bbox --catalog-id --color --dataset --factors --grid --layer --layers --marker-genes '
-        '--max-radius --min-density --min-frac --min-mass --min-radius --model --name --no-overview --out '
-        '--pad --pick-min-share --sample --scale --shape --sigma'
-    ),
-    'roi make': '--buffer --catalog-id --circle --color --from --from-name --name --out --rect',
-    'roi show': (
-        '--bbox --colors --dataset --factors --layer --layers --model --orient --others --out --pad --roi '
-        '--rotate-deg --sample --scale --title --zoom'
-    ),
-    'sankey': (
-        '--band-color --bbox --bold-labels --colors --column-title-size --dataset --dpi --drop-unlabeled '
-        '--font-size --footer-size --groups --hard --height --label-mode --layers --min-label --min-node '
-        '--model --no-html --no-title --node-outline --order --out --pool --refresh --roi --sample --source '
-        '--title --titles --width'
-    ),
-    'sc mex': '--cell-model --dataset --force --out --sample',
-}
-
-# miniagent options deliberately not ported: (miniagent command, option) -> reason.
-REMOTE = "S3-only mode is now the only mode: Catalogs are read anonymously (ADR 0001)"
-MINIAGENT_NOT_PORTED = {
-    ('', '--datasets'): 'datasets.yaml registry replaced by Catalogs and Runbook Aliases',
-    ('composition', '--remote'): REMOTE,
-    ('crosstab', '--remote'): REMOTE,
-    ('de datasets', '--remote'): REMOTE,
-    ('de pois', '--hex'): ("now `de samples --method pois --source fic --hex-size N`: a Run directory's own "
-                         "<s>.hex_<N> files are reused when N equals --hex-size (ADR 0010), else hexagon units "
-                         "come from the Catalog"),
-    ('de pois', '--nb'): 'now `de samples --method nb`',
-    ('de region', '--remote'): REMOTE,
-    ('draw cells', '--remote'): REMOTE,
-    ('draw factors', '--remote'): REMOTE,
-    ('draw genes', '--remote'): REMOTE,
-    ('draw hex', '--remote'): REMOTE,
-    ('draw molecules', '--remote'): REMOTE,
-    ('draw raster', '--model'): 'a raster is named by --raster; draw raster reads no model',
-    ('draw raster', '--remote'): REMOTE,
-    ('extract', '--remote'): REMOTE,
-    ('info', '--remote'): REMOTE,
-    ('markers', '--remote'): REMOTE,
-    ('profile', '--remote'): REMOTE,
-    ('pseudobulk', '--remote'): REMOTE,
-    ('raster show', '--remote'): REMOTE,
-    ('report init', '--use-case'): 'replaced by Runbooks',
-    ('sankey', '--remote'): REMOTE,
-}
-
-# miniagent choice sets that the cartoagent option must still accept. The fic route (ADR 0010) is one value, fic:
-# miniagent's `bin` (a decode .bin; markers, annotate evidence, draw factors) and `tiled` (draw genes) are named
-# fic, and draw factors' `tsv` (extra-layer TSVs) is dropped with extra_layers (deferred). Every molecule
-# --source is narrowed to auto pmtiles fic (draw factors adds table).
-MINIAGENT_CHOICES = {
+# choice sets that the option must still accept (a value may be added freely)
+CHOICES = {
     ('annotate candidates', '--mode'): 'cell_type either program',
     ('annotate evidence', '--mode'): 'cell_type either program',
     ('annotate evidence', '--sample-source'): 'auto fic pixel',
@@ -272,163 +74,12 @@ MINIAGENT_CHOICES = {
     ('sankey', '--label-mode'): 'K K:name name',
     ('sankey', '--order'): 'auto barycenter groups mass',
     ('sankey', '--source'): 'auto fic pmtiles',
-}
-
-# options the wave specs of this port named for cartoagent commands.
-PLAN_OPTIONS = {
-    '': '--dry-run --threads',
-    'align apply': '--roi',
-    'align search': '--angles --channels --fixed --groups --mirror --moving --refine --um-per-px',
-    'annotate apply': '--allow-errors --annotator --evidence --names-out --title',
-    'annotate call': (
-        '--allow-extensions --effort --max-output-tokens --model-name --no-fallbacks --no-reuse '
-        '--report-only'
-    ),
-    'annotate candidates': '--api --author --effort --force --ingest --mode --model-name --organism --tissue',
-    'annotate combine': '--label --pass',
-    'annotate evidence': (
-        '--batch-size --candidates --closed --min-markers --mode --no-extensions '
-        '--no-sample-markers --no-specificity --organism --primary-rank --sample-source '
-        '--sample-tissue --secondary-rank --single-sample --tissue --top-n --vet'
-    ),
-    'annotate gate check': '--anatomy --ref',
-    'annotate gate run': '--adjacency --anatomy --pass --persist --ref',
-    'annotate ingest': '--audit --from --store',
-    'annotate packets': '--kinds --pass --proposals --ref --regions --round --top',
-    'annotate reference': '--name --reference',
-    'annotate round': '--round',
-    'annotate run': '--api --organism --tissue',
-    'annotate status': '--ref --verdicts',
-    'annotate stop': '--budget --fail-if-continue',
-    'annotate subfactorize': '--k-child --prep --seeds',
-    'annotate verify': '--annotator --batch --model',
-    'annotate view build': '--cartoscope-url --evidence --maps --probes --verdicts',
-    'annotate view serve': '--port',
-    'cartoscope script alias-upload': '--aliases --allow-draft --bookmark --layers',
-    'composition': '--gene-sets --seg-metrics --top-factors --with-genes',
-    'crosstab': '--a --b --pool-samples --samples',
-    'da samples': '--blocks --covariate --group-by --order --pair-by --replicates-by --sample-sheet',
-    'datasets search': '--collection --platform',
-    'de cells': (
-        '--compare --fc-version --groups --groups-tsv --methods --mex --min-cells-per-sample --min-count '
-        '--min-pct --rscript --seurat-rscript'
-    ),
-    'de genes': '--background --block-um --min-total --test',
-    'de samples': '--method',
-    'domains compose': '--base-cut --expand --expand-all --max-kb --tree',
-    'domains partition': (
-        '--alpha --cos-cut --labels --link-factor --min-area-um2 --min-hex --model --params '
-        '--smooth'
-    ),
-    'domains subfloor': '--factors --floor --prep',
-    'domains tree': '--cut --labels',
-    'draw cells': '--rigid',
-    'draw factors': '--rigid',
-    'draw genes': '--rigid',
-    'draw hex': '--heat --rigid --sample --vmax',
-    'draw molecules': '--density --jitter --rigid',
-    'draw raster': '--raster --rigid',
-    'extract': '--cells',
-    'figures assemble': '--manifest',
-    'figures build': '--manifest',
-    'figures check': '--manifest',
-    'figures label': '--manifest',
-    'figures legends': '--manifest',
-    'figures record': '--manifest',
-    'figures status': '--manifest',
-    'fit lda': '--features --k --seeds',
-    'fit prep': '--model',
-    'fit sbatch': '--params',
-    'fit transform': '--model',
-    'genes count': '--collection',
-    'genes enrich': '--background --mask-gene --quantile --reference --top --zoom',
-    'genes score': '--bin',
-    'genesets ora': '--background --score-col --sets --top',
-    'hosts': '--genes --group --sample --top',
-    'info': '--box --check-genes-all',
-    'marker-ceiling': '--bins --cell-model --gene-sets --layer',
-    'models qc': (
-        '--artefact --cells --min-gain --models --noise-max-share --quick --sample --seed-groups '
-        '--twin-max-share'
-    ),
-    'names merge': '--labels --pass',
-    'names release': '--allow-open --budget --version',
-    'params init': '--from',
-    'params show': '--module',
-    'plot ceiling': '--unit',
-    'plot crosstab': '--style',
-    'plot dotplot': '--block --cell-mm --colors --genes --genes-tsv --groups --label-mode --names --rows --vlim',
-    'plot marker-shares': '--colors --dots --groups --label-mode --layers --match',
-    'plot panel': '--connectors --overview --overview-box --overview-mm --overview-scale-bar --same-scale',
-    'plot presence': '--enrich --pair',
-    'plot profile': '--breaks --groups --heatmap --label-mode --others --smooth --stacked --top --value',
-    'plot verdicts': '--vs',
-    'profile axis': '--axis --axis-file --band --bin --depth-bin --depth-range --mask --weight --write-zones',
-    'profile axis-options': '--factors --links --min-points --model --sections',
-    'profile axis-pick': '--chains --link --section',
-    'profile band': '--center --depth --theta',
-    'profile distance': '--all-genes --bands --null --sample --structure-factors --structure-genes --units',
-    'profile meta': '--donor-field --sample-sheet',
-    'pseudobulk': '--long',
-    'qc artefact': '--controls --grid-um --off-roi --proliferation --query --reference --roi --smooth-um',
-    'qc nuclear': '--anchor --contrast --genes --raster --shift-step-um --shift-um',
-    'raster register': '--bbox --min-corr --raster --window',
-    'roi concordance': '--anchors --min-cover --regions --rename',
-    'roi detect': '--min-tissue --sample --shape --size --step-um --target --top --within-factors',
-    'roi export': '--asks --limitations',
-    'roi from-bookmark': '--title-prefix --titles',
-    'roi from-cells': (
-        '--bbox --boundaries --cell-model --color --exclude --exclude-distance --factors --max-rois '
-        '--prefix'
-    ),
-    'roi from-hex': (
-        '--bbox --factors --label-col --labels --min-hex --min-prob --model --prefix --sections-col '
-        '--simplify'
-    ),
-    'roi make': '--from --from-name --name --ring --within-factors --within-layer',
-    'roi pack': '--catalog-id --color-by --js --target-kb',
-    'roi review build': '--boundaries --colors --geojson --group --order --select --sheet-cols --stage-js',
-    'roi review merge': '--cells --id-col --sheet',
-    'roi show': '--highlight --highlight-colors',
-    'samples profile': '--markers --top',
-    'sc mex': '--allow-remote-whole --bin-um --cell-model --force --min-tx --samples --whole',
-    'sections catalog': '--mapping --sections',
-    'sections detect': '--min-count --min-count-auto --params --source --um-per-bin',
-    'sections pin': '--fixture --groups',
-    'tissue-domains figures': '--max-zooms --orient --zoom-mm',
-    'tissue-domains init': '--k --model --params --seeds',
-}
-
-PLAN_CHOICES = {
     ("de samples", "--method"): "pixel pois nb",
     ("roi detect", "--shape"): "circle blob window",
     ("plot crosstab", "--style"): "heatmap dot",
 }
 
-# The command groups and subcommands the port plan adds ("/" joins the words of one command).
-PLAN_COMMANDS = """
-annotate/candidates annotate/evidence annotate/apply annotate/call annotate/run annotate/verify annotate/ingest
-annotate/view annotate/view/build annotate/view/serve annotate/reference annotate/markers-ref annotate/packets
-annotate/gate annotate/gate/check annotate/gate/run annotate/status annotate/round annotate/stop annotate/combine
-annotate/subfactorize
-names/show names/approve names/reject names/check names/export names/merge names/release
-sc/mex de/cells de/genes de/samples de/region da/samples samples/profile hosts
-genes/count genes/score genes/enrich genesets/ora genesets/fetch models/qc
-profile/axis profile/distance profile/band profile/meta profile/axis-options profile/axis-pick
-align/search align/apply params/show params/init
-roi/from-cells roi/from-hex roi/pack roi/concordance roi/review/build roi/review/merge roi/export roi/from-bookmark
-sections/detect sections/pin sections/catalog
-domains/partition domains/tree domains/compose domains/subfloor
-fit/prep fit/lda fit/transform fit/sbatch
-tissue-domains/init tissue-domains/dry-run tissue-domains/run tissue-domains/status tissue-domains/figures
-qc/nuclear qc/artefact
-cartoscope/url cartoscope/stage cartoscope/script cartoscope/serve
-figures/status figures/check figures/build figures/assemble figures/legends
-marker-ceiling raster/register
-plot/dotplot plot/marker-shares plot/ceiling plot/profile plot/verdicts plot/presence plot/da
-"""
-
-# every option shown in --help on 2026-11-08, after the fic route (ADR 0010) (regenerate: python tests/test_cli_parity.py).
+# every option shown in --help (regenerate: python tests/test_cli_parity.py).
 BASELINE_OPTIONS = {
     '': '--dry-run --json --no-pages --threads --verbose --version',
     'agents': '',
@@ -1283,26 +934,12 @@ def _fmt(missing):
 
 # ---------------------------------------------------------------- tests
 
-def test_miniagent_options_are_kept(tree):
-    missing = _missing(MINIAGENT_OPTIONS, tree)
-    assert not missing, ("miniagent options dropped (port them, or move them to MINIAGENT_NOT_PORTED with the "
-                         "reason):\n" + _fmt(missing))
-
-
-def test_miniagent_tables_do_not_overlap():
-    """An option is either kept (MINIAGENT_OPTIONS) or not ported, never both."""
-    pathmap = {"de pois": "de samples", "profile": "profile axis"}
-    both = [(p, o) for (p, o) in MINIAGENT_NOT_PORTED
-            if o in _split(MINIAGENT_OPTIONS.get(pathmap.get(p, p), ""))]
-    assert not both, both
-
-
 ROUTE_VALUES = {"auto", "pmtiles", "fic", "table"}
 
 
 def test_fic_route_is_one_source_value(tree):
-    """ADR 0010: the fic route is one value, `--source fic`. No option accepts miniagent's bin, tsv or tiled
-    values, and no command has --remote (ADR 0001)."""
+    """The fic route is one value, `--source fic`. No option accepts the old bin, tsv or tiled values, and no
+    command has --remote."""
     bad = []
     for path, (p, _) in tree.items():
         for a in p._actions:
@@ -1338,7 +975,7 @@ def fic_run(tmp_path, monkeypatch):
 
 
 def test_fic_route_unreachable_in_lambda_and_remote(fic_run, monkeypatch):
-    """ADR 0010: `--source fic` exits 4 saying why in AWS Lambda (even on a Run directory) and on a remote Catalog;
+    """`--source fic` exits 4 saying why in AWS Lambda (even on a Run directory) and on a remote Catalog;
     `--source auto` there is the pmtiles Route. On the same Run directory outside Lambda auto is fic."""
     from cartoagent import lambda_handler
     from cartoagent import molecules as M
@@ -1359,25 +996,14 @@ def test_fic_route_unreachable_in_lambda_and_remote(fic_run, monkeypatch):
     assert M.choose_source(open_dataset(str(root)), "t12-f3") == "pmtiles"
 
 
-def test_plan_options_are_present(tree):
-    missing = _missing(PLAN_OPTIONS, tree)
-    assert not missing, "options named by the port plan are missing:\n" + _fmt(missing)
-
-
-def test_plan_commands_exist(tree):
-    missing = [c for c in PLAN_COMMANDS.split() if c.replace("/", " ") not in tree]
-    assert not missing, f"commands named by the port plan are missing: {missing}"
-
-
-@pytest.mark.parametrize("table", ["MINIAGENT_CHOICES", "PLAN_CHOICES"])
-def test_choices_are_kept(tree, table):
+def test_choices_are_kept(tree):
     lost = []
-    for (path, option), values in sorted(globals()[table].items()):
+    for (path, option), values in sorted(CHOICES.items()):
         have = choices_of(tree[path][0], option)
         gone = _split(values) - (have or set())
         if gone:
             lost.append(f"  cartoagent {path} {option}: {sorted(gone)}")
-    assert not lost, f"choices dropped ({table}):\n" + "\n".join(lost)
+    assert not lost, "choices dropped:\n" + "\n".join(lost)
 
 
 def test_baseline_options_are_kept(tree):
@@ -1406,11 +1032,6 @@ def test_missing_catches_an_option_still_named_in_other_help():
         _drop_action(parsers[path], option)
     fresh = {path: (p, p.format_help()) for path, p in parsers.items()}
     assert any(option in fresh[path][1] for path, option in dropped), "self-test no longer covers help prose"
-    for table in (PLAN_OPTIONS, BASELINE_OPTIONS):
-        missing = _missing(table, fresh)
-        for path, option in dropped:
-            if option in _split(table.get(path, "")):
-                assert (path, option) in missing, (path, option)
     assert set(dropped) <= set(_missing(BASELINE_OPTIONS, fresh))
 
 

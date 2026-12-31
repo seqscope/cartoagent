@@ -1,8 +1,8 @@
 """Project the labels of a Layer onto a single-cell reference: which reference cell type does each label look like?
 
-Ported from carto-ops-custom scripts/ms_sc_project.py (written for multi-sample factor vetting, first used on a brain
+Ported from the earlier analysis code (written for multi-sample factor vetting, first used on a brain
 Xenium dataset). The reference is a local gene x cell type table: the user's own, or one built from the CELLxGENE
-Census by `annotate reference build` (cartoagent.annotate.census, from ms_sc_reference.py), which writes the TSV
+Census by `annotate reference build` (cartoagent.annotate.census, from the earlier code), which writes the TSV
 and the sidecar JSON read here (docs/adr/0008). Over the genes the label profiles and the reference share:
 
 - similarity: Pearson r between the label's and each type's log1p(CP10k) profile after centring every gene on its
@@ -21,12 +21,12 @@ this tissue's donors.
 
 Changes from the source:
 - any gene x type TSV is read (first column genes, one numeric column per type; type x gene is transposed when the
-  genes are in the header); duplicated genes are summed, as ms_sc_reference.py summed Census features;
+  genes are in the header); duplicated genes are summed, as the earlier code summed Census features;
 - each type is rescaled to CP10k over the shared genes, like the label side (the source took the reference as CP10k
   over the panel, which is the same for a reference built on the panel);
 - the call thresholds (min_r, min_margin, min_weight) were set on one dataset, so they have no default here
   (docs/adr/0006-parameter-files.md): flags or `reference.*` in a Parameter file, else exit 4; --no-call leaves the
-  call out. --min-nuclei applies only when a sidecar JSON gives nuclei per type (ms_sc_reference.py's
+  call out. --min-nuclei applies only when a sidecar JSON gives nuclei per type (the earlier code's
   <name>.json); without it no type is left out;
 - a label with no counts on the shared genes gets 'no mass' instead of a spurious best type.
 """
@@ -50,16 +50,16 @@ MODULE = "reference"                # Parameter file module
 KEY = SC.REFERENCE_KEY              # evidence extension key
 SPLIT = " | "
 NORMAL, DISEASE = "normal", "disease"
-MIX_SHOW = 0.05                     # CONVENTION: mixture lists components with weight >= 0.05 (ms_sc_project.py)
-MIX_TOP = 3                         # CONVENTION: the top three mixture components (ms_sc_project.py)
+MIX_SHOW = 0.05                     # CONVENTION: mixture lists components with weight >= 0.05 (the earlier code)
+MIX_TOP = 3                         # CONVENTION: the top three mixture components (the earlier code)
 MIN_GENES = 50
-PROV_MIN_GENES = ("INHERITED: carto-ops-custom ms_sc_project.py refused fewer than 50 shared genes; a sanity floor "
+PROV_MIN_GENES = ("INHERITED: the earlier analysis code refused fewer than 50 shared genes; a sanity floor "
                   "for a correlation over genes, not tuned on data")
 NO_MATCH = "no single-type match"
 NO_MASS = "no mass"
 
-# carto-ops' values, named in the help and the exit-4 message (never used as defaults)
-SOURCE_VALUES = ("carto-ops used min_r 0.3, min_margin 0.05, min_weight 0.6 and min_nuclei 1000, set on one "
+# the earlier analysis's values, named in the help and the exit-4 message (never used as defaults)
+SOURCE_VALUES = ("the earlier analysis used min_r 0.3, min_margin 0.05, min_weight 0.6 and min_nuclei 1000, set on one "
                  "single-nucleus brain reference (PsychAD DLPFC)")
 CAVEAT = ("The reference is a cohort, not this tissue's donors: a match says the label resembles that reference "
           "cell type, not that its cells come from the reference's donors. Programs shared across cell types, spatial "
@@ -99,7 +99,7 @@ def read_reference(path):
 
 
 def sidecar_path(path):
-    """<ref>.json next to <ref>.tsv[.gz] (ms_sc_reference.py's provenance file)."""
+    """<ref>.json next to <ref>.tsv[.gz] (the earlier code's provenance file)."""
     name = Path(str(path)).name
     for ext in (".tsv.gz", ".tsv", ".txt.gz", ".txt"):
         if name.endswith(ext):
@@ -282,7 +282,7 @@ def add_options(g, prefix=""):
                    help="leave out the call and basis columns (then no threshold is needed)")
     g.add_argument("--min-nuclei", type=int, default=None, help=HELP_NUCLEI)
     g.add_argument("--min-genes", type=int, default=None,
-                   help=f"fewest shared genes for a projection [{MIN_GENES}: carto-ops' sanity floor]")
+                   help=f"fewest shared genes for a projection [{MIN_GENES}: the earlier analysis's sanity floor]")
     return g
 
 

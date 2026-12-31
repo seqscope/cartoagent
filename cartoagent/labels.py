@@ -21,7 +21,7 @@ pass numbers must increase (independent checks are numbered on their own). Nothi
 Notes (<stem>.notes.json): a person's own label and comment per item ({label, comment, t}); merge_notes() keeps,
 per item, the note with the later t. `names merge STORE --labels <stem>.notes.json` turns their labels into a pass.
 
-Ported from carto-ops cartoops/annotview.py (merge_labels, merge_notes, note_time, _load_labels, _build_id,
+Ported from the earlier analysis code (merge_labels, merge_notes, note_time, _load_labels, _build_id,
 valid_ids, _strict, _dump); see PROVENANCE.tsv.
 """
 

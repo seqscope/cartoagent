@@ -20,6 +20,10 @@ are, is at this address in the public CartoStore bucket; the prompt and the comm
 s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml
 ```
 
+**Data source.** The section comes from the Xenium study of IgA nephropathy by Bull et al. (2024), public in GEO as
+[GSE264334](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE264334); the paper is
+[PubMed 38898271](https://pubmed.ncbi.nlm.nih.gov/38898271/). CartoStore holds a processed copy, with the factor models used below.
+
 The analysis comes in two prompts. **Part 1 alone is enough to tell that your platform works**: the agent
 reads the instructions and the skills, reaches the public data, runs the tools and looks at a map. Part 2 adds
 the notebook, the Report and the Front page. To test a platform cheaply, stop after Part 1: it is about
