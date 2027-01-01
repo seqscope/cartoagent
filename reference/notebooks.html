@@ -1,0 +1,4375 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/reference/notebooks.html">
+      
+      
+        <link rel="prev" href="display-items-format.html">
+      
+      
+        <link rel="next" href="repository.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Notebooks - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#notebooks-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Notebooks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../skills/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../skills/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="notebooks.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-under-version-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is under version control
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-needs-makes-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The needs / makes list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cell-helper" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cell helper
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The cell helper">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#kinds-of-cell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kinds of cell
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-run-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The run file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-runbook-a-command-acts-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which Runbook a command acts on
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-prompt-and-asks-keys-of-runbookyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The prompt: and asks: keys of runbook.yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-steps-key-of-claimsyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps: key of claims.yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-runbook-check-asks-for-the-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What runbook check asks for the pages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#display-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Display items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Report
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Report">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-keys-of-claimsyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional keys of claims.yaml
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-cells-of-the-report-notebook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cells of the Report notebook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#report-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        report export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-not-in-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not in order
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#report-convert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        report convert
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reportyaml-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The report.yaml route
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-built-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not built yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-under-version-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is under version control
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-needs-makes-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The needs / makes list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cell-helper" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cell helper
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The cell helper">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#kinds-of-cell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kinds of cell
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-run-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The run file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-runbook-a-command-acts-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which Runbook a command acts on
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-prompt-and-asks-keys-of-runbookyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The prompt: and asks: keys of runbook.yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-steps-key-of-claimsyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps: key of claims.yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-runbook-check-asks-for-the-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What runbook check asks for the pages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#display-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Display items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Report
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Report">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-keys-of-claimsyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional keys of claims.yaml
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-cells-of-the-report-notebook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cells of the Report notebook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#report-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        report export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-not-in-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not in order
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#report-convert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        report convert
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reportyaml-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The report.yaml route
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-built-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not built yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="notebooks-reference">Notebooks: reference<a class="headerlink" href="#notebooks-reference" title="Permanent link">&para;</a></h1>
+<p>The files, lists and fields behind the notebooks of a Runbook. For how to work with them, see
+<a href="../guides/notebooks.html">Working with notebooks</a>.</p>
+<h2 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>&lt;runbook&gt;/
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  index.html  prompt.html  runbook.yaml  figures.yaml  prompts/  names/  transcripts/
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  common/&lt;NN&gt;-&lt;what&gt;/
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>      notebooks/&lt;name&gt;.ipynb         one or more
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>      notebooks/&lt;name&gt;.run.json      the run file, one per notebook
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      scripts/  results/  cache (link)
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  items/&lt;NN&gt;-&lt;name&gt;/
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>      item.json  rebuild.sh
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>      notebooks/&lt;NN&gt;-&lt;name&gt;.ipynb    exactly one
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>      notebooks/&lt;NN&gt;-&lt;name&gt;.run.json
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>      scripts/  results/  cache (link)
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  summary/
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>      notebooks/summary.ipynb        the Report notebook
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>      claims.yaml
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>      scripts/  results/  cache (link)
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  cache/                             every unit's working files: cache/common/&lt;NN&gt;-&lt;what&gt;/, cache/items/&lt;name&gt;/, cache/summary/
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  review/                            the review page and the difference images
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  backups/&lt;date and time&gt;[-label]/
+</code></pre></div>
+<ul>
+<li>A <strong>unit</strong> is one folder <code>common/&lt;group&gt;</code>, <code>items/&lt;name&gt;</code> or <code>summary</code>. A folder under <code>items/</code> is a unit only
+  when it has <code>notebooks/</code>.</li>
+<li>A Runbook is in the notebook layout when it has <code>common/</code> or any <code>items/*/notebooks/</code>. <code>cartoagent runbook
+  new</code> creates <code>common/</code> and <code>items/</code> (empty), so every new Runbook is. A Runbook without them is in the earlier
+  layout (<code>run.sh</code>, one top-level <code>results/</code>) and every command treats it as before.</li>
+<li>Names are <code>&lt;NN&gt;-&lt;what&gt;</code> with a two-digit number, the next free one in <code>common/</code> and in <code>items/</code> separately. A
+  number is never changed afterwards.</li>
+<li>Every path typed in a notebook is relative to the unit folder, which is also the working folder of every
+  step: <code>results/x.tsv</code>, <code>cache/maps/a.png</code>, <code>scripts/tiles.py</code>, <code>../../common/01-regions/results/glom.geojson</code>,
+  <code>../../names/kidney.t12-f48.tsv</code>.</li>
+</ul>
+<h3 id="what-is-under-version-control">What is under version control<a class="headerlink" href="#what-is-under-version-control" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Tracked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cache/</code> (the folder, and the <code>cache</code> link in each unit), <code>backups/</code>, <code>.ipynb_checkpoints/</code>, at any depth</td>
+<td>never</td>
+</tr>
+<tr>
+<td><code>review/</code>, and <code>previews/</code> in a unit</td>
+<td>never (they are copied with the Runbook)</td>
+</tr>
+<tr>
+<td><code>notebooks/</code> (with the run files), <code>scripts/</code>, <code>item.json</code>, <code>rebuild.sh</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>items/*/results/</code>, <code>summary/</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>common/*/results/</code></td>
+<td>yes, unless the folder holds a file over 10 MB or more than 50 MB in total: then it is left out, and <code>runbook check</code>, <code>commit</code> and <code>promote</code> each print <code>left out (large): common/&lt;group&gt;/results/ &lt;size&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>runbook.yaml</code> may hold two lists of path patterns, relative to the Runbook: <code>untracked:</code> (files to keep out, for
+example <code>items/*/results/</code> or <code>summary/results/report*.html</code>) and <code>tracked:</code> (a large common group to keep in). <code>*</code> and
+<code>?</code> stay inside one part of a path; a pattern that names a folder covers everything below it. <code>runbook commit</code>
+writes the left-out folders and the <code>untracked:</code> patterns into a marked block of <code>&lt;runbook&gt;/.gitignore</code>.</p>
+<h2 id="the-needs-makes-list">The needs / makes list<a class="headerlink" href="#the-needs-makes-list" title="Permanent link">&para;</a></h2>
+<p>The first code cell of a notebook, and nothing else in that cell:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cartoagent.nb</span><span class="w"> </span><span class="kn">import</span> <span class="n">notebook</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">nb</span> <span class="o">=</span> <span class="n">notebook</span><span class="p">(</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">needs</span><span class="o">=</span><span class="p">[</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>        <span class="s2">"dataset:kidney-sc"</span><span class="p">,</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>        <span class="s2">"../../common/01-regions/results/glom.glom_05.geojson"</span><span class="p">,</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>        <span class="s2">"../../names/kidney-sc.t12-f48.tsv"</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="p">],</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">makes</span><span class="o">=</span><span class="p">[</span><span class="s2">"results/glom.panel.png"</span><span class="p">,</span> <span class="s2">"results/glom.panel.pdf"</span><span class="p">],</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">embed_images</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>needs</code></td>
+<td>what the notebook reads from outside its unit: <code>dataset:&lt;Alias&gt;</code> for a Dataset of <code>runbook.yaml</code>, and file paths</td>
+</tr>
+<tr>
+<td><code>makes</code></td>
+<td>the files it writes to its <code>results/</code></td>
+</tr>
+<tr>
+<td><code>embed_images</code></td>
+<td><code>True</code> stores images inside the notebook file; the default stores a link to each image file</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>In this example <code>kidney-sc</code> is the Alias of
+  <code>s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml</code>
+  in <code>runbook.yaml</code>.</li>
+<li>The lists are plain text. cartoagent reads them without running the notebook.</li>
+<li><code>*</code> (any run of characters) and <code>?</code> (one character) may stand for part of one path part: <code>results/glom.glom_0?.geojson</code>,
+  <code>../../common/03-region-tables/results/pb/*.pseudobulk.tsv</code>.</li>
+<li>The unit's own <code>scripts/</code> and records (<code>*.provenance.json</code>) need no entry.</li>
+<li>A notebook reads another when one of its <code>needs</code> entries can name a file that one of the other's <code>makes</code>
+  entries can name. This is decided from the two texts alone.</li>
+</ul>
+<p>Layout rules, reported by <code>notebook graph</code> and <code>runbook check</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>item-reads-item</code></td>
+<td>an item needs a file of another item</td>
+</tr>
+<tr>
+<td><code>common-reads-later</code></td>
+<td>a common group needs a file of a common group with a higher number</td>
+</tr>
+<tr>
+<td><code>item-reads-summary</code></td>
+<td>an item needs a file of <code>summary/</code></td>
+</tr>
+<tr>
+<td><code>cycle</code></td>
+<td>notebooks need each other in a circle</td>
+</tr>
+<tr>
+<td><code>needs-unmade</code></td>
+<td>a needed file of another unit that no notebook makes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-cell-helper">The cell helper<a class="headerlink" href="#the-cell-helper" title="Permanent link">&para;</a></h2>
+<p><code>nb</code> is the object the first code cell made.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nb.step(command, *args, out=None, show_show_text=False, **options)</code></td>
+<td>runs one cartoagent command. <code>key=value</code> becomes <code>--key value</code>; <code>_</code> becomes <code>-</code>; a one-letter key becomes <code>-k value</code>; <code>True</code> gives the flag alone; <code>False</code> and <code>None</code> are left out; a list repeats the option; <code>lambda_=</code> gives <code>--lambda</code>. <code>out=</code> is written last as <code>--out</code>. <code>show_text=True</code> also shows what the command printed when it made no file</td>
+</tr>
+<tr>
+<td><code>nb.script(script, *args, out=None, **options)</code></td>
+<td>runs one saved script under the unit's <code>scripts/</code>. The script must end with <code>cartoagent.record.write(...)</code>. A script of another folder is refused: "nb.script: ../01-tiles/scripts/tiles.py is not a saved script in common/02-loose/scripts/ (a notebook runs only the scripts of its own folder: copy the script into common/02-loose/scripts/, or run the step in a notebook of the folder that owns the script)"</td>
+</tr>
+<tr>
+<td><code>nb.run_args(argv, reads=())</code></td>
+<td>runs one ready argument list: everything after <code>cartoagent</code></td>
+</tr>
+<tr>
+<td><code>nb.draw(description, out)</code></td>
+<td>runs every draw command of a view description (<a href="../guides/interactive-map.html">The interactive map</a>)</td>
+</tr>
+<tr>
+<td><code>nb.show(*images, caption=True, width=None)</code></td>
+<td>shows images by link, each with the text of its <code>.caption.md</code> when there is one</td>
+</tr>
+<tr>
+<td><code>nb.table(path, rows=20, columns=None)</code></td>
+<td>shows the first rows of a <code>.tsv</code> or <code>.csv</code> table</td>
+</tr>
+</tbody>
+</table>
+<p>Each call of <code>step</code>, <code>script</code> and <code>run_args</code>, and each command of <code>draw</code>, is one <strong>step</strong>. It runs as its own
+process, so its record is the same as from the command line. Afterwards:</p>
+<ul>
+<li>the cell shows the command, its warnings and the files it made, with no time, date or machine path, so
+  running it again does not change the notebook file;</li>
+<li>everything the step printed is in <code>cache/logs/&lt;step key&gt;.log</code>;</li>
+<li>the step has an entry in the run file.</li>
+</ul>
+<p>A step that needs a decision (exit code 3) stops the notebook and shows the choices. Any other failure stops it
+with the message and the last lines the step printed.</p>
+<p>In an item notebook, a step told to write to <code>results/</code> writes to <code>cache/rebuilt/</code> instead. The kept files in
+<code>results/</code> change only through <code>cartoagent figures accept</code>.</p>
+<h3 id="kinds-of-cell">Kinds of cell<a class="headerlink" href="#kinds-of-cell" title="Permanent link">&para;</a></h3>
+<p><code>cartoagent notebook show</code> prints the kind of each cell. It is found from the text of the cell; nothing is run.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code></td>
+<td>a Markdown or raw cell. Never part of any comparison</td>
+</tr>
+<tr>
+<td><code>declaration</code></td>
+<td>the first code cell with text in it</td>
+</tr>
+<tr>
+<td><code>constants</code></td>
+<td>only plain values given a name: text, numbers, and lists, tuples, sets and dictionaries of them</td>
+</tr>
+<tr>
+<td><code>step</code></td>
+<td>only: calls of the helper; plain values given a name; an import of a cartoagent module; <code>viewer.describe(...)</code>, <code>viewer.load(...)</code> and <code>viewer.show_map(...)</code>; and at most one <code>for</code> loop over a written-out list whose body holds only these</td>
+</tr>
+<tr>
+<td><code>free</code></td>
+<td>anything else: other imports, pandas code, a function definition, a line starting with <code>!</code> or <code>%</code></td>
+</tr>
+<tr>
+<td><code>empty</code></td>
+<td>a code cell with no text</td>
+</tr>
+</tbody>
+</table>
+<p>A value set in one cell and used in a later one is followed only for names set by a plain line (a constant, an
+import, <code>desc = viewer.describe(...)</code>). A name set inside a loop, or the value a helper call returns, is used
+only in its own cell.</p>
+<h2 id="the-run-file">The run file<a class="headerlink" href="#the-run-file" title="Permanent link">&para;</a></h2>
+<p><code>notebooks/&lt;stem&gt;.run.json</code>, beside the notebook, written by cartoagent after every step and at the end of a
+run. It is tracked. Do not edit it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"format"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cartoagent notebook run"</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"format_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"notebook"</span><span class="p">:</span><span class="w"> </span><span class="s2">"items/01-glom-panel/notebooks/01-glom-panel.ipynb"</span><span class="p">,</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"steps"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">      </span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"e7b6e4039b59:0"</span><span class="p">,</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">"cell_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"e7b6e403..."</span><span class="p">,</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">"context_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"f143317b..."</span><span class="p">,</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">      </span><span class="nt">"clean"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cartoagent draw factors"</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">"record"</span><span class="p">:</span><span class="w"> </span><span class="s2">"items/01-glom-panel/cache/maps/glom_05-t12.factors.provenance.json"</span><span class="p">,</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">      </span><span class="nt">"reads"</span><span class="p">:</span><span class="w">  </span><span class="p">[{</span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"common/01-regions/results/glom.glom_05.geojson"</span><span class="p">,</span><span class="w"> </span><span class="nt">"sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"735a562a..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">6209</span><span class="p">}],</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">      </span><span class="nt">"needs"</span><span class="p">:</span><span class="w">  </span><span class="p">[{</span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"names/kidney-sc.scres1.tsv"</span><span class="p">,</span><span class="w"> </span><span class="nt">"sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"6c0d833d..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">7021</span><span class="p">}],</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">      </span><span class="nt">"writes"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"items/01-glom-panel/cache/maps/glom_05-t12.t12-f48.png"</span><span class="p">,</span><span class="w"> </span><span class="nt">"sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"e620d904..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">23751</span><span class="p">}],</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">      </span><span class="nt">"datasets"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"alias"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kidney-sc"</span><span class="p">,</span><span class="w"> </span><span class="nt">"sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1332e2da..."</span><span class="p">}]</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">  </span><span class="nt">"clean"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-15T22:49:32"</span><span class="p">,</span><span class="w"> </span><span class="nt">"code_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"4194c323..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"seconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">            </span><span class="nt">"runbook"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kidney-glomeruli"</span><span class="p">,</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">            </span><span class="nt">"cartoagent"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.1.0"</span><span class="p">,</span><span class="w"> </span><span class="nt">"commit"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9f6ffc0a..."</span><span class="p">}},</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">  </span><span class="nt">"last_failure"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clean.runbook</code></td>
+<td>the name of the Runbook the last run of the whole notebook was made in (<code>name:</code> of <code>runbook.yaml</code>, else the folder name). A run of chosen cells (<code>--cells</code>) does not change it. When it names another Runbook, the notebook was copied here with its outputs: <code>notebook status</code> and <code>runbook check</code> say so, and <code>notebook run --out-of-date --all</code> runs it. A record written before this field existed raises nothing. Promotion and <code>runbook share</code> keep the name</td>
+</tr>
+<tr>
+<td><code>steps[].key</code></td>
+<td>the first 12 characters of the cell's hash, a colon, and the number of the helper call inside the cell</td>
+</tr>
+<tr>
+<td><code>cell_sha256</code></td>
+<td>the hash of the step's own cell</td>
+</tr>
+<tr>
+<td><code>context_sha256</code></td>
+<td>the hash of what the cell may depend on above it: the first code cell, the value cells and the cells with code of your own, and the lines of earlier step cells that set a name</td>
+</tr>
+<tr>
+<td><code>clean</code> (of a step)</td>
+<td><code>true</code> when the entry was written inside a run of the whole notebook in a fresh session; <code>false</code> after <code>notebook run --cells</code> or a cell run by hand</td>
+</tr>
+<tr>
+<td><code>record</code></td>
+<td>the record of the step, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>reads</code></td>
+<td>the files the step's records name as read</td>
+</tr>
+<tr>
+<td><code>needs</code></td>
+<td>every file matching the notebook's needs list that is not already in <code>reads</code></td>
+</tr>
+<tr>
+<td><code>writes</code></td>
+<td>the files the step wrote, then its records, hashed after the step</td>
+</tr>
+<tr>
+<td><code>datasets</code></td>
+<td>each Dataset the step opened, with a hash of its address (and of the Catalog file, for a local one)</td>
+</tr>
+<tr>
+<td><code>clean</code> (of the file)</td>
+<td>the last run of the whole notebook in a fresh session: its date, the hash of all code cells, how long it took, the cartoagent version. <code>null</code>: never run this way. <code>outputs_saved: false</code> is added when that run did not write its outputs into the notebook file (<code>--no-save</code>, or the file was changed while it ran); the notebook is then not ready to hand over</td>
+</tr>
+<tr>
+<td><code>last_failure</code></td>
+<td><code>null</code>, or the cell, the kind (<code>stop</code>: a step needs a decision; <code>step</code>; <code>python</code>), the exit code, the message and the choices of the last run that stopped</td>
+</tr>
+</tbody>
+</table>
+<p>Paths are relative to the Runbook. Hashes are sha256 of the file content. Text cells, outputs and metadata of
+the notebook are never hashed.</p>
+<p>A record written by a step also carries a <code>step</code> key (<code>notebook</code>, <code>key</code>, <code>cell_sha256</code>, <code>reads</code>), and paths
+relative to the Runbook, so it holds no machine path.</p>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent notebook status [NOTEBOOK ...] [--strict] [--files]</code> reads the notebooks, the run files and the
+files they name, and hashes those files again. Nothing is run. File dates are never used.</p>
+<p>Without <code>--json</code> the answer is written for a person: plain sentences that name each notebook that is not in
+order, say why, and give the line to type next. Those sentences may be reworded between versions; the keys
+under <code>--json</code> are the fixed part. The table gives each state by its meaning and its key.</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Key</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fails to run</td>
+<td><code>fails</code></td>
+<td>the run file notes a failure of the code as it is now</td>
+</tr>
+<tr>
+<td>notebook edited since its results were made</td>
+<td><code>edited</code></td>
+<td>a step cell has no current entry (its cell or what it depends on changed), a saved script changed, or the notebook never ran (<code>never_run</code>)</td>
+</tr>
+<tr>
+<td>something it reads has changed since its results were made</td>
+<td><code>input-changed</code></td>
+<td>a file or Dataset an entry read has other content now</td>
+</tr>
+<tr>
+<td>a result was changed or deleted by hand</td>
+<td><code>result-changed</code></td>
+<td>a file in <code>results/</code> differs from the hash in <code>writes</code>, or is gone while others are there</td>
+</tr>
+<tr>
+<td>reads or writes something it does not declare</td>
+<td><code>undeclared</code></td>
+<td><code>read-not-declared</code>, <code>write-not-declared</code>, <code>write-outside-unit</code>, <code>declared-not-made</code></td>
+</tr>
+<tr>
+<td>up to date</td>
+<td><code>up-to-date</code></td>
+<td>none of the above</td>
+</tr>
+<tr>
+<td>a result no notebook makes</td>
+<td><code>no-notebook</code></td>
+<td>per file: a file under a <code>results/</code> folder that no step wrote. Judgement files are not listed</td>
+</tr>
+</tbody>
+</table>
+<p>A notebook can be in several states; the first one in the order above is said first.</p>
+<ul>
+<li><strong>The text form</strong> begins with <code>Runbook NAME: N of M notebooks up to date</code> (M counts the notebooks that
+  something reads; <code>(K more that nothing reads)</code> follows when there are exploration
+  notebooks) and <code>Runbook folder: PATH</code>. Notes of the kinds <code>declared_not_read</code> and <code>tool_changed</code> ask nothing
+  of the reader: they are counted on one line and printed in full with <code>--files</code>. The JSON is the same in both
+  cases and keeps every note.</li>
+<li><strong>Required notebook</strong>: every item notebook, the notebook of <code>summary/</code>, and a common notebook that makes
+  something another notebook reads. The Runbook is <code>clean</code> when no required notebook is out of date, fails or is
+  <code>undeclared</code>. A common notebook nothing reads is marked <code>exploration</code> ("exploration: nothing reads it"): it
+  is listed, plain <code>--all</code> does not run it, and it may stay out of date without making the Runbook not clean.
+  It is still never handed over unrun (<em>Ready to hand over</em>, below): run it or delete it.</li>
+<li><strong>Out of date</strong>: <code>edited</code>, <code>input-changed</code>, and a notebook whose result is gone. A result changed by hand is
+  reported and is not put on the list of notebooks to run, because a run would overwrite the edit.</li>
+<li><strong>Results from cells run by themselves</strong> (<code>run_clean</code> false): said for a required notebook when a step entry
+  was not written inside a run of the whole notebook in a fresh session (<code>notebook run --cells</code>, or a cell run
+  by hand in JupyterLab). A file made that way is not trusted by its readers until the notebook has been run,
+  so the notebook and its readers are out of date until then, also when the cell was not changed.</li>
+<li><strong>A reader of an out-of-date notebook</strong> that was not changed itself is listed as out of date too, with that
+  reason.</li>
+<li>A new version of the tools is reported in a note (<code>tool_changed</code>) and makes nothing out of date. A file
+  that the needs list names and the last run did not read is a note too (<code>declared_not_read</code>): nothing is
+  wrong with the results.</li>
+<li>The text output says each reason and each note as a sentence, with the command to run where there is one;
+  the keys named here (<code>not-run-clean</code>, <code>needs-not-ready</code>, <code>declared_not_read</code> and the others) are the ones
+  of the JSON.</li>
+<li><strong>Judgement files</strong>: a file is one when it matches a pattern of the <code>judgements:</code> list in <code>runbook.yaml</code>, or
+  when the newest record that lists it was written by <code>annotate</code>, <code>names</code> or <code>roi review</code>. The status adds a
+  note when a Judgement file is older than what it was based on. Nothing is run for it.</li>
+<li><strong>Never run</strong>: a notebook that was never run as a whole (no code cell is numbered and no run of the whole
+  notebook is on record) reads <code>never run [out of date]</code>, also when single cells of it were tried (JSON: it is
+  listed in <code>hand_over.never_run</code>; <code>primary</code> is <code>edited</code> with the detail <code>never_run</code> when there is no run file
+  at all).</li>
+<li><strong>Ready to hand over</strong>: every notebook of the Runbook, required or not, holds the outputs of a run of the
+  whole notebook. One rule decides it (<code>cartoagent/notebook/stored.py</code>), the same for <code>notebook status</code>,
+  <code>runbook check</code>, <code>report export</code> and the Front page. A notebook is on the list when it was never run, when
+  a code cell has no number, when a cell that shows something (a call of the cell helper, or
+  <code>viewer.show_map</code>) holds no output, or when its last run did not store the outputs (<code>outputs_saved: false</code>).
+  A cell that only imports, sets a value or calls <code>viewer.describe</code> rightly holds no output. A notebook that
+  holds its outputs and was edited afterwards is out of date and is not on the list. For a notebook on the
+  list the first reason line is one of:
+    - "this notebook was never run as a whole, so its file holds no outputs (9 code cells). Run: cartoagent
+      notebook run 01-comparison --runbook NAME"
+    - "cell 3 holds no stored output. This happens when cells were run one at a time, when a cell was added after the last run, when the notebook was
+      run with --no-save, or when the outputs were cleared in an editor. Run the whole notebook: cartoagent
+      notebook run 01-comparison --runbook NAME"
+    - "the last run of this notebook did not store its outputs (it was run with --no-save, or the file was
+      changed while it ran), so the file shows older outputs. Run: cartoagent notebook run 01-comparison
+      --runbook NAME"<p>and the last line reads <code>Not ready to hand over: N notebooks do not hold the outputs of a run. Run: cartoagent notebook run
+  --out-of-date --all --runbook NAME</code>. That one command always clears the list.
+- <strong>Run in another Runbook</strong>: a notebook whose run file names another Runbook (<code>clean.runbook</code>, above) is not
+ready to hand over either. Its line reads "this notebook was run in another Runbook (OTHER), so its outputs
+were not made here. Run: cartoagent notebook run --out-of-date --all --runbook NAME", and the last line "Not
+ready to hand over: 2 notebooks were run in another Runbook (OTHER), so their outputs were not made here.
+Run: cartoagent notebook run --out-of-date --all --runbook NAME". <code>runbook check</code> gives the same sentence as
+an error for each such notebook.
+- <strong>The last line when nothing is on the list</strong>: "Nothing to run: every notebook is up to date.", or, when
+only exploration notebooks are out of date, "Nothing has to be run: every notebook that another notebook
+or the Report reads is up to date. (A notebook marked "exploration: nothing reads it" may stay out of date:
+its file still holds the outputs of its last run.)"
+- <code>--strict</code>: exit code 4 when a required notebook is out of date, fails or is <code>undeclared</code>, or when any
+notebook, required or not, does not hold the outputs of its run or was run in another Runbook ("the Runbook X
+is not ready to hand over: 2 notebooks were run in another Runbook (OTHER), so their outputs were not made
+here (nb1, nb2). Run: ...").</p>
+</li>
+</ul>
+<p>Under <code>--json</code> the result holds <code>runbook</code>, <code>clean</code>, <code>hand_over</code> (<code>ready</code>, <code>no_outputs</code>: the notebook paths,
+<code>never_run</code>: those of them that were never run, <code>run_elsewhere</code>: each notebook run in another Runbook with that
+Runbook's name, <code>why</code>: a sentence for each, <code>command</code>), <code>notebooks</code> (each with <code>notebook</code>, <code>unit</code>, <code>kind</code>,
+<code>required</code>, <code>exploration</code>, <code>primary</code>, <code>categories</code>, <code>out_of_date</code>, <code>run_clean</code>, <code>why</code>, <code>needs</code>, <code>makes</code>,
+<code>needed_by</code>, <code>free_cells</code>, <code>last_clean</code>, <code>seconds</code>, <code>tool_changed</code>), <code>results</code> (each with <code>path</code>, <code>made_by</code>,
+<code>category</code>), <code>rules</code>, <code>run_order</code>, <code>out_of_date</code> and <code>notes</code>.</p>
+<h2 id="running">Running<a class="headerlink" href="#running" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent notebook run</code> needs the extra <code>cartoagent[notebook]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>What runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notebook run NOTEBOOK ...</code></td>
+<td>the named notebooks, each in a fresh session from top to bottom; makers before readers</td>
+</tr>
+<tr>
+<td><code>notebook run --out-of-date</code></td>
+<td>nothing: lists the notebooks that are out of date or do not hold the outputs of a run made in this Runbook, and exits 3 ("2 notebook(s) are out of date or do not hold the outputs of a run made in this Runbook, in the order of a run: 01-regions (about 2 s, does not hold the outputs of a run made in this Runbook); ...")</td>
+</tr>
+<tr>
+<td><code>notebook run --out-of-date --all</code></td>
+<td>every out-of-date required notebook, and every notebook, required or not, whose file does not hold the outputs of a run or whose run file names another Runbook; in the order of a run</td>
+</tr>
+<tr>
+<td><code>notebook run --out-of-date NOTEBOOK ...</code></td>
+<td>those of the named ones that are out of date or do not hold the outputs of a run made in this Runbook</td>
+</tr>
+<tr>
+<td><code>notebook run --all</code></td>
+<td>every required notebook (not the exploration ones, so <code>--out-of-date --all</code> may still be needed after it); the <code>cache/</code> of each unit is emptied just before its first notebook runs (an item's <code>cache/rebuilt/</code> is kept)</td>
+</tr>
+<tr>
+<td><code>notebook run NOTEBOOK --cells I,J</code></td>
+<td>in a fresh session: the first code cell, the cells above that set values, and the chosen cells. Not a run of the whole notebook</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Before anything runs, the files the chosen notebooks need are checked. When one must be made again first by a
+  notebook that was not chosen, nothing runs (exit 4) and the message names the notebooks and the command.
+  A file that is not there, that no notebook makes and that no needs list names any more (only an old run file
+  does) does not stop the run. A missing file that is still on a needs list does: "nothing was run:
+  gene_sets.tsv (missing: it is not there, made by no notebook). A file that is not there and that no notebook
+  makes: put it back, or, when it is no longer used, take it off the needs list in the first code cell of
+  01-panel and run again."</li>
+<li>When a run goes through, the notebook file gets its outputs and the run file is written. When it fails, both
+  stay as they were and the run file notes the failure.</li>
+<li><strong>The notebook file must hold the outputs of its run.</strong> <code>runbook check</code> gives an error (and <code>runbook
+  commit</code>, <code>runbook promote</code> and <code>report export</code> refuse) for any notebook of the Runbook, also an exploration
+  one, that is on the list of <em>Ready to hand over</em> above, with the same sentence as the status: "this notebook
+  was never run as a whole, so its file holds no outputs (9 code cells). Run: cartoagent notebook run
+  01-comparison --runbook NAME". A notebook that ran and was edited afterwards stays a warning ("not clean:
+  notebook edited since its results were made ..."); a never-run notebook is never called "edited".</li>
+<li>What is stored is the text a cell printed, the first rows of a table and a link to each file. A widget, an
+  error stream and a machine path are not stored, and <code>runbook check</code> refuses one output over 100 kB or more
+  than 1 MB in a file: show a large table by its first rows and an image by its link, then run again. Clearing
+  the outputs is never the fix.</li>
+<li><code>--timeout SECONDS</code> limits one cell; <code>--keep-going</code> goes on with the notebooks that do not need the one that
+  failed. <code>--no-save</code> does not write the outputs back into the notebook file; the run file then says so
+  (<code>outputs_saved: false</code>), and the notebook is not ready to hand over until it is run again without the
+  option. The run ends with "the outputs were not stored (--no-save): NOTEBOOK. To store them: cartoagent
+  notebook run --out-of-date --all --runbook NAME". The result of every <code>--out-of-date</code> run lists under
+  <code>no_outputs</code> the notebooks that still hold none.</li>
+<li><strong>The session.</strong> A run talks to its Python session over a local connection (127.0.0.1). In a shell that may
+  not open one (a coding agent's sandbox), the notebook is run without a connection, in a child process
+  reached over pipes; the notebook file and the results come out the same, and one line says so: "note: this
+  shell may not open local connections; the notebook was run without one". <code>CARTOAGENT_NOTEBOOK_SESSION=pipes</code>
+  or <code>=kernel</code> chooses one way; unset, a connection is used where it works. Without a connection the IPython
+  settings in the user's home are not read and <code>input()</code> fails at once. When no session can start at all, the
+  command stops with exit 5 (<code>"error": "NoLocalConnection"</code> under <code>--json</code>): "nothing was run: this shell may
+  not open a local connection, which a notebook session needs (...)". <code>cartoagent doctor</code> and <code>cartoagent
+  agents check</code> print which case holds on the line <code>notebooks can run here:</code>.</li>
+</ul>
+<p>Exit codes: 0 all ran; 3 a step needs a decision, or <code>--out-of-date</code> alone; 4 a notebook failed in its own
+code, something must be run first, or a layout rule is broken; 5 a tool of a step failed, or no notebook
+session could start.</p>
+<h2 id="backups">Backups<a class="headerlink" href="#backups" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent notebook backup UNIT ... [--label TEXT] [--reason TEXT]</code> copies <code>notebooks/</code>, <code>scripts/</code> and
+<code>results/</code> of the named units, and <code>item.json</code> and <code>rebuild.sh</code> of an item, to
+<code>&lt;runbook&gt;/backups/&lt;date and time&gt;[-label]/</code> with a <code>backup.json</code> (the files and their sha256). <code>--list</code> lists
+the backups; <code>--restore STAMP [UNIT ...]</code> first copies the present state, then puts the backup back. <code>cache/</code> is
+never copied or changed. Backups are local and never tracked.</p>
+<p>The agent makes a backup (label <code>before-change</code>, with the change as <code>--reason</code>) before every edit of a
+notebook, also for one value. "Undo the last change" means: restore the newest such backup of that unit, then
+<code>notebook run --out-of-date --all</code>. The copy a restore makes first carries the label <code>before-restore</code>.</p>
+<h2 id="which-runbook-a-command-acts-on">Which Runbook a command acts on<a class="headerlink" href="#which-runbook-a-command-acts-on" title="Permanent link">&para;</a></h2>
+<p>Commands take the Runbook as <code>--runbook NAME</code> (or, for <code>runbook index</code>, <code>runbook check</code> and the like, as the
+name itself). <code>runbook index</code> accepts both: <code>cartoagent runbook index NAME</code> and
+<code>cartoagent runbook index --runbook NAME</code> do the same.</p>
+<table>
+<thead>
+<tr>
+<th>What is given</th>
+<th>Where it is typed</th>
+<th>The folder used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--runbook NAME</code></td>
+<td>inside a Runbook whose folder is named NAME, or whose <code>runbook.yaml</code> says <code>name: NAME</code> (a copy in a renamed folder)</td>
+<td>that folder</td>
+</tr>
+<tr>
+<td><code>--runbook NAME</code></td>
+<td>in a folder that holds a Runbook folder NAME (its <code>runbook.yaml</code> has a <code>name:</code>)</td>
+<td>that folder</td>
+</tr>
+<tr>
+<td><code>--runbook NAME</code></td>
+<td>anywhere else</td>
+<td>the Runbook of that name in the places cartoagent keeps Runbooks (a private copy before the public one)</td>
+</tr>
+<tr>
+<td><code>--runbook FOLDER</code> (a path that holds <code>runbook.yaml</code>, absolute or from the current folder)</td>
+<td>anywhere</td>
+<td>that folder</td>
+</tr>
+<tr>
+<td>nothing</td>
+<td>inside a Runbook folder</td>
+<td>that folder, for <code>notebook ...</code>, <code>figures ...</code>, <code>report ...</code>, <code>names check</code>, <code>runbook index</code> and <code>runbook check</code>; other commands need the name</td>
+</tr>
+<tr>
+<td><code>--location WHERE</code> with a name</td>
+<td>anywhere</td>
+<td>the Runbook of that name in that place; the current folder does not count</td>
+</tr>
+</tbody>
+</table>
+<p>Every command printed on the pages is written without <code>--runbook</code> and is typed in the Runbook folder (the
+fifth row). So the lines are right in a folder that was copied or sent to someone: they act on that folder,
+also when another Runbook of the same name exists elsewhere on the computer.</p>
+<p>A command does not print its folder every time. <code>notebook status</code> prints it on its second line (<code>Runbook
+folder: ...</code>). When the folder used is the one in front of the user and another Runbook of that name exists
+in the places cartoagent keeps Runbooks, the command says so once, on stderr and in the <code>warnings</code> of
+<code>--json</code>, in two lines: <code>Using the Runbook folder you are in: PATH</code> and <code>(another Runbook named NAME is at
+PATH; it is not touched)</code>. Only the lookup that chooses the folder a command works on says this line; a hint that a
+command prints names the Runbook in the way that reaches the folder it worked on. The rule does not read the
+environment: it is the same in a terminal started from JupyterLab or from a notebook.</p>
+<p><code>report export</code> on a copy without its <code>cache</code> folders: a Record under <code>cache/</code> is a working file and is not
+saved with the Runbook, so its absence is not a change of the data. A figure whose data cannot be compared for
+that reason gets no finding; the export says so in a note (in <code>warnings</code> and on the page), and a run of the
+figure's notebook writes the working files again.</p>
+<h2 id="the-prompt-and-asks-keys-of-runbookyaml">The <code>prompt:</code> and <code>asks:</code> keys of <code>runbook.yaml</code><a class="headerlink" href="#the-prompt-and-asks-keys-of-runbookyaml" title="Permanent link">&para;</a></h2>
+<p>The Front page and the Prompt page are written from these keys, from <code>summary:</code> (the answer in two or three
+sentences) and from <code>summary/claims.yaml</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it is</th>
+<th>When it is left out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prompt.file</code></td>
+<td>the prompt, verbatim, as a Markdown file in <code>prompts/</code>; a list for several</td>
+<td>the Markdown files of <code>prompts/</code>, in the order of their names</td>
+</tr>
+<tr>
+<td><code>prompt.label</code></td>
+<td>a few words printed in parentheses after the heading, for a prompt that is not verbatim: <code>not a verbatim prompt; reconstructed post-hoc</code></td>
+<td>no label</td>
+</tr>
+<tr>
+<td><code>prompt.agent</code>, <code>prompt.date</code></td>
+<td>the agent the prompt was given to, and when</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td><code>prompt.summary</code></td>
+<td>4-6 bullets that say what the prompt asks (the Front page, "What was asked")</td>
+<td>no bullets</td>
+</tr>
+<tr>
+<td><code>datasets</code></td>
+<td>each Alias with its address. The Front page prints them in "What was asked" ("Dataset examined: <strong>alias</strong>, read from <code>s3://.../catalog.yaml</code>", with "; Sample: s1" when <code>samples:</code> names one), and the Report prints one row per Alias, <code>Dataset &lt;alias&gt;</code>, at the top of the block under the Summary, unless the <code>context:</code> of <code>claims.yaml</code> already holds the address. A bare id reads "CartoStore id <code>ID</code> (runbook.yaml gives this id and no address)"; a Dataset with only <code>local:</code> reads "a folder on the computer where the analysis was run (runbook.yaml names no public copy)", and its path is never printed. The rows are made when the page is written: a Report gains them at its next <code>report export</code>, and a Front page is behind until <code>cartoagent runbook index</code></td>
+<td>nothing is printed</td>
+</tr>
+<tr>
+<td><code>asks</code></td>
+<td>4-6 sentences for "Things to ask the agent", each written without "In the Runbook NAME,": the Front page prints those words once</td>
+<td>sentences made from the Runbook's own names</td>
+</tr>
+</tbody>
+</table>
+<p><code>cartoagent runbook new NAME --prompt-file FILE</code> saves the prompt when the Runbook is created. It copies FILE
+unchanged to <code>prompts/&lt;today&gt;-question.md</code> and writes <code>prompt.file</code>, <code>prompt.date</code> (today) and, when the
+environment variable <code>CARTOAGENT_AGENT</code> is set, <code>prompt.agent</code>. <code>--prompt-file -</code> reads the prompt from standard
+input. A missing or empty file is refused (exit code 4). <code>prompt.summary</code> is left for the agent to write.</p>
+<p>A later prompt of the same analysis is a new file in <code>prompts/</code>, added by hand to <code>prompt.file</code>, which then is
+a list in the order the prompts were given.</p>
+<h2 id="the-steps-key-of-claimsyaml">The <code>steps:</code> key of <code>claims.yaml</code><a class="headerlink" href="#the-steps-key-of-claimsyaml" title="Permanent link">&para;</a></h2>
+<p>One entry per notebook, in the order of a run. The Front page lists them under "How the analysis was done", with
+the Report notebook first, and the first cell of the Report notebook lists them as links to the notebooks.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notebook</code></td>
+<td>the notebook's path in the Runbook folder, e.g. <code>common/04-scores/notebooks/04-scores.ipynb</code></td>
+</tr>
+<tr>
+<td><code>result</code></td>
+<td>optional: one line that says what the step found; it may use <code>{{num:ID}}</code> and <code>{{item:ID}}</code> like a claim</td>
+</tr>
+</tbody>
+</table>
+<p>What a step does is the notebook's own title, its first heading. The first cell of the Report notebook lies
+between two marker comments; cartoagent rewrites only that cell and leaves the rest of the notebook as it is.</p>
+<h2 id="what-runbook-check-asks-for-the-pages">What <code>runbook check</code> asks for the pages<a class="headerlink" href="#what-runbook-check-asks-for-the-pages" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent runbook check</code> reads the files the pages are written from and runs nothing.</p>
+<table>
+<thead>
+<tr>
+<th>What must hold</th>
+<th>Where to put it right</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the prompt is there and not empty</td>
+<td><code>prompt.file</code>, or a Markdown file in <code>prompts/</code></td>
+</tr>
+<tr>
+<td><code>summary:</code> is not empty</td>
+<td><code>runbook.yaml</code></td>
+</tr>
+<tr>
+<td><code>prompt.summary</code> has at least two bullets</td>
+<td><code>runbook.yaml</code></td>
+</tr>
+<tr>
+<td>every claim whose status is not <code>open</code> names a figure or a number under <code>evidence:</code></td>
+<td><code>summary/claims.yaml</code></td>
+</tr>
+<tr>
+<td>every claim is shown by a cell of the Report notebook, <code>nb.claim("ID")</code></td>
+<td><code>summary/notebooks/summary.ipynb</code></td>
+</tr>
+<tr>
+<td>every notebook of a common group has an entry under <code>steps:</code> with a <code>result:</code> line</td>
+<td><code>summary/claims.yaml</code></td>
+</tr>
+<tr>
+<td>every entry under <code>steps:</code> names a notebook that is there, and its result cites only numbers, figures and claims the Report has</td>
+<td><code>summary/claims.yaml</code></td>
+</tr>
+<tr>
+<td>there is no <code>guide.html</code>, no HTML file beside a notebook, and no link from a notebook to an <code>.html</code> page</td>
+<td><code>runbook index</code> deletes the pages cartoagent wrote; move any other file, and correct the note</td>
+</tr>
+</tbody>
+</table>
+<p>Each row is a warning in a private Runbook. It is an error under <code>runbook check --public</code>, in a Public Runbook
+and at Promotion, which applies the same rules. The rows about <code>claims.yaml</code> apply once that file is there.</p>
+<p><code>runbook check</code> also reads what a hand-over tends to leave behind:</p>
+<table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Kind</th>
+<th>Message, and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a notebook run in another Runbook</td>
+<td>error</td>
+<td>"this notebook was run in another Runbook (OTHER), so its outputs were not made here. Run: cartoagent notebook run --out-of-date --all --runbook NAME"</td>
+</tr>
+<tr>
+<td>a <code>.ipynb_checkpoints</code> folder</td>
+<td>warning</td>
+<td>"left by JupyterLab; delete the folder (it holds old copies of notebooks that nothing reads)"</td>
+</tr>
+<tr>
+<td>the starter note of <code>notebook new</code> left in a notebook</td>
+<td>warning</td>
+<td>'cell 0: the note still holds the text that <code>cartoagent notebook new</code> puts there ("Say here what this notebook is for. ..."). Replace it with one or two sentences that say what this notebook does'</td>
+</tr>
+<tr>
+<td><code>transcripts/</code> is empty</td>
+<td>note (fails nothing; not for a Public Runbook)</td>
+<td>"no Transcript was saved; to keep the record of this session, in Claude Code run: cartoagent runbook transcript NAME  In another coding agent, export the conversation to a local file with that agent's own command, then run: cartoagent runbook transcript NAME --session FILE"</td>
+</tr>
+<tr>
+<td>a Record that holds a path of this machine, written by a Judgement command (<code>annotate ...</code>, <code>names ...</code>, <code>roi review</code>)</td>
+<td>warning</td>
+<td>"... This one was written by <code>cartoagent annotate apply</code>, a command that is typed in a terminal and not run by a notebook. Type the same command again in the Workspace folder (the folder that holds personal/ and groups/); it then stores paths relative to the Runbook. No notebook has to be run again for this"</td>
+</tr>
+<tr>
+<td>any other Record that holds a path of this machine</td>
+<td>warning</td>
+<td>"... Make the file again by running its notebook (cartoagent notebook run), with the Dataset given by its Alias"</td>
+</tr>
+</tbody>
+</table>
+<p>The warning "the Report has no number with this id" also counts the ids that the Report notebook builds in code
+(<code>nb.number(f"n_{i}")</code>): they are read from <code>summary/cache/summary.collected.json</code> when that file was made
+from the Report notebook's code as it is now.</p>
+<p>Two more rules are warnings everywhere. Once <code>prompt.file</code> is set, a Markdown file in <code>prompts/</code> that it does
+not list is named, because the Prompt page does not show it. And a number written in digits in <code>summary:</code> of
+<code>runbook.yaml</code>, or in a <code>result:</code> line under <code>steps:</code>, must appear somewhere on the Report page: a reader cannot check a number the Report does not show. Cite
+the number as <code>{{num:ID}}</code>, or take it out of the sentence. The check compares the digits as written, so it
+can warn about a number that the Report writes in another way.</p>
+<h2 id="display-items">Display items<a class="headerlink" href="#display-items" title="Permanent link">&para;</a></h2>
+<p>An item of the notebook layout is described in
+<a href="display-items-format.html#items-of-the-notebook-layout-version-2">Display items: the file format</a>.</p>
+<h2 id="the-report">The Report<a class="headerlink" href="#the-report" title="Permanent link">&para;</a></h2>
+<p>A Runbook whose <code>summary/</code> holds <code>claims.yaml</code> has a Report. How to work with it:
+<a href="../guides/notebooks.html#the-report">Working with notebooks</a>.</p>
+<h3 id="files">Files<a class="headerlink" href="#files" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Written by</th>
+<th>Tracked</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>summary/notebooks/summary.ipynb</code>, <code>summary.run.json</code></td>
+<td>the agent or you; a run</td>
+<td>yes</td>
+<td>the Report notebook: where each number, figure, flow and table comes from</td>
+</tr>
+<tr>
+<td><code>summary/claims.yaml</code></td>
+<td>the agent, by editing it</td>
+<td>yes</td>
+<td>the words: <code>title</code>, <code>subtitle</code>, <code>round</code>, <code>date</code>, <code>lead</code>, <code>context</code>, <code>claims</code>, <code>sections</code>, <code>questions</code>, <code>figures</code>, <code>steps</code>. No path and no typed number. A Judgement file</td>
+</tr>
+<tr>
+<td><code>summary/cache/summary.collected.json</code></td>
+<td>the cells of the Report notebook</td>
+<td>no</td>
+<td>what the last run of the notebook found</td>
+</tr>
+<tr>
+<td><code>summary/cache/report.warnings.txt</code></td>
+<td><code>report export</code></td>
+<td>no</td>
+<td>every warning of the last export, one a line</td>
+</tr>
+<tr>
+<td><code>summary/results/report.html</code></td>
+<td><code>report export</code>, every time</td>
+<td>yes</td>
+<td>the Report</td>
+</tr>
+<tr>
+<td><code>summary/results/report.report.provenance.json</code></td>
+<td>the same export</td>
+<td>yes</td>
+<td>the record of the Report; <code>params.problems</code> lists what was not in order when the page was written</td>
+</tr>
+<tr>
+<td><code>summary/results/report/history/round-NNN.json</code>, <code>round-NNN.spec.yaml</code></td>
+<td>the same export</td>
+<td>yes</td>
+<td>the snapshot of a round (the second file is a copy of <code>claims.yaml</code>); what "changed since the previous round" is worked out from</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>There is no Draft report and no record of re-checks: every <code>report export</code> writes the Report.
+  A Runbook made with an earlier version may still hold <code>summary/results/report.draft.html</code>, its record and
+  <code>summary/cache/report.pending.json</code>: the next export removes them. It may also hold
+  <code>summary/claims.checked.json</code>: nothing reads it, and it may be deleted.</li>
+<li>To keep the pages out of version control, add <code>summary/results/report*.html</code> to <code>untracked:</code> in
+  <code>runbook.yaml</code>.</li>
+<li>The docs site copies <code>summary/results/report.html</code>. It does not copy <code>claims.yaml</code>, nor a Draft report or a
+  <code>claims.checked.json</code> that an earlier version left.</li>
+<li>The status does not list the files of an export as results no notebook makes.</li>
+</ul>
+<h3 id="optional-keys-of-claimsyaml">Optional keys of <code>claims.yaml</code><a class="headerlink" href="#optional-keys-of-claimsyaml" title="Permanent link">&para;</a></h3>
+<p>Each is optional; a file without them gives the page it always gave, and a key that is not known is an error.
+The same keys work in a <code>report.yaml</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>On the page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kicker</code></td>
+<td>one line of text</td>
+<td>above the title</td>
+</tr>
+<tr>
+<td><code>key_counts</code></td>
+<td>list of <code>{value, label}</code></td>
+<td>a row of counts under the lead text; a value may be <code>{{num:&lt;id&gt;}}</code></td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>one line of text (bold, code, links)</td>
+<td>under the key counts</td>
+</tr>
+<tr>
+<td><code>introduction</code></td>
+<td>mapping with <code>question</code>, <code>approach</code>, <code>follows</code> (each text)</td>
+<td>the part "Introduction" after the summary. Without <code>question</code>, the lines of <code>prompt: summary:</code> of <code>runbook.yaml</code> stand under "The question"; without <code>approach</code>, the <code>result:</code> lines of <code>steps:</code> stand under "The approach". In these texts "Finding 2" or "Claim 2" becomes a link to the second claim</td>
+</tr>
+<tr>
+<td><code>terms</code></td>
+<td>mapping <code>term: meaning</code>, or a list of <code>{term, meaning}</code></td>
+<td>a fold "Terms used on this page" at the end of the introduction</td>
+</tr>
+<tr>
+<td><code>limits</code></td>
+<td>list of text</td>
+<td>the part "What these results do not show", before the next steps. An entry that begins with <code>**bold words.**</code> shows them as its heading</td>
+</tr>
+<tr>
+<td><code>claims[].glance</code></td>
+<td>text, one sentence</td>
+<td>under the claim's title in "Claims at a glance"</td>
+</tr>
+<tr>
+<td><code>claims[].strength</code></td>
+<td><code>solid</code>, <code>suggestive</code> or <code>exploratory</code></td>
+<td>a tag with three dots beside the status; a line above the claims names the strengths in use</td>
+</tr>
+<tr>
+<td><code>claims[].figure</code></td>
+<td>the id of a figure, or of a flow that has an image</td>
+<td>that figure at full width under the statement; a click enlarges it. It leaves the small pictures of the claim's fold</td>
+</tr>
+<tr>
+<td><code>claims[].look</code></td>
+<td>text (needs <code>figure</code>)</td>
+<td>the line under that figure</td>
+</tr>
+<tr>
+<td><code>claims[].crop</code></td>
+<td>two numbers from 0 to 1, such as <code>"0-0.55"</code> (needs <code>figure</code>)</td>
+<td>only that part of the figure's width is shown; a click opens the whole figure</td>
+</tr>
+<tr>
+<td><code>questions[].prompt</code></td>
+<td>text</td>
+<td>a box with a Copy button under the question</td>
+</tr>
+<tr>
+<td><code>questions[].settles</code></td>
+<td>text, one line</td>
+<td>a line "Settles" under the question</td>
+</tr>
+</tbody>
+</table>
+<p>The page keeps one order: summary (kicker, title, subtitle, lead text, claims at a glance, key counts, source),
+introduction, claims, <code>sections:</code>, figures, tables, limits, next steps, then changes, notebooks and provenance.</p>
+<h3 id="the-cells-of-the-report-notebook">The cells of the Report notebook<a class="headerlink" href="#the-cells-of-the-report-notebook" title="Permanent link">&para;</a></h3>
+<p>More calls of the helper. Each runs inside the notebook session, reads only files of the needs list, writes
+no file in <code>results/</code>, and has an entry in the run file with the hashes of what it read. A cell that holds
+only these calls is a <code>step</code> cell.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it defines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nb.number(id, table, row=None, col=None, format=None, unit=None, label=None, note=None)</code></td>
+<td>one number: one cell of one <code>.tsv</code>. <code>row</code> is <code>{column: value, ...}</code> or a row number from 0; exactly one row must match. Cited in the words as <code>{{num:&lt;id&gt;}}</code>. The cell fails when the table, the column or the row is missing</td>
+</tr>
+<tr>
+<td><code>nb.figure(id, path=None, item=None, copy=None)</code></td>
+<td>one figure: a display item (<code>item="&lt;name&gt;"</code>) or an image of a common group (<code>path</code>). Cited as <code>{{item:&lt;id&gt;}}</code>. Its title, caption and group are under <code>figures:</code> in <code>claims.yaml</code>; the caption defaults to the image's <code>.caption.md</code>. An optional <code>short:</code> there is how a sentence names the figure: <code>{{item:&lt;id&gt;}}</code> is then shown as those words, on the Front page and in the Report, and as the whole title without it. <code>copy</code> is still accepted and no longer needed</td>
+</tr>
+<tr>
+<td><code>nb.sankey(id, path, image=None, copy=None)</code></td>
+<td>one flow diagram: <code>path</code> is its JSON, drawn in the page; <code>image</code> its static image, shown in the notebook. <code>copy</code> is still accepted and no longer needed</td>
+</tr>
+<tr>
+<td><code>nb.data_table(id, path, columns=None, max_rows=None)</code></td>
+<td>one table the Report shows in full</td>
+</tr>
+<tr>
+<td><code>nb.judgement(path, claims=None)</code></td>
+<td>shows a Judgement file read-only and notes it as something the named claims rest on (<code>None</code>: every claim)</td>
+</tr>
+<tr>
+<td><code>nb.claim(id)</code></td>
+<td>shows one claim of <code>claims.yaml</code> with its numbers filled in. Fails when the claim cites a number or figure no cell above defined</td>
+</tr>
+<tr>
+<td><code>nb.lead()</code></td>
+<td>shows the lead text, context, sections and questions. Fails when the text cites something not defined, when <code>claims.yaml</code> has words for a figure no cell defined, or when <code>nb.judgement</code> named a claim that is not there. The last cell</td>
+</tr>
+</tbody>
+</table>
+<p>The checks of the page run in these calls and are shown as warnings: "draft names" missing from the caption of
+a figure drawn with draft names, an item that is not verified, the print check of a figure the figures manifest
+lists (<code>nb.figure</code>, <code>nb.sankey</code>), and a percentage typed into the words (<code>nb.claim</code>, <code>nb.lead</code>).</p>
+<p>An image that is not a display item is not a warning in its cell. The cell says in one sentence: "It is not a
+Display item, so a new image is not compared with the old one." What <code>report export</code> and the Report say
+depends on the Runbook:</p>
+<table>
+<thead>
+<tr>
+<th>The Runbook has</th>
+<th><code>report export</code> and <code>report check</code></th>
+<th>The Report, beside such a figure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>at least one display item</td>
+<td>count each such figure among the check warnings</td>
+<td>"Rebuilt by its notebook; not pixel-checked."</td>
+</tr>
+<tr>
+<td>no display item</td>
+<td>give no warning for it</td>
+<td>nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Text cells of the Report notebook are notes for its reader and are not carried into the Report.</p>
+<h3 id="report-export"><code>report export</code><a class="headerlink" href="#report-export" title="Permanent link">&para;</a></h3>
+<p><code>cartoagent report export [--runbook NAME] [--out HTML] [--strict] [--no-cdn] [--max-px N] [--max-image-mb X]
+[--warn-mb X]</code></p>
+<ol>
+<li>Runs the Report notebook in a fresh session, and only that notebook. A number whose table, column or row is
+   missing is shown as <code>MISSING</code> and the other cells still run. Any other failure writes no page.</li>
+<li>Runs the checks of the page on what the cells found and on <code>claims.yaml</code>.</li>
+<li>Reads the notebook status and works out what is not in order behind the Report (the table under <em>What is
+   not in order</em>, below), and compares the findings with the snapshots of earlier exports.</li>
+<li>Writes the Report, the snapshot of the round and the record, every time. It removes a Draft report that an
+   earlier version left.</li>
+<li>Prints, in this order: one line saying that the Report notebook ran (its progress lines are printed only
+   under <code>-v</code> and <code>--json</code>, and the last of them when the run stops); the check warnings, counted and worded as
+   the Report page does at its top (<code>21 check warnings of 2 kinds</code>), with at most three examples of each kind,
+   a figure by its title, and first among them one sentence for each thing that is not in order, with the
+   claims it stands behind and the command that fixes it; the notes (what the page shows under "1 note" or
+   "2 notes"), each whole; the path of the full list, <code>summary/cache/report.warnings.txt</code>; under <code>What changed
+   since round N:</code> (or <code>since the last export:</code> when the export writes the same round again) one line for each
+   number that moved and each claim that is new, gone, or whose status, statement or title changed; an empty
+   line; then, as the last lines, <code>Report written: &lt;path&gt;</code> with its round and what it shows (<code>6 Claims, 17
+   figures, 11 tables</code>), one line when some of the warnings say that something is not in order, and how to
+   open the page. Each command is printed with the
+   <code>--runbook</code> that reaches the folder the export worked on (the name, or the path that was given when the
+   name alone would lead to another folder), so that it can be run as printed.</li>
+</ol>
+<p>The images of the page are encoded once and kept in <code>summary/cache/embedded/</code>, named by the hash of the image
+file; an export after which no image changed encodes nothing, and an entry no figure uses is removed. The
+folder can be deleted at any time: the next export writes it again.</p>
+<p>Exit code 0 whenever the page was written. <code>--strict</code> exits 4 when something is not in order; the page is
+still written, and the error message starts with <code>Report written: &lt;path&gt;</code> and lists each such thing. Under
+<code>--json</code> the result
+holds <code>runbook</code>, <code>html</code>, <code>problems</code> (what is not in order), <code>what_changed</code> (plain lines) and <code>changed_since</code>
+("round N" or "the last export"), <code>round</code>, <code>previous_round</code>, <code>warnings</code>, <code>errors</code>,
+<code>record</code>, <code>history_files</code>, <code>copies</code>, <code>n_claims</code>, <code>n_items</code>, <code>n_images</code>, <code>size_mb</code>, <code>script_figures</code> and
+<code>warnings_file</code>. Under <code>--json</code>
+every warning is logged on its own line.</p>
+<p><code>cartoagent report check --runbook NAME</code>, with no spec path, does steps 1 to 3 and 5 and writes no page. It
+does run the Report notebook, so it rewrites that notebook's run file and stored outputs.</p>
+<p><code>report build</code> stops (exit 4, nothing written) whenever its page would land in the <code>summary/</code> folder of a
+Runbook that has <code>summary/claims.yaml</code>, with or without a spec path: "nothing was written: the Report of this
+Runbook is written only by <code>cartoagent report export --runbook NAME</code>, which runs its notebooks and checks
+every number against them. Run that command; if it stops, tell the user what it says." In a Runbook that has
+notebooks and neither <code>summary/claims.yaml</code> nor <code>summary/report.yaml</code>, <code>report init</code> and <code>report build</code> stop
+the same way: "nothing was written: this Runbook has notebooks, so its Report is written from them by
+<code>cartoagent report export --runbook NAME</code>, which runs them and checks every number against them. A page of
+<code>cartoagent report build</code> would check no notebook. Start the Report with <code>cartoagent notebook new --report
+--runbook NAME</code>, then run <code>cartoagent report export --runbook NAME</code>."</p>
+<p><code>runbook check</code> gives an error for a <code>summary/results/report.html</code> that the export did not write: "this page
+was not written by <code>cartoagent report export</code> (its Record says: cartoagent report build), so no notebook was
+run or checked for it. Run: cartoagent report export --runbook NAME", or, for a page without a Record, "this
+page has no Record, so nothing shows that cartoagent report export wrote it. Run: cartoagent report export
+--runbook NAME".</p>
+<p>Before it runs the Report notebook, <code>report export</code> (and <code>report check</code>) looks at every other notebook of the
+Runbook, required or not. When one was never run, or does not hold the outputs of its run, no page is written
+(exit 4): "no page was written: 1 notebook was never run, so the Report would
+rest on results no notebook made: ... Run: cartoagent notebook run --out-of-date --all --runbook NAME, then
+cartoagent report export --runbook NAME". <code>report check</code> says "nothing was checked: ..." and ends with
+<code>cartoagent report check --runbook NAME</code>.</p>
+<p>For a figure that a script drew, the export prints one line, "Warning: FILE was drawn by the script ..., not
+by a cartoagent command". <code>runbook check</code> warns once per script: the same line for a script with one figure,
+and for several "2 figures were drawn by the script common/04-scores/scripts/score.py, not by a cartoagent
+command: glomeruli.scores.png, infiltrate.scores.png. If one of them is a dot plot, crosstab, Sankey,
+composition bar chart or map, draw it with the command instead: cartoagent agents figures lists them."</p>
+<p>The export and <code>report check</code> also print notes that begin "note for the author" about the words: the page has
+no question (no <code>introduction: question:</code> and no <code>prompt: summary:</code> in <code>runbook.yaml</code>), no <code>limits:</code>, a lead
+text of more than about 110 words, or more than 6 claims of which some have no <code>strength:</code>. They are advice:
+they are not shown on the page, are not among <code>problems</code>, and <code>--strict</code> does not count them (on <code>report export</code> and on <code>report check</code>).</p>
+<h3 id="what-is-not-in-order">What is not in order<a class="headerlink" href="#what-is-not-in-order" title="Permanent link">&para;</a></h3>
+<p>The export never holds the page back. What it finds behind the Report is given as warnings, and under <code>--json</code>
+as <code>problems</code>: each <code>{kind, what, now, message, claims}</code>, where <code>claims</code> are the ids of the claims it stands
+behind (<code>lead</code> for the lead text, sections and questions; empty when it reaches no claim). What a claim cites:
+every <code>{{num:}}</code> and <code>{{item:}}</code> in its statement, interpretation, caveats, <code>next</code> and evidence notes, and its
+<code>evidence</code> entries.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Found when</th>
+<th>What takes it away</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>number-gone</code></td>
+<td>the table, column or row is missing, several rows match, or the words cite a number no cell defines. The page shows <code>MISSING</code></td>
+<td>point the cell at the right table, row and column, or reword what quotes the number</td>
+</tr>
+<tr>
+<td><code>not-clean</code></td>
+<td>a required notebook is out of date, fails or is <code>undeclared</code>; a display item is not <code>verified</code> or its newest rebuild differs; a result a claim reads was changed by hand</td>
+<td>run or fix it; the message gives the command</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>A warning about a notebook names the claims whose numbers and figures that notebook makes, directly or
+  through other notebooks.</li>
+<li>A claim rests on a Judgement file when a cell <code>nb.judgement(path, claims=[...])</code> names it, when one of its
+  numbers or figures is read from the file, or when a notebook behind its numbers and figures needs the file.</li>
+<li>Shown as plain notes on the page, and never among <code>problems</code>: a new version of the tools, code of your own
+  in a notebook, a Judgement file that is older than what it was based on, a Judgement whose basis is not
+  found (the export also prints one warning that names such files), a result kept though it cannot be made
+  again. An exploration notebook that is out of date gives nothing (one that holds no outputs of a run stops
+  the export, as said above).</li>
+<li>File times are never used.</li>
+</ul>
+<p><strong>What changed</strong> is worked out from the round snapshots: numbers by the text displayed (a change past the
+digits displayed is not listed), claims by id (added, taken out, status, statement, title), figures and tables
+by id, next steps. A figure that was made again from other data under the same id is not listed.</p>
+<h3 id="report-convert"><code>report convert</code><a class="headerlink" href="#report-convert" title="Permanent link">&para;</a></h3>
+<p><code>cartoagent report convert [SPEC] [--runbook NAME] [--figure COPY=IMAGE]</code> reads <code>summary/report.yaml</code> and writes
+<code>summary/claims.yaml</code> and the Report notebook. <code>report.yaml</code> is left as it is; its <code>numbers</code>, <code>items</code>,
+<code>commands</code>, <code>provenance</code> and <code>base</code> keys have no counterpart in <code>claims.yaml</code>, because the cells and the
+records hold that. Nothing is written when a part cannot be converted. When the notebook that is there holds
+cells that are not carried over, <code>summary/</code> is first copied to a new folder under <code>backups/</code>. <code>--figure</code> names
+the image a small copy in <code>summary/</code> was made from when the command cannot find it. With the global
+<code>--dry-run</code> nothing is written and the result holds the text of both files.</p>
+<h3 id="the-reportyaml-route">The <code>report.yaml</code> route<a class="headerlink" href="#the-reportyaml-route" title="Permanent link">&para;</a></h3>
+<p><code>report init</code>, <code>report check SPEC</code> and <code>report build SPEC</code> are the route for a page with no Runbook, for a
+Runbook of the earlier layout, and for a Runbook that already had a <code>summary/report.yaml</code> (and no
+<code>claims.yaml</code>) before it got notebooks. There the page is <code>summary/report.html</code>, and nothing looks at notebooks. A new <code>report.yaml</code> is never started in a Runbook that has notebooks: <code>report init</code> and <code>report
+build</code> stop there, as said under <code>report export</code> above. Both may still write to an <code>--out</code> outside the Runbook's
+<code>summary/</code>; such a page is not the Report. A <code>report.yaml</code> takes the optional keys listed under <em>Optional keys
+of <code>claims.yaml</code></em>; its page has an introduction only when the spec gives one.</p>
+<h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A record for code of your own in a cell (<code>free</code>). Until then such a cell is listed by the status, an image
+  it draws cannot be a display item, and the Report watches a file it made only by the coarse rule above.</li>
+<li>Maps coloured by label, and molecules, on the <a href="../guides/interactive-map.html">interactive map</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="display-items-format.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Display items format">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Display items format
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="repository.html" class="md-footer__link md-footer__link--next" aria-label="Next: Repository layout">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Repository layout
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

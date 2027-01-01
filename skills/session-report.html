@@ -1,0 +1,3551 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/skills/session-report.html">
+      
+      
+        <link rel="prev" href="section-identification.html">
+      
+      
+        <link rel="next" href="spatial-annotation.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>session-report - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#session-report-the-report" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              session-report
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="session-report.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#which-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which route
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-things-live-report-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where things live (Report route)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-page-shows-report-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the page shows (Report route)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-round" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Each round
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-optional-parts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The optional parts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keeping-the-claims-up-to-date" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping the claims up to date
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-export-warns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the export warns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#converting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Converting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-reportyaml-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The report.yaml route
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#print-items-and-display-items-both-routes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Print items and Display items (both routes)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#writing-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#which-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which route
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-things-live-report-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where things live (Report route)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-page-shows-report-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the page shows (Report route)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-round" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Each round
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-optional-parts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The optional parts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keeping-the-claims-up-to-date" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping the claims up to date
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-export-warns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the export warns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#converting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Converting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-reportyaml-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The report.yaml route
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#print-items-and-display-items-both-routes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Print items and Display items (both routes)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#writing-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="session-report-the-report">Session report (the Report)<a class="headerlink" href="#session-report-the-report" title="Permanent link">&para;</a></h1>
+<div class="admonition abstract">
+<p class="admonition-title">Skill <code>session-report</code></p>
+<p>Write up the findings of a cartoagent Runbook or session as a LOCAL HTML page, the Report: claims with honest statuses, numbers and figures defined by notebook cells, written and updated by <code>report export</code> with no approval step. Use for "summarize the findings", "make a report", "export the report", "update the report", "what changed since last round", "why does the export warn".</p>
+<p>Source: <code>skills/session-report/SKILL.md</code> (generated page; edit the source). Your agent loads it by its name; an agent that did not load it reads this file.</p>
+</div>
+<p><strong>Scope in full.</strong> Write up the findings of a cartoagent Runbook (or an exploratory session) as a LOCAL HTML page.
+In a Runbook with notebooks this is the Report: claims with honest statuses (supported / partial / not-supported /
+open) in <code>summary/claims.yaml</code>, numbers and figures defined by cells of the Report notebook, the page written by
+<code>cartoagent report export</code>. Every export writes the Report: there is no draft of it and nothing to approve. You
+write and update the claims yourself when the results change, and tell the user afterwards what you changed.
+Covers starting or converting a Report (<code>notebook new --report</code>, <code>report convert</code>), the round, what the export
+prints (what changed, and warnings when something behind the Report is not in order), the writing rules (keep
+the uncertainty, never soften a verdict), "draft names" captions, Display item marks, and the <code>report.yaml</code>
+route (<code>report init / check / build</code>) with no Runbook or in the earlier layout. Use for "summarize the
+findings", "make a report", "export the report", "update the report", "what changed since last round", "why
+does the export warn", or at the end of a round.</p>
+<p>The page is a <strong>local file</strong>. Never upload or publish it (no Artifacts, gists, shared docs, S3). If sharing
+seems useful, offer it in one line and wait. In the final message give the path, and name each warning the export gave about
+results that are not in order; do not paste the HTML.</p>
+<h2 id="which-route">Which route<a class="headerlink" href="#which-route" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>The work is in</th>
+<th>The page is made by</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a Runbook with <code>summary/claims.yaml</code></td>
+<td><code>cartoagent report export</code> (the Report notebook)</td>
+<td>this page, and reference/cells-and-claims.md (<code>skills/session-report/reference/cells-and-claims.md</code>)</td>
+</tr>
+<tr>
+<td>a Runbook that has notebooks and no <code>summary/claims.yaml</code> yet</td>
+<td><code>cartoagent notebook new --report --runbook &lt;name&gt;</code>, then as above. Never write a new <code>report.yaml</code> into it: <code>report init</code> and <code>report build</code> stop there (exit 4)</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>a Runbook that already had a <code>summary/report.yaml</code> before it got notebooks</td>
+<td><code>cartoagent report convert --runbook &lt;name&gt;</code> once (on the user's word), then as above; until then <code>report check</code> and <code>report build</code> keep working on that spec</td>
+<td><em>Converting</em>, below</td>
+</tr>
+<tr>
+<td>no Runbook yet, or a Runbook of the earlier layout (one with <code>run.sh</code>)</td>
+<td><code>cartoagent report init</code>, <code>report check</code>, <code>report build</code> on a <code>report.yaml</code></td>
+<td><em>The report.yaml route</em>, below, and reference/spec-format.md (<code>skills/session-report/reference/spec-format.md</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>A Runbook with <code>summary/claims.yaml</code>, and a Runbook that has notebooks and no <code>summary/report.yaml</code>, are on the
+Report route. There the Report is written only by <code>cartoagent report export</code>, which runs the notebooks and
+checks every number against them. <code>cartoagent report build</code> stops (exit 4, "nothing was written: ...")
+whenever its page would land in that Runbook's <code>summary/</code>, with or without a spec path; in a Runbook with
+notebooks and no claims file <code>report init</code> stops the same way. Run the command the message gives; if that one
+stops, tell the user what it says. <code>runbook check</code> fails on a <code>report.html</code> that the export did not write. A
+page built from a spec of your own somewhere else is not the Report, and you never hand one over in its place.
+An exploratory session without a Runbook: keep it in scratch; do not create a Runbook uninvited, but offer to.</p>
+<h2 id="where-things-live-report-route">Where things live (Report route)<a class="headerlink" href="#where-things-live-report-route" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+<th>Written by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the words: title, lead text, context, claims with their status, sections, questions, the title, caption and group of each figure</td>
+<td><code>summary/claims.yaml</code></td>
+<td>the agent, by editing it (no approval needed; say afterwards what changed)</td>
+</tr>
+<tr>
+<td>where each number, figure, flow and table comes from</td>
+<td>the cells of <code>summary/notebooks/summary.ipynb</code></td>
+<td>the agent</td>
+</tr>
+<tr>
+<td>the Report</td>
+<td><code>summary/results/report.html</code>, its Record <code>report.report.provenance.json</code> and the round snapshots in <code>summary/results/report/history/</code></td>
+<td><code>cartoagent report export</code>, every time</td>
+</tr>
+<tr>
+<td>what made each figure, flow, table and number: its file, the notebook and step, the Display item, the Judgement files a table rests on, the claims it stands behind</td>
+<td><code>summary/sources.json</code> (tracked; no date, no cell number, no machine path)</td>
+<td><code>cartoagent report export</code>; never edit it</td>
+</tr>
+<tr>
+<td>the steps of the analysis, one per notebook, each with an optional <code>result:</code> line</td>
+<td><code>steps:</code> in <code>summary/claims.yaml</code></td>
+<td>the agent</td>
+</tr>
+<tr>
+<td>the pages for a person's web browser: the Front page, the Prompt page; and the first cell of the Report notebook</td>
+<td><code>index.html</code>, <code>prompt.html</code>; the cell between cartoagent's marker comments</td>
+<td><code>cartoagent report export</code> and <code>cartoagent runbook index</code> (skill <code>runbooks</code>, <em>The pages for people</em>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>claims.yaml</code> holds no file path and no typed number. Its wording and statuses are Judgements: no run re-makes
+them. You write them, and you update them when the results change (<em>Keeping the claims up to date</em>, below). The notes in the Report notebook are for the reader of the
+notebook; they are not carried into the Report. Its first cell is written by cartoagent (the prompt in brief and
+the steps, each linked to its notebook): never edit it by hand. No note links to an <code>.html</code> page (a page opened
+from inside JupyterLab does not work).</p>
+<h2 id="what-the-page-shows-report-route">What the page shows (Report route)<a class="headerlink" href="#what-the-page-shows-report-route" title="Permanent link">&para;</a></h2>
+<p>The page reads from the answer down to the record of the work, in this order. A part in <em>italics</em> is shown
+only when <code>claims.yaml</code> gives its key (<em>The optional parts</em>, below); a file without those keys gives the page it
+always gave.</p>
+<ol>
+<li><strong>Summary: the top answers the question.</strong> <em>The kicker</em> (one line: topic, tissue, method), the title, the
+   subtitle, then the lead text as the answer in large type, and beside it <strong>Claims at a glance</strong>: one row per
+   claim with its title, <em>one sentence (<code>glance:</code>)</em> and its status as a coloured tag that always carries its
+   word (Supported, Partial, Not supported, Open); a click goes to the claim. Under them <em>the key counts</em> and
+   <em>the source line</em>. The Dataset rows and <code>context:</code> are folded under "Datasets and context".</li>
+<li><strong>Introduction,</strong> for a reader who was not in the session: <strong>The question</strong>, <strong>The approach</strong>, <strong>What
+   follows</strong>, and <em>the terms</em> in a fold. When <code>introduction:</code> has no <code>question:</code>, the summary of the saved
+   prompt (<code>prompt: summary:</code> of <code>runbook.yaml</code>) stands there; when it has no <code>approach:</code>, the <code>result:</code> lines
+   of <code>steps:</code> stand there as a list. Written prose reads better than either.</li>
+<li><strong>The claims,</strong> each with its number, title, status tag, <em>strength tag</em> and statement, then <em>its figure at
+   full width on a white plate with the line that says what to look at</em>. Evidence, interpretation, caveats and
+   next steps are folded under one line and open on a click, or when the claim is opened by a link (from the
+   glance rows, the Front page, "Finding 2" in the introduction, or another claim). So the statement must make
+   sense without the fold.</li>
+<li>Your own <code>sections:</code>, then <strong>Figures</strong> and <strong>Tables</strong>.</li>
+<li><em>What these results do not show</em> (<code>limits:</code>), then <strong>Next steps</strong> (<code>questions:</code>); <em>a step with a <code>prompt:</code>
+   shows it in a box with a Copy button</em>.</li>
+<li>The record of the work: Changes, Notebooks, Provenance.</li>
+</ol>
+<p>More about the parts:</p>
+<ul>
+<li>The bar at the top lists the parts of the page and marks the one in view. Its button switches between the
+  light and the dark theme; the page starts in the system's setting and the three pages share the choice.
+  Every figure stands on a white plate in both themes; a click enlarges it.</li>
+<li><strong>Figures</strong> is the section with every figure, flow and table in full. "Display item" is said only of a kept
+  image that is checked pixel by pixel. The last section is <strong>Notebooks, in the order of a run</strong>, each with
+  the line that runs it. (On the <code>report.yaml</code> route the two sections keep their names, "Display items" and
+  "Commands".)</li>
+<li><strong>"made by"</strong> under each figure (on its card and in its enlarged view) and under each table names, as plain
+  text, the notebook that made the file, the cell and the heading the step is under. A table that rests on Judgement files says so and names them. In a Runbook that has at least
+  one Display item, a figure that is not one says "Rebuilt by its notebook; not pixel-checked."; a figure made
+  by Free cell code says "made by code that is not a cartoagent command".</li>
+<li><strong>A number</strong> in the words links to the row of its table and frames the cell it was read from.</li>
+<li>The page links to <code>index.html</code> and <code>prompt.html</code> (its top bar: Front page, Prompt, Report), and never to an
+  <code>.ipynb</code>.</li>
+<li><strong>In JupyterLab</strong> each figure, flow, table and number cell of the Report notebook ends with "Made by:", a
+  link that opens the notebook that made the file.</li>
+</ul>
+<p>To find the step behind an id of the Report without reading the page: <code>cartoagent notebook made-by &lt;id&gt;
+--runbook &lt;name&gt;</code> (skill <code>runbooks</code>, <em>When the user asks to change one figure or number</em>).</p>
+<h2 id="each-round">Each round<a class="headerlink" href="#each-round" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Collect:</strong> the user's prompt and key messages verbatim (<code>prompts/</code>), the choices written in the notes of
+   the notebooks, and the tables and images the notebooks made (the <code>results/</code> folders of <code>common/</code> and <code>items/</code>).
+   <strong>Open and look at every image you will cite.</strong> Read <code>cartoagent notebook status --runbook &lt;name&gt;</code> first: the Report
+   shows the results as they are on disk, and the export warns about each notebook that is out of date, so run
+   what is out of date before writing
+   (<code>cartoagent notebook run --out-of-date --all --runbook &lt;name&gt;</code>; ask first when that takes long, but a
+   notebook whose file holds no outputs of a run is always run, also one that nothing reads).</li>
+<li><strong>Claims answer the questions of the prompt, and nothing else:</strong> one per question or key message of the
+   user, keeping their terms; the title states what was found (<em>Writing rules</em>). Do not add side findings nobody asked for; tell the user about an observation of your own in
+   your reply, and make it a claim only when they ask. Also fill <code>steps:</code> (one entry per notebook, in the order
+   of a run; skill <code>runbooks</code>).</li>
+<li><strong>Status, honestly:</strong> the user's message is a hypothesis; if the evidence contradicts it, say
+   <code>not-supported</code> or <code>partial</code>. Never upgrade without new evidence; never delete a claim the user raised.</li>
+<li><strong>Numbers from tables:</strong> every number in the words is <code>{{num:&lt;id&gt;}}</code>, and a cell <code>nb.number("&lt;id&gt;", &lt;table&gt;,
+   row={...}, col="...", format="...")</code> reads it; exactly one row must match. A count no command writes: a
+   small <code>metric value</code> table made by a step of a notebook (counts only, no statistics). Cite only files in a
+   <code>results/</code> folder, never in <code>cache/</code>, and put each on the needs list of the Report notebook.</li>
+<li><strong>Figures:</strong> one cell for each: <code>nb.figure</code> (a Display item by <code>item=</code>, or an image of a common group by
+   path), <code>nb.sankey</code>, <code>nb.data_table</code>. Its title, caption and group go in <code>claims.yaml</code> under <code>figures:</code>, with
+   an optional <code>short:</code>, the words a sentence uses for the figure ("the infiltrate dot plot"). A
+   saved file that claims rest on (a Names table, a table of verdicts) gets <code>nb.judgement(&lt;file&gt;,
+   claims=[...])</code>. Then one <code>nb.claim("&lt;id&gt;")</code> cell for each claim, and <code>nb.lead()</code> last.
+   <strong>Each caption stands alone:</strong> a figure can be opened by itself (enlarged, or from another page), so the
+   caption says what its own figure shows. A caption that begins "As above" or "As the ..." gets a "note for
+   the author" among the warnings of the export: write a full sentence in its place.</li>
+<li><strong>Caveats:</strong> coverage and missing labels, DRAFT factor names (AI-generated in the Catalog), how ROIs were
+   chosen and how many, panel gaps, which baseline was compared. Put a caveat before the conclusion it
+   undercuts. <strong>Names:</strong> an item made with <code>--draft-names</code> gets "draft names" in its caption and in every claim
+   citing it (the figure's cell warns when the caption lacks it). Without approved names captions say
+   "AI-generated name (DRAFT)" or the item shows K only. Only names the user approved (<code>names approve</code>) appear
+   without a qualifier.</li>
+<li><strong>Questions:</strong> what the user must decide or could ask next, each linked to its claim. The page shows them
+   as <strong>Next steps</strong>, so write each as something the user can act on, with <code>prompt:</code> (the request as the user
+   would type it to you, complete enough to paste) and <code>settles:</code> (one line: what an answer would settle).
+   Once answered, remove it and record the answer where it belongs (the claim, or the note above the step it
+   changed).</li>
+<li>
+<p><strong>Export:</strong>
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cartoagent<span class="w"> </span>report<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--runbook<span class="w"> </span>&lt;name&gt;
+</code></pre></div>
+   It first looks at the other notebooks, also those nothing reads. When one was never run, or does not hold
+   the outputs of its run, it writes no page (exit 4, "no page was written: ...") and gives the command: run
+   it, then export again. When no notebook session can start (exit 5, "nothing was run: this shell may not
+   open a local connection"), stop and tell the user; never write the page another way. A line "Warning: FILE
+   was drawn by the script ..., not by a cartoagent command" names a figure to draw with the command when it is
+   a dot plot, crosstab, Sankey, composition chart or map (<code>cartoagent agents figures</code>).
+   Then it runs the Report notebook in a fresh session, only that notebook, writes the page and prints
+   <code>Report written: &lt;path&gt;</code>. Before that line it prints what changed since the last export (each number that
+   moved with its old and new value, each claim that is new, gone, or whose status or statement changed), and a
+   warning for each thing behind the Report that is not in order, with the command that fixes it (<em>When the
+   export warns</em>, below). Fix every error and justify or fix each warning. A round is one hand-over to the
+   user: exports within a round write the same round again. When you start on a new request after a Report was
+   handed over, raise <code>round:</code> in <code>claims.yaml</code> by one; the Report then shows under "Changes" what changed
+   since the previous round. The export also
+   writes <code>summary/sources.json</code> and brings the Front page, the Prompt page and the first cell of the Report
+   notebook up to date (it creates the pages in a Runbook that has none).</p>
+</li>
+<li>
+<p><strong>Read what it printed.</strong> For each number that moved and each warning, do what <em>Keeping the claims up to
+   date</em> and <em>When the export warns</em> say, then export again.</p>
+</li>
+<li><strong>Report back:</strong> the path, status counts, what changed since the last round, every claim whose wording or
+    status you changed in this round (old and new, and why), each warning that is left, open questions, and the
+    state of each Display item the page shows (and each image that is not one yet). Say where to start:
+    <code>index.html</code> in the Runbook folder, opened by double-click. Offer, do not perform, any sharing.</li>
+</ol>
+<p><code>cartoagent report check --runbook &lt;name&gt;</code> on this route does the same without writing a page (<code>--numbers</code>
+lists every number with its table, row and column; with a notebook that holds no outputs it stops with
+"nothing was checked: ..." and the command to run). It does run the Report notebook, so it rewrites that
+notebook's run file and stored outputs.</p>
+<h2 id="the-optional-parts">The optional parts<a class="headerlink" href="#the-optional-parts" title="Permanent link">&para;</a></h2>
+<p>All are keys of <code>claims.yaml</code> (the same keys work in a <code>report.yaml</code>); the full list with an example is in
+reference/cells-and-claims.md (<code>skills/session-report/reference/cells-and-claims.md</code>). Write them for every Report that someone other
+than you will read. The lengths are advice, not limits: some analyses are long and some short.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What to write</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kicker</code></td>
+<td>one line above the title: topic, tissue, method</td>
+</tr>
+<tr>
+<td><code>key_counts</code></td>
+<td>three or four counts that size the study, <code>{value, label}</code> each (donors, sections, genes); a value may be <code>{{num:&lt;id&gt;}}</code></td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>one line: the study or data the page is about, with a link</td>
+</tr>
+<tr>
+<td><code>introduction: question</code></td>
+<td>the background a newcomer needs in two or three sentences, then the question or questions that were asked</td>
+</tr>
+<tr>
+<td><code>introduction: approach</code></td>
+<td>the data, then the steps taken, as prose: what was compared with what and how it was checked. No file names and no step numbers</td>
+</tr>
+<tr>
+<td><code>introduction: follows</code></td>
+<td>the story of the findings in their order, one clause each. Write "Finding 2" (the page makes it a link to the second claim) or <code>{{claim:&lt;id&gt;}}</code></td>
+</tr>
+<tr>
+<td><code>terms</code></td>
+<td><code>term: meaning</code> for each word a biologist outside the group would not know</td>
+</tr>
+<tr>
+<td>claim <code>glance</code></td>
+<td>one full sentence that gives the result with its main number; it stands under the title in the strip at the top</td>
+</tr>
+<tr>
+<td>claim <code>strength</code></td>
+<td><code>solid</code>, <code>suggestive</code> or <code>exploratory</code>: how far to trust the claim, judged by independent donors, samples or sections. It is not the status: a claim can be Supported and still exploratory. Give it to every claim or to none</td>
+</tr>
+<tr>
+<td>claim <code>figure</code>, <code>look</code>, <code>crop</code></td>
+<td>the id of the one figure that carries the claim; <code>look</code> says what to look at in it (which row, which colour means what, the scale bar); <code>crop: "0-0.55"</code> shows that part of its width when only some panels matter, and a click opens the whole figure. Without <code>figure:</code> the claim's figures stay small pictures in its fold</td>
+</tr>
+<tr>
+<td><code>limits</code></td>
+<td>what the results do not show, for the whole page: each entry <code>**A short name.** One or two sentences.</code> (sample size, what was not tested, names not reviewed, how the comparison differs from the study's). A caveat of one claim stays in that claim's <code>caveats</code></td>
+</tr>
+<tr>
+<td>question <code>prompt</code>, <code>settles</code></td>
+<td>step 7 of <em>Each round</em></td>
+</tr>
+</tbody>
+</table>
+<p><code>cartoagent report export</code> and <code>report check</code> add a "note for the author" among their notes when the page has
+no question (no <code>introduction: question:</code> and no summary of the prompt in <code>runbook.yaml</code>), no <code>limits:</code>, a lead
+text of more than about 110 words, or more than 6 claims of which some have no <code>strength:</code>. A note stops
+nothing and is not shown on the page; do what it says, or tell the user why not.</p>
+<h2 id="keeping-the-claims-up-to-date">Keeping the claims up to date<a class="headerlink" href="#keeping-the-claims-up-to-date" title="Permanent link">&para;</a></h2>
+<p>The Report is built and updated without asking: no claim, no wording and no status waits for an approval, and
+there is no draft of the Report. That makes it your job to keep the words true.</p>
+<ol>
+<li><strong>After every run that changed results, export</strong> and read the lines under "What changed since ...".</li>
+<li><strong>For each number that moved and each figure that was made again, read the claims that quote it</strong> against
+   the results as they are now: the number in its table, the image (open it and look), the saved file named.</li>
+<li><strong>Does the claim still say what the evidence shows?</strong> If it does, leave it. If it does not, edit
+   <code>claims.yaml</code> yourself: the statement, the evidence, the caveats and, when the evidence no longer supports
+   it, the status (the table under <em>Status</em>, and the two writing rules that outrank the rest). Export again.</li>
+<li><strong>Tell the user afterwards what you changed,</strong> claim by claim: the old and the new wording or status, the
+   number or figure that caused it. Do this in your reply; do not ask first and do not wait.</li>
+</ol>
+<p>What stays as it was:</p>
+<ul>
+<li><strong>A status follows the evidence, never the wish.</strong> Lower it when a result stops supporting the claim; raise
+  it only when new evidence supports it. Never delete a claim the user raised.</li>
+<li><strong>A scientific choice is still the user's:</strong> which Dataset, model or region, how to group, what a factor is
+  called (names stay DRAFT until the user approves them). Ask about those as before; do not ask about the
+  wording or the status of a claim.</li>
+</ul>
+<h2 id="when-the-export-warns">When the export warns<a class="headerlink" href="#when-the-export-warns" title="Permanent link">&para;</a></h2>
+<p>The page is always written. Some warnings say that something behind the Report is not in order; each names the
+claims it stands behind and the command that fixes it:</p>
+<table>
+<thead>
+<tr>
+<th>The warning says</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a notebook is out of date, or its last run failed</td>
+<td>run it (<code>cartoagent notebook run &lt;notebook&gt; --runbook &lt;name&gt;</code>, or <code>--out-of-date --all</code>), then export again</td>
+</tr>
+<tr>
+<td>a Display item fails its check, or was not checked</td>
+<td><code>cartoagent figures verify &lt;item&gt; --runbook &lt;name&gt;</code>; look at the difference; <code>figures accept</code> only on the user's word</td>
+</tr>
+<tr>
+<td>a table or image was changed by hand after its notebook made it</td>
+<td>run the notebook that makes it, then export again</td>
+</tr>
+<tr>
+<td>a number could not be read (the page shows MISSING)</td>
+<td>point its cell at the right table, row and column, or reword what quotes it</td>
+</tr>
+</tbody>
+</table>
+<p>Do not hand over a Report with such a warning without saying so: name each one that is left, in plain words.
+<code>cartoagent report export --strict</code> exits 4 when the export gave such a warning (the page is still written):
+for scripts that must not go on with a Report whose results are not in order.</p>
+<p>A Runbook made with an earlier version may hold <code>summary/results/report.draft.html</code> (the next export removes
+it) and <code>summary/claims.checked.json</code> (no longer read; it may be deleted).</p>
+<h2 id="converting">Converting<a class="headerlink" href="#converting" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent report convert --runbook &lt;name&gt;</code> reads <code>summary/report.yaml</code> and writes <code>summary/claims.yaml</code> and
+the Report notebook (one cell for each table of numbers, figure, flow and table). <code>report.yaml</code> is left as it
+is. Nothing is written when a part cannot be converted; the message names each. When the notebook that is
+there holds cells that are not carried over, <code>summary/</code> is first copied to a new folder under <code>backups/</code>
+(<code>cartoagent notebook backup --list --runbook &lt;name&gt;</code>). A small copy in <code>summary/</code> whose source the command
+cannot find is named with <code>--figure &lt;copy&gt;=&lt;image&gt;</code>. Try it first with the global <code>--dry-run</code>
+(<code>cartoagent --dry-run report convert --runbook &lt;name&gt;</code>). Afterwards export,
+compare the page with the old one, and remove the old <code>report.yaml</code> and page only on the user's word.</p>
+<h2 id="the-reportyaml-route">The report.yaml route<a class="headerlink" href="#the-reportyaml-route" title="Permanent link">&para;</a></h2>
+<p>For a session with no Runbook and for a Runbook of the earlier layout; never start it in a Runbook that has
+notebooks (<code>report init</code> and <code>report build</code> stop there, exit 4: use <code>cartoagent notebook new --report</code>). The words, the number sources and the
+paths are all in one hand-written spec (reference/spec-format.md (<code>skills/session-report/reference/spec-format.md</code>)). The checks below are all there is on this route: its build does not look at notebooks.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Runbook of the earlier layout</th>
+<th>No Runbook</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>spec</td>
+<td><code>&lt;runbook&gt;/summary/report.yaml</code></td>
+<td><code>&lt;scratch&gt;/report.yaml</code> (<code>report init -o</code>)</td>
+</tr>
+<tr>
+<td>HTML</td>
+<td><code>&lt;runbook&gt;/summary/report.html</code></td>
+<td><code>report build -o &lt;scratch&gt;/report.html</code></td>
+</tr>
+<tr>
+<td>round snapshots</td>
+<td><code>&lt;runbook&gt;/summary/report/history/</code></td>
+<td>next to the HTML</td>
+</tr>
+<tr>
+<td>paths in the spec</td>
+<td>relative to the Runbook folder</td>
+<td>relative to <code>base:</code> (<code>report init -o</code> writes <code>base: "."</code>; keep that key)</td>
+</tr>
+</tbody>
+</table>
+<p>Steps 1 to 3, 6 and 7 of <em>Each round</em> hold. Then:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cartoagent<span class="w"> </span>report<span class="w"> </span>init<span class="w"> </span>--runbook<span class="w"> </span>&lt;name&gt;<span class="w">               </span><span class="c1"># first round; later edit the spec and raise round:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>cartoagent<span class="w"> </span>report<span class="w"> </span>check<span class="w"> </span>--runbook<span class="w"> </span>&lt;name&gt;<span class="w"> </span>--numbers<span class="w">    </span><span class="c1"># fix every ERROR; justify or fix each WARNING</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>cartoagent<span class="w"> </span>report<span class="w"> </span>build<span class="w"> </span>--runbook<span class="w"> </span>&lt;name&gt;
+</code></pre></div>
+<p>Every number is <code>{{num:&lt;id&gt;}}</code> defined in the spec by <code>tsv</code> + <code>row</code> + <code>col</code> + <code>format</code>; a literal <code>value:</code> is
+flagged as unchecked. <code>build</code> re-reads every number, so on a fresh checkout make the tables first (earlier
+layout: <code>bash run.sh</code>). <code>--keep-going</code> only for a preview (say so); <code>--no-history</code> for a throwaway one.</p>
+<h2 id="print-items-and-display-items-both-routes">Print items and Display items (both routes)<a class="headerlink" href="#print-items-and-display-items-both-routes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Print items:</strong> when a figure is also a manuscript figure of the Runbook's figures manifest (skill
+  <code>display-items</code>), run <code>cartoagent figures check --runbook &lt;name&gt;</code> and give each such figure's PASS / WARN /
+  FAIL in the page. On the Report route the figure's cell also shows the print check as a warning. A failing
+  print item is reported as failing, never left out silently.</li>
+<li><strong>Display items:</strong> every image the page shows should be a Display item, so a reader can rebuild it without
+  an agent (skill <code>display-items</code>, section 10). Offer it for each image; on the user's word run
+  <code>cartoagent figures add &lt;image&gt;.png --runbook &lt;name&gt;</code>, then <code>cartoagent figures verify --runbook &lt;name&gt;</code>. An
+  image of a common group may be shown and a claim may rest on it. On the Report route its cell says "It is not
+  a Display item, so a new image is not compared with the old one." In a Runbook that has at least one Display
+  item, the page also says beside it "Rebuilt by its notebook; not pixel-checked." and <code>report export</code> returns
+  a warning for it: report it to the user. In a Runbook with no Display item, the page and the export say
+  nothing about it. (On the <code>report.yaml</code> route it carries the note "not a Display item".)
+  The page marks each Display item verified (with the date of the check), unchecked, differs or failed. A
+  differs or failed mark stays visible: say in the caption or a caveat what differs, and never drop the image
+  to hide the mark. On the Report route a Display item that is not verified also gives a warning of the export.</li>
+<li><code>cartoagent figures verify</code> leaves <code>item.json</code> as it is when the check finds what the last check found (the
+  item was verified and is verified again), so the Report notebook stays up to date. When the check says
+  something new (another result, or another version of the tools) it writes <code>item.json</code>, the Report notebook
+  is then out of date, and one more export brings it up to date.</li>
+<li>The export's note "N saved file(s) ... have no Record of what they were made from" asks for nothing to be
+  run: a file written by hand has no Record, and a Names table or a verdicts table gets its Record from the
+  command that writes it, typed in a terminal (<code>annotate apply --names-out</code>, <code>annotate verify --merge</code>), never
+  from a notebook cell. Do not re-run notebooks to make the note go away.</li>
+<li>A saved file a claim rests on (a Names table, a table of verdicts) is compared with what it was made from
+  only when the command that made it wrote its Record (<code>cartoagent annotate apply --names-out</code>, <code>annotate
+  verify</code>, <code>roi review merge</code>). With that Record the page notes when the file is older than what it was made
+  from. Without it nothing can say so: the export prints one warning that names the files and the claims, and
+  the page carries the same note. Tell the user when you see it.</li>
+</ul>
+<h2 id="writing-rules">Writing rules<a class="headerlink" href="#writing-rules" title="Permanent link">&para;</a></h2>
+<p>Two rules outrank the rest:</p>
+<ol>
+<li><strong>Keep the uncertainty.</strong> A hedge, a stated confidence, a Verifier's issue note, an open question and a class
+   disagreement are content. Never drop one to make the page cleaner. A claim resting on unverified evidence says
+   so in the same sentence.</li>
+<li><strong>Never soften a verdict.</strong> A <code>not-supported</code> claim, a NOISE Verdict, an "unclear" label or a failing check
+   reads the same after every revision. Softening a negative result is worse than clutter or jargon.</li>
+</ol>
+<p>Then, the voice. The page is read by a scientist who was not in the session and uses it to choose the next
+request. Write it as the abstract and the Results section of a good paper:</p>
+<ul>
+<li><strong>The title is the question,</strong> understandable alone ("Which reported effects of the disease appear in the
+  spatial data?"), not a label of the work done. <code>subtitle:</code> is one sentence: what was compared with what.</li>
+<li><strong>The lead is the answer:</strong> one short paragraph (about 110 words at most) in connected sentences, past tense
+  for what was observed, the biology as the subject, "we" where natural. Put <code>**bold**</code> on the two or three
+  key phrases; the page sets them in the accent colour. Methods, thresholds and counts of what was run belong
+  in <code>context:</code>, a section or a claim's fold, not in the lead.</li>
+<li><strong>Each claim's title states the result</strong> ("Neurons are preserved in donors with dementia"), and its
+  <strong>statement is two to four sentences</strong> with one or two numbers a sentence. Details (more numbers, source
+  tables, how it was computed) go to <code>evidence</code>, <code>interpretation</code> and <code>caveats</code>, which the page folds. More
+  than about six claims is a sign that some are details of others.</li>
+<li><strong>The reader was not in the session.</strong> The introduction says what the question was, what was done and what
+  story follows; <code>terms:</code> defines the words of the group. Nothing on the page may need the conversation to be
+  understood.</li>
+<li><strong>No tallies as prose and no fragments.</strong> Not "Of five claims tested, two hold, one holds in part, one runs
+  the other way, and one cannot be checked with this dataset." Not "Same number, 28 genes shifted." Write the
+  finding: "Fast-spiking interneurons were as abundant in dementia as in controls, but 28 of their genes
+  changed expression."</li>
+<li><strong>No codes in running text:</strong> no step numbers, file names, model ids, mode names or internal labels; name
+  the thing in words, and give a model or factor id once, in parentheses, where the reader needs it to find
+  the thing. Say which study, Dataset or model before "the preprint", "the dataset", "the model". Define each
+  term a biologist outside the group would not know.</li>
+<li><strong>Results, not procedure:</strong> say what was found where a result belongs, not what was run. No stacked hedges:
+  one hedge, placed on the claim it limits. "in four of the five donors", not "4/5 donors".</li>
+<li><strong>Strength comes from independent donors, samples or sections,</strong> not from small p values on units that are
+  not independent. A negative result is a finding. Say once, in a caveat, that draft (AI-written) names are
+  unreviewed.</li>
+<li><strong>Check absence and quantifiers:</strong> a statement that something is absent, and the words most, every, never,
+  are checked against the tables before they are written.</li>
+<li><strong>Conciseness over completeness:</strong> some analyses are long and some short, but every page leads with the
+  answer and folds the detail.</li>
+</ul>
+<p>Then the order and the wording of the parts:</p>
+<ul>
+<li><strong>Decision first.</strong> Order the page by what the reader decides: the claim and its status (and any decision the user
+  recorded) first, the evidence that discriminates second, context last and labelled as context. Mass and
+  composition shares are context for a claim about identity, not evidence for it.</li>
+<li><strong>Define before first value.</strong> Explain every metric, threshold and status where it first appears (in the caption
+  or the sentence beside it), with the column name once in parentheses: "share outside cells
+  (<code>unsegmented_share</code>)". A code shown in a figure is decoded in its caption.</li>
+<li><strong>Quote agent and user text verbatim.</strong> An Annotator or Verifier sentence, a user's key message, a note typed on a
+  review page: mark it as a quote, say whose it is, and never rewrite it to fit these rules.</li>
+<li><strong>Plain sentences.</strong> Spell out abbreviations at first use. Put the action in a verb. No sentence starts with a bare "This", "It" or "There is". Cut
+  "Importantly", "Notably", "It is worth noting". Name the cause instead of "driven by". One claim, then one limit,
+  in separate sentences. Every recommendation names an action and who takes it.</li>
+<li><strong>After a correction, re-read only the sections it touched</strong> and remove what the patch left behind: a stale
+  neighbouring value, a sentence still arguing the old claim, a cross-reference to the old state. That pass adds no
+  new number (each number it drops must survive in a table or item the page names), keeps every hedge and softens no
+  verdict.</li>
+</ul>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>When</th>
+<th>Minimum evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>supported</code></td>
+<td>the evidence shows it, in the regions and layers it is about</td>
+<td>one viewed item + one number read from a table; caveats</td>
+</tr>
+<tr>
+<td><code>partial</code></td>
+<td>true only in some regions / layers / with a qualifier</td>
+<td>evidence for both sides</td>
+</tr>
+<tr>
+<td><code>not-supported</code></td>
+<td>the evidence contradicts it</td>
+<td>the contradicting item or number</td>
+</tr>
+<tr>
+<td><code>open</code></td>
+<td>not tested, or the data cannot answer it</td>
+<td><code>next:</code> says what would test it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="pitfalls">Pitfalls<a class="headerlink" href="#pitfalls" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A percentage typed into the words gets a warning: cite <code>{{num:}}</code> instead (thresholds and quotes may stay).</li>
+<li>A cell of the Report notebook fails when the words cite a number or figure that no cell above defined, when
+  <code>claims.yaml</code> has words for a figure no cell defined, or when a row filter matches no row or several.</li>
+<li>A file a cell reads that is not on the needs list makes the notebook "not declared", which is not clean: the
+  export warns about it every time. Add the file (or a pattern for its folder) to the needs list.</li>
+<li>A result table or image edited by hand gives a warning at every export until the notebook that makes it
+  is run again.</li>
+<li>A figure or table made by code typed straight into a cell (not a cartoagent command or saved script) may be
+  shown; the page says "made by code that is not a cartoagent command", it counts as changed whenever that
+  notebook's code or any of its inputs changed, and a hand edit of it is not found.</li>
+<li>Over <code>--warn-mb</code> (10 MB, the Runbook size warning): lower <code>--max-px</code>, show fewer large figures. <code>--no-cdn</code>
+  for flow diagrams that work fully offline.</li>
+<li>Statistics are never computed for the page: cite the tables cartoagent wrote.</li>
+<li>A status upgraded or a negative call reworded between rounds without new evidence: the round changes show
+  it; restore the earlier wording.</li>
+<li>An image redrawn after it became a Display item: change the item by editing its notebook and verify again
+  (skill <code>display-items</code>); the mark on the page is about the kept image.</li>
+<li>An exploration notebook (one nothing reads) that is out of date gives no warning of the export; one whose
+  file holds no outputs of a run stops the export until it is run or deleted. A new cartoagent version and a
+  result kept though it cannot be made again give no warning either; the page says so in a plain note.</li>
+<li>Run-specific facts belong in the Runbook's <code>claims.yaml</code> and notebooks, not in this skill.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="section-identification.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: section-identification">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                section-identification
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="spatial-annotation.html" class="md-footer__link md-footer__link--next" aria-label="Next: spatial-annotation">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                spatial-annotation
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

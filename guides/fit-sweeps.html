@@ -1,0 +1,3469 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/guides/fit-sweeps.html">
+      
+      
+        <link rel="prev" href="docker.html">
+      
+      
+        <link rel="next" href="deploy-punkst-cartoscope.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Fit sweeps - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fit-sweeps" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fit sweeps
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../skills/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../skills/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="fit-sweeps.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The commands
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fit-prep-a-prep-directory-from-a-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fit prep: a prep directory from a Catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fit-lda-fits-on-your-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fit lda: fits on your machine
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-canonical-punkst-invocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The canonical punkst invocation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The canonical punkst invocation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#three-stochastic-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Three stochastic layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sweeps-on-a-slurm-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sweeps on a SLURM cluster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sweeps on a SLURM cluster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#self-adjudicating-arrays" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Self-adjudicating arrays
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-hex_dist-units-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The hex_dist units gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sigill-on-the-weakest-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SIGILL on the weakest node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#blas-thread-pinning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BLAS thread pinning
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#markers-and-resumption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Markers and resumption
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scratch-purge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scratch purge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-efficiency-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The efficiency rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#config-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Config reference
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#removal-experiments-loto-and-matched-nulls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal experiments: LOTO and matched nulls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tissue-domain-pipeline-on-slurm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tissue-domain pipeline on SLURM
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The commands
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fit-prep-a-prep-directory-from-a-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fit prep: a prep directory from a Catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fit-lda-fits-on-your-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fit lda: fits on your machine
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-canonical-punkst-invocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The canonical punkst invocation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The canonical punkst invocation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#three-stochastic-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Three stochastic layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sweeps-on-a-slurm-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sweeps on a SLURM cluster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sweeps on a SLURM cluster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#self-adjudicating-arrays" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Self-adjudicating arrays
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-hex_dist-units-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The hex_dist units gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sigill-on-the-weakest-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SIGILL on the weakest node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#blas-thread-pinning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BLAS thread pinning
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#markers-and-resumption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Markers and resumption
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scratch-purge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scratch purge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-efficiency-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The efficiency rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#config-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Config reference
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#removal-experiments-loto-and-matched-nulls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal experiments: LOTO and matched nulls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tissue-domain-pipeline-on-slurm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tissue-domain pipeline on SLURM
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="fit-sweeps">Fit sweeps<a class="headerlink" href="#fit-sweeps" title="Permanent link">&para;</a></h1>
+<p>How to run new punkst topic-model (LDA) fits from Catalog data with <code>cartoagent fit</code>, on your machine or as a SLURM
+array job, and how to get verdicts back from a sweep of many fits rather than a pile of models.</p>
+<p>Everything here stays local. <code>cartoagent fit</code> reads Catalogs anonymously, writes files on your disk, and renders
+sbatch files; it never uploads anything and never submits a job. The fit commands run on the command line only, not
+in the AWS Lambda image. The inputs are Catalog Extracts and <code>fit prep</code> directories; on a local Run directory,
+<code>fit prep</code> may instead reuse the run's own hexagons and model matrix (below).</p>
+<h2 id="the-commands">The commands<a class="headerlink" href="#the-commands" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cartoagent fit prep DATASET [-s S] --model M [-r ROI ..] -o DIR</code></td>
+<td>Writes a punkst-format prep directory from Catalog data</td>
+</tr>
+<tr>
+<td><code>cartoagent fit lda DIR --k K --seeds 1,2,3</code></td>
+<td>Runs <code>punkst topic-model</code> once per seed on a prep directory</td>
+</tr>
+<tr>
+<td><code>cartoagent fit transform DIR --model M</code></td>
+<td>Runs <code>punkst lda-transform</code> of the prep's hexagons with a model matrix</td>
+</tr>
+<tr>
+<td><code>cartoagent fit sbatch CONFIG.json -o FILE.sbatch [--params FILE]</code></td>
+<td>Renders a SLURM array job for a sweep</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fit-prep-a-prep-directory-from-a-catalog"><code>fit prep</code>: a prep directory from a Catalog<a class="headerlink" href="#fit-prep-a-prep-directory-from-a-catalog" title="Permanent link">&para;</a></h3>
+<p>A Catalog publishes a model's hexagons (the hexagon PMTiles) and the Sample's molecules (<code>genes_all.pmtiles</code>), but
+not the per-hexagon gene counts a fit needs. <code>fit prep</code> rebuilds them:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hex.txt</code>, <code>hex.json</code>, <code>hex.feature.stats.tsv</code></td>
+<td>Per-hexagon gene counts in punkst's format. Each molecule goes to the nearest hexagon centre within the hexagon's circumradius; a molecule farther from every centre is left out and counted as unassigned.</td>
+</tr>
+<tr>
+<td><code>&lt;model&gt;.results.tsv</code></td>
+<td>The hexagon PMTiles' factor proportions (theta), one row per <code>hex.txt</code> row in the same order</td>
+</tr>
+<tr>
+<td><code>&lt;model&gt;.model.tsv</code></td>
+<td>The Catalog's model matrix, header <code>Feature 0 .. K-1</code></td>
+</tr>
+<tr>
+<td><code>fit.prep.provenance.json</code></td>
+<td>Inputs, counts and the external commands that ran</td>
+</tr>
+</tbody>
+</table>
+<p>Points to keep in mind:</p>
+<ul>
+<li><strong>The lattice must be the model's.</strong> The model id <code>t&lt;w&gt;-f&lt;K&gt;</code> gives the hexagon pitch <code>w</code> (centre-to-centre, in
+  the Catalog's coordinate units). <code>fit prep</code> measures the spacing of the hexagon centres and stops (exit 4) when it
+  is more than 5 % off <code>w</code>.</li>
+<li><strong>theta from the PMTiles is rounded and sparse.</strong> Small proportions are not stored and read as 0, so a row need not
+  sum to exactly 1. The result reports the row sums (<code>theta_row_sum</code>); rows are written as stored.</li>
+<li><strong>ROIs.</strong> With <code>-r</code>, only hexagons whose centre lies in an ROI are kept. Molecules and hexagons are read over each
+  ROI's box grown by one pitch, so a hexagon cut by the ROI edge keeps all its molecules.</li>
+<li><strong>A whole Sample of a remote Catalog is large.</strong> The export streams every molecule of <code>genes_all.pmtiles</code> and can
+  take hours. It needs <code>--allow-remote-whole</code>; otherwise give ROIs. Exports are cached.</li>
+<li><strong>Without hexagon PMTiles</strong> the prep runs punkst itself: <code>pts2tiles</code> and <code>tiles2hex</code> on the molecule export at the
+  model's pitch, then <code>lda-transform</code> with the Catalog's model matrix.</li>
+<li><strong>On a local Run directory</strong> (the fic route;
+  <a href="../concepts/datasets.html#which-input-allows-what">Which input allows what</a>) the prep copies the Run directory's
+  own <code>hex.txt</code> / <code>hex.json</code> and feature statistics, takes theta from its <code>&lt;s&gt;.&lt;model&gt;.results.tsv.gz</code> (not the
+  PMTiles' rounded, sparse copy) after checking that its rows follow <code>hex.txt</code>, and the model matrix from
+  <code>fic/&lt;model&gt;.model.tsv</code>. This happens only when the Run directory's hexagon width equals the model's pitch;
+  otherwise the prep rebuilds the files as above. The result records which route it took (<code>source_route</code>).</li>
+</ul>
+<p>The same machinery gives whole-Sample hexagon units at any size for <code>punkst multi-conditional-de-pois</code>
+(<code>cartoagent.fitprep.hex_units</code>): it reuses a model's lattice when the size matches and runs <code>pts2tiles</code> +
+<code>tiles2hex</code> otherwise, caching the result.</p>
+<h3 id="fit-lda-fits-on-your-machine"><code>fit lda</code>: fits on your machine<a class="headerlink" href="#fit-lda-fits-on-your-machine" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cartoagent<span class="w"> </span>fit<span class="w"> </span>lda<span class="w"> </span>results/fits/glom<span class="w"> </span>--k<span class="w"> </span><span class="m">24</span><span class="w"> </span>--seeds<span class="w"> </span><span class="m">1</span>,2,3<span class="w"> </span>--unit-epochs<span class="w"> </span><span class="m">1200000</span><span class="w"> </span>--min-epochs<span class="w"> </span><span class="m">2</span>
+</code></pre></div>
+<p>Each seed writes <code>k&lt;K&gt;_s&lt;seed&gt;.results.tsv</code> and <code>.model.tsv</code> (plus punkst's other outputs and a <code>.fit.log</code>). The fit
+passes <code>--transform</code> and <code>--reproducible-init</code> (see the stochastic layers below), and writes under a <code>.partial</code>
+prefix that is renamed only after punkst exits 0, so a killed fit never leaves a results file that looks complete.
+An existing results file is reused unless <code>--refresh</code>.</p>
+<p>The number of epochs follows one rule: <code>max(min_epochs, round(unit_epochs / n_hexagons))</code>, so a small prep gets as
+many document updates as a large one. <code>--unit-epochs</code> and <code>--min-epochs</code> have no default: values that worked on one
+tissue are not a default for another. Give them as
+flags or in a Parameter file (<code>fit.unit_epochs</code>, <code>fit.min_epochs</code>), or set <code>--n-epochs</code> directly.</p>
+<h2 id="the-canonical-punkst-invocation">The canonical punkst invocation<a class="headerlink" href="#the-canonical-punkst-invocation" title="Permanent link">&para;</a></h2>
+<p>Three steps take molecules to a model:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>punkst<span class="w"> </span>pts2tiles<span class="w"> </span>--in-tsv<span class="w"> </span>molecules.tsv<span class="w"> </span>--icol-x<span class="w"> </span><span class="m">0</span><span class="w"> </span>--icol-y<span class="w"> </span><span class="m">1</span><span class="w"> </span>--icol-feature<span class="w"> </span><span class="m">2</span><span class="w"> </span>--icol-int<span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span>--skip<span class="w"> </span><span class="m">1</span><span class="w"> </span>--tile-size<span class="w"> </span><span class="m">500</span><span class="w"> </span>--out-prefix<span class="w"> </span>tiles<span class="w"> </span>--temp-dir<span class="w"> </span>tmp<span class="w"> </span>--threads<span class="w"> </span><span class="m">16</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>punkst<span class="w"> </span>tiles2hex<span class="w"> </span>--in-tsv<span class="w"> </span>tiles.tsv<span class="w"> </span>--in-index<span class="w"> </span>tiles.index<span class="w"> </span>--feature-dict<span class="w"> </span>tiles.features.tsv<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span>--icol-x<span class="w"> </span><span class="m">0</span><span class="w"> </span>--icol-y<span class="w"> </span><span class="m">1</span><span class="w"> </span>--icol-feature<span class="w"> </span><span class="m">2</span><span class="w"> </span>--icol-int<span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span>--hex-grid-dist<span class="w"> </span><span class="m">18</span><span class="w"> </span>--out<span class="w"> </span>hex_18.txt<span class="w"> </span>--randomize<span class="w"> </span>--seed<span class="w"> </span><span class="m">1</span><span class="w"> </span>--temp-dir<span class="w"> </span>tmp<span class="w"> </span>--threads<span class="w"> </span><span class="m">16</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>punkst<span class="w"> </span>topic-model<span class="w"> </span>--in-data<span class="w"> </span>hex_18.txt<span class="w"> </span>--in-meta<span class="w"> </span>hex_18.json<span class="w"> </span>--features<span class="w"> </span>tiles.features.tsv<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span>--n-topics<span class="w"> </span><span class="m">24</span><span class="w"> </span>--n-epochs<span class="w"> </span><span class="m">2</span><span class="w"> </span>--transform<span class="w"> </span>--reproducible-init<span class="w"> </span>--seed<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span>--out-prefix<span class="w"> </span>k24_s1<span class="w"> </span>--threads<span class="w"> </span><span class="m">16</span>
+</code></pre></div>
+<p>Mistakes that have cost real runs:</p>
+<ul>
+<li><code>pts2tiles</code> keeps the input's column order in <code>tiles.tsv</code>. Give <code>tiles2hex</code> the same <code>--icol-*</code> values as
+  <code>pts2tiles</code>, never a fixed 0,1,2,3, or <code>tiles2hex</code> aborts (<code>std::invalid_argument: stod</code>) after the tiling has run.</li>
+<li><code>--feature-dict</code> is required by <code>tiles2hex</code> when the feature column holds gene names.</li>
+<li>It is <code>--hex-grid-dist</code> (centre-to-centre distance), not <code>--hex-size</code> (side length).</li>
+<li><code>--out hex_18.txt</code> is a file name, not a prefix.</li>
+<li>Do not glob <code>tiles*.tsv</code>: it also matches <code>tiles.coord_range.tsv</code> and <code>tiles.features.tsv</code>.</li>
+<li>Check whether feature filters (<code>--min-count-per-feature</code>, <code>--exclude-feature-regex</code>) actually remove genes on your
+  panel before treating them as a difference between runs. On a curated panel they often remove nothing; on a
+  whole-transcriptome panel a pattern such as <code>Gm\d+</code> can remove many genes.</li>
+</ul>
+<h3 id="three-stochastic-layers">Three stochastic layers<a class="headerlink" href="#three-stochastic-layers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Knob</th>
+<th>What varying it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where the hexagon grid falls</td>
+<td><code>tiles2hex --randomize --seed</code></td>
+<td>whether the programs depend on the grid's position</td>
+</tr>
+<tr>
+<td>LDA initialisation</td>
+<td><code>topic-model --seed</code></td>
+<td>local-optimum variation</td>
+</tr>
+<tr>
+<td>Per-document initialisation</td>
+<td><code>topic-model --reproducible-init</code> (off by default)</td>
+<td>whether the remaining non-determinism can be removed</td>
+</tr>
+</tbody>
+</table>
+<p>Build hexagons once and share them across a sweep, so the sweep varies only the LDA seed; vary the hexagon seed in a
+separate arm with the LDA seed fixed.</p>
+<p>Without <code>--reproducible-init</code>, <code>--seed</code> does not identify a model. Two fits with the same seed and no flag can
+match only as well as two different seeds, while a same-seed replay with the flag is identical. So:</p>
+<ul>
+<li>a fit others build on, cite or refit passes <code>--reproducible-init</code>, and the seed and flag go into its provenance
+  (<code>fit lda</code> does both);</li>
+<li>a seed sweep may keep a 2 x N design, a default arm and a deterministic arm, and must name the arm a claim rests on.</li>
+</ul>
+<h2 id="sweeps-on-a-slurm-cluster">Sweeps on a SLURM cluster<a class="headerlink" href="#sweeps-on-a-slurm-cluster" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent fit sbatch</code> renders one array job from a JSON config. The rendered file runs the canonical invocation in
+two stages: <code>prep</code> (tiles and hexagons, built once) and <code>fit</code> (one array task per seed). Its header prints the two
+<code>sbatch</code> commands to submit, with your values filled in. Create the log directory first: SLURM does not create it and
+the job fails at launch with no log.</p>
+<h3 id="self-adjudicating-arrays">Self-adjudicating arrays<a class="headerlink" href="#self-adjudicating-arrays" title="Permanent link">&para;</a></h3>
+<p>Each array task scores its own fit and appends one line to a shared results file, so reading a sweep is one <code>grep</code>:</p>
+<ul>
+<li><strong>Array task id = seed.</strong> An array of <code>4-13</code> extends seeds 1-3 already run without renumbering.</li>
+<li><strong>State what varies.</strong> The config's <code>description</code> should say what the sweep changes and what it keeps fixed.</li>
+<li><strong>Each task adjudicates itself</strong> from its own outputs, in <code>post_cmd</code>, and reduces the verdict to one line such as
+  <code>SEEDRESULT dataset=.. arm=.. seed=3 K=24 effK=22 gate=PASS</code>.</li>
+<li><strong>Write the line twice</strong>: to the task's own log and appended to the shared <code>results.txt</code>. The shared file is the
+  tally; the logs are the recovery path.</li>
+<li><strong>Every task emits exactly one line</strong>, even when it cannot judge: <code>UNMEASURED</code> is the absence of a verdict, never a
+  third outcome folded into another. Count the lines against the array size before reading any rate, or the rate is
+  over a denominator that silently shrank.</li>
+<li><strong>Score by specificity (lift), not raw weight.</strong> Raw weight is dominated by abundant genes and puts markers on the
+  wrong factor.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>grep<span class="w"> </span>-h<span class="w"> </span>SEEDRESULT<span class="w"> </span>OUT/results.txt<span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>-t<span class="o">=</span><span class="w"> </span>-k4<span class="w"> </span>-n<span class="w">     </span><span class="c1"># the series</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>grep<span class="w"> </span>-c<span class="w"> </span>SEEDRESULT<span class="w"> </span>OUT/results.txt<span class="w">                       </span><span class="c1"># the denominator: compare with the array size</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>grep<span class="w"> </span>-c<span class="w"> </span><span class="s1">'gate=DEGENERATE'</span><span class="w"> </span>OUT/results.txt<span class="w">                </span><span class="c1"># a rate</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>grep<span class="w"> </span>-h<span class="w"> </span>SEEDRESULT<span class="w"> </span>OUT/logs/*.out<span class="w">                        </span><span class="c1"># the recovery path</span>
+</code></pre></div>
+<p>A useful in-task gate is the effective K: a fit whose data cannot support K topics leaves flat, unused columns, and a
+best-match cosine against a flat column saturates at 1.0. Count the columns whose maximum is several times their
+mean; an arm below its floor is reported as under-determined, never as "program absent".</p>
+<h3 id="the-hex_dist-units-gate">The hex_dist units gate<a class="headerlink" href="#the-hex_dist-units-gate" title="Permanent link">&para;</a></h3>
+<p><code>hex_dist</code> is the <code>tiles2hex --hex-grid-dist</code> value <strong>in the input file's coordinate units, not micrometres</strong>. A
+wrong value gives a healthy-looking model at the wrong spatial scale. So the config has no default for <code>hex_dist</code> or
+for <code>units_per_um</code> (input units per micrometre; 1 for an Extract of a Catalog that is not an expansion assay, 2 for
+Stereo-seq bin1 at a 500 nm pitch), and the renderer refuses a config without them.</p>
+<p>Before any fit, the job writes a <code>PREPCHECK</code> line with the hexagon count, molecules per hexagon and the hexagon size
+in micrometres, and checks them against the config's <code>expect</code> bounds:</p>
+<table>
+<thead>
+<tr>
+<th><code>gate=</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PASS</code></td>
+<td>every stated bound was checked and passed</td>
+</tr>
+<tr>
+<td><code>NOGATE</code>, <code>NOGATE_HEXCOUNT</code>, <code>NOGATE_MOLPERHEX</code></td>
+<td>a bound pair was not stated, so that check did not run: a note, not a pass and not a failure</td>
+</tr>
+<tr>
+<td><code>FAIL_HEXCOUNT</code>, <code>FAIL_MOLPERHEX</code></td>
+<td>a stated bound failed: the job stops before fitting</td>
+</tr>
+<tr>
+<td><code>FAIL_MOLPERHEX_UNKNOWN</code></td>
+<td>bounds were stated but the molecule count could not be read: the job stops</td>
+</tr>
+</tbody>
+</table>
+<p><code>ALLOW_PREP_GATE_FAIL=1</code> overrides a failed gate; use it only when the expectation, not the run, is wrong. With
+<code>input: prep</code> the job also checks that the prep's <code>hex.json</code> spacing equals <code>hex_dist</code>.</p>
+<h3 id="sigill-on-the-weakest-node">SIGILL on the weakest node<a class="headerlink" href="#sigill-on-the-weakest-node" title="Permanent link">&para;</a></h3>
+<p>punkst ships prebuilt Linux tarballs for several CPU levels. Pick the build for the <strong>weakest</strong> node class you may
+land on, not the node you looked at: an <code>x86_64-v4</code> (AVX-512) build dies at once with SIGILL (exit 132) on nodes
+without AVX-512, while <code>x86_64-v3</code> (AVX2) runs everywhere. Check glibc as well (the tarball's <code>glibc2.28</code> suffix
+against <code>ldd --version</code>). The rendered job runs <code>punkst --help</code> on its node first and stops on a signal or a loader
+error, so a wrong build costs seconds, not the allocation. Rerun everything on one build, so no result depends on a
+vectorisation difference.</p>
+<h3 id="blas-thread-pinning">BLAS thread pinning<a class="headerlink" href="#blas-thread-pinning" title="Permanent link">&para;</a></h3>
+<p>Each fit task exports <code>PYTHONHASHSEED</code> (the seed) and pins <code>OMP_NUM_THREADS</code>, <code>MKL_NUM_THREADS</code>,
+<code>OPENBLAS_NUM_THREADS</code>, <code>NUMEXPR_NUM_THREADS</code> and <code>VECLIB_MAXIMUM_THREADS</code> to the allocated CPUs, so nothing that is
+not being swept varies between tasks and no library oversubscribes the node.</p>
+<h3 id="markers-and-resumption">Markers and resumption<a class="headerlink" href="#markers-and-resumption" title="Permanent link">&para;</a></h3>
+<p>Both stages skip steps whose <code>.done</code> marker is present, so a walltime kill resumes when the same command is
+resubmitted. A marker stores a fingerprint of the input (path, size, a hash of its first megabyte), the columns, the
+binary and the extra arguments. Reusing an output directory with different settings stops the job instead of
+training on stale hexagons. The <code>prep</code> stage refuses to run inside a multi-task array, where tasks would race on the
+shared outputs: submit it with <code>--array=0</code>.</p>
+<h3 id="scratch-purge">Scratch purge<a class="headerlink" href="#scratch-purge" title="Permanent link">&para;</a></h3>
+<p>Cluster scratch space is usually purged some weeks after last access and never backed up. If a sweep is the
+reference for later arms, copy what is not regenerable (models, results, <code>prep_manifest.tsv</code>, <code>results.txt</code>) to
+backed-up storage before the purge window ends; the tiles are bulk and can be rebuilt.</p>
+<h3 id="the-efficiency-rule">The efficiency rule<a class="headerlink" href="#the-efficiency-rule" title="Permanent link">&para;</a></h3>
+<p>After each job, read back its MaxRSS, Elapsed and TotalCPU (<code>sacct -j JOB --format=JobID,MaxRSS,Elapsed,TotalCPU</code>).
+A job should use at least half of the memory, CPU and wall time it asked for; otherwise lower the request for the
+next submission. Treat the first run on a new dataset as a pilot for sizing the rest.</p>
+<h3 id="config-reference">Config reference<a class="headerlink" href="#config-reference" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dataset_id</code></td>
+<td>a label written into every result line</td>
+</tr>
+<tr>
+<td><code>input</code></td>
+<td><code>extract</code> (a cartoagent Extract: a genes_all export TSV), <code>raw</code> (another molecule points TSV) or <code>prep</code> (a <code>fit prep</code> directory)</td>
+</tr>
+<tr>
+<td><code>input_tsv</code>, <code>skip</code>, <code>columns</code></td>
+<td><code>extract</code> / <code>raw</code>: the points file, header lines to skip, and 0-based column indices <code>{x, y, feature, int}</code>. For <code>extract</code>, <code>columns</code> and <code>skip</code> are read from the file's header when the file is local and they are left out</td>
+</tr>
+<tr>
+<td><code>prep_dir</code></td>
+<td><code>prep</code>: the prep directory (<code>hex.txt</code>, <code>hex.json</code>, <code>hex.feature.stats.tsv</code>)</td>
+</tr>
+<tr>
+<td><code>out_dir</code>, <code>binary</code></td>
+<td>output root on the cluster, punkst binary</td>
+</tr>
+<tr>
+<td><code>hex_dist</code>, <code>units_per_um</code></td>
+<td>hexagon pitch in input units, and input units per micrometre (no defaults)</td>
+</tr>
+<tr>
+<td><code>k</code>, <code>array</code>, <code>threads</code></td>
+<td>topics, the SLURM array (= the seeds), CPUs per task</td>
+</tr>
+<tr>
+<td><code>slurm</code></td>
+<td><code>job_name</code>, <code>partition</code>, <code>time</code>, <code>mem</code>; optional <code>log_dir</code>, <code>prep_partition</code>, <code>prep_time</code>, <code>prep_mem</code></td>
+</tr>
+<tr>
+<td><code>train_args</code>, <code>pts2tiles_args</code>, <code>tiles2hex_args</code></td>
+<td>extra arguments as lists, one element per token</td>
+</tr>
+<tr>
+<td><code>extra_env</code>, <code>post_cmd</code></td>
+<td>variables exported to the job, and the per-task adjudication script</td>
+</tr>
+<tr>
+<td><code>expect</code></td>
+<td><code>hex_min</code>, <code>hex_max</code>, <code>mol_per_hex_min</code>, <code>mol_per_hex_max</code></td>
+</tr>
+<tr>
+<td><code>arm</code>, <code>tile_size</code>, <code>hex_seed</code>, <code>modules</code>, <code>description</code></td>
+<td>optional</td>
+</tr>
+</tbody>
+</table>
+<p>Unknown keys are refused at the top level and inside <code>expect</code>, <code>slurm</code> and <code>columns</code>; a key starting with <code>_</code> is a
+comment. Values tuned on one dataset (count floors, a feature regex, an effective-K floor) do not belong in the
+config: write <code>{{params:&lt;module&gt;.&lt;key&gt;}}</code> in <code>train_args</code>, <code>pts2tiles_args</code>, <code>tiles2hex_args</code>, <code>extra_env</code> or
+<code>post_cmd</code>, and pass the Runbook's Parameter file with <code>--params</code>. A token no file declares stops the render and
+names the key. A profile directory of the same kind can be passed to <code>--params</code> unchanged.</p>
+<h2 id="removal-experiments-loto-and-matched-nulls">Removal experiments: LOTO and matched nulls<a class="headerlink" href="#removal-experiments-loto-and-matched-nulls" title="Permanent link">&para;</a></h2>
+<p>A sweep can also ask whether removing a tissue from the training data degrades a program beyond what the removed
+mass explains (leave one tissue out, LOTO). The design that works:</p>
+<ul>
+<li><strong>Arms.</strong> <code>loto_T</code> trains on the section minus the hexagons of tissue T; <code>loto_random</code> trains on the section minus a
+  random hexagon set of the same size and the same total molecule depth (the matched null); a <code>whole</code> reference trains
+  on everything.</li>
+<li><strong>Hold everything else fixed</strong>: the same gene list into every fit, the same K, and the same number of optimiser
+  updates. Removing a tissue changes mass and composition together; the matched null separates them.</li>
+<li><strong>Several seeds per arm</strong>, because the readout is a median over seeds compared with the
+  seed spread.</li>
+<li><strong>Readout.</strong> For each program, the best-match similarity to the reference per seed; then the difference of the arm
+  medians. A hit must rank at the top across all programs, exceed a stated multiple of the seed spread (a large
+  difference with a huge spread is an unstable program, not a tissue-dependent one), and exceed what the removed
+  mass predicts.</li>
+<li><strong>Write the plan down before seeing results</strong>: arms, seeds, readout, thresholds and the degeneracy gates. Keep
+  known-stable programs as controls in every batch; they must come out flat. A tissue-only arm at full K is usually
+  under-determined (effective K far below K) and gives no usable number.</li>
+</ul>
+<h2 id="the-tissue-domain-pipeline-on-slurm">The tissue-domain pipeline on SLURM<a class="headerlink" href="#the-tissue-domain-pipeline-on-slurm" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent tissue-domains init</code> writes a prep and <code>config.json</code>; the stages then run as jobs. Every stage takes a lock
+(<code>&lt;out&gt;/.&lt;stage&gt;.lock</code>) and records what it was built from, so jobs that overlap wait and then skip finished work.
+The pipeline runs on the command line only, not in AWS Lambda.</p>
+<ol>
+<li>
+<p>The seed fits of the domain model: one array task per seed.</p>
+<div class="highlight"><pre><span></span><code>  #SBATCH --array=1-3
+  cartoagent --threads "$SLURM_CPUS_PER_TASK" fit lda DIR/prep --k K --seeds "$SLURM_ARRAY_TASK_ID" --params PARAMS
+</code></pre></div>
+</li>
+<li>
+<p>The peel: two draws, which may run in parallel. The first job to arrive also builds the sections and kit stages;
+   the draw that finishes second chooses the draw of record.</p>
+<div class="highlight"><pre><span></span><code>  cartoagent --threads "$SLURM_CPUS_PER_TASK" tissue-domains run DIR/config.json --until peel --draw "$DRAW"
+</code></pre></div>
+<p>Submit with <code>DRAW=1</code> and <code>DRAW=2</code>. If the run stops with exit 3 (Tissue sections to review, a descended kit), the
+ job log shows the question; answer it on the command line, not in the job script.</p>
+</li>
+<li>
+<p>Coarse and thin, then the home check. <code>--only</code> refuses when its upstream stage is not done, so a short job never
+   builds a missing peel draw by accident.</p>
+<div class="highlight"><pre><span></span><code>  cartoagent tissue-domains run DIR/config.json --only coarse
+  cartoagent tissue-domains run DIR/config.json --only thin
+  cartoagent tissue-domains run DIR/config.json --only home
+</code></pre></div>
+<p>The figures only read the finished run, so they need no job:</p>
+<div class="highlight"><pre><span></span><code>  cartoagent tissue-domains figures DIR/config.json --orient yup
+</code></pre></div>
+</li>
+</ol>
+<p>The K of the domain model has no default: give <code>--k</code> to <code>tissue-domains init</code> or set <code>kit.k_dom</code> in the Parameter file.</p>
+<p>Sizing: memory and time depend on the Dataset, the number of hexagons and the cores. Pilot one seed and one
+draw on a new Dataset and read <code>sacct</code> MaxRSS, Elapsed and TotalCPU before sizing the rest.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="docker.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Docker and AWS Lambda">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Docker and AWS Lambda
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="deploy-punkst-cartoscope.html" class="md-footer__link md-footer__link--next" aria-label="Next: A local Catalog from punkst results">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                A local Catalog from punkst results
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

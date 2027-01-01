@@ -1,0 +1,3571 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/coding-agents.html">
+      
+      
+        <link rel="prev" href="getting-started.html">
+      
+      
+        <link rel="next" href="first-analysis.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Using your coding agent - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#using-your-coding-agent" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Using your coding agent
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="concepts/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="skills/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="guides/analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="coding-agents.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-files-an-agent-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The files an agent reads
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-the-set-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the set-up
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Check the set-up">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-agent-lists-no-skills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the agent lists no skills
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tool-by-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tool by tool
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tool by tool">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#claude-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claude Code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Codex
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#antigravity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Antigravity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#copilot-in-vs-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copilot in VS Code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#copilot-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copilot CLI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cursor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cursor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gemini-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gemini CLI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#can-notebooks-run-under-your-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Can notebooks run under your agent?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-differs-by-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What differs by tool
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approving-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approving commands
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recording-which-agent-did-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recording which agent did the work
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cartoscope-in-a-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CartoScope in a browser
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-not-known-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not known yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="concepts/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="concepts/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="concepts/datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="concepts/private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="concepts/factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="concepts/inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="skills/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="skills/visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-files-an-agent-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The files an agent reads
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-the-set-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the set-up
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Check the set-up">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-agent-lists-no-skills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the agent lists no skills
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tool-by-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tool by tool
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tool by tool">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#claude-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claude Code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Codex
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#antigravity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Antigravity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#copilot-in-vs-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copilot in VS Code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#copilot-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copilot CLI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cursor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cursor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gemini-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gemini CLI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#can-notebooks-run-under-your-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Can notebooks run under your agent?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-differs-by-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What differs by tool
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approving-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approving commands
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recording-which-agent-did-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recording which agent did the work
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cartoscope-in-a-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CartoScope in a browser
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-not-known-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not known yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="using-your-coding-agent">Using your coding agent<a class="headerlink" href="#using-your-coding-agent" title="Permanent link">&para;</a></h1>
+<p>cartoagent is a command (<code>cartoagent ...</code>), a file of instructions and a set of skills. Any coding agent that can
+do three things can work with it:</p>
+<ol>
+<li><strong>run shell commands</strong> in the folder it was started in, with network access to the public data;</li>
+<li><strong>read and edit files</strong> there;</li>
+<li><strong>read the instructions</strong>: the file <code>AGENTS.md</code> (Claude Code reads <code>CLAUDE.md</code>, whose one line points to it).</li>
+</ol>
+<p>Two more things help, and the instructions say what the agent does without them: <strong>viewing an image</strong> it made
+(otherwise it must say so and ask you to open the file) and <strong>loading skills by itself</strong> (otherwise it reads
+the skill files it is pointed to).</p>
+<p>This page says, for each tool, where to start it, which files it reads, and the one setting it usually needs.
+Then check your set-up with <a href="first-analysis.html">A first analysis: IgAN kidney</a>.</p>
+<div class="admonition note">
+<p class="admonition-title">What has been run</p>
+<p>cartoagent has been developed and run with Claude Code. Everything this page says about Codex, Antigravity,
+Copilot, Cursor and Gemini CLI comes from those tools' own documentation as read on 2026-11-21; none of
+them was run by us. Where the documentation says nothing, this page says "not documented". Settings and
+command names of these tools change; when one here does not match your version, your tool's own
+documentation is right.</p>
+</div>
+<h2 id="the-files-an-agent-reads">The files an agent reads<a class="headerlink" href="#the-files-an-agent-reads" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent workspace init &lt;folder&gt;</code> (step 3 of <a href="getting-started.html">Getting started</a>) puts these into your
+Workspace; the checkout has files of the same names.</p>
+<table>
+<thead>
+<tr>
+<th>File or folder</th>
+<th>What it is</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AGENTS.md</code></td>
+<td>the instructions. In a Workspace it is short: where the checkout and the skills are, where work is kept, and a line that sends the agent to the checkout's <code>AGENTS.md</code>. That one holds the rules in full and how the agent works with you</td>
+<td>Codex, Antigravity, Copilot, Cursor; Gemini CLI after one setting</td>
+</tr>
+<tr>
+<td><code>CLAUDE.md</code></td>
+<td>one line, <code>@AGENTS.md</code></td>
+<td>Claude Code (it reads <code>AGENTS.md</code> through that line)</td>
+</tr>
+<tr>
+<td><code>.claude/skills/</code></td>
+<td>one link per skill</td>
+<td>Claude Code</td>
+</tr>
+<tr>
+<td><code>.agents/skills/</code></td>
+<td>one link per skill</td>
+<td>Codex, Antigravity, Cursor, Gemini CLI, Copilot CLI</td>
+</tr>
+<tr>
+<td><code>.github/skills/</code></td>
+<td>one link per skill</td>
+<td>Copilot in VS Code, Copilot CLI</td>
+</tr>
+</tbody>
+</table>
+<p>Each link points to <code>skills/&lt;name&gt;/</code> in the checkout, so there is one copy of every skill, and updating the
+checkout updates them all. A skill is a file <code>SKILL.md</code> with a name and a description; the agent loads it when
+your request fits the description.</p>
+<h2 id="check-the-set-up">Check the set-up<a class="headerlink" href="#check-the-set-up" title="Permanent link">&para;</a></h2>
+<p>In your Workspace, before you start the agent:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cartoagent<span class="w"> </span>agents<span class="w"> </span>check
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>folder:        /path/to/carto-work  (a Workspace of /path/to/cartoagent)
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>instructions:  AGENTS.md, 1,234 bytes; CLAUDE.md imports it
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>skills:        19 in /path/to/cartoagent/skills; their descriptions are 7,827 characters in all
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>recorded name: agent  (written with names and verdicts; set CARTOAGENT_AGENT to change it)
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>tool               instructions            skills                              program
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>Claude Code        CLAUDE.md -&gt; AGENTS.md  19 of 19 linked (.claude/skills)    claude: found
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>Codex              AGENTS.md               19 of 19 linked (.agents/skills)    codex: found
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>Antigravity        AGENTS.md               19 of 19 linked (.agents/skills) *  agy: not found
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>Copilot (VS Code)  AGENTS.md               19 of 19 linked (.github/skills) *  code: found
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>Copilot CLI        AGENTS.md               19 of 19 linked (.github/skills) *  copilot: not found
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>Cursor             AGENTS.md               19 of 19 linked (.agents/skills) *  agent: not found
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>Gemini CLI         AGENTS.md               19 of 19 linked (.agents/skills) *  gemini: not found
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>* Antigravity, Copilot (VS Code), Copilot CLI, Cursor, Gemini CLI: following a link to a skill folder is not in the documentation of these tools, so cartoagent cannot tell whether they find the linked skills. Ask the agent which cartoagent skills it has; if it lists none, `cartoagent workspace init --copy-skills` here writes copies in place of the links.
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>Copilot (VS Code): `code` is VS Code itself; Copilot is an extension of it.
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>Cursor: its command-line tool is the program `agent`; another program of that name is also reported as found.
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>Gemini CLI: reads AGENTS.md only after the user setting context.fileName names it.
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>Nothing was run: "found" means the program is on PATH, not that it was started.
+</code></pre></div>
+<p>The row of your tool should show its instructions, every skill linked (or copied) and its program found. The
+sizes and the found / not found column are those of your machine. A <code>*</code> marks links in the folder of a tool
+whose documentation does not say that it follows links: the files are in place, and whether the tool finds
+them is for you to see. The command only reads files and looks for each program; it starts no agent. It cannot
+tell whether the tool really loads what is there, so also ask the agent itself, once it runs:</p>
+<blockquote>
+<p>Which cartoagent skills do you have?</p>
+</blockquote>
+<p>It should list <code>cartoagent</code>, <code>find-datasets</code>, <code>define-regions</code>, <code>runbooks</code> and the others (19 in all).
+<code>cartoagent agents skills</code> prints the same list for you to compare.</p>
+<h3 id="when-the-agent-lists-no-skills">When the agent lists no skills<a class="headerlink" href="#when-the-agent-lists-no-skills" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>It was started in another folder.</strong> Start it in the Workspace.</li>
+<li><strong>It was running before the links were made.</strong> Start a new session.</li>
+<li>
+<p><strong>Its tool does not follow links.</strong> Following links is documented for Claude Code and Codex only. Make real
+   copies in place of the links, then start a new session:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cartoagent<span class="w"> </span>workspace<span class="w"> </span>init<span class="w"> </span>--copy-skills
+</code></pre></div>
+<p>The copies go into <code>.agents/skills/</code> and <code>.github/skills/</code> of the Workspace (<code>.claude/skills/</code> keeps its
+  links). They do not follow the checkout: run the same line again after you update cartoagent;
+  <code>cartoagent agents check</code> says when they are out of date. <code>cartoagent workspace init --no-copy-skills</code> goes
+  back to links.</p>
+</li>
+<li>
+<p><strong>The tool has no skills at all, or still lists none.</strong> The agent can work without: <code>AGENTS.md</code> tells it
+   that a skill is the file <code>skills/&lt;name&gt;/SKILL.md</code> in the checkout, to read <a href="skills/cartoagent.html"><code>skills/cartoagent/SKILL.md</code></a>
+   first, and that <code>cartoagent agents skills</code> prints every skill with its path. You can say it too: <em>"Read the
+   cartoagent skill files that fit my request before you start."</em></p>
+</li>
+</ol>
+<h2 id="tool-by-tool">Tool by tool<a class="headerlink" href="#tool-by-tool" title="Permanent link">&para;</a></h2>
+<p>In every tool, the folder to start in is your Workspace (here <code>~/carto-work</code>), not the checkout. For a tool
+other than Claude Code and Codex there is a second reason: the checkout holds links to the skills and nothing
+else, and only a Workspace can hold copies (<code>--copy-skills</code>) for a tool that does not follow links.</p>
+<h3 id="claude-code">Claude Code<a class="headerlink" href="#claude-code" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Start:</strong> <code>cd ~/carto-work &amp;&amp; claude</code>. The first time it asks whether you trust the folder: say yes.</li>
+<li><strong>Instructions:</strong> <code>CLAUDE.md</code>, which brings in <code>AGENTS.md</code>.</li>
+<li><strong>Skills:</strong> <code>.claude/skills/</code>. <code>/skills</code> lists them.</li>
+<li><strong>Setting:</strong> none is needed. It asks before each new kind of command; "yes, and don't ask again" keeps your
+  answer for the folder.</li>
+<li><strong>Conversation:</strong> <code>cartoagent runbook transcript &lt;name&gt;</code> finds the session by itself and writes it into the
+  Runbook's <code>transcripts/</code>.</li>
+<li><strong>With Claude Code's sandbox turned on</strong> (often the rule on a shared cluster), commands see only what the
+  sandbox settings allow. cartoagent needs three things, set in <code>settings.json</code> (<code>.claude/settings.json</code> of the
+  Workspace, or your user settings); the keys are those of Claude Code's sandboxing documentation:<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"sandbox"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">"network"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"allowedDomains"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"cartostore.s3.amazonaws.com"</span><span class="p">]},</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">"filesystem"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">"allowRead"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"/path/to/cartoagent"</span><span class="p">],</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">"allowWrite"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"/path/to/carto-work"</span><span class="p">]</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">}</span>
+</code></pre></div>
+<p>- <strong>Network:</strong> <code>sandbox.network.allowedDomains</code> must hold <code>cartostore.s3.amazonaws.com</code> (and the host of any
+    other public bucket you read). No AWS command-line tool and no credentials are needed: the data is public
+    and read without signing in.
+  - <strong>Reading:</strong> where your site hides folders from sandboxed commands, the checkout must be readable
+    (<code>sandbox.filesystem.allowRead</code>). Adding a folder with <code>/add-dir</code> or <code>additionalDirectories</code> gives write
+    access to it; it does not make a hidden folder readable.
+  - <strong>Writing:</strong> the Workspace and the cache must be writable (<code>sandbox.filesystem.allowWrite</code>, or start
+    Claude Code in the Workspace). <code>cartoagent doctor</code> says which of the two cannot be written. On a cluster
+    the same storage is often mounted read-only under one path and writable under another: use the writable
+    path in <code>CARTOAGENT_WORKSPACE</code>.
+  - <strong>The Python of the checkout:</strong> <code>scripts/setup.sh</code> makes <code>.venv</code> with uv, which keeps the Python it
+    downloads under your home folder. When the sandbox hides the home folder, every command fails with "bad
+    interpreter" before cartoagent can say anything. Make the environment with the Python inside the checkout
+    instead: remove <code>.venv</code>, then run <code>CARTOAGENT_PYTHON_IN_CHECKOUT=1 scripts/setup.sh</code>. <code>cartoagent doctor</code>
+    prints a note when the Python is reached through the home folder.
+  - <strong>Commands without a variable in front:</strong> a command such as <code>CARTOAGENT_PAGES=off cartoagent ...</code> asks for
+    approval every time, because the rule that allows <code>cartoagent</code> does not look past a variable. Use the
+    option instead (<code>cartoagent --no-pages ...</code>).</p>
+</li>
+</ul>
+<h3 id="codex">Codex<a class="headerlink" href="#codex" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Start:</strong> <code>cd ~/carto-work &amp;&amp; codex</code> (the IDE extension and the desktop app read the same files when the
+  Workspace is the folder they have open). Codex reads <code>AGENTS.md</code> once, at the start: start a new session after
+  <code>workspace init</code>.</li>
+<li><strong>Instructions:</strong> <code>AGENTS.md</code>.</li>
+<li><strong>Skills:</strong> <code>.agents/skills/</code>. <code>/skills</code> lists them; <code>$&lt;name&gt;</code> in a prompt asks for one.</li>
+<li><strong>Setting: network.</strong> Codex runs commands in a sandbox with the network turned off, and cartoagent reads
+  public data over the network. Approve network access when Codex asks, or allow it for the sandbox in
+  <code>~/.codex/config.toml</code>:<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">[sandbox_workspace_write]</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">network_access</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+<p>A folder that is not under version control (a new Workspace is not) may start read-only until you trust it;
+  cartoagent has to write into the Workspace (<code>personal/</code>, <code>groups/</code>, <code>cache/</code>).</p>
+<p>Until the network is allowed, a command that reads data stops with <code>NoNetwork</code> (exit code 5) and
+  <code>cartoagent doctor</code> prints "CartoStore: NOT reachable"; both say "Stop and tell the user to allow network
+  access for commands in their coding tool". The agent should then stop and tell you; it must not copy a cache
+  or results from another folder. The sandbox also refuses writes to your home folder, so cartoagent keeps the
+  settings folders of matplotlib and IPython under the Workspace <code>cache/config/</code>.</p>
+</li>
+</ul>
+<ul>
+<li><strong>Setting: notebooks.</strong> None is needed to run them. Codex's default sandbox (<code>workspace-write</code> with
+  <code>network_access = false</code>) refuses local connections as well as the network, and a notebook session normally
+  uses one (127.0.0.1). cartoagent then runs the notebook without a connection and says so in one line; the
+  notebooks and the results are the same. Whether <code>network_access = true</code> also allows local connections we
+  have not tested. <code>cartoagent doctor</code> says which case you are in:
+  <a href="#can-notebooks-run-under-your-agent">Can notebooks run under your agent?</a></li>
+<li><strong>Conversation:</strong> an export command is not documented. To keep a Transcript, give a local file of the
+  conversation: <code>cartoagent runbook transcript &lt;name&gt; --session FILE</code>. A log with one JSON object per line that
+  says who spoke and what (Codex's session file is one) is read as it is.</li>
+</ul>
+<h3 id="antigravity">Antigravity<a class="headerlink" href="#antigravity" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Start:</strong> open the Workspace folder in the Antigravity app, or <code>cd ~/carto-work &amp;&amp; agy</code>.</li>
+<li><strong>Instructions:</strong> <code>AGENTS.md</code>.</li>
+<li><strong>Skills:</strong> <code>.agents/skills/</code>. <code>/&lt;name&gt;</code> asks for one; <code>/skills reload</code> in the command-line tool reads the
+  folder again. In our runs it read the linked skills; if it lists no skills, use <code>--copy-skills</code> (above).</li>
+<li><strong>Setting: network.</strong> With the default permissions Antigravity runs commands in a sandbox and asks when one
+  needs the network. Approve it, or add an allow rule for the command to your own settings
+  (<code>~/.gemini/antigravity-cli/settings.json</code>); the rule has the form <code>command(cartoagent)</code>.
+  In our runs the sandbox refused to start cartoagent at all, because the checkout is outside the Workspace:
+  the command ends with exit code 127 and "operation not permitted: .../cartoagent". Allow the command (the rule
+  above, or approve it to run outside the sandbox) before the analysis starts; the agent should tell you when
+  it sees this message, not run each command outside the sandbox by itself. It opened the PNG images that
+  commands wrote.</li>
+<li><strong>Setting: notebooks.</strong> As for Codex: where the sandbox refuses local connections, cartoagent runs the
+  notebooks without one. If <code>cartoagent doctor</code> still says no, approve the command outside the sandbox, or
+  run that one command in your own terminal
+  (<a href="#can-notebooks-run-under-your-agent">Can notebooks run under your agent?</a>).</li>
+<li><strong>Conversation:</strong> an export command is not documented. The command-line tool keeps a log with one JSON object
+  per line (<code>transcript_full.jsonl</code>, under <code>~/.gemini/antigravity-cli/brain/&lt;session&gt;/</code>);
+  <code>cartoagent runbook transcript &lt;name&gt; --session FILE</code> reads it and keeps the prompts (with <code>--replies</code> the
+  replies too), without tool output.</li>
+</ul>
+<h3 id="copilot-in-vs-code">Copilot in VS Code<a class="headerlink" href="#copilot-in-vs-code" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Start:</strong> open the Workspace folder in VS Code (<em>File &gt; Open Folder</em>), open the Chat view and choose agent
+  mode. Commands run in VS Code's terminal: check there that <code>which cartoagent</code> prints
+  <code>~/.local/bin/cartoagent</code> (see the troubleshooting table of <a href="getting-started.html">Getting started</a> when a
+  Python environment that VS Code activates brings another <code>cartoagent</code>).</li>
+<li><strong>Instructions:</strong> <code>AGENTS.md</code>.</li>
+<li><strong>Skills:</strong> <code>.github/skills/</code>. <code>/&lt;name&gt;</code> asks for one. Whether VS Code follows links is not documented: if it
+  lists no skills, use <code>--copy-skills</code> (above).</li>
+<li><strong>Setting: terminal approval.</strong> By default Copilot asks before every terminal command. Approve them, or
+  add a rule to <code>chat.tools.terminal.autoApprove</code> in your <em>User</em> settings (rules in the settings of a folder
+  are not applied): <code>"cartoagent": true</code>.</li>
+<li><strong>Recorded name:</strong> when the Claude Code extension is installed too, VS Code's terminal looks like a Claude
+  Code session to cartoagent; set <code>CARTOAGENT_AGENT</code> (below) so that Copilot's work is recorded under its
+  own name.</li>
+<li><strong>Conversation:</strong> the command <em>Chat: Export Chat...</em> writes a JSON file; a right-click in the conversation
+  and <em>Copy All</em> gives Markdown to paste into a file. Either file goes to
+  <code>cartoagent runbook transcript &lt;name&gt; --session FILE</code>.</li>
+</ul>
+<h3 id="copilot-cli">Copilot CLI<a class="headerlink" href="#copilot-cli" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Start:</strong> <code>cd ~/carto-work &amp;&amp; copilot</code>.</li>
+<li><strong>Instructions:</strong> <code>AGENTS.md</code>, and also <code>CLAUDE.md</code> (its one line adds nothing twice).</li>
+<li><strong>Skills:</strong> <code>.github/skills/</code>, <code>.claude/skills/</code> and <code>.agents/skills/</code>. <code>/skills list</code> lists them. Because
+  it reads all three folders it may show each skill more than once; what it does then is not documented.</li>
+<li><strong>Setting: approval.</strong> It asks before each command, once or for the rest of the session. To allow the
+  command from the start: <code>copilot --allow-tool 'shell(cartoagent)'</code>.</li>
+<li><strong>Conversation:</strong> <code>/share file PATH</code> writes Markdown; give that file to
+  <code>cartoagent runbook transcript &lt;name&gt; --session FILE</code>. Never use <code>/share gist</code>: it uploads the conversation.</li>
+</ul>
+<h3 id="cursor">Cursor<a class="headerlink" href="#cursor" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Start:</strong> open the Workspace folder in Cursor, or <code>cd ~/carto-work &amp;&amp; agent</code> (the Cursor command-line tool
+  is a program called <code>agent</code>).</li>
+<li><strong>Instructions:</strong> <code>AGENTS.md</code> (the command-line tool also reads <code>CLAUDE.md</code>).</li>
+<li><strong>Skills:</strong> <code>.agents/skills/</code>, and also <code>.claude/skills/</code>. Links to skill folders were reported in Cursor's
+  forum as not followed, and later as fixed: if it lists no skills, use <code>--copy-skills</code> (above).</li>
+<li><strong>Setting:</strong> its run mode decides which commands run without asking; choose one that lets <code>cartoagent</code> reach
+  the network.</li>
+<li><strong>Conversation:</strong> an export command is not documented.</li>
+</ul>
+<h3 id="gemini-cli">Gemini CLI<a class="headerlink" href="#gemini-cli" title="Permanent link">&para;</a></h3>
+<p>Google has announced that Gemini CLI is replaced by the Antigravity command-line tool (<code>agy</code>); prefer that.</p>
+<ul>
+<li><strong>Start:</strong> <code>cd ~/carto-work &amp;&amp; gemini</code>.</li>
+<li><strong>Instructions:</strong> Gemini CLI reads <code>GEMINI.md</code>, not <code>AGENTS.md</code>, unless you name it in your own Gemini CLI
+  settings (<code>settings.json</code>):<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span><span class="nt">"context"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"fileName"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"AGENTS.md"</span><span class="p">,</span><span class="w"> </span><span class="s2">"GEMINI.md"</span><span class="p">]}}</span>
+</code></pre></div>
+</li>
+</ul>
+<ul>
+<li><strong>Skills:</strong> <code>.agents/skills/</code>. It asks you before it loads one.</li>
+<li><strong>Setting and conversation:</strong> not looked up.</li>
+</ul>
+<h2 id="can-notebooks-run-under-your-agent">Can notebooks run under your agent?<a class="headerlink" href="#can-notebooks-run-under-your-agent" title="Permanent link">&para;</a></h2>
+<p>A Runbook is finished only when each of its notebooks has been run, also one that nothing else reads, so that
+the notebook file holds what every step printed. Ask the agent to run <code>cartoagent doctor</code> at the start (it is told to), and read this line:</p>
+<table>
+<thead>
+<tr>
+<th><code>cartoagent doctor</code> prints</th>
+<th>It means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notebooks can run here: yes</code></td>
+<td>commands the agent runs may open local connections</td>
+<td>nothing</td>
+</tr>
+<tr>
+<td><code>notebooks can run here: yes (this shell may not open local connections, so notebooks run without one; ...)</code></td>
+<td>the agent's sandbox refuses local connections; cartoagent runs notebooks another way, with the same results</td>
+<td>nothing. JupyterLab (<code>cartoagent notebook open</code>) needs a terminal of your own</td>
+</tr>
+<tr>
+<td><code>notebooks can run here: no: this shell may not open a local connection, ...</code></td>
+<td>no notebook can run where the agent works</td>
+<td>allow local network access for commands in the tool's settings (Codex: the sandbox's network setting above; Antigravity: approve the command outside the sandbox). Or type the command the line gives in your own terminal, <code>cartoagent notebook run --out-of-date --all --runbook NAME</code>, and tell the agent to go on</td>
+</tr>
+<tr>
+<td><code>notebooks can run here: no (install the notebook extra: pip install 'cartoagent[notebook]')</code></td>
+<td>the notebook packages are missing</td>
+<td>run <code>scripts/setup.sh</code> in the checkout again</td>
+</tr>
+</tbody>
+</table>
+<p>When a notebook cannot run, the agent is told to stop and tell you. It must never write the Report or the
+notebooks another way. A Runbook made that way shows it: the front page says how many notebooks were never run
+and marks the findings "Not confirmed", <code>cartoagent runbook check</code> fails, and <code>cartoagent report export</code> and
+<code>cartoagent report build</code> write no page ("no page was written: ...", "nothing was written: ..."). One command
+puts it right once notebooks can run: <code>cartoagent notebook run --out-of-date --all --runbook NAME</code>.</p>
+<h2 id="what-differs-by-tool">What differs by tool<a class="headerlink" href="#what-differs-by-tool" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Instructions</th>
+<th>Skills folder</th>
+<th>Shell and network</th>
+<th>Views an image it made</th>
+<th>Conversation to a file</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td><code>CLAUDE.md</code>, which brings in <code>AGENTS.md</code></td>
+<td><code>.claude/skills</code></td>
+<td>asks per command</td>
+<td>yes (run by us)</td>
+<td><code>cartoagent runbook transcript</code></td>
+</tr>
+<tr>
+<td>Codex</td>
+<td><code>AGENTS.md</code></td>
+<td><code>.agents/skills</code></td>
+<td>sandbox; network off until allowed</td>
+<td>not documented</td>
+<td>a session file that <code>runbook transcript --session</code> reads</td>
+</tr>
+<tr>
+<td>Antigravity</td>
+<td><code>AGENTS.md</code></td>
+<td><code>.agents/skills</code></td>
+<td>sandbox; asks for the network, and for cartoagent itself</td>
+<td>yes (in our runs)</td>
+<td>a log file that <code>runbook transcript --session</code> reads</td>
+</tr>
+<tr>
+<td>Copilot in VS Code</td>
+<td><code>AGENTS.md</code></td>
+<td><code>.github/skills</code></td>
+<td>asks per command</td>
+<td>not documented</td>
+<td><em>Chat: Export Chat...</em>, <em>Copy All</em></td>
+</tr>
+<tr>
+<td>Copilot CLI</td>
+<td><code>AGENTS.md</code> (and <code>CLAUDE.md</code>)</td>
+<td><code>.github/skills</code>, <code>.claude/skills</code>, <code>.agents/skills</code></td>
+<td>asks per command</td>
+<td>not documented</td>
+<td><code>/share file PATH</code></td>
+</tr>
+<tr>
+<td>Cursor</td>
+<td><code>AGENTS.md</code></td>
+<td><code>.agents/skills</code> (also <code>.claude/skills</code>)</td>
+<td>run modes</td>
+<td>screenshots of its browser are documented</td>
+<td>not documented</td>
+</tr>
+</tbody>
+</table>
+<p>"Not documented" under <em>Views an image it made</em> does not mean the agent cannot: try it with the map of the
+<a href="first-analysis.html">first analysis</a>. The instructions tell an agent that cannot view an image to say so, to
+report only what the tables show, and to give you the path of the file. Compare what it says about a figure
+with the figure.</p>
+<h2 id="approving-commands">Approving commands<a class="headerlink" href="#approving-commands" title="Permanent link">&para;</a></h2>
+<p>Approving each command yourself is the safe way to start: you see what the agent runs.</p>
+<p>A rule that lets every <code>cartoagent</code> command run without asking saves many clicks. Know what it covers: a few
+cartoagent commands are ones the instructions keep for your word (<code>names approve</code>, <code>figures accept</code>,
+<code>runbook promote</code>, <code>runbook commit</code>, <code>uninstall</code>). The agent is told to run them only when you asked; an
+approval rule removes your second look. cartoagent itself never uploads anything and never runs <code>git clone</code>,
+<code>fetch</code>, <code>pull</code> or <code>push</code>.</p>
+<p>Do not give a blanket approval for all shell commands or for file writes outside the Workspace.</p>
+<h2 id="recording-which-agent-did-the-work">Recording which agent did the work<a class="headerlink" href="#recording-which-agent-did-the-work" title="Permanent link">&para;</a></h2>
+<p>When the agent writes factor names or verdicts, cartoagent records who wrote them. The name is decided when
+the command runs:</p>
+<table>
+<thead>
+<tr>
+<th>Where the command runs</th>
+<th>Recorded name</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CARTOAGENT_AGENT</code> is set</td>
+<td>that name</td>
+</tr>
+<tr>
+<td>a command run by Claude Code (it sets <code>CLAUDECODE=1</code> for the commands it runs)</td>
+<td><code>Claude Code agent</code></td>
+</tr>
+<tr>
+<td>anywhere else: another agent, your own terminal, a notebook you run in JupyterLab</td>
+<td><code>agent</code></td>
+</tr>
+</tbody>
+</table>
+<p>For an agent other than Claude Code, set its name once in the terminal or the tool's environment settings,
+before you start it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CARTOAGENT_AGENT</span><span class="o">=</span><span class="s2">"Codex agent"</span>
+</code></pre></div>
+<p>With it, <code>cartoagent runbook transcript &lt;name&gt;</code> also knows that the conversation is not a Claude Code session,
+and asks for the file (<code>--session FILE</code>) instead of looking for one. (The name for Claude Code itself is
+<code>Claude Code agent</code>; <code>Claude</code> and <code>Claude agent</code> are read as the same.) A command you type yourself is recorded
+as <code>agent</code> too, unless you say who wrote the names (<code>--annotator</code>, <code>--author</code>).</p>
+<p>A conversation file from another tool is kept in the Runbook's <code>transcripts/</code>. A log with one JSON object per
+line that says who spoke and what is written as Markdown (<code>&lt;date&gt;_&lt;name&gt;-&lt;8 characters&gt;.prompts.md</code>), without
+tool output; any other file is kept as it was exported, and cartoagent does not filter it. A file that is
+neither is refused: "FILE cannot be read as a conversation: it is neither a Claude Code session nor a log with
+one JSON object per line that says who spoke (role, type or source) and what (content or text). ...". Read it before you share the Runbook or make it public. A second export with the same file
+name and date does not replace the first: it is kept beside it with a number in its name.</p>
+<h2 id="cartoscope-in-a-browser">CartoScope in a browser<a class="headerlink" href="#cartoscope-in-a-browser" title="Permanent link">&para;</a></h2>
+<p>Most analyses need no browser. For the few that do (see
+<a href="guides/cartoscope-browser.html">Driving CartoScope in the browser</a>):</p>
+<ul>
+<li><strong>Any agent that can add an MCP server</strong> (most of the above; see your tool's documentation) can use the
+  Playwright MCP server with a profile folder of its own; you sign in to CartoScope in that window once,
+  yourself.</li>
+<li><strong>Claude in Chrome</strong> (Claude Code only) and Antigravity's <code>/browser</code> drive your everyday Chrome, where you
+  are already signed in.</li>
+<li><strong>A browser built into the tool</strong> (the Codex desktop app, Cursor, the Antigravity app) keeps a profile of its
+  own: sign in there once, yourself. The agent never signs in for you and never types a password.</li>
+</ul>
+<h2 id="what-is-not-known-yet">What is not known yet<a class="headerlink" href="#what-is-not-known-yet" title="Permanent link">&para;</a></h2>
+<p>These can only be settled by running each tool; the <a href="first-analysis.html">first analysis</a> is the test.</p>
+<ul>
+<li>Whether Copilot, Cursor and Gemini CLI follow the links in the skills folders (the fallback
+  is <code>--copy-skills</code>, in a Workspace).</li>
+<li>Whether every tool shows every skill description in full. Codex limits the list of skills it shows the
+  model to 2% of the model's context window (8,000 characters only when it does not know the window; the setting
+  <code>skills.max_context_tokens</code> gives another value). Claude Code gives the list 1% of the context window (the
+  setting <code>skillListingBudgetFraction</code> gives another share): it always lists every skill name and drops the
+  descriptions of the skills used least. cartoagent keeps its descriptions under 16,000 characters together;
+  the limits of the other tools are not documented. If an agent does not pick a skill by itself, name the
+  skill in your prompt or ask it to read the skill file.</li>
+<li>Whether notebooks run without a local connection under Codex's and Antigravity's own sandboxes. We tested
+  it on macOS in a sandbox that denies all network, not under those tools themselves. Also whether Codex's
+  <code>network_access = true</code> allows local connections.</li>
+<li>Whether a tool that reads two skills folders lists each skill twice.</li>
+<li>Whether Codex and Copilot can open a PNG that a command wrote.</li>
+<li>What a command blocked by a sandbox prints under Copilot, Cursor and Gemini CLI, and so how clearly the
+  agent can tell you which setting to change.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="getting-started.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Getting started">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Getting started
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="first-analysis.html" class="md-footer__link md-footer__link--next" aria-label="Next: A first analysis">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                A first analysis
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

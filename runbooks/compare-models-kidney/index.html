@@ -1,0 +1,221 @@
+<!-- Written by cartoagent (cartoagent runbook index compare-models-kidney). Do not edit: this page is written again after cartoagent commands run. To change what it shows, change the Runbook and run that command. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three models of one kidney section: glomeruli and an immune infiltrate</title>
+<style>
+:root {
+  --bg: #fbfaf8; --surface: #ffffff; --surface-2: #f3f1ed; --border: #dedad3;
+  --text: #1d1c1a; --muted: #5f5b54; --faint: #8a857c;
+  --accent: #2856b8; --accent-soft: #e6ecfa; --hl: #fff3b0;
+  --ok: #1e7a3c; --ok-bg: #e2f3e7; --warn: #8a5a00; --warn-bg: #fbefd2;
+  --bad: #b3261e; --bad-bg: #fbe3e1; --open: #4a5568; --open-bg: #e9ecf1;
+  --code-bg: #f4f2ee;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514; --surface: #1d1d1b; --surface-2: #262624; --border: #3a3936;
+    --text: #ecebe7; --muted: #b0aca3; --faint: #858178;
+    --accent: #8fb0ff; --accent-soft: #24304d; --hl: #5a4b0e;
+    --ok: #7fd49a; --ok-bg: #173323; --warn: #f0c46a; --warn-bg: #3a2e12;
+    --bad: #ff9b92; --bad-bg: #3d1a17; --open: #b9c2d0; --open-bg: #2a2f38;
+    --code-bg: #232321; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+/* the top bar is sticky, so a place a link points at must stop below it (the bar is one row of three or four
+   short links, also on a phone) */
+html { scroll-padding-top: 4rem; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+code, pre { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code-bg); padding: .05em .3em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem;
+  overflow-x: auto; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 1.4rem 0 .5rem; }
+h1 { font-size: 1.7rem; margin-top: .6rem; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.08rem; }
+h4, h5, h6 { font-size: .95rem; margin: 1rem 0 .3rem; }
+p { margin: .5rem 0; }
+ul, ol { margin: .4rem 0; padding-left: 1.4rem; }
+img { max-width: 100%; height: auto; }
+table { border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: .3rem .7rem .3rem 0; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+details > summary { cursor: pointer; color: var(--muted); }
+.topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1100px; margin: 0 auto; padding: .45rem 16px; display: flex; flex-wrap: wrap;
+  gap: .1rem .3rem; align-items: center; }
+.topbar a { color: var(--muted); text-decoration: none; padding: .25rem .55rem; border-radius: 6px;
+  font-size: .92rem; }
+.topbar a, .topbar .off { white-space: nowrap; }
+.topbar a:hover { background: var(--surface-2); color: var(--text); }
+.topbar a[aria-current="page"] { color: var(--text); font-weight: 650; background: var(--surface-2); }
+.topbar .off { color: var(--faint); padding: .25rem .55rem; font-size: .92rem; }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 32px; }
+.muted, .why { color: var(--muted); }
+.why { font-size: .9em; }
+.copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
+.copyline { -webkit-user-select: all; user-select: all; padding: .2em .5em; border: 1px solid var(--border); }
+.copybtn { font: inherit; font-size: .8rem; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; }
+.copybtn:hover { background: var(--surface-2); }
+.copysaid { color: var(--muted); font-size: .8rem; }
+blockquote { margin: .6rem 0; padding: .1rem 1rem; border-left: 4px solid var(--border); color: var(--text);
+  background: var(--surface); border-radius: 0 8px 8px 0; }
+:target { background: var(--hl); outline: 6px solid var(--hl); border-radius: 2px; }
+.foot { max-width: 1100px; margin: 0 auto; padding: 12px 16px 28px; border-top: 1px solid var(--border);
+  color: var(--muted); font-size: .88rem; }
+@media print { .topbar { position: static; } .copybtn { display: none; } }
+</style>
+</head>
+<body>
+<nav class="topbar"><div class="topbar-in"><a href="index.html" aria-current="page">Front page</a><a href="prompt.html">Prompt</a><a href="summary/results/report.html">Report</a><a href="../../runbooks/index.html">All Runbooks</a></div></nav>
+<main>
+<style>
+.sub { color: var(--muted); margin-top: 0; }
+.answer { font-size: 1.05rem; }
+.label { color: var(--muted); font-weight: 400; font-size: .95rem; }
+.small { font-size: .9rem; }
+.asked-prompt { margin: .6rem 0; }
+.finding { border-top: 1px solid var(--border); padding: .4rem 0 .2rem; }
+.finding h3 { margin: .5rem 0 .3rem; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px;
+  background: var(--open-bg); color: var(--open); margin-right: .5rem; vertical-align: .1em; white-space: nowrap; }
+.badge.supported { background: var(--ok-bg); color: var(--ok); }
+.badge.partial { background: var(--warn-bg); color: var(--warn); }
+.badge.not-supported { background: var(--bad-bg); color: var(--bad); }
+.draftnote { border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: 6px;
+  background: var(--surface); padding: .5rem .8rem; }
+.steps { list-style: none; padding-left: 0; }
+.steps li { border-top: 1px solid var(--border); padding: .55rem 0; }
+.steps li p { margin: .2rem 0; }
+.steps .n { display: inline-block; min-width: 2.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps .result, .steps .open { padding-left: 2.2rem; }
+.steps li.start { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: .6rem .8rem; margin-bottom: .4rem; }
+.steps li.start .result, .steps li.start .open { padding-left: 0; }
+.cmds { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1.2rem; align-items: baseline; }
+.cmds dd { margin: 0; color: var(--muted); }
+.asks li { margin: .3rem 0; }
+@media (max-width: 640px) { .cmds { grid-template-columns: 1fr; } .cmds dd { margin-bottom: .4rem; }
+  .steps .result, .steps .open { padding-left: 0; } }
+</style>
+<h1>Three models of one kidney section: glomeruli and an immune infiltrate</h1>
+<p class="sub">Runbook <code>compare-models-kidney</code></p>
+<div class="answer"><p>This Runbook compares three models of one Xenium kidney section, in five glomeruli and an immune infiltrate: t12-f48 (an LDA model with 48 factors), the snRNA-seq projection and Xenium Ranger. In the glomeruli there is no clear winner: t12-f48 ties with Xenium Ranger when Xenium Ranger&#x27;s clusters are applied to every pixel instead of to its segmented cells. In the infiltrate t12-f48 is the clear winner: it resolves four of the eight immune cell types that were scored, and the other models resolve none, because each puts most of the infiltrate in one immune label.</p></div>
+<section id="asked"><h2>What was asked <span class="label">(not a verbatim prompt; reconstructed post-hoc)</span></h2>
+<ul><li>One Xenium section of human kidney (an IgA nephropathy study), from CartoStore.</li><li>Compare three models: t12-f48 (48-factor LDA), the snRNA-seq projection and Xenium Ranger.</li><li>Two regions, each on its own: (a) the glomeruli and (b) the immune infiltrate in the middle of the section.</li><li>Questions: (i) how well each model shows the cell types and gene programs, (ii) how similar the models&#x27; pixel-level labels are, (iii) the advantages and disadvantages of each; name a winner if there is a clear one.</li><li>Name every label from its genes, not from the names stored with the dataset.</li><li>Figures: dot plots of marker genes, crosstabs of t12-f48 against the other two, and Sankey flows, with the label number on every label.</li></ul>
+<p class="muted small">Prompt written on 21 Nov 2026.</p>
+<p class="small" id="datasets">Dataset examined: <b>kidney-sc</b>, read from <code>s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260615-sc/catalog.yaml</code></p>
+<p>To ask the same of your own data, copy <a href="prompt.html">the full prompt</a> and change the dataset and the names in it.</p>
+</section>
+<section id="findings"><h2>Findings</h2>
+<p class="muted small">Supported: the agent checked the statement against the tables behind it. The names of factors and clusters on the figures are drafts: the agent wrote them from the genes of each one, and nobody has approved them yet.</p>
+<div class="finding"><h3><span class="badge supported">Supported</span>(a)(i) Glomeruli: is there a clear winner?</h3><p>No. A model&#x27;s score for a cell type is the F1 of its best label: 1 means that one label holds the cell type&#x27;s marker molecules and nothing else. Averaged over podocytes, glomerular endothelium and mesangial cells, t12-f48 scores 0.773. Xenium Ranger scores 0.764 when its cluster profiles are applied to every pixel instead of to segmented cells (&quot;Xenium Ranger pixels&quot;). The two are tied: each is ahead in some of the five glomeruli. snRNA-seq (0.700) is behind Xenium Ranger pixels in all five glomeruli and behind t12-f48 in four of them; in glom_03 snRNA-seq is slightly ahead of t12-f48 (0.773 against 0.758). Xenium Ranger on its segmented cells (&quot;Xenium Ranger cells&quot;, 0.630) is behind the other three in all five. See <a href="summary/results/report.html#item-glom_scores">the glomeruli score figure</a> and <a href="summary/results/report.html#item-glom_dot">the glomeruli dot plot</a>.</p></div>
+<div class="finding"><h3><span class="badge supported">Supported</span>(b)(i) Immune infiltrate: is there a clear winner?</h3><p>Yes: t12-f48. Averaged over 8 immune cell types, its F1 is 0.467, against 0.261 for snRNA-seq, 0.188 for Xenium Ranger cells and 0.183 for Xenium Ranger pixels. A model resolves a cell type when at least half of the cell type&#x27;s marker molecules are in labels whose marker molecules come mostly from that cell type. t12-f48 resolves 4 of the 8 cell types (T cells, cytotoxic T and NK cells, B cells and plasma cells). The other models resolve none, because each puts most of the infiltrate in one immune label. t12-f48 also has the best score for two of the three gene programs: dividing cells (factor 38, F1 0.89) and the response to IFN-gamma (factor 40, F1 0.85). See <a href="summary/results/report.html#item-inf_scores">the infiltrate score figure</a> and <a href="summary/results/report.html#item-inf_dot">the infiltrate dot plot</a>.</p></div>
+<div class="finding"><h3><span class="badge supported">Supported</span>(ii) How similar are the models&#x27; pixel-level labels?</h3><p>The labels agree more in the glomeruli than in the infiltrate, for every pair of models. Agreement is counted molecule by molecule as NMI (normalized mutual information): 1 when two models&#x27; labels carry the same information, 0 when they are unrelated. In the glomeruli the closest pair is t12-f48 and Xenium Ranger pixels (NMI 0.55); t12-f48 and snRNA-seq reach 0.38. All models agree on podocytes and divide endothelium and mesangium differently. In the infiltrate the highest pair reaches 0.32. The other models put most of the infiltrate in one immune label, and t12-f48 divides that label among several factors: of the molecules in snRNA-seq label 29, 38% are in the T-cell factor 13 and 37% in the B-cell factor 17. See <a href="summary/results/report.html#item-glom_flow">the glomeruli flows</a> and <a href="summary/results/report.html#item-inf_flow">the infiltrate flows</a>. The flows and the crosstabs show Xenium Ranger on its segmented cells.</p></div>
+<div class="finding"><h3>(iii) Advantages and disadvantages of each model</h3><p><strong>t12-f48</strong> gives the most detailed picture of the immune cells and also finds gene programs that are not
+cell types, such as dividing cells and the response to IFN-gamma. In the glomeruli t12-f48 ties for best.
+The model needs neither a reference nor cell segmentation. Its factors come without names, so each must be
+named from its genes. Factor 27, which holds the mesangial genes, also takes in molecules that snRNA-seq
+labels as endothelium, and three factors (45, 46 and 47) were judged to be noise.</p>
+<p><strong>The snRNA-seq projection</strong> gives labels whose cell-type names are known in advance, and has the highest
+score for the mesangial genes (0.78, with t12-f48 at 0.77). Its reference has a single
+immune cell type, so the projection cannot separate the infiltrate. Genes of cell types that the reference
+lacks end up in unrelated labels (label 9, for example). A reference with immune subtypes would help.</p>
+<p><strong>Xenium Ranger</strong> shows whole cells. Its cluster profiles applied to every pixel tie for best in the
+glomeruli; on the segmented cells the same clusters score lowest there. Xenium Ranger has one cluster for
+the whole infiltrate, and several of its clusters mix cell types. Clustering the immune cells again on their
+own would help.</p></div>
+<div class="finding"><h3>How the regions and scores were made</h3><p><strong>Regions.</strong> The regions come from marker genes alone, so no model decides where a region is. The five
+glomeruli were found from podocyte and capillary genes, the infiltrate from 33 immune genes. Two
+infiltrates were found; the analysis uses the larger one, in the middle of the section
+(187,556 molecules).</p>
+<p><strong>Marker lists.</strong> The lists used for the scores are in markers.tsv. The immune and endothelial lists are
+well-known marker genes that are on the panel. The podocyte and mesangial lists are substitutes chosen for
+this panel and this section (see the caveats of the glomeruli finding). The scores do not use label names.</p>
+<p><strong>Scores.</strong> For each cell type, the score is the F1 of the model&#x27;s best label. F1 combines capture (the
+share of the cell type&#x27;s marker molecules that fall in the label) and specificity (the share of the label&#x27;s
+marker molecules that belong to the cell type). A model <em>resolves</em> a cell type when at least half of the
+cell type&#x27;s marker molecules are in labels whose marker molecules come mostly from that cell type. The mean
+takes only cell types with 300 or more marker molecules in the region. Mast cells have
+89 in the infiltrate: they are shown but left out of the mean.</p>
+<p><strong>Xenium Ranger, twice.</strong> Xenium Ranger is scored once on its segmented cells (&quot;Xenium Ranger cells&quot;), and
+once with its cluster profiles applied to every pixel (&quot;Xenium Ranger pixels&quot;), which is how the other two
+models label the section.</p>
+<p><strong>Labels.</strong> Each molecule counts for its most likely label. The number after a model&#x27;s name (factor 31,
+label 29, cluster 23) is the label&#x27;s number, which every figure shows.</p>
+<p><strong>Names.</strong> All 103 labels of the three models (48 factors, 31 cell types and 24 clusters) have
+a draft name. One agent wrote each name from the label&#x27;s genes and a second agent checked all
+but two of them (two Xenium Ranger clusters left unresolved). No name is approved yet.</p></div>
+<p><a href="summary/results/report.html">The Report</a> has the figures and the evidence for each finding.</p>
+</section>
+<section id="steps"><h2>How the analysis was done</h2>
+<p>Each step is a notebook. To open one in JupyterLab, type the line under it in a terminal, in the folder that holds this page (<code>compare-models-kidney</code>).</p>
+<ol class="steps"><li class="start"><p><b>Start here: the Report notebook.</b> Its first cell lists the steps below, each linked to its notebook.</p><p class="open"><span class="copy"><code class="copyline">cartoagent notebook open summary/notebooks/summary.ipynb</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></p></li><li><p><span class="n">01</span><b>Regions: five glomeruli and an immune infiltrate</b></p><p class="result">Five glomeruli and two immune infiltrates, found from marker genes alone. The analysis uses the larger infiltrate, in the middle of the section (187,556 molecules), as the prompt asked.</p><p class="open"><span class="copy"><code class="copyline">cartoagent notebook open common/01-regions/notebooks/01-regions.ipynb</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></p></li><li><p><span class="n">02</span><b>Names: each label named from its genes</b></p><p class="result">All 103 labels of the three models have a draft name written from their genes.</p><p class="open"><span class="copy"><code class="copyline">cartoagent notebook open common/02-annotation-evidence/notebooks/02-annotation-evidence.ipynb</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></p></li><li><p><span class="n">03</span><b>Region tables: what each model says is in each region</b></p><p class="result">In the infiltrate, snRNA-seq puts 72% of the molecules it labels in one immune label (label 29). Xenium Ranger puts 84% (pixels) and 61% (cells) in one cluster (cluster 23).</p><p class="open"><span class="copy"><code class="copyline">cartoagent notebook open common/03-region-tables/notebooks/03-region-tables.ipynb</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></p></li><li><p><span class="n">04</span><b>Scores: how well each model&#x27;s labels fit known cell types, and how much the models agree</b></p><p class="result">Mean F1 in the infiltrate: 0.467 for t12-f48 and at most 0.261 for the others. Mean F1 in the glomeruli: t12-f48 (0.773) and Xenium Ranger pixels (0.764) are tied.</p><p class="open"><span class="copy"><code class="copyline">cartoagent notebook open common/04-scores/notebooks/04-scores.ipynb</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></p></li><li><p><span class="n">05</span><b>Flows and dot plots: the models against each other and against marker genes</b></p><p class="result">The dot plots, crosstabs and flows of both regions. In the infiltrate, the one immune label of snRNA-seq (label 29) goes mainly to the T-cell factor 13 (38%) and the B-cell factor 17 (37%) of t12-f48.</p><p class="open"><span class="copy"><code class="copyline">cartoagent notebook open common/05-flows-dotplots/notebooks/05-flows-dotplots.ipynb</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></p></li></ol></section>
+<section id="again"><h2>Run it again</h2><p>Type these in a terminal, in the folder that holds this page.</p><dl class="cmds"><dt><span class="copy"><code class="copyline">cartoagent notebook run --all</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></dt><dd>Runs every notebook again, in order.</dd><dt><span class="copy"><code class="copyline">cartoagent report export</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></dt><dd>Writes the Report again from the new results.</dd><dt><span class="copy"><code class="copyline">cartoagent notebook status</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></dt><dd>Says which notebooks are out of date.</dd></dl></section>
+<section id="ask"><h2>Things to ask the agent</h2><p>Give the agent a sentence like one of these. Start each with: <b>In the Runbook compare-models-kidney,</b> … The agent then knows which Runbook you mean. The “copy” control beside a sentence copies it with these words in front.</p><ul class="asks"><li><span class="copy"><span class="copyshown">Why is t12-f48 ahead in the infiltrate?</span><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span><span class="copyline" hidden>In the Runbook compare-models-kidney, why is t12-f48 ahead in the infiltrate?</span></span></li><li><span class="copy"><span class="copyshown">Which notebook made the infiltrate dot plot, and what does the size of a dot mean?</span><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span><span class="copyline" hidden>In the Runbook compare-models-kidney, which notebook made the infiltrate dot plot, and what does the size of a dot mean?</span></span></li><li><span class="copy"><span class="copyshown">Add CD4 to the T-cell genes of the infiltrate dot plot and update the Report.</span><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span><span class="copyline" hidden>In the Runbook compare-models-kidney, add CD4 to the T-cell genes of the infiltrate dot plot and update the Report.</span></span></li><li><span class="copy"><span class="copyshown">Factor 27 looks like mesangial cells to me, not a mix. Check it against its genes and where it sits in the glomeruli.</span><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span><span class="copyline" hidden>In the Runbook compare-models-kidney, factor 27 looks like mesangial cells to me, not a mix. Check it against its genes and where it sits in the glomeruli.</span></span></li><li><span class="copy"><span class="copyshown">What is out of date?</span><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span><span class="copyline" hidden>In the Runbook compare-models-kidney, what is out of date?</span></span></li></ul><p><a href="../../guides/working-with-an-agent.html">How to work with an agent on a Runbook</a>.</p></section>
+</main>
+<footer class="foot">cartoagent wrote this page and writes it again whenever one of its commands changes the Runbook, so an edit here would be lost. To write it again now, type: <span class="copy"><code class="copyline">cartoagent runbook index compare-models-kidney</code><button type="button" class="copybtn" hidden>copy</button><span class="copysaid" aria-live="polite"></span></span></footer>
+<script>
+(function () {
+  function say(btn, words) {
+    var s = btn.nextElementSibling;
+    if (s && s.className === 'copysaid') { s.textContent = words; }
+  }
+  function oldWay(line) {
+    try {
+      var r = document.createRange(); r.selectNodeContents(line);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      return document.execCommand('copy');
+    } catch (e) { return false; }
+  }
+  function copy(btn) {
+    var line = btn.parentNode.querySelector('.copyline');
+    var text = line.textContent;
+    function second() {
+      if (line.hidden) { say(btn, 'select the text on the page and copy it by hand'); return; }
+      say(btn, oldWay(line) ? 'copied' : 'select the line and copy it by hand');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { say(btn, 'copied'); }, second);
+    } else { second(); }
+  }
+  var btns = document.querySelectorAll('.copybtn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].hidden = false;
+    btns[i].addEventListener('click', function (ev) { copy(ev.currentTarget); });
+  }
+  var place = null, moved = false;
+  function again() { if (place && !moved) { place.scrollIntoView(); } }
+  function show() {
+    var id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = location.hash.slice(1); }
+    var el = id ? document.getElementById(id) : null;
+    place = el; moved = false;
+    if (!el) { return; }
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; } }
+    el.scrollIntoView();
+  }
+  function byHand() { moved = true; }
+  var hands = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  for (var h = 0; h < hands.length; h++) { window.addEventListener(hands[h], byHand, true); }
+  window.addEventListener('hashchange', show);
+  window.addEventListener('load', again);
+  document.addEventListener('load', function (ev) {
+    if (ev.target && ev.target.tagName === 'IMG') { again(); }
+  }, true);
+  show();
+})();
+</script>
+</body>
+</html>

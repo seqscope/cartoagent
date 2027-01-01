@@ -1,0 +1,3502 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/concepts/glossary.html">
+      
+      
+        <link rel="prev" href="index.html">
+      
+      
+        <link rel="next" href="datasets.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Glossary - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#glossary" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Glossary
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../skills/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="glossary.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#analysis-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Analysis inputs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cartoscope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CartoScope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#knowledge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Knowledge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notebooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notebooks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../skills/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#analysis-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Analysis inputs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cartoscope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CartoScope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#knowledge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Knowledge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notebooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notebooks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="glossary">Glossary<a class="headerlink" href="#glossary" title="Permanent link">&para;</a></h1>
+<p>cartoagent answers scientific questions about spatial-omics datasets that have been deployed to the CartoScope
+ecosystem, by extracting and analysing regions of their published PMTiles and tables.</p>
+<p><em>Generated from <code>CONTEXT.md</code>, the project's glossary: one meaning per term, and the words to avoid.</em></p>
+<h3 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h3>
+<p><strong>Dataset</strong>:
+One cartloader output, named by its id (its CartoStore id, or its URL when it is not in CartoStore). A
+single-sample Dataset (<code>catalog.yaml</code>) holds one Sample; a Multi-sample dataset (<code>multi-catalog.yaml</code>) holds one
+single-sample Dataset per Sample. It is opened from a Catalog or from a Run directory, and its Access mode says
+which.
+<em>Avoid</em>: sample (for a Multi-sample dataset), registry entry</p>
+<p><strong>Multi-sample dataset</strong>:
+A Dataset made of several single-sample Datasets, one per Sample, described by a <code>multi-catalog.yaml</code>. The Models
+that file lists were fitted jointly and projected uniformly onto every Sample, so their Factors mean the same thing
+across Samples. A Model listed only in one Sample's <code>catalog.yaml</code> (for example the platform's own cell
+clustering) was fitted on that Sample alone, and its Factors do not carry over to the other Samples.
+<em>Avoid</em>: collection, merged dataset, multi-catalog (as a noun)</p>
+<p><strong>Sample</strong>:
+The specimen one single-sample Dataset covers, identified by its Sample ID: the id of that Dataset. A Sample of a
+Multi-sample dataset also has a short name, its key in <code>multi-catalog.yaml</code> (<code>igan</code> for
+<code>...-multisample-20260717-igan</code>), and either name selects it with <code>--sample</code>.
+<em>Avoid</em>: section (a slice of the specimen is a Tissue section), replicate (unless that is what it biologically is)</p>
+<p><strong>Tissue section</strong>:
+One physical slice of tissue on a slide or chip. One Sample may hold several Tissue sections (serial sections, or
+several specimens on one chip). Each detected Tissue section gets a detection id (S01, S02 ..., in row-major order;
+the ids change when the detected set changes); a reviewed mapping turns detection ids into persistent reference ids.
+<em>Avoid</em>: sample (for one slice of a multi-section Sample), slide, chip, section (alone, when Sample could be meant)</p>
+<p><strong>Sample sheet</strong>:
+Inferred metadata about the Samples of a Multi-sample dataset (patient, organ, condition, ...): one row per Sample
+with the basis of its values, kept in the Runbook (<code>samples:</code> of the Dataset's Alias in <code>runbook.yaml</code>) or in a TSV
+(sample, fields..., basis). Its values are what the user or the agent concluded, never Catalog facts; its keys must
+be Samples of the <code>multi-catalog.yaml</code>.
+<em>Avoid</em>: registry, sample metadata (alone), sample table</p>
+<p><strong>Expansion factor</strong>:
+How many Catalog coordinate units one tissue micrometre spans in an expansion assay (Seq-Scope-X: 3); 1 for every
+other Dataset. It comes from the Runbook (<code>expansion:</code> of the Alias), else from the table shipped with cartoagent, by
+Dataset id, then by platform. Scale bars and µm per pixel are given in tissue µm and labelled "expansion-corrected
+(3x)".
+<em>Avoid</em>: magnification, zoom, scale (alone)</p>
+<p><strong>Collection</strong>:
+A curated set of independent Datasets grouped for browsing or comparison, with no shared models.
+<em>Avoid</em>: multi-sample dataset, study, project</p>
+<p><strong>Catalog</strong>:
+The cartloader file describing a Dataset (<code>catalog.yaml</code>, or <code>multi-catalog.yaml</code> for a Multi-sample dataset) together
+with the files it references, reachable by an anonymous public URL (<code>s3://</code> or <code>https://</code>) or a local directory path
+(for example the <code>cartl/</code> folder of a Run directory).
+<em>Avoid</em>: dataset folder, deployment, registry entry</p>
+<p><strong>Run directory</strong>:
+The output root of one cartloader run on this machine: its FICTURE2 output in <code>fic/</code> and, usually, the Catalog
+built from it in <code>cartl/</code>. Given as the folder itself, its <code>fic/</code> or <code>cartl/</code> folder, or a Sample's Catalog in it.
+<em>Avoid</em>: local dataset, data folder, run (alone)</p>
+<p><strong>FICTURE2 output</strong>:
+The <code>fic/</code> folder of a Run directory: per Sample, the molecules, the decodes of every Model and the per-cell
+tables, described by one parameter file per Sample. It exists only where the run was made; it is not part of a
+Catalog.
+<em>Avoid</em>: fic files, raw output, binaries (alone)</p>
+<p><strong>Route</strong>:
+Where the molecules and their Layers of one command are read from: the Catalog route (the Catalog's PMTiles) or the
+fic route (the FICTURE2 output of a Run directory). For single-molecule decodes both give the same masses per gene
+and Factor; for pixel-mode decodes the fic route labels a few percent more molecules (the PMTiles lose molecules on
+pixel edges), so composition, markers and DE differ slightly. The fic route also keeps every decode of the run. A
+command records the route it took; never mix routes in one comparison.
+<em>Avoid</em>: source (except as the option name), backend, mode</p>
+<p><strong>Public copy</strong>:
+The online copy of a local Dataset: the same Dataset deployed as a Catalog on CartoStore or another public bucket.
+It is accepted only when it has the same id and its Models, bbox and (when recorded) checksum agree with the local
+data; when the browser is asked for, its model tables must also have the same genes, Factors and values. A local
+Dataset opens in CartoScope only through its public copy, and only Layers the public copy holds can be shown.
+<em>Avoid</em>: remote copy, mirror, deployed version</p>
+<p><strong>Access mode</strong>:
+What the input of a Dataset allows, decided when it opens: <code>remote</code> (a public Catalog: Catalog route, CartoScope),
+<code>local-run</code> (a Run directory with its Catalog: both routes, CartoScope only through a public copy), <code>local-catalog</code>
+(a local Catalog: Catalog route, CartoScope only through a public copy) or <code>local-fic</code> (a Run directory without a
+Catalog, paired with its public copy).
+<em>Avoid</em>: remote/local (alone), input type</p>
+<p><strong>Alias</strong>:
+A short name a Runbook gives to a Dataset it uses, valid only inside that Runbook. It may also carry the Dataset's
+Expansion factor and Sample sheet, and, for local data, both a local path (used where it exists) and the id or URL
+of its public copy.
+<em>Avoid</em>: dataset name, nickname</p>
+<p><strong>CartoStore</strong>:
+The public bucket <code>s3://cartostore/</code> that holds hundreds of Catalogs and a searchable index of them (<code>metadb/</code>).
+<em>Avoid</em>: the S3 repo, the store</p>
+<p><strong>Public bucket</strong>:
+An S3 bucket whose Catalog files can be read without credentials; it need not allow listing, so a Catalog is reached
+only through its <code>catalog.yaml</code> and the paths it references.
+<em>Avoid</em>: open bucket, private bucket (out of scope)</p>
+<h3 id="models">Models<a class="headerlink" href="#models" title="Permanent link">&para;</a></h3>
+<p><strong>Model</strong>:
+A fitted annotation of a Dataset, listed in its Catalog, whose labels are Factors. Its family decides how the
+Factors are read (<code>info</code> prints it as the family): a pixel-level LDA fit (<code>lda</code>, <code>t{w}-f{n}</code>, learned without
+segmentation) gives transcriptional programs, a Cell model (<code>cell</code>) gives cell types, a square-bin model (<code>square</code>,
+clusters of fixed-size square bins such as SpaceRanger <code>sq016</code>) gives cell types mixed at bin boundaries, and an
+external model (<code>external</code>, for example single-cell clusters projected onto the data) gives either, depending on its
+source.
+<em>Avoid</em>: fit (alone), factorization, annotation (alone), method</p>
+<p><strong>Factor</strong>:
+One label of a Model, identified by its number K within that Model: a program of an LDA fit or a cluster of a Cell
+model or square-bin model. (The <code>K=</code> that <code>info</code> prints next to a Model is its number of Factors.) K means nothing
+outside its Model; it means the same in every Sample of a Multi-sample dataset only for a jointly fitted Model, not
+for a Model fitted on one Sample alone. The name a Catalog gives a Factor is usually AI-generated and stays DRAFT
+until the user approves it; approved names live in the Runbook's Names table.
+<em>Avoid</em>: topic, cell type (a reading of a Factor, not the Factor), cluster (for an LDA fit)</p>
+<p><strong>Layer</strong>:
+One way a Model labels the molecules of a Sample. The decode Layer, named by the Model id, gives each molecule its
+most likely Factors with their probabilities, without cell boundaries; the <code>&lt;cell&gt;-cell</code> Layer of a Cell model or
+square-bin model gives each molecule the Factor of the cell or square bin holding it. A molecule a Layer does not
+label is missing, never a Factor.
+<em>Avoid</em>: annotation (alone), track, channel</p>
+<p><strong>Cell model</strong>:
+A Model whose Factors are clusters of segmented cells, read as cell types. It has a <code>&lt;cell&gt;-cell</code> Layer and usually
+also a decode Layer of the same cluster profiles, so the two isolate segmentation from pixel-level decoding. Cells
+projected onto an LDA fit are an intermediate step of building it, not a Cell model. A square-bin model is read
+the same way, with fixed-size square bins in place of segmented cells.
+<em>Avoid</em>: segmentation (for the clusters), cell types (for the Model)</p>
+<p><strong>Label group</strong>:
+A named set of labels from one or more Layers (Factors, cell clusters, external labels) that a groups file maps
+together so different methods can be compared. A group has a colour and an order, and may be a background group
+("everything else"). Figures can show a group with the label ids it holds ('10, 37 Macrophage').
+<em>Avoid</em>: cluster group, category, meta-label</p>
+<p><strong>Names table</strong>:
+A Runbook's own names for the Factors of one Model: one row per Factor with its name, its label status, the top
+genes and source of its evidence, and a note. Once a Runbook wires a Names table in, every command shows its
+approved names in place of the Catalog's; draft names are shown only on request, and outputs then say "draft
+names". A name is approved only on the user's word.
+<em>Avoid</em>: factor_names file, labels file, DRAFT table, alias file</p>
+<p><strong>Label status</strong>:
+Whether the user has accepted a name in a Names table: draft, approved or rejected. A Catalog's AI-generated names
+are always draft; a name the Catalog's author set by hand counts as published.
+<em>Avoid</em>: name state, approval flag</p>
+<p><strong>Labels store</strong>:
+The record of every naming pass over the Factors of one Model, kept beside its Names table: per Factor, the current
+label, its confidence and evidence, the pass that set it, the previous label, and the history of passes and
+independent checks. It is tied to one fit of the Model (Dataset, Sample, Model and the published model matrix), so a
+pass made against a refitted Model is refused.
+<em>Avoid</em>: labels file, annotation cache</p>
+<p><strong>Label release</strong>:
+A versioned local copy of one Labels store's names, made when the stop rule says stop (or recorded as open at the
+user's request): the store with its history, the Names table and lineage beside it, each Factor's gene support and
+home-check light, the region and domain labels, the proposed Marker reference diff, what is still unresolved, and
+the inputs with their sha256. A version is never overwritten. Nothing is uploaded; draft names stay draft in it.
+<em>Avoid</em>: release (alone), publish, snapshot, freeze</p>
+<p><strong>Round</strong> (of naming):
+One iteration of the naming loop, recorded as a snapshot of every label of a Labels store. Rounds are numbered 0, 1,
+2, ... (round 0 = the genes-only names). The stop rule compares the last two: stop when no label changed and nothing
+is stale, or when the round budget the user chose is reached.
+<em>Avoid</em>: pass (a pass is one write of labels into the store; a round may hold several)</p>
+<p><strong>Annotation</strong>:
+One naming pass over every Factor of one Layer, made jointly from the evidence of all its Factors (marker genes,
+abundance, differential expression, specificity and, in a Multi-sample dataset, where each Factor lies across the
+Samples). It follows cartloader's annotation scheme and gives one draft name per Factor; the names stay draft until
+the user approves them in the Names table.
+<em>Avoid</em>: labelling, auto-naming</p>
+<p><strong>Annotator</strong>:
+Who writes an Annotation's answer from its prompt: the Agent (agent mode, the default; no API key) or
+the Claude API (API mode: cartloader's exact request, sent with the user's own API key). The Annotator is recorded
+with the result, under the Agent's own name (for example "Codex agent") or the model that answered.
+<em>Avoid</em>: labeller, LLM (as a role name)</p>
+<p><strong>Verifier</strong>:
+Who checks an Annotation adversarially after it is written: the Agent (agent mode, the default) or the
+Claude API (API mode). It is told to refute, re-reads the evidence itself, never sees the names in use, and gives
+each Factor a Verdict and a unit. Its corrections are final; where its class of a Factor differs from the
+Annotator's, the Factor is flagged for the user, never resolved silently. Recorded in the verdicts table.
+<em>Avoid</em>: reviewer (alone), checker, second annotator</p>
+<p><strong>Verdict</strong>:
+The Verifier's judgement of whether a Factor is a real program: RELIABLE-PROGRAM, REAL-BUT-UNSTABLE, UNCERTAIN or
+NOISE. NOISE needs both an unstable container (low cross-model stability, few effective genes, an empty slot, trace
+mass) and no coherent company or territory. A Verdict is not a name and never approves one.
+<em>Avoid</em>: status (that is label status), score, quality</p>
+<p><strong>Scope</strong> (of a label across a Multi-sample dataset):
+Where a label is found across units, where a unit is a Sample or a value of a Sample sheet field (donor, condition):
+none, unique (one unit), subset (two or more units, not all) or shared (every unit). A label is found in a Sample
+when that Sample holds at least 10% of its share normalised across Samples (cartloader's found_in).
+<em>Avoid</em>: pan-, organ scope (unless the unit is an organ), presence (for the scope itself)</p>
+<h3 id="regions">Regions<a class="headerlink" href="#regions" title="Permanent link">&para;</a></h3>
+<p><strong>ROI</strong>:
+A region of interest on one Sample, in the Catalog's micrometre coordinates, kept as a CartoScope GeoJSON file so
+that CartoScope and every tool read the same shape; one file may hold several ROIs.
+<em>Avoid</em>: mask (for a region: a Mask is a choice of labels, not a shape), selection, bounding box (a box is not an
+ROI until it is written as one)</p>
+<p><strong>Mask</strong>:
+A choice of molecules by their top label in one Layer (<code>--mask LAYER:K,K</code> keeps them, <code>--mask-not</code> leaves them
+out), not by where they lie. With a Mask, every total, share and coverage is over the kept molecules only.
+<em>Avoid</em>: ROI, region (a Mask has no shape)</p>
+<p><strong>Part</strong> (of a region):
+One piece of a region split by a property of its molecules (<code>--by COLUMN[:CUT,CUT]</code>: inside a cell or not, the
+gene, or a further column of a Run directory's molecule table). The parts of a region add up to the region.
+<em>Avoid</em>: sub-region, sub-ROI (a Part has no outline of its own)</p>
+<p><strong>Relative share</strong>:
+A label's share after some labels are left out (<code>--exclude-labels</code>) or among a few chosen ones (<code>--within</code>): the
+column <code>fraction_rel</code>, with <code>fraction_rel_of</code> saying what it is a share of. The plain share (<code>fraction</code>) is always
+of all labelled mass.
+<em>Avoid</em>: normalised share (alone), fraction (alone, which is the share of all labels)</p>
+<p><strong>Overlay</strong>:
+A YAML file of marks (lines, polygons, circles, markers with text) in micrometre coordinates, drawn over the images
+of a <code>plot panel</code> figure; it adds to the picture and never changes the data.
+<em>Avoid</em>: annotation layer (annotation means naming labels)</p>
+<p><strong>Field</strong>:
+A fixed-size rectangular ROI chosen for a magnified view: the W x H µm window where the target Factors or genes are
+strongest, with its score against the Sample's mean.
+<em>Avoid</em>: panel (a panel is the figure), crop</p>
+<p><strong>Axis</strong>:
+A polyline drawn through the tissue in the Catalog's micrometre coordinates, along which a profile is measured.
+Each molecule gets <code>s</code>, the distance along the Axis from its first vertex to the molecule's nearest point on it, and
+<code>d</code>, its signed distance to that point, positive to the left of the direction of travel in CartoScope's y-up view
+(so on the right in y-down <code>cartoagent draw</code> images). Molecules beyond either end are not on the Axis.
+<em>Avoid</em>: line, path, transect (unless the user says it), gradient (the gradient is what a profile measures)</p>
+<p><strong>Zone</strong>:
+The part of an Axis band between two positions along it, written as an ROI so that punkst tests (<code>composition</code>,
+<code>markers</code>, <code>de region</code>) can compare positions along the Axis.
+<em>Avoid</em>: bin (a bin is a step of the profile table), segment (a piece of the polyline), region (alone)</p>
+<p><strong>Domain partition</strong>:
+The tissue domains of one Sample made from a Catalog model's hexagons with no new fit: each hexagon's top Factor,
+smoothed by a neighbour majority vote, cut into connected domains above a size floor, and grouped into classes by
+the similarity of their mean Factor posteriors. Kept as one ROI file with two levels, classes and their domains.
+Class labels are drafts until the user approves them; areas under the floor are candidates, never findings.
+<em>Avoid</em>: segmentation (that is cells), clustering (alone)</p>
+<p><strong>Tissue region</strong>:
+A region of similar overall gene make-up that returns across seed fits of a small-K domain model of one Sample.
+Every in-tissue hexagon ends in exactly one Tissue region; what no stable region takes is "unassigned tissue". A
+region that needed more than one attempt, or that does not return in a second draw, is "draw-dependent". Regions are
+named by tissue from their composition in a fine Model's programs; the name stays a draft until the user approves it.
+<em>Avoid</em>: bed (in reports), domain (a domain is one connected component of the domain model), cluster</p>
+<p><strong>Tissue class</strong>:
+The slide-wide class a domain of the domain model belongs to: domains are grouped by the similarity of their gene
+profiles and cut where the gap rule finds a clean cut. One tissue is one Tissue class on every Tissue section. When
+the gap rule finds no clean cut (NO-CLEAN-CUT) there are no Tissue classes; that is a result, not an error.
+<em>Avoid</em>: kit class (in reports), cell type, cluster</p>
+<p><strong>Large program domain</strong>:
+A contiguous area of one Sample where one Factor of an LDA Model dominates, at or above an area floor: a domain of a
+Domain partition or of the tissue-domain maps. Its label is the Factor that dominates it.
+<em>Avoid</em>: coarse domain (in user-facing text), tier-1 domain, large domain (alone)</p>
+<p><strong>Small program domain</strong>:
+A thin or small coherent structure of one Factor that the floor of the Large program domains discards, or that never
+dominates a hexagon (a sheath, an epithelium, a vessel wall, a nerve). It is admitted by coherence, a third-program
+test, a shape test, distinct gene profiles and two nulls. Its kind says how its shape passed (thin, compact,
+interface, zone, embedded), or that the nulls flagged it (a satellite of a Large program domain of the same Factor in
+the same Tissue section, or background).
+<em>Avoid</em>: thin domain, fine domain, tier-2 unit</p>
+<p><strong>Fragment pool</strong>:
+The pieces of one Factor's field that are too small to be a Small program domain, on hexagons no domain owns, pooled
+over the Sample. A pool is only a proposal: it is marked when it reaches the size of a Small program domain and both
+nulls, pooled the same way, stay under the bar; it is never a domain.
+<em>Avoid</em>: fragment unit, micro-domain</p>
+<p><strong>Program supported</strong>:
+The home check's label for a Factor of an LDA fit in one of its beds (its own units, a coarse family, a Large program
+domain or a Tissue region): its own core genes rise in the bed beyond what random genes of the same abundance reach,
+beyond the bed's rare-probe background, and at least a set share of their molecules is attributed to that Factor.
+The other labels are "genes only" (core genes enriched, but another check fails), "no qualifying core evidence" and
+"unassessable" (no measurable core gene, or no Factor mass in the bed). Descriptive codes such as GENUINE never mean
+Program supported.
+<em>Avoid</em>: genuine, verified, present (alone), home (for the label)</p>
+<p><strong>Structure</strong>:
+In a distance profile, a connected piece of tissue marked by a gene or Factor signal (an islet, a glomerulus, a
+follicle) to which distances are measured; smaller marked pieces are "small components". It can also be given as
+outlines (nuclei, cells, a drawn region). <code>profile edge</code> writes the ones it finds as outlines
+(<code>&lt;out&gt;.edge.structure.geojson</code>).
+<em>Avoid</em>: object, ROI (an ROI is where we look; a Structure is what distances are measured to)</p>
+<p><strong>Signed distance</strong>:
+In <code>profile edge</code>, the distance of a molecule, hexagon or cell to the nearest edge of a Structure in µm: below 0
+inside, above 0 outside. A distance zone is a named range of it.
+<em>Avoid</em>: depth (that is along a curved band), Zone (alone: that is a part of an Axis band)</p>
+<p><strong>Extract</strong>:
+The molecules (with the requested Layers), hexagons, cells or raster crops of an ROI or a whole Sample, pulled from
+a Catalog's files or a Run directory's FICTURE2 output (by Route) and kept locally so that later analyses of the
+same ROI do not read them again.
+<em>Avoid</em>: download, subset, export</p>
+<p><strong>Cell matrix</strong>:
+The cells x genes counts of one Sample, summed from the molecules of its Catalog and kept with a cells table
+(position, label, counts): one column per segmented cell, or per fixed-size square pseudo-cell for a Dataset whose
+molecules carry no cell ids. Built from tiles below the archive's maximum zoom it holds a subsample of the
+molecules and is not for per-cell differential expression. On a Run directory it may instead come from the
+per-cell table FICTURE2 made, which keeps only the genes and cells that passed that run's count filter.
+<em>Avoid</em>: sptsv, count matrix (alone), single-cell object</p>
+<p><strong>Rigid alignment</strong>:
+The mirror, clockwise rotation and translation that map one Sample's micrometre frame (the moving Sample) onto
+another's (the fixed Sample), found by matching coarse density images of both (a tissue mask and the shares of the
+label groups both Samples have); used to move ROIs between the two Samples and to draw the moving Sample in the
+fixed Sample's axes. Scale is checked, never applied.
+<em>Avoid</em>: registration (for this rigid step), warping</p>
+<h3 id="analysis-inputs">Analysis inputs<a class="headerlink" href="#analysis-inputs" title="Permanent link">&para;</a></h3>
+<p><strong>Parameter file</strong>:
+A YAML or JSON file in a Runbook that holds gate values tuned on, or declared for, its Datasets (floors, bands, K,
+gene lists, coordinate units), each with its class (TUNED, NULL, DECLARED, INHERITED, DRAFT, RULING, CONVENTION,
+PHYSICAL) and its source. A value given on the command line overrides it; a value tuned on one Dataset has no
+built-in default, so a command that needs one and finds none stops and names it.
+<em>Avoid</em>: profile (alone), config, defaults file</p>
+<p><strong>Gene set</strong>:
+A named list of marker genes of one cell type or structure, kept in a gene-sets file (set, gene, and optionally the
+matching labels and a class). Which labels of each Layer count as a set's matching labels is the user's choice, and
+the file records it so that every table and figure reads the same decision. A marker class is one or more Gene sets
+whose markers the same matching labels cover.
+<em>Avoid</em>: marker list (alone), signature (for a scored gene list), panel (the platform's gene list)</p>
+<p><strong>Marker reference</strong>:
+A file the user supplies (TSV or JSON) that lists named terms (cell types, structures, programs), each with
+positive and negative marker genes and optionally a parent term, synonyms, a stage window, a location and the terms
+expected to touch it. Annotation scores the genes of each label against it (exact hypergeometric overlap) and the
+anatomy gate reads its parents, synonyms and adjacency. cartoagent ships none; a Runbook keeps or names the one it
+used.
+<em>Avoid</em>: marker catalog, catalog (for this file), marker list (alone)</p>
+<p><strong>Anatomy reference</strong>:
+A file the user supplies (TSV or JSON) with one row per Tissue section saying which Marker reference terms are
+present, absent, outside the imaged field or looked for and not found there, which pairs are expected to touch,
+and the section's stage. The anatomy gate turns a region or domain label into "unknown" only when its term (or a
+parent term) is absent in every section the region covers; it never confirms a label.
+<em>Avoid</em>: anatomy file, anatomy table, ground truth</p>
+<p><strong>Reference profile</strong>:
+A gene x cell type table from outside the Catalog, for example the pseudobulk of a single-cell atlas per cell type,
+that labels are compared with. It comes from a local file the user supplies or is built from the CELLxGENE Census
+(<code>annotate reference build</code>); an optional sidecar JSON gives the nuclei and donors per type and, for a Census build,
+the release, collection and datasets. It is named with its sha256 in the provenance. It describes a cohort, not the
+donors of the Dataset: a match says a label resembles a reference cell type, not that its cells come from those donors.
+<em>Avoid</em>: atlas (for the table), ground truth, signature (a gene set, not a profile)</p>
+<h3 id="cartoscope">CartoScope<a class="headerlink" href="#cartoscope" title="Permanent link">&para;</a></h3>
+<p><strong>CartoScope session</strong>:
+The state of one CartoScope browser tab: the Dataset, the layers and their order and colours, the ROIs and the
+view. ROIs drawn or uploaded there, renames and alias uploads exist only in that tab until a Bookmark saves them.
+<em>Avoid</em>: workspace, project, view (alone)</p>
+<p><strong>Launch URL</strong>:
+The CartoScope link that opens one Sample of a Dataset as a new CartoScope session, with no ROIs and no saved
+state. Only a Catalog in a Public bucket has one; local data has the Launch URL of its public copy, or none.
+<em>Avoid</em>: dataset link (alone), share link</p>
+<p><strong>Bookmark</strong>:
+A saved CartoScope session, identified by an id and opened by its link: the Dataset it shows, the view, the layers
+with their colours and every ROI of the session. It names a view, not a Dataset. A Bookmark is saved Public or
+Unlisted; Unlisted means not listed, and anyone with the id can open it. cartoagent reads Bookmarks only when the
+user has set up the read, and saves one only in the user's browser, with the user's approval for that Bookmark,
+always Unlisted. A Bookmark kept as a file is a Bookmark file.
+<em>Avoid</em>: saved session, snapshot, save point</p>
+<p><strong>Bookmark file</strong>:
+The JSON file CartoScope downloads and uploads with no account (Save and share current work &gt; Offline &gt; Download;
+the Bookmark button of the catalog page): the same Dataset, view, layers and ROIs as a Bookmark, kept as a local
+file. cartoagent writes one from Bookmark settings with no browser, checks one against the analysis and reads one
+back into ROI files (<code>cartoagent bookmark</code>). Writing one, and opening it in a CartoScope page that is not signed
+in, need no approval.
+<em>Avoid</em>: offline bookmark (in prose), session file, bookmark JSON</p>
+<p><strong>Bookmark settings</strong>:
+The small YAML file a Bookmark file is written from: a title, the Dataset by its Catalog address (or an Alias),
+the layers to show bottom first, the ROI files and the view. It lives in the Runbook beside the ROI files it names.
+<em>Avoid</em>: bookmark config, bookmark spec</p>
+<p><strong>Help video</strong>:
+A short video that shows how to do one task in CartoScope: a title card, the real actions in the page with a cursor
+and callouts, a caption per step, a spoken voice-over when the user asks for one, and the session at the end as a
+Bookmark file when the site offers one. It is
+recorded by <code>cartoagent video record</code> from a Step file, in a hidden browser that is not signed in, and can be
+recorded again at any time. It lives in an Item folder of a Runbook like a Display item, but it is not one: two
+recordings of a live site never have the same pixels, so it is checked by replaying its steps
+(<code>cartoagent video check</code>), not by comparing images. The Report links it and never embeds it.
+<em>Avoid</em>: screencast, demo, tutorial (for the file), movie</p>
+<p><strong>Step file</strong>:
+The YAML file a Help video is recorded from: the Dataset, the window size, the pace, an optional voice-over, and
+the list of steps. A step is one action a user would do in CartoScope (add a layer or a gene, change a layer's mode,
+highlight a factor, zoom to a place given in um, draw an ROI, open the ROI statistics, click a named control) with
+an optional caption and an optional spoken sentence (<code>say:</code>). A step marked <code>show: false</code> is done but cut from the
+video: a setup step. The agent writes the Step file after exploring; the exploring itself is not recorded.
+<code>cartoagent video from-bookmark</code> writes a Step file that rebuilds a Bookmark file by hand.
+<em>Avoid</em>: storyboard, script (it is not code), scenario</p>
+<h3 id="knowledge">Knowledge<a class="headerlink" href="#knowledge" title="Permanent link">&para;</a></h3>
+<p><strong>Agent</strong>:
+The coding agent the user talks to, for example Claude Code, Codex, Antigravity or Copilot; it reads the
+instructions (<code>AGENTS.md</code>) and the Skills and runs cartoagent commands. Not the Claude API of API mode.
+<em>Avoid</em>: assistant, bot, model, LLM (as a name for the Agent)</p>
+<p><strong>Skill</strong>:
+Generic instructions for one type of request (what to ask, which commands to chain, what to check, when to stop for
+the user), with any long reference material in its own folder; it names no specific Catalog, factor or figure. It
+is the file <code>skills/&lt;name&gt;/SKILL.md</code> of the checkout, linked into the folders where each Agent looks for skills;
+an Agent that does not find it there reads the file itself.
+<em>Avoid</em>: workflow, recipe</p>
+<p><strong>cartoagent-lite</strong>:
+The package cartoagent is built on: a plugin that needs no install, with the code and the Skills both packages
+share. In a checkout it is the folder <code>lite/</code> (a git submodule).
+<em>Avoid</em>: lite package, lite plugin</p>
+<p><strong>Runbook</strong>:
+One worked analysis of named Catalogs: the prompt that started it, saved word for word, the notebooks that are
+the analysis and reproduce it, and the Report with its findings. A person reads it from its Front page and its
+Prompt page in a web browser. (A Runbook written before notebooks has a script in their place.)
+<em>Avoid</em>: use case, example, case study, notebook (a Runbook holds several)</p>
+<p><strong>Private Runbook</strong>:
+A Runbook that is not public: a Personal Runbook or a Group Runbook. Every new analysis starts as one unless the user
+says it is public.
+<em>Avoid</em>: draft runbook</p>
+<p><strong>Personal Runbook</strong>:
+A Private Runbook in a Workspace's <code>personal/&lt;name&gt;/</code>: on this machine only; cartoagent never tracks or pushes it.
+<em>Avoid</em>: local runbook, scratch runbook</p>
+<p><strong>Group Runbook</strong>:
+A Private Runbook in a Group repository (<code>&lt;workspace&gt;/groups/&lt;repo&gt;/runbooks/&lt;name&gt;/</code>), shared with the group when
+the user commits it (on request, through cartoagent) and pushes it (with git, themselves).
+<em>Avoid</em>: shared runbook, team runbook</p>
+<p><strong>Group repository</strong>:
+A private GitHub repository through which one group or project shares its Group Runbooks, cloned into a Workspace's
+<code>groups/&lt;repo&gt;/</code> by the user with <code>git clone</code>; cartoagent never clones, pulls or pushes it.
+<em>Avoid</em>: private repository (alone), team repo</p>
+<p><strong>Public Runbook</strong>:
+A Runbook in the public repository under <code>runbooks/</code>, reached by Promotion, or created there directly when the user
+says from the start that the analysis is public.
+<em>Avoid</em>: official runbook, shared runbook</p>
+<p><strong>Promotion</strong>:
+Copying a Private Runbook into the public repository at the user's request, after checks and with the user's consent
+for each part that is carried over (transcripts included).
+<em>Avoid</em>: publish, export, release</p>
+<p><strong>Transcript</strong>:
+The exported record of the sessions behind a Runbook: the user's prompts and the Agent's replies. cartoagent
+reads and filters a Claude Code session itself, and a log of another Agent that holds one JSON object per line;
+any other file an Agent exported is kept as exported.
+<em>Avoid</em>: log, chat history</p>
+<p><strong>Summary</strong>:
+The small, self-contained part of a Runbook's results that is kept under version control (the few images or tables
+worth keeping, and a Report when one was exported and kept); everything else the Runbook produces is regenerated by
+its notebooks. Two things with a similar name are not the Summary: the <code>summary:</code> key of <code>runbook.yaml</code>, the
+answer in two or three sentences, and the Report notebook, which states the findings. In the Runbook layout of
+2026-11-15 the results of Display items and the Report are tracked by default (the user can opt out), the
+results of a Common group when small, and <code>cache</code>, <code>review/</code> and <code>previews/</code> never (ADR 0021); what the
+Summary is in that layout is not decided (ADR 0012, open). A copy of a Runbook to another computer always
+takes the results of Display items and of <code>summary/</code>, and leaves out the cache and the large results of
+Common groups.
+<em>Avoid</em>: report (that is the Report), summary notebook, results, outputs</p>
+<p><strong>Display item</strong>:
+An image the user designates (a figure or a panel of one) that a person must be able to rebuild without an agent:
+it has its own Item folder in the Runbook with the image as made, a short machine-readable record, the
+Item notebook that draws it and a one-line rebuild script; <code>figures verify</code> runs the Item notebook clean and
+compares the images pixel by pixel. An image with no notebook that reproduces it is not a Display item, and other
+images are not Display items. Its state is unchecked, verified (the rebuild is identical), differs or failed. It
+may also be marked Out of date, and it can be verified and Out of date at once. The static image is the Display
+item even when an Interactive map is shown beside it.
+<em>Avoid</em>: final figure, deliverable, bundle, package</p>
+<p><strong>Item folder</strong>:
+The folder <code>items/&lt;name&gt;/</code> of one Display item: <code>item.json</code> (the short machine-readable record), <code>rebuild.sh</code>
+(one line that runs the notebook), and what every unit of work in a Runbook has: the folders <code>notebooks/</code> (the
+Item notebook), <code>scripts/</code> (saved scripts), <code>results/</code> (the Display item itself: image, caption, table, ready to
+copy) and <code>previews/</code> (small copies of the images its steps made in the cache, so the notebook shows them
+without the cache; never tracked), and a link named <code>cache</code> to the unit's folder in the Runbook's one cache
+directory, <code>&lt;runbook&gt;/cache/items/&lt;name&gt;/</code> (working files a re-run refills; never tracked, and left out when
+the Runbook is copied to another computer; ADR 0021). Its notebook reads the results of Common
+groups, so it does not rebuild the image from its own folder alone; whether the Item folder together with
+<code>common/</code> is always enough is not decided (ADR 0012, open). Not decided (ADR 0011, open): whether <code>item.json</code>
+is still edited by hand. (An Item folder made before notebooks has the older layout, with an
+<code>inputs/</code> folder and a note <code>&lt;name&gt;.reproduce.md</code> and no notebook, until it is converted.)
+<em>Avoid</em>: bundle, package, item bundle</p>
+<p><strong>Guide</strong>:
+A procedure a person follows that is not an analysis request, such as building the tools or deploying a Catalog.
+<em>Avoid</em>: runbook (for a procedure), how-to</p>
+<p><strong>Workspace</strong>:
+A folder outside the checkout where the Agent is started for cartoagent work: <code>cartoagent workspace init</code> links
+the checkout's Skills into it, writes the instructions the Agent reads there and sets the cartoagent environment
+for it. It holds all private work: Personal
+Runbooks in <code>personal/</code>, clones of Group repositories in <code>groups/</code>, and the cache; the checkout provides only the
+tools, the Skills and the Public Runbooks, so it can be replaced or uninstalled without touching private work.
+<em>Avoid</em>: project, environment, sandbox</p>
+<h3 id="notebooks">Notebooks<a class="headerlink" href="#notebooks" title="Permanent link">&para;</a></h3>
+<p><strong>Step</strong>:
+One recorded call of a cartoagent command or function, or one recorded run of a saved script, that saves its
+result to files. In a notebook one cell holds one Step. A Judgement is not a Step.
+Whether Free cell code is a Step is not decided (ADR 0011, open).
+<em>Avoid</em>: stage, task, job, cell (a cell holds a Step)</p>
+<p><strong>Record</strong>:
+The file a cartoagent command writes beside its outputs saying how they were made: the command, its parameters,
+its input and output files and the tool version. A saved result is tied to its parameters and input files, and
+is Out of date when any of them changes (the content of a file, not its date). A change of the tool
+version is reported and does not make it Out of date. (The "record" of a Display item, <code>item.json</code>,
+is a different, shorter file about one image.)
+<em>Avoid</em>: log, metadata, history</p>
+<p><strong>Common group</strong>:
+One folder <code>common/&lt;group&gt;/</code> of a Runbook: set-up, exploration and results that Display items or later Common
+groups read. A Runbook can have several, added as the request evolves. Its name carries the number in which it
+was added and what it holds, as in <code>common/01-regions</code>; Display items are named the same way. Like an Item
+folder it has <code>notebooks/</code>, <code>scripts/</code>, <code>results/</code>, <code>previews/</code> and the link <code>cache</code> (ADR 0021), and so has
+<code>summary/</code>.
+<em>Avoid</em>: stage, phase, shared folder, pipeline</p>
+<p><strong>Shared-step notebook</strong>:
+A notebook in a Common group that does one piece of work several Display items or later Common groups use and
+writes named result files for them.
+<em>Avoid</em>: pipeline notebook, main notebook, common notebook</p>
+<p><strong>Item notebook</strong>:
+The small notebook in a Display item's Item folder that reads the result files it needs and draws that item.
+<em>Avoid</em>: figure notebook, plot script, rebuild script (that is the one line that runs it)</p>
+<p><strong>Report notebook</strong>:
+The one notebook of a Runbook behind its Report. Its cells say where each number, figure, flow and table of the
+Report comes from, and show each Claim with its numbers filled in. The words themselves (the Claims, the lead
+text, the captions) are a Judgement, kept in a saved file beside the notebook; the notes in the notebook are for
+its reader and are not carried into the Report. Each figure, flow, table and number cell also says which
+notebook and Step made the file it reads; an export keeps the same facts in <code>summary/sources.json</code>, a tracked
+file the pages for a web browser are written from. Its first cell is kept up to date by cartoagent: the prompt
+in brief and the Steps in order, each linked to its notebook; it is the place to start in JupyterLab. Exported,
+it gives the Report. It is not the Summary. Its folder is <code>summary/</code> and its file is <code>summary.ipynb</code>.
+<em>Avoid</em>: summary notebook, summary (alone)</p>
+<p><strong>Required notebook</strong>:
+A notebook that must pass a Clean run for the Runbook to be clean: every Item notebook, the Report notebook, and
+a notebook in a Common group when it makes something another notebook reads. The other notebooks of a Common
+group are exploration: they are shown and may stay Out of date without making the Runbook not clean. They are
+still never handed over unrun: one whose file does not hold the outputs of a run made in this Runbook (never
+run, or run in another Runbook and copied here) is run by <code>notebook run
+--out-of-date --all</code>, and until then <code>notebook status --strict</code>, <code>runbook check</code> and <code>report export</code> refuse.
+<em>Avoid</em>: notebook that counts, must-pass notebook, official notebook</p>
+<p><strong>Needs / makes list</strong>:
+What a notebook says, in its first cell, it reads (needs) and writes (makes). cartoagent works out the order of
+the notebooks from these lists and checks each list against what a run really read and wrote.
+<em>Avoid</em>: manifest, dependencies (alone), inputs and outputs (those are a Record's)</p>
+<p><strong>Clean run</strong>:
+A notebook run from top to bottom in a fresh session, started by one command, redoing every Step and reusing no
+saved result. The Notebook status counts the results of a Required notebook only when they come from a
+Clean run; after cells were run by hand, in any order, it says "its results come from cells run one at a time,
+not from a run of the whole notebook" (<code>run_clean</code> false in its JSON). Re-running
+chosen cells or notebooks is the everyday way of working. A Clean run of the whole Runbook redoes everything.
+A Clean run writes what its cells printed into the notebook file, and a Runbook is handed over only when every
+notebook, Required or not, holds the outputs of its Clean run (ADR 0019).
+Rebuilding or checking one Display item runs its Item notebook clean and uses the results of the Common groups
+on disk when the Notebook status shows them up to date; when it shows that one needs re-running, the command
+stops and names what to re-run first.
+<em>Avoid</em>: rerun (alone), fresh run, full run</p>
+<p><strong>Free cell code</strong>:
+Code typed directly in a notebook cell that is not a call of a cartoagent command or function. It is allowed,
+is to be recorded, and is flagged in the Report as untested. Complex one-time code goes in a saved script that a
+cell runs, not in Free cell code. Its results cannot be Display items until a Record kind for it exists
+(ADR 0011, open).
+<em>Avoid</em>: custom step, inline script, ad hoc code</p>
+<p><strong>Out of date</strong>:
+Said of a result, a notebook or a Display item when something it was made from (its parameters or input files)
+has changed since it was made. "Changed" means the content of a file changed (its hash), not its date. A new
+tool version alone does not make anything Out of date, and neither does editing only the text cells of a
+notebook: only code cells count as an edit. An Out-of-date Display item keeps its previous image in <code>results/</code>
+until the rebuilt one, written to the item's <code>cache/</code> first, passes the check or the user accepts it, and may
+still be verified; the page and images for looking at the two are kept in the Runbook's <code>review/</code> folder. The Notebook status category "something it reads has changed" is Out of date; whether the
+categories "notebook edited" and "result changed by hand" also count is not decided (ADR 0012, open).
+<em>Avoid</em>: dirty, invalid</p>
+<p><strong>Notebook status</strong>:
+Where each notebook and each result of a Runbook stands, judged only from the files on disk, one of seven: up to
+date; notebook edited since its results (code cells only); something it reads has changed since its results were
+made; result changed or deleted by hand; reads or writes something undeclared; fails to run; or a result no
+notebook makes (Judgement files are not listed as such). For a Required notebook it also says whether its
+results come from a Clean run (<code>run_clean</code> in its JSON; in words, "its results come from cells run one at a
+time, not from a run of the whole notebook"). A notebook that was never run as a whole reads "never run", and
+the last line says when the Runbook is not ready to hand over: a notebook, Required or not, whose file does not
+hold the outputs of a run.
+<em>Avoid</em>: label status (that is about names), state (alone), health</p>
+<p><strong>Repair</strong>:
+A change the agent makes to a notebook so that it runs again. A plain Repair fixes the Needs / makes list or plain
+breakage (a renamed file, a path, a column name). A change to what the analysis does (a threshold, a filter, a
+method, the regions compared) is not a plain Repair and needs the user's word. Before any Repair a dated
+backup of the <code>notebooks/</code>, <code>scripts/</code> and <code>results/</code> folders of the units of work being repaired is saved;
+where it is kept is not decided (ADR 0013, open).
+<em>Avoid</em>: auto-fix, migration</p>
+<p><strong>Judgement</strong>:
+Something decided by the agent or the user, not computed: the agent's Annotation of Factors, the user's verdicts on
+reviewed cells (review sheets), an approved name, the wording and status of a Claim. It is kept as a saved file
+that notebooks read and show, and re-running a notebook never re-makes it. The files stay where they are today
+(names in the Runbook's <code>names/</code>, review sheets beside the results they refer to; the words of the Report in
+<code>summary/claims.yaml</code>). The Verifier's Verdicts are Judgements too.
+<em>Avoid</em>: manual step, decision (alone), choice (alone)</p>
+<p><strong>Claim</strong>:
+One finding of a Report: a title, a statement, a status (supported, partial, not-supported or open), the numbers
+it quotes and the figures and tables behind it. A number is never typed into a Claim; it is read from a result
+table. The wording and the status of a Claim are a Judgement: the agent writes them and updates them when
+the results change, and tells the user what it changed; no run re-makes them and nobody has to approve them. A figure behind a Claim should be a Display item; one that is not may be shown, and the Report
+says so beside it.
+A Claim may also carry a strength (solid, suggestive or exploratory): how far to trust it, judged by
+independent donors, samples or sections. The strength is not the status: a Claim can be supported and still
+exploratory.
+<em>Avoid</em>: result (alone), conclusion</p>
+<p><strong>Report</strong>:
+The local HTML file with the findings of a Runbook, made on request by exporting the Report notebook after a
+Clean run of that notebook alone. It shows each Claim with its status, its numbers and the figures behind it. Every
+export writes it: there is no draft of it and nothing to approve first. The export prints what changed since
+the last export (numbers that moved, Claims that are new or gone, a status or a statement that changed), and
+the page shows the changes since the round before under "Changes". When something behind the Report is not in
+order (a Required notebook Out of date or failing, a Display item failing its check, a result changed by hand,
+a number whose row is gone), the page is still written, and the export gives a warning for each, in the
+terminal and at the top of the page, with the command that fixes it; <code>report export --strict</code> then ends with
+exit code 4. Its section of figures is called Figures (a Display item is only a kept
+image that is checked pixel by pixel), and its list of notebooks "Notebooks, in the order of a run"; under each
+figure and table a line "made by" names, as plain text, the notebook, the cell and the heading of the Step that
+made it. It is never uploaded. It is
+tracked by default; the user can opt out. A Clean run of the whole Runbook does not make it.
+<em>Avoid</em>: summary (alone), report spec, write-up, draft report, final report</p>
+<p><strong>Front page</strong>:
+The page <code>index.html</code> at the top of a Runbook folder, written by cartoagent and opened by double-click in a web
+browser. It says what the Runbook found and how: the answer in two or three sentences, what was asked, the
+findings of the last Report with their numbers, each notebook in the order of a run with its result in one line
+and the command that opens it, the commands that run the analysis again, and things to ask the agent. Before
+the first Report it says that there are no findings yet. It links only
+to the Prompt page, the Report and result files, never to a notebook. It holds no date other than the date of the prompt, no machine path, and
+nothing about what is out of date. It is a local file and is never published.
+<em>Avoid</em>: home page, dashboard, index (alone)</p>
+<p><strong>Prompt page</strong>:
+The page <code>prompt.html</code> at the top of a Runbook folder, written by cartoagent: the prompts that started the
+Runbook, word for word as saved in <code>prompts/</code>. A prompt that was written down afterwards, and not saved when it
+was given, carries a label that says so.
+<em>Avoid</em>: prompt log, request page</p>
+<h3 id="map">Map<a class="headerlink" href="#map" title="Permanent link">&para;</a></h3>
+<p><strong>View description</strong>:
+One description of what to show of a Sample: the data source, the layers, the colour table, the frame or ROI and
+the orientation. The same description is drawn as a static image and as an Interactive map.
+<em>Avoid</em>: map spec, style, view (alone, also a CartoScope session's), bookmark</p>
+<p><strong>Interactive map</strong>:
+The pan-and-zoom drawing of a View description in a notebook, for looking only (in code: <code>cartoagent.viewer</code>). It is optional, it is shown beside
+the static image, and nothing an analysis computes may depend on it. It is not CartoScope and not a CartoScope
+session.
+<em>Avoid</em>: widget, CartoScope (for this map), live figure</p>
+<p><strong>Figure spec</strong>:
+A YAML file of option values and text rewordings for the commands that make a figure, given with <code>--spec FILE</code>
+(repeatable; a later file wins). A key is an option name of the command without the dashes, so <code>--help</code> is the
+key reference; <code>all:</code> holds values for every figure command that has the option, a section named as the command
+(<code>plot coloc:</code>) holds values for that command, and <code>texts:</code> rewords text drawn on the figure. <code>--set</code> and an
+option on the command line beat the file. Whatever a spec changes is recorded in the Record (<code>params.spec</code>,
+<code>inputs.spec</code>). A spec holds the look, not the data a figure is drawn from. It is not a
+Parameter file: a Parameter file holds tuned gate values of an analysis, a Figure spec only how a figure looks.
+<em>Avoid</em>: style file, theme, config</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="index.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Overview">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Overview
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="datasets.html" class="md-footer__link md-footer__link--next" aria-label="Next: Datasets and Catalogs">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Datasets and Catalogs
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

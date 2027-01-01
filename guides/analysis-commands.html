@@ -1,0 +1,3424 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/guides/analysis-commands.html">
+      
+      
+        <link rel="prev" href="../runbooks/index.html">
+      
+      
+        <link rel="next" href="building-tools.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Analysis commands - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#analysis-commands" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Analysis commands
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../skills/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../skills/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="analysis-commands.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-families" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The families
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-typical-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A typical chain
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-how-a-figure-looks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change how a figure looks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-chart-of-any-result-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A chart of any result table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#labels-across-an-edge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Labels across an edge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-much-the-composition-explains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How much the composition explains
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chosen-molecules-parts-of-a-region-several-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chosen molecules, parts of a region, several Samples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#habits-that-keep-a-chain-cheap-and-honest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Habits that keep a chain cheap and honest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sums-inside-rois-made-before-2026-12-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sums inside ROIs made before 2026-12-02
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-from-hexagons-made-before-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results from hexagons made before 2026-11-30
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-skill-drives-which-family" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which skill drives which family
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-families" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The families
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-typical-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A typical chain
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-how-a-figure-looks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change how a figure looks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-chart-of-any-result-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A chart of any result table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#labels-across-an-edge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Labels across an edge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-much-the-composition-explains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How much the composition explains
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chosen-molecules-parts-of-a-region-several-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chosen molecules, parts of a region, several Samples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#habits-that-keep-a-chain-cheap-and-honest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Habits that keep a chain cheap and honest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sums-inside-rois-made-before-2026-12-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sums inside ROIs made before 2026-12-02
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-from-hexagons-made-before-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results from hexagons made before 2026-11-30
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-skill-drives-which-family" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which skill drives which family
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="analysis-commands">Analysis commands<a class="headerlink" href="#analysis-commands" title="Permanent link">&para;</a></h1>
+<p>The analysis commands work on a Dataset's Catalog. They fall into a few families, and most questions chain one
+command from each. Every option is listed in the <a href="../cli.html">CLI reference</a>, which is generated from the code;
+<code>cartoagent &lt;command&gt; [&lt;sub&gt;] --help</code> prints the same text. The words used here (Model, Factor, Layer, ROI,
+Extract, …) are defined in the <a href="../concepts/glossary.html">Glossary</a>. How a Dataset reference resolves is described
+in <a href="../concepts/datasets.html">Datasets and Catalogs</a>.</p>
+<p>To find the command for a figure or table by the words of a request ("dot plot of marker genes by label",
+"crosstab", "flows", "stacked bars", "map"), run <code>cartoagent agents figures</code>: it lists the commands in order,
+with one example each, and the <code>--help</code> of each of them ends with an example; put your own names in place of DS
+and OUT.</p>
+<h2 id="the-families">The families<a class="headerlink" href="#the-families" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Commands</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find and describe</td>
+<td><a href="../cli.html#cartoagent-datasets"><code>datasets</code></a>, <a href="../cli.html#cartoagent-info"><code>info</code></a>, <a href="../cli.html#cartoagent-samples-profile"><code>samples profile</code></a></td>
+<td>which Datasets exist; what Models, Layers, Factors, genes and rasters one has; per-Sample marker levels, enriched genes, Sample similarity and a sex check, as evidence for a Sample sheet</td>
+</tr>
+<tr>
+<td>Regions</td>
+<td><a href="../cli.html#cartoagent-roi-make"><code>roi make</code></a>, <a href="../cli.html#cartoagent-roi-detect"><code>roi detect</code></a>, <a href="../cli.html#cartoagent-roi-show"><code>roi show</code></a>, <a href="../cli.html#cartoagent-roi-from-cells"><code>roi from-cells</code></a>, <a href="../cli.html#cartoagent-roi-from-hex"><code>roi from-hex</code></a>, <a href="../cli.html#cartoagent-roi-pack"><code>roi pack</code></a>, <a href="../cli.html#cartoagent-roi-concordance"><code>roi concordance</code></a>, <a href="../cli.html#cartoagent-roi-review-build"><code>roi review build</code></a>, <a href="../cli.html#cartoagent-roi-review-merge"><code>roi review merge</code></a>, <a href="../cli.html#cartoagent-roi-export"><code>roi export</code></a>, <a href="../cli.html#cartoagent-roi-from-bookmark"><code>roi from-bookmark</code></a></td>
+<td>where to look: ROIs from coordinates, copies or rings, detected structures and fixed-size fields, an overview to review them; ROIs from cells or hexagon labels (<code>roi from-cells --boundaries</code> also reads the platform's own cell or nucleus outline tables, Xenium <code>.parquet</code> or <code>.csv.gz</code>, with clusters from <code>--cell-model</code>; <code>--margin</code> and <code>--one-file</code> write one file of outlines for <code>profile edge --structure-file</code>), packed for one CartoScope Bookmark, named by overlap with other labels; cells reviewed by eye; a package for a collaborator; the ROIs and colours of a saved CartoScope Bookmark (opt-in)</td>
+</tr>
+<tr>
+<td>Tissue sections</td>
+<td><a href="../cli.html#cartoagent-sections-detect"><code>sections detect</code></a>, <a href="../cli.html#cartoagent-sections-pin"><code>sections pin</code></a>, <a href="../cli.html#cartoagent-sections-catalog"><code>sections catalog</code></a></td>
+<td>which Tissue sections a Sample holds: detection ids (S01 ...) with one ROI per section, the user's reviewed grouping pinned as a pairwise test, and persistent reference ids from a reviewed mapping</td>
+</tr>
+<tr>
+<td>Tissue domains</td>
+<td><a href="../cli.html#cartoagent-domains-partition"><code>domains partition</code></a>, <a href="../cli.html#cartoagent-domains-tree"><code>domains tree</code></a>, <a href="../cli.html#cartoagent-domains-compose"><code>domains compose</code></a>, <a href="../cli.html#cartoagent-domains-subfloor"><code>domains subfloor</code></a>, <a href="../cli.html#cartoagent-tissue-domains-init"><code>tissue-domains init</code></a>, <a href="../cli.html#cartoagent-tissue-domains-dry-run"><code>tissue-domains dry-run</code></a>, <a href="../cli.html#cartoagent-tissue-domains-run"><code>tissue-domains run</code></a>, <a href="../cli.html#cartoagent-tissue-domains-status"><code>tissue-domains status</code></a>, <a href="../cli.html#cartoagent-tissue-domains-figures"><code>tissue-domains figures</code></a></td>
+<td>the tissue domains of a Sample from a Catalog model's hexagons, with no new fit (a Domain partition): classes and their connected domains as one ROI file, a tree of the classes, domains merged or split for a figure, and the areas under the size floor as candidates to check. With new seed fits of a small-K domain model (<code>fit prep</code>, <code>fit lda</code>): the resumable tissue-domain pipeline (<code>tissue-domains</code>, command line only), from Tissue sections through Tissue regions (peel or tree), large and small program domains to the home check, and its overview and zoom figures</td>
+</tr>
+<tr>
+<td>Extracts</td>
+<td><a href="../cli.html#cartoagent-extract"><code>extract</code></a>, <a href="../cli.html#cartoagent-raster"><code>raster</code></a></td>
+<td>the molecules, hexagons, cells and image crops of ROIs, as tables and PNGs</td>
+</tr>
+<tr>
+<td>Quality checks</td>
+<td><a href="../cli.html#cartoagent-qc-nuclear"><code>qc nuclear</code></a>, <a href="../cli.html#cartoagent-qc-artefact"><code>qc artefact</code></a></td>
+<td>whether a gene's molecules pile up on nuclei (a nuclear stain crop, Otsu nuclei, one registration shift set by a nuclear anchor gene); whether a gene is ambient or chip-lawn RNA (lawn ratio between a tissue ROI and an off-tissue ROI, per-bin share correlations with a reference artefact set, a floor raised by control genes). Descriptive numbers, not tests; with no off-tissue molecules (a Catalog cut to the tissue) every gene is 'unassessable', which is not a pass</td>
+</tr>
+<tr>
+<td>Composition</td>
+<td><a href="../cli.html#cartoagent-composition"><code>composition</code></a>, <a href="../cli.html#cartoagent-crosstab"><code>crosstab</code></a>, <a href="../cli.html#cartoagent-sankey"><code>sankey</code></a>, <a href="../cli.html#cartoagent-groups"><code>groups</code></a>, <a href="../cli.html#cartoagent-pseudobulk"><code>pseudobulk</code></a>, <a href="../cli.html#cartoagent-marker-ceiling"><code>marker-ceiling</code></a></td>
+<td>which Factors make up an ROI (<code>--top-factors</code> for a one-line summary, <code>--seg-metrics</code> for what segmentation misses); how two or more Layers relate (<code>crosstab --samples --pool-samples</code> pools jointly fitted Samples); gene × Factor counts (<code>pseudobulk --hard --long</code>: the CartoScope Conditional grid); <code>--genes</code> restricts any of them to a gene set, <code>--mask</code> to the molecules of some labels, <code>--by</code> splits a region by a property of the molecule, <code>--samples</code> puts several Samples into one run (<a href="#chosen-molecules-parts-of-a-region-several-samples">below</a>); which label each Layer gives to known marker genes (<code>composition --gene-sets</code>, drawn by <code>plot marker-shares</code>), and the best share any one-label-per-cell or per-bin annotation could reach (<code>marker-ceiling</code>, <code>plot ceiling</code>)</td>
+</tr>
+<tr>
+<td>Profiles</td>
+<td><a href="../cli.html#cartoagent-profile-axis"><code>profile axis</code></a>, <a href="../cli.html#cartoagent-profile-axis-options"><code>profile axis-options</code></a>, <a href="../cli.html#cartoagent-profile-axis-pick"><code>profile axis-pick</code></a>, <a href="../cli.html#cartoagent-profile-distance"><code>profile distance</code></a>, <a href="../cli.html#cartoagent-profile-meta"><code>profile meta</code></a>, <a href="../cli.html#cartoagent-profile-band"><code>profile band</code></a>, <a href="../cli.html#cartoagent-profile-edge"><code>profile edge</code></a></td>
+<td>how label mass, label fraction (with coverage) and gene density change along an Axis drawn through the tissue (<code>--depth-bin</code> for s x d, <code>-g</code> for gene curves); Zones along the Axis as ROIs for punkst tests; drawn by <code>plot profile</code>. Candidate Axes through a Factor mask to choose from (<code>axis-options</code>, then <code>axis-pick</code>); gene trends with the distance to a Structure, with a shuffled null, combined across donors by <code>profile meta</code>; depth and arc position along a curved band (<code>profile band</code>); the shares of labels by the signed distance from an edge (nuclei, a tumour border, a drawn region), with named zones and their log2 ratios (<code>profile edge</code>; it also writes the structures as outlines to correct by hand and give back)</td>
+</tr>
+<tr>
+<td>Genes and hosts</td>
+<td><a href="../cli.html#cartoagent-hosts"><code>hosts</code></a>, <a href="../cli.html#cartoagent-genes-count"><code>genes count</code></a>, <a href="../cli.html#cartoagent-genes-score"><code>genes score</code></a>, <a href="../cli.html#cartoagent-genes-enrich"><code>genes enrich</code></a>, <a href="../cli.html#cartoagent-genesets-ora"><code>genesets ora</code></a>, <a href="../cli.html#cartoagent-genesets-fetch"><code>genesets fetch</code></a></td>
+<td>which Factors carry a Factor's signal, with enrichment over each host's base rate, and its mean posterior in named compartments (<code>hosts -k K --group NAME=K,K</code>); which Factors carry a gene in each Sample (<code>hosts --genes</code>); how many molecules each gene has across Datasets or a Collection (<code>genes count</code>) and how localized it is (<code>genes score</code>); which genes mark a structure in an ROI or, through a whole-transcriptome reference, a targeted panel's surrogate markers (<code>genes enrich</code>); gene-set over-representation of a ranked gene table with the user's own gene-set files or MSigDB collections downloaded by <code>genesets fetch msigdb</code> (<code>genesets ora</code>). Hosts are co-location within hexagons, not the same cell</td>
+</tr>
+<tr>
+<td>Co-localization</td>
+<td><a href="../cli.html#cartoagent-coloc"><code>coloc</code></a>, <a href="../cli.html#cartoagent-coloc-calls"><code>coloc calls</code></a>, <a href="../cli.html#cartoagent-plot-coloc"><code>plot coloc</code></a>, <a href="../cli.html#cartoagent-plot-neighbours"><code>plot neighbours</code></a></td>
+<td>whether two labels sit next to each other more often than chance, region by region (co-localization here: two labels in different pixels within a distance; the same pixel is never counted, so this is not the one-pixel overlap the word often means in microscopy): pairs of labels in different 2 µm pixels within each radius and in the rings between radii, against a null fitted inside 250 µm windows over the full table of labels (<code>-k all</code>; a shorter list is another null), with a 95% interval from resampling the windows (<code>coloc</code>, run <code>--soft</code> and <code>--hard</code>; formerly <code>coexp</code>, a name that still works and writes <code>OUT.coexp.*</code> as before); how much a label sits next to itself, against random labelling of the window's occupied pixels (<code>coloc --self</code>: a clumping index, never compared with the fold of two labels); calls for one focus label and how many regions repeat them (<code>coloc calls</code>; tables of several Samples as comma lists, regions of one name then called SAMPLE/REGION); the grid of partners by regions (<code>plot coloc</code>); the co-localization matrix, every label against every label at once (<code>coloc --contacts-table</code> writes <code>OUT.contacts.tsv</code>, one row per ordered pair of labels with the share of a label's neighbours that the other label is; <code>plot neighbours</code> draws it as one plain dot plot for a disk, or with <code>--band ring:15-30</code> for a ring: dot size = that share, which is a share of the row and so differs both ways, dot colour = log2 fold over chance, which is the same both ways; the diagonal is a label next to itself, coloured by its own fold, which <code>--contacts-table</code> writes against another null; the caption beside the figure says what the picture leaves out, such as how many cells have too few pairs for a reliable fold, and <code>--mark unsupported</code> draws those as empty rings with a slash). Soft labels share probability, so a disk signal can partly be decoder mixing: the ring and the hard run answer that. Choose the regions by a rule that does not use the partner</td>
+</tr>
+<tr>
+<td>Cells</td>
+<td><a href="../cli.html#cartoagent-sc-mex"><code>sc mex</code></a></td>
+<td>segmented cells (or square pseudo-cells) as single-cell data: a Cell matrix and cells table per Sample, with per-cell factor counts</td>
+</tr>
+<tr>
+<td>Statistics</td>
+<td><a href="../cli.html#cartoagent-markers"><code>markers</code></a>, <a href="../cli.html#cartoagent-de-region"><code>de region</code></a>, <a href="../cli.html#cartoagent-de-samples"><code>de samples</code></a>, <a href="../cli.html#cartoagent-de-genes"><code>de genes</code></a>, <a href="../cli.html#cartoagent-de-cells"><code>de cells</code></a>, <a href="../cli.html#cartoagent-da-samples"><code>da samples</code></a>, <a href="../cli.html#cartoagent-explained"><code>explained</code></a></td>
+<td>marker genes of each Factor; what differs within each Factor between ROIs or Samples (punkst; <code>de samples --method pois\|nb</code> runs punkst's Poisson / negative-binomial conditional DE on hexagon units with the model matrix); which genes differ between two regions of one Sample without labels (<code>de genes</code>: a spatial block test, since punkst has no label-free region test yet); cell-type DE between two groups of Samples on a <code>sc mex</code> Cell matrix (<code>de cells</code>: Wilcoxon on cells, optional edgeR / limma pseudobulk with R); how much of each Factor the Samples of each group hold (<code>da samples</code>: one Sample = one observation, 1 vs 1 refused unless <code>--blocks</code> or <code>--descriptive</code>) and whether a Factor's variation follows the donor (<code>--replicates-by</code>); how much of the change of each gene between two regions or groups of Samples the label composition explains (<code>explained</code>, no test). <code>de genes</code>, <code>de cells</code>, <code>da samples</code> and <code>profile distance</code> use the Python tests of <code>cartoagent/stats.py</code>, not punkst. Which punkst test each command runs, its defaults and when to use it: <code>skills/compare-conditions/reference/cartoagent/punkst-de.md</code></td>
+</tr>
+<tr>
+<td>Models</td>
+<td><a href="../cli.html#cartoagent-compare-models"><code>compare-models</code></a>, <a href="../cli.html#cartoagent-models-qc"><code>models qc</code></a>, <a href="../cli.html#cartoagent-fit-prep"><code>fit prep</code></a>, <a href="../cli.html#cartoagent-fit-lda"><code>fit lda</code></a>, <a href="../cli.html#cartoagent-fit-transform"><code>fit transform</code></a>, <a href="../cli.html#cartoagent-fit-sbatch"><code>fit sbatch</code></a></td>
+<td>which Factor of one Model corresponds to which Factor of another; which published K to use (<code>models qc</code>: coherence, noise layers, near-duplicate factor pairs, xk and best r per Model; a region rule and a programs rule; with <code>--cells</code>, whether each step to a larger K splits Factors into separate cells or only divides the same cells; an accepted K with its reasons, or None; seed stability only with <code>--seed-groups</code>); new punkst topic-model fits from Catalog Extracts, run locally or written as a SLURM sbatch file (see <a href="fit-sweeps.html">Fit sweeps</a>)</td>
+</tr>
+<tr>
+<td>Alignment</td>
+<td><a href="../cli.html#cartoagent-align-search"><code>align search</code></a>, <a href="../cli.html#cartoagent-align-apply"><code>align apply</code></a></td>
+<td>the rigid transform between two Samples of one tissue (for example serial sections on two platforms); ROIs moved between their frames</td>
+</tr>
+<tr>
+<td>Annotation</td>
+<td><a href="../cli.html#cartoagent-annotate-evidence"><code>annotate evidence</code></a>, <a href="../cli.html#cartoagent-annotate-apply"><code>annotate apply</code></a>, <a href="../cli.html#cartoagent-annotate-candidates"><code>annotate candidates</code></a>, <a href="../cli.html#cartoagent-annotate-call"><code>annotate call</code></a>, <a href="../cli.html#cartoagent-annotate-run"><code>annotate run</code></a>, <a href="../cli.html#cartoagent-annotate-verify"><code>annotate verify</code></a>, <a href="../cli.html#cartoagent-annotate-ingest"><code>annotate ingest</code></a>, <a href="../cli.html#cartoagent-annotate-reference"><code>annotate reference</code></a>, <a href="../cli.html#cartoagent-annotate-markers-ref"><code>annotate markers-ref</code></a>, <a href="../cli.html#cartoagent-annotate-packets"><code>annotate packets</code></a>, <a href="../cli.html#cartoagent-annotate-gate"><code>annotate gate</code></a>, <a href="../cli.html#cartoagent-annotate-view"><code>annotate view</code></a>, <a href="../cli.html#cartoagent-annotate-status"><code>annotate status</code></a>, <a href="../cli.html#cartoagent-annotate-round"><code>annotate round</code></a>, <a href="../cli.html#cartoagent-annotate-stop"><code>annotate stop</code></a>, <a href="../cli.html#cartoagent-annotate-combine"><code>annotate combine</code></a>, <a href="../cli.html#cartoagent-annotate-subfactorize"><code>annotate subfactorize</code></a>, <a href="../cli.html#cartoagent-names"><code>names</code></a></td>
+<td>the evidence of every label of a Layer and the annotator's prompt (<code>annotate evidence</code>; <code>--vet</code> adds per-Factor vetting checks such as stability across models and empty slots; <code>--reference</code> projects the labels onto a local single-cell Reference profile; in a Multi-sample dataset each label gets per-Sample shares and a Scope); candidate label lists per tissue (<code>annotate candidates</code>, agent or API); in API mode (opt-in, the user's ANTHROPIC_API_KEY) cartloader's exact request to the Claude API (<code>annotate call</code>), or evidence, request and apply in one go (<code>annotate run --api</code>); an annotations JSON checked against that evidence, with review tables, a local HTML report and DRAFT names (<code>annotate apply --names-out</code>); an adversarial Verifier pass that gives each Factor a Verdict and flags class disagreements (<code>annotate verify</code>, drawn by <code>plot verdicts</code>), and inherited names or verdicts read into the Labels store (<code>annotate ingest</code>); the best-matching reference cell type of each label (<code>annotate reference</code>), against a local Reference profile or one built from the CELLxGENE Census (<code>annotate reference build</code>, optional extra <code>census</code>); region and domain names from evidence packets scored against the user's Marker reference (<code>annotate markers-ref</code>, <code>annotate packets</code>), checked by the anatomy gate against an Anatomy reference (<code>annotate gate</code>, which never confirms a name); one local review page of the names, with notes saved on 127.0.0.1 (<code>annotate view build / serve</code>), and with <code>--regions</code> the regions of a Domain partition or a tissue-domains run beside the factors (map, region evidence, label history, home-check lights, compare mode); one region's outline queued as a local GeoJSON for <code>cartoscope stage</code> (<code>annotate view handoff</code>, then <code>handoff-done</code> records the Bookmark the user saved; nothing is uploaded); each name's gene support and home-check light per round, the rounds and the stop rule (<code>annotate status</code>, <code>annotate round</code>, <code>annotate stop</code>); Factors read as one (<code>annotate combine</code>) or a few programs refitted locally at a child K (<code>annotate subfactorize</code>), which mark dependent labels stale; the Names table those drafts go to, where the user approves names, and a local versioned Label release (<code>names release</code>)</td>
+</tr>
+<tr>
+<td>Names and parameters</td>
+<td><a href="../cli.html#cartoagent-names"><code>names</code></a>, <a href="../cli.html#cartoagent-params"><code>params</code></a></td>
+<td>a Runbook's Names tables (show; approve or reject exactly the rows the user names; check; merge; export; a Label release); its Parameter files of tuned gate values</td>
+</tr>
+<tr>
+<td>Pictures</td>
+<td><a href="../cli.html#cartoagent-draw"><code>draw</code></a>, <a href="../cli.html#cartoagent-plot"><code>plot</code></a>, <a href="../cli.html#cartoagent-colors"><code>colors</code></a></td>
+<td>pixel-aligned maps of the tissue (<code>draw overlay</code> for several layers in one picture, such as DAPI under factors, or what a Bookmark shows; <code>draw hex --heat</code> for one Factor on one scale across Samples; <code>--rigid</code> to draw a moving Sample in a fixed Sample's frame); figures from the tables (<code>plot dotplot</code> for marker dot plots across methods, <code>plot panel --overview</code> for a locator above zoomed panels, <code>plot da</code> for per-Sample Factor shares by group, <code>plot composition --relative</code> for the relative shares (<code>fraction_rel</code>) of <code>composition --exclude-labels</code> or <code>--within</code>, <code>plot profile</code> for profiles along an Axis or across an edge, <code>plot table</code> for a chart of any result table, <code>plot presence</code> for the home check's enriched pairs); shared colour tables; <code>raster register</code> checks that DAPI or H&amp;E sits on the transcripts</td>
+</tr>
+<tr>
+<td>Figures</td>
+<td><a href="../cli.html#cartoagent-figures"><code>figures</code></a>, <a href="../cli.html#cartoagent-figures-compose"><code>figures compose</code></a></td>
+<td>a page of finished panels (<code>figures compose</code>: US letter by default, <code>--page-size</code> for another, <code>--tag</code> for a tag on the page); a Runbook's print figures from its figures manifest (<code>figures.yaml</code>): status, build, record, print checks (size, fonts, text size, image resolution), assembly into pages, legends and panel letters; <code>plot panel --print-width-mm</code> lays out one panel at print size</td>
+</tr>
+<tr>
+<td>CartoScope</td>
+<td><a href="../cli.html#cartoagent-cartoscope-url"><code>cartoscope url</code></a>, <a href="../cli.html#cartoagent-cartoscope-stage"><code>cartoscope stage</code></a>, <a href="../cli.html#cartoagent-cartoscope-script"><code>cartoscope script</code></a>, <a href="../cli.html#cartoagent-cartoscope-serve"><code>cartoscope serve</code></a></td>
+<td>the Launch URL of a Sample; ROI upload sets and Playwright scripts for the user's own browser: a review session, approved factor names uploaded as aliases (<code>script alias-upload</code>), and a Bookmark save (<code>script save-bookmark</code>: each one needs the user's approval, always Unlisted); see <a href="cartoscope-browser.html">Driving CartoScope in the browser</a></td>
+</tr>
+<tr>
+<td>Bookmark files</td>
+<td><a href="../cli.html#cartoagent-bookmark-write"><code>bookmark write</code></a>, <a href="../cli.html#cartoagent-bookmark-check"><code>bookmark check</code></a>, <a href="../cli.html#cartoagent-bookmark-read"><code>bookmark read</code></a>, <a href="../cli.html#cartoagent-bookmark-script"><code>bookmark script</code></a></td>
+<td>a CartoScope Bookmark kept as a file, with no browser and no account: written from a settings file, checked against the analysis (same Dataset, layers and links of the Catalog, ROIs, names and colours), read back into ROI files and settings, and opened or downloaded in CartoScope by Playwright steps; see <a href="cartoscope-browser.html#bookmark-files">Driving CartoScope in the browser</a></td>
+</tr>
+<tr>
+<td>Summary</td>
+<td><a href="../cli.html#cartoagent-report"><code>report</code></a></td>
+<td>a local, self-contained HTML report of one round of findings</td>
+</tr>
+</tbody>
+</table>
+<p>Two rules hold for every family:</p>
+<ul>
+<li><strong>Report coverage.</strong> A molecule that a Layer does not label is <em>missing</em>, not a Factor. <code>composition</code>,
+  <code>crosstab</code> and <code>sankey</code> report coverage next to every fraction, and every write-up should too.</li>
+<li><strong>Factor names are drafts.</strong> Names from a Catalog are AI-generated. Show them as DRAFT until the user approves
+  them. Approved names go in the Runbook's Names table (<code>names approve</code>, run only on the user's word), and every
+  command then shows them in place of the Catalog's.</li>
+</ul>
+<h2 id="a-typical-chain">A typical chain<a class="headerlink" href="#a-typical-chain" title="Permanent link">&para;</a></h2>
+<p>This chain looks at the <code>igan</code> Sample of a kidney Multi-sample dataset. It writes into a Runbook
+(<code>personal/&lt;name&gt;/common/01-first-look/cache/…</code>, run in the Workspace: the working folder of a common group, made
+with <code>cartoagent notebook new --common first-look --runbook &lt;name&gt;</code>), so its outputs, provenance and Aliases stay together. <code>D</code>, <code>M</code> and <code>O</code> are
+shell variables for brevity; <code>M</code> is the full address of the Dataset's Catalog.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">M</span><span class="o">=</span>s3://cartostore/data/batch<span class="o">=</span>2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">D</span><span class="o">=</span><span class="s2">"-d </span><span class="nv">$M</span><span class="s2"> -s igan"</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nv">O</span><span class="o">=</span>personal/kidney-igan-first-look/common/01-first-look/cache
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># 1. describe: Models (with their family), Layers, Factors</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>cartoagent<span class="w"> </span>info<span class="w"> </span><span class="nv">$D</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>cartoagent<span class="w"> </span>info<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--factors<span class="w"> </span>t12-f24
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># 2. regions: two boxes from coordinates (µm), structures detected inside a box, then an overview to review</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>cartoagent<span class="w"> </span>roi<span class="w"> </span>make<span class="w"> </span>--rect<span class="w"> </span><span class="m">800</span><span class="w"> </span><span class="m">3800</span><span class="w"> </span><span class="m">1100</span><span class="w"> </span><span class="m">4100</span><span class="w"> </span>--name<span class="w"> </span>boxA<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/roi/boxA
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>cartoagent<span class="w"> </span>roi<span class="w"> </span>make<span class="w"> </span>--rect<span class="w"> </span><span class="m">800</span><span class="w"> </span><span class="m">5000</span><span class="w"> </span><span class="m">1100</span><span class="w"> </span><span class="m">5300</span><span class="w"> </span>--name<span class="w"> </span>boxB<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/roi/boxB
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>cartoagent<span class="w"> </span>roi<span class="w"> </span>detect<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--layer<span class="w"> </span>t12-f24<span class="w"> </span>-k<span class="w"> </span><span class="m">3</span><span class="w"> </span>--bbox<span class="w"> </span><span class="m">500</span>,3500,1500,4500<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/roi/cand
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>cartoagent<span class="w"> </span>roi<span class="w"> </span>show<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxB.geojson<span class="w"> </span>--layer<span class="w"> </span>t12-f24<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/roi/ab
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="c1"># 3. what is there: composition of a decode Layer and a cell Layer, and how the two relate</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>cartoagent<span class="w"> </span>composition<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxB.geojson<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span>--layers<span class="w"> </span>t12-f24,xeniumranger-cell<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/comp/ab
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>cartoagent<span class="w"> </span>crosstab<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>--a<span class="w"> </span>xeniumranger-cell<span class="w"> </span>--b<span class="w"> </span>t12-f24<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/comp/a
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>composition<span class="w"> </span><span class="nv">$O</span>/comp/ab.composition.tsv<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/comp/ab
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="c1"># 4. maps of the same ROI, pixel aligned so they overlay</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>cartoagent<span class="w"> </span>draw<span class="w"> </span>factors<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>--layers<span class="w"> </span>t12-f24,xeniumranger-cell<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/maps/a
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="c1"># 5. statistics from punkst: markers within an ROI, DE within each Factor between ROIs and between Samples</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>cartoagent<span class="w"> </span>markers<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>--roi<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>--layer<span class="w"> </span>t12-f24<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/de/a
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>cartoagent<span class="w"> </span>de<span class="w"> </span>region<span class="w"> </span><span class="nv">$D</span><span class="w"> </span>-r<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>-r<span class="w"> </span><span class="nv">$O</span>/roi/boxB.geojson<span class="w"> </span>--layer<span class="w"> </span>t12-f24<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/de/a_vs_b
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>cartoagent<span class="w"> </span>de<span class="w"> </span>samples<span class="w"> </span>-d<span class="w"> </span><span class="nv">$M</span><span class="w"> </span>-r<span class="w"> </span><span class="nv">$O</span>/roi/boxA.geojson<span class="w"> </span>--layer<span class="w"> </span>t12-f24<span class="w"> </span>-o<span class="w"> </span><span class="nv">$O</span>/de/igan_vs_nondiseased
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="c1"># 6. the Report of this round: its notebook and its words once, then the page</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>cartoagent<span class="w"> </span>notebook<span class="w"> </span>new<span class="w"> </span>--report<span class="w"> </span>--runbook<span class="w"> </span>kidney-igan-first-look
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>cartoagent<span class="w"> </span>report<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--runbook<span class="w"> </span>kidney-igan-first-look
+</code></pre></div>
+<p>Step 6 needs the tables and images it cites to be made by steps of a notebook, in a <code>results/</code> folder
+(<a href="notebooks.html#the-report">Working with notebooks</a>). With no Runbook, write a <code>report.yaml</code> instead:
+<code>cartoagent report init</code>, <code>report check</code>, <code>report build</code>. In a Runbook that has notebooks these two write
+nothing: its Report is written only by <code>report export</code>.</p>
+<p>The boxes, Factor ids and Layers above only show the shape of a chain. Read the real ones from <code>info</code>, and let
+the user choose the Model, the Factors and the regions: those are scientific decisions. Complete chains, with
+the reasons for each choice and their Reports, are in the Public Runbooks (see <em>Runbooks</em> on this site).</p>
+<h2 id="change-how-a-figure-looks">Change how a figure looks<a class="headerlink" href="#change-how-a-figure-looks" title="Permanent link">&para;</a></h2>
+<p>Every command that draws a figure (<code>plot</code>, <code>sankey</code>, <code>draw</code>, <code>figures compose</code>) accepts a <strong>figure spec</strong>: a small
+YAML file of option values, and of new wording for text drawn on the figure. You never need a different command
+to change a size, a colour title or a label.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">cartoagent-spec</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">all</span><span class="p">:</span><span class="w">                    </span><span class="c1"># every figure command that has the option</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">font-size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">dpi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">600</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nt">plot coloc</span><span class="p">:</span><span class="w">             </span><span class="c1"># one command, as you type it</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">color-title</span><span class="p">:</span><span class="w"> </span><span class="s">"log2</span><span class="nv"> </span><span class="s">fold"</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">texts</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"R1"</span><span class="p p-Indicator">,</span><span class="nt"> text</span><span class="p">:</span><span class="w"> </span><span class="s">"R1</span><span class="nv"> </span><span class="s">(masseter)"</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cartoagent<span class="w"> </span>spec<span class="w"> </span>keys<span class="w"> </span><span class="s2">"plot coloc"</span><span class="w"> </span>--grep<span class="w"> </span>title<span class="w">      </span><span class="c1"># the options a spec may set for this command</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>coloc<span class="w"> </span>OUT.calls.tsv<span class="w"> </span>--spec<span class="w"> </span>look.yaml<span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>coloc<span class="w"> </span>OUT.calls.tsv<span class="w"> </span>--set<span class="w"> </span>font-size<span class="o">=</span><span class="m">7</span><span class="w"> </span>--text<span class="w"> </span><span class="s1">'R1=Region 1'</span><span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>coloc<span class="w"> </span>OUT.calls.tsv<span class="w"> </span>--list-texts<span class="w"> </span>-o<span class="w"> </span>OUT<span class="w">   </span><span class="c1"># draws, and lists every text on the figure</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>coloc<span class="w"> </span>OUT.calls.tsv<span class="w"> </span>--spec<span class="w"> </span>look.yaml<span class="w"> </span>--dump-spec<span class="w"> </span>-<span class="w">   </span><span class="c1"># shows the options, draws nothing</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>cartoagent<span class="w"> </span>spec<span class="w"> </span>check<span class="w"> </span>look.yaml<span class="w"> </span>--for<span class="w"> </span><span class="s2">"plot coloc"</span>
+</code></pre></div>
+<p>A key is the name of an option without the dashes, so <code>--help</code> of the command is the list of keys. If two
+sources give one option, the later wins in this order: the default, the spec files in the order given, <code>--set</code>, and
+an option typed on the command line. A spec cannot set the input files, <code>--out</code>, the Dataset or Sample, an option
+the command cannot run without, or the global options. Rewording changes drawn text only; it must match a text on
+the figure, cannot be empty, and where the layout is worked out before drawing it is not made again (a warning
+says so), so look at the figure afterwards. Where an option sets the text (<code>--title</code>, <code>--color-title</code>), use the
+option. A row or column name takes a new text only, not a size or colour. Maps and page letters drawn pixel by pixel
+have no text to reword. In a notebook step, give <code>spec="look.yaml"</code>, <code>set={"font-size": 7}</code> or
+<code>text={"R1": "Region 1"}</code>. What a spec changed is written into the figure's record (<code>params.spec</code>), and, for
+<code>plot coloc</code> and <code>plot neighbours</code>, into a paragraph at the end of the caption file.</p>
+<p>A page of finished panels (<code>figures compose</code>) is US letter unless <code>--page-size</code> names another one, or a width is given.
+What every page of a Runbook shares goes in the same kind of file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">cartoagent-spec</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">figures compose</span><span class="p">:</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">page-size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">letter</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">margin-mm</span><span class="p">:</span><span class="w"> </span><span class="s">"6,top=3"</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">panel-size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">own</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="nt">letter-place</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">corner</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">png,pdf</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="nt">pdf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vector</span>
+</code></pre></div>
+<p><code>--tag</code> writes a text of one or more lines (<code>\n</code> starts a new line) in a box at a corner of the page. <code>tag-style</code> sets
+its size, font, colours, fill, border and place. A text that does not fit a width or height you gave stops the command
+with the size it needs.</p>
+<h2 id="a-chart-of-any-result-table">A chart of any result table<a class="headerlink" href="#a-chart-of-any-result-table" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent plot table KIND TABLE</code> draws a table that already holds its numbers: bars, lines, forest, heatmap, volcano,
+box, violin, ridge, upset, scatter, or points (a dot per replicate with the median). The options name the columns.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>table<span class="w"> </span>points<span class="w"> </span>OUT.edge.compare.tsv<span class="w"> </span>--label<span class="w"> </span>K<span class="w"> </span>--value<span class="w"> </span>log2_ratio<span class="w"> </span>--where<span class="w"> </span><span class="nv">zone_a</span><span class="o">=</span><span class="k">in</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span>--layer<span class="w"> </span>LAYER<span class="w"> </span>-d<span class="w"> </span>DS<span class="w"> </span>--vline<span class="w"> </span><span class="m">0</span><span class="w"> </span>--show-n<span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>table<span class="w"> </span>scatter<span class="w"> </span>OUT.explained.genes.tsv<span class="w"> </span>--x<span class="w"> </span>log2fc<span class="w"> </span>--y<span class="w"> </span>log2fc_predicted<span class="w"> </span>--size<span class="w"> </span>molecules<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span>--label<span class="w"> </span>gene<span class="w"> </span>--where<span class="w"> </span><span class="nv">layer</span><span class="o">=</span>LAYER<span class="w"> </span>--diagonal<span class="w"> </span>-o<span class="w"> </span>OUT
+</code></pre></div>
+<p><code>--where COL=V,V</code> keeps rows; <code>--layer</code> says that the labels are label numbers of that layer, which gives them its names
+and colours. Nothing is tested here. One chart per run: <code>figures compose</code> joins them.</p>
+<h2 id="labels-across-an-edge">Labels across an edge<a class="headerlink" href="#labels-across-an-edge" title="Permanent link">&para;</a></h2>
+<p><code>profile edge</code> measures the shares of labels by the signed distance from the outline of structures (nuclei, a tumour
+border, a drawn region): negative inside, positive outside. A chain from the platform's nucleus outlines:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cartoagent<span class="w"> </span>roi<span class="w"> </span>from-cells<span class="w"> </span>-d<span class="w"> </span>DS<span class="w"> </span>--boundaries<span class="w"> </span>NUCLEI.parquet<span class="w"> </span>--cell-model<span class="w"> </span>CELL_MODEL<span class="w"> </span>-r<span class="w"> </span>ROIS.geojson<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span>--margin<span class="w"> </span><span class="m">20</span><span class="w"> </span>--one-file<span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>cartoagent<span class="w"> </span>profile<span class="w"> </span>edge<span class="w"> </span>-d<span class="w"> </span>DS<span class="w"> </span>--structure-file<span class="w"> </span>OUT.rois.geojson<span class="w"> </span>-l<span class="w"> </span>MODEL<span class="w"> </span>-r<span class="w"> </span>ROIS.geojson<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span>--bins<span class="o">=</span>-3:16:1<span class="w"> </span>--zones<span class="w"> </span><span class="k">in</span><span class="o">=</span>-3:0,rim<span class="o">=</span><span class="m">1</span>:4<span class="w"> </span>--compare<span class="w"> </span><span class="k">in</span>/rim<span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>profile<span class="w"> </span>OUT.edge.tsv<span class="w"> </span>-d<span class="w"> </span>DS<span class="w"> </span>-k<span class="w"> </span>MODEL:9,16<span class="w"> </span>--median<span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>table<span class="w"> </span>points<span class="w"> </span>OUT.edge.compare.tsv<span class="w"> </span>--label<span class="w"> </span>K<span class="w"> </span>--value<span class="w"> </span>log2_ratio<span class="w"> </span>--where<span class="w"> </span><span class="nv">zone_a</span><span class="o">=</span><span class="k">in</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span>--layer<span class="w"> </span>MODEL<span class="w"> </span>-d<span class="w"> </span>DS<span class="w"> </span>--vline<span class="w"> </span><span class="m">0</span><span class="w"> </span>--show-n<span class="w"> </span>-o<span class="w"> </span>OUT
+</code></pre></div>
+<p>Give the same regions (<code>-r</code>) to the first two lines. The numbers in <code>--bins</code> and <code>--zones</code> are examples. Look at the
+check map <code>OUT.edge.map*.png</code> first: it shows the structures and the distances that were measured. A structure can
+also be made from the cells of one cluster (<code>--structure-labels</code>); its rule has no default values, so give them or a
+Parameter file. The structures are written as <code>OUT.edge.structure.geojson</code>: correct them by hand and give the file
+back with <code>--structure-file</code>. Absolute shares (of all labels) are always written; <code>--exclude-labels</code> or <code>--within</code>
+adds the relative ones beside them. These are sums only, with no test.</p>
+<h2 id="how-much-the-composition-explains">How much the composition explains<a class="headerlink" href="#how-much-the-composition-explains" title="Permanent link">&para;</a></h2>
+<p><code>explained</code> asks how much of the change of each gene between two regions, or two groups of Samples, the label
+composition explains: it predicts each gene from the label shares alone and compares the predicted log2 change with
+the real one. The tables come from <code>pseudobulk --samples</code> (<a href="#chosen-molecules-parts-of-a-region-several-samples">below</a>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>cartoagent<span class="w"> </span>pseudobulk<span class="w"> </span>-d<span class="w"> </span>DS<span class="w"> </span>--samples<span class="w"> </span>S1,S2,S3<span class="w"> </span>--roi<span class="w"> </span>A.geojson<span class="w"> </span>--roi<span class="w"> </span>B.geojson<span class="w"> </span>-l<span class="w"> </span>LAYER<span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>cartoagent<span class="w"> </span>explained<span class="w"> </span>--layer<span class="w"> </span><span class="s1">'programs=OUT.{sample}.{region}.pseudobulk.tsv'</span><span class="w"> </span>--samples<span class="w"> </span>S1,S2,S3<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span>--contrast<span class="w"> </span>A,B<span class="w"> </span>--min-molecules<span class="w"> </span><span class="m">10</span><span class="w"> </span>-o<span class="w"> </span>OUT
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>table<span class="w"> </span>scatter<span class="w"> </span>OUT.explained.genes.tsv<span class="w"> </span>--x<span class="w"> </span>log2fc<span class="w"> </span>--y<span class="w"> </span>log2fc_predicted<span class="w"> </span>--size<span class="w"> </span>molecules<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span>--label<span class="w"> </span>gene<span class="w"> </span>--max-labels<span class="w"> </span><span class="m">6</span><span class="w"> </span>--where<span class="w"> </span><span class="nv">layer</span><span class="o">=</span>programs<span class="w"> </span>--where<span class="w"> </span><span class="nv">contrast</span><span class="o">=</span>A_vs_B<span class="w"> </span>--diagonal<span class="w"> </span>-o<span class="w"> </span>OUT
+</code></pre></div>
+<p>Here the two ROIs are named A and B, which fill <code>{region}</code>. For groups of Samples, give <code>--sample-sheet</code> and
+<code>--group-by</code> instead of regions. <code>--min-molecules</code> has no default
+(10 is an example). Read the log2 change that is left first: <em>explained</em> is squared, so half of a change left reads
+as 75 %. It describes; no test is made.</p>
+<h2 id="chosen-molecules-parts-of-a-region-several-samples">Chosen molecules, parts of a region, several Samples<a class="headerlink" href="#chosen-molecules-parts-of-a-region-several-samples" title="Permanent link">&para;</a></h2>
+<p><code>composition</code>, <code>crosstab</code> and <code>pseudobulk</code> share these options:</p>
+<ul>
+<li><code>--mask LAYER:K,K</code> keeps the molecules whose top label in a layer is one of those named, <code>--mask-not</code> leaves them out.
+  Every total, share and coverage is then over the kept molecules.</li>
+<li><code>--by COLUMN[:CUT,CUT]</code> splits every region by a property of the molecule (<code>in_cell</code>, <code>gene</code>, or a further column of a
+  Run directory's molecule table). The table gets the columns <code>region</code>, <code>by</code> and <code>part</code>; the parts add up to the region.</li>
+<li><code>--samples A,B</code> or <code>all</code> runs several Samples of a Multi-sample dataset. <code>composition</code> and <code>crosstab</code> put their rows
+  into one table (column <code>sample</code>), <code>pseudobulk</code> writes <code>OUT.&lt;sample&gt;.pseudobulk.tsv</code>, with several ROIs
+  <code>OUT.&lt;sample&gt;.&lt;roi&gt;.pseudobulk.tsv</code>. <code>--sample-fields</code> adds columns of the Sample sheet; <code>--pool-samples NAME</code> adds the
+  Samples up into one.</li>
+<li><code>composition --exclude-labels LAYER:K,K</code> or <code>--within LAYER:K,K</code> adds the column <code>fraction_rel</code>, the share after some
+  labels are left out or among a few, and <code>fraction_rel_of</code>, which says what it is a share of. <code>fraction</code> stays the share
+  of all labelled mass.</li>
+<li><code>composition --list-min SHARE</code> writes <code>OUT.lists.tsv</code>, the labels above that share, which <code>--rows</code> and <code>--cols</code> of
+  the figures read (<code>@OUT.lists.tsv:NAME</code>).</li>
+<li><code>--pool</code> (one region of all ROIs) and <code>--pool-samples</code> count a molecule that lies in several ROIs of one Sample once.
+  <code>--count-overlaps</code> counts it once in every ROI that holds it, so that the counts are the sum over the ROIs; this is
+  what <code>crosstab --samples --pool-samples</code> did before 2026-12-30. When ROIs overlap, a warning and the Record (<code>overlap</code>
+  in the notes) say how many molecules lie in more than one ROI (or, where punkst sums the ROIs itself, what area) and
+  how they were counted.</li>
+</ul>
+<p>With <code>--mask</code>, <code>--mask-not</code> or <code>--by</code>, in <code>composition --pool</code> and <code>--pool-samples</code>, in <code>pseudobulk --pool-samples</code> and
+in <code>profile edge</code>, the molecules inside a hole of an ROI are left out on every route. Other reads of the molecule table
+still count them (<a href="#sums-inside-rois-made-before-2026-12-02">below</a>). With <code>--bbox</code> the holes of a region are not kept,
+on any route.</p>
+<h2 id="habits-that-keep-a-chain-cheap-and-honest">Habits that keep a chain cheap and honest<a class="headerlink" href="#habits-that-keep-a-chain-cheap-and-honest" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Start small.</strong> An ROI or <code>--bbox</code> reads only the tiles it needs. On a remote Catalog the whole Sample streams
+  the full genes PMTiles the first time (<a href="../concepts/datasets.html#the-extract-cache">Datasets and Catalogs</a>).</li>
+<li><strong>Know the route.</strong> On a local Run directory <code>--source auto</code> reads its FICTURE2 output, which is faster;
+  add <code>--source pmtiles</code> when a number must match the public copy. The provenance says which route a result took
+  (<a href="../concepts/datasets.html#which-input-allows-what">Which input allows what</a>).</li>
+<li><strong>Reuse ROIs.</strong> Extracts are cached by Dataset and ROI shape. A second command on the same ROI does not read the
+  Catalog again, even from another Runbook.</li>
+<li><strong>See and clear the cache.</strong> <code>cartoagent workspace cache</code> lists the cached extracts of each Dataset with their
+  sizes; <code>-d DATASET</code> goes region by region, and <code>--clear DATASET</code> removes them (<code>--dry-run</code> shows what would go).
+  <code>extract --extra-columns A,B</code> keeps further columns of the platform's molecule table.</li>
+<li><strong>Plan with <code>--dry-run</code>.</strong> It prints the tool commands without running them, which is useful for showing the
+  user a plan.</li>
+<li><strong>Parse with <code>--json</code>.</strong> It prints one JSON object. Exit code 3 means "ask the user" and comes with <code>choices</code>
+  (which Sample, which Model, …); see the <a href="../reference/cli-contract.html">CLI contract</a>.</li>
+<li><strong>Keep the provenance.</strong> Every output has a <code>.provenance.json</code> with the exact command and tool calls. A Runbook's
+  notebooks repeat the chain from the Catalogs: a command whose result is used again is copied into a notebook
+  cell (<a href="notebooks.html">Working with notebooks</a>).</li>
+<li><strong>Look before you report.</strong> Open every PNG you produce, and check every number against its TSV.</li>
+</ul>
+<h2 id="sums-inside-rois-made-before-2026-12-02">Sums inside ROIs made before 2026-12-02<a class="headerlink" href="#sums-inside-rois-made-before-2026-12-02" title="Permanent link">&para;</a></h2>
+<p><code>composition</code>, <code>pseudobulk</code>, <code>markers --roi</code> and <code>crosstab</code> now let punkst sum the molecules of an ROI itself when
+the layers are decode layers of the Catalog's genes PMTiles (<code>punkst tiles2rois</code>, and for two layers <code>punkst tile-op
+--prob-dot --prob-dot-paired</code>; punkst v0.1.6). No molecule table is extracted for them, and the Record says so
+(<code>params.method</code>). punkst decides which molecules are inside an ROI: the corners and the molecules are placed on a
+0.01 µm grid, a molecule on the outline is inside, and a hole is left out. This count is correct. The molecule table
+(<code>export-pmtiles</code>), which every other case still reads (<code>--from-molecules</code>, <code>--groups</code>, <code>--hard</code> for <code>crosstab</code>, a
+<code>-cell</code> layer, punkst older than v0.1.6), reads the outer outline of an ROI only and places the molecules on a
+0.1 µm grid. So for an ROI with a hole, a count made before 2026-12-02 or from the molecule table also counts the
+molecules inside the hole, which is wrong: in one real ROI 31,845 molecules against the correct 27,689. Count such
+an ROI again with punkst v0.1.6 and decode layers, without the options above. For an ROI without a hole the two counts differ only by a few molecules on the
+outline: 41 of 56,365 and 63 of 66,280 molecules in two 300 × 250 µm regions of the public IgAN kidney Dataset,
+with shares equal to three digits and the same top factors. <code>crosstab</code> also writes punkst's log2 fold change
+(<code>log2fc</code>: log2 of observed over expected) beside <code>log10p</code>; a table written before 2026-12-03 calls the same
+column <code>log2or</code>. A pseudobulk of an ROI that <code>markers</code> cached before 2026-12-03 for a decode layer on the pmtiles
+Route has no counting method recorded and is made again; a cache that could only come from the molecule table (the
+whole Sample of <code>--rest</code>, a <code>-cell</code> layer, a Run directory) is kept.</p>
+<h2 id="results-from-hexagons-made-before-2026-11-30">Results from hexagons made before 2026-11-30<a class="headerlink" href="#results-from-hexagons-made-before-2026-11-30" title="Permanent link">&para;</a></h2>
+<p>Commands that read a model's hexagons from the Catalog (<code>roi from-hex</code>, <code>draw hex</code>, <code>domains partition</code>, <code>hosts</code>,
+<code>sections detect</code> with the hex source, <code>models qc</code>, <code>extract --hex</code>, <code>fit prep</code>, <code>roi detect --shape window</code>,
+<code>roi make --ring --within-layer</code>, <code>profile axis-options</code>, <code>align search --source hex</code>, <code>da samples --blocks</code>,
+<code>annotate ... --vet</code>) now count every hexagon once, at the centre the file stores for it. Results made before
+2026-11-30 can differ slightly from a new run, for two reasons:</p>
+<ul>
+<li><strong>A few hexagons were missing or misplaced.</strong> A hexagon that crosses a tile edge is stored as several pieces.
+  The earlier reading joined pieces with the same values, and so also joined touching hexagons that had the same
+  values (one factor at posterior 1) into one row between them. On the public IgAN kidney Dataset this was 22 of
+  25,726 hexagons at K = 48 and 73 of 8,287 in a 2 mm box at K = 24. Counts, shares and areas move by that much.
+  <code>roi from-hex</code> refused such a region ("not one hexagon lattice") and <code>sections detect</code> fell back to a coarser
+  outline; both now work on the hexagons.</li>
+<li><strong>Every centre moved by up to 0.02 µm.</strong> The earlier centre was computed from the drawn outline. Most numbers do
+  not change. Steps that depend on which side of a line a centre falls can: a few pixels at hexagon edges in
+  <code>draw hex</code>, a few molecules between two hexagons in <code>fit prep</code>, the hexagons of a window in <code>roi detect</code>, and in
+  <code>domains partition</code> the neighbours of hexagons at the edge of the tissue or of the ROI, which can move domain
+  borders there.</li>
+</ul>
+<p>The fic Route (a local Run directory) did not change. To make an old result again, run its command again: the
+cache keeps the new table under a new name and never reuses the old one.</p>
+<h2 id="which-skill-drives-which-family">Which skill drives which family<a class="headerlink" href="#which-skill-drives-which-family" title="Permanent link">&para;</a></h2>
+<p>With an agent, the skills chain these commands and stop where a decision is yours. The core skill
+<a href="../skills/cartoagent.html"><code>skills/cartoagent/SKILL.md</code></a> routes each type of request:</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Skill</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>find a Dataset; pick a Sample, Model or Layer</td>
+<td><a href="../skills/find-datasets.html"><code>skills/find-datasets/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>make, detect or choose ROIs</td>
+<td><a href="../skills/define-regions.html"><code>skills/define-regions/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>maps of Factors, genes, cells, rasters</td>
+<td><a href="../skills/spatial-maps.html"><code>skills/spatial-maps/SKILL.md</code></a> (commands: <code>reference/cartoagent.md</code>)</td>
+</tr>
+<tr>
+<td>what a Factor is; which Factor carries a biology</td>
+<td><a href="../skills/characterize-programs.html"><code>skills/characterize-programs/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>Layers compared in the same ROIs</td>
+<td><code>skills/compare-annotations/reference/cartoagent.md</code></td>
+</tr>
+<tr>
+<td>ROI vs ROI, Sample vs Sample, DE</td>
+<td><a href="../skills/compare-conditions.html"><code>skills/compare-conditions/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>how much of a gene change the composition explains (<code>explained</code>)</td>
+<td><a href="../skills/compare-conditions.html"><code>skills/compare-conditions/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>labels or genes along an axis, by distance to a structure, across an edge</td>
+<td><a href="../skills/gradient-profiles.html"><code>skills/gradient-profiles/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>name every label of a Layer at once</td>
+<td><a href="../skills/annotate-factors.html"><code>skills/annotate-factors/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>name tissue regions, domains and the factors behind them, round by round</td>
+<td><a href="../skills/spatial-annotation.html"><code>skills/spatial-annotation/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>tissue domains of a Sample</td>
+<td><a href="../skills/tissue-domains.html"><code>skills/tissue-domains/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>Tissue sections on a slide</td>
+<td><a href="../skills/section-identification.html"><code>skills/section-identification/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>a marker-gene dot plot</td>
+<td><a href="../skills/marker-dotplot.html"><code>skills/marker-dotplot/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>a CartoScope view kept as a Bookmark file</td>
+<td><a href="../skills/cartoscope-bookmark.html"><code>skills/cartoscope-bookmark/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>Visium HD and SpaceRanger Datasets</td>
+<td><a href="../skills/visium-hd.html"><code>skills/visium-hd/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>which tissues have Datasets on several technologies</td>
+<td><a href="../skills/catalog-survey.html"><code>skills/catalog-survey/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>the same regions on several technologies in one figure</td>
+<td><a href="../skills/cross-platform-benchmark.html"><code>skills/cross-platform-benchmark/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>how far marker molecules spread beyond their structure</td>
+<td><a href="../skills/boundary-spread.html"><code>skills/boundary-spread/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>Factors matched across Models, Datasets or platforms</td>
+<td><a href="../skills/compare-models.html"><code>skills/compare-models/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>the local HTML Summary</td>
+<td><a href="../skills/session-report.html"><code>skills/session-report/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>print figures, panel letters, figure legends; display items rebuilt without an agent</td>
+<td><a href="../skills/display-items.html"><code>skills/display-items/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>CartoScope itself in the user's browser</td>
+<td><a href="../skills/cartoscope-roi-geojson.html"><code>skills/cartoscope-roi-geojson/SKILL.md</code></a>, <a href="../skills/cartoscope-burst-draw.html"><code>skills/cartoscope-burst-draw/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>a Help video of CartoScope from a Step file</td>
+<td><a href="../skills/cartoscope-video.html"><code>skills/cartoscope-video/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>a likely CartoScope bug written up as a local note</td>
+<td><a href="../skills/cartoscope-bug-report.html"><code>skills/cartoscope-bug-report/SKILL.md</code></a></td>
+</tr>
+<tr>
+<td>cells or regions checked by eye in CartoScope</td>
+<td><a href="../skills/define-regions.html"><code>skills/define-regions/SKILL.md</code></a> (per-cell review)</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../runbooks/index.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Runbooks">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Runbooks
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="building-tools.html" class="md-footer__link md-footer__link--next" aria-label="Next: Building the tools">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Building the tools
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

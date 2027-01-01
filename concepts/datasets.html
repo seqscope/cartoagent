@@ -1,0 +1,3384 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/concepts/datasets.html">
+      
+      
+        <link rel="prev" href="glossary.html">
+      
+      
+        <link rel="next" href="private-public.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Datasets and Catalogs - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#datasets-and-catalogs" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Datasets and Catalogs
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../skills/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="datasets.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-can-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you can name
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-input-allows-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which input allows what
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Which input allows what">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-run-directory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A Run directory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-fic-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The fic route
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-public-copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The public copy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-aliases-for-local-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook Aliases for local data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#expansion-assays" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Expansion assays
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi-sample-datasets-and-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-sample datasets and Samples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#buckets-are-never-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Buckets are never listed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-read-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is read where
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Working offline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-extract-cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Extract cache
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-cache-lives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the cache lives
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#models-and-layers-in-a-dataset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Models and Layers in a Dataset
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../skills/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-can-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you can name
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-input-allows-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which input allows what
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Which input allows what">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-run-directory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A Run directory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-fic-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The fic route
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-public-copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The public copy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-aliases-for-local-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook Aliases for local data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#expansion-assays" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Expansion assays
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi-sample-datasets-and-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-sample datasets and Samples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#buckets-are-never-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Buckets are never listed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-read-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is read where
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Working offline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-extract-cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Extract cache
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-cache-lives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the cache lives
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#models-and-layers-in-a-dataset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Models and Layers in a Dataset
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="datasets-and-catalogs">Datasets and Catalogs<a class="headerlink" href="#datasets-and-catalogs" title="Permanent link">&para;</a></h1>
+<p>Every analysis command takes a Dataset (<code>-d DATASET</code>, or a positional <code>DATASET</code> where the help shows one) and,
+for a Multi-sample dataset, a Sample (<code>-s SAMPLE</code>). This page explains how such a reference turns into files,
+what each kind of input allows, and what cartoagent keeps on your disk. The terms are defined in the
+<a href="glossary.html">Glossary</a>.</p>
+<h2 id="what-you-can-name">What you can name<a class="headerlink" href="#what-you-can-name" title="Permanent link">&para;</a></h2>
+<p>A Dataset reference is tried in this order. The first match wins.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Form</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>an <strong>Alias</strong> of the active Runbook (its <code>runbook.yaml</code> <code>datasets:</code> map)</td>
+<td><code>kidney</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>a <strong>local Run directory</strong> (a cartloader run's output: <code>fic/</code> and <code>cartl/</code>), or a <strong>local Catalog</strong>: a <code>catalog.yaml</code> / <code>multi-catalog.yaml</code>, or a directory holding one</td>
+<td><code>path/to/run-dir</code>, <code>path/to/catalog-dir</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>a <strong>Catalog URL</strong>: <code>s3://</code> or <code>https://</code>, of the file or of its folder</td>
+<td><code>s3://cartostore/data/batch=2026_05/xenium-geo-public-dataset-collection/xenium-human-kidney-igan-bull2024-20260516/catalog.yaml</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>a <strong>CartoStore Dataset id</strong></td>
+<td><code>xenium-human-kidney-igan-bull2024-20260516</code> (the Dataset of row 3)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>a <strong>CartoStore Multi-sample dataset id</strong></td>
+<td><code>xenium-human-kidney-igan-healthy-multisample-20260717</code> (its Catalog URL is <code>s3://cartostore/data/batch=2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml</code>)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>a <strong>CartoScope link</strong>: a dataset link (<code>?uri=</code>, percent-encoded or plain) or a gallery link (<code>?collections=NAME</code>, <code>?platform=P</code>)</td>
+<td><code>https://main.cartoscope.app/dataset?uri=…</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The active Runbook</strong> is <code>--runbook NAME</code>, else <code>$CARTOAGENT_RUNBOOK</code>, else the Runbook that the <code>--out</code> path
+  lies in, else the Runbook whose folder the command is typed in (its top folder or any folder below it). An
+  Alias belongs to its Runbook: typed anywhere else without <code>--runbook NAME</code>, the word is an unknown dataset, and
+  the error names the Runbooks that define it, the folder of the first, and the command to type. When an Alias is
+  read only because the command was typed inside the Runbook's folder, and the same word is also a CartoStore id
+  or a folder in the current folder, the Alias is used and one warning says so and how to ask for the other
+  (<code>./NAME</code> for the folder, the Catalog URL for the CartoStore Dataset). An Alias's value is resolved by forms 2–5, and a relative path is read from the Runbook folder. An
+  Alias may hold a pair, <code>local:</code> (a Run directory or Catalog on this machine) and <code>public:</code> (its public Catalog):
+  the local path is used when it exists, else the public one with a warning
+  (<a href="#runbook-aliases-for-local-data">Runbook Aliases for local data</a>).</li>
+<li><strong>A CartoScope link</strong> opens the Dataset its <code>uri=</code> names. A gallery link resolves when its filters match
+  exactly one Dataset; several matches, or a near-duplicate name ('(v0)'), exit 3 with the ids. A Bookmark link
+  (<code>bookmark=</code> alone) exits 4: it names a saved view, not a Dataset; read its ROIs with <code>cartoagent roi
+  from-bookmark</code> (opt-in).</li>
+<li><strong>A CartoStore Collection id</strong> is not a Dataset: its members are independent Datasets with their own models. The
+  command exits 3 and lists the members to choose from.</li>
+<li><strong>Anything else</strong> is an error that suggests close matches from the CartoStore index. Find ids with
+  <code>cartoagent datasets search TEXT</code> and check one with <code>cartoagent datasets show ID</code>.</li>
+</ul>
+<h2 id="which-input-allows-what">Which input allows what<a class="headerlink" href="#which-input-allows-what" title="Permanent link">&para;</a></h2>
+<p>What a command may read, and whether CartoScope can show the Dataset, depends on the input. cartoagent decides
+this once, when the Dataset opens, and calls it the <strong>Access mode</strong>. A <strong>route</strong> is where a command reads
+molecules from: the Catalog's PMTiles (the Catalog route), or, in a Run directory, the FICTURE2 output itself (the
+fic route, <a href="#the-fic-route">below</a>). The <strong>public copy</strong> is the same Dataset deployed online, checked to match the
+local files.</p>
+<table>
+<thead>
+<tr>
+<th>Access mode</th>
+<th>Given as</th>
+<th>Catalog used (file list, factor tables)</th>
+<th>Where molecules, decodes, hexagons and cells are read from</th>
+<th>CartoScope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote</code></td>
+<td>an <code>s3://</code> or <code>https://</code> URL, a CartoStore id, a CartoScope link, or an Alias of one</td>
+<td>the remote Catalog</td>
+<td>its PMTiles only</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>local-run</code></td>
+<td>a Run directory with <code>fic/</code> and a <code>cartl/</code> Catalog</td>
+<td>the local <code>cartl/</code> Catalog</td>
+<td>the FICTURE2 output when its files exist, else the local PMTiles</td>
+<td>only through the public copy</td>
+</tr>
+<tr>
+<td><code>local-catalog</code></td>
+<td>a local <code>catalog.yaml</code> (or its folder) with no <code>fic/</code> beside it</td>
+<td>the local Catalog</td>
+<td>its PMTiles, on local files</td>
+<td>only through the public copy</td>
+</tr>
+<tr>
+<td><code>local-fic</code></td>
+<td>a Run directory with <code>fic/</code> and no <code>cartl/</code> Catalog</td>
+<td>its public copy, which it must have and whose model tables must match the local ones</td>
+<td>the FICTURE2 output; the public copy's PMTiles for what <code>fic/</code> lacks</td>
+<td>through the public copy</td>
+</tr>
+</tbody>
+</table>
+<p><code>cartoagent --json info -d X</code> reports it: <code>mode</code>, <code>access</code> and <code>capabilities</code> (<code>routes</code>, <code>browser</code> as <code>self</code>,
+<code>public_copy</code> or false, <code>fic_only_ops</code>, <code>local_only_layers</code>). On a Run directory every command also logs which Catalog
+and which FICTURE2 Sample folders (<code>fic/samples/</code>) it found, and the public copy when one is looked up.</p>
+<h3 id="a-run-directory">A Run directory<a class="headerlink" href="#a-run-directory" title="Permanent link">&para;</a></h3>
+<p>A Run directory is the output root of one cartloader run on this machine:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>&lt;run&gt;/
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  fic/                                     FICTURE2 output
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    &lt;model&gt;.model.tsv, multi.hex_12.*, …   fit tables shared by the Samples
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    samples/&lt;s&gt;/ficture.params.json        one parameter file per Sample: what the run wrote, every decode
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    samples/&lt;s&gt;/&lt;s&gt;.tiled.*                the molecules (punkst tiles)
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    samples/&lt;s&gt;/&lt;s&gt;.&lt;model&gt;_pixel.bin/.index   a decode of the molecules
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    samples/&lt;s&gt;/&lt;s&gt;.&lt;model&gt;.results.tsv.gz     the Model's hexagons
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  cartl/samples/&lt;s&gt;/catalog.yaml           the Catalog built from it (or cartl/catalog.yaml, cartl/multi-catalog.yaml)
+</code></pre></div>
+<p>Any of these opens the same Dataset: <code>-d &lt;run&gt;</code>, <code>-d &lt;run&gt;/fic</code>, <code>-d &lt;run&gt;/cartl</code>, <code>-d &lt;run&gt;/cartl/samples/&lt;s&gt;</code>
+and <code>-d &lt;run&gt;/cartl/samples/&lt;s&gt;/catalog.yaml</code>. Other folders in the Run directory (copies, custom outputs) are
+ignored; a Catalog inside one of them, named directly, opens as a plain local Catalog. <code>--sample</code> takes the
+Catalog's Sample or, in a single-sample Run directory, the <code>fic/samples/</code> folder name (<code>rep1</code>).</p>
+<ul>
+<li><strong>A nested <code>fic/fic/</code></strong> (some cartloader layouts): give <code>-d &lt;run&gt;/fic</code>. <code>-d &lt;run&gt;</code> exits 4 and says so.</li>
+<li><strong>A <code>cartl/</code> without a catalog file</strong> (only rasters, say) counts as no Catalog. cartoagent never fetches a missing
+  asset from a remote Catalog one file at a time: the local Catalog is the record when it exists.</li>
+<li><strong>No Catalog at all</strong> (<code>local-fic</code>): the Run directory opens only when it is paired with its public Catalog,
+  through the Runbook Alias <code>public:</code>, the <code>source.catalog</code> of its <code>metainfo.yaml</code>, or its id in the CartoStore
+  index. Otherwise the command exits 4 and names these three ways. No Catalog is made up from <code>fic/</code>.</li>
+</ul>
+<h3 id="the-fic-route">The fic route<a class="headerlink" href="#the-fic-route" title="Permanent link">&para;</a></h3>
+<p>On a Run directory, <code>--source</code> picks where the molecules and their Layers are read from. Every command that reads
+molecules, decodes, hexagons or cells takes it, except <code>align search</code> and <code>sections detect</code>, whose own <code>--source</code> names the input kind (molecules or hexagons; hex:, cells:, raster:, npz:), read on the <code>auto</code> route and record the route taken:</p>
+<ul>
+<li><strong><code>auto</code></strong> (the default): the fic route when the Run directory has the files the command needs (<code>&lt;s&gt;.tiled</code>
+  and a <code>&lt;s&gt;.&lt;model&gt;_pixel.bin</code> for every decode Layer asked for), else the Catalog route.</li>
+<li><strong><code>pmtiles</code></strong>: the Catalog route, which reproduces the numbers of the public copy.</li>
+<li><strong><code>fic</code></strong>: the fic route only; it exits 4 and says why when it is not available (a remote or local-catalog input,
+  AWS Lambda, a missing file, a 3D index).</li>
+</ul>
+<p>The fic route runs punkst <code>tile-op</code> on the Run directory's own files. The two routes give the same molecules and
+the same mass per gene and Factor; the fic route is faster (about 3x for a whole Sample of 3.3 million molecules,
+and much more for hexagons, which it reads from the results table). It differs from the public copy in a few
+places, by design:</p>
+<ul>
+<li><strong>Coordinates are raw</strong> on the fic route and quantized in the PMTiles (at most 0.03 µm apart). A molecule on an ROI
+  or band edge can fall on the other side, and point maps differ by a pixel here and there. Caches are kept per
+  route, and <code>compare-models --spatial</code> reads both decodes on one route.</li>
+<li><strong>ROI edges:</strong> the fic route rounds an ROI outline to a 0.1 µm grid (punkst <code>tile-op</code>), so a few molecules up to
+  about 0.085 µm outside an ROI can be included. This is accepted: it changes a handful of molecules on the edge
+  of a region, not what lies inside it.</li>
+<li><strong>Decodes are read from the molecule table</strong> on both routes: every command (<code>markers</code>, <code>roi detect</code>,
+  <code>compare-models --spatial</code> and the rest) sees every molecule of the region, with molecules a decode left
+  unlabelled counted as unlabelled, so a decode gives the same molecule counts on both routes.</li>
+<li><strong>Pixel-mode decodes</strong> (one label per 0.5 µm pixel, such as some cell-model decodes) label every molecule on the
+  fic route; the published PMTiles lose the molecules lying exactly on a pixel edge (a few percent). Composition,
+  markers and DE of such a Layer move slightly.</li>
+<li><strong><code>-cell</code> Layers</strong> take each cell's cluster from the Run directory's cluster table, which also labels the few
+  cells whose label the cells PMTiles leave empty.</li>
+<li><strong>Every decode in the Run directory is a Layer.</strong> The decode the Catalog names for a Model (its <code>decode_id</code>;
+  cartloader keeps the last one of a Model with several) keeps the Model's name on both routes; the other decodes
+  become local-only Layers <code>&lt;model&gt;-&lt;decode&gt;</code> (<code>&lt;model&gt;-d&lt;i&gt;</code> for a <code>&lt;model&gt;_pixel</code> decode at position i). The
+  Catalog route and CartoScope refuse local-only Layers.</li>
+<li><strong>Some outputs exist only on the fic route</strong> (<code>capabilities.fic_only_ops</code>): <code>de samples --method pois|nb</code> and
+  <code>fit prep</code> reuse the Run directory's hexagons and model matrix when the hexagon width you ask for equals theirs;
+  <code>sc mex --whole</code> converts the per-cell table FICTURE2 made. That table keeps only the genes and cells that passed
+  the run's count filter (genes with fewer than a set number of counts in cells are left out first, then cells
+  with fewer than a set number of counts), so it can hold fewer cells than the Catalog route; the cells it keeps
+  have the same counts. <code>sc mex</code> reads the filter values from the run's own Makefiles and states them, with the
+  cells and genes kept against every cell with molecules and every gene, in its output and provenance ("filter
+  unknown" when the Makefiles lack them). Like a count filter in Seurat or scanpy, this is a choice of parameters;
+  <code>--source pmtiles</code> builds the table from every cell.</li>
+<li><strong>What stays on the Catalog in every mode:</strong> cell and boundary PMTiles (<code>draw cells</code>, square-bin Models), rasters,
+  gene-bin counts, factor names (<code>alias</code>, <code>alias_ai</code>) and <code>metainfo.yaml</code>.</li>
+</ul>
+<p>Each output's provenance records the concrete route (never <code>auto</code>) and, under <code>inputs.dataset</code>, the Access mode,
+the Catalog, the FICTURE2 files read with their checksums or sizes, and the public copy (<code>public_copy_checked: false</code>
+means the command did not look it up, which analysis commands skip to stay offline; <code>cartoagent info</code> does). AWS
+Lambda never takes the fic route.</p>
+<h3 id="the-public-copy">The public copy<a class="headerlink" href="#the-public-copy" title="Permanent link">&para;</a></h3>
+<p>A local Dataset has no CartoScope link of its own: nothing serves local files to the browser. It opens in CartoScope
+only through its <strong>public copy</strong>, the deployed Catalog of the same Dataset, which cartoagent looks for in this
+order: the Runbook Alias <code>public:</code>, the <code>source.catalog</code> of the local <code>metainfo.yaml</code>, then the Dataset's id in the
+CartoStore index (looked up once; offline it needs a cached index). A public copy is accepted only when</p>
+<ul>
+<li>its <code>id</code> is the same,</li>
+<li>it has Models in common with the local data (Models only the local data holds are listed as local-only),</li>
+<li>the local bounding box reaches at most 1 µm outside the public copy's, and the public copy's reaches at most 1% of its
+  size (+ 1 µm) beyond the local one (public copy sizes are rounded up; a cropped local run is not the same Dataset),</li>
+<li>in a Run directory, the same Model and bounding-box checks also hold for the FICTURE2 output itself (its Models
+  and <code>&lt;s&gt;.tiled.coord_range.tsv</code>), since that is what the analysis reads, and</li>
+<li>the public copy's <code>catalog.yaml</code> has the sha256 the local <code>metainfo.yaml</code> records, when it records one, however the
+  public copy was found.</li>
+</ul>
+<p>When the browser is asked for (<code>cartoscope url</code>, <code>cartoscope stage</code>, <code>cartoscope script review-session</code>,
+<code>cartoscope script alias-upload</code>), one more check runs, since it needs the public copy's files: for every Model the local data and the public copy share, the local
+model table (<code>fic/&lt;model&gt;.model.tsv</code> in a Run directory, else the local Catalog's) and the public copy's must have the
+same genes, the same number of Factors and the same values, allowing only for rounding in the files (0.001 plus one
+part in a million of the value; the tables are written with three decimals). A difference exits 4 and names the
+Model and how it differs (genes on one side only, the number of Factors, or how many values differ and the
+largest difference). The result is recorded under <code>public_copy.checks.model_values</code>. Analysis commands make this
+check only for a Run directory with no <code>cartl/</code> Catalog (<code>local-fic</code>), the first time they read a model, DE or info
+table: those tables then come from the public copy while the factor labels come from <code>fic/</code>, so their factor
+numbers must agree. Otherwise analysis reads only local files and does not need it.</p>
+<p><code>cartoscope url</code>, <code>cartoscope stage</code> and <code>cartoscope script review-session</code> then use the public copy's Launch URL, with
+a warning that the page shows the public copy while the analysis reads local files. A Layer the public copy lacks is
+refused (exit 4). Without a verified public copy, <code>cartoscope url</code> and <code>review-session</code> exit 4, give the reason and list
+the commands that work without a browser; <code>cartoscope stage</code> still writes the ROI set, without a Launch URL, to upload
+by hand later.</p>
+<h3 id="runbook-aliases-for-local-data">Runbook Aliases for local data<a class="headerlink" href="#runbook-aliases-for-local-data" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">datasets</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">kidney</span><span class="p">:</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">local</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../data/kidney-run</span><span class="w">          </span><span class="c1"># relative to the Runbook folder, or ~/...</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">public</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;CartoStore id or Catalog URL&gt;</span><span class="w">   </span><span class="c1"># the public copy; ref: is a synonym</span>
+</code></pre></div>
+<p>The local path is used when it exists on this machine, else the public reference, with a warning, so the Runbook's notebooks run
+anywhere. <code>public:</code> also names the public copy. Promotion needs <code>public:</code> for every Alias with <code>local:</code>, and lists the
+outputs made on the fic route so that the note above each step can mark them local-only
+(<a href="../guides/writing-runbooks.html#runbookyaml-datasets-and-context">Writing a runbook</a>).</p>
+<h2 id="expansion-assays">Expansion assays<a class="headerlink" href="#expansion-assays" title="Permanent link">&para;</a></h2>
+<p>In an expansion assay (Seq-Scope-X) the Catalog's coordinates are tissue µm times the Expansion factor. cartoagent
+takes the factor from the Runbook (<code>expansion:</code> of the Alias), else from the table shipped with the package
+(<code>cartoagent/data/expansion.tsv</code>, by Dataset id, then by platform), else 1. ROIs and <code>--bbox</code> stay in Catalog
+units; scale bars and µm per pixel are given in tissue µm and labelled "expansion-corrected (3x)". <code>info</code> prints
+the factor and where it came from.</p>
+<h2 id="multi-sample-datasets-and-samples">Multi-sample datasets and Samples<a class="headerlink" href="#multi-sample-datasets-and-samples" title="Permanent link">&para;</a></h2>
+<p>A Multi-sample dataset needs a Sample. Name it with <code>--sample</code>, either by its key in <code>multi-catalog.yaml</code>
+(<code>igan</code>) or by its own CartoStore Dataset id. Without <code>--sample</code> a command exits 3 and lists the Samples (<code>info</code>
+lists them and stops there).</p>
+<p>A Sample's own CartoStore id also works as a Dataset on its own. <code>datasets search</code> shows its parent Multi-sample
+dataset, and its Models are the same either way. Only the Models listed in <code>multi-catalog.yaml</code> were fitted
+jointly: for those, Factor K means the same thing in every Sample, so <code>composition</code> can run once per Sample and the
+tables can be stacked, and <code>de samples</code> compares Samples directly. A Model listed only in a Sample's own
+<code>catalog.yaml</code> (for example the platform's cell clustering, which <code>info</code> may show with a different <code>K=</code> in each
+Sample) was fitted on that Sample alone. Do not stack or compare its Factors by K across Samples; match them with
+<code>compare-models</code> instead.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cartoagent<span class="w"> </span>datasets<span class="w"> </span>collections<span class="w">                     </span><span class="c1"># Collections and Multi-sample datasets</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># lists the Samples</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>cartoagent<span class="w"> </span>info<span class="w"> </span>s3://cartostore/data/batch<span class="o">=</span>2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># one Sample</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>cartoagent<span class="w"> </span>info<span class="w"> </span>s3://cartostore/data/batch<span class="o">=</span>2026_07/xenium-human-kidney-igan-healthy-multisample-20260717/multi-catalog.yaml<span class="w"> </span>-s<span class="w"> </span>igan
+</code></pre></div>
+<h2 id="buckets-are-never-listed">Buckets are never listed<a class="headerlink" href="#buckets-are-never-listed" title="Permanent link">&para;</a></h2>
+<p>Public buckets need not allow listing, and cartoagent never lists one. It reads them anonymously and never writes to S3.
+Every file is reached through a path that the Catalog references. For a folder URL, cartoagent tries
+<code>catalog.yaml</code> and then <code>multi-catalog.yaml</code> with plain GET requests. If neither exists, give the URL of the
+catalog file itself.</p>
+<h2 id="what-is-read-where">What is read where<a class="headerlink" href="#what-is-read-where" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>PMTiles are read in place.</strong> Molecules, cells, boundaries, hexagons and rasters stay in the bucket. punkst
+  reads <code>s3://</code> URLs directly and fetches only the tiles an ROI needs. pmpoint and go-pmtiles get the public
+  <code>https://</code> form of the same URL (set <code>CARTOAGENT_S3_REGION</code> to use a regional host).</li>
+<li><strong>Small files are downloaded and cached.</strong> These are the Catalog YAML, model tables, colours, AI factor names
+  and published DE. They are fetched anonymously over HTTPS into <code>&lt;cache&gt;/remote/&lt;bucket&gt;/&lt;key&gt;</code>.</li>
+<li><strong>Cached files are refreshed after 24 hours.</strong> A Dataset can be redeployed in place, so a cached Catalog file
+  older than 24 h is downloaded again. The CartoStore index (<code>metadb/datasets.parquet</code>, <code>collections.parquet</code>)
+  follows the same rule; <code>datasets search --refresh</code> forces a new download. When a refresh fails, the cached copy
+  is used with a warning.</li>
+<li><strong>Local files are read where they are.</strong> A local Catalog's PMTiles and a Run directory's FICTURE2 output are
+  never copied; only the Extracts made from them go into the cache.</li>
+</ul>
+<h2 id="working-offline">Working offline<a class="headerlink" href="#working-offline" title="Permanent link">&para;</a></h2>
+<p><code>CARTOAGENT_OFFLINE=1</code> forbids all network access:</p>
+<ul>
+<li>Cached Catalog files, the cached index and cached Extracts still work, whatever their age.</li>
+<li>A file that is not cached is an error (exit 4).</li>
+<li>So is a tool that would have to read a remote PMTiles archive, that is, an Extract that is not cached yet.</li>
+<li>Local Catalogs and Run directories work as usual. Finding a public copy by id needs the cached index; without it
+  the local Dataset simply has no public copy (and no CartoScope link) for that run.</li>
+</ul>
+<p>Run the commands once online, then repeat them offline.</p>
+<h2 id="the-extract-cache">The Extract cache<a class="headerlink" href="#the-extract-cache" title="Permanent link">&para;</a></h2>
+<p>The molecules of an ROI (with every decode Layer the genes PMTiles carry, or on the fic route the decodes asked
+for), its cells, boundaries and hexagons are extracted once and cached:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>&lt;cache&gt;/extracts/&lt;Sample id&gt;-&lt;hash of the Catalog location&gt;/&lt;sample&gt;/&lt;ROI hash or "all"&gt;/
+</code></pre></div>
+<ul>
+<li><strong>The key is the Dataset itself, never an Alias.</strong> Two Runbooks that give one Dataset different Aliases share
+  an Extract. Two Catalogs with the same id in different places (for example a local re-run of a CartoStore
+  Dataset and its public copy) do not, and neither do two Run directories paired with one public copy.</li>
+<li><strong>Each route has its own files</strong> in the folder (<code>fic.*</code> beside the PMTiles exports), and tables derived from them
+  (a marker pseudobulk, say) are named by route, so the two routes never mix.</li>
+<li><strong>The ROI hash comes from the ROI's shape.</strong> Later commands on the same ROI, in any Runbook, reuse the Extract
+  and are fast.</li>
+<li><strong><code>all</code> is the whole Sample</strong>, which is what a command without <code>--roi</code> analyses. On a remote Catalog this
+  streams the full genes PMTiles (often 1–2 GB) the first time. <code>markers --rest</code> and the whole-Sample forms of
+  <code>de</code> refuse it unless you pass <code>--allow-remote-whole</code>. For a quick look, use an ROI or <code>--bbox</code>. On a Run
+  directory the whole Sample is read from local files; a fic-route merge of a large Sample can still write a few
+  hundred MB into the cache.</li>
+<li><strong>To extract again</strong>, pass <code>--refresh</code>, or delete the folder.</li>
+</ul>
+<h2 id="where-the-cache-lives">Where the cache lives<a class="headerlink" href="#where-the-cache-lives" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Cache</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CARTOAGENT_CACHE</code> set</td>
+<td>that directory</td>
+</tr>
+<tr>
+<td>in a Workspace</td>
+<td><code>&lt;workspace&gt;/cache/</code> (not tracked by git)</td>
+</tr>
+<tr>
+<td>in the checkout</td>
+<td><code>&lt;checkout&gt;/cache/</code> (ignored by git)</td>
+</tr>
+<tr>
+<td>otherwise</td>
+<td><code>~/.cache/cartoagent</code> (<code>/tmp/cartoagent-cache</code> in AWS Lambda)</td>
+</tr>
+</tbody>
+</table>
+<p><code>cartoagent doctor</code> prints the cache in use. <code>CARTOAGENT_INDEX_URL</code> points the CartoStore index somewhere else, for
+example a local directory.</p>
+<h2 id="models-and-layers-in-a-dataset">Models and Layers in a Dataset<a class="headerlink" href="#models-and-layers-in-a-dataset" title="Permanent link">&para;</a></h2>
+<p><code>cartoagent info DATASET</code> lists the Dataset's Models with their family (how to read their Factors), its Layers,
+genes, bounding box and assets. <code>info --factors LAYER</code> prints the Factor table. Factor names in a Catalog are
+AI-generated, so treat them as DRAFT until you have checked them. The <a href="../guides/analysis-commands.html">Analysis commands</a>
+guide shows what to do next.</p>
+<p>Where those AI names come from: when a Dataset is deployed, cartloader's <code>annotate_bulk_de_with_ai</code> step sends
+the top marker genes of each Factor (from the Model's published DE table) to a Claude model, one Factor per request,
+and writes the answers to the Model's <code>alias_ai</code> table in the Catalog. A Factor with fewer than five marker genes
+is flagged as having too few, not named. Nobody checks these names before deployment. A Catalog may also carry a manual <code>alias</code> table written by a
+person. A name reaches outputs in this order: <code>--names LAYER:TSV</code>, then the Runbook's approved Names table rows
+(draft rows only with <code>--draft-names</code>), then the Catalog's manual alias, then <code>alias_ai</code>, then the Factor number.
+<code>cartoagent names show</code> lists the source of every name. <a href="factor-names.html">Factor names</a> explains how to check and
+replace them.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="glossary.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Glossary">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Glossary
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="private-public.html" class="md-footer__link md-footer__link--next" aria-label="Next: Private and public work">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Private and public work
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

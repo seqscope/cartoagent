@@ -1,0 +1,3493 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CLI and skills for any coding agent, for analysing spatial-omics Datasets deployed in the CartoScope ecosystem">
+      
+      
+      
+        <link rel="canonical" href="https://seqscope.github.io/cartoagent/skills/display-items.html">
+      
+      
+        <link rel="prev" href="define-regions.html">
+      
+      
+        <link rel="next" href="find-datasets.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>display-items - cartoagent</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#display-items" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="cartoagent" class="md-header__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cartoagent
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              display-items
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../getting-started.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coding-agents.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Using your coding agent
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first-analysis.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A first analysis
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Skills
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../runbooks/index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Runbooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/analysis-commands.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cartoscope-equivalents.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="cartoagent" class="md-nav__button md-logo" aria-label="cartoagent" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    cartoagent
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/seqscope/cartoagent" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    seqscope/cartoagent
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coding-agents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using your coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-analysis.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets and Catalogs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/private-public.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private and public work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/factor-names.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Factor names
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/inference-levels.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference levels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="annotate-factors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    annotate-factors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="boundary-spread.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    boundary-spread
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoagent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoagent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-bookmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bookmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-bug-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-bug-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-burst-draw.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-burst-draw
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-roi-geojson.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-roi-geojson
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cartoscope-video.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cartoscope-video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="catalog-survey.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    catalog-survey
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="characterize-programs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    characterize-programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="compare-annotations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="compare-conditions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="compare-models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compare-models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cross-platform-benchmark.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cross-platform-benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="define-regions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    define-regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="display-items.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    display-items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-agree-the-panel-plan-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Agree the panel plan first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-write-the-message-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Write the message first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-consistency-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Consistency rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-the-dot-plot-standard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. The dot-plot standard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-grouped-maps-and-sankeys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Grouped maps and Sankeys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-text-notation-and-geometry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Text, notation and geometry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-look-at-every-png" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Look at every PNG
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-how-a-figure-looks-a-figure-spec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change how a figure looks (a Figure spec)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-numbers-only-from-tsvs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Numbers only from TSVs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-a-set-of-figures-the-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. A set of figures: the manifest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-display-items-rebuildable-without-an-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Display items: rebuildable without an agent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-record-it-in-the-runbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Record it in the Runbook
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ask-the-user-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ask the user when
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="find-datasets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    find-datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="gradient-profiles.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gradient-profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="marker-dotplot.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marker-dotplot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="section-identification.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    section-identification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="session-report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="spatial-annotation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="spatial-maps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spatial-maps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tissue-domains.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tissue-domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="visium-hd.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    visium-hd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/analysis-commands.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/building-tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/downloading-public-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downloading large public data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartoscope-browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Driving CartoScope in the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/help-videos.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help videos of CartoScope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker and AWS Lambda
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/fit-sweeps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fit sweeps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/deploy-punkst-cartoscope.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog from punkst results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cartloader-docker.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A local Catalog with the cartloader Docker image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/multispecies-ficture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-species FICTURE2 runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/group-repositories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-runbooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/working-with-an-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with an agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working with notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/reproducible-display-items.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reproducible display items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/interactive-map.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interactive map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-docs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cartoscope-equivalents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CartoScope equivalents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/display-items-format.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Display items format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/notebooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/repository.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-agree-the-panel-plan-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Agree the panel plan first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-write-the-message-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Write the message first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-consistency-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Consistency rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-the-dot-plot-standard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. The dot-plot standard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-grouped-maps-and-sankeys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Grouped maps and Sankeys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-text-notation-and-geometry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Text, notation and geometry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-look-at-every-png" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Look at every PNG
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-how-a-figure-looks-a-figure-spec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change how a figure looks (a Figure spec)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-numbers-only-from-tsvs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Numbers only from TSVs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-a-set-of-figures-the-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. A set of figures: the manifest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-display-items-rebuildable-without-an-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Display items: rebuildable without an agent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-record-it-in-the-runbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Record it in the Runbook
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ask-the-user-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ask the user when
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="display-items">Display items<a class="headerlink" href="#display-items" title="Permanent link">&para;</a></h1>
+<div class="admonition abstract">
+<p class="admonition-title">Skill <code>display-items</code></p>
+<p>Make figures, panels and tables in a Runbook from cartoagent draw / plot outputs, manage a set of figures at print size, and keep the images the user designates as display items that anyone can rebuild without an agent (<code>figures add | verify | accept</code>). Use for "make a figure / panel / display item", "legend", "scale bar", "print size", "assemble the figures", "reproduce this panel", "verify the figures".</p>
+<p>Source: <code>skills/display-items/SKILL.md</code> (generated page; edit the source). Your agent loads it by its name; an agent that did not load it reads this file.</p>
+</div>
+<p><strong>Scope in full.</strong> Make figures, panels and tables in a Runbook from cartoagent draw / plot outputs, manage a set
+of figures at print size, and keep the images the user designates as display items that anyone can rebuild without
+an agent. Covers the panel plan first, one model per item, consistent names, colours and frames, legends from the
+data (<code>k_lists.py</code>), locators, the multi-method dot plot (<code>plot dotplot</code>, <code>plot crosstab --style dot</code>, <code>plot
+marker-shares</code>), grouped maps and Sankeys, the file set (<code>.png/.pdf[.svg]</code>, <code>.caption.md</code>, <code>.message.md</code>), print
+size (<code>plot panel --print-width-mm</code>), the figures manifest (<code>figures status | check | build | assemble | legends</code>)
+and display items (<code>figures add | verify | accept | items</code>, never <code>python -c</code>). Use for "make a figure / panel /
+display item", "lay out these maps", "legend", "scale bar", "print size", "is this figure ready for the journal",
+"number / assemble the figures", "figure legends", "reproduce this panel", "make this rebuildable", "verify the
+figures".</p>
+<p>Figures, panels and tables are the end product of the analysis skills (<code>define-regions</code>, <code>characterize-programs</code>,
+<code>compare-annotations</code>, <code>compare-conditions</code>, <code>compare-models</code>, <code>spatial-maps</code>). This skill makes them consistent,
+sized for print and reproducible from the Runbook's notebooks; the images the user designates as display items
+also get a folder of their own, with a notebook that rebuilds them without an agent (section 10). Conventions in detail (file
+set, sizes, fonts, dot plot, manifest keys): reference/item-conventions.md (<code>skills/display-items/reference/item-conventions.md</code>).</p>
+<h2 id="1-agree-the-panel-plan-first">1. Agree the panel plan first<a class="headerlink" href="#1-agree-the-panel-plan-first" title="Permanent link">&para;</a></h2>
+<p>Before running anything long, write a short plan and <strong>ask the user to confirm it</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Panel</th>
+<th>Question it answers</th>
+<th>Dataset / Sample / ROI</th>
+<th>Layers</th>
+<th>Command</th>
+<th>Plot type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Settle up front: the model (one per item: Factor ids mean nothing across fits), which methods or layers are
+compared, how ROIs are chosen (a rule, skill <code>define-regions</code>), the label mode (<code>--label-mode K</code> while names are
+drafts, <code>name</code> once the Names table is approved), and whether the user lays out the final figure by hand or wants
+<code>plot panel</code> / the figures manifest output as final.</p>
+<h2 id="2-write-the-message-first">2. Write the message first<a class="headerlink" href="#2-write-the-message-first" title="Permanent link">&para;</a></h2>
+<p>Every item is a file set (see the reference for sizes). While you explore it is in the <code>cache/</code> of a common
+group; a display item keeps it in <code>items/&lt;NN&gt;-&lt;name&gt;/results/</code>; a figure other notebooks read is in the
+<code>results/</code> of its common group (skill <code>cartoagent</code>, <em>Where outputs go</em>; a Runbook of the earlier layout, one
+with <code>run.sh</code>, keeps it in its top-level <code>results/</code>):</p>
+<ul>
+<li><code>&lt;item&gt;.message.md</code> first: the main-text paragraph stating what the item shows, with its key numbers copied
+  from the item's TSVs. Then design the panels to show exactly that, and drop panels that do not serve it.</li>
+<li><code>&lt;item&gt;.png</code> (300 dpi or more) and <code>&lt;item&gt;.pdf</code> (vector, editable text); <code>&lt;item&gt;.svg</code> (<code>--svg</code>) is strongly
+  encouraged for plots drawn with matplotlib or R, and skipped for raster maps, where it only wraps the image.</li>
+<li><code>&lt;item&gt;.caption.md</code>: the legend: title, what each panel and encoding shows, methods, filters, thresholds,
+  numbers, caveats, and "draft names" when draft rows of a Names table were applied (<code>--draft-names</code>).</li>
+</ul>
+<p>The <code>.message.md</code> is a proposal for the author, never an edit of their manuscript. Every file stays where
+its notebook made it; nothing is copied into <code>summary/</code>. Each image the Report shows should also be a display item
+(section 10), so that it can be rebuilt without an agent. An image that is not one may still be shown (what
+the Report then says: section 10, step i).</p>
+<h2 id="3-consistency-rules">3. Consistency rules<a class="headerlink" href="#3-consistency-rules" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Names:</strong> only approved names of the Runbook's Names tables replace the Catalog's. Draft names appear only with
+  <code>--draft-names</code>, and the caption says "draft names". One <code>--label-mode</code> per item.</li>
+<li><strong>Colours:</strong> the same label has the same colour in every panel; the same biology has the same colour across
+  layers (<code>colors match</code>, then a hand TSV with a reason per row; skill <code>spatial-maps</code>). One colour table per item,
+  passed to every <code>draw</code> and <code>plot</code> as <code>--colors LAYER:TSV</code>.</li>
+<li><strong>Frames:</strong> the same ROI file, <code>--pad</code> and <code>--scale</code> for every map of a region, and the same <code>--orient</code>. Let
+  <code>plot panel</code> draw the scale bar (no <code>--scalebar</code> on images that go into a panel; on an image that already
+  carries one, <code>plot panel</code> draws no second bar and says so in its log).</li>
+<li><strong>Legends from the data:</strong> list every label with a visible share, so nothing drawn is unnamed. Get the lists
+  from the composition tables, not by hand:
+  <code>&lt;checkout&gt;/.venv/bin/python &lt;checkout&gt;/skills/display-items/scripts/k_lists.py &lt;out&gt;.composition.tsv --min 0.01 -o &lt;out&gt;.klists.tsv</code>
+  prints <code>LAYER&lt;TAB&gt;K,K</code> per layer (the union over ROIs, by largest share; <code>--per-roi</code>, <code>--always LAYER:K,K</code>).
+  Use the same list for <code>plot panel --legend LAYER:TSV:K,K</code>, <code>-k LAYER:K,K</code> and crosstab <code>--rows/--cols</code>.
+  <code>plot crosstab</code> and <code>plot similarity</code> read it from the file itself, <code>--cols @&lt;out&gt;.klists.tsv:&lt;layer&gt;</code> (also
+  <code>@FILE</code> with one K per line, or <code>@FILE:COLUMN</code> of a table), and keep the file in the Record, so a notebook
+  never retypes a list that a step chose.</li>
+<li><strong>Every magnified view gets a locator:</strong> the whole Sample at one coarse scale with a white box on the field
+  (<code>plot panel &lt;zooms&gt; --overview &lt;whole&gt;.png</code>, skill <code>spatial-maps</code>). Colour only the labels the view shows;
+  every other label is one muted dark colour (<code>draw factors --channels K,K --others &lt;muted hex&gt;</code>), clearly
+  separable from the black background but far dimmer than the story labels. Never use the all-label colours for
+  a locator.</li>
+<li><strong>Composition and crosstabs:</strong> <code>plot composition -k LAYER:K,K --missing</code> (coverage shown), one fixed <code>--cols</code>
+  list for every crosstab of a region, <code>--segment-labels none</code> when K ids repeat across methods.</li>
+<li><strong>Focus variants:</strong> a panel with only the labels the claim is about (<code>--channels K,K --others "#404040"
+  --pixel-mode majority</code>, or <code>--others-as-background</code>) sits next to the full-label panel drawn with
+  <code>--pixel-mode majority</code>, so both give a pixel to the same label (<code>--top-only</code> averages colours instead).</li>
+</ul>
+<h2 id="4-the-dot-plot-standard">4. The dot-plot standard<a class="headerlink" href="#4-the-dot-plot-standard" title="Permanent link">&para;</a></h2>
+<p>Every marker dot plot uses one encoding; do not invent another (CPM, min-max colour, row-normalised size), and
+never draw one with your own plotting code:</p>
+<ul>
+<li><code>plot dotplot</code>: the recipe, from the gene counts tables to the figure, and what every dot means are in skill
+  <code>marker-dotplot</code> (its <code>reference/dots.md</code>). What it looks like: one block of rows per method with a bold
+  header and a colour chip per row, gene themes bracketed on top, italic gene names below; never scaled across
+  methods. For a kept figure, keep its table <code>&lt;out&gt;.dotplot.tsv</code> and change only the look with <code>--tidy</code>
+  (<code>--cell-mm</code>, the order of the genes), so that the numbers do not move.</li>
+<li><code>plot crosstab --style dot</code>: label A x label B in the same encoding (size = share of the row label, colour =
+  log₂ observed/expected), with <code>--bars</code>, <code>--others</code> and <code>--coverage</code> when the comparison needs them. For a
+  print figure: <code>--print-width-mm MM</code> (the saved figure exactly MM wide; the column width follows, so give no
+  <code>--cell-mm</code>; with few columns in a wide figure also give <code>--dot-max-mm</code>) or <code>--cell-mm</code> (column
+  width), with <code>--row-mm</code> and <code>--dot-max-mm</code>, <code>--col-rotation 45</code>,
+  <code>--bar-labels top:share</code> (each column label's share of the region above its bar; <code>--composition</code> for the
+  composition table's shares), the wording (<code>--bar-titles 'TOP;RIGHT'</code>, <code>--size-title</code>, <code>--color-title
+  'log₂FC'</code>, blank <code>--titles ' , '</code>), <code>--legend-below</code>, <code>--legend-pos lower-left</code> (the legends in the empty
+  corner under the row names: a narrower figure), <code>--grid</code>, <code>--right-bar-mm</code>. Order and scale
+  (<code>--cluster-on log2oe</code>, <code>--same-order</code>, <code>--row-share</code>, <code>--size-scale log1p</code>): skill <code>compare-annotations</code>,
+  section 1; a log dot scale goes into the caption.</li>
+<li><code>plot marker-shares</code>: the share of each marker set's molecules in its matching labels per layer, from
+  <code>composition --gene-sets</code>.</li>
+</ul>
+<p><strong>Any other result table</strong> that already holds its numbers: <code>cartoagent plot table KIND TABLE</code> (bars, lines, forest,
+heatmap, volcano, box, violin, ridge, upset, scatter, points = a dot per replicate with the median), in place of a
+plotting script. The options name the columns: <code>cartoagent plot table points &lt;table&gt;.tsv --label K --value &lt;column&gt;
+--layer &lt;layer&gt; -d &lt;ds&gt; --show-n --print-width-mm 85 -o &lt;out&gt;</code>. <code>--where COL=V,V</code> keeps rows; <code>--layer</code> with <code>-d</code>, <code>--names</code> or <code>--colors LAYER:TSV</code> gives label numbers their names
+and colours; <code>--sort</code>, <code>--order</code>, <code>--xlim</code>, <code>--ylim</code> set the order and the axes. A volcano needs <code>--group</code> or
+<code>--p-max</code>: it never picks a cut-off itself. One chart per run; join them with <code>figures compose</code>. Nothing is tested.</p>
+<h2 id="5-grouped-maps-and-sankeys">5. Grouped maps and Sankeys<a class="headerlink" href="#5-grouped-maps-and-sankeys" title="Permanent link">&para;</a></h2>
+<p>For a method comparison with different label sets, agree a groups file with the user (skill
+<code>compare-annotations</code>), keep it in the Runbook, and make every grouped item from it: <code>draw factors|cells --groups</code>
+(maps with one shared legend), <code>sankey --groups</code> (one mass scale for every column, so a method that labels fewer
+molecules has a shorter column; report coverage per column) and <code>plot panel --label-mode name --legend-merge</code>.</p>
+<h2 id="6-text-notation-and-geometry">6. Text, notation and geometry<a class="headerlink" href="#6-text-notation-and-geometry" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>No captions inside images.</strong> The image carries only what a reader needs to decode it: axis and column labels,
+  a plain-word legend ("Size: share of the gene's molecules in the label"), panel letters. No footnotes, method
+  text, internal score names, "DRAFT" notes or extra annotation columns unless the user asked for them.</li>
+<li><strong>Math notation, always:</strong> log₂FC, −log₁₀ p, ≥, ≤, ×, a true minus (−). In matplotlib use mathtext
+  (<code>r"log$_2$FC"</code>) or the Unicode subscripts. Machine-readable TSV columns keep ASCII (<code>log2fc</code>).</li>
+<li><strong>Short in-figure text:</strong> thresholds stated exactly ("|log₂FC| ≥ 1, p &lt; 0.01"), counts as "(n=83)"; the rest
+  goes in the caption. Titles about 25 characters at <code>--panel-mm 45</code>.</li>
+<li><strong>Rigid geometry only:</strong> rotate (<code>--orient</code>, <code>--rotate-deg</code>) and crop a rectangle, at true aspect. Never
+  straighten, unroll or warp tissue. "Make it horizontal" means rotate as flat as possible; if the shape does not
+  fit, change the layout.</li>
+<li><strong>Sizes in mm:</strong> one column is about 89 mm, a full page 180 mm wide and at most 243 mm tall. Build an item at
+  its final size: <code>plot panel --print-width-mm 180 --text-pt label=7,letter=13 --letters top</code> lays the panels out
+  at exactly that width with text in points at print, letters A ... Z, AA continuing across figures
+  (<code>--first-letter</code>), and a grey cell for a missing view (<code>--absent-note "not on this panel"</code>). Text is at least
+  5 pt at print, images at least 300 dpi (the command warns; <code>figures check</code> fails them). Arial is used when it
+  is installed, else Liberation Sans or DejaVu Sans; the provenance records which.</li>
+</ul>
+<h2 id="7-look-at-every-png">7. Look at every PNG<a class="headerlink" href="#7-look-at-every-png" title="Permanent link">&para;</a></h2>
+<p>After every plot, open the image and look at it. Check that colours match the legend, labels are legible at the final size, nothing
+the text mentions is lumped into "other", the ROI outline and scale bar are right, the locator box sits on the
+field, and nothing overlaps. Show the user each path with one line on what it shows; ask about aesthetics rather
+than guessing.</p>
+<h2 id="change-how-a-figure-looks-a-figure-spec">Change how a figure looks (a Figure spec)<a class="headerlink" href="#change-how-a-figure-looks-a-figure-spec" title="Permanent link">&para;</a></h2>
+<p>To change a size, a colour title, a tick style or the wording of a label, do not redraw with your own code.</p>
+<ol>
+<li><code>cartoagent spec keys "&lt;command&gt;" [--grep TEXT]</code> lists the options of that command that a spec may set. A key
+   is an option name without the dashes.</li>
+<li>For a wording, first look for an option that sets that text (a title, a colour-bar title, column labels): it
+   lays the figure out for the new text. Otherwise run the command with <code>--list-texts</code>: it draws the figure and
+   prints every text on it (id if any, text, size, whether it can be reworded). Then <code>--text 'OLD=NEW'</code> (<code>*</code>
+   matches any run of characters), or a <code>texts:</code> list in a spec for several, or for text that holds <code>=</code>. A
+   rewording must match something and cannot be empty. A tick label (a row name, an axis number) takes a new text
+   only, not a size or colour.</li>
+<li>For several changes: <code>--dump-spec FILE</code> writes the options in force (spec files, <code>--set</code>, command line) as a
+   spec file, each value with a comment on where it came from, and draws nothing. It keeps the look, not the
+   input tables, <code>--out</code> or other required options. Edit it, and draw with <code>--spec FILE</code>. <code>--set OPTION=VALUE</code>
+   changes one option without a file.</li>
+<li>One house spec for a Runbook (<code>all:</code> for font size, dpi, trim) is passed as the first <code>--spec</code>; a figure's own
+   spec comes after it and wins. An option typed on the command line wins over both.</li>
+<li>In a notebook: <code>nb.step(..., spec="f.yaml", set={"color-title": "x"}, text={"old": "new"})</code> (<code>text=</code> rewords; <code>show_text=True</code> shows what the command printed).</li>
+<li><code>cartoagent spec check FILE... [--for "&lt;command&gt;"]</code> validates a spec before it is used.</li>
+</ol>
+<p>Rewording changes drawn text only, and where the layout is worked out before drawing it is not made again (a
+warning says so), so look at the figure for overlap. A reworded text can drop a caveat the old one carried. Maps and
+page letters drawn pixel by pixel have no text to reword. Everything a spec changes is in the Record
+(<code>params.spec</code>, <code>inputs.spec</code>) and, for the commands that write a caption file (<code>plot coloc</code>, <code>plot neighbours</code>),
+in a paragraph at its end. Details: <code>reference/figure-spec.md</code>.</p>
+<h2 id="8-numbers-only-from-tsvs">8. Numbers only from TSVs<a class="headerlink" href="#8-numbers-only-from-tsvs" title="Permanent link">&para;</a></h2>
+<p>Every number in a message, caption or report is copied from a table a command wrote (composition, crosstab,
+markers, DE, summaries), with its source path. Never compute a new statistic in Python and never quote from memory.</p>
+<h2 id="9-a-set-of-figures-the-manifest">9. A set of figures: the manifest<a class="headerlink" href="#9-a-set-of-figures-the-manifest" title="Permanent link">&para;</a></h2>
+<p>When the user keeps several figures (a paper, a report), list them in <code>&lt;Runbook&gt;/figures.yaml</code> (keys in the
+reference) and drive them with <code>cartoagent figures ... --runbook &lt;name&gt;</code>:</p>
+<ol>
+<li>Build each figure at its final printed size; give it <code>parts</code> (built: <code>file</code>, <code>build</code>, <code>inputs</code>; external:
+   <code>file</code>, and <code>width_mm</code> / <code>raster_text_pt</code> for a raster). Ids, never numbers: main figures are numbered in
+   manifest order, supplementary ones S + their main figure's number.</li>
+<li><code>figures check ID</code>: fix every FAIL in the figure's own build (not by shrinking it on the page).</li>
+<li><code>figures assemble --proof</code>: open the page proofs and look at them.</li>
+<li>The owner reviews it. Set <code>approved: "&lt;date&gt; (owner)"</code> only on their word; anything that replaces a figure made
+   outside cartoagent is switched only after their approval. <code>hold: &lt;reason&gt;</code> stops rebuilds until they release it.</li>
+<li><code>figures build ID</code> (or <code>figures record ID</code> when a notebook just built it), <code>figures status --write</code>, <code>figures
+   legends</code>. Legends write figure references as <code>{fig:ID}</code> or <code>{fig:ID:B}</code>, never as numbers, so moving a figure
+   renumbers everything.</li>
+</ol>
+<p><code>figures build --stale</code> reruns only the figures whose inputs changed since they were built.</p>
+<p><strong>A page that combines finished panels</strong> (maps beside plots, in rows, with letters) is made with <code>cartoagent
+figures compose</code>, never with a layout script of your own:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cartoagent<span class="w"> </span>figures<span class="w"> </span>compose<span class="w"> </span>--row<span class="w"> </span>&lt;a&gt;.png,&lt;b&gt;.png+&lt;c&gt;.png<span class="w"> </span>--row<span class="w"> </span>&lt;d&gt;.png<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span>--letters<span class="w"> </span>--format<span class="w"> </span>png,pdf<span class="w"> </span>--pdf<span class="w"> </span>vector<span class="w"> </span>-o<span class="w"> </span>&lt;out&gt;
+</code></pre></div>
+<ul>
+<li>Each <code>--row</code> is one row, left to right; <code>&lt;b&gt;.png+&lt;c&gt;.png</code> is one cell with b above c. The cells of a row get
+  one height and fill the page width. Images are resized only: nothing is stretched or redrawn.</li>
+<li><strong>The page is US letter</strong> (margins 5.08 mm, 2.54 mm at the top) unless <code>--page-size a4|WIDTHxHEIGHT</code> names another
+  one. It always has its full size: panels start at the top margin and are made smaller when they are too tall. For a
+  strip or panel that goes on another page give <code>--width-mm</code> (180 for a journal page): with <code>--width-mm</code> or
+  <code>--max-height-mm</code> and no <code>--page-size</code> the file is as large as its panels.</li>
+<li><code>--tag '&lt;text&gt;'</code> writes any text (<code>\n</code> starts a new line) in a box at a corner of the page, shaded and at the top
+  right unless <code>--tag-style</code> says otherwise (<code>reference/figure-spec.md</code>, <em>The tag of a page</em>); the panels keep clear
+  of it. <code>--margin-mm 5,top=3</code> sets the margins.</li>
+<li><code>--panel-size own</code> keeps every panel at its printed size, so its text keeps its size (the image needs a dpi, or
+  <code>|width=MM</code>); <code>own-fill</code> then resizes each row as a whole to the page width.</li>
+<li>In <code>--row</code>, <code>2:&lt;a&gt;.png,&lt;b&gt;.png</code> sets the gap of that row; after an image <code>|letter=X</code> gives it its own letter,
+  <code>|letter=</code> none (a panel that brings its own), and with <code>own</code> or <code>own-fill</code> <code>|left=MM</code>, <code>|right=MM</code> keep room beside
+  it. Quote a row that holds <code>|</code>. <code>--letter-place corner</code> draws the letters on the corners of the images.</li>
+<li>With <code>--pdf vector</code> on a fixed page the command says how small the smallest text is and warns below 5 pt: draw
+  that panel larger or with larger text.</li>
+<li>One page style for all figures of a Runbook goes in a Figure spec under <code>figures compose:</code>
+  (<code>reference/figure-spec.md</code>, <em>A page style</em>).</li>
+<li>Draw the panels with <code>--trim</code> (every <code>cartoagent plot ...</code> and <code>cartoagent sankey</code>; <code>--trim-margin-mm</code> keeps a
+  margin), so that no panel brings a blank border of its own and <code>--gap-mm</code> alone sets every gap. A set width
+  (<code>--print-width-mm</code>, <code>--total-width-mm</code>) is still met, text sizes stay as given, and a blank <code>--title ''</code> takes
+  no line. For images made elsewhere, <code>figures compose --trim</code> cuts every image of the page to what it shows
+  before the page is laid out: a map on a plain background is then cut to its tissue too, so leave it off for a
+  page with maps. <code>plot panel --strip-mm</code> items are already tight and keep their exact size.</li>
+<li>A black page (figures like the maps they sit beside): <code>--page dark</code> on the same commands (or <code>page: dark</code> in a
+  figure spec) saves the figure on black, with its text, axes, frames and outlines turned light; maps, dots,
+  colour scales, bars and colour chips keep their colours, and <code>--trim</code> cuts to what differs from black. Draw
+  every panel of a page with the same <code>--page</code>, and compose them with <code>figures compose --background black</code>
+  (its letters are then white).</li>
+<li><code>--letters</code> puts A, B, C ... above the top left corner of each image, row by row (<code>--letters D</code> starts at D).
+  A panel that already carries its letter needs none here: do not letter twice.</li>
+<li><code>--max-height-mm</code> makes panels that are too tall narrower until they fit. The result lists each image with the
+  pixels per inch at which it is shown, and warns when an image is enlarged: then draw that panel larger or
+  finer, do not lower the page's quality silently.</li>
+<li><code>--format png,pdf,tiff</code> names the files written. The PDF is by default the PNG page as one image, stored
+  without loss (<code>--pdf-compression jpeg</code> for a JPEG of high quality instead: smaller only for a page of maps or
+  photographs). <code>--pdf vector</code> puts the PDF together from the PDFs saved beside the images (<code>&lt;a&gt;.pdf</code> beside
+  <code>&lt;a&gt;.png</code>, as every <code>cartoagent plot ...</code> writes one): text stays text and plots keep their lines. An image
+  with no PDF beside it, or with one of another shape or of several pages, goes in as its own pixels; the result
+  says how many images were placed as PDF, and the Record says which and why. The PDF beside an image is taken
+  to show the same figure, so redraw the panel (both files) rather than replacing one of them. Look at the PDF
+  as well as the PNG: a figure's PDF may differ from its PNG by a fraction of a millimetre.</li>
+<li>Where it lives: a step of the Report notebook (<code>summary/notebooks/summary.ipynb</code>,
+  <code>nb.step("figures compose", row=[...], out="results/&lt;name&gt;")</code>). An item may read common groups but never
+  another item, and the Report notebook is the one place that may read every item. It is rebuilt by running
+  the Report notebook after the items it places.</li>
+<li>A script of your own that draws something no command draws is named once in <code>runbook.yaml</code> with its reason
+  (<code>own_scripts: {&lt;script path&gt;: "&lt;why no command does this&gt;"}</code>), so that <code>runbook check</code> notes it instead of
+  warning on every check.</li>
+</ul>
+<p><strong>A print row of maps</strong> (each map an item of its own, then one <code>figures compose</code> row). <code>plot panel</code> adds what a
+map needs at its printed size, so no layout script is needed:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>panel<span class="w"> </span>&lt;map&gt;.png<span class="w"> </span>--panel-mm<span class="w"> </span>&lt;width<span class="w"> </span>mm&gt;<span class="w"> </span>--strip-mm<span class="w"> </span><span class="m">7</span>.53<span class="w"> </span>--letter<span class="w"> </span>A<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span>--title<span class="w"> </span><span class="s2">"First line\nsecond line"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span>--legend-inside<span class="w"> </span>&lt;layer&gt;:&lt;draw<span class="w"> </span>legend&gt;.tsv:&lt;K,K,K&gt;<span class="w"> </span>--legend-shares<span class="w"> </span>&lt;out&gt;.composition.tsv:&lt;roi&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span>--scale-bar<span class="w"> </span><span class="m">200</span><span class="w"> </span>--scale-bar-pt<span class="w"> </span><span class="m">7</span><span class="w"> </span>--scale-bar-where<span class="w"> </span>black-space<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span>--inset<span class="w"> </span>&lt;closer<span class="w"> </span>draw&gt;.png<span class="w"> </span>--inset-pos<span class="w"> </span>lower-left<span class="w"> </span>--inset-frac<span class="w"> </span><span class="m">0</span>.56<span class="w"> </span>--inset-scale-bar<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span>-r<span class="w"> </span>&lt;region&gt;.geojson<span class="w"> </span>--roi-style<span class="w"> </span>solid<span class="w"> </span>-o<span class="w"> </span>&lt;out&gt;
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>cartoagent<span class="w"> </span>plot<span class="w"> </span>panel<span class="w"> </span>&lt;whole<span class="w"> </span>section&gt;.png<span class="w"> </span>--panel-mm<span class="w"> </span>&lt;width<span class="w"> </span>mm&gt;<span class="w"> </span>--strip-mm<span class="w"> </span><span class="m">7</span>.53<span class="w"> </span>--letter<span class="w"> </span>E<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span>--overview-box<span class="w"> </span>&lt;xmin,ymin,xmax,ymax<span class="w"> </span><span class="p">|</span><span class="w"> </span>region.geojson&gt;<span class="w"> </span>--overview-connectors<span class="w"> </span>sides<span class="w"> </span>--scale-bar<span class="w"> </span><span class="m">0</span><span class="w"> </span>-o<span class="w"> </span>&lt;out&gt;
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>cartoagent<span class="w"> </span>figures<span class="w"> </span>compose<span class="w"> </span>--row<span class="w"> </span>&lt;a&gt;.panel.png,&lt;b&gt;.panel.png,&lt;e&gt;.panel.png<span class="w"> </span>--width-mm<span class="w"> </span><span class="m">183</span><span class="w"> </span>--gap-mm<span class="w"> </span><span class="m">1</span><span class="w"> </span>-o<span class="w"> </span>&lt;page&gt;
+</code></pre></div>
+<ul>
+<li><code>--strip-mm MM</code> keeps a strip exactly MM high above the image, with or without a title, and writes the figure
+  at exactly its size (no margin): give every item of the row the same <code>--strip-mm</code> and <code>--panel-mm</code> and they
+  line up in <code>figures compose</code> (use no <code>--letters</code> there). <code>figures compose</code> gives the cells of a row one height,
+  so draw every map of the row over a box of one shape (the whole-section image too), or an item is resized and
+  its strip with it. The letter (<code>--letter</code>) is 14 pt bold at the top left;
+  the title (<code>--title</code>; type <code>\n</code> for a line break) is 7 pt bold, its bottom just above the image, 1.2 mm right of
+  the letter (<code>--title-gap-mm MM</code> sets that space, also for the row's title with <code>--one-letter</code>).
+  7.53 mm holds the letter and two title lines.</li>
+<li>A legend below the images (<code>--legend</code>): <code>--legend-gap-mm MM</code> sets the space between the images and the legend
+  (default 1.5; 0 for none), <code>--legend-no-title</code> leaves out its heading line, and <code>--legend-pad-mm MM</code> sets the
+  space between its rows.</li>
+<li>A row of tiles that is one panel (several windows, one letter): give the tiles as the images with <code>--letter C
+  --title "&lt;panel title&gt;" --titles 'i,ii,iii,iv' --one-letter</code>. The strip (still exactly <code>--strip-mm</code> high) spans
+  the row with one letter and one title; the tile titles (7 pt) sit in a line of their own under it, each above
+  its tile, so the item is that line taller (<code>tile_titles.band_mm</code> in the result). <code>--panel-mm</code> is one tile's
+  width (the row is about n tiles plus 2 mm between two); <code>--print-width-mm</code> sets the row's width instead. Scale
+  bars and <code>--legend-inside</code> still go on single tiles. Beside a single-map item in one <code>figures compose</code> row, the
+  two strips line up when both items have the same height: draw the single map that line (<code>band_mm</code>) taller.</li>
+<li><code>--legend-inside LAYER:[COLORS.tsv:]K,K</code> draws the legend inside the map, one line per label (a 1.6 mm square
+  and "K name" in 5 pt bold), at the top-most place where under 0.3 % of its box is drawn; when there is none,
+  under 3 %, then 5 % (the result says which). <code>--legend-shares COMPOSITION.tsv[:ROI]</code> adds each
+  label's share ("K name 77.7%", from the <code>fraction</code> column of <code>cartoagent composition</code>): say in the caption
+  what the shares are shares of.</li>
+<li><code>--scale-bar UM</code> with <code>--scale-bar-where black-space|lower-left|lower-right|upper-left|upper-right</code> draws a bar 0.5 mm thick with its
+  label beside it ("200 µm", "2 mm"), at <code>--scale-bar-pt</code> points; <code>--scale-bar-label</code> replaces the text. One
+  bar for a row of maps at one scale is enough: give the other items <code>--scale-bar 0</code>.</li>
+<li><strong>Legend inside the map, where and how</strong> (<code>plot panel</code>): <code>--legend-inside-where
+  upper-left|upper-right|lower-left|lower-right|top-row|bottom-row</code> puts it at the same corner (or in one row) on
+  every image, 1.2 mm from the edges (<code>--legend-inside-offset-mm DX,DY</code>), over the map if need be; the default
+  <code>auto</code> looks for empty space as above. <code>--legend-inside-ncol N</code> sets the columns, <code>--legend-inside-box</code>
+  puts a box behind it (by default one is added when a fixed place has more than 0.3 % drawn under it, or <code>auto</code>
+  finds no place under 5 %; <code>off</code> stops it), <code>--legend-inside-chip number</code> writes each label number inside its
+  colour square, <code>--legend-inside-weight normal</code> turns off bold. <code>--scale-bar-where</code> also takes
+  <code>upper-left|upper-right</code>; the bar moves to a free corner when the legend takes its own.</li>
+<li><strong>Marks over the images</strong> (<code>plot panel --overlay FILE.yaml</code>, repeatable): a YAML file with a list <code>overlays:</code> of
+  layers, drawn over every image with micrometre bounds. A layer is <code>lines</code>, <code>polygons</code>, <code>circles</code> or <code>markers</code>
+  (arrowheads or dots with text), each with a <code>file</code> (GeoJSON, or a TSV with x/y columns), a look (<code>style</code>
+  solid|dashed|dotted, <code>width_pt</code>, <code>color</code>, ...) and an optional <code>key: TEXT</code> that adds a line to the legend inside
+  the map. The file is checked before anything is drawn (exit 4, with the valid choices); the format is in the
+  docstring of <code>cartoagent/overlays.py</code>. A table <code>&lt;prefix&gt;.overlays.tsv</code> lists every mark drawn.</li>
+<li><code>--inset IMAGE.png</code> puts a closer <code>cartoagent draw</code> of a small box over a corner (<code>--inset-pos</code>, width
+  <code>--inset-frac</code> of the panel, white border) and marks that box on the map with a solid white line, placed from
+  the two images' sidecars; <code>--inset-scale-bar UM</code> gives the inset its own bar.</li>
+<li><code>--overview-box</code> with <code>--overview-connectors sides</code> on a whole-section image (and no <code>--overview</code>) draws the
+  box and dashed lines from it to the image's left and right edges, top and bottom, so that on the page they
+  meet the panels placed left and right of it.</li>
+<li><strong>A print overview that names the regions:</strong> <code>cartoagent plot panel &lt;whole section&gt;.png --panel-mm &lt;width mm&gt;
+  --strip-mm 7.53 -r &lt;regions&gt;.geojson --roi-style solid --roi-labels --roi-label-pt 6 -o &lt;out&gt;</code> writes each
+  region's name (the name CartoScope shows) beside its outline, bold, white with a thin black halo, at that
+  point size in print. A name goes outside its outline, on the side with the most empty space; it gets a short
+  line to its outline only when no place beside the outline is free; it keeps off every outline and out of
+  every region, and never lies on another name, the legend inside the map, the scale bar or the inset. When a
+  name has no such place the log names it: it is then written inside its own region when it fits there (a
+  region that fills the map), else where it covers the least of the outlines, or left out when it would cover
+  another name. Then use a smaller <code>--roi-label-pt</code> (not under 5) or a wider <code>--panel-mm</code>. The legend inside
+  the map and the scale bar are placed first and do not avoid the outlines: look at the picture. To make
+  one region stand out: <code>--roi-highlight &lt;name&gt;</code> (yellow, or <code>&lt;name&gt;:&lt;hex&gt;</code>); one colour per region, in the
+  file's order: <code>--roi-colors &lt;hex&gt;,&lt;hex&gt;,..</code>; each name takes its outline's colour unless <code>--roi-label-color</code>
+  sets one. <code>roi show</code> is the review map (axes, legend); for print use this. The result lists where each name
+  went (<code>roi.labels</code>).</li>
+<li>Open each PNG: check that the legend covers nothing that matters, and that every text is at least 5 pt
+  (<code>cartoagent figures check</code>).</li>
+</ul>
+<p><strong>Reproducing a published figure.</strong> Before you compare your numbers with a published panel, find the script and
+the tables that made the published number, and say which they are. A draft panel and the final analysis of one
+paper can differ in more than one way (where the regions end, whether values are averaged over sites); name
+every difference you find, and say so when the script could not be found, rather than explaining the gap by the
+one difference you know.</p>
+<h2 id="10-display-items-rebuildable-without-an-agent">10. Display items: rebuildable without an agent<a class="headerlink" href="#10-display-items-rebuildable-without-an-agent" title="Permanent link">&para;</a></h2>
+<p>A display item is an image the user designates (a figure, or a panel of one) that someone in the group, with
+cartoagent installed, must be able to rebuild <strong>without an agent</strong>. Only designated images get this; temporary
+and exploratory figures are untouched. Which images become display items is the user's call: offer it for every
+image a Summary shows and for every figure of the manifest, then add the ones they name. Walk-through with a
+worked example: <a href="../guides/reproducible-display-items.html"><code>docs/guides/reproducible-display-items.md</code></a>; every file and field:
+<a href="../reference/display-items-format.html"><code>docs/reference/display-items-format.md</code></a>.</p>
+<p>A display item is a notebook that draws the image, in its own folder <code>items/&lt;NN&gt;-&lt;name&gt;/</code>, with the kept image
+in <code>results/</code>. It counts as reproduced when a run of that notebook in a fresh session gives the same image,
+pixel for pixel. Steps a to i are for a Runbook in the notebook layout (it has <code>common/</code>); a Runbook of the
+earlier layout follows steps 1 to 7 further down.</p>
+<p>a. <strong>Explore as before.</strong> Draw and plot from the shell into the <code>cache/</code> of a common group until the user says
+   which image to keep. Every step is a cartoagent command, or, for work no command does, a saved
+   script that calls <code>cartoagent.record.write</code> (step 1 below), never <code>python -c</code>.
+b. <strong>Designate, from the explored image:</strong> <code>cartoagent figures add &lt;image&gt;.png --runbook &lt;name&gt; [--name &lt;item&gt;]
+   [--figure ID]</code>. It follows the Records from the image back to the data, writes <code>items/&lt;NN&gt;-&lt;item&gt;/</code> with a
+   notebook that holds one cell per recorded command (only the paths changed), runs it in a fresh session and
+   keeps the item only when no pixel differs. It refuses (exit 4), listing what is missing, when a step has no
+   Record or needs a file that no notebook makes: move the making of that file into a notebook of a common
+   group first (skill <code>cartoagent</code>, <em>Where outputs go</em>).
+c. <strong>Or write the notebook yourself:</strong> <code>cartoagent notebook new --item &lt;name&gt; --runbook &lt;name&gt;</code>, then the cells:
+   the needs / makes list, one step per map or plot with working files in <code>cache/</code>, the final image written
+   with <code>out="results/..."</code>. Then <code>cartoagent figures add --item &lt;NN&gt;-&lt;name&gt; --runbook &lt;name&gt;</code>. With no kept image yet
+   it exits 3: show the user the new image in <code>cache/rebuilt/</code>, and take it with <code>figures accept</code> on their word.
+d. <strong>Tidy the notebook that <code>add</code> wrote.</strong> Put a note above each step saying what it does and why, name the
+   repeated values in a constants cell, and replace a long <code>nb.run_args([...])</code> by the same command as
+   <code>nb.step(...)</code> where that reads better. Then verify again: the image must not change.
+e. <strong>Verify:</strong> <code>cartoagent figures verify &lt;item&gt; --runbook &lt;name&gt;</code> runs the item notebook in a fresh session,
+   writes the new image to <code>cache/rebuilt/</code> and compares it with the kept image, which it never changes.</p>
+<p>- <code>verified</code>: identical. Only then call the item reproduced.
+   - <code>differs</code> (exit 4): open and look at <code>review/&lt;item&gt;.differences.png</code> in the Runbook (kept, rebuilt, differing pixels in
+     magenta) and tell the user how many pixels differ, where, and the likely cause.
+   - <code>failed</code> (exit 4), or a step that needs a decision (exit 3): read the message, fix or ask.
+   - When something the item needs is out of date, nothing runs and the message names the notebooks to run
+     first; <code>--from-source</code> runs them.
+f. <strong>Change an item by editing its notebook</strong>, never <code>item.json</code>, <code>rebuild.sh</code> or a file in <code>results/</code>. Run the
+   changed cells (<code>cartoagent notebook run items/&lt;item&gt; --cells &lt;numbers&gt;</code>), then <code>figures verify</code>, show the
+   user the kept image, the new one and the difference image, and take the new one only on their word:
+   <code>cartoagent figures accept &lt;item&gt; --runbook &lt;name&gt;</code>. Never accept on your own judgement.
+   <strong>Show the waiting images on one page.</strong> Until an image is accepted, the item's <code>results/</code> does not hold it
+   (a new item's <code>results/</code> is empty) and the image is in <code>items/&lt;item&gt;/cache/rebuilt/</code>. <code>cartoagent figures
+   review --runbook &lt;name&gt;</code> (<code>--items &lt;a&gt;,&lt;b&gt;</code> for some; <code>--reference &lt;image&gt; ...</code> puts images to compare with,
+   such as a published figure, at the top; <code>--open</code> opens it) writes one local page,
+   <code>&lt;runbook&gt;/review/index.html</code>, and prints its path: for each item the new image, the kept image and
+   the difference image when they differ, the print size in mm and dpi, the caption, the state in plain words
+   (new, never accepted / differs from the kept image / same as the kept image) and the exact <code>figures accept</code>
+   line. An item that makes more than one image has the others shown too when they are new or differ, since
+   accepting copies them all. Give the user that path whenever <code>figures add --item</code> or <code>figures verify</code> says an image waits, and
+   run it again after a notebook ran. It runs nothing and changes no kept image; the page links the images by
+   relative path, so it is read where it was written. The images it shows are copied into <code>review/images/</code>, so the
+   page still shows them on a copy without the cache. It is a working page in <code>review/</code>: not one of the
+   Runbook's pages, never committed, promoted or uploaded. On a copy without its cache <code>figures review</code> and
+   <code>figures accept</code> say "the cache was not copied" and change nothing.
+g. <strong>Keep track and hand over.</strong> <code>figures items</code> lists each item with its state and whether it is out of date
+   (an item can be verified and out of date at once: its notebook or an input changed after the last check).
+   <code>figures collect --out &lt;folder&gt;</code> copies every item's kept files into one local folder with a table.
+   <code>figures rename OLD NEW</code> renames the folder and its files. <code>figures remove &lt;item&gt;</code> deletes the whole Item
+   folder, with its notebook and kept image: run it only on the user's word, after <code>cartoagent notebook backup
+   items/&lt;item&gt;</code>. <code>--recompute</code>, <code>--keep</code> and <code>--max-data-mb</code> do not apply to these items and answer with one
+   line.
+h. <strong>Where a person sees the items.</strong> The Report shows each item it uses with its mark (verified, unchecked,
+   differs or failed); <code>cartoagent figures items --runbook &lt;name&gt;</code> lists them all. The first note of a new item
+   notebook (<code>notebook new --item</code>) names <code>figures verify</code> and <code>figures accept</code> and says that a run does not
+   replace the kept image: keep those sentences when you tidy the notebook.
+i. <strong>An image the Report shows that is not a display item</strong> is not a fault. Its cell in the Report notebook
+   says "It is not a Display item, so a new image is not compared with the old one." What the Report and
+   <code>report export</code> say depends on the Runbook. With no display item in the Runbook, they say nothing about it.
+   With at least one, the Report says beside the image "Rebuilt by its notebook; not pixel-checked." and
+   <code>report export</code> returns a warning for each such image: tell the user in those plain words, and offer to
+   make it a display item.</p>
+<p><strong>A Runbook of the earlier layout</strong> (it has <code>run.sh</code> and a top-level <code>results/</code>; its Item folders hold
+<code>&lt;item&gt;.reproduce.md</code> and <code>inputs/</code> and no notebook) keeps every command and option of steps 1 to 7 until it is
+converted. Step 1 holds for both layouts.</p>
+<ol>
+<li><strong>Make every step recordable while you work.</strong> <code>figures add</code> traces an image back through the
+   <code>*.provenance.json</code> records, so every step between the data and the image must have one:<ul>
+<li>Use cartoagent commands (each writes its record).</li>
+<li>A step no command does is a saved script under the Runbook's <code>scripts/</code>, run with the Python that has
+   cartoagent installed (the checkout's <code>.venv/bin/python</code>). It takes every input and output file as an
+   argument (an output file, or an output prefix the script completes; a path written inside the script is not
+   rewritten in the item, so its rebuild would fail or write outside the item folder) and ends, after writing
+   its outputs, with <code>cartoagent.record.write(out_prefix, inputs=[...], outputs=[...],
+   params={...}, script=__file__)</code>. Pass <code>role="choice"</code> when the script picks something to replay (ROIs, a
+   box, a list of labels).</li>
+<li><strong>Never <code>python -c</code></strong> or a heredoc for anything an item uses: there is no script to run again, and <code>figures
+   add</code> refuses it. Do not write a record by hand to get past a refusal.</li>
+<li>An image the owner supplies (a schematic, a micrograph) goes in the Runbook's <code>external/</code> folder; it is then
+   a hand-made input, copied as it is, like Names tables and ROIs drawn in CartoScope.</li>
+</ul>
+</li>
+<li><strong>Designate:</strong> <code>cartoagent figures add &lt;runbook&gt;/results/&lt;image&gt;.png --runbook &lt;name&gt; [--name &lt;item&gt;]
+   [--figure ID]</code> (<code>--figure</code>: the manifest figure it belongs to, whose current number <code>figures items</code> shows).
+   It copies the image (+ PDF/SVG, caption, message), the hand-made inputs, the scripts and the data piece of
+   each map into <code>items/&lt;item&gt;/</code>, writes <code>item.json</code>, <code>&lt;item&gt;.reproduce.md</code> and <code>rebuild.sh</code>, runs a quick check
+   and marks the item unchecked. Show the user the steps it prints (choice, saved, build) and every <code>note:</code> line.
+   Exit 4 lists every file it cannot trace (no record, <code>python -c</code>, a script or input changed since it ran, a
+   missing file): remake those with a command or a recorded script, then add again.</li>
+<li><strong>The folder <code>items/&lt;item&gt;/</code></strong> is tracked with the Runbook: the image as made (the reference a check compares
+   with), <code>item.json</code> (the complete record), the note for people, <code>rebuild.sh</code>, <code>inputs/</code> (the data piece when
+   all of the item's pieces are at most 20 MB, <code>--max-data-mb</code>; ROI outlines; Names, colour and group tables;
+   supplied images; kept choices) and <code>scripts/</code>. <code>rebuilt/</code> inside it is not tracked.</li>
+<li><strong>Verify before sharing:</strong> <code>cartoagent figures verify &lt;item&gt; --runbook &lt;name&gt;</code> copies the folder to a scratch
+   folder, runs <code>rebuild.sh</code> there with the current code and compares the pixels.<ul>
+<li><code>verified</code>: identical. Only then call the item reproduced.</li>
+<li><code>differs</code>: open and look at <code>&lt;item&gt;.differences.png</code> (original, rebuilt, differing pixels in magenta) and tell the user
+   how many pixels differ, where, and the likely cause (code changed since the steps ran: compare the check's
+   commit with the note's <em>Versions</em>; data changed: run <code>--from-source</code>). Never accept a difference silently;
+   the user decides whether the caption explains it or the item is remade.</li>
+<li><code>failed</code>: read <code>log_tail</code> in the last entry of <code>checks</code> in <code>item.json</code>, fix the cause, verify again.
+ Verify after every <code>figures add</code>, before a group commit, a Promotion or a round of the Report that shows the
+ item, and before a figure goes to a co-author. A verify rewrites <code>item.json</code>, which the Report notebook
+ reads: run <code>cartoagent report export</code> once more afterwards.</li>
+</ul>
+</li>
+<li><strong>Replay, <code>--from-source</code> and <code>--recompute</code>.</strong> By default a rebuild replays every saved choice (ROI outlines,
+   the box and µm per pixel, colours, the label list, names) and draws the maps from the saved data piece.
+   <code>--from-source</code> reads the original data instead (and so checks that it has not changed). <code>--recompute</code> also
+   reruns the steps that made the choices (ROI detection, colour matching, label groups, scripts recorded with
+   <code>role="choice"</code>) and reports whether they come out the same; the rebuild still uses the saved choices. Names
+   tables and annotation are kept as made and never rerun. Run <code>--from-source --recompute</code> at least once before an
+   item goes into a manuscript or a Promotion.</li>
+<li><strong>Edit only <code>item.json</code></strong> by hand (a comment on a step, a simpler command), then <code>cartoagent figures refresh
+   &lt;item&gt; --runbook &lt;name&gt;</code> and verify again; the note and <code>rebuild.sh</code> are regenerated from it, so never edit them. When the
+   image itself is remade (new data, approved names), <code>figures remove &lt;item&gt; --runbook &lt;name&gt;</code> and add it again.
+   <code>figures rename OLD NEW --runbook &lt;name&gt;</code> and <code>figures remove</code> keep the <code>items:</code> list of <code>figures.yaml</code> in step; <code>remove</code> deletes only the item
+   folder, never the image or scripts where they were made.</li>
+<li><strong>Nothing blocks; report every warning.</strong> <code>figures items</code>, <code>runbook check</code>, <code>runbook promote</code>, <code>report check</code>
+   and <code>report export</code> warn about items that are not verified and about images the Report shows that are not
+   display items. The Report marks each display item verified (with its date), unchecked, differs or failed,
+   and the export of the Report warns about an item that is not verified until it is verified (skill
+   <code>session-report</code>). Tell the user about each warning rather than leaving it.</li>
+</ol>
+<p><strong>An interactive map beside an item.</strong> An item notebook may also show the same view live (<code>viewer.show_map</code>,
+skill <code>spatial-maps</code>, <em>The interactive map</em>). The static image stays the display item: it is the one that is checked, kept
+and printed, and the map is never compared or stored.</p>
+<h2 id="11-record-it-in-the-runbook">11. Record it in the Runbook<a class="headerlink" href="#11-record-it-in-the-runbook" title="Permanent link">&para;</a></h2>
+<p>The notebooks hold the exact commands that rebuild every result: the notebooks of the common groups make what
+several items share (ROIs, tables, colour tables, the lists <code>k_lists.py</code> writes, so legends and crosstab columns
+stay data-driven), and each item notebook draws its one image from them. Copy a command from the <code>argv</code> of its
+<code>*.provenance.json</code> into a cell. Each item's <code>rebuild.sh</code> is one line that runs its notebook. Choose ROIs by a
+rule in a step, not by a detection id. In a Runbook of the earlier layout <code>run.sh</code> holds the command sequence
+and writes only <code>results/</code>. The note above each step says why its panel exists; the Report
+shows the chosen items. End the round with skill <code>session-report</code>.</p>
+<h2 id="ask-the-user-when">Ask the user when<a class="headerlink" href="#ask-the-user-when" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The panel plan, a representative region, a colour scheme or a name is not yet confirmed.</li>
+<li>An item needs a method or layer the Dataset does not have.</li>
+<li>A draft looks wrong in a way that is not a code bug (an expected program is absent): report it with numbers.</li>
+<li>A print check fails and the fix changes the layout (fewer panels, a second page, smaller text by waiver).</li>
+<li>Which images should be display items, and what to do when a <code>verify</code> differs (explain it in the caption, or
+  remake the item).</li>
+<li>Whether a rebuilt image that differs is the one they mean (<code>figures accept</code>), and before <code>figures remove</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="define-regions.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: define-regions">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                define-regions
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="find-datasets.html" class="md-footer__link md-footer__link--next" aria-label="Next: find-datasets">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                find-datasets
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

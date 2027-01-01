@@ -1,0 +1,6 @@
+roi	scres1	t12-f48	xeniumranger	xeniumranger-cell	best
+glom_01	0.7144	0.8156	0.7775	0.6387	t12-f48
+glom_02	0.6722	0.7818	0.7473	0.6252	t12-f48
+glom_03	0.7731	0.7578	0.7766	0.6147	xeniumranger
+glom_04	0.6881	0.7587	0.7638	0.6349	xeniumranger
+glom_05	0.7039	0.7624	0.7577	0.6339	t12-f48
